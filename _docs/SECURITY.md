@@ -3106,6 +3106,18 @@ must never use `runtime.sendMessage`, which broadcasts to UI listeners.
 
 Every returned message, typed-data or transaction signature is recovered against
 the imported address. Transaction bytes are rebuilt locally from reviewed fields.
+Contract decoder metadata comes only from the bounded ABI lookup inside the
+serialized operation. Live authority is rechecked after lookup. Offscreen
+revalidates the selected function against exact transaction calldata, compiles
+an RLP decoder, and rejects oversized payloads/decoders before SDK signing.
+Unavailable ABI metadata permits full raw-calldata device approval only through
+an explicit authenticated background request flag selected before prompting.
+An invalid supplied decoder or oversized decoder still fails closed, even when
+the raw-calldata flag is present; device signing is never retried with weaker
+review after a failed decoded attempt. Outer ABI decoding does not
+attest contract safety, parameter-name authenticity or nested-call coverage.
+Transaction digest fallback is blocked, including native transfers/deployments.
+No SDK automatic ABI/4byte network fetching or new persisted state is enabled.
 Typed data cannot silently fall back to digest-only signing. One device operation
 runs at a time; cancellation/lock prevents late release while retaining the slot
 until upstream settles. After the final broadcast authority gate, cancellation

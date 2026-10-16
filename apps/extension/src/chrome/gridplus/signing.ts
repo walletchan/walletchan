@@ -1,5 +1,5 @@
 import { createWalletClient, getAddress, getTypesForEIP712Domain, hashTypedData, http, keccak256,
-  serializeTransaction, toHex, type Hex, type TransactionSerializable, type TypedData } from "viem";
+  serializeTransaction, toHex, type Hex, type TransactionSerializable, type TypedData, type Abi, type AbiFunction } from "viem";
 import { RPC_URLS, VIEM_CHAINS, buildCustomViemChain } from "../../constants/chainRegistry";
 import { getStoredResolvedChainById } from "../../lib/chains";
 import { broadcastSerializedTransaction, type SignedTransaction } from "../localSigner";
@@ -9,6 +9,8 @@ import type { GridPlusAccount } from "./types";
 import { withGridPlusClient } from "./client";
 import { gridPlusSdk } from "./sdk";
 import { gridPlusPathIndices } from "./derivation";
+import { fetchContractAbi } from "../../lib/decoder/fetchAbi";
+import { selectGridPlusDecoderAbi, assertGridPlusDecoderFits } from "./decoder";
 import { verifyGridPlusDigest, verifyGridPlusMessage, verifyGridPlusTransaction } from "./verification";
 
 export async function signGridPlusTypedDataForAccount(input: { opId: string; account: GridPlusAccount; typedData: object; chainId: number }): Promise<Hex> {
@@ -76,9 +78,23 @@ export async function signAndBroadcastGridPlusTransaction(input: {
   delete transaction.account; delete transaction.chain; delete transaction.from;
   if (transaction.type !== "legacy" && transaction.type !== "eip1559") throw new Error("GridPlus supports legacy and EIP-1559 transactions only.");
   const serializable = transaction as TransactionSerializable;
+  const payload = serializeTransaction(serializable);
+  assertGridPlusDecoderFits((payload.length - 2) / 2);
   return withGridPlusClient({ ...input, releasesTransaction: true }, async (device, guard, beginEffect) => {
+    let decoderAbi: AbiFunction | undefined;
+    if (serializable.to && serializable.data && serializable.data !== "0x") {
+      try {
+        const { abi } = await fetchContractAbi({ address: serializable.to, chainId: input.tx.chainId });
+        decoderAbi = selectGridPlusDecoderAbi(abi as Abi, serializable.data);
+      } catch {
+        // Match Ambire: missing metadata must not prevent full raw-data device review.
+        // This is chosen before prompting; never retry a failed decoded signing request.
+        decoderAbi = undefined;
+      }
+    }
+    await guard();
     const result = await device.sign({ data: {
-      signerPath: gridPlusPathIndices(input.account.hdPath), payload: serializeTransaction(serializable),
+      signerPath: gridPlusPathIndices(input.account.hdPath), payload, decoderAbi, allowRawCalldata: !decoderAbi,
       curveType: gridPlusSdk.signing.CURVES.SECP256K1, hashType: gridPlusSdk.signing.HASHES.KECCAK256,
       encodingType: gridPlusSdk.signing.ENCODINGS.EVM,
     } });

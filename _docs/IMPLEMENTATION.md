@@ -7672,3 +7672,23 @@ marker lifecycle, then invokes normal master-only GridPlus import with fresh
 wallet UID/path/address proofs. Failed incomplete setup rolls back. Closing the
 onboarding keepalive port synchronously drops its stage and revokes finalization
 authority. Existing-wallet setup and all signing authorization stay unchanged.
+
+### GridPlus on-device contract decoding (experimental)
+
+The existing legacy/EIP-1559 signer resolves public ABI metadata through the
+bounded Sourcify owner inside the serialized device operation, then repeats its
+live authority guard before prompting. `gridplus/decoder.ts` requires a unique
+selector and exact canonical calldata round-trip, bounds display metadata and
+complexity, and pins SDK 4.0.0 firmware transport limits. The authenticated
+offscreen request carries only the selected ABI function beside the unchanged
+serialized payload. Offscreen repeats validation, compiles via the SDK parser
+and RLP, and checks the 1024-byte decoder and 3019-byte combined payload budget
+(including the eight-byte decoder header). No SDK network lookup is enabled.
+Unavailable ABI metadata selects full raw-calldata device review before the
+signing prompt. The authenticated request explicitly permits this mode; it
+is never used to retry a failed decoded signing operation. Oversized attached
+decoders and digest-only transaction review remain blocked.
+Native transfers/deployments retain device review. Nested call bytes remain
+opaque; outer ABI decoding does not claim full Safe/multicall coverage. No
+storage, provider capability or non-GridPlus signer changes. Real-device display
+acceptance remains required. See GRIDPLUS.md and tests/gridplus/decoder.test.ts.

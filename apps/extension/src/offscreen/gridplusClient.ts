@@ -1,4 +1,8 @@
-import { Client } from "gridplus-sdk";
+import { Buffer } from "buffer";
+import { parseTransaction, toHex, toRlp, type Hex } from "viem";
+import { assertGridPlusDecoderFits, selectGridPlusDecoderAbi } from "../chrome/gridplus/decoder";
+import { Client, Calldata } from "gridplus-sdk";
+import type { GridPlusSignRequest } from "../chrome/gridplus/sdk";
 import { GRIDPLUS_RELAY_URL } from "../constants/externalUrls";
 import { GRIDPLUS_APP_NAME } from "../chrome/gridplus/types";
 import { GRIDPLUS_BUILD_ENABLED } from "../app/buildFeatures";
@@ -48,7 +52,37 @@ async function runGridPlusOffscreenMessage(message: Record<string, unknown>) {
     case "wallet": await client.fetchActiveWallet(); payload = null; break;
     case "addresses": payload = await client.getAddresses(params as Parameters<Client["getAddresses"]>[0]); break;
     case "sign": {
-      const result = await client.sign(params as Parameters<Client["sign"]>[0]);
+      const request = params as GridPlusSignRequest;
+      const { decoderAbi, allowRawCalldata, ...data } = request.data;
+      let decoder: Buffer | undefined;
+      if (data.encodingType === 4) {
+        const firmware = client.getFwVersion();
+        if (!firmware || !Number.isInteger(firmware.major) || !Number.isInteger(firmware.minor) ||
+            firmware.major < 0 || firmware.minor < 0 || (firmware.major === 0 && firmware.minor < 15)) {
+          throw new Error("Update Lattice firmware to version 0.15.0 or later.");
+        }
+        if (typeof data.payload !== "string" || !/^0x(?:[0-9a-fA-F]{2})+$/.test(data.payload)) throw new Error("Invalid Lattice transaction payload.");
+        const transaction = parseTransaction(data.payload as Hex);
+        if (transaction.to && transaction.data && transaction.data !== "0x") {
+          if (!decoderAbi && allowRawCalldata !== true) throw new Error("Contract decoding is required for Lattice signing.");
+          if (decoderAbi) {
+            const entry = selectGridPlusDecoderAbi([decoderAbi], transaction.data);
+            const { def } = Calldata.EVM.parsers.parseSolidityJSONABI(transaction.data.slice(2, 10), [entry]);
+            // GridPlus encodes its definition as RLP: strings are UTF-8, integers minimal big endian.
+            type RlpValue = Hex | RlpValue[];
+            const rlpValue = (value: unknown): RlpValue => {
+              if (Array.isArray(value)) return value.map(rlpValue);
+              if (typeof value === "string") return toHex(value);
+              if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return value === 0 ? "0x" : toHex(value);
+              throw new Error("Invalid Lattice decoder definition.");
+            };
+            decoder = Buffer.from(toRlp(rlpValue(def) as never).slice(2), "hex");
+            if (!decoder.length) throw new Error("Lattice decoder is empty.");
+          }
+        } else if (decoderAbi) throw new Error("Unexpected Lattice decoder.");
+        assertGridPlusDecoderFits((data.payload.length - 2) / 2, decoder?.length);
+      } else if (decoderAbi) throw new Error("Unsupported Lattice decoder request.");
+      const result = await client.sign({ ...request, data: { ...data, ...(decoder ? { decoder } : {}) } } as Parameters<Client["sign"]>[0]);
       payload = { sig: result.sig, tx: result.tx, txHash: result.txHash }; break;
     }
     default: throw new Error("Invalid GridPlus bridge operation.");

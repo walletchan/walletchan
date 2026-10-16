@@ -1,10 +1,11 @@
+import type { AbiFunction } from "viem";
 import { sendGridPlusOffscreen } from "./offscreenTransport";
 
 export interface GridPlusSignResult { sig?: unknown; tx?: string; txHash?: string }
 export interface GridPlusSignRequest {
   currency?: "ETH_MSG";
   data: { signerPath: number[]; payload: unknown; protocol?: "signPersonal" | "eip712";
-    curveType?: number; hashType?: number; encodingType?: number };
+    curveType?: number; hashType?: number; encodingType?: number; decoderAbi?: AbiFunction; allowRawCalldata?: boolean };
 }
 
 /** Only authenticated background -> offscreen messages carry transient SDK state. */

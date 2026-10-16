@@ -38,6 +38,20 @@ cancellation cannot undo it or discard its result.
   pinned per account. Last-account removal and wallet reset clean up credentials.
 - `personal_sign` uses exact raw bytes. Validated EIP-712 V3/V4 uses full typed
   data. Returned signatures must recover the selected account address.
+- Contract transactions resolve an ABI through WalletChan's bounded Sourcify
+  owner, require one selector match and canonical calldata round-trip, and attach
+  the SDK's RLP decoder to the exact serialized transaction. Compilation occurs
+  in offscreen; renderer-supplied ABI/decoder inputs are not accepted. Firmware
+  0.15+ is required. Unknown/unavailable/ambiguous ABIs use full raw-calldata review on the
+  device, matching Ambire. This mode is selected before prompting; a failed
+  decoded signing request is never retried without decoding. An attached
+  decoder that exceeds the budget still blocks before prompting.
+  Native transfers and deployments retain their ordinary device review, with
+  digest-only transaction fallback disabled. Nested bytes remain raw bytes:
+  this first pass decodes the outer call only and does not claim full multicall
+  or Safe inner-call review. ABI names are external metadata, not an attestation
+  of contract safety or ERC-7730 equivalence. Physical display acceptance remains
+  outstanding.
 - Legacy and EIP-1559 transactions use existing preparation/native gas controls;
   signed bytes are reconstructed locally and recovered before broadcast. Safe
   owner approvals and native-gas execution dispatch through the same primitives.
