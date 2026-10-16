@@ -1,0 +1,45 @@
+import { sendGridPlusOffscreen } from "./offscreenTransport";
+
+export interface GridPlusSignResult { sig?: unknown; tx?: string; txHash?: string }
+export interface GridPlusSignRequest {
+  currency?: "ETH_MSG";
+  data: { signerPath: number[]; payload: unknown; protocol?: "signPersonal" | "eip712";
+    curveType?: number; hashType?: number; encodingType?: number };
+}
+
+/** Only authenticated background -> offscreen messages carry transient SDK state. */
+function createGridPlusClient(privateKey: string) {
+  let stateData: string | undefined;
+  let walletUid = "";
+  let firmware = { major: 0, minor: 0, fix: 0 };
+  const client = {
+    timeout: 120_000,
+    async request<T>(method: string, params: unknown): Promise<T> {
+      const response = await sendGridPlusOffscreen({
+        target: "walletchan-gridplus-offscreen", type: "offscreen:gridplus", method, params,
+        privateKey: stateData ? undefined : privateKey, stateData, timeout: client.timeout,
+      }) as { ok?: boolean; stateData?: string; walletUid: string; firmware: typeof firmware; payload: T };
+      if (!response?.ok || typeof response.stateData !== "string" || response.stateData.length > 8192) {
+        throw new Error("Lattice request failed. Check the device and try again.");
+      }
+      stateData = response.stateData;
+      walletUid = response.walletUid;
+      firmware = response.firmware;
+      return response.payload as T;
+    },
+    connect: (deviceId: string) => client.request<boolean>("connect", deviceId),
+    pair: (code: string) => client.request<unknown>("pair", code),
+    fetchActiveWallet: () => client.request<unknown>("wallet", null),
+    getAddresses: (params: { startPath: number[]; n: number }) => client.request<string[]>("addresses", params),
+    sign: (params: GridPlusSignRequest) => client.request<GridPlusSignResult>("sign", params),
+    getWalletUid: () => walletUid,
+    getFwVersion: () => firmware,
+  };
+  return client;
+}
+
+export const gridPlusSdk = {
+  create: createGridPlusClient,
+  signing: { CURVES: { SECP256K1: 0 }, HASHES: { KECCAK256: 1 }, ENCODINGS: { EVM: 4 } },
+};
+export type GridPlusClient = ReturnType<typeof createGridPlusClient>;

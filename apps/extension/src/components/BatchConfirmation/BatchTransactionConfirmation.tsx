@@ -1,3 +1,4 @@
+import { isHardwareAccountType } from "@/chrome/hardware/accountCapabilities";
 import { memo, useEffect, useMemo, useState } from "react";
 import { getChainConfig } from "@/constants/chainConfig";
 import { FORCE_INCLUSION_CHAINS, isForceInclusionSupportedForAccount } from "@/constants/chainRegistry";
@@ -210,7 +211,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
     : titleOverride
     ? titleOverride.replace(/\s*\([^)]*\)\s*$/, "")
     : calls.length === 1 ? "Transaction request" : "Batch request";
-  const unsupportedHardware = accountType === "ledger" || accountType === "trezor";
+  const unsupportedHardware = isHardwareAccountType(accountType);
   const canConfirmBatch = !!customConfirmHandler || (accountType !== "impersonator" && !unsupportedHardware);
   const confirmDisabledReason = isIntakeValidating
     ? "Validating request"

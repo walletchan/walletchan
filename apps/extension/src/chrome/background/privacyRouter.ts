@@ -252,7 +252,7 @@ interface PrivacyPrepareDirectUnshieldMessage {
   recipient: string;
   accountId: string;
   accountAddress: string;
-  accountType: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor";
+  accountType: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor" | "gridplus";
 }
 
 interface PrivacyPrepareRagequitMessage {
@@ -260,7 +260,7 @@ interface PrivacyPrepareRagequitMessage {
   requestId: string;
   accountId: string;
   accountAddress: string;
-  accountType: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor";
+  accountType: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor" | "gridplus";
   commitmentId: string;
   sourceOperationId: string | null;
   expectedAmountWei: string;

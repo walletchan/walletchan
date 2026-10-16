@@ -98,7 +98,7 @@ const hardwareOffscreenManager = createHardwareOffscreenManager({
         chrome.offscreen.Reason.WORKERS,
       ],
       justification:
-        "Communicate with Ledger hardware through the WebHID SDK",
+        "Communicate with hardware wallets through their bundled SDKs",
     });
   },
   closeOffscreenDocument: async () => {

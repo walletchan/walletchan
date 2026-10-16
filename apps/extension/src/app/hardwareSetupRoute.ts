@@ -4,7 +4,7 @@ import {
   type ExtensionViewKind,
 } from "@/app/extensionSurface";
 
-export type HardwareSetupProvider = "ledger" | "trezor";
+export type HardwareSetupProvider = "ledger" | "trezor" | "gridplus";
 
 export interface HardwareSetupTabDependencies {
   getRuntimeUrl(path: string): string;
@@ -20,6 +20,7 @@ export function getHardwareSetupProvider(
   search: string,
 ): HardwareSetupProvider | null {
   const route = new URLSearchParams(search).get("route");
+  if (route === "add-gridplus" && GRIDPLUS_BUILD_ENABLED) return "gridplus";
   if (route === "add-ledger") return "ledger";
   if (route === "add-trezor" && TREZOR_BUILD_ENABLED) return "trezor";
   return null;
@@ -60,4 +61,4 @@ export async function openHardwareSetupTab(
     closeWindow: () => window.close(),
   });
 }
-import { TREZOR_BUILD_ENABLED } from "./buildFeatures";
+import { GRIDPLUS_BUILD_ENABLED, TREZOR_BUILD_ENABLED } from "./buildFeatures";

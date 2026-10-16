@@ -6,7 +6,7 @@ export type TransactionAccountType =
   | "privateKey"
   | "seedPhrase"
   | "ledger"
-  | "trezor"
+  | "trezor" | "gridplus"
   | "impersonator";
 
 export interface TransactionConfirmationProps {

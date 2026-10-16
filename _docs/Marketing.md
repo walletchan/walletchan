@@ -32,9 +32,8 @@ Longer version:
   UX, not as a slow incumbent waiting for the whole market.
 - Show product UI early. Wallet users need to see confirmations, balances,
   swap/bridge, and browsing flows before they trust the claims.
-- Avoid raw chain-count competition. Trust, OKX, Zerion, and Phantom already
-  own huge-chain-count messaging. WalletChan should own power-user EVM workflow
-  plus browser-native onchain UX.
+- Avoid raw chain-count competition. WalletChan should focus on power-user EVM
+  workflow plus browser-native onchain UX.
 - Avoid absolute claims where support depends on chain, RPC, dapp, or account
   type. Phrase as "on supported chains", "where available", or "for eligible
   flows" when needed.
@@ -47,7 +46,7 @@ Longer version:
 
 - EVM power users who sign a lot of dapp transactions.
 - DeFi users frustrated by approve-then-swap / approve-then-bridge flows.
-- Users who want Rabby-like clarity but also smart account batching and
+- Users who want clear transaction previews plus smart account batching and
   in-wallet movement.
 - Browser-first users who care about ENS, IPFS, onchain HTML, and dapp browsing.
 - Bankr users who want their account to work across normal dapps.
@@ -163,24 +162,18 @@ Longer version:
   - Lead with utility/perks. Avoid making the landing page feel like only a
     token page.
 
-## Competitor Analysis
+## Positioning guidance
 
-| Wallet | Current positioning | Strengths to learn from | Opening for WalletChan |
-| --- | --- | --- | --- |
-| [Rainbow](https://rainbow.me/) | "Experience Crypto in Color"; fun, powerful, secure wallets; extension speed, keyboard shortcuts, many wallets, swap/bridge, watch/impersonate. | Delight, color, motion, direct screenshots, command-menu story. | WalletChan can borrow the "fast power user" energy, but differentiate with smart-account batching, clear signing, and onchain browser features. |
-| [Ambire](https://www.ambire.com/) | "Your Web3 wallet that just works"; fewer clicks, no clutter, every EVM network, bridge, EIP-7702, no annoying approvals, privacy. | Very close overlap on 7702, approvals, and smart-wallet UX. Strong simple language. | WalletChan must not claim 7702 alone as the moat. Pair it with decoded signing, IPFS/ENS browsing, WCHAN perks, and optional Bankr/agent workflows. |
-| [MetaMask](https://metamask.io/) | "Your home onchain" / "The everything wallet"; buy, swap, earn, perps, RWAs, prediction markets, security, privacy, trust. | Big consumer promise, broad use-case grid, strong product imagery. | Avoid fighting "everything wallet" directly. WalletChan can feel sharper: an EVM power wallet for people who want safer signing and fewer clicks. |
-| [Zerion](https://zerion.io/) | "Browse the New Internet"; every dapp, every asset, every chain; portfolio clarity; bridge and swap in one transaction; social proof and community stats. | Great portfolio/clarity language and "new internet" narrative. | WalletChan can take the browser/internet narrative further with actual ENS/IPFS/local Kubo browsing and extension-level dapp workflows. |
-| [Rabby](https://rabby.io/) | EVM-focused safety wallet; official page is JS-only, but search snippets and public reviews emphasize transaction simulation, risk scanning, auto chain handling, open source/audits. | Owns "safer EVM signing" in many users' minds. | WalletChan needs to show parity on simulation/decoded calldata while adding batching, swap/bridge, agent access, and browser superpowers. |
-| [Trust Wallet](https://trustwallet.com/) | "True crypto ownership"; 200M users, 100+ blockchains, millions of assets, audits, privacy/security, high app-store ratings. | Social proof, trust language, breadth, beginner confidence. | WalletChan cannot beat Trust on scale. Use craftsmanship and power features instead of giant-number marketing. |
-| [Phantom](https://phantom.com/) | "The money app that'll take you places"; trading, predictions, perps, spend/send/save, security, 20M+ users. | Consumer-grade money-app framing and lifestyle confidence. | WalletChan should stay more browser/EVM-native, not become a generic finance super-app in messaging. |
-| [Base App](https://join.base.app/) | "Built to Trade"; trade, mini apps, chat, free global USDC sends, social feed. | Clear action-oriented hero and consumer-native copy. | WalletChan can mention Base/Flashblocks/WCHAN, but should remain chain-neutral for EVM users. |
-| [OKX Wallet](https://web3.okx.com/) | "One crypto wallet, 130+ native chains"; store, analyze, swap, trade, stake, security, dapp gateway. | Strong all-in-one trading and chain breadth pitch. | WalletChan should not try to match all-chain breadth; win on EVM transaction UX, local browser capabilities, and open-source/community feel. |
+- Show speed and power through actual wallet screenshots and concise copy.
+- Pair modern transaction standards with decoded signing and fewer review loops.
+- Make portfolio clarity, local ENS/IPFS browsing, and community utility concrete.
+- Focus on EVM workflows and open-source craftsmanship rather than chain counts
+  or broad financial-super-app promises.
 
 ## Market Gaps WalletChan Can Own
 
-- **Smart transaction flow plus transaction comprehension.** Ambire owns fewer
-  clicks; Rabby owns safer previews. WalletChan can combine both.
+- **Smart transaction flow plus transaction comprehension.** Combine fewer
+  approval loops with clear previews of the underlying calls.
 - **Fast-moving standards adoption.** Many incumbents move slowly on newer
   Ethereum UX standards. WalletChan can credibly present itself as a wallet that
   ships those standards quickly when they help users.
@@ -411,7 +404,7 @@ Feature headlines:
 
 Avoid:
 
-- `Like MetaMask, but AI-powered`
+- `An AI-powered version of another wallet`
 - `Bankr wallet address, in your browser`
 - `No seed phrases needed`
 - `All chains` without clarifying EVM/custom-chain support
@@ -448,19 +441,6 @@ Local product docs reviewed:
 - `_docs/ASSET_CHANGES_SIMULATION.md`
 - `_docs/OS.md`
 - `_docs/SECURITY.md`
-
-Competitor/reference pages reviewed:
-
-- Rainbow: https://rainbow.me/
-- Ambire: https://www.ambire.com/
-- MetaMask: https://metamask.io/
-- Zerion: https://zerion.io/
-- Rabby: https://rabby.io/
-- Trust Wallet: https://trustwallet.com/
-- Phantom: https://phantom.com/
-- Base App: https://join.base.app/
-- OKX Wallet: https://web3.okx.com/
-- MotionSites: https://motionsites.ai/
 
 ## Open Questions
 

@@ -86,7 +86,7 @@ test("Trezor operations retain bounded validation and canonical identity checks"
 });
 
 test("Trezor account setup is master-gated, atomic, reset-aware, and UI-only", async () => {
-  const [types, storage, handlers, router, policy, reset, composition] =
+  const [types, storage, handlers, router, policy, reset] =
     await Promise.all([
       source("src/chrome/types.ts"),
       source("src/chrome/trezor/storage.ts"),
@@ -94,7 +94,6 @@ test("Trezor account setup is master-gated, atomic, reset-aware, and UI-only", a
       source("src/chrome/background/trezorRouter.ts"),
       source("src/chrome/background/messageAccessPolicy.ts"),
       source("src/chrome/storage/resetManifest.ts"),
-      source("src/chrome/background/composition/accountRoutes.ts"),
     ]);
   assert.match(types, /interface TrezorAccount/);
   assert.match(types, /type: "trezor"/);
@@ -128,7 +127,7 @@ test("Trezor account setup is master-gated, atomic, reset-aware, and UI-only", a
     assert.match(policy, new RegExp(`"${type}"`));
   }
   assert.match(reset, /"trezorDevices"/);
-  assert.match(composition, /createBackgroundTrezorMessageRouter/);
+  assert.match(await source("src/chrome/background/composition/hardwareRoutes.ts"), /createBackgroundTrezorMessageRouter/);
 });
 
 test("Trezor setup and identity use shared hardware UI with local official assets", async () => {

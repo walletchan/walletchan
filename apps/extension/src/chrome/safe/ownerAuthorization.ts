@@ -1,3 +1,5 @@
+import { ensureGridPlusSigningSession } from "../gridplus/client";
+import { signGridPlusTypedDataForAccount } from "../gridplus/signing";
 import { getAccountById } from "../accountStorage";
 import { getAuthCeremonyEpoch, isCurrentAuthCeremonyEpoch } from "../authTransition";
 import { signMessageViaApi } from "../bankr/signing";
@@ -116,6 +118,9 @@ async function signForOwner(input: {
       chainId: input.proposal.chainId,
     });
   }
+  if (input.account.type === "gridplus") {
+    return signGridPlusTypedDataForAccount({ opId: crypto.randomUUID(), account: input.account, typedData, chainId: input.proposal.chainId });
+  }
   if (input.account.type === "trezor") {
     return signTrezorTypedDataForAccount({
       opId: createTrezorOperationId(),
@@ -135,6 +140,10 @@ async function ensureSafeSigningSession(
   const signingPath = getSafeOwnerSigningPath(account);
   if (signingPath === "ledger") {
     await ensureLedgerSigningSession("");
+    return;
+  }
+  if (signingPath === "gridplus") {
+    await ensureGridPlusSigningSession();
     return;
   }
   if (signingPath === "trezor") {
@@ -179,9 +188,10 @@ export async function approveSafeProposalWithOwner(input: {
       refreshedAuthority.ownerAddress !== authority.ownerAddress ||
       refreshedAuthority.account.type !== authority.account.type ||
       ((authority.account.type === "ledger" ||
-        authority.account.type === "trezor") &&
+        authority.account.type === "trezor" || authority.account.type === "gridplus") &&
         (refreshedAuthority.account.type !== authority.account.type ||
           refreshedAuthority.account.deviceId !== authority.account.deviceId ||
+          (authority.account.type === "gridplus" && (refreshedAuthority.account.type !== "gridplus" || refreshedAuthority.account.walletUid !== authority.account.walletUid)) ||
           refreshedAuthority.account.hdPath !== authority.account.hdPath))
     ) {
       throw new Error("Selected owner account changed");

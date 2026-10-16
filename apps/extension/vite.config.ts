@@ -9,6 +9,13 @@ export const sharedConfig = {
     __WALLETCHAN_FIREFOX_BUILD__: JSON.stringify(
       process.env.BROWSER === "firefox",
     ),
+    __WALLETCHAN_GRIDPLUS_ENABLED__: JSON.stringify(
+      process.env.BROWSER !== "firefox" && process.env.VITE_GRIDPLUS_ENABLED === "true",
+    ),
+    __WALLETCHAN_GRIDPLUS_SIMULATOR__: JSON.stringify(
+      process.env.BROWSER !== "firefox" && process.env.VITE_GRIDPLUS_ENABLED === "true" &&
+      process.env.VITE_GRIDPLUS_SIMULATOR === "true",
+    ),
     __WALLETCHAN_TREZOR_ENABLED__: JSON.stringify(
       process.env.BROWSER !== "firefox",
     ),

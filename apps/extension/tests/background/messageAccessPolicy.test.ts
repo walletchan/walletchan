@@ -1,3 +1,4 @@
+import { BACKGROUND_GRIDPLUS_MESSAGE_TYPES } from "../../src/chrome/background/gridplusRouter";
 // Background audience and route-completeness contract.
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
@@ -100,6 +101,7 @@ test("every main background route has exactly one explicit audience", async () =
     BACKGROUND_ACCOUNT_MANAGEMENT_MESSAGE_TYPES,
     BACKGROUND_LEDGER_MESSAGE_TYPES,
     BACKGROUND_TREZOR_MESSAGE_TYPES,
+    BACKGROUND_GRIDPLUS_MESSAGE_TYPES,
     BACKGROUND_SECRET_MANAGEMENT_MESSAGE_TYPES,
     BACKGROUND_BATCH_REQUEST_MESSAGE_TYPES,
     BACKGROUND_DELEGATION_MESSAGE_TYPES,
@@ -167,6 +169,7 @@ test("delegated routers run after the audience gate and before unknown handling"
     ...[
       "identityRoutes.ts",
       "accountRoutes.ts",
+      "hardwareRoutes.ts",
       "providerRoutes.ts",
       "executionRoutes.ts",
       "advancedRoutes.ts",

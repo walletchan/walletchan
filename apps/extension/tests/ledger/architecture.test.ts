@@ -208,7 +208,7 @@ test("Ledger requests remain reviewable and immutable until hardware approval", 
   );
   assert.match(
     txUi,
-    /actions\.state === "error" &&[\s\S]+accountType !== "ledger" &&[\s\S]+accountType !== "trezor"/,
+    /actions\.state === "error" &&[\s\S]+!isHardwareAccountType\(accountType\)/,
   );
   assert.match(signatureUi, /loadingText=\{isLedgerWaiting \? "Waiting"/);
   assert.match(
@@ -235,7 +235,7 @@ test("unsupported Ledger execution modes fail closed", async () => {
     source("src/components/Swap/swapSubmissionModel.ts"),
     source("src/chrome/ledger/transactionExecution.ts"),
   ]);
-  assert.match(batch, /accountType === "ledger" \|\| accountType === "trezor"/);
+  assert.match(batch, /isHardwareAccountType\(accountType\)/);
   assert.match(swap, /getSwapSubmissionKind\(/);
   assert.match(swapModel, /hasAccountTypeCapability\(accountType, "directSwap"\)/);
   assert.match(transaction, /isForceInclusionSupportedForAccount/);

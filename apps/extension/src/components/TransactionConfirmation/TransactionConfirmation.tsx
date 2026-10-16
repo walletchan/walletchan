@@ -1,3 +1,4 @@
+import { isHardwareAccountType } from "@/chrome/hardware/accountCapabilities";
 import { memo, useEffect, useState } from "react";
 import { ConfirmationScreen } from "@/components/ui";
 import { ViewOnlySigningNotice } from "@/components/shared/ViewOnlySigningNotice";
@@ -118,7 +119,7 @@ function TransactionConfirmation({
     onBeforeReject,
     onAddedToBatch,
   });
-  const isLedgerWaiting = (accountType === "ledger" || accountType === "trezor") && actions.state === "submitting";
+  const isLedgerWaiting = (isHardwareAccountType(accountType)) && actions.state === "submitting";
   const replacementGasError = replacementGasSelectionError(
     replacement,
     review.gasOverrides,
@@ -154,7 +155,7 @@ function TransactionConfirmation({
         : "Transaction request";
   const confirmDisabledReason = actions.isRejecting
     ? "Reject in progress"
-    : actions.state === "error" && accountType !== "ledger" && accountType !== "trezor"
+    : actions.state === "error" && !isHardwareAccountType(accountType)
       ? "Fix the error above before retrying"
       : review.isCalldataMalformed
         ? "Calldata is malformed — signing blocked"
@@ -360,7 +361,7 @@ function TransactionConfirmation({
                 : undefined
             }
           />
-        ) : accountType === "ledger" || accountType === "trezor" ? (
+        ) : isHardwareAccountType(accountType) ? (
           <HardwareAccountSigningStatus accountType={accountType} active={isLedgerWaiting} />
         ) : undefined
       }

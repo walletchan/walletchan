@@ -1,3 +1,4 @@
+import { isHardwareAccountType } from "@/chrome/hardware/accountCapabilities";
 import { Box, Button, HStack, Skeleton, Text } from "@chakra-ui/react";
 import { WALLETCHAN_STAKE_URL } from "@/constants/externalUrls";
 import { useTheme } from "@/theme";
@@ -23,8 +24,7 @@ export function SponsorshipEligibilityNotice({
     !premiumStatus ||
     premiumStatus.isPremium ||
     accountType === "impersonator" ||
-    accountType === "ledger" ||
-    accountType === "trezor" ||
+    isHardwareAccountType(accountType) ||
     accountType === "safe"
   ) {
     return null;
@@ -86,8 +86,7 @@ export function TransferNotices({
         !premiumLoading &&
         premiumStatus?.isPremium &&
         accountType !== "impersonator" &&
-        accountType !== "ledger" &&
-        accountType !== "trezor" &&
+        !isHardwareAccountType(accountType) &&
         accountType !== "safe" && (
           <Box
             bg="status.success.bg"

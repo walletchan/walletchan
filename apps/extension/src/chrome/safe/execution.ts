@@ -1,3 +1,5 @@
+import { ensureGridPlusSigningSession } from "../gridplus/client";
+import { signAndBroadcastGridPlusTransaction } from "../gridplus/signing";
 import { createPublicClient, getAddress, toHex } from "viem";
 import { getAccountById } from "../accountStorage";
 import { getLocalPrivateKeyForAccount } from "../accounts/localKeyResolver";
@@ -142,11 +144,13 @@ export async function executeSafeProposal(input: {
   const claimId = claim.effectClaim!.claimId;
   let hardwareNonceReserved = false;
   try {
-    const key = account.type === "ledger" || account.type === "trezor"
+    const key = account.type === "ledger" || account.type === "trezor" || account.type === "gridplus"
       ? null
       : await getLocalPrivateKeyForAccount(account.id, "");
     if (account.type === "ledger") {
       await ensureLedgerSigningSession("");
+    } else if (account.type === "gridplus") {
+      await ensureGridPlusSigningSession();
     } else if (account.type === "trezor") {
       await ensureTrezorSigningSession("");
     } else if (!key || !getPasswordType()) {
@@ -178,9 +182,10 @@ export async function executeSafeProposal(input: {
         !currentAccount ||
         currentAccount.type !== account.type ||
         currentAccount.address.toLowerCase() !== account.address.toLowerCase() ||
-        ((account.type === "ledger" || account.type === "trezor") &&
+        ((account.type === "ledger" || account.type === "trezor" || account.type === "gridplus") &&
           (currentAccount.type !== account.type ||
             currentAccount.deviceId !== account.deviceId ||
+            (account.type === "gridplus" && (currentAccount.type !== "gridplus" || currentAccount.walletUid !== account.walletUid)) ||
             currentAccount.hdPath !== account.hdPath))
       ) {
         throw new Error("Executor account changed");
@@ -236,13 +241,12 @@ export async function executeSafeProposal(input: {
             beforeBroadcast,
           });
         })()
-      : account.type === "trezor"
+      : account.type === "trezor" || account.type === "gridplus"
         ? await (async () => {
             const nonce = await getNextNonce(account.address, proposal.chainId);
             hardwareNonceReserved = true;
-            return signAndBroadcastTrezorTransaction({
+            const signerInput = {
               opId: createTrezorOperationId(),
-              account,
               tx: {
                 ...transaction,
                 nonce,
@@ -255,7 +259,10 @@ export async function executeSafeProposal(input: {
                   }
                 : undefined,
               beforeBroadcast,
-            });
+            };
+            return account.type === "gridplus"
+              ? signAndBroadcastGridPlusTransaction({ ...signerInput, account })
+              : signAndBroadcastTrezorTransaction({ ...signerInput, account });
           })()
       : await signAndBroadcastTransaction(
           key!,

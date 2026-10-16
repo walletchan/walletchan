@@ -25,6 +25,7 @@ const AUTHORITATIVE_WALLET_LOCAL_STORAGE_KEYS = [
   "pkVault",
   "mnemonicVault",
   "privacyVault",
+  "gridplusPairings",
   "accounts",
   "seedGroups",
 ] as const;

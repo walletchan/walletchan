@@ -2,8 +2,8 @@
 
 ## Overview
 
-WalletChan is a multi-account Ethereum/EVM browser wallet that supports seven
-account models:
+WalletChan is a multi-account Ethereum/EVM browser wallet that supports seven released account models plus experimental GridPlus
+accounts:
 
 1. **Private Key Accounts** - Standard wallets with local key storage for transaction signing
 2. **Seed Phrase Accounts** - BIP39/BIP44 groups whose derived keys sign locally
@@ -16,6 +16,12 @@ account models:
 6. **Trezor Accounts** - Hardware-backed accounts using the Chromium background Connect 10 adapter
 7. **Bankr API Accounts** - Optional remote-signing accounts that execute
    supported transactions through the Bankr API
+
+**Experimental GridPlus:** Chromium opt-in builds reuse hardware setup and the
+existing request lifecycle. The SDK runs in the authenticated offscreen document;
+static pairing credentials are encrypted by the general vault key. Default and
+Firefox builds exclude its authority transport. See [GRIDPLUS.md](./GRIDPLUS.md)
+for capability limits, storage, build flags and acceptance status.
 
 This document describes the core architecture and transaction handling implementation.
 
@@ -3739,9 +3745,8 @@ Before storing or displaying EIP-712 signature requests, typed data is validated
    `domain.verifyingContract` (case-insensitive), regardless of primary type,
    calldata, delegation settings, or request origin labels.
 
-`signatures/externalTypedData.ts` follows MetaMask's EOA-only internal-account
-filter: it supplies stored PK, seed, Ledger, and Bankr addresses plus the pinned
-signer to the pure validator. Imported Safe and view-only records do not add
+`signatures/externalTypedData.ts` protects internal signing EOAs: it supplies
+stored PK, seed, Ledger, and Bankr addresses plus the pinned signer to the pure validator. Imported Safe and view-only records do not add
 protected addresses. Injected intake and WalletConnect
 both enforce this before persistence. Shared confirmation repeats it for PK,
 seed, Ledger, and Bankr, including requests persisted by older builds; the SIWE
@@ -7655,3 +7660,15 @@ Tests: `tests/ensBrowsing/recipientHistory.test.ts`,
 script uses synthetic resolution/history and covers all four signing account
 props, both themes, narrow layout, unavailable and stale responses; it does not
 replace live subgraph verification or real Ledger signing QA.
+
+### GridPlus initial onboarding (experimental Chromium builds)
+
+`gridPlusOnboardingBegin` is restricted to a live top-level onboarding document
+and empty wallet. `setupAuthorization.ts` binds memory-only pairing stages to
+document ID, auth epoch and TTL. Pairing/address selection precedes the ordinary
+password step, with no pre-password persistence. `gridPlusCompleteOnboarding`
+consumes the ticket, initializes the normal master vault through the existing
+marker lifecycle, then invokes normal master-only GridPlus import with fresh
+wallet UID/path/address proofs. Failed incomplete setup rolls back. Closing the
+onboarding keepalive port synchronously drops its stage and revokes finalization
+authority. Existing-wallet setup and all signing authorization stay unchanged.

@@ -25,6 +25,7 @@ test("wallet reset local and sync manifests retain their exact released keys", (
     "accounts",
     "ledgerDevices",
     "trezorDevices",
+    "gridplusPairings",
     "safeAccounts",
     "safeProposals",
     "safeSyncState",

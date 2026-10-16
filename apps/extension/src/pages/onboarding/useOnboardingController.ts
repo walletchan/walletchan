@@ -1,3 +1,4 @@
+import type { HardwareWalletAccountSelection } from "@/components/HardwareWallet/types";
 import { useEffect, useRef, useState } from "react";
 import { isAddress } from "@ethersproject/address";
 import { isResolvableName, resolveNameToAddress } from "@/lib/ensUtils";
@@ -38,6 +39,13 @@ export function useOnboardingController() {
   const [ledgerSelection, setLedgerSelection] =
     useState<LedgerAccountSelection | null>(null);
   const [trezorSelection, setTrezorSelection] = useState<TrezorAccountSelection | null>(null);
+  const [gridPlusSelection, setGridPlusState] = useState<HardwareWalletAccountSelection | null>(null);
+  const gridPlusSelectionRef = useRef<HardwareWalletAccountSelection | null>(null);
+  const setGridPlusSelection = (selection: HardwareWalletAccountSelection | null) => {
+    if (!selection && gridPlusSelectionRef.current) void chrome.runtime.sendMessage({ type: "gridPlusCancel", deviceId: gridPlusSelectionRef.current.deviceId }).catch(() => undefined);
+    gridPlusSelectionRef.current = selection;
+    setGridPlusState(selection);
+  };
   const [safeSelection, setSafeSelection] = useState<SafeOnboardingSelection | null>(null);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -256,12 +264,13 @@ export function useOnboardingController() {
   const clearCollectedSecrets = () => {
     setPrivateKey(""); setDerivedAddress(null); setCollectedMnemonic("");
     setCollectedSeedIndices([0]); setSeedGroupName(""); setSeedAccountDisplayName("");
-    setApiKey(""); setLedgerSelection(null); setTrezorSelection(null); setSafeSelection(null); setPassword(""); setConfirmPassword("");
+    setApiKey(""); setGridPlusSelection(null); setLedgerSelection(null); setTrezorSelection(null); setSafeSelection(null); setPassword(""); setConfirmPassword("");
   };
   const handleBack = () => {
     if (submittingRef.current) return;
     setErrors({}); setPassword(""); setConfirmPassword("");
     if (step === "password" && !createNewWallet) {
+      if (accountTypeChoice === "gridplus") setGridPlusSelection(null);
       setStep(ACCOUNT_SETUP_STEPS[accountTypeChoice]);
     } else {
       clearCollectedSecrets();
@@ -298,7 +307,7 @@ export function useOnboardingController() {
         seedGroupName,
         seedAccountDisplayName,
         ledgerSelection,
-        trezorSelection, safeSelection,
+        trezorSelection, gridPlusSelection, safeSelection,
         resolveAddress,
       });
       setApiKey("");
@@ -306,6 +315,7 @@ export function useOnboardingController() {
       setViewOnlyAddress("");
       setLedgerSelection(null);
       setTrezorSelection(null);
+      setGridPlusSelection(null);
       setPassword("");
       setConfirmPassword("");
       setCollectedMnemonic("");
@@ -334,6 +344,7 @@ export function useOnboardingController() {
     setPassword, confirmPassword, setConfirmPassword, showPassword,
     setShowPassword, isSubmitting, isResolvingAddress, setCollectedMnemonic,
     setCollectedSeedIndices, setSeedGroupName, setSeedAccountDisplayName,
+    gridPlusSelection, setGridPlusSelection,
     ledgerSelection, setLedgerSelection, trezorSelection, setTrezorSelection, safeSelection, setSafeSelection,
     errors, setErrors, handleContinue, handleBack, handleProgressStepClick,
     setupRecoveryError,

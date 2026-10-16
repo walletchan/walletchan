@@ -8,7 +8,7 @@ export type SwapAccountType =
   | "privateKey"
   | "seedPhrase"
   | "ledger"
-  | "trezor"
+  | "trezor" | "gridplus"
   | "impersonator"
   | "safe";
 

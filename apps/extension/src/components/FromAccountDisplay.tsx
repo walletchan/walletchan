@@ -1,3 +1,4 @@
+import { GridPlusAvatar } from "@/components/GridPlus/GridPlusAvatar";
 import { useState, useEffect, useMemo } from "react";
 import { HStack, VStack, Text, Box, Image } from "@chakra-ui/react";
 import { blo } from "blo";
@@ -14,7 +15,7 @@ interface FromAccountDisplayProps {
   chainId?: number;
 }
 
-export function FromAccountDisplay({ address, chainId: _chainId = 1 }: FromAccountDisplayProps) {
+export function FromAccountDisplay({ address }: FromAccountDisplayProps) {
   const [fromAccount, setFromAccount] = useState<Account | null>(null);
   const addresses = useMemo(() => [address], [address]);
   const { identities } = useEnsIdentities(addresses);
@@ -67,6 +68,8 @@ export function FromAccountDisplay({ address, chainId: _chainId = 1 }: FromAccou
         />
       ) : fromAccount?.type === "ledger" ? (
         <LedgerAvatar size={20} />
+      ) : fromAccount?.type === "gridplus" ? (
+        <GridPlusAvatar size={20} />
       ) : fromAccount?.type === "trezor" ? (
         <TrezorAvatar size={20} />
       ) : (

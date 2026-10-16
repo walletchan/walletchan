@@ -197,6 +197,8 @@ export function createBackgroundMessagePipeline(
     const ledgerRoute = routes.routeBackgroundLedgerMessage(message, sendResponse);
     if (ledgerRoute.handled) return ledgerRoute.keepChannelOpen;
 
+    const gridPlusRoute = routes.routeGridPlusMessage(message, sender, sendResponse);
+    if (gridPlusRoute.handled) return gridPlusRoute.keepChannelOpen;
     const trezorRoute = routes.routeBackgroundTrezorMessage(message, sendResponse);
     if (trezorRoute.handled) return trezorRoute.keepChannelOpen;
 

@@ -1312,9 +1312,8 @@ All `eth_signTypedData_v3` and `eth_signTypedData_v4` requests are validated bef
    without requiring particular primary types, calldata fields, or RPC probes.
 
 `signatures/externalTypedData.ts` loads the current account list only in the
-background and filters to direct signing accounts, matching MetaMask's EOA-only
-policy. Safe and view-only records do not add protected addresses; the pinned
-signer is always protected. An imported Safe can remain a verifier for external
+background and filters to direct signing accounts. Safe and view-only records
+do not add protected addresses; the pinned signer is always protected. An imported Safe can remain a verifier for external
 owner `SafeTx` signatures. There is no `SafeTx` primary-type exemption for EOAs.
 General signer classification comes from the exhaustive
 `accounts/accountTypePolicy.ts:ACCOUNT_TYPE_CAPABILITIES` table, shared by
@@ -3089,3 +3088,51 @@ Loading shows a status label; unavailable or incomplete history renders no notic
 Absence of warnings is never presented as proof of recipient safety. Only address-record updates are
 queried; ownership and resolver-change events do not trigger warnings. Offchain/L2
 Basename records are excluded.
+
+## Experimental GridPlus boundary (unreleased)
+
+See [GRIDPLUS.md](./GRIDPLUS.md). Existing-wallet pairing/import requires a coherent live master
+session; signing accepts existing master/agent and eligible passkey sessions.
+Encrypted `gridplusPairings` credentials use the general vault key with exact
+purpose/identity/generation binding, never a separate password or plaintext SDK
+state. Reset and final-account removal include pairing cleanup. Master recovery
+checks pairing decryptability and account references.
+
+The background owns auth, request/account/chain pinning, wallet UID, credential
+generation and final release checks. The sole runtime SDK import is in offscreen;
+its service-worker message listener checks the exact background script URL and
+returns secrets only through a transferred MessagePort. Secret-bearing requests
+must never use `runtime.sendMessage`, which broadcasts to UI listeners.
+
+Every returned message, typed-data or transaction signature is recovered against
+the imported address. Transaction bytes are rebuilt locally from reviewed fields.
+Typed data cannot silently fall back to digest-only signing. One device operation
+runs at a time; cancellation/lock prevents late release while retaining the slot
+until upstream settles. After the final broadcast authority gate, cancellation
+cannot misreport an already-started submission as an unsubmitted device request.
+
+SDK 4.0.0 is pinned and patched: zero retries, connect deadlines, bounded body
+streaming, no redirects/ambient credentials, and no typed-data hash fallback.
+Build-time dependency transforms remove dynamic global discovery/ASN.1 constructor
+generation while retaining existing CSP guards. Production relay destinations are
+fixed in `externalUrls.ts`; the loopback simulator requires a separate build flag
+and store packaging rejects that flag. Default and Firefox builds omit SDK
+authority; feature detection does not grant advanced account capabilities.
+
+Simulator acceptance and cryptographic regressions do not replace Lattice1 and
+SafeCard real-device QA, firmware coverage or dependency review before enabling
+the feature in a release.
+
+Initial GridPlus onboarding is a separate empty-wallet authority: only the exact
+onboarding document with a live keepalive lease may stage a pairing in memory.
+Tickets bind document ID, auth epoch and expiry; existing credentials/accounts or
+pairing residue reject this entry point. No pre-password persistence occurs.
+`gridPlusCompleteOnboarding` consumes its ticket, creates the normal master vault
+through the existing marker lifecycle, revalidates document ownership, and hands
+account import back to the master-only importer with device/path re-verification.
+Closing the document revokes both pre-password and finalizing tickets. Auth
+initialization only retains the intentionally consumed ticket in local call scope;
+other global stage state is cleared normally. Failed incomplete initialization
+uses existing rollback, including `gridplusPairings`; complete wallets are never
+wiped by delayed rollback. Ordinary UI/provider messages cannot invoke this
+onboarding exception.

@@ -41,6 +41,7 @@ export interface HardwareWalletFlowLayoutParts {
 
 export interface AddHardwareWalletFlowProps<Scheme extends string> {
   provider: HardwareWalletFlowProvider<Scheme>;
+  autoConnect?: boolean;
   onBack(): void;
   onComplete(): void;
   commitAccounts?(selection: HardwareWalletAccountSelection): Promise<void>;
@@ -49,6 +50,7 @@ export interface AddHardwareWalletFlowProps<Scheme extends string> {
 
 export default function AddHardwareWalletFlow<Scheme extends string>({
   provider,
+  autoConnect = false,
   onBack,
   onComplete,
   commitAccounts,
@@ -66,6 +68,7 @@ export default function AddHardwareWalletFlow<Scheme extends string>({
   const [existingAddresses, setExistingAddresses] = useState<Set<string>>(
     new Set(),
   );
+  const connectedOnMount = useRef(false);
   const activeOperationId = useRef<string | null>(null);
 
   useEffect(() => {
@@ -172,6 +175,15 @@ export default function AddHardwareWalletFlow<Scheme extends string>({
       setBusy(false);
     }
   };
+
+  const connectRef = useRef(connect);
+  connectRef.current = connect;
+  useEffect(() => {
+    if (autoConnect && !connectedOnMount.current) {
+      connectedOnMount.current = true;
+      void connectRef.current();
+    }
+  }, [autoConnect]);
 
   const changeScheme = (value: Scheme) => {
     setScheme(value);

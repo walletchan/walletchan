@@ -19,3 +19,8 @@ Provider domains supply local assets, copy, derivation options, and operations.
 Ledger and Chromium Trezor are wired through this shared UI. Trezor's full
 emulator and physical-device release gates remain tracked in
 [the Trezor guide](../../../../../_docs/TREZOR.md); Firefox does not expose the Trezor provider.
+
+Experimental GridPlus uses the same address picker and signing status. Its
+`autoConnect` option starts the shared picker after the separate pairing form
+finishes; existing provider flows retain their manual Connect action. See
+[GridPlus](../../../../../_docs/GRIDPLUS.md) for opt-in build and device gates.

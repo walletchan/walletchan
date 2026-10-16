@@ -1,3 +1,4 @@
+import { decodeGridPlusAccount } from "../gridplus/codecs";
 /**
  * Lowest-level account metadata repository.
  *
@@ -31,7 +32,9 @@ export async function getAccounts(): Promise<Account[]> {
     typeof account === "object" &&
     (account as { type?: unknown }).type === "trezor"
       ? decodeTrezorAccount(account)
-      : (account as Account),
+      : account && (account as { type?: unknown }).type === "gridplus"
+        ? decodeGridPlusAccount(account)
+        : (account as Account),
   );
 }
 

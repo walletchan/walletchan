@@ -33,7 +33,7 @@ export interface PublicWithdrawalOffer {
   readonly amountWei: bigint;
   readonly accountId: string;
   readonly accountAddress: string;
-  readonly accountType: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor";
+  readonly accountType: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor" | "gridplus";
   readonly activeAccountMatches: boolean;
   readonly sourceOperationId: string | null;
 }
@@ -152,7 +152,7 @@ export interface PublicRecoveryPreview {
   readonly createdAt: number;
   readonly accountId: string;
   readonly accountAddress: string;
-  readonly accountType: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor";
+  readonly accountType: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor" | "gridplus";
   readonly amountWei: bigint;
   readonly originalAmountWei: bigint;
   readonly withdrawnAmountWei: bigint;

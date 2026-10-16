@@ -1,0 +1,217 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index a78eb62001f784924eabc712b1e4234b5ee53c23..34e9c93196ac8840a3660e14bc41e82d7a4d4ebc 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -1602,15 +1602,41 @@ function selectDefFrom4byteABI(abiData, selector) {
+   }
+ }
+ async function fetchWithTimeout(url, options) {
+-  const { timeout = 8e3 } = options;
++  const { timeout = 8000 } = options;
+   const controller = new AbortController();
+-  const timeoutId = setTimeout(() => controller.abort(), timeout);
+-  const response = await fetch(url, {
+-    ...options,
+-    signal: controller.signal
+-  });
+-  clearTimeout(timeoutId);
+-  return response;
++  const timer = setTimeout(() => controller.abort(), timeout);
++  try {
++    const response = await fetch(url, {
++      ...options, signal: controller.signal, redirect: "error",
++      credentials: "omit", referrerPolicy: "no-referrer"
++    });
++    if (!response.ok) throw new Error("Lattice relay request failed");
++    const maxBytes = 1024 * 1024;
++    if (Number(response.headers.get("content-length")) > maxBytes) {
++      await response.body?.cancel();
++      throw new Error("Lattice relay response too large");
++    }
++    if (!response.body) throw new Error("Empty Lattice relay response");
++    const reader = response.body.getReader();
++    const chunks = [];
++    let total = 0;
++    try {
++      for (;;) {
++        const { done, value } = await reader.read();
++        if (done) break;
++        total += value.byteLength;
++        if (total > maxBytes) {
++          await reader.cancel();
++          throw new Error("Lattice relay response too large");
++        }
++        chunks.push(value);
++      }
++    } finally { reader.releaseLock(); }
++    const bytes = new Uint8Array(total);
++    let offset = 0;
++    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
++    return new Response(bytes, { status: response.status, headers: response.headers });
++  } finally { clearTimeout(timer); }
+ }
+ async function fetchAndCache(url, opts) {
+   try {
+@@ -2913,6 +2939,7 @@ var TransactionSchema = import_zod.z.any().refine(
+ // src/ethereum.ts
+ var { ecdsaRecover: ecdsaRecover2 } = import_secp256k12.default;
+ (0, import_cbor_bigdecimal.default)(import_cbor.default);
++import_cbor.default.Encoder.SEMANTIC_TYPES[import_bignumber2.default.name] = import_cbor.default.Encoder.SEMANTIC_TYPES[import_cbor_bigdecimal.default.BigNumber.name];
+ var buildEthereumMsgRequest = function(input) {
+   if (!input.payload || !input.protocol || !input.signerPath)
+     throw new Error(
+@@ -3523,6 +3550,7 @@ function buildEIP712Request(req, input) {
+       shouldPrehash = true;
+     }
+   });
++  if (shouldPrehash) throw new Error("Typed data exceeds on-device display limits");
+   if (fwConst.ethMsgPreHashAllowed && shouldPrehash) {
+     req.payload.writeUInt16LE(payload.length, off);
+     off += 2;
+@@ -3967,7 +3995,8 @@ var { msgSizes } = ProtocolConstants;
+ var { secure: szs } = msgSizes;
+ async function connectSecureRequest({
+   url,
+-  pubkey
++  pubkey,
++  timeout
+ }) {
+   const payloadData = serializeSecureRequestConnectPayloadData({
+     pubkey
+@@ -3978,7 +4007,7 @@ async function connectSecureRequest({
+     1 /* connect */,
+     payloadData
+   );
+-  const resp = await request({ url, payload: msg });
++  const resp = await request({ url, payload: msg, timeout });
+   if (resp.length !== szs.payload.response.connect - 1) {
+     throw new Error("Wrong Lattice response message size.");
+   }
+@@ -4216,7 +4245,8 @@ async function connect({
+   const url = `${baseUrl}/${deviceId}`;
+   const respPayloadData = await connectSecureRequest({
+     url,
+-    pubkey: client.publicKey
++    pubkey: client.publicKey,
++    timeout: client.timeout
+   });
+   const { isPaired, fwVersion, activeWallets, ephemeralPub } = await decodeConnectResponse(respPayloadData, key);
+   client.mutate({
+@@ -5079,7 +5109,7 @@ var Client = class {
+     this.isPaired = false;
+     this.activeWallets = DEFAULT_ACTIVE_WALLETS;
+     this.timeout = timeout || 6e4;
+-    this.retryCount = retryCount || 3;
++    this.retryCount = retryCount ?? 3;
+     this.skipRetryOnWrongWallet = skipRetryOnWrongWallet || false;
+     this.privKey = privKey || randomBytes(32);
+     this.key = getP256KeyPair(this.privKey);
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 793949dd1f22aec3542aa667b267b02c7c670cb8..d24c5b92ba118eebd4ad66b80775013d88278189 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -1528,15 +1528,41 @@ function selectDefFrom4byteABI(abiData, selector) {
+   }
+ }
+ async function fetchWithTimeout(url, options) {
+-  const { timeout = 8e3 } = options;
++  const { timeout = 8000 } = options;
+   const controller = new AbortController();
+-  const timeoutId = setTimeout(() => controller.abort(), timeout);
+-  const response = await fetch(url, {
+-    ...options,
+-    signal: controller.signal
+-  });
+-  clearTimeout(timeoutId);
+-  return response;
++  const timer = setTimeout(() => controller.abort(), timeout);
++  try {
++    const response = await fetch(url, {
++      ...options, signal: controller.signal, redirect: "error",
++      credentials: "omit", referrerPolicy: "no-referrer"
++    });
++    if (!response.ok) throw new Error("Lattice relay request failed");
++    const maxBytes = 1024 * 1024;
++    if (Number(response.headers.get("content-length")) > maxBytes) {
++      await response.body?.cancel();
++      throw new Error("Lattice relay response too large");
++    }
++    if (!response.body) throw new Error("Empty Lattice relay response");
++    const reader = response.body.getReader();
++    const chunks = [];
++    let total = 0;
++    try {
++      for (;;) {
++        const { done, value } = await reader.read();
++        if (done) break;
++        total += value.byteLength;
++        if (total > maxBytes) {
++          await reader.cancel();
++          throw new Error("Lattice relay response too large");
++        }
++        chunks.push(value);
++      }
++    } finally { reader.releaseLock(); }
++    const bytes = new Uint8Array(total);
++    let offset = 0;
++    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
++    return new Response(bytes, { status: response.status, headers: response.headers });
++  } finally { clearTimeout(timer); }
+ }
+ async function fetchAndCache(url, opts) {
+   try {
+@@ -2845,6 +2871,8 @@ var TransactionSchema = z.any().refine(
+ // src/ethereum.ts
+ var { ecdsaRecover: ecdsaRecover2 } = secp256k12;
+ bdec(cbor);
++// Bundlers can rename the separate ESM/CJS BigNumber constructors.
++cbor.Encoder.SEMANTIC_TYPES[BN2.name] = cbor.Encoder.SEMANTIC_TYPES[bdec.BigNumber.name];
+ var buildEthereumMsgRequest = function(input) {
+   if (!input.payload || !input.protocol || !input.signerPath)
+     throw new Error(
+@@ -3455,6 +3483,7 @@ function buildEIP712Request(req, input) {
+       shouldPrehash = true;
+     }
+   });
++  if (shouldPrehash) throw new Error("Typed data exceeds on-device display limits");
+   if (fwConst.ethMsgPreHashAllowed && shouldPrehash) {
+     req.payload.writeUInt16LE(payload.length, off);
+     off += 2;
+@@ -3899,7 +3928,8 @@ var { msgSizes } = ProtocolConstants;
+ var { secure: szs } = msgSizes;
+ async function connectSecureRequest({
+   url,
+-  pubkey
++  pubkey,
++  timeout
+ }) {
+   const payloadData = serializeSecureRequestConnectPayloadData({
+     pubkey
+@@ -3910,7 +3940,7 @@ async function connectSecureRequest({
+     1 /* connect */,
+     payloadData
+   );
+-  const resp = await request({ url, payload: msg });
++  const resp = await request({ url, payload: msg, timeout });
+   if (resp.length !== szs.payload.response.connect - 1) {
+     throw new Error("Wrong Lattice response message size.");
+   }
+@@ -4148,7 +4178,8 @@ async function connect({
+   const url = `${baseUrl}/${deviceId}`;
+   const respPayloadData = await connectSecureRequest({
+     url,
+-    pubkey: client.publicKey
++    pubkey: client.publicKey,
++    timeout: client.timeout
+   });
+   const { isPaired, fwVersion, activeWallets, ephemeralPub } = await decodeConnectResponse(respPayloadData, key);
+   client.mutate({
+@@ -5011,7 +5042,7 @@ var Client = class {
+     this.isPaired = false;
+     this.activeWallets = DEFAULT_ACTIVE_WALLETS;
+     this.timeout = timeout || 6e4;
+-    this.retryCount = retryCount || 3;
++    this.retryCount = retryCount ?? 3;
+     this.skipRetryOnWrongWallet = skipRetryOnWrongWallet || false;
+     this.privKey = privKey || randomBytes(32);
+     this.key = getP256KeyPair(this.privKey);

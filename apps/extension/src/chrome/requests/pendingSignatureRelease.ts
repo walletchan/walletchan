@@ -20,8 +20,8 @@ type PendingSignatureReleaseContext = PendingRequestLifecycleContext & {
 /** Discard a completed signature if account/transport/credential authority moved while signing. */
 export async function revalidatePendingSignatureBeforeRelease(
   pending: PendingSignatureReleaseContext,
-  expectedType: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor",
-  expectedHardwareBinding?: { deviceId: string; hdPath: string },
+  expectedType: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor" | "gridplus",
+  expectedHardwareBinding?: { deviceId: string; hdPath: string; walletUid?: string },
 ): Promise<{ authorized: true } | { authorized: false; error: string }> {
   return withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {
     if (!pending.accountId || !pending.accountAddress) {
@@ -33,9 +33,10 @@ export async function revalidatePendingSignatureBeforeRelease(
       account.type !== expectedType ||
       account.address.toLowerCase() !== pending.accountAddress.toLowerCase() ||
       (expectedHardwareBinding !== undefined &&
-        (account.type !== "ledger" && account.type !== "trezor" ||
+        (account.type !== "ledger" && account.type !== "trezor" && account.type !== "gridplus" ||
           account.deviceId !== expectedHardwareBinding.deviceId ||
-          account.hdPath !== expectedHardwareBinding.hdPath))
+          account.hdPath !== expectedHardwareBinding.hdPath ||
+          (expectedHardwareBinding.walletUid !== undefined && (account.type !== "gridplus" || account.walletUid !== expectedHardwareBinding.walletUid))))
     ) {
       return { authorized: false, error: "Pending request is no longer valid" };
     }

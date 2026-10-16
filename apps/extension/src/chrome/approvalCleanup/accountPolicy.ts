@@ -3,7 +3,7 @@ export type ApprovalCleanupEoaAccountType =
   | "privateKey"
   | "seedPhrase"
   | "ledger"
-  | "trezor"
+  | "trezor" | "gridplus"
   | "impersonator";
 
 export function supportsAtomicEoaApprovalCleanup(

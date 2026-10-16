@@ -336,8 +336,8 @@ export function assertErc7715PermissionEditIsAllowed(
     ? getErc7715PermissionMaxAmount(edited)
     : null;
 
-  // MetaMask allows users to change non-stream expiry even when dapps lock
-  // permission-term edits with isAdjustmentAllowed: false.
+  // Non-stream expiry remains editable even when dapps lock permission-term
+  // edits with isAdjustmentAllowed: false.
   const permissionTermsChanged =
     editedAmount !== originalAmount ||
     editedStart !== originalStart ||

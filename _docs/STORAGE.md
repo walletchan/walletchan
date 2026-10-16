@@ -495,3 +495,35 @@ Safe signature review adds `"safe"` to the existing optional `accountType` in
 required field changes. New Safe records are review/reject-only; direct-signer
 confirmation and release remain denied. No migration is needed for this additive
 account type value.
+
+## Experimental GridPlus (unreleased)
+
+`gridplusPairings` is an additive local-storage key, owned by
+`chrome/gridplus/repository.ts`: `{ version: 1, records: Record<pairingId, pairing> }`.
+Each pairing stores the six-character relay device ID, generation, label, timestamp
+and `encryptedCredential` using the existing vault-key AES-GCM envelope (`salt: ""`).
+The encrypted payload binds version, purpose `gridplus-pairing`, pairing ID, device
+ID, generation and the static SDK pairing private key. Decryption validates all
+bindings. No SDK session/ephemeral state or plaintext pairing key is persisted.
+
+A missing key means no pairings; malformed or unknown versions fail closed.
+No migration is needed for existing account models. Public GridPlus account records
+add `type: "gridplus"`, opaque pairing ID in `deviceId`, wallet/SafeCard `walletUid`,
+`hdPath` and `hdIndex`; they contain no signing secret. Account import commits
+accounts and encrypted pairing metadata together under the secret mutation locks.
+Master recovery validates every pairing and every referenced pairing ID. Master
+password rotation preserves the general vault key, so no separate re-encryption
+is needed. Agent and eligible passkey sessions can use the key for signing but
+cannot create pairings. Removing the final reference removes its credential;
+reset includes `gridplusPairings`. Disabled builds still decode public metadata.
+
+Staged setup is document/epoch-bound for five minutes and cleared synchronously
+on session teardown. SDK state crosses only a targeted service-worker/offscreen
+MessageChannel and is discarded after the operation/setup.
+
+GridPlus initial-onboarding stages are memory-only and write no storage before
+the password step. `gridplusPairings` is authoritative residue for fresh-wallet
+preflight: an orphaned or malformed record must never be silently overwritten.
+The normal onboarding marker and vault formats are unchanged. Finalization uses
+normal vault initialization, encrypted account import and incomplete-wallet
+rollback; the reset manifest already includes the pairing key.

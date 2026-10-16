@@ -8,7 +8,7 @@
 > authentication through WalletChan's Bankr/private-key/seed-phrase accounts,
 > transaction proposals, approvals, execution, message signing, dapp and
 > WalletConnect compatibility, Safe Transaction Service, ERC-4337, gas UX,
-> Ambire and Rabby behavior, security, and rollout gates
+> security, and rollout gates
 
 > Implementation PRD: [`SAFE_ACCOUNTS_PRD.md`](./SAFE_ACCOUNTS_PRD.md)
 
@@ -306,10 +306,8 @@ validated no-auth Safe public RPC fallback. Do not accept “has contract code�
 as sufficient proof: verify Safe behavior and deployment lineage, read live
 owners/threshold/nonce, and show where it was found.
 
-Ambire probes enabled supported networks, then uses Safe creation and info data.
-Rabby probes supported chains by trying to read Safe owners and stores the
-chains per address. WalletChan should combine the good parts: chain discovery
-plus stronger canonical singleton/proxy and live-state verification.
+WalletChan should combine supported-chain discovery with canonical
+singleton/proxy verification and fresh onchain configuration checks.
 
 ### Auto-linking and changes
 
@@ -327,93 +325,21 @@ When Safe ownership changes:
 - contract owners remain visible but unsupported;
 - the UI should show “Safe settings changed” before allowing another action.
 
-## Market and inspected-code comparison
+## Integration requirements
 
-### Summary
-
-| Dimension | Ambire | Rabby | Recommended WalletChan |
-| --- | --- | --- | --- |
-| Import | Paste address; scan supported enabled networks | Paste address; scan supported chains | Auto-discovery plus manual import |
-| Owner model | Safe carries associated imported keys | Separate Gnosis keyring; user chooses an owner/executor | Safe with linked WalletChan owner capabilities |
-| Pending coordination | Safe API Kit; imports txs/messages into common request queue | Dedicated Safe transaction/message queue | Unified Activity plus focused Approvals inbox |
-| Proposal validation | Rich conversion/humanization; code contains a TODO about trusting returned Safe tx | Rebuilds hashes and validates confirmations before queue display | Recompute hash, validate every signature, then clear-sign underlying calls |
-| Batch | MultiSend delegatecall | SDK-built Safe transaction | Official Protocol Kit MultiSend with strict target/version allowlist |
-| Execution | Another EOA broadcasts; native fee only for Safe path | Selected account executes | Selected owner/executor or WalletChan sponsor |
-| Unsupported configuration | Module-owned null-owner Safe becomes view-only | General SDK path, fewer visible import restrictions | Read-only for unfamiliar versions/authority until supported |
-| Dapp UX | Common queued request architecture | Safe-specific approval drawer and queue | Common confirmation plus explicit Safe lifecycle |
-
-### Ambire findings
-
-Ambire has the cleaner account abstraction. A Safe has `safeCreation` metadata
-and is routed through a Safe-specific `BaseAccount` implementation. It:
-
-- scans an explicit Safe-network list;
-- reads deployment/code and Safe Transaction Service creation/config data;
-- marks a Safe whose only owner is the null owner as requiring unsupported
-  modules and imports it view-only;
-- uses `@safe-global/api-kit` for proposing, confirming, pending transactions,
-  messages, and executed-state resolution;
-- converts Safe proposals into the same call request model used elsewhere;
-- decodes MultiSend calls for human-readable review;
-- sorts/combines owner signatures and broadcasts `execTransaction` through a
-  separate EOA;
-- treats Safe execution gas as native-token-only and does not currently use
-  ERC-4337 for Safe accounts;
-- accounts for Safe-specific simulation/gas differences; and
-- prevents undeployed Safe message signing on a network.
-
-The most important warning is in Ambire's own source: when an `AccountOp`
-already contains a Safe Transaction Service object, `getSafeTxn` has a TODO
-asking whether blindly trusting it is acceptable. WalletChan should close that
-gap by reconstructing the transaction from locally verified fields and
-recomputing the hash before signing.
-
-Inspected Ambire commit:
-`54db83b1fdb54db345e418cf930cf8edcd9c810a`.
-
-- [Safe account implementation](https://github.com/AmbireTech/extension/blob/54db83b1fdb54db345e418cf930cf8edcd9c810a/src/ambire-common/src/libs/account/Safe.ts)
-- [Safe transaction construction, API Kit, MultiSend decoding, and validation helpers](https://github.com/AmbireTech/extension/blob/54db83b1fdb54db345e418cf930cf8edcd9c810a/src/ambire-common/src/libs/safe/safe.ts)
-- [Safe discovery and unsupported-module gate](https://github.com/AmbireTech/extension/blob/54db83b1fdb54db345e418cf930cf8edcd9c810a/src/ambire-common/src/controllers/safe/safe.ts)
-- [Safe import UI](https://github.com/AmbireTech/extension/blob/54db83b1fdb54db345e418cf930cf8edcd9c810a/src/web/modules/auth/screens/SafeImportScreen/SafeImportScreen.tsx)
-- [Safe-supported network and MultiSend constants](https://github.com/AmbireTech/extension/blob/54db83b1fdb54db345e418cf930cf8edcd9c810a/src/ambire-common/src/consts/safe.ts)
-- [Safe signing/proposal integration](https://github.com/AmbireTech/extension/blob/54db83b1fdb54db345e418cf930cf8edcd9c810a/src/ambire-common/src/controllers/signAccountOp/signAccountOp.ts)
-
-### Rabby findings
-
-Rabby models Safe as a dedicated `Gnosis` keyring. It:
-
-- imports an address only after finding Safe owner data on supported chains;
-- stores a per-address list of networks and periodically expands it;
-- builds version-aware Safe EIP-712 typed data, including the pre-1.3 domain
-  difference;
-- separates transaction build, owner confirmation, service publication, and
-  execution;
-- maintains dedicated transaction and message queues across every discovered
-  chain;
-- displays owner confirmation progress and groups conflicting same-nonce
-  proposals;
-- lets the user view, sign, execute, replace, or reject queued proposals;
-- reconstructs a service transaction and checks that its hash matches;
-- validates each service-returned confirmation before showing it as trusted;
-- selects a separate account for the outer execution transaction; and
-- changes send/gas behavior for Safe accounts rather than reserving native gas
-  as if the Safe itself were an EOA.
-
-Rabby's strongest reusable UX idea is the cross-chain Safe queue with visible
-threshold progress. Its main architectural caution is the mutable singleton
-state (`currentTransaction`, `currentSafeMessage`, `safeInstance`) in one
-keyring. WalletChan's persistent concurrent pending-request model should keep
-each Safe proposal isolated by chain, Safe address, nonce, and `safeTxHash`.
-
-Inspected Rabby commit:
-`69cd2655d634ee9d8b838015d97df53e11364264`.
-
-- [Gnosis keyring and version-aware signing](https://github.com/RabbyHub/Rabby/blob/69cd2655d634ee9d8b838015d97df53e11364264/src/background/service/keyring/eth-gnosis-keyring.ts)
-- [Safe service construction](https://github.com/RabbyHub/Rabby/blob/69cd2655d634ee9d8b838015d97df53e11364264/src/background/utils/safe.ts)
-- [Import and chain discovery controller](https://github.com/RabbyHub/Rabby/blob/69cd2655d634ee9d8b838015d97df53e11364264/src/background/controller/wallet.ts)
-- [Safe import UI](https://github.com/RabbyHub/Rabby/blob/69cd2655d634ee9d8b838015d97df53e11364264/src/ui/views/ImportGnosisAddress/index.tsx)
-- [Cross-chain transaction queue and confirmation validation](https://github.com/RabbyHub/Rabby/blob/69cd2655d634ee9d8b838015d97df53e11364264/src/ui/views/GnosisQueue/components/GnosisTransactionQueue/GnosisTransactionQueueList.tsx)
-- [Cross-chain message queue](https://github.com/RabbyHub/Rabby/tree/69cd2655d634ee9d8b838015d97df53e11364264/src/ui/views/GnosisQueue/components/GnosisMessageQueue)
+- Import into the common account model, with independently verified chain state.
+- Show unfamiliar versions, modules, guards, fallback handlers, or unsupported
+  owners as observe-only until the required authority is explicitly supported.
+- Use a cross-chain approvals inbox with threshold and per-owner progress.
+- Reconstruct every service-provided transaction and recompute its hash locally.
+- Validate every owner confirmation before treating it as trusted.
+- Decode MultiSend calls and allow only reviewed target/version combinations.
+- Keep proposal creation, owner approval, service publication, and onchain
+  execution separate, with an explicitly selected executor.
+- Isolate pending proposals by chain, Safe address, nonce, and `safeTxHash`;
+  never rely on one mutable current-transaction singleton.
+- Use version-aware EIP-712 domains, including pre-1.3 Safe differences.
+- Keep undeployed-Safe message signing and unsupported fee paths disabled.
 
 ## Proposed UX
 
@@ -771,8 +697,7 @@ API key and quota planning. The official API Kit constructor supports a custom
 Transaction Service URL.
 
 The implemented privacy model uses credential-free official Safe Transaction
-Service origins directly from the extension, matching Ambire's client-side
-coordination model. WalletChan does not proxy owner discovery, proposal reads,
+Service origins directly from the extension. WalletChan does not proxy owner discovery, proposal reads,
 or writes. The extension pins origins and operations and applies response byte
 limits, deadlines, schema validation, pagination caps, and local authority
 verification. An extension-bundled API key would be public and must never be
@@ -1228,18 +1153,6 @@ core “bring your existing Safe” value proposition.
 - [EIP-1271](https://eips.ethereum.org/EIPS/eip-1271)
 - [ERC-4337](https://eips.ethereum.org/EIPS/eip-4337)
 - [EIP-5792](https://eips.ethereum.org/EIPS/eip-5792)
-
-### Inspected wallet code
-
-- [Ambire Safe account implementation](https://github.com/AmbireTech/extension/blob/54db83b1fdb54db345e418cf930cf8edcd9c810a/src/ambire-common/src/libs/account/Safe.ts)
-- [Ambire Safe library](https://github.com/AmbireTech/extension/blob/54db83b1fdb54db345e418cf930cf8edcd9c810a/src/ambire-common/src/libs/safe/safe.ts)
-- [Ambire Safe controller](https://github.com/AmbireTech/extension/blob/54db83b1fdb54db345e418cf930cf8edcd9c810a/src/ambire-common/src/controllers/safe/safe.ts)
-- [Ambire Safe import UI](https://github.com/AmbireTech/extension/blob/54db83b1fdb54db345e418cf930cf8edcd9c810a/src/web/modules/auth/screens/SafeImportScreen/SafeImportScreen.tsx)
-- [Rabby Gnosis keyring](https://github.com/RabbyHub/Rabby/blob/69cd2655d634ee9d8b838015d97df53e11364264/src/background/service/keyring/eth-gnosis-keyring.ts)
-- [Rabby Safe service adapter](https://github.com/RabbyHub/Rabby/blob/69cd2655d634ee9d8b838015d97df53e11364264/src/background/utils/safe.ts)
-- [Rabby import/controller flows](https://github.com/RabbyHub/Rabby/blob/69cd2655d634ee9d8b838015d97df53e11364264/src/background/controller/wallet.ts)
-- [Rabby Safe import UI](https://github.com/RabbyHub/Rabby/blob/69cd2655d634ee9d8b838015d97df53e11364264/src/ui/views/ImportGnosisAddress/index.tsx)
-- [Rabby Safe transaction queue](https://github.com/RabbyHub/Rabby/blob/69cd2655d634ee9d8b838015d97df53e11364264/src/ui/views/GnosisQueue/components/GnosisTransactionQueue/GnosisTransactionQueueList.tsx)
 
 ## Bottom line
 

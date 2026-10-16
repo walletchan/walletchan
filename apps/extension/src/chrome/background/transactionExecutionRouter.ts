@@ -3,14 +3,14 @@ import {
   HANDLED_TRANSACTION_EXECUTION_ASYNC as HANDLED_ASYNC,
   getFeePaymentOptionsForMessage,
   prepareFeePaymentQuoteForMessage,
-  respondToTransactionExecution,
+  respondToTransactionExecution, getHardwareTransactionHandler,
   transactionExecutionError as errorMessage,
   validatedFeePaymentToken,
   type BackgroundTransactionExecutionDependencies, type BackgroundTransactionExecutionRouteResult,
 } from "./transactionExecutionRouterSupport";
 export type { BackgroundTransactionExecutionDependencies, BackgroundTransactionExecutionRouteResult } from "./transactionExecutionRouterSupport";
 export const BACKGROUND_TRANSACTION_EXECUTION_MESSAGE_TYPES = [
-  "getTransactionNonce", "prepareTransactionReplacement", "confirmTransaction", "confirmTransactionAsync", "confirmTransactionAsyncPK", "confirmTransactionAsyncLedger", "confirmTransactionAsyncTrezor", "confirmImpersonatedTransaction", "getFeePaymentOptions", "prepareFeePaymentQuote", "initiateTransfer",
+  "getTransactionNonce", "prepareTransactionReplacement", "confirmTransaction", "confirmTransactionAsync", "confirmTransactionAsyncPK", "confirmTransactionAsyncLedger", "confirmTransactionAsyncTrezor", "confirmTransactionAsyncGridPlus", "confirmImpersonatedTransaction", "getFeePaymentOptions", "prepareFeePaymentQuote", "initiateTransfer",
 ] as const;
 export function createBackgroundTransactionExecutionMessageRouter(
   dependencies: BackgroundTransactionExecutionDependencies,
@@ -147,13 +147,11 @@ export function createBackgroundTransactionExecutionMessageRouter(
         return HANDLED_ASYNC;
       }
       case "confirmTransactionAsyncLedger":
+      case "confirmTransactionAsyncGridPlus":
       case "confirmTransactionAsyncTrezor": {
-        const isTrezor = message.type === "confirmTransactionAsyncTrezor";
         const tabId = message.tabId || sender.tab?.id;
         const txId = typeof message.txId === "string" ? message.txId : "";
-        const confirmHardwareTransaction = isTrezor
-          ? dependencies.handleConfirmTransactionAsyncTrezor
-          : dependencies.handleConfirmTransactionAsyncLedger;
+        const confirmHardwareTransaction = getHardwareTransactionHandler(dependencies, message.type);
         dependencies
           .runPendingRequestResolution({
             family: "transaction",
@@ -177,7 +175,7 @@ export function createBackgroundTransactionExecutionMessageRouter(
               success: false,
               error: errorMessage(
                 error,
-                `Failed to confirm ${isTrezor ? "Trezor" : "Ledger"} transaction`,
+                "Failed to confirm hardware transaction",
               ),
             }),
           );

@@ -266,3 +266,15 @@ types rather than introducing another account-type allowlist.
 8. Lower the source-size ratchet and update the domain audit map.
 9. Update `_docs/IMPLEMENTATION.md` only when runtime UI architecture or flow
    changed; do not duplicate styling rules here.
+
+### Experimental GridPlus setup
+
+`components/GridPlus/` owns device-ID/pairing-code presentation and its trusted
+message adapter. It hands paired setup to the existing shared hardware address
+picker (`autoConnect` is opt-in), avatar and signing status primitives. SDK state
+and credentials never enter React. Setup is a full-tab route gated by the
+Chromium experimental build flag. See [GRIDPLUS.md](./GRIDPLUS.md).
+
+`pages/onboarding/GridPlusOnboardingStep.tsx` supplies the existing onboarding
+canvas and footer to the shared GridPlus pairing/address UI. Selection remains
+public in the controller; credential ownership and finalization stay background-only.

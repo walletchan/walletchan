@@ -37,7 +37,7 @@ export function useStakingController(input: {
   }, [input.accountId, input.accountType]);
 
   const prepare = useCallback((action: PreparedStakingPlan["action"], amount: bigint) => {
-    if (!input.state || input.accountType === "impersonator") return;
+    if (!input.state || (input.accountType === "impersonator" || input.accountType === "gridplus")) return;
     const transactions = buildStakingTransactions({
       action,
       amount,
@@ -70,7 +70,7 @@ export function useStakingController(input: {
   }, []);
 
   const confirm = useCallback(async () => {
-    if (!plan || input.accountType === "impersonator") return;
+    if (!plan || (input.accountType === "impersonator" || input.accountType === "gridplus")) return;
     setSubmitting(true);
     const common = {
       originalTransactions: plan.transactions,

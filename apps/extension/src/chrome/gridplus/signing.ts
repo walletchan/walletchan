@@ -1,0 +1,95 @@
+import { createWalletClient, getAddress, getTypesForEIP712Domain, hashTypedData, http, keccak256,
+  serializeTransaction, toHex, type Hex, type TransactionSerializable, type TypedData } from "viem";
+import { RPC_URLS, VIEM_CHAINS, buildCustomViemChain } from "../../constants/chainRegistry";
+import { getStoredResolvedChainById } from "../../lib/chains";
+import { broadcastSerializedTransaction, type SignedTransaction } from "../localSigner";
+import type { TransactionParams } from "../bankr/submission";
+import type { SignatureMethod } from "../requests/pendingSignatureStorage";
+import type { GridPlusAccount } from "./types";
+import { withGridPlusClient } from "./client";
+import { gridPlusSdk } from "./sdk";
+import { gridPlusPathIndices } from "./derivation";
+import { verifyGridPlusDigest, verifyGridPlusMessage, verifyGridPlusTransaction } from "./verification";
+
+export async function signGridPlusTypedDataForAccount(input: { opId: string; account: GridPlusAccount; typedData: object; chainId: number }): Promise<Hex> {
+  const supplied = input.typedData as { types: TypedData; primaryType: string; domain: Record<string, unknown>; message: Record<string, unknown> };
+  const typedData = { ...supplied, types: { EIP712Domain: getTypesForEIP712Domain({ domain: supplied.domain }), ...supplied.types } };
+  if (typedData.domain.chainId !== undefined && Number(typedData.domain.chainId) !== input.chainId) throw new Error("Typed data chain does not match the request.");
+  const hash = hashTypedData(typedData as never);
+  return withGridPlusClient(input, async (client, guard) => {
+    const result = await client.sign({ currency: "ETH_MSG", data: {
+      curveType: gridPlusSdk.signing.CURVES.SECP256K1, hashType: gridPlusSdk.signing.HASHES.KECCAK256,
+      protocol: "eip712", payload: typedData as never,
+      signerPath: gridPlusPathIndices(input.account.hdPath),
+    } });
+    const signature = await verifyGridPlusDigest(hash, result.sig, input.account.address);
+    await guard();
+    return signature;
+  });
+}
+
+export async function signGridPlusSignatureRequest(input: { opId: string; account: GridPlusAccount; method: SignatureMethod; params: unknown[]; chainId: number }): Promise<Hex> {
+  if (input.method === "eth_sign") throw new Error("eth_sign is not supported for GridPlus.");
+  if (input.method === "eth_signTypedData_v3" || input.method === "eth_signTypedData_v4") {
+    const raw = input.params[1];
+    const typedData = typeof raw === "string" ? JSON.parse(raw) : raw;
+    return signGridPlusTypedDataForAccount({ ...input, typedData });
+  }
+  if (input.method !== "personal_sign") throw new Error("Unsupported GridPlus signing method.");
+  const raw = input.params[0];
+  if (typeof raw !== "string") throw new Error("Invalid message.");
+  const message = raw.startsWith("0x") ? raw as Hex : toHex(raw);
+  return withGridPlusClient(input, async (client, guard) => {
+    const result = await client.sign({ currency: "ETH_MSG", data: {
+      curveType: gridPlusSdk.signing.CURVES.SECP256K1, hashType: gridPlusSdk.signing.HASHES.KECCAK256,
+      protocol: "signPersonal", payload: message,
+      signerPath: gridPlusPathIndices(input.account.hdPath),
+    } });
+    const signature = await verifyGridPlusMessage(message, result.sig, input.account.address);
+    await guard();
+    return signature;
+  });
+}
+
+export async function signAndBroadcastGridPlusTransaction(input: {
+  opId: string; account: GridPlusAccount; tx: TransactionParams & { nonce: number };
+  gasOverrides?: { gasLimit: string; maxFeePerGas: string; maxPriorityFeePerGas: string };
+  beforeBroadcast?: (prepared: { serializedTransaction: Hex; transactionHash: Hex }) => Promise<void>;
+}): Promise<SignedTransaction> {
+  const resolved = await getStoredResolvedChainById(input.tx.chainId);
+  const rpc = resolved?.rpcUrl || RPC_URLS[input.tx.chainId];
+  if (!rpc) throw new Error("No RPC configured for this chain.");
+  const chain = VIEM_CHAINS[input.tx.chainId] || buildCustomViemChain(input.tx.chainId,
+    resolved?.name || `Chain ${input.tx.chainId}`, rpc, resolved?.nativeCurrency, resolved?.explorer || undefined);
+  const client = createWalletClient({ chain, transport: http(rpc, { timeout: 30_000 }) });
+  const tx = input.gasOverrides ? { ...input.tx, gas: input.gasOverrides.gasLimit,
+    maxFeePerGas: input.gasOverrides.maxFeePerGas, maxPriorityFeePerGas: input.gasOverrides.maxPriorityFeePerGas, gasPrice: undefined } : input.tx;
+  const prepared = await client.prepareTransactionRequest({
+    account: getAddress(input.account.address), chain,
+    to: tx.to ? getAddress(tx.to) : undefined, data: (tx.data || "0x") as Hex,
+    value: BigInt(tx.value || "0"), nonce: tx.nonce,
+    ...(tx.gas ? { gas: BigInt(tx.gas) } : {}), ...(tx.gasPrice ? { gasPrice: BigInt(tx.gasPrice) } : {}),
+    ...(tx.maxFeePerGas ? { maxFeePerGas: BigInt(tx.maxFeePerGas) } : {}),
+    ...(tx.maxPriorityFeePerGas ? { maxPriorityFeePerGas: BigInt(tx.maxPriorityFeePerGas) } : {}),
+  } as never);
+  const transaction = { ...prepared } as Record<string, unknown>;
+  delete transaction.account; delete transaction.chain; delete transaction.from;
+  if (transaction.type !== "legacy" && transaction.type !== "eip1559") throw new Error("GridPlus supports legacy and EIP-1559 transactions only.");
+  const serializable = transaction as TransactionSerializable;
+  return withGridPlusClient({ ...input, releasesTransaction: true }, async (device, guard, beginEffect) => {
+    const result = await device.sign({ data: {
+      signerPath: gridPlusPathIndices(input.account.hdPath), payload: serializeTransaction(serializable),
+      curveType: gridPlusSdk.signing.CURVES.SECP256K1, hashType: gridPlusSdk.signing.HASHES.KECCAK256,
+      encodingType: gridPlusSdk.signing.ENCODINGS.EVM,
+    } });
+    const serializedTransaction = await verifyGridPlusTransaction(serializable, result.sig, input.account.address);
+    if ((result.tx && result.tx.replace(/^0x/, "").toLowerCase() !== serializedTransaction.slice(2).toLowerCase()) ||
+        (result.txHash && result.txHash.toLowerCase() !== keccak256(serializedTransaction).toLowerCase())) throw new Error("Lattice returned inconsistent transaction bytes.");
+    await guard();
+    await input.beforeBroadcast?.({ serializedTransaction, transactionHash: keccak256(serializedTransaction) });
+    await guard();
+    beginEffect();
+    const broadcast = await broadcastSerializedTransaction(client as never, serializedTransaction, { chainId: input.tx.chainId, supportsSyncSend: false });
+    return { ...broadcast, signedGasLimit: serializable.gas };
+  });
+}

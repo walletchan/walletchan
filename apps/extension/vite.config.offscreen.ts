@@ -1,3 +1,4 @@
+import { gridPlusCspCompatibility } from "./scripts/gridplus-build-boundary";
 import { defineConfig, type Plugin } from "vite";
 import path from "path";
 import { sharedConfig, sharedBuildConfig, buildDir } from "./vite.config";
@@ -43,7 +44,7 @@ export default defineConfig({
       "reflect-metadata": "reflect-metadata/lite",
     },
   },
-  plugins: [hardwareOffscreenCspBoundary()],
+  plugins: [...sharedConfig.plugins, gridPlusCspCompatibility(), hardwareOffscreenCspBoundary()],
   build: {
     ...sharedBuildConfig,
     outDir: `${buildDir}/static/js`,

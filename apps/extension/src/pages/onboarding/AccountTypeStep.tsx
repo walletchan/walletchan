@@ -1,7 +1,8 @@
 import { Box, Image, Text, VStack } from "@chakra-ui/react";
 import { ChevronRightIcon } from "@chakra-ui/icons";
 import { ListSurface, ListItem, ListItemContent, ListItemTitle, ListItemMedia, ListItemActions } from "@/components/ui";
-import { TREZOR_BUILD_ENABLED } from "@/app/buildFeatures";
+import { GridPlusLogo } from "@/components/GridPlus/GridPlusLogo";
+import { GRIDPLUS_BUILD_ENABLED, TREZOR_BUILD_ENABLED } from "@/app/buildFeatures";
 import { TrezorLogo } from "@/components/Trezor/TrezorLogo";
 import { LedgerLogo } from "@/components/Ledger/LedgerLogo";
 import { EyeIcon, KeyIcon, SeedIcon, SafeIcon } from "@/components/shared/AccountTypeIcons";
@@ -17,8 +18,9 @@ export function AccountTypeStep({ onChoose, onBack }: {
   const trezorAvailable = TREZOR_BUILD_ENABLED && typeof chrome !== "undefined" &&
     "offscreen" in chrome && typeof chrome.runtime?.getContexts === "function";
   const options = [
-    { title: "Trezor", type: "trezor", group: "Connect", icon: <TrezorLogo variant="lettermark" h="22px" /> },
     { title: "Ledger", type: "ledger", group: "Connect", icon: <LedgerLogo variant="lettermark" w="20px" /> },
+    { title: "Trezor", type: "trezor", group: "Connect", icon: <TrezorLogo variant="lettermark" h="22px" /> },
+    ...(GRIDPLUS_BUILD_ENABLED && typeof chrome !== "undefined" && "offscreen" in chrome ? [{ title: "GridPlus", type: "gridplus", group: "Connect", icon: <GridPlusLogo aria-hidden="true" variant="lettermark" w="32px" /> } as const] : []),
     { title: "Safe", type: "safe", group: "Connect", icon: <SafeIcon boxSize="24px" color="status.success.emphasis" /> },
     { title: "Bankr API", type: "bankr", group: "Connect", icon: <Image src="/bankr-icon.png" alt="" boxSize="32px" /> },
     { title: "Private Key", type: "privateKey", group: "Import", icon: <KeyIcon boxSize="20px" /> },

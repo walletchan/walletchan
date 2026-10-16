@@ -1,3 +1,4 @@
+import { gridPlusCspCompatibility, gridPlusReleaseBoundary } from "./scripts/gridplus-build-boundary";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import path from "path";
 import { minify as minifyJavaScript } from "terser";
@@ -157,6 +158,7 @@ export default defineConfig(({ mode }) => {
       ...sharedConfig.resolve,
       alias: {
         ...sharedConfig.resolve.alias,
+
         // WalletKit imports its optional Pay client unconditionally. The
         // upstream Pay browser bundle contains dynamic-code/WebAssembly loaders
         // that violate the extension's strict MV3 CSP. WalletChan does not expose
@@ -188,6 +190,8 @@ export default defineConfig(({ mode }) => {
       },
     },
     plugins: [
+      gridPlusReleaseBoundary(__dirname, !isFirefox && process.env.VITE_GRIDPLUS_ENABLED === "true"),
+      gridPlusCspCompatibility(),
       tsconfigPaths(),
       nodePolyfills({
         exclude: ["console"],

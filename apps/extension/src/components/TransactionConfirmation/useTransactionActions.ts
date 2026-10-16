@@ -85,6 +85,7 @@ export function useTransactionActions({
         ? "confirmImpersonatedTransaction"
         : accountType === "ledger"
         ? "confirmTransactionAsyncLedger"
+        : accountType === "gridplus" ? "confirmTransactionAsyncGridPlus"
         : accountType === "trezor"
         ? "confirmTransactionAsyncTrezor"
         : accountType === "privateKey" || accountType === "seedPhrase"

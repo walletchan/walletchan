@@ -48,6 +48,8 @@ export function evaluateTokenFeePaymentEligibility(input: {
     const accountLabel =
       input.accountType === "ledger"
         ? "Ledger"
+        : input.accountType === "gridplus"
+          ? "GridPlus"
         : input.accountType === "trezor"
           ? "Trezor"
           : null;

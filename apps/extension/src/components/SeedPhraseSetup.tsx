@@ -481,8 +481,7 @@ function SeedPhraseSetup({
 
   // Address picker (shown after validating an imported mnemonic).
   // Lets the user select one or more addresses to import — covers wallets that
-  // shifted the user's "first" address to a non-zero BIP44 index, and matches
-  // MetaMask/Rabby's standard import UX.
+  // shifted the user's "first" address to a non-zero BIP44 index.
   if (mode === "pick" && pickerMnemonic) {
     return (
       <SeedAddressPicker

@@ -67,7 +67,7 @@ export interface UnshieldOperation {
   readonly errorCode: string | null;
   readonly accountId: string | null;
   readonly accountAddress: string | null;
-  readonly accountType: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor" | null;
+  readonly accountType: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor" | "gridplus" | null;
   readonly gasLimit: bigint | null;
   readonly maxFeePerGas: bigint | null;
   readonly gasFeeEstimateWei: bigint | null;
@@ -187,7 +187,7 @@ export function parseUnshieldOperation(value: unknown): UnshieldOperation | null
     accountId: isDirect ? value.accountId as string : null,
     accountAddress: isDirect ? value.accountAddress as string : null,
     accountType: isDirect
-      ? value.accountType as "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor"
+      ? value.accountType as "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor" | "gridplus"
       : null,
     gasLimit,
     maxFeePerGas,

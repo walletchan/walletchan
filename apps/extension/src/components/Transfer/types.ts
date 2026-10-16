@@ -6,7 +6,7 @@ export type TransferAccountType =
   | "privateKey"
   | "seedPhrase"
   | "ledger"
-  | "trezor"
+  | "trezor" | "gridplus"
   | "impersonator"
   | "safe";
 

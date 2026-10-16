@@ -1,3 +1,4 @@
+import type { HardwareWalletAccountSelection } from "@/components/HardwareWallet/types";
 import type { LedgerAccountSelection } from "@/components/Ledger/AddLedgerFlow";
 import type { TrezorAccountSelection } from "@/components/Trezor/AddTrezorFlow";
 import { validateAndDeriveAddress } from "@/utils/privateKeyUtils";
@@ -24,6 +25,7 @@ interface OnboardingSubmissionInput {
   seedAccountDisplayName: string;
   ledgerSelection: LedgerAccountSelection | null;
   trezorSelection: TrezorAccountSelection | null;
+  gridPlusSelection?: HardwareWalletAccountSelection | null;
   safeSelection?: SafeOnboardingSelection | null;
   resolveAddress(input: string): Promise<string | null>;
 }
@@ -73,21 +75,24 @@ export async function submitOnboardingAccount(
       throw new Error("Connect your Trezor and select at least one account");
     }
 
-    const initialization = await requireSuccess<{
-      success: boolean;
-      initializationId?: string;
-      error?: string;
-    }>(
-      {
-        type: "beginOnboardingInitialization",
-        initializationId: input.initializationOwnerId,
-      },
-      "Failed to start wallet setup safely",
-    );
-    if (!initialization.initializationId) {
-      throw new Error("Failed to start wallet setup safely");
+    if (input.accountType !== "gridplus") {
+      const initialization = await requireSuccess<{
+        success: boolean;
+        initializationId?: string;
+        error?: string;
+      }>(
+        {
+          type: "beginOnboardingInitialization",
+          initializationId: input.initializationOwnerId,
+        },
+        "Failed to start wallet setup safely",
+      );
+      if (!initialization.initializationId) {
+        throw new Error("Failed to start wallet setup safely");
+      }
+      initializationId = initialization.initializationId;
+
     }
-    initializationId = initialization.initializationId;
 
     const initializeCredential = async (credential: string) => {
       const unlocked = await requireSuccess<{
@@ -108,7 +113,17 @@ export async function submitOnboardingAccount(
       }
     };
 
-    if (input.accountType === "seedPhrase") {
+    if (input.accountType === "gridplus") {
+      if (!input.gridPlusSelection) throw new Error("Connect your GridPlus and select accounts first.");
+      // The background consumes the memory-only pairing ticket, initializes the
+      // vault and commits verified accounts. No pairing secret enters this page.
+      const response = await requireSuccess<{ success: boolean; account: { address: string; displayName?: string } }>({
+        type: "gridPlusCompleteOnboarding", ...input.gridPlusSelection,
+        initializationId: input.initializationOwnerId, password: input.password,
+      }, "Connect your Lattice again to finish setup.");
+      finalAddress = response.account.address;
+      finalDisplayAddress = response.account.displayName || finalAddress;
+    } else if (input.accountType === "seedPhrase") {
       await initializeCredential("pk-only-mode");
       const response = await requireSuccess<{
         success: boolean;
@@ -224,7 +239,7 @@ export async function submitOnboardingAccount(
       displayAddress: finalDisplayAddress,
       chainName: finalChainName,
     });
-    await requireSuccess(
+    if (input.accountType !== "gridplus") await requireSuccess(
       { type: "completeOnboardingInitialization", initializationId },
       "Wallet setup did not complete safely",
     );

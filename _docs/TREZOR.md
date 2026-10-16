@@ -61,9 +61,8 @@ clear-signing metadata/descriptors remain future work.
 
 ## Local emulator and connection
 
-The separate test environment is at
-`/Users/apoorvlathey/blockchain/wchan/trezor-user-env`. The current local setup
-uses Safe 5 (`T3T1`) Universal firmware `2.12.5-arm` with Bridge `3.2.1`.
+Use a separate `trezor-user-env` checkout outside this repository. The tested
+setup uses Safe 5 (`T3T1`) Universal firmware `2.12.5-arm` with Bridge `3.2.1`.
 
 - Dashboard: http://localhost:9002/
 - Device display: http://localhost:6080/vnc_embed.html

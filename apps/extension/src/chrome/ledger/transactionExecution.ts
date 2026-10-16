@@ -1,3 +1,5 @@
+import { cancelGridPlusOperation, ensureGridPlusSigningSession } from "../gridplus/client";
+import { signAndBroadcastGridPlusTransaction } from "../gridplus/signing";
 import { getStoredResolvedChainById } from "@/lib/chains";
 import { getAccountById } from "../accountStorage";
 import { attachClearSignedMetaToHistory } from "../clearSignedMetaSnapshot";
@@ -22,7 +24,7 @@ import {
   type PendingTxRequest,
 } from "../requests/pendingTxStorage";
 import { addTxToHistory, updateTxInHistory } from "../txHistoryStorage";
-import type { LedgerAccount, TrezorAccount } from "../types";
+import type { LedgerAccount, TrezorAccount, GridPlusAccount } from "../types";
 import { lookupFunctionName } from "../transactions/displayMetadata";
 import { handleTransactionFailure } from "../transactions/failure";
 import {
@@ -61,7 +63,7 @@ import { validateTransactionNonceSelection } from "../transactions/noncePolicy";
 import { replacementGasSelectionError } from "@/lib/transactionReplacement";
 
 type ConfirmationResult = { success: boolean; error?: string };
-type HardwareProvider = "ledger" | "trezor";
+type HardwareProvider = "ledger" | "trezor" | "gridplus";
 
 /** Confirms one pinned Ledger transaction and starts device execution. */
 export async function handleConfirmTransactionAsyncLedger(
@@ -107,6 +109,27 @@ export async function handleConfirmTransactionAsyncTrezor(
   );
 }
 
+export async function handleConfirmTransactionAsyncGridPlus(
+  txId: string,
+  password: string,
+  _tabId?: number,
+  functionName?: string,
+  gasOverrides?: GasOverrides,
+  forceInclusion?: boolean,
+  nonce?: unknown,
+): Promise<ConfirmationResult> {
+  return handleConfirmHardwareTransaction(
+    "gridplus",
+    txId,
+    password,
+    _tabId,
+    functionName,
+    gasOverrides,
+    forceInclusion,
+    nonce,
+  );
+}
+
 async function handleConfirmHardwareTransaction(
   provider: HardwareProvider,
   txId: string,
@@ -138,7 +161,7 @@ async function handleConfirmHardwareTransaction(
     );
   }
   if (forceInclusion) {
-    if (provider === "trezor") return fail("Force inclusion is not supported for Trezor accounts");
+    if (provider !== "ledger") return fail("Force inclusion is not supported for this hardware account");
     const { isForceInclusionSupportedForAccount } = await import("@/constants/chainRegistry");
     if (!isForceInclusionSupportedForAccount(pending.tx.chainId, pinned.account.type)) {
       return fail("Chain does not support force inclusion for this account");
@@ -177,6 +200,8 @@ async function handleConfirmHardwareTransaction(
   try {
     if (provider === "ledger") {
       await ensureLedgerSigningSession(password);
+    } else if (provider === "gridplus") {
+      await ensureGridPlusSigningSession(password);
     } else {
       await ensureTrezorSigningSession(password);
     }
@@ -216,7 +241,7 @@ async function processLedgerTransaction(input: {
   provider: HardwareProvider;
   txId: string;
   pending: PendingTxRequest;
-  account: LedgerAccount | TrezorAccount;
+  account: LedgerAccount | TrezorAccount | GridPlusAccount;
   functionName?: string;
   gasOverrides?: GasOverrides;
   nonce?: number;
@@ -239,7 +264,7 @@ async function processLedgerTransaction(input: {
     privacyDirectUnshieldAuthorization,
   } = input;
   const hardwareOperationId =
-    provider === "trezor" ? createTrezorOperationId() : txId;
+    provider !== "ledger" ? createTrezorOperationId() : txId;
   const abortController = new AbortController();
   activeAbortControllers.set(txId, abortController);
   abortController.signal.addEventListener(
@@ -248,7 +273,7 @@ async function processLedgerTransaction(input: {
       void (
         provider === "ledger"
           ? cancelLedgerOperation(txId)
-          : cancelTrezorOperation(hardwareOperationId)
+          : provider === "gridplus" ? cancelGridPlusOperation(hardwareOperationId) : cancelTrezorOperation(hardwareOperationId)
       ).catch(() => undefined),
     { once: true },
   );
@@ -289,6 +314,7 @@ async function processLedgerTransaction(input: {
             latest.type !== account.type ||
             latest.address.toLowerCase() !== account.address.toLowerCase() ||
             latest.deviceId !== account.deviceId ||
+            (account.type === "gridplus" && (latest.type !== "gridplus" || latest.walletUid !== account.walletUid)) ||
             latest.hdPath !== account.hdPath
           ) {
             throw new Error("Pending request account is no longer available");
@@ -360,6 +386,8 @@ async function processLedgerTransaction(input: {
           ...signerInput,
           account,
         });
+      } else if (account.type === "gridplus") {
+        result = await signAndBroadcastGridPlusTransaction({ ...signerInput, account });
       } else {
         result = await signAndBroadcastTrezorTransaction({
           ...signerInput,

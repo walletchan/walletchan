@@ -65,23 +65,7 @@ questions.
 
 ## 3. Why this product shape
 
-### 3.1 Local wallet UX review
-
-The implementation plan was informed by the repositories in
-`~/blockchain/wallets` at these commits:
-
-| Wallet | Commit | Relevant UX |
-| --- | --- | --- |
-| Ambire | `54db83b1fdb54db345e418cf930cf8edcd9c810a` | Paste a Safe address, probe supported networks as the user types, show deployed-chain icons, warn when modules force view-only behavior, and import into the common account model. |
-| Rabby | `69cd2655d634ee9d8b838015d97df53e11364264` | Paste and scan a Safe across chains, show discovered chains before import, provide a dedicated transaction/message queue, show threshold progress, select one available owner at a time, and support replace/reject/execute actions. |
-
-Files inspected:
-
-- Ambire `SafeImportScreen.tsx`, `controllers/safe/safe.ts`,
-  `libs/account/Safe.ts`, `libs/safe/safe.ts`, and `signAccountOp.ts`.
-- Rabby `ImportGnosisAddress/index.tsx`, `GnosisQueue/`,
-  `GnosisDrawer.tsx`, `eth-gnosis-keyring.ts`, and the Gnosis methods in
-  `background/controller/wallet.ts`.
+### 3.1 Import and approval requirements
 
 WalletChan will adopt:
 
@@ -92,7 +76,7 @@ WalletChan will adopt:
 - explicit selection of the owner adding the next approval; and
 - separate actions for propose, approve, replace, and execute.
 
-WalletChan will improve on the reviewed UX by:
+Additional WalletChan requirements:
 
 - showing owners, threshold, linked WalletChan signers, and security extensions
   before import rather than only listing chains;

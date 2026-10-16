@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFile } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
+import ts from "typescript";
+import { decodeGridPlusAccount, gridPlusWalletUid } from "../../src/chrome/gridplus/codecs";
+import { createGridPlusOperationRunner } from "../../src/chrome/gridplus/operation";
+
+const account = { id: "account-1", type: "gridplus", deviceId: "pairing-1", walletUid: "ab".repeat(32),
+  hdPath: "m/44'/60'/0'/0/0", hdIndex: 0, address: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266", createdAt: 1 };
+
+async function harness() {
+  const state = { enabled: true, unlocked: true, generation: "generation-1", current: { ...account }, uid: account.walletUid, connected: true, calls: 0 };
+  const sdk = { connect: async () => { state.calls++; return state.connected; }, getWalletUid: () => state.uid,
+    getFwVersion: () => ({ major: 0, minor: 18, fix: 0 }), timeout: 0 };
+  const mocks: Record<string, object> = {
+    "../../app/buildFeatures": { get GRIDPLUS_BUILD_ENABLED() { return state.enabled; } },
+    "../authHandlers": { handleUnlockWallet: async () => ({ success: state.unlocked }) },
+    "../accountStorage": { getAccountById: async () => state.current },
+    "../sessionCache": { getCachedVaultKey: () => state.unlocked ? {} : null, resolvePasswordType: async () => state.unlocked ? "master" : null },
+    "./codecs": { decodeGridPlusAccount, gridPlusWalletUid },
+    "./operation": { gridPlusOperations: createGridPlusOperationRunner() },
+    "./repository": { gridPlusSigningEpoch: () => { if (!state.unlocked) throw new Error("locked"); return "epoch"; },
+      readGridPlusCredential: async () => ({ credential: { privateKey: "01".repeat(32), deviceId: "SD0001", generation: "generation-1" } }),
+      assertGridPlusCredentialCurrent: async () => { if (!state.unlocked || state.generation !== "generation-1") throw new Error("revoked"); } },
+    "./sdk": { gridPlusSdk: { create: () => sdk } },
+  };
+  const text = await readFile(new URL("../../src/chrome/gridplus/client.ts", import.meta.url), "utf8");
+  const code = ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const module = { exports: {} as any };
+  runInNewContext(`(function(require,module,exports) { ${code}\n})`)((name: string) => {
+    assert.ok(mocks[name], `unexpected authority dependency ${name}`); return mocks[name];
+  }, module, module.exports);
+  return { state, run: (work: (client: unknown, guard: () => Promise<void>) => Promise<unknown>) => module.exports.withGridPlusClient({ opId: "operation-1", account }, work) };
+}
+
+test("disabled/locked/unpaired/wrong-wallet GridPlus clients never reach signing", async () => {
+  for (const mutate of [
+    (s: any) => { s.enabled = false; }, (s: any) => { s.unlocked = false; },
+    (s: any) => { s.connected = false; }, (s: any) => { s.uid = "cd".repeat(32); },
+  ]) {
+    const h = await harness(); mutate(h.state); let signed = false;
+    await assert.rejects(h.run(async () => { signed = true; }));
+    assert.equal(signed, false);
+  }
+});
+
+test("account and credential changes during device approval suppress release", async () => {
+  for (const mutate of [
+    (s: any) => { s.current.walletUid = "cd".repeat(32); },
+    (s: any) => { s.current.hdPath = "m/44'/60'/0'/0/1"; },
+    (s: any) => { s.current.address = "0x0000000000000000000000000000000000000001"; },
+    (s: any) => { s.generation = "generation-2"; },
+    (s: any) => { s.unlocked = false; },
+  ]) {
+    const h = await harness();
+    await assert.rejects(h.run(async () => { mutate(h.state); return "signature"; }));
+  }
+  const h = await harness(); assert.equal(await h.run(async () => "verified"), "verified");
+});

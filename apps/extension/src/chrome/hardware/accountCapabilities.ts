@@ -5,6 +5,7 @@ export type AccountSigningTransport =
   | "local"
   | "ledger"
   | "trezor"
+  | "gridplus"
   | "none";
 
 export interface AccountTypeCapabilities {
@@ -133,6 +134,29 @@ export const ACCOUNT_TYPE_CAPABILITIES = {
     customNonce: true,
     agentPasswordSigning: true,
   },
+  gridplus: {
+    signingTransport: "gridplus",
+    customEvmChains: true,
+    personalSign: true,
+    typedDataSign: true,
+    rawEthSign: false,
+    erc5792Batch: false,
+    crossDappBatch: false,
+    eip7702: false,
+    erc7715: false,
+    feeTokenExecution: false,
+    sponsoredTransfer: false,
+    forceInclusion: false,
+    directSwap: false,
+    safeOwner: true,
+    safeNativeExecution: true,
+    privacyPoolsSingleTransaction: false,
+    privacyPoolsMultiExit: false,
+    approvalCleanupMutation: false,
+    transactionReplacement: true,
+    customNonce: true,
+    agentPasswordSigning: true,
+  },
   trezor: {
     signingTransport: "trezor",
     customEvmChains: true,
@@ -228,8 +252,9 @@ export function hasAccountTypeCapability(
 }
 
 export function isHardwareAccountType(
-  accountType: AccountType,
-): accountType is "ledger" | "trezor" {
+  accountType: unknown,
+): accountType is "ledger" | "trezor" | "gridplus" {
+  if (!isKnownAccountType(accountType)) return false;
   const transport = ACCOUNT_TYPE_CAPABILITIES[accountType].signingTransport;
-  return transport === "ledger" || transport === "trezor";
+  return transport === "ledger" || transport === "trezor" || transport === "gridplus";
 }

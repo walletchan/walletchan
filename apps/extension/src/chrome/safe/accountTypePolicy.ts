@@ -1,7 +1,7 @@
 import type { Account, AccountType } from "../types";
 
-export type SafeOwnerSigningPath = "bankr" | "local" | "ledger" | "trezor";
-export type SafeExecutionSigningPath = "local" | "ledger" | "trezor";
+export type SafeOwnerSigningPath = "bankr" | "local" | "ledger" | "trezor" | "gridplus";
+export type SafeExecutionSigningPath = "local" | "ledger" | "trezor" | "gridplus";
 
 interface SafeAccountTypePolicy {
   ownerSigningPath: SafeOwnerSigningPath | null;
@@ -33,6 +33,11 @@ export const SAFE_ACCOUNT_TYPE_POLICY = {
   ledger: {
     ownerSigningPath: "ledger",
     executionSigningPath: "ledger",
+    feeTokenExecution: false,
+  },
+  gridplus: {
+    ownerSigningPath: "gridplus",
+    executionSigningPath: "gridplus",
     feeTokenExecution: false,
   },
   trezor: {

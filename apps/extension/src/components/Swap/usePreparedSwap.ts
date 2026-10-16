@@ -94,6 +94,8 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
             ? "Safe bridge unavailable"
             : options.accountType === "ledger"
               ? "Ledger swap not available"
+            : options.accountType === "gridplus"
+              ? "GridPlus swap not available"
             : options.accountType === "trezor"
               ? "Trezor swap not available"
             : "View-only account",
@@ -102,15 +104,17 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
             ? "Safe swaps currently stay on one network."
             : options.accountType === "ledger"
               ? "Use a swap dapp; WalletChan will show the normal Ledger confirmation."
+            : options.accountType === "gridplus"
+              ? "Use a swap dapp; WalletChan will show the normal GridPlus confirmation."
             : options.accountType === "trezor"
               ? "Use a swap dapp; WalletChan will show the normal Trezor confirmation."
             : "Impersonator accounts cannot send transactions",
         status:
-          options.accountType === "ledger" || options.accountType === "trezor"
+          options.accountType === "ledger" || (options.accountType === "trezor" || options.accountType === "gridplus")
             ? "info"
             : "error",
         duration:
-          options.accountType === "ledger" || options.accountType === "trezor"
+          options.accountType === "ledger" || (options.accountType === "trezor" || options.accountType === "gridplus")
             ? 4000
             : 3000,
       });

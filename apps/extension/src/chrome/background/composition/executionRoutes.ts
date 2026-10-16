@@ -43,8 +43,7 @@ import { createBackgroundTransactionExecutionMessageRouter } from "../transactio
 import { createBackgroundTransactionStatusMessageRouter } from "../transactionStatusRouter";
 import type { PendingResolutionComposition } from "./pendingResolution";
 import { getArbitrumForceInclusionStatus, submitArbitrumForceInclusion } from "../../arbitrumForceInclusion/status";
-import { handleConfirmTransactionAsyncLedger } from "../../ledger/transactionExecution";
-import { handleConfirmTransactionAsyncTrezor } from "../../trezor/transactionExecution";
+import { hardwareTransactionHandlers } from "./hardwareRoutes";
 import { getTransactionNonceForReview } from "../../transactions/nonceReview";
 import { prepareTransactionReplacement } from "../../transactions/replacementPreparation";
 export function composeExecutionRoutes(pending: PendingResolutionComposition) {
@@ -56,8 +55,7 @@ export function composeExecutionRoutes(pending: PendingResolutionComposition) {
       handleConfirmTransaction,
       handleConfirmTransactionAsync,
       handleConfirmTransactionAsyncPK,
-      handleConfirmTransactionAsyncLedger,
-      handleConfirmTransactionAsyncTrezor,
+      ...hardwareTransactionHandlers,
       handleConfirmImpersonatedTransaction,
       handleInitiateTransfer,
       runPendingRequestResolution: pending.runPendingRequestResolution,

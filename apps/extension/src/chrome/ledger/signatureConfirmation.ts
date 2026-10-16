@@ -1,3 +1,5 @@
+import { ensureGridPlusSigningSession } from "../gridplus/client";
+import { signGridPlusSignatureRequest } from "../gridplus/signing";
 import {
   beginPendingRequestEffectLease,
   guardPendingRequestEffectLease,
@@ -13,7 +15,7 @@ import { ensureTrezorSigningSession } from "../trezor/session";
 import { createTrezorOperationId } from "../trezor/operationId";
 import { signTrezorSignatureRequest } from "../trezor/signing";
 
-type HardwareProvider = "ledger" | "trezor";
+type HardwareProvider = "ledger" | "trezor" | "gridplus";
 
 /** Confirms a pinned Ledger message or EIP-712 signature request. */
 export async function handleConfirmLedgerSignatureRequest(
@@ -47,6 +49,21 @@ export async function handleConfirmTrezorSignatureRequest(
   );
 }
 
+export async function handleConfirmGridPlusSignatureRequest(
+  sigId: string,
+  password: string,
+  _tabId?: number,
+  allowUnsafeSiwe = false,
+): Promise<SignatureResult> {
+  return handleConfirmHardwareSignatureRequest(
+    "gridplus",
+    sigId,
+    password,
+    _tabId,
+    allowUnsafeSiwe,
+  );
+}
+
 async function handleConfirmHardwareSignatureRequest(
   provider: HardwareProvider,
   sigId: string,
@@ -64,6 +81,8 @@ async function handleConfirmHardwareSignatureRequest(
   try {
     if (account.type === "ledger") {
       await ensureLedgerSigningSession(password);
+    } else if (account.type === "gridplus") {
+      await ensureGridPlusSigningSession(password);
     } else {
       await ensureTrezorSigningSession(password);
     }
@@ -89,6 +108,9 @@ async function handleConfirmHardwareSignatureRequest(
             params: pending.signature.params,
             chainId: pending.signature.chainId,
           });
+        } else if (account.type === "gridplus") {
+          signature = await signGridPlusSignatureRequest({ opId: crypto.randomUUID(), account,
+            method: pending.signature.method, params: pending.signature.params, chainId: pending.signature.chainId });
         } else {
           signature = await signTrezorSignatureRequest({
             opId: createTrezorOperationId(),
@@ -109,6 +131,7 @@ async function handleConfirmHardwareSignatureRequest(
         {
           deviceId: account.deviceId,
           hdPath: account.hdPath,
+          ...(account.type === "gridplus" ? { walletUid: account.walletUid } : {}),
         },
       );
       if (!finalAuthorization.authorized) {
