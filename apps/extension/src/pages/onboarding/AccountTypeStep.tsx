@@ -1,4 +1,4 @@
-import { Box, Image, Text, VStack } from "@chakra-ui/react";
+import { Box, Image, SimpleGrid, Text, VStack } from "@chakra-ui/react";
 import { ChevronRightIcon } from "@chakra-ui/icons";
 import { ListSurface, ListItem, ListItemContent, ListItemTitle, ListItemMedia, ListItemActions } from "@/components/ui";
 import { GridPlusLogo } from "@/components/GridPlus/GridPlusLogo";
@@ -23,8 +23,8 @@ export function AccountTypeStep({ onChoose, onBack }: {
     ...(GRIDPLUS_BUILD_ENABLED && typeof chrome !== "undefined" && "offscreen" in chrome ? [{ title: "GridPlus", type: "gridplus", group: "Connect", icon: <GridPlusLogo aria-hidden="true" variant="lettermark" w="32px" /> } as const] : []),
     { title: "Safe", type: "safe", group: "Connect", icon: <SafeIcon boxSize="24px" color="status.success.emphasis" /> },
     { title: "Bankr API", type: "bankr", group: "Connect", icon: <Image src="/bankr-icon.png" alt="" boxSize="32px" /> },
-    { title: "Private Key", type: "privateKey", group: "Import", icon: <KeyIcon boxSize="20px" /> },
     { title: "Seed Phrase", type: "seedPhrase", group: "Import", icon: <SeedIcon boxSize="20px" /> },
+    { title: "Private Key", type: "privateKey", group: "Import", icon: <KeyIcon boxSize="20px" /> },
     { title: "View-only", type: "viewOnly", group: "Import", icon: <EyeIcon boxSize="20px" /> },
   ] as const;
   return (
@@ -34,7 +34,35 @@ export function AccountTypeStep({ onChoose, onBack }: {
         {["Connect", "Import"].map((group) => (
           <VStack key={group} align="stretch" spacing={2}>
             <Text as="h2" fontSize="sm" fontWeight="600" color="fg.secondary">{group}</Text>
-            <ListSurface>
+            {group === "Connect" ? (
+              <SimpleGrid columns={2} spacing={3}>
+                {options.filter((option) => option.group === group && (option.type !== "ledger" || ledgerAvailable) && (option.type !== "trezor" || trezorAvailable)).map((option) => (
+                  <Box
+                    as="button"
+                    type="button"
+                    key={option.type}
+                    onClick={() => onChoose(option.type)}
+                    display="flex"
+                    flexDirection="column"
+                    alignItems="center"
+                    justifyContent="center"
+                    gap={3}
+                    minH="112px"
+                    p={4}
+                    bg="surface.raised"
+                    border="1px solid"
+                    borderColor="border.default"
+                    borderRadius="lg"
+                    _hover={{ bg: "surface.raisedHover", borderColor: "accent.secondary" }}
+                    _active={{ bg: "surface.sunken" }}
+                    _focusVisible={{ boxShadow: "focus", outline: "none" }}
+                  >
+                    <Box boxSize="36px" display="grid" placeItems="center" color="accent.highlight" aria-hidden="true">{option.icon}</Box>
+                    <Text fontSize="md" fontWeight="600">{option.title}</Text>
+                  </Box>
+                ))}
+              </SimpleGrid>
+            ) : <ListSurface>
               {options.filter((option) => option.group === group && (option.type !== "ledger" || ledgerAvailable) && (option.type !== "trezor" || trezorAvailable)).map((option) => (
                 <ListItem key={option.type} interactive onClick={() => onChoose(option.type)}>
                   <ListItemMedia><Box boxSize="36px" display="grid" placeItems="center" color="accent.highlight">{option.icon}</Box></ListItemMedia>
@@ -42,7 +70,7 @@ export function AccountTypeStep({ onChoose, onBack }: {
                   <ListItemActions><ChevronRightIcon color="fg.muted" boxSize={5} /></ListItemActions>
                 </ListItem>
               ))}
-            </ListSurface>
+            </ListSurface>}
           </VStack>
         ))}
       </VStack>
