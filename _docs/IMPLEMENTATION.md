@@ -1606,6 +1606,7 @@ The following chains are supported for transaction signing (listed in dropdown o
 | Berachain | 80094 | https://rpc.berachain.com | ✅ | | |
 | Blast | 81457 | https://rpc.blast.io | ✅ | ✅ | |
 | BNB Chain | 56 | https://bsc-dataseed.binance.org | ✅ | | ✅ |
+| Elysium | 99901 | https://rpc.elysium.kinetiq.xyz | ✅ | | |
 | HyperEVM | 999 | https://rpc.hyperliquid.xyz/evm | ✅ | | |
 | Ink | 57073 | https://rpc-gel.inkonchain.com | ✅ | ✅ | |
 | Linea | 59144 | https://rpc.linea.build | ✅ | | |
@@ -1625,6 +1626,34 @@ The following chains are supported for transaction signing (listed in dropdown o
 | ZKsync Era | 324 | https://mainnet.era.zksync.io | ✅ | | |
 
 These are configured in `src/constants/chainRegistry.ts` (the single source of truth for built-in chain data) and normalized into `networksInfo` by the service-worker bootstrap if storage is missing.
+
+Elysium (Kinetiq) mainnet (`99901`) uses HYPE (18 decimals) and ships visible;
+its current public testnet (`99801`) ships hidden with the same logo. Official
+network settings and both RPC chain IDs were verified on 2026-12-15:
+<https://elysium.kinetiq.xyz/docs/connecting-to-elysium>. This is unrelated to
+Vulcan Forged's Elysium (`1339`/`1338`): CoinGecko's exact mainnet platform is
+`elysium-kinetiq`, its native price ID is `hyperliquid`, and GeckoTerminal uses
+`elysium`. 0x's exact Swap API row enables mainnet swaps; both website allowlists
+are synchronized. WalletChan's live bridge catalog advertises sending and
+receiving through Relay. Bankr remains disabled without verified API support.
+Safe Config has no exact `99901` entry, so no official Transaction Service or
+recommended singleton version is available; Safe support remains dynamically
+gated. Both RPCs expose 11,185 bytes at the default delegate and return true
+for the plain batch probe, but neither ID is in the installed MetaMask v1.3
+deployment registry. Automatic EIP-7702 support remains false pending verified
+official deployment provenance. Pimlico discovery rejected the local credential
+for both IDs; neither fee-token catalog enables Elysium. No new token address
+or fee-token policy was added.
+
+The bundled `/chainIcons/elysium.png` comes from the live bridge catalog's
+`https://assets.relay.link/icons/99901/light.png`; it is a native 728x728 PNG
+used directly by notifications, with a light logo surface in both themes.
+Elyscan (`https://elyscan.live`) supplies mainnet explorer links; the testnet
+uses Conduit's Blockscout (`https://explorer-elysium-testnet.t.conduit.xyz`).
+The operator's integrated explorer returned HTTP 429 during research, so its
+compatibility with WalletChan's standard `/tx/` links could not be verified.
+Testnet Blockscout returned HTTP 403 to the research client; its page rendering
+still needs browser acceptance.
 
 Robinhood Chain mainnet (`4663`) and its native testnet (`46630`) support
 WalletChan's automatic MetaMask v1.3 stateless DeleGator path for private-key

@@ -12,6 +12,7 @@ export const PLATFORM_IDS: Readonly<Record<number, string>> = {
   324: "zksync",
   480: "world-chain",
   999: "hyperevm",
+  99901: "elysium-kinetiq",
   2741: "abstract",
   4326: "megaeth",
   4663: "robinhood",
