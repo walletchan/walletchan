@@ -74,6 +74,13 @@ lists for both networks on 2026-07-21, so enabling their verified default
 DeleGator does not add either chain to the extension or website fee-token
 catalog.
 
+Elysium mainnet (`99901`) and testnet (`99801`) remain native-only as of
+2026-12-15. Authenticated discovery attempts returned HTTP 401 with the local
+server credential, so no token addresses or quotes could be verified. Neither
+exact-address catalog was changed. Automatic default delegation is also disabled
+pending official deployment provenance; deployed bytecode and a successful batch
+probe alone do not enable the token-paid gas path.
+
 The same 2026-07-21 pass checked every native testnet with a verified default
 DeleGator. Hoodi, Berachain Bepolia, BNB Testnet, Ink Sepolia, Mantle Sepolia,
 MegaETH Testnet, Monad Testnet, Robinhood Testnet, Sonic Testnet, Tempo

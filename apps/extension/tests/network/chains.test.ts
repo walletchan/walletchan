@@ -32,6 +32,7 @@ import {
 
 const DEFAULT_HIDDEN_CHAIN_NAMES = [
   "Blast",
+  "Elysium",
   "Mantle",
   "Mode",
   "Scroll",
@@ -67,7 +68,7 @@ test("a stored visible choice overrides the registry default", () => {
 });
 
 test("native testnets ship hidden with complete runtime metadata", () => {
-  assert.equal(TESTNET_CHAIN_REGISTRY.length, 26);
+  assert.equal(TESTNET_CHAIN_REGISTRY.length, 27);
 
   for (const testnet of TESTNET_CHAIN_REGISTRY) {
     assert.equal(testnet.isTestnet, true, `${testnet.name} should be a testnet`);
@@ -365,7 +366,7 @@ test("HyperEVM mainnet and testnet share the contrast-safe logo style", () => {
 test("swap support matches the API allowlist and 0x deprecations", () => {
   const expected = [
     1, 10, 56, 130, 137, 143, 480, 999, 2741, 4217, 4663,
-    8453, 9745, 42161, 43114, 57073, 59144,
+    8453, 9745, 42161, 43114, 57073, 59144, 99901,
   ];
   const registrySwapIds = MAINNET_CHAIN_REGISTRY.filter((chain) => chain.isSwapSupported)
     .map((chain) => chain.chainId)
@@ -399,4 +400,33 @@ test("Bunker chain visibility follows its bound chain, including hidden testnets
   }
   assert.deepEqual(getVisibleChains(undefined, "safeBunker"), []);
   assert.deepEqual(getVisibleChains(undefined, "safeBunker", 999999999), []);
+});
+
+test("Kinetiq Elysium uses exact chain identity and account capability gates", () => {
+  const mainnet = MAINNET_CHAIN_REGISTRY.find(({ chainId }) => chainId === 99901)!;
+  const testnet = TESTNET_CHAIN_REGISTRY.find(({ chainId }) => chainId === 99801)!;
+  assert.deepEqual(mainnet.testnetChainIds, [99801]);
+  assert.equal(CHAIN_TOKEN_IDS[99901], "hyperliquid");
+  assert.equal(COINGECKO_PLATFORM_IDS[99901], "elysium-kinetiq");
+  assert.deepEqual(mainnet.nativeCurrency, { name: "HYPE", symbol: "HYPE", decimals: 18 });
+  assert.deepEqual(testnet.nativeCurrency, mainnet.nativeCurrency);
+  assert.equal(mainnet.isOpStack, false);
+  assert.equal(mainnet.isSwapSupported, true);
+  for (const chain of [mainnet, testnet]) {
+    assert.equal(chain.isEip7702Supported, false);
+    assert.equal(chain.isBankrSupported, false);
+    assert.equal(getVisibleChains(undefined, "bankr").some(({ chainId }) => chainId === chain.chainId), false);
+  }
+  assert.equal(mainnet.hiddenByDefault, true);
+  const enabled = normalizeNetworksInfo({
+    Elysium: { chainId: 99901, rpcUrl: mainnet.rpcUrl, hidden: false },
+  });
+  for (const type of ["privateKey", "seedPhrase", "ledger", "trezor", "impersonator"] as const) {
+    assert.equal(getVisibleChains(undefined, type).some(({ chainId }) => chainId === 99901), false);
+    assert.equal(getVisibleChains(enabled, type).some(({ chainId }) => chainId === 99901), true);
+  }
+  assert.equal(getVisibleChains(enabled, "bankr").some(({ chainId }) => chainId === 99901), false);
+  assert.equal(testnet.hiddenByDefault, true);
+  assert.equal(testnet.icon, mainnet.icon);
+  assert.deepEqual(testnet.logoStyle, mainnet.logoStyle);
 });

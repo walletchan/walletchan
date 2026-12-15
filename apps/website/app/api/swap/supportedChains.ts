@@ -20,4 +20,5 @@ export const ZEROX_SWAP_SUPPORTED_CHAIN_IDS = new Set([
   "43114",  // Avalanche
   "57073",  // Ink
   "59144",  // Linea
+  "99901",  // Elysium
 ]);

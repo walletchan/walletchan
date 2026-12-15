@@ -215,6 +215,8 @@ export const BUILT_IN_CHAIN_URLS = {
   80094: { rpc: "https://rpc.berachain.com", explorer: "https://berascan.com" },
   81457: { rpc: "https://rpc.blast.io", explorer: "https://blastscan.io" },
   56: { rpc: "https://bsc-dataseed.binance.org", explorer: "https://bscscan.com" },
+  99901: { rpc: "https://rpc.elysium.kinetiq.xyz", explorer: "https://elyscan.live" },
+  99801: { rpc: "https://testnet-rpc.elysium.kinetiq.xyz", explorer: "https://explorer-elysium-testnet.t.conduit.xyz" },
   999: { rpc: "https://rpc.hyperliquid.xyz/evm", explorer: "https://hyperevmscan.io" },
   57073: { rpc: "https://rpc-gel.inkonchain.com", explorer: "https://explorer.inkonchain.com" },
   59144: { rpc: "https://rpc.linea.build", explorer: "https://lineascan.build" },

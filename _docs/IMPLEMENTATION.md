@@ -1606,6 +1606,7 @@ The following chains are supported for transaction signing (listed in dropdown o
 | Berachain | 80094 | https://rpc.berachain.com | ✅ | | |
 | Blast | 81457 | https://rpc.blast.io | ✅ | ✅ | |
 | BNB Chain | 56 | https://bsc-dataseed.binance.org | ✅ | | ✅ |
+| Elysium | 99901 | https://rpc.elysium.kinetiq.xyz | ✅ | | |
 | HyperEVM | 999 | https://rpc.hyperliquid.xyz/evm | ✅ | | |
 | Ink | 57073 | https://rpc-gel.inkonchain.com | ✅ | ✅ | |
 | Linea | 59144 | https://rpc.linea.build | ✅ | | |
@@ -1625,6 +1626,34 @@ The following chains are supported for transaction signing (listed in dropdown o
 | ZKsync Era | 324 | https://mainnet.era.zksync.io | ✅ | | |
 
 These are configured in `src/constants/chainRegistry.ts` (the single source of truth for built-in chain data) and normalized into `networksInfo` by the service-worker bootstrap if storage is missing.
+
+Elysium (Kinetiq) mainnet (`99901`) uses HYPE (18 decimals) and ships hidden;
+its current public testnet (`99801`) ships hidden with the same logo. Official
+network settings and both RPC chain IDs were verified on 2026-12-15:
+<https://elysium.kinetiq.xyz/docs/connecting-to-elysium>. This is unrelated to
+Vulcan Forged's Elysium (`1339`/`1338`): CoinGecko's exact mainnet platform is
+`elysium-kinetiq`, its native price ID is `hyperliquid`, and GeckoTerminal uses
+`elysium`. 0x's exact Swap API row enables mainnet swaps; both website allowlists
+are synchronized. WalletChan's live bridge catalog advertises sending and
+receiving through Relay. Bankr remains disabled without verified API support.
+Safe Config has no exact `99901` entry, so no official Transaction Service or
+recommended singleton version is available; Safe support remains dynamically
+gated. Both RPCs expose 11,185 bytes at the default delegate and return true
+for the plain batch probe, but neither ID is in the installed MetaMask v1.3
+deployment registry. Automatic EIP-7702 support remains false pending verified
+official deployment provenance. Pimlico discovery rejected the local credential
+for both IDs; neither fee-token catalog enables Elysium. No new token address
+or fee-token policy was added.
+
+The bundled `/chainIcons/elysium.png` comes from the live bridge catalog's
+`https://assets.relay.link/icons/99901/light.png`; it is a native 728x728 PNG
+used directly by notifications, with a light logo surface in both themes.
+Elyscan (`https://elyscan.live`) supplies mainnet explorer links; the testnet
+uses Conduit's Blockscout (`https://explorer-elysium-testnet.t.conduit.xyz`).
+The operator's integrated explorer returned HTTP 429 during research, so its
+compatibility with WalletChan's standard `/tx/` links could not be verified.
+Testnet Blockscout returned HTTP 403 to the research client; its page rendering
+still needs browser acceptance.
 
 Robinhood Chain mainnet (`4663`) and its native testnet (`46630`) support
 WalletChan's automatic MetaMask v1.3 stateless DeleGator path for private-key
@@ -1664,7 +1693,7 @@ Built-in chain metadata and user-customized chain state are intentionally split:
 - Edit Network exposes `This RPC allows sending txs from impersonated accounts` inside each endpoint's Add/Edit form, and manual Add Network exposes the same developer option under Advanced details. Send and Swap remain visible for impersonator accounts and stage their normal review screens. Without the selected endpoint's opt-in, confirmation stays disabled/reject-only. When enabled, a pinned single transaction or each reviewed sequential built-in-swap leg uses the standard `eth_sendTransaction` object (`from`, optional `to`, `data`, `value`, and reviewed gas fields) without a signature. The same exact selected-endpoint opt-in admits the existing bounded read-only provider proxy methods against that private RPC so dapp gas estimation and other transaction preflight can complete; it does not expand the proxy method allowlist. The fork RPC must already unlock or impersonate that address (for example Anvil auto/manual impersonation or a Tenderly Virtual TestNet admin RPC). The background rechecks the pinned account, active RPC, exact endpoint flag, provider authorization when applicable, and reset/effect lease at the irreversible boundary; endpoint changes are serialized against submission. Signatures, ERC-5792/cross-dapp batches, fee-token gas, EIP-7702/ERC-7715 authority, and normal public-RPC impersonator sends remain blocked.
 - Custom explorer navigation is normalized separately from RPC configuration. Dapp proposals require public HTTPS. Settings may additionally retain explicit loopback HTTP(S) for local development; unsafe legacy explorer values are ignored rather than rendered.
 - `src/contexts/NetworksContext.tsx` is a read-through mirror: it initializes via `ensureNetworksInfo` and subscribes to `chrome.storage.onChanged` for `networksInfo`, so long-lived sidepanels pick up chains added by other extension flows.
-- Registry entries may set `hiddenByDefault: true`. The default is applied only when that built-in chain has no stored `networksInfo` entry, so newly introduced chains do not trigger homepage balance RPC calls until enabled, while an existing user visibility choice remains authoritative. Blast, Mantle, Mode, Scroll, Sonic, and every native testnet currently use this default. Settings → Chains presents separate Active and Hidden tabs; showing a testnet makes it available to local signers, Ledger, impersonator flows, provider switching, and other visible-chain consumers without a custom-chain form.
+- Registry entries may set `hiddenByDefault: true`. The default is applied only when that built-in chain has no stored `networksInfo` entry, so newly introduced chains do not trigger homepage balance RPC calls until enabled, while an existing user visibility choice remains authoritative. Blast, Elysium, Mantle, Mode, Scroll, Sonic, and every native testnet currently use this default. Settings → Chains presents separate Active and Hidden tabs; showing a testnet makes it available to local signers, Ledger, impersonator flows, provider switching, and other visible-chain consumers without a custom-chain form.
 
 **Important:** Do not read `CHAIN_REGISTRY` and `networksInfo` separately in components/handlers to rebuild chain lists or look up RPC/explorer/native currency data. That is what caused custom-chain support to drift across screens. New runtime chain logic should go through `src/lib/chains.ts`, and new network mutations should stay inside `src/chrome/network/` and use the shared repository/lock so stale popup snapshots cannot delete chains added by the background.
 

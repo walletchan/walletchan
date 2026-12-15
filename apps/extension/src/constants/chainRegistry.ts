@@ -347,6 +347,40 @@ export const MAINNET_CHAIN_REGISTRY: readonly ChainEntry[] = [
     viemChain: bsc,
   },
   {
+    chainId: 99901,
+    testnetChainIds: [99801],
+    name: "Elysium",
+    rpcUrl: BUILT_IN_CHAIN_URLS[99901].rpc,
+    explorer: BUILT_IN_CHAIN_URLS[99901].explorer,
+    icon: "/chainIcons/elysium.png",
+    logoStyle: {
+      light: {
+        surface: "rgba(255, 255, 255, 0.94)",
+        border: "rgba(255, 255, 255, 0.28)",
+        insetOutline: "rgba(0, 0, 0, 0.08)",
+      },
+      dark: {
+        surface: "rgba(255, 255, 255, 0.94)",
+        border: "rgba(255, 255, 255, 0.28)",
+        insetOutline: "rgba(0, 0, 0, 0.08)",
+      },
+    },
+    bg: "rgba(80, 227, 194, 0.15)",
+    border: "rgba(80, 227, 194, 0.4)",
+    text: "#50E3C2",
+    nativeCurrency: { name: "HYPE", symbol: "HYPE", decimals: 18 },
+    hiddenByDefault: true,
+    isOpStack: false,
+    isBankrSupported: false,
+    isSwapSupported: true,
+    // Bytecode and the batch probe alone do not prove an official deployment.
+    // Neither Elysium ID is in the installed MetaMask v1.3 deployment map.
+    isEip7702Supported: false,
+    coingeckoTokenId: "hyperliquid",
+    coingeckoPlatformId: "elysium-kinetiq",
+    geckoTerminalNetworkId: "elysium",
+  },
+  {
     chainId: 999,
     testnetChainIds: [998],
     name: "HyperEVM",
@@ -742,6 +776,7 @@ const NATIVE_TESTNET_SPECS: readonly NativeTestnetSpec[] = [
   { chainId: 80069, parentChainId: 80094, name: "Berachain Bepolia", rpcUrl: BUILT_IN_CHAIN_URLS[80069].rpc, explorer: BUILT_IN_CHAIN_URLS[80069].explorer, nativeCurrency: { name: "Testnet BERA Token", symbol: "BERA", decimals: 18 }, isEip7702Supported: true },
   { chainId: 168587773, parentChainId: 81457, name: "Blast Sepolia", rpcUrl: BUILT_IN_CHAIN_URLS[168587773].rpc, explorer: BUILT_IN_CHAIN_URLS[168587773].explorer, nativeCurrency: ETH_CURRENCY },
   { chainId: 97, parentChainId: 56, name: "BNB Chain Testnet", rpcUrl: BUILT_IN_CHAIN_URLS[97].rpc, explorer: BUILT_IN_CHAIN_URLS[97].explorer, nativeCurrency: { name: "Test BNB", symbol: "tBNB", decimals: 18 }, isEip7702Supported: true },
+  { chainId: 99801, parentChainId: 99901, name: "Elysium Testnet", rpcUrl: BUILT_IN_CHAIN_URLS[99801].rpc, explorer: BUILT_IN_CHAIN_URLS[99801].explorer, nativeCurrency: { name: "HYPE", symbol: "HYPE", decimals: 18 } },
   { chainId: 998, parentChainId: 999, name: "HyperEVM Testnet", rpcUrl: BUILT_IN_CHAIN_URLS[998].rpc, explorer: BUILT_IN_CHAIN_URLS[998].explorer, nativeCurrency: { name: "HYPE", symbol: "HYPE", decimals: 18 } },
   { chainId: 763373, parentChainId: 57073, name: "Ink Sepolia", rpcUrl: BUILT_IN_CHAIN_URLS[763373].rpc, explorer: BUILT_IN_CHAIN_URLS[763373].explorer, nativeCurrency: ETH_CURRENCY, isEip7702Supported: true },
   { chainId: 59141, parentChainId: 59144, name: "Linea Sepolia", rpcUrl: BUILT_IN_CHAIN_URLS[59141].rpc, explorer: BUILT_IN_CHAIN_URLS[59141].explorer, nativeCurrency: ETH_CURRENCY, isEip7702Supported: true },
