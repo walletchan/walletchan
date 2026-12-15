@@ -15,6 +15,26 @@ function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
+// The renderer iterates nested groups and calls string methods on field metadata.
+function validField(field: unknown, depth = 0): boolean {
+  if (!record(field) || depth > 32) return false;
+  for (const key of ["path", "format", "label", "$ref", "separator"]) {
+    if (field[key] !== undefined && typeof field[key] !== "string") return false;
+  }
+  return field.fields === undefined || (Array.isArray(field.fields) &&
+    field.fields.every(child => validField(child, depth + 1)));
+}
+
+function validFormat(format: unknown): boolean {
+  if (!record(format)) return false;
+  for (const paths of [format.required, format.excluded]) {
+    if (paths !== undefined && (!Array.isArray(paths) ||
+        !paths.every(path => typeof path === "string"))) return false;
+  }
+  return format.fields === undefined ||
+    (Array.isArray(format.fields) && format.fields.every(field => validField(field)));
+}
+
 export async function parseRegistry(text: string, now: number): Promise<Registry> {
   const encoder = new TextEncoder();
   if (typeof text !== "string" || text.length > MAX_REGISTRY_BYTES ||
@@ -35,8 +55,11 @@ export async function parseRegistry(text: string, now: number): Promise<Registry
   // Check deployment membership even for implementation lookups, before extending a proxy.
   const bindings = descriptors.map(descriptor => {
     const formats = descriptor?.display?.formats;
+    const definitions = descriptor?.display?.definitions;
     if (!record(formats) || !Object.keys(formats).length ||
-        Object.values(formats).some(f => !record(f) || (f.fields !== undefined && !Array.isArray(f.fields))) ||
+        !Object.values(formats).every(validFormat) ||
+        (definitions !== undefined && (!record(definitions) ||
+          !Object.values(definitions).every(field => validField(field)))) ||
         encoder.encode(JSON.stringify(descriptor)).length > 512 * 1024) {
       throw new Error("Invalid registry descriptor");
     }

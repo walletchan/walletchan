@@ -120,3 +120,31 @@ test("an in-flight network refresh cannot stall confirmations or commit after op
   assert.equal(writes, 0);
   assert.equal((await store.lookup(lookup))?.metadata?.owner, "baseline");
 });
+
+test("a checksum-valid update with malformed display fields preserves the last valid registry", async () => {
+  let record: RegistryRecord | undefined;
+  for (const format of [
+    { fields: [{ path: "calls", fields: [null] }] },
+    { fields: [{ format: 123 }] },
+    { required: [false] },
+    { excluded: "spender" },
+  ]) {
+    const candidate = JSON.parse(fixture("invalid"));
+    candidate.descriptors[1].display.formats["transfer(address to,uint256 value)"] = format;
+    const { entries, descriptors } = candidate;
+    candidate.revision = createHash("sha256").update(JSON.stringify({ entries, descriptors })).digest("hex");
+    const text = JSON.stringify(candidate);
+    await assert.rejects(parseRegistry(text, now), /Invalid registry descriptor/);
+    const store = new RegistryStore({
+      read: async () => null,
+      bundled: async () => fixture("baseline", now - 1000),
+      download: async () => ({ status: 200, text }),
+      write: async value => { record = value; },
+      enabled: async () => true,
+      now: () => now,
+    });
+    await store.refresh();
+    assert.equal((await store.lookup(lookup))?.metadata?.owner, "baseline");
+    assert.equal(record?.text, fixture("baseline", now - 1000));
+  }
+});
