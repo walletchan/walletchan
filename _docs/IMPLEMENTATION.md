@@ -2740,7 +2740,10 @@ browsing:
    Full path-dependent sites remain available through the hosted gateway.
 5. Chromium opens contract HTML in the private `viewer.html` page by default.
    IPFS/IPNS keep their gateway selection. When both local gateway and pinning
-   are enabled, contract HTML still uses Kubo. Raw addresses and ENS address
+   are enabled, contract HTML prefers Kubo. An offline gateway or unreachable
+   pin API falls back to the Chromium viewer without changing settings or
+   opening a hosted gateway. CORS errors retain the setup flow. The gateway
+   probe runs before reusing cached CIDs. Raw addresses and ENS address
    fallbacks probe ERC-4804, GNS uses its explicit content chain, and WNS reads
    `html()`. The viewer offers a user-initiated hosted gateway option.
    `directViewer.ts` consumes one short-lived tab/name handoff or re-resolves

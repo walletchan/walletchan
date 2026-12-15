@@ -67,6 +67,10 @@ load from their image hosts.
 
 In **Settings → WalletChan Browser**, enable a local gateway, set its host/port,
 check gateway and Kubo API status, and optionally pin resolved onchain HTML.
+If Kubo is offline, Chromium opens contract-hosted HTML directly from your
+configured RPC. Your local settings stay enabled for the next visit. IPFS and
+IPNS sites keep their usual gateway routing.
+
 WalletChan reports checking, online, offline, CORS-blocked, unreachable, and
 invalid settings separately. A one-time setup page helps with Kubo CORS.
 

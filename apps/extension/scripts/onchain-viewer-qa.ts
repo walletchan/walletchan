@@ -14,9 +14,11 @@ const context = await chromium.launchPersistentContext("", {
   viewport: { width: 680, height: 680 },
   args: [`--disable-extensions-except=${build}`, `--load-extension=${build}`],
 });
+const offlineKubo = process.env.EXTENSION_QA_OFFLINE_KUBO === "1";
 const gatewayRequests: string[] = [];
 context.on("request", (r) => {
   const host = new URL(r.url()).hostname;
+  if (offlineKubo && host === "bafkqaaa.ipfs.localhost") return;
   if (
     /(^|\.)(wei\.limo|wei\.domains|gwei\.domains|w3eth\.io|localhost|127\.0\.0\.1)$/.test(
       host,
@@ -49,9 +51,21 @@ try {
       networksInfo,
     });
   }, process.env.EXTENSION_QA_RPC);
+  if (offlineKubo) {
+    await worker.evaluate(() =>
+      chrome.storage.local.set({
+        ensBrowsing: {
+          enabled: true,
+          useLocalGateway: true,
+          pinOnchainHtml: true,
+        },
+      }),
+    );
+  }
   async function inspect(page: Page) {
     try {
-      await page.waitForURL(/viewer\.html/, { timeout: 25000 });
+      await page.waitForURL(/(?:viewer|ens-error)\.html/, { timeout: 25000 });
+      assert.equal(new URL(page.url()).pathname, "/viewer.html");
       await page.locator("iframe").waitFor({ timeout: 16000 });
       const frame = page.frames()[1];
       await frame.waitForFunction(
@@ -119,8 +133,8 @@ try {
     if (!p.isClosed()) await p.close();
     return result;
   }
-  const a = await open("poidh.wei");
   const b = await open("ethereumrock.gwei");
+  const a = await open("poidh.wei");
   assert.deepEqual(await accounts(a.frame), []);
   assert.deepEqual(await accounts(b.frame), []);
   const grant = await connect(a.frame, "poidh.wei");
@@ -208,6 +222,12 @@ try {
     await b.frame.evaluate(() => (window as any).signatureResult),
     4001,
   );
+  if (offlineKubo) {
+    const settings = await worker.evaluate(
+      async () => (await chrome.storage.local.get("ensBrowsing")).ensBrowsing,
+    );
+    assert.equal(settings.useLocalGateway && settings.pinOnchainHtml, true);
+  }
   assert.deepEqual(gatewayRequests, []);
   console.log(
     "PASS",

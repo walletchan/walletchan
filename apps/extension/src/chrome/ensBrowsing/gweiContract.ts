@@ -66,6 +66,7 @@ export async function resolveGweiContract(
         ensName,
         true,
         fetchGweiHtml,
+        target.chainId,
       );
     }
     return {

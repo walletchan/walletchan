@@ -34,16 +34,6 @@ function errorPageUrl(
   return url.toString();
 }
 
-async function shouldServeLocally(kind: ResolveKind): Promise<boolean> {
-  const settings = await getEnsBrowsingSettings();
-  if (kind === "web3") {
-    if (!settings.pinOnchainHtml) return false;
-    return probeKuboGateway();
-  }
-  if (!settings.useLocalGateway) return false;
-  return probeKuboGateway();
-}
-
 export async function chooseGatewayUrl(
   kind: ResolveKind,
   value: string,
@@ -53,7 +43,11 @@ export async function chooseGatewayUrl(
   hash: string,
 ): Promise<string> {
   const settings = await getEnsBrowsingSettings();
-  if (settings.useLocalGateway && (await shouldServeLocally(kind))) {
+  // A direct result carries a contract address, never an IPFS CID.
+  const canUseLocal =
+    kind !== "web3" ||
+    (settings.pinOnchainHtml && !/^0x[a-f0-9]{40}$/i.test(value));
+  if (settings.useLocalGateway && canUseLocal && (await probeKuboGateway())) {
     return buildSubdomainUrl(kind, value, path || "/", search, hash, {
       host: settings.gatewayHost,
       port: settings.gatewayPort,
@@ -61,7 +55,6 @@ export async function chooseGatewayUrl(
   }
   if (
     kind === "web3" &&
-    !(settings.useLocalGateway && settings.pinOnchainHtml) &&
     chrome.runtime.getURL("/").startsWith("chrome-extension://")
   ) {
     const url = new URL(chrome.runtime.getURL("viewer.html"));

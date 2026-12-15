@@ -37,10 +37,7 @@ export async function loadViewer(sender: chrome.runtime.MessageSender) {
   if (!name || tabId == null || !sender.documentId)
     throw new Error("Invalid viewer");
   const settings = await getEnsBrowsingSettings();
-  if (
-    !settings.enabled ||
-    (settings.useLocalGateway && settings.pinOnchainHtml)
-  ) {
+  if (!settings.enabled) {
     throw new Error(
       "Browsing settings changed. Reopen the address to continue.",
     );

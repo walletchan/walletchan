@@ -241,6 +241,7 @@ test("WNS reads its own registry and supports contenthash and bounded html() fal
     },
   });
   globalThis.fetch = async (_input, init) => {
+    if (String(_input).includes("bafkqaaa.ipfs.localhost")) return new Response("");
     if (String(_input).includes("/api/v0/add?")) {
       pinCount++;
       assert.equal(init?.redirect, "error");
