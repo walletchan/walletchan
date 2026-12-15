@@ -21,6 +21,7 @@ const recipientMainnet = "0x1111111111111111111111111111111111111111";
 const recipientBase = "0x2222222222222222222222222222222222222222";
 const resolver = "0x3333333333333333333333333333333333333333";
 const abi = parseAbi([
+  "function getAddress(string fullName) view returns(address)",
   "function findResolver(bytes name) view returns(address,bytes32,uint256)",
   "function resolve(bytes name,bytes data) view returns(bytes)",
   "function data(bytes32 node,string key) view returns(bytes)",
@@ -51,6 +52,9 @@ async function freePort() {
 function ensResult(data: Hex): Hex | null {
   let call;
   try { call = decodeFunctionData({ abi, data }); } catch { return null; }
+  if (call.functionName === "getAddress") return encodeFunctionResult({
+    abi, functionName: "getAddress", result: call.args[0] === "alice@eth" ? recipientMainnet : "0x0000000000000000000000000000000000000000",
+  });
   if (call.functionName === "findResolver") return encodeFunctionResult({ abi, functionName: "findResolver", result: [resolver, `0x${"00".repeat(32)}`, 0n] });
   if (call.functionName === "resolve") return encodeFunctionResult({ abi, functionName: "resolve", result: ensResult(call.args[1])! });
   if (call.functionName === "data") {
@@ -159,6 +163,17 @@ try {
   await waitFor(async () => await review.isEnabled(), "resolved Base recipient after switch");
   assert.equal(await page.getByText("Recipient chain mismatch", { exact: true }).count(), 0);
   await page.screenshot({ path: path.join(output, "matching-base.png"), fullPage: true });
+  phase = "xns";
+  await input.fill("missing@eth");
+  await page.getByText("This XNS name has no receiving address.", { exact: true }).waitFor();
+  assert.equal(await review.isEnabled(), false);
+  await input.fill("alice@eth");
+  await waitFor(async () => await review.isEnabled(), "XNS recipient on Base");
+  await page.getByText("0x1111...1111", { exact: true }).first().waitFor();
+  assert.equal(await page.getByText("Recipient chain mismatch", { exact: true }).count(), 0);
+  await page.screenshot({ path: path.join(output, "xns-base.png"), fullPage: true });
+  await input.fill("wallet.ensdao.eth@base");
+  await waitFor(async () => await review.isEnabled(), "back to qualified ENS");
   phase = "review";
   await review.click();
   let pending: any;

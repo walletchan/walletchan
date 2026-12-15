@@ -26,11 +26,18 @@ test("ERC-7828 discards stale chain/address responses and clears reused inputs s
         window.pending=[];
         function App(){const [input,setInput]=React.useState('alice.eth@base');const [enabled,setEnabled]=React.useState(true);
           window.setInput=setInput;window.setEnabled=setEnabled;
-          const result=useInteroperableRecipient(input,enabled);window.result=result;
+          const [chain,setChain]=React.useState(1);window.setChain=setChain;
+          const result=useInteroperableRecipient(input,enabled,chain);window.result=result;
           return React.createElement('pre',null,JSON.stringify(result));}
         createRoot(document.getElementById('root')).render(React.createElement(App));
       `; },
-      transform(_source,id){if(id.endsWith('/lib/erc7828Resolution.ts'))return `
+      transform(_source,id){
+        if(id.endsWith('/lib/ensUtils.ts'))return `
+          export const getMainnetNameServiceClient=async()=>({
+            readContract:({args})=>new Promise((resolve,reject)=>window.pending.push({kind:'xns',args,resolve,reject}))
+          });
+        `;
+        if(id.endsWith('/lib/erc7828Resolution.ts'))return `
         export const resolveInteroperableChain=(parsed)=>new Promise(resolve=>window.pending.push({kind:'chain',parsed,resolve}));
         export const resolveInteroperableAddress=(parsed,chainId)=>new Promise(resolve=>window.pending.push({kind:'address',parsed,chainId,resolve}));
       `;},
@@ -69,5 +76,23 @@ test("ERC-7828 discards stale chain/address responses and clears reused inputs s
     await page.evaluate(()=>(window as any).setEnabled(false));
     await page.waitForFunction(()=>(window as any).result.active===false);
     assert.equal(await page.evaluate(()=>(window as any).result.address),null);
+    await page.evaluate(()=>(window as any).setInput("alice@eth"));
+    await page.waitForFunction(()=>(window as any).result.isXns===false);
+    await page.evaluate(()=>(window as any).setEnabled(true));
+    await page.waitForFunction(()=>(window as any).pending.at(-1)?.kind==="xns");
+    const first = await page.evaluate(()=>(window as any).pending.length-1);
+    await page.evaluate(()=>(window as any).setChain(8453));
+    await page.waitForFunction(i=>(window as any).pending.length===i+2,first);
+    await page.evaluate(i=>(window as any).pending[i].resolve("0x1111111111111111111111111111111111111111"),first);
+    assert.equal(await page.evaluate(()=>(window as any).result.address),null);
+    await page.evaluate(address=>(window as any).pending.at(-1).resolve(address),base);
+    await page.waitForFunction(address=>(window as any).result.address===address,base);
+    assert.equal(await page.evaluate(()=>(window as any).result.chainId),null);
+    await page.evaluate(()=>(window as any).setInput("bob@eth"));
+    await page.waitForFunction(()=>(window as any).pending.at(-1)?.args?.[0]==="bob@eth");
+    await page.evaluate(()=>(window as any).pending.at(-1).reject(new Error("private provider response")));
+    await page.waitForFunction(()=>Boolean((window as any).result.error));
+    assert.equal(await page.evaluate(()=>(window as any).result.address),null);
+    assert.doesNotMatch(await page.evaluate(()=>(window as any).result.error),/private provider/);
   } finally { await browser?.close();await server.close();await rm(cacheDir,{recursive:true,force:true}); }
 });

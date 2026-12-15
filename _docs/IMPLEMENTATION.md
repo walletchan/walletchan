@@ -5248,6 +5248,17 @@ Transaction history snapshots add `counterpartyEnsChainId`; old unqualified ENS
 labels are not used as verified history labels. User-authored contact/account
 labels remain fixed labels for their stored addresses, not payment resolution.
 
+### XNS on Send
+
+Only Send opts into XNS forward resolution. Before parsing ERC-7828,
+`useInteroperableRecipient` checks for two lowercase XNS labels separated by
+`@`. Each label contains 1–20 ASCII letters or digits with optional single
+internal hyphens. `lib/xnsResolution.ts` calls `getAddress(string)` with the
+full name through the configured Ethereum mainnet client. The namespace in
+`alice@eth` leaves the selected network unchanged. Missing records and RPC
+errors block review. Input and network changes invalidate pending results.
+XNS skips ENS normalization, avatars, history and reverse lookups.
+
 ### ERC-7828 on Send
 
 The Send page opts into ERC-7828 with `allowInteroperableNames`; shared recipient
