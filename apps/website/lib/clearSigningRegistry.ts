@@ -144,6 +144,10 @@ export async function readRegistryArchive(archive: Buffer): Promise<Map<string, 
 }
 
 export function buildRegistrySnapshot(files: Map<string, RegistryDescriptor>): RegistrySnapshot {
+  return compileRegistry(files).index;
+}
+
+export function compileRegistry(files: Map<string, RegistryDescriptor>) {
   const entries: RegistrySnapshot["entries"] = {};
   const resolved = new Map<string, RegistryDescriptor>();
   function resolve(file: string, ancestors: string[] = []): RegistryDescriptor {
@@ -186,7 +190,7 @@ export function buildRegistrySnapshot(files: Map<string, RegistryDescriptor>): R
   const sorted = Object.fromEntries(Object.entries(entries).map(([chainId, addresses]) => [
     chainId, Object.fromEntries(Object.entries(addresses).sort(([a], [b]) => a.localeCompare(b))),
   ]));
-  return { updatedAt: new Date().toISOString(), source: REGISTRY_SOURCE, entries: sorted };
+  return { index: { updatedAt: new Date().toISOString(), source: REGISTRY_SOURCE, entries: sorted }, resolved };
 }
 
 export async function refreshRegistrySnapshot(): Promise<RegistrySnapshot> {
