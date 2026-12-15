@@ -5185,7 +5185,11 @@ rather than showing a partial preview.
 
 Single requests without a destination use the injected TxSimulator for
 positive nonces. Nonce zero uses a top-level creation call and delegates
-the init code in the created account, preserving the actual transaction origin. The UI remounts the preview for each reviewed nonce. The background
+the init code in the created account, preserving the actual transaction origin.
+Both inherit the storage-free `NftEnumeration.sol` logic for ERC-721 Enumerable,
+counter-based ownership checks, deduplication and post-state URI capture.
+Recompile both embedded artifacts when the shared implementation changes.
+The UI remounts the preview for each reviewed nonce. The background
 uses the pending nonce when none was supplied. The predicted CREATE address is
 always probed, even without an access list. Constructor token metadata stays
 local to that result. A failed CREATE is a simulated revert. An inconsistent

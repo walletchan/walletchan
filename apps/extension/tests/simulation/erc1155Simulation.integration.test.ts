@@ -270,6 +270,65 @@ test(
           assert.equal(result.tokenChanges[0]?.formattedAmount, "123.45");
         },
       );
+      const collection = JSON.parse(
+        await readFile(
+          join(
+            dir,
+            "out",
+            "SimulationAssets.sol",
+            "ConstructorCollection.json",
+          ),
+          "utf8",
+        ),
+      );
+      const existingCollection = "0x8888888888888888888888888888888888888888";
+      await rpc("anvil_setCode", [
+        existingCollection,
+        collection.deployedBytecode.object,
+      ]);
+      for (const nonce of [0, 7]) {
+        for (const enumerable of [true, false]) {
+          await t.test(
+            `nonce ${nonce} captures ${enumerable ? "enumerable" : "counter-only"} constructor NFTs once`,
+            async () => {
+              const result = await simulateAssetChanges(
+                {
+                  from: owner,
+                  to: null,
+                  nonce,
+                  chainId: 31337,
+                  data: encodeDeployData({
+                    abi: collection.abi,
+                    bytecode: collection.bytecode.object,
+                    args: [enumerable, existingCollection],
+                  }),
+                },
+                owner,
+              );
+              assert.equal(result.simulationFailed, false);
+              assert.equal(result.txSuccess, true);
+              const predicted = getContractAddress({
+                from: owner,
+                nonce: BigInt(nonce),
+              });
+              const minted = result.tokenChanges.find(
+                (c) => c.address === predicted,
+              );
+              assert.equal(minted?.symbol, "CNFT");
+              assert.equal(minted?.name, "Constructor Collection");
+              assert.equal(minted?.nft?.tokenId, "77");
+              assert.equal(minted?.nft?.metadata?.name, "Constructor NFT");
+              const existing = result.tokenChanges.find(
+                (c) => c.address === existingCollection,
+              );
+              assert.equal(existing?.nft?.tokenId, "0");
+              assert.equal(existing?.nft?.metadata?.name, "Constructor NFT");
+              assert.equal(result.tokenChanges.length, 2);
+            },
+          );
+        }
+      }
+
       const preflight = await client.multicall({
         multicallAddress: fixtures.FixtureMulticall.address,
         contracts: [

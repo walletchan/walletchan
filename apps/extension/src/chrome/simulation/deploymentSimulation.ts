@@ -158,6 +158,14 @@ export async function simulateDeployment(
       valueUsd: null,
     });
   }
+  // The collection does not exist on-chain yet. Use the same transient
+  // metadata as the fungible preview and retain the per-ID URI enrichment.
+  for (const change of preview.tokenChanges) {
+    if (change.nft && change.address.toLowerCase() === predicted.toLowerCase()) {
+      change.symbol = metadataString(deployment.symbol, change.symbol);
+      change.name = metadataString(deployment.name, change.name);
+    }
+  }
   return preview;
 }
 

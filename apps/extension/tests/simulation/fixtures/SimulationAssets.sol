@@ -104,3 +104,43 @@ contract ConstructorMint {
         require(!fail, "constructor rollback");
     }
 }
+
+// Slot zero deliberately holds application state, including during the
+// nonce-zero wrapper's metadata probes.
+contract ConstructorCollection {
+    uint256 public nextTokenId;
+    mapping(address => uint256) public balanceOf;
+    mapping(uint256 => address) public ownerOf;
+    bool private immutable enumerable;
+    string public constant name = "Constructor Collection";
+    string public constant symbol = "CNFT";
+
+    constructor(bool useEnumerable, address other) {
+        enumerable = useEnumerable;
+        nextTokenId = 77;
+        mint(msg.sender);
+        if (other != address(0)) ConstructorCollection(other).mint(msg.sender);
+    }
+
+    function mint(address recipient) public {
+        uint256 id = nextTokenId++;
+        ownerOf[id] = recipient;
+        ++balanceOf[recipient];
+        if (recipient.code.length != 0 && enumerable)
+            require(Receiver(recipient).onERC721Received(msg.sender, address(0), id, "") == 0x150b7a02);
+    }
+
+    function tokenOfOwnerByIndex(address owner, uint256 index) external view returns (uint256) {
+        require(enumerable && index < balanceOf[owner]);
+        return nextTokenId - 1;
+    }
+
+    function supportsInterface(bytes4 id) external pure returns (bool) {
+        return id == 0x80ac58cd || id == 0x01ffc9a7;
+    }
+
+    function tokenURI(uint256 id) external view returns (string memory) {
+        require(ownerOf[id] != address(0) && nextTokenId > id);
+        return 'data:application/json,{"name":"Constructor NFT"}';
+    }
+}
