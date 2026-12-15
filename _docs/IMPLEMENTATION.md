@@ -7401,6 +7401,10 @@ The trusted-UI route retains the internal-operation reset barrier. Session
 restoration runs once, then every leg and its final broadcast recheck the auth
 epoch, expiry-aware unlocked capability, and exact account/device/path binding.
 History remains absent while awaiting approval and commits before raw broadcast.
+For each non-final call the executor waits up to 60 seconds for a successful
+receipt matching the submitted hash before requesting the next signature.
+An unresolved prerequisite returns to Activity polling without resuming the
+sequence. The last call uses normal asynchronous receipt tracking.
 Device rejection, definitive failure, revert, ambiguous broadcast, or bookkeeping
 failure after submission stops the remaining calls. Partial submissions return
 the submitted history IDs and a visible warning, avoiding an automatic replay.

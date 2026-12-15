@@ -62,9 +62,10 @@ WalletChan accepts a bounded custom value, not an unlimited tolerance.
 - **Private key/seed phrase** uses an EIP-7702 atomic plan when compatible,
   otherwise an ordered sequential fallback where permitted.
 - **Ledger and Trezor** sign and broadcast each built-in swap or bridge call
-  separately. Approve each token approval/setup and final transaction on your
-  device. A rejected or uncertain submission stops the remaining calls; check
-  Activity before starting again. These calls are not an atomic batch.
+  separately. WalletChan waits for each approval or setup transaction to
+  succeed before asking you to sign the next one. If a transaction fails,
+  you reject it, or confirmation takes longer than a minute, the sequence
+  stops. Check Activity before starting again.
 - **View-only** is blocked except for explicitly opted-in local/fork RPC
   impersonation, where supported sequential calls may be forwarded unsigned.
 - **Safe** can create a same-chain swap proposal. Safe bridging is disabled

@@ -3571,7 +3571,10 @@ restoration and rechecks it, live session expiry, and exact account/type/address
 device/path before signing and after device approval, including after history
 commit immediately before broadcast. Fresh opaque Trezor attempt IDs prevent
 stale SDK result reuse. Per-leg native gas overrides and source bridge metadata
-reach normal history/receipt tracking. Rejection, known revert, ambiguous send,
+reach normal history/receipt tracking. Each dependent prompt requires a
+successful receipt for the exact preceding hash. Timeout or a mismatched
+receipt stops execution and leaves Activity tracking the original hash.
+Rejection, known revert, ambiguous send,
 or post-send history failure stops the unsent tail; partial execution is reported
 with a warning and never retried automatically. Batching, delegation and
 token-paid gas remain disabled for hardware accounts.

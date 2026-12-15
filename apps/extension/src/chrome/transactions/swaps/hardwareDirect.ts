@@ -2,6 +2,7 @@ import { getAccountById } from "../../accountStorage";
 import { attachClearSignedMetaToHistory } from "../../clearSignedMetaSnapshot";
 import { getNextNonce, resetNonce } from "../../forceInclusion/nonceManager";
 import { applyReceiptToHistory, startReceiptPolling } from "../../forceInclusion/receiptPoller";
+import { fetchReceipt } from "../../forceInclusion/receiptRpc";
 import { ensureLedgerSigningSession } from "../../ledger/session";
 import { signAndBroadcastLedgerTransaction } from "../../ledger/signing";
 import { getAuthCeremonyEpoch, isCurrentAuthCeremonyEpoch } from "../../authTransition";
@@ -18,6 +19,19 @@ import type {
   SwapGasOverride,
   SwapTxEntry,
 } from "./types";
+
+// Hardware signers normally return only a hash. Own polling for prerequisites
+// until they settle or we hand them back to Activity without continuing.
+async function waitForPrerequisite(rpcUrl: string, hash: string) {
+  const deadline = Date.now() + 60_000;
+  while (Date.now() < deadline) {
+    const receipt = await fetchReceipt(rpcUrl, hash).catch(() => null);
+    if (Date.now() >= deadline) break;
+    if (receipt) return receipt;
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+  }
+  return null;
+}
 
 /** Execute reviewed, ordered calls with one hardware device approval per leg. */
 export async function executeHardwareSwap(
@@ -115,31 +129,42 @@ export async function executeHardwareSwap(
         : await signAndBroadcastTrezorTransaction({ ...signerInput, account });
       publishedTxHash = result.txHash;
 
-      const resolved = await getStoredResolvedChainById(entry.tx.chainId);
-      if (result.txHash && result.receipt) {
-        await applyReceiptToHistory(
-          txId,
-          result.txHash,
-          entry.tx.chainId,
-          result.receipt,
-          { rpcUrl: resolved?.rpcUrl, signedGasLimit: result.signedGasLimit },
-        );
-      } else {
-        await updateTxInHistory(txId, {
-          status: "pending",
-          txHash: result.txHash,
-          broadcastUncertain: result.broadcastUncertain === true,
-        });
-        if (result.txHash) startReceiptPolling(txId, result.txHash, entry.tx.chainId);
+      const { txHash, broadcastUncertain, signedGasLimit } = result;
+      const { chainId } = entry.tx;
+      const hasNext = index + 1 < transactions.length;
+      await updateTxInHistory(txId, {
+        status: "pending",
+        txHash,
+        broadcastUncertain: broadcastUncertain === true,
+      });
+      if (!hasNext && !result.receipt && !broadcastUncertain) {
+        startReceiptPolling(txId, txHash, chainId);
+        continue;
       }
 
-      if (result.broadcastUncertain || result.receipt?.status === "reverted") {
+      const rpcUrl = (await getStoredResolvedChainById(chainId))?.rpcUrl;
+      const receipt = result.receipt ?? (rpcUrl && !broadcastUncertain
+        ? await waitForPrerequisite(rpcUrl, txHash)
+        : null);
+      if (broadcastUncertain || typeof receipt?.transactionHash !== "string" ||
+          receipt.transactionHash.toLowerCase() !== txHash.toLowerCase() ||
+          !["0x0", "0x1", "success", "reverted", 0, 1, 0n, 1n].includes(receipt.status)) {
+        startReceiptPolling(txId, txHash, chainId);
         return {
           success: true,
           txIds,
-          error: result.broadcastUncertain
-            ? "Transaction broadcast is unconfirmed. Remaining transactions were not sent; check Activity before trying again."
-            : "Transaction reverted. Remaining transactions were not sent.",
+          error: "Transaction unconfirmed. Remaining transactions were not sent. Check Activity before trying again.",
+        };
+      }
+
+      const succeeded = await applyReceiptToHistory(txId, txHash, chainId, receipt, {
+        rpcUrl, signedGasLimit,
+      });
+      if (!succeeded) {
+        return {
+          success: true,
+          txIds,
+          error: "Transaction reverted. Remaining transactions were not sent.",
         };
       }
     } catch (error) {

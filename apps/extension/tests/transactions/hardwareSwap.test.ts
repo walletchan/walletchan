@@ -28,7 +28,15 @@ test("hardware swaps reuse each signer and stop unsent legs safely", async (t) =
     "../../forceInclusion/nonceManager": `export const getNextNonce = async () => {
       if (s.nonceFailure) throw Error('Nonce RPC failed'); return s.nonce++; };
       export const resetNonce = () => s.events.push('reset-nonce');`,
-    "../../forceInclusion/receiptPoller": `export const applyReceiptToHistory = async (...args) => s.receipts.push(args);
+    "../../forceInclusion/receiptRpc": `export const fetchReceipt = async (url, txHash) => {
+      s.events.push("fetch");
+      if (s.fetch) return s.fetch(txHash);
+      return { transactionHash: txHash, status: "0x1" };
+    };`,
+    "../../forceInclusion/receiptPoller": `export const applyReceiptToHistory = async (...args) => {
+      s.events.push("settle"); s.receipts.push(args);
+      return ["success", "0x1"].includes(args[3].status);
+    };
       export const startReceiptPolling = (...args) => s.polls.push(args);`,
     "../../ledger/session": `export const ensureLedgerSigningSession = async () => { s.sessions.push('ledger'); if (!s.unlocked) throw Error('Locked'); };`,
     "../../trezor/session": `export const ensureTrezorSigningSession = async () => { s.sessions.push('trezor'); if (!s.unlocked) throw Error('Locked'); };`,
@@ -74,7 +82,7 @@ test("hardware swaps reuse each signer and stop unsent legs safely", async (t) =
       const reset = () => Object.assign(state, { account: { ...account }, history: [], events: [], prompts: [], sent: [],
         polls: [], receipts: [], sessions: [], nonce: 8, epoch: "a", factor: "master", unlocked: true,
         rejectAt: -1, uncertain: false, failHistory: null, nonceFailure: false, receipt: null,
-        duringSigning: null, duringHistory: null });
+        fetch: null, duringSigning: null, duringHistory: null });
       for (const factor of ["master", "agent"]) for (const bridge of [false, true]) {
         await t.test(`${provider} ${factor}: ${bridge ? "bridge" : "swap"} sends two separate calls`, async () => {
           reset(); state.factor = factor;
@@ -82,7 +90,7 @@ test("hardware swaps reuse each signer and stop unsent legs safely", async (t) =
           const result = await executeHardwareSwap(calls, "base", account, gas);
           assert.equal(result.success, true); assert.equal(result.error, undefined);
           assert.equal(state.sent.length, 2); assert.equal(state.sessions[0], provider);
-          assert.deepEqual(state.events, ["prompt", "history", "broadcast", "prompt", "history", "broadcast"]);
+          assert.deepEqual(state.events, ["prompt", "history", "broadcast", "fetch", "settle", "prompt", "history", "broadcast"]);
           assert.deepEqual(state.prompts.map((p: any) => p.tx.nonce), [8, 9]);
           assert.deepEqual(state.prompts.map((p: any) => p.gasOverrides), gas.slice(0, 2));
           assert.equal(new Set(state.prompts.map((p: any) => p.opId)).size, 2);
@@ -91,13 +99,61 @@ test("hardware swaps reuse each signer and stop unsent legs safely", async (t) =
           assert.equal(state.history[1].accountType, provider);
           assert.deepEqual(state.history[1].bridge, calls[1].bridge);
           assert.deepEqual(state.history[1].swapMeta, calls[1].swapMeta);
-          assert.equal(state.polls.length, 2);
+          assert.equal(state.polls.length, 1);
+          assert.equal(state.receipts.length, 1);
           if (provider === "trezor") assert.notEqual(state.prompts[0].opId, state.history[0].id);
         });
       }
+      for (const bridge of [false, true]) {
+        await t.test(`${provider}: pending approval gates ${bridge ? "bridge" : "swap"} and a mined revert stops it`, async () => {
+          reset();
+          let resolveReceipt!: (receipt: unknown) => void;
+          const waiting = new Promise<void>((ready) => {
+            state.fetch = () => new Promise((resolve) => { resolveReceipt = resolve; ready(); });
+          });
+          const execution = executeHardwareSwap(entries(bridge), "base", account, gas);
+          await waiting;
+          assert.equal(state.history[0].status, "pending");
+          assert.equal(state.prompts.length, 1);
+          resolveReceipt({ transactionHash: hash, status: "0x0" });
+          const result = await execution;
+          assert.match(result.error, /reverted/);
+          assert.equal(state.sent.length, 1);
+          assert.equal(state.prompts.length, 1);
+          assert.equal(state.polls.length, 0);
+        });
+      }
+      await t.test(`${provider}: unconfirmed prerequisites return to Activity without another prompt`, async (ctx) => {
+        const now = Date.now();
+        let elapsed = 0;
+        ctx.mock.method(Date, "now", () => now + elapsed);
+        for (const scenario of ["timeout", "rpc", "wrong hash", "missing status"]) {
+          reset();
+          state.fetch = () => {
+            if (scenario === "wrong hash") return { transactionHash: "0x00", status: "0x1" };
+            if (scenario === "missing status") return { transactionHash: hash };
+            elapsed += 61_000;
+            if (scenario === "rpc") throw Error("RPC unavailable");
+            return null;
+          };
+          const result = await executeHardwareSwap(entries(true), "base", account, gas);
+          assert.match(result.error, /unconfirmed/);
+          assert.equal(state.prompts.length, 1);
+          assert.equal(state.polls.length, 1);
+          assert.equal(state.polls[0][1], hash);
+        }
+      });
+      await t.test(`${provider}: lock while waiting blocks the next prompt`, async () => {
+        reset();
+        state.fetch = () => { state.unlocked = false; return { transactionHash: hash, status: "0x1" }; };
+        const result = await executeHardwareSwap(entries(false), "base", account, gas);
+        assert.match(result.error, /session changed/);
+        assert.equal(state.prompts.length, 1);
+      });
       for (const count of [1, 3]) await t.test(`${provider}: ${count} calls handles native/no approval and setup paths`, async () => {
         reset(); const result = await executeHardwareSwap(entries(false, count), "base", account, gas);
         assert.equal(result.success, true); assert.equal(state.sent.length, count);
+        assert.equal(state.receipts.length, count - 1);
       });
       for (const index of [0, 1]) await t.test(`${provider}: device rejection at leg ${index + 1}`, async () => {
         reset(); state.rejectAt = index;
