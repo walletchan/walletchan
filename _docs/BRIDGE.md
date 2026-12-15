@@ -224,14 +224,14 @@ The wallet extension's Swap surface (`apps/extension/src/components/Swap/SwapVie
 
 - **Quote**: extension calls the same proxy via a new `fetchBridgeQuote` background message → `https://walletchan.eth.sh/api/bridge/quote`. Same response shape, same `isPremiumFee` tier — no separate sWCHAN logic lives in the extension.
 - **Build**: at confirm time, the extension re-quotes and uses the Socket-normalized `manualRoutes[0].approvalData` + `manualRoutes[0].txData` directly. There is no build-tx call in Socket V3.
-- **Execute**: bridge txs flow through the existing swap handlers — `executeSwapDirect` (PK / Seed, per-call gas tier override) or `executeSwapBatch` (Bankr atomic ERC-7821). The bridge call entry carries a `bridge` field on `SwapTxEntry`, which is persisted onto the `CompletedTransaction.bridge` shape.
+- **Execute**: bridge txs flow through the existing swap handlers — `executeSwapDirect` (PK / Seed / Ledger / Trezor, per-call gas tier override) or `executeSwapBatch` (Bankr atomic ERC-7821). The bridge call entry carries a `bridge` field on `SwapTxEntry`, which is persisted onto the `CompletedTransaction.bridge` shape.
 - **Route selection**: use `manualRoutes[0]`. The website proxy adapts Socket V3 `result.routes[]` into this legacy field and only includes routes with executable `txData.object`.
 - **Source-tx confirmation**: standard `txReceiptPoller` (no change). Bridge metadata is set on the tx-history entry at submission time and updated by the status poller as Socket progresses.
 - **Destination polling**: `bridgeStatusPoller` polls `/api/bridge/status?requestHash=<quoteId>` every 5s → 30s (15-min cap). Pending bridges persist in `chrome.storage.local` under `pendingBridges`; `runtime.onStartup` resumes interrupted polls.
 - **Notification**: on `FULFILLED` / `SETTLED` / `REFUNDED` / `EXPIRED` / `CANCELLED`, `chrome.notifications.create` fires with the destination explorer URL stored under `notification-<id>` so clicking the toast jumps to the destination tx.
 - **UI**: `SwapConfirmation.tsx` accepts an optional `bridgeMeta` prop — title flips to "Confirm Bridge", network row shows source → destination chains, route + ETA row appears. Gas plumbing is unchanged. `TxStatusList.tsx` renders a "Source Confirmed / Bridging to X" status until terminal, then "Bridge Complete" or "Refunded". `TxDetailModal.tsx` adds a "Destination" block with the destination tx-hash link, route name, and current status code.
 
-**Wallet-type coverage**: Bankr (ERC-7821 atomic batch), PrivateKey (sequential broadcast with gas tier override), SeedPhrase (sequential broadcast). Impersonator is blocked at entry, same as same-chain swaps.
+**Wallet-type coverage**: Bankr (ERC-7821 atomic batch), PrivateKey (sequential broadcast with gas tier override), SeedPhrase (sequential broadcast), Ledger and Trezor (individual device approval and sequential broadcast per call). Hardware calls are not batched; rejection or ambiguous broadcast stops the remaining calls. Impersonator is blocked at entry, same as same-chain swaps.
 
 **Auto / Permit2 signature path is intentionally gone.** Socket V3 returns `txData.object`; clients approve if required and send that transaction directly.
 

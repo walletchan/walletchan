@@ -89,7 +89,7 @@ The offscreen document receives only public device/path metadata and the exact u
 - EIP-7702 authorization/delegation and batch force inclusion are rejected for Ledger.
 - Token-funded Safe execution is rejected; native-gas Safe execution is
   supported.
-- WalletChan's direct swap shortcut is rejected; swaps initiated by dapps work through the normal single-transaction confirmation flow.
+- Built-in swaps and bridges sign and broadcast each reviewed call separately using the existing Ledger transaction signer. Approval/setup calls precede the swap or bridge; no atomic batch is used. Rejection or uncertain submission stops the remaining calls.
 - A real Ledger is required for final hardware validation; automated builds can validate bundling, storage and routing but cannot approve device prompts.
   Safe owner approval and native-gas execution must both be included in the
   real-device matrix.

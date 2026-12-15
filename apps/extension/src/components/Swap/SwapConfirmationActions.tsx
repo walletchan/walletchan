@@ -1,5 +1,6 @@
 import { Button, HStack, Spinner, Text } from "@chakra-ui/react";
 import type { Dispatch, SetStateAction } from "react";
+import { HardwareAccountSigningStatus } from "@/components/HardwareWallet/HardwareAccountSigningStatus";
 import { StickyActionBar } from "@/components/ui";
 import type { FeePaymentQuoteSummary } from "@/components/FeePaymentSelector";
 import { SwapPriceImpactNotice } from "./SwapPriceImpactNotice";
@@ -28,7 +29,10 @@ export function SwapConfirmationActions({
 }: Props) {
   return (
     <StickyActionBar
-      notice={<SwapPriceImpactNotice {...impactReview} isSubmitting={isSubmitting} />}
+      notice={<>
+        <HardwareAccountSigningStatus accountType={accountType} active={isSubmitting} />
+        <SwapPriceImpactNotice {...impactReview} isSubmitting={isSubmitting} />
+      </>}
       summary={accountType === "safe" ? undefined : <SwapDecisionSummary
         requestId={requestId} disabled={isSubmitting} onRefreshQuote={onRefreshQuote}
         transactions={gasTransactions}

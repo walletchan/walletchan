@@ -78,10 +78,15 @@ EVM networks, personal/EIP-712 messages, editable nonce and fee controls,
 Supported Privacy Pools paths process one transaction or exit commitment at a
 time; see [Shield](/privacy/shield) and [Unshield](/privacy/unshield-and-recovery).
 
-Built-in Swap/Bridge, batches, token-paid gas, EIP-7702 delegation, ERC-7715
+Built-in Swap/Bridge sends each transaction separately through Suite, with a
+device approval for each token approval/setup and swap or bridge call. Calls
+are not batched. A rejected or uncertain submission stops the remaining calls;
+check Activity before starting again.
+
+Batches, token-paid gas, EIP-7702 delegation, ERC-7715
 permissions, force inclusion, built-in staking and approval-cleanup mutations
 are unavailable.
-Use a swap dapp for an ordinary supported transaction. Raw `eth_sign` and
+Raw `eth_sign` and
 EIP-2930-only transactions are rejected. Compare the full
 [account support table](/reference/account-behavior).
 

@@ -29,12 +29,13 @@ function transaction(
 }
 
 test("swap submission keeps every wallet type on its authorized path", () => {
-  for (const accountType of ["bankr", "privateKey", "seedPhrase"] as const) {
+  for (const accountType of ["bankr", "privateKey", "seedPhrase", "ledger", "trezor"] as const) {
     assert.equal(
       getSwapSubmissionKind(accountType, false),
       "walletExecution",
       accountType,
     );
+    assert.equal(getSwapSubmissionKind(accountType, true), "walletExecution");
   }
   assert.equal(getSwapSubmissionKind("safeBunker", false), "bunkerExecution");
   assert.equal(getSwapSubmissionKind("safeBunker", true), "unsupported");

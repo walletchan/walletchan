@@ -94,7 +94,7 @@ function harness(accountType = "privateKey", isBridge = false) {
   };
 }
 
-for (const account of ["privateKey", "seedPhrase", "bankr", "safe"]) {
+for (const account of ["privateKey", "seedPhrase", "bankr", "ledger", "trezor", "safe"]) {
   test(`${account}: firm quote loss blocks submission until explicitly acknowledged`, async () => {
     const h = harness(account);
     await h.render().stagePlan();
@@ -174,7 +174,7 @@ test("price changes and cancellation invalidate approval", async () => {
   assert.equal(h.counts().executions, 0);
 });
 
-for (const [account, bridge] of [["ledger", false], ["trezor", false], ["impersonator", false], ["safe", true]] as const) {
+for (const [account, bridge] of [["impersonator", false], ["safe", true]] as const) {
   test(`${account} bridge=${bridge}: unsupported paths never prepare or submit`, async () => {
     const h = harness(account, bridge);
     await h.render().stagePlan();

@@ -25,7 +25,7 @@ import {
 import { processSwapTxBankr } from "./bankrLeg";
 import { broadcastSwapTxLocal } from "./localBroadcast";
 import { executeImpersonatedSwap } from "./impersonated";
-import { executeLedgerSwap } from "./ledgerDirect";
+import { executeHardwareSwap } from "./hardwareDirect";
 import type {
   SwapAccountLock,
   SwapExecutionResult,
@@ -90,15 +90,16 @@ export async function handleExecuteSwapDirect(
     );
   }
 
-  if (account.type === "ledger") {
-    return executeLedgerSwap(transactions, chainName, account, gasEstimates);
-  }
   if (!getAccountTypeCapabilities(account.type).directSwap) {
     return {
       success: false,
       error:
         "Built-in swaps are not supported for this account. Use a swap dapp instead.",
     };
+  }
+
+  if (account.type === "ledger" || account.type === "trezor") {
+    return executeHardwareSwap(transactions, chainName, account, gasEstimates);
   }
 
   if (account.type !== "privateKey" && account.type !== "seedPhrase") {
