@@ -2738,11 +2738,21 @@ browsing:
    ERC-5219 `request([],[])` or manual raw `/` calldata. Local snapshots reject
    non-200, encoded, chunked, non-HTML, empty, and over-1-MiB responses.
    Full path-dependent sites remain available through the hosted gateway.
-5. The service worker chooses either the hosted gateway (`eth.limo`,
-   `gwei.domains`, or `w3eth.io`) or the configured local Kubo gateway based on
-   the existing `ensBrowsing` settings. Raw `0x` address mode follows the same split:
-   `pinOnchainHtml` OFF probes support and routes to hosted `w3eth.io`;
-   `pinOnchainHtml` ON fetches and pins the HTML body to local Kubo.
+5. Chromium opens contract HTML in the private `viewer.html` page by default.
+   IPFS/IPNS keep their gateway selection. When both local gateway and pinning
+   are enabled, contract HTML prefers Kubo. An offline gateway or unreachable
+   pin API falls back to the Chromium viewer without changing settings or
+   opening a hosted gateway. CORS errors retain the setup flow. The gateway
+   probe runs before reusing cached CIDs. Raw addresses and ENS address
+   fallbacks probe ERC-4804, GNS uses its explicit content chain, and WNS reads
+   `html()`. The viewer offers a user-initiated hosted gateway option.
+   `directViewer.ts` consumes one short-lived tab/name handoff or re-resolves
+   from the exact viewer URL. HTML never enters the durable resolution cache.
+   Only a packaged opaque sandbox renders it. `src/viewer.ts` transfers a
+   MessagePort, the bundled provider and the public initial account projection.
+   It sends allowlisted calls through the existing content bridge and listens
+   for permission, account and network changes. Approval IDs include Chrome's
+   document ID so replacing a page invalidates outstanding requests.
    Local Kubo API calls use a 10-second abort and a 64 KiB streaming response
    cap, so a non-Kubo or malicious localhost service cannot pin the service
    worker indefinitely or feed an unbounded control response.
@@ -2751,6 +2761,9 @@ browsing:
    path when ENS browsing is enabled.
 6. Local Kubo pages load `static/js/ens-banner.js`. Its source entrypoint,
    `chrome/ensBanner.ts`, only initializes `ensBrowsing/banner/controller.ts`.
+   The direct viewer mounts the same banner in the parent document using
+   its validated name and logical path, without gateway metadata capture.
+   Both surfaces apply wallet theme tokens and react to theme changes.
    The banner's restricted input grammar and page metadata live in
    `pageState.ts`; exact runtime requests in `transport.ts`; bookmark and
    hosted-gateway behavior in dedicated action modules; and closed-shadow DOM,
@@ -2769,7 +2782,8 @@ contract's `html()` function. Invalid/unsupported contenthashes and failed
 registry reads fail closed. HTML reads use the bounded configured RPC and
 require nonempty output of at most 1 MiB. With both local-gateway and HTML
 pinning enabled, the existing onchain HTML cache/pinning boundary stores it
-under an isolated Kubo CID origin; otherwise the hosted target is wei.limo.
+under an isolated Kubo CID origin. Direct mode uses the sandbox, with wei.limo
+available on explicit request.
 Production Chromium background builds explicitly compact formatting with
 Terser because Vite skips its minifier for ES library output. Compression and
 name mangling remain disabled; function/class names and license comments are

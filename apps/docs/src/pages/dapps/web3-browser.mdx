@@ -32,6 +32,23 @@ IPNS destinations, and supported ERC-4804/ERC-5219 onchain HTML. A resolution
 interstitial explains the original name and selected content route before
 navigation.
 
+## Direct RPC browsing
+
+When a name points to supported contract HTML, WalletChan opens the site in
+an isolated viewer using your configured RPC. The **Direct RPC** bar shows the
+name and content network. You do not need a gateway or local IPFS node.
+Your RPC provider can see the requests and supplies the website content.
+
+Use the site's Connect button to request access. Each full name or raw contract
+address has a separate connection, including subdomains. A public gateway
+version needs its own approval. Disconnect a name from **Connected dapps**.
+
+Direct browsing supports self-contained HTML up to 1 MiB. Site storage resets
+on reload. Sites that rely on external resources, separate paths or a regular
+web origin may need **Open via gateway**. This sends the requested URL to the
+gateway. IPFS and IPNS records still take precedence and use your gateway
+settings. Local HTML pinning remains available below.
+
 ## Favorites, connected, and recent
 
 - **Favorites** are sites you saved and can reorder.
@@ -50,6 +67,10 @@ load from their image hosts.
 
 In **Settings → WalletChan Browser**, enable a local gateway, set its host/port,
 check gateway and Kubo API status, and optionally pin resolved onchain HTML.
+If Kubo is offline, Chromium opens contract-hosted HTML directly from your
+configured RPC. Your local settings stay enabled for the next visit. IPFS and
+IPNS sites keep their usual gateway routing.
+
 WalletChan reports checking, online, offline, CORS-blocked, unreachable, and
 invalid settings separately. A one-time setup page helps with Kubo CORS.
 

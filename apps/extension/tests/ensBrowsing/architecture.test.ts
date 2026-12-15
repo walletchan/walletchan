@@ -73,7 +73,10 @@ test("ENS browsing dependencies flow inward without policy cycles", async () => 
   );
 
   const navigation = await source("navigation.ts");
-  assert.match(navigation, /from ["']\.\/resolver["']/);
+  assert.match(navigation, /from ["']\.\/directViewer["']/);
+  const viewer = await source("directViewer.ts");
+  assert.match(viewer, /from ["']\.\/resolver["']/);
+  assert.doesNotMatch(viewer, /from ["']\.\/(?:navigation|messageRoutes)["']/);
   assert.doesNotMatch(navigation, /from ["']\.\/messageRoutes["']/);
 
   const routes = await source("messageRoutes.ts");
@@ -93,6 +96,7 @@ test("extracted ENS browsing modules remain independently auditable", async () =
     "messageRoutes.ts": 340,
     "browserMessageRoutes.ts": 120,
     "navigation.ts": 240,
+    "directViewer.ts": 140,
     "resolverSupport.ts": 120,
     "nameResolvers.ts": 240,
     "erc4804Resolver.ts": 220,

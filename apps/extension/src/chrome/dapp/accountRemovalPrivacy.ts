@@ -1,7 +1,7 @@
 import { getTabAccounts } from "../accountStorage";
 import {
   getDappPermission,
-  normalizeDappOrigin,
+  tabDappOrigin,
   removePendingDappConnectionRequests,
 } from "../requests/dappPermissionStorage";
 import { withStorageLock } from "../storageLock";
@@ -67,7 +67,7 @@ export async function disconnectDappsMappedToRemovedAccount(
   await Promise.all(
     [...affectedTabIds].map(async (tabId) => {
       const tab = await chrome.tabs.get(tabId).catch(() => null);
-      const origin = normalizeDappOrigin(tab?.url);
+      const origin = tabDappOrigin(tab?.url);
       if (origin && (await getDappPermission(origin))) origins.add(origin);
     }),
   );

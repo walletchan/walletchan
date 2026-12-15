@@ -1742,7 +1742,7 @@ secrets cannot survive wallet replacement.
 | `content_scripts.matches`  | Wallet provider on all URLs | Wallet must inject on all pages for dapp detection. Trezor Connect 10 has no WalletChan content-script relay. |
 | `externally_connectable`   | `https://suite.trezor.io/*` | Only the patched Connect 10 reply channel accepts external messages; it requires the active top-level Suite approval tab and grants no WalletChan UI/provider authority                           |
 | `web_accessible_resources` | Provider `inpage.js`; three packaged brand images; four exact ENS browsing HTML entrypoints in the Chrome manifest | The provider/assets are page-facing by design. ENS HTML is untrusted extension UI, exposes no JS bundle through WAR, and is authorized only for its exact message/page combinations; `isTrustedWalletUiSender()` never treats it as popup/onboarding UI. The Firefox manifest exposes only the provider/assets group. |
-| `content_security_policy`  | `script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; worker-src 'self'; frame-src 'none'` | Allows only packaged extension scripts/workers plus WebAssembly compilation; no inline script, `eval()`, Blob worker, or remote extension code |
+| `content_security_policy`  | `script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; worker-src 'self'; frame-src 'self'` | Allows only packaged extension scripts/workers plus WebAssembly compilation; no inline script, `eval()`, Blob worker, or remote extension code |
 
 The privacy prover offscreen page and its generated worker bundle are packaged extension
 resources and are not web accessible. Every offscreen page URL carries a fresh
@@ -3040,14 +3040,35 @@ cross-origin forwarding, origin override, or background permission exception is
 introduced. The child result router is not installed, so child init/account
 messages cannot mutate the top provider state.
 
+### Direct onchain viewer
+
+Chromium allows packaged frames. Only `onchain-sandbox.html` has the separate
+manifest sandbox policy. It allows scripts without same-origin privileges,
+extension APIs, external resources, forms, popups or child frames. Never insert
+site markup into the parent document or grant viewer pages wallet-UI status.
+The sandbox receives only the provider's public initialization and responses
+over a document-local MessageChannel. The viewer accepts only page-provider
+requests and the background still applies external validation and approval.
+The configured network RPC is trusted for the website bytes and name binding.
+
+The top-level viewer may also request public banner colors through
+`ens-get-theme-tokens`. Keep the banner outside the sandbox and derive its
+identity from the validated viewer URL, never from embedded page messages.
+`ens-viewer-load` requires the exact top-level packaged viewer. Use the
+browser-supplied URL and matching tab URL to identify the name. The sandbox
+cannot select a different identity. The `onchain://` permission namespace is
+separate from hosted origins and subdomains. Pending viewer approvals require
+the matching live Chrome document, tab, top frame and name. Never treat a
+stored permission key as browser sender evidence. The browser launcher skips
+remote favicon retrieval for contract HTML.
+
 ### WNS browsing boundary
 
 Exact `.wei` / `*.wei.limo` / `*.wei.domains` browsing uses the existing
 Ethereum RPC transport and pinned WNS registry, independently of ENS. Only
 IPFS/IPNS contenthashes or the resolved contract's nonempty, at-most-1-MiB
-`html()` output are accepted. HTML is never evaluated in an extension page;
-it is served by the hosted gateway or pinned through the existing Kubo
-onchain-content cache. The new gateway allowlist retains exact suffix,
+`html()` output are accepted. Only the isolated sandbox executes direct HTML. Users can also choose
+the hosted gateway or local Kubo pinning. The new gateway allowlist retains exact suffix,
 matching top-level origin, and message-audience checks. No new secret storage
 or signing capability is introduced. DNR interception applies only to main
 frames, is disabled with local routing, and installs a tab-bound hosted

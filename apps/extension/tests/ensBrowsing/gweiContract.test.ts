@@ -171,6 +171,8 @@ test("GNS pins root HTML using the content chain RPC", async () => {
   };
   const cid = "bafkreigh2akiscaildc5d4wjdfki7zf7ckqwcobthtxcu4bsmn5bgdmrze";
   const rpcUrls: string[] = [];
+  let gatewayOnline = true;
+  let apiOnline = true;
   Object.defineProperty(globalThis, "chrome", {
     configurable: true,
     value: {
@@ -194,7 +196,12 @@ test("GNS pins root HTML using the content chain RPC", async () => {
     },
   });
   globalThis.fetch = async (url, init) => {
+    if (String(url).includes("bafkqaaa.ipfs.localhost")) {
+      if (!gatewayOnline) throw new TypeError("Failed to fetch");
+      return new Response("");
+    }
     if (String(url).includes("/api/v0/add?")) {
+      if (!apiOnline) throw new TypeError("Failed to fetch");
       assert.equal(
         await ((init?.body as FormData).get("file") as Blob).text(),
         html,
@@ -222,16 +229,46 @@ test("GNS pins root HTML using the content chain RPC", async () => {
     );
   };
   try {
-    const { resolveGweiContract } = await import(
-      "../../src/chrome/ensBrowsing/gweiContract"
-    );
+    const { resolveGweiContract } =
+      await import("../../src/chrome/ensBrowsing/gweiContract");
     const client = {
       readContract: async () => `sep:${address}`,
     } as unknown as PublicClient;
+    const { chooseGatewayUrl } =
+      await import("../../src/chrome/ensBrowsing/navigation");
+    Object.assign(chrome, {
+      runtime: {
+        getURL: (path: string) =>
+          "chrome-extension://walletchan/" + path.replace(/^\//, ""),
+      },
+    });
+    const route = (value: string) =>
+      chooseGatewayUrl("web3", value, "site.gwei", "/", "", "#home");
+    async function checkDirect() {
+      const fallback = await resolveGweiContract(client, "site.gwei");
+      assert.ok(fallback.ok);
+      assert.equal(fallback.value, address);
+      assert.equal(fallback.contentChainId, 11155111);
+      assert.equal(fallback.directHtml, html);
+      assert.equal(
+        await route(fallback.value),
+        "chrome-extension://walletchan/viewer.html?name=site.gwei#home",
+      );
+    }
+    apiOnline = false;
+    await checkDirect();
+    apiOnline = true;
+    rpcUrls.length = 0;
     const result = await resolveGweiContract(client, "site.gwei");
     assert.equal(result.ok && result.value, cid);
     assert.equal(result.ok && result.contractAddress, address);
+    assert.match(await route(cid), /ipfs\.localhost/);
     assert.equal(rpcUrls.length, 3);
+    gatewayOnline = false;
+    await checkDirect(); // Previously pinned CID must not win when Kubo stops.
+    gatewayOnline = true;
+    const recovered = await resolveGweiContract(client, "site.gwei");
+    assert.equal(recovered.ok && recovered.value, cid);
     assert.ok(rpcUrls.every((url) => url === "https://gns-sepolia.example/"));
   } finally {
     globalThis.fetch = originalFetch;

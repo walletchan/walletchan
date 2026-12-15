@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>WalletChan · Onchain website</title>
+    <style>
+      body {
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        height: calc(100dvh - var(--banner-height));
+        font: 13px system-ui;
+        color-scheme: light dark;
+      }
+      p {
+        margin: auto;
+        max-width: 60ch;
+        padding: 24px;
+        overflow-wrap: anywhere;
+      }
+      iframe {
+        width: 100%;
+        flex: 1;
+        min-height: 0;
+        border: 0;
+        background: Canvas;
+      }
+    </style>
+  </head>
+  <body>
+    <p role="status">Loading website from the contract…</p>
+    <script type="module" src="/src/viewer.ts"></script>
+  </body>
+</html>

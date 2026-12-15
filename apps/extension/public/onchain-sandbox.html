@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<script>
+  // This document is opaque, script-only and has no extension APIs. Only its
+  // initial parent can transfer the private channel, before site code runs.
+  window.addEventListener("message", function start(event) {
+    if (event.source !== parent || parent === window || !event.ports[0]) return;
+    const port = event.ports[0];
+    const { html, provider, init, hash } = event.data;
+    document.open();
+    for (const key of ["localStorage", "sessionStorage"]) {
+      const values = new Map();
+      Object.defineProperty(window, key, { configurable: true, value: {
+        get length() { return values.size; },
+        key: i => Array.from(values.keys())[i] ?? null,
+        getItem: k => values.get(String(k)) ?? null,
+        setItem: (k, v) => values.set(String(k), String(v)),
+        removeItem: k => values.delete(String(k)),
+        clear: () => values.clear(),
+      } });
+    }
+    if (hash) location.hash = hash;
+    window.addEventListener("message", e => {
+      if (e.source === window && typeof e.data?.type === "string" && e.data.type.startsWith("i_")) {
+        port.postMessage(e.data);
+      }
+    });
+    port.onmessage = e => window.postMessage(e.data, "*");
+    // Install the packaged provider synchronously before the first site script.
+    document.write("<!doctype html><script>" + provider.replace(/<\/script/gi, "<\\/script") + "<\/script>");
+    window.dispatchEvent(new MessageEvent("message", { source: window, data: { type: "init", msg: init } }));
+    document.write(html.replace(/^\s*<!doctype html>/i, ""));
+    document.close();
+  }, { once: true });
+</script>

@@ -118,7 +118,7 @@ export function connectedFavoriteOrigins(
 ): ReadonlySet<string> {
   return new Set(
     bookmarks
-      .map((bookmark) => bookmark.launchUrl)
+      .map((bookmark) => bookmark.launchUrl ?? (bookmark.kind === "web3" ? "onchain://" + bookmark.ensName : undefined))
       .filter((url): url is string => typeof url === "string"),
   );
 }
@@ -209,7 +209,7 @@ export function bookmarkForConnectedDapp(
   return {
     ensName: dapp.hostname,
     path: "/",
-    launchUrl: dapp.origin,
+    ...(dapp.origin.startsWith("onchain://") ? { kind: "web3" as const } : { launchUrl: dapp.origin }),
     title: dapp.title,
     favicon: dapp.favicon,
     addedAt,

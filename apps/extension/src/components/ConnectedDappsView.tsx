@@ -1,3 +1,4 @@
+import { dappLaunchUrl } from "@/chrome/dapp/onchainOrigin";
 import { browserFaviconForHostname } from "@/lib/browserFavicon";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CloseIcon, ExternalLinkIcon } from "@chakra-ui/icons";
@@ -151,7 +152,7 @@ export default function ConnectedDappsView({ onBack }: ConnectedDappsViewProps) 
                       justifyContent="flex-start"
                       textAlign="start"
                       gap={3}
-                      onClick={() => chrome.tabs.create({ url: permission.origin })}
+                      onClick={() => chrome.tabs.create({ url: dappLaunchUrl(permission.origin) })}
                       _hover={{ bg: "surface.raisedHover" }}
                       _active={{ bg: "surface.sunken" }}
                     >

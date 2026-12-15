@@ -67,8 +67,10 @@
     "declarativeNetRequestWithHostAccess",
     "unlimitedStorage"
   ],
+  "sandbox": { "pages": ["onchain-sandbox.html"] },
   "content_security_policy": {
-    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; worker-src 'self'; frame-src 'none';"
+    "sandbox": "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none';",
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; worker-src 'self'; frame-src 'self';"
   },
   "host_permissions": [
     "https://*/*",

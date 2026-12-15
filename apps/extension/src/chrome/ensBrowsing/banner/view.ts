@@ -122,3 +122,13 @@ export function buildBanner(theme: BannerTheme): BannerRefs {
     copyToast: query<HTMLSpanElement>(".copy-toast"),
   };
 }
+
+export function updateBannerTheme(refs: BannerRefs, theme: BannerTheme): void {
+  refs.shadow.querySelector("style")?.replaceWith(createBannerStyles(theme));
+}
+
+export function applyViewerTheme(theme: BannerTheme): void {
+  document.body.style.colorScheme = theme.isDark ? "dark" : "light";
+  document.body.style.background = theme.bg;
+  document.body.style.color = theme.fg;
+}

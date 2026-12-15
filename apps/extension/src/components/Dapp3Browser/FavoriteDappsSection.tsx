@@ -133,9 +133,10 @@ export default function FavoriteDappsSection({
               const displayUrl = launchUrl
                 ? formatOrigin(launchUrl).label
                 : favoriteDappDisplayUrl(bookmark);
-              const cachedFavicon = cachedSites.find(
+              const cachedSite = cachedSites.find(
                 (site) => site.ensName === bookmark.ensName,
-              )?.favicon;
+              );
+              const cachedFavicon = cachedSite?.favicon;
               const iconBookmark = cachedFavicon
                 ? { ...bookmark, favicon: cachedFavicon }
                 : bookmark;
@@ -150,7 +151,7 @@ export default function FavoriteDappsSection({
                   reorderDisabled={savingOrder}
                   onMovePrevious={() => moveBookmark(index, -1)}
                   onMoveNext={() => moveBookmark(index, 1)}
-                  iconSrc={favoriteDappFaviconUrl(iconBookmark)}
+                  iconSrc={cachedSite?.kind === "web3" || bookmark.kind === "web3" ? undefined : favoriteDappFaviconUrl(iconBookmark)}
                   iconFallbackSrc={
                     (browserFaviconPageUrl &&
                       buildBrowserFaviconUrl(browserFaviconPageUrl)) ||

@@ -47,8 +47,8 @@ test("dapp account authorization uses only top-level exact Chrome origins", asyn
   ]);
   assert.match(policy, /sender\.frameId !== undefined && sender\.frameId !== 0/);
   assert.match(policy, /typeof sender\.tab\?\.id !== "number"/);
-  assert.match(policy, /normalizeDappOrigin\(sender\.origin \|\| sender\.url\)/);
-  assert.match(policy, /normalizeDappOrigin\(sender\.tab\.url\)/);
+  assert.match(policy, /senderDappOrigin\(sender\)/);
+  assert.match(policy, /tabDappOrigin\(sender\.tab\.url\)/);
   assert.match(policy, /tabOrigin && tabOrigin !== origin/);
   assert.match(policy, /getDappPermission\(trusted\.origin\)/);
   assert.doesNotMatch(policy, /message\.(?:origin|url)/);
