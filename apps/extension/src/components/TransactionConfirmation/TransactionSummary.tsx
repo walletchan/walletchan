@@ -175,7 +175,7 @@ export function TransactionEstimatedChangesTitle({
 interface FinancialImpactProps {
   txRequest: PendingTxRequest;
   isValueMalformed: boolean;
-  isValueZero: boolean;
+  deploymentNonce?: number | null;
   onRevertedChange: (reverted: boolean) => void;
   onSimulationUnavailableChange: (unavailable: boolean) => void;
   onSimulationLoadingChange?: (loading: boolean) => void;
@@ -185,7 +185,7 @@ interface FinancialImpactProps {
 export function TransactionFinancialImpact({
   txRequest,
   isValueMalformed,
-  isValueZero,
+  deploymentNonce,
   onRevertedChange,
   onSimulationUnavailableChange,
   onSimulationLoadingChange,
@@ -203,21 +203,19 @@ export function TransactionFinancialImpact({
       overflow="hidden"
       boxShadow="none"
     >
-      {tx.to && !isValueMalformed && (
+      {!isValueMalformed && (
         <AssetChangesDisplay
-          txRequest={txRequest}
+          key={deploymentNonce ?? "default"}
+          simulationEnabled={deploymentNonce !== null}
+          txRequest={deploymentNonce == null ? txRequest : {
+            ...txRequest, tx: { ...tx, nonce: deploymentNonce },
+          }}
           embedded
           approvalCleanup={approvalCleanup}
           onSimulationLoadingChange={onSimulationLoadingChange}
           onRevertedChange={onRevertedChange}
           onSimulationUnavailableChange={onSimulationUnavailableChange}
         />
-      )}
-      {!tx.to && isValueZero && (
-        <Text color="text.secondary" fontSize="sm">
-          No token transfer is expected. Contract deployment costs are shown
-          with the network fee below.
-        </Text>
       )}
       {isValueMalformed && (
         <Text color="status.error.fg" fontSize="sm" fontWeight="600">

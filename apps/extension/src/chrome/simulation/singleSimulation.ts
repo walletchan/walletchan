@@ -9,6 +9,7 @@ import {
 import { extractCalldataAddressCandidates } from "../calldataAddressCandidates";
 import { preflightAssetCandidates } from "../erc20CandidatePreflight";
 import { normalizeRawNftsReceived } from "./assetChangeNormalization";
+import { simulateDeployment } from "./deploymentSimulation";
 import { getSimulationClient } from "./client";
 import {
   MAX_SIMULATION_ASSET_CHANGES,
@@ -36,7 +37,8 @@ import type {
 export async function simulateAssetChanges(
   tx: {
     from: string;
-    to?: string;
+    to?: string | null;
+    nonce?: number;
     data?: string;
     value?: string;
     chainId: number;
@@ -63,10 +65,14 @@ export async function simulateAssetChanges(
     metadataComplete: true,
   };
 
-  // Skip contract deployments (no `to` address)
   if (!tx.to) {
-    console.log("[TxSim] Skipping: no 'to' address (contract deployment)");
-    return EMPTY;
+    try {
+      const client = await getSimulationClient(tx.chainId);
+      if (client) return await simulateDeployment(client, tx, getAddress(accountAddress));
+    } catch {
+      // Keep transport/decoding errors distinct from a constructor revert.
+    }
+    return { ...EMPTY, simulationFailed: true, simulationError: "Deployment simulation unavailable" };
   }
 
   const approvalPromise = createApprovalProjectionPromise(

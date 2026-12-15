@@ -13,7 +13,8 @@ import { SIMULATOR_ABI } from "./simulatorContract";
 
 interface SimulatorCall {
   account: Address;
-  to: Address;
+  to?: Address;
+  value?: bigint;
   data: Hex;
   gas: bigint;
   stateOverride: StateOverride;
@@ -35,11 +36,13 @@ function object(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-function simulatorOutput(value: unknown): value is Hex {
+function simulatorOutput(value: unknown, creation: boolean): value is Hex {
   if (typeof value !== "string" || !/^0x(?:[a-f0-9]{2})+$/i.test(value))
     return false;
   try {
-    // Both simulator entry points share these exact output types. Reject
+    // The creation wrapper has a separate decoder after exact byte matching.
+    if (creation) return true;
+    // Ordinary simulator entry points share these output types. Reject
     // malformed optional results before allowing their logs to supplement it.
     decodeAbiParameters(SIMULATOR_ABI[0].outputs, value as Hex);
     return true;
@@ -125,7 +128,8 @@ async function captureSimulatorLogs(
 ): Promise<SimulatorCallResult | null> {
   const tx = {
     from: getAddress(call.account),
-    to: getAddress(call.to),
+    ...(call.to ? { to: getAddress(call.to) } : {}),
+    ...(call.value !== undefined ? { value: toHex(call.value) } : {}),
     data: call.data,
     gas: toHex(call.gas),
   };
@@ -182,10 +186,11 @@ async function captureSimulatorLogs(
             ? result.logs
             : null
           : successfulTraceLogs(response);
-      if (successful && simulatorOutput(data) && logs !== null) {
+      if (successful && simulatorOutput(data, !call.to) && logs !== null) {
         // eth_simulateV1 can use a different hypothetical block context. Try
         // the trace fallback if it disagrees, without disabling it globally.
-        if (data.toLowerCase() !== (await primary).data?.toLowerCase()) continue;
+        if (data.toLowerCase() !== (await primary).data?.toLowerCase())
+          continue;
         return {
           data,
           erc1155Deltas: parseErc1155Transfers(logs, call.account),

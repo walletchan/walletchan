@@ -84,6 +84,9 @@ simulation modules:
   preventing Safe proxy or other contract-account slots from colliding with
   the simulator's slot-zero NFT receipt array.
 - `erc7715Preview.ts` decodes the narrow safe ERC-7715 redemption preview.
+- `creationPreview.ts` encodes the top-level creation wrapper for nonce zero.
+- `deploymentSimulation.ts` handles null destinations, nonce-adjusted CREATE,
+  address verification and transient constructor token metadata.
 - `singleSimulation.ts` owns access-list discovery, retry overrides, and the
   single-call `eth_call` execution order.
 - `batchCandidates.ts` owns bounded batch candidate discovery. ERC-7821

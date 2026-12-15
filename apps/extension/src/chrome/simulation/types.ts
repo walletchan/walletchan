@@ -26,6 +26,8 @@ export interface NftAssetInfo {
 }
 
 export interface AssetChange {
+  /** Metadata exists only inside the simulated creation call. */
+  simulatedDeployment?: boolean;
   /** Token contract address, or `native` for the chain currency. */
   address: string;
   symbol: string;

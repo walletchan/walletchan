@@ -9,6 +9,9 @@ import test from "node:test";
 import {
   createPublicClient,
   encodeFunctionData,
+  encodeDeployData,
+  getContractAddress,
+  zeroAddress,
   http,
   type Address,
   type Hex,
@@ -17,7 +20,7 @@ import {
 
 // Opt-in: compiles local fixtures and uses an isolated Anvil, never a live chain.
 test(
-  "real simulator preserves other assets while detecting outgoing ERC-1155",
+  "real simulator handles deployments and mixed asset transfers",
   {
     skip: process.env.WALLETCHAN_TEST_ANVIL !== "1",
     timeout: 180_000,
@@ -146,30 +149,186 @@ test(
         await rpc("anvil_setCode", [address, artifact.deployedBytecode.object]);
         fixtures[name] = { address, abi: artifact.abi };
       }
-      const { simulateAssetChanges } = await import(
-        "../../src/chrome/simulation/singleSimulation"
-      );
-      const { simulateBatchAssetChanges } = await import(
-        "../../src/chrome/simulation/batchSimulation"
-      );
-      const { simulateBatchAssetChangesNonAtomic } = await import(
-        "../../src/chrome/simulation/nonAtomicBatch"
-      );
-      const { simulateSafeAssetChanges } = await import(
-        "../../src/chrome/simulation/safeSimulation"
-      );
-      const { callSimulatorWithLogs } = await import(
-        "../../src/chrome/simulation/simulatorCall"
-      );
-      const { SIMULATOR_ABI } = await import(
-        "../../src/chrome/simulation/simulatorContract"
-      );
-      const { buildIsolatedSimulatorOverride } = await import(
-        "../../src/chrome/simulation/simulatorOverride"
-      );
+      const { simulateAssetChanges } =
+        await import("../../src/chrome/simulation/singleSimulation");
+      const { simulateBatchAssetChanges } =
+        await import("../../src/chrome/simulation/batchSimulation");
+      const { simulateBatchAssetChangesNonAtomic } =
+        await import("../../src/chrome/simulation/nonAtomicBatch");
+      const { simulateSafeAssetChanges } =
+        await import("../../src/chrome/simulation/safeSimulation");
+      const { callSimulatorWithLogs } =
+        await import("../../src/chrome/simulation/simulatorCall");
+      const { SIMULATOR_ABI } =
+        await import("../../src/chrome/simulation/simulatorContract");
+      const { buildIsolatedSimulatorOverride } =
+        await import("../../src/chrome/simulation/simulatorOverride");
       const owner: Address = "0x1111111111111111111111111111111111111111";
       const peer: Address = "0x2222222222222222222222222222222222222222";
       const token = fixtures.Fixture1155.address;
+      const mint = JSON.parse(
+        await readFile(
+          join(dir, "out", "SimulationAssets.sol", "ConstructorMint.json"),
+          "utf8",
+        ),
+      );
+      const deploy = (
+        nonce: number | undefined,
+        existing: Address,
+        fail = false,
+      ) =>
+        simulateAssetChanges(
+          {
+            from: owner,
+            to: null,
+            nonce,
+            chainId: 31337,
+            value: existing === zeroAddress ? "0x0" : "0x1",
+            data: encodeDeployData({
+              abi: mint.abi,
+              bytecode: mint.bytecode.object,
+              args: [
+                existing,
+                fail,
+                getContractAddress({ from: owner, nonce: BigInt(nonce ?? 0) }),
+              ],
+            }),
+          },
+          owner,
+        );
+      for (const nonce of [undefined, 1, 7]) {
+        const preview = await deploy(nonce, zeroAddress);
+        assert.equal(preview.simulationFailed, false);
+        assert.equal(preview.txSuccess, true);
+        assert.equal(preview.tokenChanges.length, 1);
+        const [change] = preview.tokenChanges;
+        assert.equal(
+          change.address,
+          getContractAddress({ from: owner, nonce: BigInt(nonce ?? 0) }),
+        );
+        assert.equal(change.name, "Constructor Token");
+        assert.equal(change.symbol, "CTOR");
+        assert.equal(change.decimals, 6);
+        assert.equal(change.formattedAmount, "123.45");
+        assert.equal(change.direction, "in");
+        assert.equal(
+          await client.getCode({ address: change.address as Address }),
+          undefined,
+        );
+      }
+      for (const selectedNonce of [0, 7]) {
+        const mixed = await deploy(selectedNonce, fixtures.Fixture20.address);
+        assert.equal(mixed.nativeChange?.rawDelta, "-1");
+        assert.equal(mixed.tokenChanges.length, 2);
+        assert.equal(
+          mixed.tokenChanges.find((c) => c.symbol === "F20")?.rawDelta,
+          String(2n * 10n ** 18n),
+        );
+        const failed = await deploy(
+          selectedNonce,
+          fixtures.Fixture20.address,
+          true,
+        );
+        assert.equal(failed.simulationFailed, false);
+        assert.equal(failed.txSuccess, false);
+        assert.deepEqual(failed.tokenChanges, []);
+        assert.equal(failed.nativeChange, null);
+      }
+
+      await t.test(
+        "constructor mint works with only eth_call and state overrides",
+        async () => {
+          const { simulateDeployment } =
+            await import("../../src/chrome/simulation/deploymentSimulation");
+          const limited = createPublicClient({
+            transport: http(url, { retryCount: 0 }),
+          });
+          const request = limited.request.bind(limited);
+          limited.request = (async (args, options) => {
+            if (args.method !== "eth_call") throw { code: -32601 };
+            return request(args, options);
+          }) as typeof limited.request;
+          const result = await simulateDeployment(
+            limited,
+            {
+              chainId: 31337,
+              nonce: 0,
+              data: encodeDeployData({
+                abi: mint.abi,
+                bytecode: mint.bytecode.object,
+                args: [
+                  zeroAddress,
+                  false,
+                  getContractAddress({ from: owner, nonce: 0n }),
+                ],
+              }),
+            },
+            owner,
+          );
+          assert.equal(result.txSuccess, true);
+          assert.equal(result.tokenChanges[0]?.symbol, "CTOR");
+          assert.equal(result.tokenChanges[0]?.formattedAmount, "123.45");
+        },
+      );
+      const collection = JSON.parse(
+        await readFile(
+          join(
+            dir,
+            "out",
+            "SimulationAssets.sol",
+            "ConstructorCollection.json",
+          ),
+          "utf8",
+        ),
+      );
+      const existingCollection = "0x8888888888888888888888888888888888888888";
+      await rpc("anvil_setCode", [
+        existingCollection,
+        collection.deployedBytecode.object,
+      ]);
+      for (const nonce of [0, 7]) {
+        for (const enumerable of [true, false]) {
+          await t.test(
+            `nonce ${nonce} captures ${enumerable ? "enumerable" : "counter-only"} constructor NFTs once`,
+            async () => {
+              const result = await simulateAssetChanges(
+                {
+                  from: owner,
+                  to: null,
+                  nonce,
+                  chainId: 31337,
+                  data: encodeDeployData({
+                    abi: collection.abi,
+                    bytecode: collection.bytecode.object,
+                    args: [enumerable, existingCollection],
+                  }),
+                },
+                owner,
+              );
+              assert.equal(result.simulationFailed, false);
+              assert.equal(result.txSuccess, true);
+              const predicted = getContractAddress({
+                from: owner,
+                nonce: BigInt(nonce),
+              });
+              const minted = result.tokenChanges.find(
+                (c) => c.address === predicted,
+              );
+              assert.equal(minted?.symbol, "CNFT");
+              assert.equal(minted?.name, "Constructor Collection");
+              assert.equal(minted?.nft?.tokenId, "77");
+              assert.equal(minted?.nft?.metadata?.name, "Constructor NFT");
+              const existing = result.tokenChanges.find(
+                (c) => c.address === existingCollection,
+              );
+              assert.equal(existing?.nft?.tokenId, "0");
+              assert.equal(existing?.nft?.metadata?.name, "Constructor NFT");
+              assert.equal(result.tokenChanges.length, 2);
+            },
+          );
+        }
+      }
+
       const preflight = await client.multicall({
         multicallAddress: fixtures.FixtureMulticall.address,
         contracts: [
@@ -186,13 +345,11 @@ test(
         "success",
         String(preflight[0].status === "failure" ? preflight[0].error : ""),
       );
-      const { getSimulationClient } = await import(
-        "../../src/chrome/simulation/client"
-      );
+      const { getSimulationClient } =
+        await import("../../src/chrome/simulation/client");
       const productionClient = await getSimulationClient(31337);
-      const { preflightAssetCandidates } = await import(
-        "../../src/chrome/erc20CandidatePreflight"
-      );
+      const { preflightAssetCandidates } =
+        await import("../../src/chrome/erc20CandidatePreflight");
       assert.deepEqual(
         await preflightAssetCandidates(
           productionClient!,
@@ -361,6 +518,24 @@ test(
             const sender =
               `0x${(index + 10).toString(16).repeat(40)}` as Address;
             local.accounts = [{ id: type, type, address: sender }];
+            const creation = await simulateAssetChanges(
+              {
+                from: sender,
+                to: null,
+                chainId: 31337,
+                data: encodeDeployData({
+                  abi: mint.abi,
+                  bytecode: mint.bytecode.object,
+                  args: [
+                    zeroAddress,
+                    false,
+                    getContractAddress({ from: sender, nonce: 0n }),
+                  ],
+                }),
+              },
+              sender,
+            );
+            assert.equal(creation.tokenChanges[0]?.rawDelta, "123450000", type);
             const call = encoded("Fixture1155", "safeTransferFrom", [
               sender,
               peer,

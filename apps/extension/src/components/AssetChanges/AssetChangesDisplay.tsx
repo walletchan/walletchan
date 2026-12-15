@@ -10,8 +10,9 @@ function AssetChangesDisplay(props: AssetChangesDisplayProps) {
   const { networksInfo } = useNetworks();
   const explorerUrl =
     getResolvedChainById(txRequest.tx.chainId, networksInfo)?.explorer ?? "";
-  const residualApprovalRequest = props.residualApprovalRequest ??
-    (!props.batchCalls
+  const residualApprovalRequest =
+    props.residualApprovalRequest ??
+    (!props.batchCalls && txRequest.tx.to
       ? { family: "transaction" as const, requestId: txRequest.id }
       : undefined);
   const { loading, result } = useAssetChangesSimulation({
