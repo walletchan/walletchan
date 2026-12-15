@@ -32,6 +32,7 @@ import {
 
 const DEFAULT_HIDDEN_CHAIN_NAMES = [
   "Blast",
+  "Elysium",
   "Mantle",
   "Mode",
   "Scroll",
@@ -416,9 +417,15 @@ test("Kinetiq Elysium uses exact chain identity and account capability gates", (
     assert.equal(chain.isBankrSupported, false);
     assert.equal(getVisibleChains(undefined, "bankr").some(({ chainId }) => chainId === chain.chainId), false);
   }
+  assert.equal(mainnet.hiddenByDefault, true);
+  const enabled = normalizeNetworksInfo({
+    Elysium: { chainId: 99901, rpcUrl: mainnet.rpcUrl, hidden: false },
+  });
   for (const type of ["privateKey", "seedPhrase", "ledger", "trezor", "impersonator"] as const) {
-    assert.equal(getVisibleChains(undefined, type).some(({ chainId }) => chainId === 99901), true);
+    assert.equal(getVisibleChains(undefined, type).some(({ chainId }) => chainId === 99901), false);
+    assert.equal(getVisibleChains(enabled, type).some(({ chainId }) => chainId === 99901), true);
   }
+  assert.equal(getVisibleChains(enabled, "bankr").some(({ chainId }) => chainId === 99901), false);
   assert.equal(testnet.hiddenByDefault, true);
   assert.equal(testnet.icon, mainnet.icon);
   assert.deepEqual(testnet.logoStyle, mainnet.logoStyle);

@@ -369,6 +369,7 @@ export const MAINNET_CHAIN_REGISTRY: readonly ChainEntry[] = [
     border: "rgba(80, 227, 194, 0.4)",
     text: "#50E3C2",
     nativeCurrency: { name: "HYPE", symbol: "HYPE", decimals: 18 },
+    hiddenByDefault: true,
     isOpStack: false,
     isBankrSupported: false,
     isSwapSupported: true,
