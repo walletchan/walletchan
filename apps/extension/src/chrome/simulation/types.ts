@@ -3,10 +3,8 @@ import type { NftMetadata } from "../nftMetadata";
 import type { ApprovalChange, ResidualApproval } from "./approvalTypes";
 import type { Erc1155Delta } from "./erc1155Transfers";
 export type {
-  ApprovalChange,
-  ApprovalChangeType,
-  ApprovalSystem,
-  ApprovalVerification,
+  ApprovalChange, ApprovalChangeType,
+  ApprovalSystem, ApprovalVerification,
   ResidualApproval,
 } from "./approvalTypes";
 

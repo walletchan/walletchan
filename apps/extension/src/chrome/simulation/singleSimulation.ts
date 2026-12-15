@@ -237,10 +237,7 @@ export async function simulateAssetChanges(
   }
 }
 
-// ---------------------------------------------------------------------------
-// Simulation core — runs the eth_call with state overrides and decodes result
-// ---------------------------------------------------------------------------
-
+/** Run eth_call with state overrides and decode the simulator result. */
 async function runSimulation(
   client: PublicClient,
   from: Address,
@@ -298,8 +295,3 @@ async function runSimulation(
     erc1155Deltas: result.erc1155Deltas,
   };
 }
-
-
-// ---------------------------------------------------------------------------
-// Batch simulation — executes all calls sequentially in a single eth_call
-// ---------------------------------------------------------------------------
