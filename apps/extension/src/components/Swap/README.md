@@ -84,7 +84,9 @@ message, RPC, or storage effects except the existing explorer/copy actions in
 - `prepareBridgeSwap.ts` refreshes the expiring Bungee route and stages approval
   and bridge calls.
 - `swapBatchPlan.ts` preserves the Bankr atomic, private-key/seed EIP-7702, and
-  sequential fallback decision.
+  sequential fallback decision. Ledger and Trezor always use individual
+  transactions; the confirmation uses the shared hardware waiting banner and
+  disables fee edits and navigation while submitting.
 - `executePreparedSwap.ts` is the irreversible runtime-message boundary for
   Bankr batch, local EIP-7702, sequential signed execution, quote-bound
   token-paid execution, and developer-RPC impersonated execution.

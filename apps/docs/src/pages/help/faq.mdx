@@ -190,8 +190,9 @@ not a zero balance.
 ### Why is Swap unavailable or not quoting?
 
 Check account type, supported chain/token, balance, liquidity, RPC health,
-token metadata, and quote service. The built-in shortcut does not currently
-support Ledger or Trezor; use a swap dapp and approve its ordinary transaction on-device.
+token metadata, and quote service. Ledger and Trezor support built-in swaps and
+bridges with a separate device approval and broadcast for each transaction.
+Keep the device connected until all calls have been approved.
 
 ### What is slippage?
 

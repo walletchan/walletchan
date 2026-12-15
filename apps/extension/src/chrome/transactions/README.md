@@ -43,6 +43,10 @@ This directory owns the extracted, audit-sized transaction concerns:
   `swaps/localBroadcast.ts` owns one final-account-checked local broadcast;
   `swaps/impersonated.ts` owns exact-endpoint-checked sequential
   `eth_sendTransaction` submission for reviewed view-only swaps.
+- `swaps/hardwareDirect.ts` shares ordered Ledger/Trezor execution with one
+  device approval per call, reusing the existing hardware signers. It checks
+  live session/epoch and account/device/path at each final broadcast, preserves
+  per-leg native fees and bridge tracking, and stops on rejection or ambiguity.
 - `swaps/batch.ts` owns Bankr ERC-7821 submission while `swaps/atomic.ts` owns
   PK/seed EIP-7702 + ERC-7821 submission. Shared public shapes are in
   `swaps/types.ts`; `swaps/historyMetadata.ts` selects specialized metadata or

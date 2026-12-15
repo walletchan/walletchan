@@ -14,8 +14,8 @@ Network and service support can narrow an otherwise eligible feature.
 | Ordinary transaction | Local signing | Hardware | Hardware through Suite | Reject-only* | Proposal/execution | Master-only, rotating owner | Remote |
 | Personal/EIP-712 signature | Local | Hardware | Hardware | Reject-only | No | No | Remote |
 | Built-in Send | Yes | Yes | Yes | Review-only* | Safe proposal | Bound chain | Yes |
-| Built-in same-chain Swap | Yes | No; use a dapp | No; use a dapp | Fork-only* | Safe proposal | Bound chain | Yes |
-| Built-in Bridge | Yes | No | No | No | No | No | Yes |
+| Built-in same-chain Swap | Yes | Sequential, device approval per call | Sequential, device approval per call | Fork-only* | Safe proposal | Bound chain | Yes |
+| Built-in Bridge | Yes | Sequential | Sequential | No | No | No | Yes |
 | ERC-5792 batch | Atomic/sequential | No | No | No | Safe proposal | Reviewed dapp calls | Yes |
 | Cross-dapp assembly | Eligible atomic | No | No | No | No | Not offered | Yes |
 | Fee-token gas | Eligible delegation | No | No | No | Eligible local executor | Supported self-paid quotes | Existing delegate only |

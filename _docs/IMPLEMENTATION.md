@@ -43,7 +43,8 @@ Trezor participates in this shared direct-signer policy and external EIP-712
 verifier protection. Its core force-inclusion capabilities remain disabled.
 `hardware/accountCapabilities.ts` owns the broader per-feature support matrix;
 Ledger retains single force inclusion and Bankr retains atomic approval cleanup.
-Direct in-extension swap/bridge stays disabled for both hardware account types.
+Direct in-extension swaps and bridges use ordered individual hardware approvals
+and broadcasts for Ledger and Trezor. They never enter the batching paths.
 
 When adding a future account type:
 
@@ -1193,9 +1194,8 @@ Activity/Holdings triggers by whichever counter is newer.
 - **Initial exclusions:** Ledger fails closed for ERC-5792/cross-dapp batches
   (including multi-commitment Privacy Pools public exits),
   EIP-7702/ERC-7715 authority, ERC-4337 token-funded gas (including addresses
-  already delegated to WalletChan), batch force inclusion, sponsored transfers, and
-  the direct in-extension swap shortcut. A dapp swap that submits one normal
-  transaction uses the supported single-transaction path.
+  already delegated to WalletChan), batch force inclusion, and sponsored transfers.
+  Built-in swaps and bridges use the normal hardware signer once per reviewed leg.
 
 Wallet-UI messages `ledgerConnect`, `ledgerScan`, `ledgerCancel`,
 `addLedgerAccounts`, and `getLedgerDevices` are handled by
@@ -1280,7 +1280,7 @@ trusted `confirmSignatureRequest` route.
   agent-blocked. Trezor supports replacement transactions, the reduced
   WalletConnect transaction/personal/EIP-712 method set, Safe owner approval,
   native-gas Safe execution, and single-transaction Privacy Pools paths. Safe
-  token gas, ERC-5792/cross-dapp batches, ERC-7715, direct swap/bridge,
+  token gas, ERC-5792/cross-dapp batches, ERC-7715,
   multi-exit, force inclusion, sponsored transfer, and approval-cleanup
   mutation are centrally capability-gated and background-rejected.
 - **Firefox release boundary:** the Trezor tile and route are compile-time
@@ -3201,8 +3201,8 @@ button and preparation hook's final submission handler both enforce the gate;
 refresh, failed refresh, and cancellation invalidate old confirmation callbacks.
 Safe swaps pass this same firm-quote review before creating the proposal, then
 open the existing Safe approval screen for owner signing and execution.
-Ledger built-in swaps remain unsupported
-and view-only accounts cannot submit.
+Ledger and Trezor built-in swaps use sequential hardware transactions.
+View-only accounts require the explicit developer-RPC exception described above.
 
 Swap eligibility follows the exact chain IDs checked in 0x's **Swap and
 Gasless APIs** table. `chainRegistry.ts` derives `ZEROX_SUPPORTED_CHAIN_IDS`
@@ -7388,9 +7388,28 @@ Approval-first batches use the final reviewed action as their Activity title,
 so staking records remain “Stake WCHAN” while the approval/deposit breakdown
 stays available in the batch detail.
 
+### Sequential hardware swaps and bridges
+
+`transactions/swaps/hardwareDirect.ts` shares Ledger/Trezor orchestration while
+reusing `signAndBroadcastLedgerTransaction` / `signAndBroadcastTrezorTransaction`.
+`swapBatchPlan.ts` leaves both on the direct path: each approval, Permit2 setup,
+and final swap/bridge call receives a fresh nonce, independent device approval,
+and native-gas broadcast. Existing quote preparation and bridge receipt/status
+tracking are reused. Gas overrides remain per leg; token-paid gas stays disabled.
+
+The trusted-UI route retains the internal-operation reset barrier. Session
+restoration runs once, then every leg and its final broadcast recheck the auth
+epoch, expiry-aware unlocked capability, and exact account/device/path binding.
+History remains absent while awaiting approval and commits before raw broadcast.
+Device rejection, definitive failure, revert, ambiguous broadcast, or bookkeeping
+failure after submission stops the remaining calls. Partial submissions return
+the submitted history IDs and a visible warning, avoiding an automatic replay.
+Real-device QA for both hardware types remains required before release.
+
+
 ## Cross-Chain Bridging
 
-The Swap surface doubles as a Bridge surface when `sellChainId !== buyChainId`. There is no separate Bridge entry point — Bankr/private-key/seed accounts use the same UI, confirmation screen, and wallet-type routing. Safe accounts use this surface only for same-chain proposals until destination Safe deployment verification is available. See `_docs/BRIDGE.md` → "Extension support" for the full breakdown.
+The Swap surface doubles as a Bridge surface when `sellChainId !== buyChainId`. There is no separate Bridge entry point — Bankr/private-key/seed/Ledger/Trezor accounts use the same UI, confirmation screen, and wallet-type routing. Safe accounts use this surface only for same-chain proposals until destination Safe deployment verification is available. See `_docs/BRIDGE.md` → "Extension support" for the full breakdown.
 
 ### Architecture
 

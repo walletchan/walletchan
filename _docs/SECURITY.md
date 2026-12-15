@@ -3559,3 +3559,19 @@ The shared submission owner rechecks expected-chain/token-chain equality for
 normal, sponsored and fallback sends. Existing pinned review and signer policy
 remain authoritative; no signing capability, provider route or storage shape
 is added. Tests cover every account type at the shared submission boundary.
+
+### Hardware swap and bridge execution
+
+Built-in Ledger/Trezor swaps and bridges reuse the existing chain-bound,
+recovered-signer-verified transaction adapters. The trusted-UI direct route
+validates the locked account/from and every leg's chain, retains its reset
+barrier, and runs each leg sequentially. Both master and agent sessions are
+eligible; no wallet secret is revealed. The worker captures the auth epoch after
+restoration and rechecks it, live session expiry, and exact account/type/address/
+device/path before signing and after device approval, including after history
+commit immediately before broadcast. Fresh opaque Trezor attempt IDs prevent
+stale SDK result reuse. Per-leg native gas overrides and source bridge metadata
+reach normal history/receipt tracking. Rejection, known revert, ambiguous send,
+or post-send history failure stops the unsent tail; partial execution is reported
+with a warning and never retried automatically. Batching, delegation and
+token-paid gas remain disabled for hardware accounts.

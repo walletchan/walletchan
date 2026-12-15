@@ -100,8 +100,10 @@ The nonce is fixed and cannot be edited in replacement review.
 ## Swap will not quote
 
 Check chain/token support, account type, amount, balance, liquidity, token
-metadata, RPC health, slippage, and quote service. Ledger and Trezor should use a swap dapp because the built-in shortcut is
-unavailable for those accounts.
+metadata, RPC health, slippage, and quote service. Ledger and Trezor send
+built-in swap/bridge calls separately. Keep the device connected and approve
+each transaction. If a later call is rejected or its broadcast is uncertain,
+check Activity before preparing a new swap or bridge.
 
 ## Swap asks me to acknowledge price impact again
 
