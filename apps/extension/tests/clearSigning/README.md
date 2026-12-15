@@ -2,12 +2,11 @@
 
 - `architecture.test.ts` freezes facade identities, dependency direction,
   root clutter, and audit-size budgets.
-- `descriptor.test.ts` covers exact cache keys/schema/TTLs, default-on settings,
-  opt-out purge/short-circuit, input bounds, bounded descriptor egress, and
-  404/null behavior.
+- `descriptor.test.ts` covers legacy cleanup, preference handling, input limits and bounded snapshot transport.
+- `registry.test.ts` covers packaged data, validation, local matching, alarms, refresh and recovery.
 - `proxyFallback.test.ts` covers direct priority, configured-RPC fallback
   orchestration, immutable deployment extension, and proxy failure behavior.
-- `snapshot.test.ts` covers approve/transfer/native/ERC-7730 priority, remote
+- `snapshot.test.ts` covers approve/transfer/native/ERC-7730 priority, registry
   versus built-in matching, null-on-error behavior, and fire-and-forget history
   attachment.
 

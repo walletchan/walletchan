@@ -64,8 +64,9 @@ balance-at-risk warnings and rescan. Agent sessions cannot enter.
 
 ### Clear Signing
 
-Toggle human-readable ERC-7730 summaries. It is on by default. Turning it off
-purges cached descriptors; decoded/raw calldata remains available.
+WalletChan looks up ERC-7730 summaries locally and checks for registry updates
+daily. This is on by default. Turning it off stops updates and keeps raw details
+available. Proxy discovery can still use your configured RPC when enabled.
 
 ## Enhance Block Explorers
 

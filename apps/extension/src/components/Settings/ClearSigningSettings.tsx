@@ -75,8 +75,8 @@ export default function ClearSigningSettings({ onBack }: ClearSigningSettingsPro
             <Text as="span" fontFamily="mono" color="fg.secondary">
               {WALLETCHAN_SITE_HOST}
             </Text>{" "}
-            to find descriptors for contracts you interact with. Disabling it
-            stops those requests; the raw decoder still works.
+            daily for registry updates. WalletChan looks up contracts locally.
+            Turning this off stops updates and leaves raw decoding available.
           </Text>
         </HStack>
       </VStack>

@@ -97,6 +97,27 @@ export async function resolveProxyImplementation(
     console.log(`${tag} no RPC configured for chain — skipping`);
     return null;
   }
+  let cache = proxyReads.get(client);
+  if (!cache) {
+    cache = new Map();
+    proxyReads.set(client, cache);
+  }
+  const key = address.toLowerCase();
+  const prior = cache.get(key);
+  if (prior && prior.expires > Date.now()) return prior.result;
+  if (cache.size >= 256) cache.delete(cache.keys().next().value!);
+  const result = readImplementation(client, address, tag);
+  cache.set(key, { expires: Date.now() + 60_000, result });
+  return result;
+}
+
+// Bound to the configured RPC client and discarded with the service worker.
+const proxyReads = new WeakMap<PublicClient, Map<string, {
+  expires: number;
+  result: Promise<ProxyResolution | null>;
+}>>();
+
+async function readImplementation(client: PublicClient, address: string, tag: string): Promise<ProxyResolution | null> {
   const target = address as Hex;
 
   let safeSlot: Hex | null = null;

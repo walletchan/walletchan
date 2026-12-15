@@ -1,6 +1,6 @@
 /**
  * Client-side descriptor resolver. Sends a message to the background service
- * worker (which owns the chrome.storage cache + network fetch) and returns the
+ * worker (which owns the local registry) and returns the
  * descriptor JSON or null.
  *
  * The background handler lives in chrome/clearSigningHandlers.ts.

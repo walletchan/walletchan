@@ -15,6 +15,7 @@ test("lifecycle audit domain has one focused module per registration concern", a
       .sort(),
     [
       "actionFallback.ts",
+      "clearSigningRefresh.ts",
       "identityPorts.ts",
       "installUpdate.ts",
       "maintenance.ts",

@@ -2,58 +2,38 @@
 
 The extension renders a human-readable view of transactions and EIP-712 signatures whenever an [ERC-7730](https://eips.ethereum.org/EIPS/eip-7730) descriptor is available for the target contract. The raw decoded view (`CalldataDecoder` / `TypedDataDisplay`) stays in the DOM, collapsed underneath the clear-signed card as **"Show raw details"**, so users can always inspect the underlying calldata. Single ERC-20 approval transactions are the exception: `ERC20ApproveDisplay` is already the purpose-built clear surface, so the generic descriptor card is suppressed there.
 
-## Source of descriptors
+## Local registry
 
-The API applies a temporary Ethereum DAI permit expiry override after upstream
-resolution, without mutating its cached source descriptor. Exact chain, address,
-domain, and Permit format guards restrict the override. Existing `ifNotIn` and
-enum support show zero as **Never expires**; nonzero values show both the date
-and a raw **Permit expiry** timestamp. The response identifies the override as
-`walletchan:dai-zero-expiry-v1`. Remove this workaround when upstream issue
-[#2894](https://github.com/ethereum/clear-signing-erc7730-registry/issues/2894)
-has a supported replacement. Existing clients may retain the old descriptor for
-one day; toggling Clear signing off and on clears the local cache for QA.
+The website compiles a bounded archive of the [Ethereum registry](https://github.com/ethereum/clear-signing-erc7730-registry)
+into one snapshot. It resolves includes, applies the guarded DAI expiry override
+where applicable, and preserves ordered candidates for each deployment and kind.
+The existing descriptor endpoint remains available to older extensions.
 
-Descriptors come from the public registry at [`ethereum/clear-signing-erc7730-registry`](https://github.com/ethereum/clear-signing-erc7730-registry). Registry descriptors are fetched at runtime; reviewed local profiles and generic
-calldata fallbacks ship with the extension as described below. The website acts as a thin proxy + cache:
+The extension ships a gzip baseline. To regenerate it with the website snapshot
+builder installed, run from the repository root
 
-- `walletchan.eth.sh/api/clearsigning/descriptor?chainId=…&address=0x…&kind=calldata|eip712&selector=0x…|formatKey=…` → descriptor JSON, or 404.
-- The proxy automatically builds a `(chainId, address) → registry path[]` index from the upstream `master` archive. It reads descriptors directly rather than the upstream generated indexes, which can lag descriptor merges. `lib/clearSigningRegistry.ts` resolves registry/ERC-template includes and preserves multiple candidates for each deployment and descriptor kind. The route selects the candidate whose `display.formats` matches the calldata selector or EIP-712 encoded type.
-- `app/api/clearsigning/descriptor/registry.ts` stores successful indexes in Next's persistent Data Cache with daily (24-hour), traffic-triggered revalidation. Cold requests await the first refresh. After expiry, a request serves the previous index while Next completes the refresh within the request lifecycle. Failed refreshes leave the previous successful index intact; a cold failure falls back to `apps/website/data/clearsigning-index.json`. New coverage needs no scheduled job, credentials, website redeploy, or extension release.
-- Refresh is all-or-nothing: invalid JSON, missing/cyclic includes, malformed deployments, or resource-limit failures never publish a partial index. The archive has a 5-second fetch deadline, 8 MiB compressed / 32 MiB unpacked ceilings, and a 512 KiB per-descriptor ceiling. Parsing is in memory and writes no archive files to disk. Descriptor fetches retain the same fixed upstream origin and bounded JSON policy.
-- Existing response caches still apply: API misses may be cached for one hour, API hits for one day, and extension descriptor hits/misses for one day. These caches can delay visibility beyond the daily index refresh. Toggle Clear signing off and on to purge extension descriptor caches for QA.
-- The committed snapshot remains an offline fallback. To refresh it optionally: `pnpm --filter @walletchan/website exec tsx scripts/snapshot-clearsigning-index.ts`. This uses the same atomic builder; runtime index updates do not modify repository files.
+```sh
+pnpm --filter @walletchan/website exec tsx scripts/build-clearsigning-bundle.ts ../extension/public/clear-signing.json
+gzip -n -9 -f apps/extension/public/clear-signing.json
+```
+
+Only the dedicated alarm checks for updates. It first fires after 5–10 minutes
+and repeats hourly. The store skips checks for 24 hours after success and backs
+off for an hour after failure. A conditional GET to
+`/api/clearsigning/snapshot` sends only the public content revision as an ETag.
+A 304 keeps the current data. A 200 must pass the 8 MiB response bound, schema,
+SHA-256, timestamp and deployment checks. A single IndexedDB write replaces the
+record. Failed refreshes retain the last valid data. The website revalidates its
+snapshot daily on traffic, so new upstream entries can take multiple cycles.
 
 ## Resolution flow
 
-```
-Confirmation surface
-  └─ <ClearSigningView kind=calldata|eip712 …/>
-       └─ useClearSigningDescriptor(chainId, address)
-            └─ message: GET_CLEAR_SIGNING_DESCRIPTOR
-                 └─ clearSigningHandlers.ts facade (background)
-                      └─ clearSigning/handlers.ts
-                           ├─ descriptorCache.ts  cs:desc:<chainId>:<address>:<kind>:<selector|format>
-                           │    (TTL 1d hits, 1d misses; schema v3)
-                           ├─ walletchan.eth.sh/api/clearsigning/descriptor (direct)
-                           ├─ ON MISS → network/proxyResolver.ts (Safe / EIP-1967 / beacon)
-                           │    └─ re-fetch descriptor for impl address
-                           │    └─ extend descriptor.deployments to include the proxy
-                           └─ builtinDescriptors.ts (client-side fallback)
-                                ↳ ERC-20 transfer / approve only
-```
-
-**Remote normally wins.** A built-in is only consulted after the remote registry returns nothing or has no matching format. Explicit opt-out suppresses clear signing entirely. This means a contract with a curated registry descriptor renders that descriptor, not the generic ERC-20 one.
-
-### Cache schema versioning
-
-Cache entries are stamped with `schemaVersion`. On read, entries with a version older than `CLEAR_SIGNING_CACHE_SCHEMA_VERSION` in `clearSigning/descriptorCache.ts` are treated as misses and re-resolved. Bump the constant whenever the resolution pipeline changes in a way that would make pre-existing cache entries wrong — users see new behavior immediately instead of waiting one day for a stale entry to expire.
-
-| Version | Change |
-|---|---|
-| 1 | Initial. |
-| 2 | Proxy fallback added — pre-v2 misses cached for proxy addresses would otherwise suppress the new resolution path. |
-| 3 | Selector / EIP-712 format-aware lookups — pre-v3 hits may contain the wrong descriptor when one address has multiple registry files. |
+The existing `GET_CLEAR_SIGNING_DESCRIPTOR` handler checks the preference,
+then consults the newest valid packaged or IndexedDB snapshot. Lookup never
+waits for a download. Direct candidates take priority. On a miss, proxy discovery
+uses the configured RPC and repeats the lookup locally for the implementation.
+The UI and Activity retain their built-in fallbacks. If all sources fail, the
+ordinary raw view remains available.
 
 Lookup disambiguation:
 
@@ -62,7 +42,7 @@ Lookup disambiguation:
 
 The registry uses **full canonical signatures** (e.g. `"exactInput((bytes path, address recipient, uint256 amountIn, uint256 amountOutMinimum) params)"`) as keys, not 4-byte selectors. The extension computes the selector from the signature at match time.
 
-Before rendering a remote descriptor, the popup verifies the descriptor context:
+Before rendering a registry descriptor, the popup verifies the descriptor context:
 
 - **Calldata** descriptors must contain a deployment for the current `(chainId, to)` address. Proxy-resolved descriptors get the proxy appended to that deployment list by the background resolver.
 - **EIP-712** descriptors must bind to the current typed-data domain. `context.eip712.deployments` is checked against `domain.chainId` + `domain.verifyingContract`; `context.eip712.domain` values are exact-matched; `context.eip712.domainSeparator` is recomputed with viem and compared when present.
@@ -87,8 +67,8 @@ invalid native-asset positions suppress the friendly profile. Missing
 `EIP712Domain` uses the canonical inferred domain; a supplied schema must match.
 
 After the existing enabled-setting check, CoW-looking `Order` payloads use the
-local guard and local profile, even if a remote descriptor is available. This
-is an intentional exception to remote-first resolution: remote/proxy metadata
+local guard and local profile, even if a registry descriptor is available. This
+is an intentional exception to registry-first resolution. Registry and proxy metadata
 cannot weaken protocol recognition or hide a signed fee. A rejected profile
 falls back to `TypedDataDisplay`; it does not reject or authorize signing.
 Recognition establishes the signed protocol, not the requesting website's
@@ -199,7 +179,7 @@ Reference descriptor: [`registry/safe/calldata-BatchExecutor.json`](https://gith
 
 The registry indexes contracts by their *deployed* address. For directly-deployed contracts (Uniswap router, Permit2, the Safe singleton itself) that's exact. For **proxies**, it's not — every Safe is a unique `SafeProxy` at a unique address, every OZ Transparent / UUPS upgradeable contract is a per-instance proxy. The registry can't enumerate millions of them.
 
-`resolveProxyImplementation(chainId, address)` runs whenever a direct descriptor fetch returns 404. It reads three storage slots in parallel via `eth_getStorageAt` on the user's configured RPC and returns the first matching implementation:
+`resolveProxyImplementation(chainId, address)` runs whenever a direct local lookup misses. It reads three storage slots in parallel via `eth_getStorageAt` on the user's configured RPC and returns the first matching implementation:
 
 | Pattern | Detection | Source |
 |---|---|---|
@@ -209,7 +189,7 @@ The registry indexes contracts by their *deployed* address. For directly-deploye
 
 EIP-1967 / beacon take priority over Safe slot 0 — slot 0 is the first declared storage variable on many non-Safe contracts (ERC-20s, LP pairs, etc.) and would otherwise yield a garbage "implementation" address. A `looksLikeRealAddress` heuristic on slot 0 (require ≥5 non-zero nibbles in the leading 20) further rejects values that look like packed booleans or small integers.
 
-When the resolver returns an implementation, `clearSigning/descriptorResolver.ts` refetches the descriptor for `(chainId, impl)`, then `deploymentExtension.ts` clones it and appends `(chainId, proxy)` to the descriptor's deployment list before the handler caches it under the proxy's key. This means client-side context verification keeps working untouched, and every subsequent confirmation on the same proxy address skips the RPC + the extra fetch entirely.
+Implementation matches are cloned before binding the proxy deployment. A bounded in-memory cache shares RPC results for up to one minute per client and address, including misses. Changing RPC clients isolates earlier results.
 
 Patterns NOT covered yet: ERC-1167 minimal proxies (bytecode pattern, would need `eth_getCode` + regex), EIP-2535 Diamond (per-selector facets, would need a `facetAddress(selector)` lookup per inner call). Add when a real registry entry needs them.
 
@@ -233,7 +213,7 @@ refer to it with paths like `token.[-20:]`.
 
 ## Built-in client-side descriptors (`lib/clearSigning/builtinDescriptors.ts`)
 
-The remote registry is keyed on `(chainId, contract address, selector/EIP-712 type)` — fine for per-app contracts (Permit2, Uniswap router, etc.) but useless for "every ERC-20 ever deployed." Rather than seeding the registry with thousands of identical entries, we synthesize a generic ERC-7730 descriptor on demand for well-known calldata function selectors.
+The local registry is keyed on `(chainId, contract address, selector/EIP-712 type)` — fine for per-app contracts (Permit2, Uniswap router, etc.) but useless for "every ERC-20 ever deployed." Rather than seeding the registry with thousands of identical entries, we synthesize a generic ERC-7730 descriptor on demand for well-known calldata function selectors.
 
 Today's built-in selectors:
 
@@ -288,7 +268,7 @@ Downstream propagation comes for free: sign-time handlers (`handleConfirmBatchTr
 
 ## Privacy
 
-A descriptor fetch reveals `(chainId, contract address)` to the WalletChan proxy. Users who don't want this can opt out under **Settings → Privacy → "Use clear-signing descriptors"** (default ON). When OFF, the background handler short-circuits before any network or storage access.
+The registry service receives no per-contract queries from this extension. Configured RPC, label and token metadata services can still see their own lookups. Disabling clear signing skips resolution and stops scheduled downloads.
 
 ## Adding a new descriptor
 
@@ -314,7 +294,7 @@ Token metadata (`fetchTokenInfo`) and per-token logos (`getCachedTokenLogo`) fol
 
 Documented in `_docs/STORAGE.md`:
 
-- `cs:desc:<chainId>:<address>:<kind>:<selector|format>` — descriptor cache entry (hit or miss). Includes `schemaVersion` for forward-compatible invalidation.
+- `walletchan-clear-signing-v1` — public IndexedDB snapshot. Legacy `cs:desc:*` records are ignored and remain eligible for normal expiry and opt-out cleanup.
 - `cs:enabled` — boolean opt-out flag (default `true`).
 - `ethShLabels:<chainId>:<address>` — eth.sh contract labels (7d TTL, empties cached).
 - `tokenInfo:<chainId>:<address>` — ERC-20 name/symbol/decimals (30d TTL).
@@ -326,7 +306,7 @@ Descriptors are public, non-authoritative metadata. A malicious or buggy descrip
 
 - Raw decoder always remains accessible underneath ("Show raw details").
 - Asset Changes simulation (`AssetChangesDisplay`) is unaffected by descriptors — it runs onchain and shows the ground-truth balance deltas.
-- The opt-out toggle lets paranoid users disable clear signing entirely.
+- The opt-out toggle lets users disable clear signing entirely.
 - The registry has automated CI (schema + ABI consistency + deployment verification) and maintainer review; we trust this for v1.
 
 A future iteration may add per-descriptor attestation checks (ERC-8021), but that's out of scope today.

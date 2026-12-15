@@ -8,6 +8,9 @@ none owns wallet business policy.
 and non-blocking cache initialization before wallet recovery. It never awaits
 network work or changes install/update wallet migrations.
 
+`clearSigningRefresh.ts` schedules registry synchronization independently of
+wallet startup and request handling. Only its own alarm triggers a refresh.
+
 Review in service-worker execution order:
 
 1. `storageAuthLock.ts` — permission-lock and auto-lock cache refresh.

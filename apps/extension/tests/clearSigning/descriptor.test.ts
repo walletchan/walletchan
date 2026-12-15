@@ -5,103 +5,7 @@ import type { DescriptorLookup } from "../../src/chrome/clearSigning/types";
 
 const ADDRESS = `0x${"A".repeat(40)}`;
 const LOWER_ADDRESS = ADDRESS.toLowerCase();
-const NOW = 1_800_000_000_000;
-const DAY = 24 * 60 * 60 * 1000;
-
-const calldataLookup: DescriptorLookup = {
-  chainId: 8453,
-  address: ADDRESS,
-  kind: "calldata",
-  selector: "0xA9059CBB",
-};
-
-async function withFixedNow<T>(operation: () => Promise<T>): Promise<T> {
-  const original = Date.now;
-  Object.defineProperty(Date, "now", {
-    configurable: true,
-    value: () => NOW,
-  });
-  try {
-    return await operation();
-  } finally {
-    Object.defineProperty(Date, "now", {
-      configurable: true,
-      value: original,
-    });
-  }
-}
-
-test("descriptor cache preserves exact key hints, v3 schema, and TTLs", async () => {
-  const cache = await import("../../src/chrome/clearSigning/descriptorCache");
-  assert.equal(
-    cache.descriptorCacheKey(calldataLookup),
-    `cs:desc:8453:${LOWER_ADDRESS}:calldata:0xa9059cbb`,
-  );
-  assert.equal(
-    cache.descriptorCacheKey({
-      chainId: 1,
-      address: ADDRESS,
-      kind: "eip712",
-      formatKey: "Permit(address)",
-    }),
-    `cs:desc:1:${LOWER_ADDRESS}:eip712:fmt:15:f94553e1`,
-  );
-  assert.equal(
-    cache.descriptorCacheKey({
-      ...calldataLookup,
-      selector: "0x123",
-    }),
-    `cs:desc:8453:${LOWER_ADDRESS}:calldata:any`,
-  );
-
-  const key = cache.descriptorCacheKey(calldataLookup);
-  const descriptor = { metadata: { contractName: "Token" } };
-  const harness = createChromeStorageHarness();
-  try {
-    await withFixedNow(async () => {
-      await cache.writeDescriptorCache(calldataLookup, descriptor);
-      assert.deepEqual(harness.stores.local[key], {
-        schemaVersion: 3,
-        updatedAt: NOW,
-        descriptor,
-      });
-      assert.deepEqual(await cache.readDescriptorCache(calldataLookup), {
-        schemaVersion: 3,
-        updatedAt: NOW,
-        descriptor,
-      });
-
-      harness.stores.local[key] = {
-        schemaVersion: 2,
-        updatedAt: NOW,
-        descriptor,
-      };
-      assert.equal(await cache.readDescriptorCache(calldataLookup), null);
-
-      harness.stores.local[key] = {
-        schemaVersion: 3,
-        updatedAt: NOW - DAY,
-        descriptor,
-      };
-      assert.ok(await cache.readDescriptorCache(calldataLookup));
-      (harness.stores.local[key] as any).updatedAt -= 1;
-      assert.equal(await cache.readDescriptorCache(calldataLookup), null);
-
-      harness.stores.local[key] = {
-        schemaVersion: 3,
-        updatedAt: NOW - DAY,
-        descriptor: null,
-      };
-      assert.ok(await cache.readDescriptorCache(calldataLookup));
-      (harness.stores.local[key] as any).updatedAt -= 1;
-      assert.equal(await cache.readDescriptorCache(calldataLookup), null);
-    });
-  } finally {
-    harness.restore();
-  }
-});
-
-test("descriptor cache writes are best-effort and invalidation is prefix-only", async () => {
+test("legacy descriptor cache invalidation is prefix-only", async () => {
   const cache = await import("../../src/chrome/clearSigning/descriptorCache");
   const harness = createChromeStorageHarness({
     local: {
@@ -112,8 +16,6 @@ test("descriptor cache writes are best-effort and invalidation is prefix-only", 
     },
   });
   try {
-    harness.failNext({ area: "local", operation: "set" });
-    await cache.writeDescriptorCache(calldataLookup, null);
     assert.deepEqual(await cache.handleInvalidateClearSigningCache(), {
       cleared: 2,
     });
@@ -168,77 +70,23 @@ test("opt-out short-circuits cache and resolution; inputs retain exact bounds", 
     },
     {
       getEnabled: async () => false,
-      readCache: async () => {
-        afterEnabled.push("cache");
-        return null;
-      },
-      resolveDescriptor: async () => {
-        afterEnabled.push("resolve");
-        return null;
-      },
-      writeCache: async () => {
-        afterEnabled.push("write");
-      },
-      now: () => NOW,
+      resolveDescriptor: async () => { afterEnabled.push("resolve"); return null; },
     },
   );
   assert.deepEqual(disabled, { descriptor: null, enabled: false });
   assert.deepEqual(afterEnabled, []);
 
-  let normalized: DescriptorLookup | undefined;
-  let bounded: DescriptorLookup | undefined;
-  const originalLog = console.log;
-  console.log = () => undefined;
-  try {
-    await handleGetClearSigningDescriptorWithDependencies(
-      {
-        type: "GET_CLEAR_SIGNING_DESCRIPTOR",
-        chainId: 8453,
-        address: ADDRESS,
-        kind: "eip712",
-        selector: "0xNOTVALID",
-        formatKey: "x".repeat(8193),
-      },
-      {
-        getEnabled: async () => true,
-        readCache: async (lookup) => {
-          normalized = lookup;
-          return null;
-        },
-        resolveDescriptor: async () => null,
-        writeCache: async () => undefined,
-        now: () => NOW,
-      },
-    );
-    await handleGetClearSigningDescriptorWithDependencies(
-      {
-        type: "GET_CLEAR_SIGNING_DESCRIPTOR",
-        chainId: 1,
-        address: ADDRESS,
-        kind: "calldata",
-        selector: "0xA9059CBB",
-        formatKey: "x".repeat(8192),
-      },
-      {
-        getEnabled: async () => true,
-        readCache: async (lookup) => {
-          bounded = lookup;
-          return {
-            schemaVersion: 3,
-            updatedAt: NOW,
-            descriptor: null,
-          };
-        },
-        resolveDescriptor: async () => {
-          throw new Error("cache should win");
-        },
-        writeCache: async () => undefined,
-        now: () => NOW,
-      },
-    );
-  } finally {
-    console.log = originalLog;
+  const calls: DescriptorLookup[] = [];
+  for (const [selector, length] of [["0xNOTVALID", 8193], ["0xA9059CBB", 8192]] as const) {
+    await handleGetClearSigningDescriptorWithDependencies({
+      type: "GET_CLEAR_SIGNING_DESCRIPTOR", chainId: 8453, address: ADDRESS,
+      kind: "eip712", selector, formatKey: "x".repeat(length),
+    }, {
+      getEnabled: async () => true,
+      resolveDescriptor: async lookup => { calls.push(lookup); return null; },
+    });
   }
+  const [normalized, bounded] = calls;
   assert.deepEqual(normalized, {
     chainId: 8453,
     address: LOWER_ADDRESS,
@@ -250,65 +98,24 @@ test("opt-out short-circuits cache and resolution; inputs retain exact bounds", 
   assert.equal(bounded?.formatKey?.length, 8192);
 });
 
-test("descriptor client preserves bounded query and null failure behavior", async () => {
-  const client = await import("../../src/chrome/clearSigning/descriptorClient");
-  assert.equal(client.CLEAR_SIGNING_REQUEST_TIMEOUT_MS, 10_000);
-  assert.equal(client.CLEAR_SIGNING_RESPONSE_MAX_BYTES, 512 * 1024);
-
-  const originalFetch = globalThis.fetch;
-  const originalWarn = console.warn;
-  const calls: Array<{ url: URL; init?: RequestInit }> = [];
-  console.warn = () => undefined;
-  globalThis.fetch = (async (input, init) => {
-    calls.push({ url: new URL(String(input)), init });
-    return new Response(
-      JSON.stringify({ descriptor: { metadata: { contractName: "Remote" } } }),
-      { status: 200 },
-    );
-  }) as typeof fetch;
+test("refresh sends only a registry ETag and bounds the response", async () => {
+  const { downloadRegistry } = await import("../../src/chrome/clearSigning/descriptorClient");
+  const original = globalThis.fetch;
   try {
-    assert.deepEqual(
-      await client.fetchClearSigningDescriptor({
-        ...calldataLookup,
-        formatKey: "Format Key",
-      }),
-      { metadata: { contractName: "Remote" } },
-    );
-    assert.equal(calls[0].url.searchParams.get("chainId"), "8453");
-    assert.equal(calls[0].url.searchParams.get("address"), ADDRESS);
-    assert.equal(calls[0].url.searchParams.get("kind"), "calldata");
-    assert.equal(calls[0].url.searchParams.get("selector"), "0xa9059cbb");
-    assert.equal(calls[0].url.searchParams.get("formatKey"), "Format Key");
-    assert.equal(calls[0].init?.redirect, "error");
-    assert.equal(calls[0].init?.credentials, "omit");
-    assert.equal(calls[0].init?.referrerPolicy, "no-referrer");
-    assert.equal(calls[0].init?.cache, "no-store");
-
-    globalThis.fetch = (async () =>
-      new Response("", { status: 404 })) as typeof fetch;
-    assert.equal(
-      await client.fetchClearSigningDescriptor(calldataLookup),
-      null,
-    );
-
-    globalThis.fetch = (async () =>
-      new Response("not-json", { status: 200 })) as typeof fetch;
-    assert.equal(
-      await client.fetchClearSigningDescriptor(calldataLookup),
-      null,
-    );
-
-    globalThis.fetch = (async () =>
-      new Response("{}", {
-        status: 200,
-        headers: { "content-length": String(512 * 1024 + 1) },
-      })) as typeof fetch;
-    assert.equal(
-      await client.fetchClearSigningDescriptor(calldataLookup),
-      null,
-    );
+    globalThis.fetch = async (input, init) => {
+      const url = new URL(String(input));
+      assert.equal(url.pathname, "/api/clearsigning/snapshot");
+      assert.equal(url.search, "");
+      assert.deepEqual(init?.headers, { "If-None-Match": '"revision"' });
+      assert.equal(init?.redirect, "error");
+      assert.equal(init?.credentials, "omit");
+      assert.equal(init?.referrerPolicy, "no-referrer");
+      return new Response(null, { status: 304 });
+    };
+    assert.equal((await downloadRegistry('"revision"')).status, 304);
+    globalThis.fetch = async () => new Response("", { headers: { "content-length": "8388609" } });
+    await assert.rejects(downloadRegistry(null), /exceeded/);
   } finally {
-    globalThis.fetch = originalFetch;
-    console.warn = originalWarn;
+    globalThis.fetch = original;
   }
 });

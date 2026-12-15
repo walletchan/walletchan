@@ -2377,15 +2377,15 @@ src/
 │   ├── clearSignedMetaSnapshot.ts # Stable Activity snapshot compatibility facade
 │   └── clearSigning/        # ERC-7730 descriptor/snapshot audit domain (see README.md)
 │   │   ├── types.ts         # Transport, lookup, and snapshot input contracts
-│   │   ├── descriptorCache.ts # Exact v3 key/schema/TTL repository
+│   │   ├── descriptorCache.ts # Legacy cache cleanup and preference key
 │   │   ├── settings.ts      # Default-on preference and disable-time purge
-│   │   ├── descriptorClient.ts # Bounded public descriptor transport
+│   │   ├── descriptorClient.ts # Packaged and periodic registry transport
 │   │   ├── deploymentExtension.ts # Pure proxy deployment binding
 │   │   ├── descriptorResolver.ts # Direct then configured-RPC proxy fallback
 │   │   ├── handlers.ts      # Validation/cache/resolution coordinator
 │   │   ├── counterparty.ts  # Best-effort label/name enrichment
 │   │   ├── assetSnapshotBuilders.ts # Approve/transfer/native summaries
-│   │   ├── erc7730Snapshot.ts # Remote-plus-built-in descriptor summary
+│   │   ├── erc7730Snapshot.ts # Local registry and built-in summary
 │   │   ├── snapshot.ts      # Summary precedence and null-on-error boundary
 │   │   └── historyAttachment.ts # Fire-and-forget history patch
 ├── constants/
@@ -4871,20 +4871,12 @@ continue to fail the main audience gate.
 
 `ClearSigningView` renders ERC-7730-style descriptors for transaction calldata
 and EIP-712 messages before the raw decoder/typed-data panel. Descriptor
-resolution is remote-first, local-second:
+resolution uses a local registry before the built-in fallbacks.
 
-- The website descriptor API indexes upstream `master` directly from a bounded
-  in-memory archive. Next's persistent Data Cache revalidates that index daily
-  on traffic, retaining the previous successful index on refresh errors and
-  using a committed snapshot on cold failure. New registry deployments require
-  no manual rebuild/redeploy. Existing extension hit/miss TTLs still apply.
-  See `CLEAR_SIGNING.md` for cache timing, limits, and fallback maintenance.
-- `chrome/clearSigningHandlers.ts` is the stable facade over the focused
-  `chrome/clearSigning/` audit domain. `descriptorCache.ts` owns the exact v3
-  key/schema and 1-day hit / 1-day miss TTL; `descriptorClient.ts` owns the
-  10-second, 512 KiB bounded public request; `descriptorResolver.ts` owns the
-  configured-RPC proxy fallback and immutable deployment extension; and
-  `handlers.ts` coordinates opt-out, validation, cache, and resolution.
+- The background loads the newest valid packaged or IndexedDB registry.
+  A separate alarm checks for updates daily using a content ETag. Lookups
+  never start downloads or send contract details to the registry service.
+  Proxy discovery still uses configured RPC. See `CLEAR_SIGNING.md`.
 - `lib/clearSigning/builtinDescriptors.ts` is the local descriptor registry.
   It contains generic selector descriptors (ERC-20 transfer/approve, Safe
   MultiSend) and address-bound custom descriptors (GNS NameNFT,
@@ -4913,8 +4905,8 @@ resolution is remote-first, local-second:
   Approve, transfer, native-send, and ERC-7730 metadata retain that priority.
   Asset snapshot builders persist `tokenDecimals` alongside the formatted
   amount so compact Activity formatting never has to infer ERC-20 precision.
-  If the remote registry misses or has no matching format, the ERC-7730 builder
-  falls back to the local registry before recording `clearSignedMeta`; builder
+  If the local registry misses or has no matching format, the ERC-7730 builder
+  falls back to built-in descriptors before recording `clearSignedMeta`; builder
   or history-write failures remain optional and never delay transaction flow.
 
 ### CoW order clear signing
