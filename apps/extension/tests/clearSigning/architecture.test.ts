@@ -101,6 +101,8 @@ test("clear-signing facades and implementations stay audit-sized", async () => {
     "clearSigning/descriptorCache.ts": 115,
     "clearSigning/settings.ts": 30,
     "clearSigning/descriptorClient.ts": 80,
+    "clearSigning/registry.ts": 100,
+    "clearSigning/registryStore.ts": 120,
     "clearSigning/deploymentExtension.ts": 50,
     "clearSigning/descriptorResolver.ts": 90,
     "clearSigning/handlers.ts": 125,

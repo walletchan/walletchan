@@ -1679,8 +1679,8 @@ accessible resources.
 | `portfolioHoldingsCache`   | No               | Best-effort reset-aware Holdings display snapshot (`tokens`, DeFi rows, totals, omitted-value metadata, public token metadata, and RPC issue chain IDs). Optional and pruned; contains no credentials or signing material. V3 invalidates older unbounded entries and enforces four entries, 4 MiB total, and 1,000 tokens per snapshot; legacy DOM-localStorage mirrors are purged and never read. |
 | `ensAvatarImageCache`      | No               | Best-effort reset-aware cache containing only validated background-decoded/re-encoded raster data URLs plus timing/size metadata; original remote image bytes are not stored. Reset/onboarding invalidates in-flight old-wallet writes. |
 | `soundsEnabled`           | No               | Browser-local global interaction-sound preference. Missing values default to enabled; it does not affect authentication or signing behavior. |
-| `cs:enabled`               | No               | Clear-signing descriptor fetch opt-out flag             |
-| `cs:desc:{chainId}:{address}:{kind}:{selector\|format}` | No | Clear-signing descriptor cache; public metadata only, schema-versioned |
+| `cs:enabled`               | No               | Clear-signing lookup and update preference             |
+| `cs:desc:{chainId}:{address}:{kind}:{selector\|format}` | No | Legacy public cache, ignored by local resolution |
 
 ### chrome.storage.session (session-scoped, cleared on browser close)
 
@@ -2445,6 +2445,15 @@ Safe transaction-service host and MetaMask token-image response pin also use
 this registry; centralization does not authorize arbitrary service responses.
 Dynamic/custom URLs still require their owning domain's validation. The source
 guard in `tests/network/externalUrls.test.ts` prevents scattered fixed URLs.
+
+### Clear signing registry integrity
+
+The dedicated public IndexedDB database stores a complete registry and refresh
+times. The extension checks HTTPS responses for size, SHA-256 consistency,
+supported schema, freshness relative to local data and deployment bindings.
+The checksum detects corruption. A compromised publisher could replace both
+data and checksum. Descriptors only affect presentation and never confer
+signing authority. Keep raw details and independent simulation available.
 
 ## Pre-Commit Security Checklist
 

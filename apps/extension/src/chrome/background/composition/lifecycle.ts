@@ -73,6 +73,8 @@ import { registerTrustedUiPortLifecycle } from "../lifecycle/trustedUiPorts";
 import { startSafeSync } from "../../safe/sync";
 import { registerPrivacyAspRefreshLifecycle } from "../lifecycle/privacyAspRefresh";
 import { registerReputationRefreshLifecycle } from "../lifecycle/reputationRefresh";
+import { registerClearSigningRefresh } from "../lifecycle/clearSigningRefresh";
+import { registryStore } from "../../clearSigning/descriptorClient";
 import { reputationStore } from "../../dapp/reputation/runtime";
 
 export type BackgroundMessageListener = (
@@ -84,6 +86,7 @@ export type BackgroundMessageListener = (
 export function registerBackgroundLifecycle(
   onMessage: BackgroundMessageListener,
 ): void {
+  registerClearSigningRefresh(chrome.alarms, () => registryStore.refresh());
   registerReputationRefreshLifecycle({
     alarms: chrome.alarms,
     initialize: () => reputationStore.initialize(),

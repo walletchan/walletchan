@@ -40,7 +40,7 @@ export const WALLETCHAN_BRIDGE_API_BASE = `${WALLETCHAN_API_BASE}/bridge`;
 export const WALLETCHAN_SPONSORED_TRANSFER_API = `${WALLETCHAN_API_BASE}/sponsored-transfer`;
 export const WALLETCHAN_PREMIUM_STATUS_API = `${WALLETCHAN_API_BASE}/premium-status`;
 export const WALLETCHAN_VAULT_DATA_API = `${WALLETCHAN_API_BASE}/vault-data`;
-export const WALLETCHAN_CLEAR_SIGNING_API = `${WALLETCHAN_API_BASE}/clearsigning/descriptor`;
+export const WALLETCHAN_CLEAR_SIGNING_SNAPSHOT = `${WALLETCHAN_API_BASE}/clearsigning/snapshot`;
 export const WALLETCHAN_PIMLICO_PROXY_BASE = `${WALLETCHAN_API_BASE}/gas/pimlico`;
 export const WALLETCHAN_DOMAIN_REPUTATION_API = `${WALLETCHAN_API_BASE}/domain-reputation`;
 // Public, identical-for-every-client datasets; never append a hostname/query.

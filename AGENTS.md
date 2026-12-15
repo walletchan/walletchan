@@ -491,15 +491,15 @@ apps/extension/src/
 │   ├── clearSignedMetaSnapshot.ts # Stable Activity snapshot compatibility facade
 │   ├── clearSigning/        # ERC-7730 descriptor/snapshot audit domain (see README.md)
 │   │   ├── types.ts         # Transport, lookup, and snapshot input contracts
-│   │   ├── descriptorCache.ts # Exact v3 key/schema/TTL repository
+│   │   ├── descriptorCache.ts # Legacy cache cleanup and preference key
 │   │   ├── settings.ts      # Default-on preference and disable-time purge
-│   │   ├── descriptorClient.ts # Bounded public descriptor transport
+│   │   ├── descriptorClient.ts # Packaged and periodic registry transport
 │   │   ├── deploymentExtension.ts # Pure proxy deployment binding
 │   │   ├── descriptorResolver.ts # Direct then configured-RPC proxy fallback
 │   │   ├── handlers.ts      # Validation/cache/resolution coordinator
 │   │   ├── counterparty.ts  # Best-effort label/name enrichment
 │   │   ├── assetSnapshotBuilders.ts # Approve/transfer/native summaries
-│   │   ├── erc7730Snapshot.ts # Remote-plus-built-in descriptor summary
+│   │   ├── erc7730Snapshot.ts # Local registry and built-in summary
 │   │   ├── snapshot.ts      # Summary precedence and null-on-error boundary
 │   │   └── historyAttachment.ts # Fire-and-forget history patch
 │   ├── gasEstimation.ts     # Stable single-gas compatibility facade

@@ -192,7 +192,7 @@ read-time 24-hour TTLs and are overwritten on the next successful fetch.
 | Key Pattern                              | Shape                                                  | Description                                                                                                          |
 | ---------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
 | `cs:enabled`                             | `boolean`                                              | Master toggle owned by `clearSigning/settings.ts`. Absent or `true` = enabled; `false` = opt-out, no descriptor cache/network work and a purge of `cs:desc:*`. |
-| `cs:desc:{chainId}:{address}:{kind}:{selector\|format}` | `{ schemaVersion?: number; updatedAt: number; descriptor: Descriptor \| null }` | Per-format cache owned by `clearSigning/descriptorCache.ts`. Hits TTL 7d, misses TTL 1d. `kind` is `"calldata"` or `"eip712"`; the final segment is the calldata selector or a length + hash of the EIP-712 encoded type. `schemaVersion` (current: 3) invalidates older entries. Proxy resolution clones the implementation descriptor and appends the proxy to `context.contract.deployments` or `context.eip712.deployments` before caching, so deployment verification keeps working. See `_docs/CLEAR_SIGNING.md`. |
+| `cs:desc:{chainId}:{address}:{kind}:{selector\|format}` | `{ schemaVersion?: number; updatedAt: number; descriptor: Descriptor \| null }` | Legacy public records. Ignored during lookup, retained for ordinary expiry and explicit opt-out cleanup. |
 
 ### ENS Browsing (`.eth` address-bar resolution)
 
@@ -206,6 +206,13 @@ read-time 24-hour TTLs and are overwritten on the next successful fetch.
 ---
 
 ## IndexedDB
+
+Database `walletchan-clear-signing-v1` version 1 stores a single public
+`snapshots/registry` record with `{ text, checkedAt, attemptedAt }`. The JSON
+contains the schema, generation time, SHA-256 revision, deployment index and
+descriptors. It contains no wallet or lookup history. It is disposable, survives
+wallet reset and requires no migration. Invalid or unavailable data falls back
+to the packaged registry. Opt-out stops use and refresh of this public dataset.
 
 Database `walletchan-reputation-v1` version 1 is a disposable public dataset cache
 (introduced next). Its `snapshots` store holds only `phishing` and `directory`

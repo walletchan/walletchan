@@ -76,7 +76,7 @@ export function useClearSigningDescriptor(props: ClearSigningViewProps): {
 
   const requestKey = JSON.stringify([kind, chainId, lookupAddress, props.from, transactionValue, calldataValue, typedDataKey]);
 
-  // Defer the descriptor fetch + ABI decode until the surrounding screen
+  // Defer the descriptor lookup + ABI decode until the surrounding screen
   // has finished animating in. The resolved match flips a sibling raw
   // CalldataDecoder collapse/expand, so running it mid-animation visibly
   // jitters the slide.
@@ -103,7 +103,7 @@ export function useClearSigningDescriptor(props: ClearSigningViewProps): {
 
     (async () => {
       console.log(`${tag} → resolving descriptor…`);
-      const { descriptor: remoteDescriptor, enabled } =
+      const { descriptor: registryDescriptor, enabled } =
         await resolveDescriptor({
           chainId,
           address: lookupAddress,
@@ -120,8 +120,8 @@ export function useClearSigningDescriptor(props: ClearSigningViewProps): {
         return;
       }
 
-      // CoW orders use the reviewed local profile even if a remote descriptor
-      // appears later. Neither remote coverage nor proxy resolution may weaken
+      // CoW orders use the reviewed local profile even if a registry descriptor
+      // appears later. Neither registry coverage nor proxy resolution may weaken
       // its exact protocol guard or omit economically relevant fields.
       const cowCandidate = kind === "eip712" && isCowOrderCandidate(props.typedData);
       const cowDescriptor = cowCandidate && kind === "eip712"
@@ -133,10 +133,10 @@ export function useClearSigningDescriptor(props: ClearSigningViewProps): {
         return;
       }
 
-      // Try the remote descriptor first; fall back to a built-in generic
-      // calldata descriptor (ERC-20 transfer, etc.) when there's no remote
-      // entry or the remote entry doesn't cover this selector.
-      let descriptor: Erc7730Descriptor | null = cowDescriptor || remoteDescriptor;
+      // Try the registry descriptor first; fall back to a built-in generic
+      // calldata descriptor (ERC-20 transfer, etc.) when there's no registry
+      // entry or the registry entry doesn't cover this selector.
+      let descriptor: Erc7730Descriptor | null = cowDescriptor || registryDescriptor;
       let matched =
         descriptor &&
         verifyDescriptorContext(
@@ -152,9 +152,9 @@ export function useClearSigningDescriptor(props: ClearSigningViewProps): {
           : null;
 
       if (descriptor) {
-        console.log(`${tag} ✓ ${cowDescriptor ? "local CoW" : "remote"} descriptor loaded`, descriptor);
+        console.log(`${tag} ✓ ${cowDescriptor ? "local CoW" : "registry"} descriptor loaded`, descriptor);
       } else {
-        console.log(`${tag} ✗ no remote descriptor (404 / not in registry)`);
+        console.log(`${tag} ✗ no registry descriptor`);
       }
 
       if (!matched && kind === "calldata") {

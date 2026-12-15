@@ -1,16 +1,16 @@
 /**
  * Built-in (client-side) ERC-7730 descriptors.
  *
- * The remote registry at walletchan.eth.sh/api/clearsigning/descriptor is keyed
+ * The local ERC-7730 registry is keyed
  * by (chainId, contract address, selector/EIP-712 type) — fine for per-app
  * contracts (Permit2, Uniswap router, etc.), but useless for "every ERC-20
  * ever deployed".
  * Rather than seeding the registry with thousands of duplicate entries we
  * synthesize generic descriptors here on demand. We also keep address-bound
- * local descriptors for contracts WalletChan knows how to render without a
- * remote registry round-trip (GNS, Multicall3, etc.).
+ * local descriptors for contracts WalletChan knows how to render independently of
+ * registry coverage (GNS, Multicall3, etc.).
  *
- * Returns null when the calldata isn't recognized. The remote descriptor always
+ * Returns null when the calldata isn't recognized. The registry descriptor always
  * wins — built-ins are a fallback for unknown contracts that happen to expose a
  * standard function, plus known contracts whose descriptor ships with the
  * extension.
