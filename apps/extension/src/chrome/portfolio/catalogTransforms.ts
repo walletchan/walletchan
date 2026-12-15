@@ -1,6 +1,7 @@
 import { chainHasNativeToken } from "@/constants/chainRegistry";
 import { getChainEnvironmentLabel } from "@/lib/chainIcons";
-import { getNativeAssetMeta, getResolvedChainById } from "@/lib/chains";
+import { getResolvedChainById, getResolvedChains } from "@/lib/chains";
+import { withNativeLogo } from "./nativeLogo";
 import type { NetworksInfo } from "@/types";
 import type { PortfolioToken } from "./api";
 import { getPortfolioTokenKey } from "./hiddenTokens";
@@ -46,20 +47,16 @@ export function finalizePortfolioTokens(
   hiddenTokenKeys: Set<string>,
   networksInfo: NetworksInfo,
 ): { visibleTokens: PortfolioToken[]; allTokenKeys: Set<string> } {
+  const chains = new Map(getResolvedChains(networksInfo).map((c) => [c.chainId, c]));
   const finalTokens = tokens
-    .filter(
-      (token) => !isNativeToken(token) || chainHasNativeToken(token.chainId),
-    )
+    .filter((token) => !isNativeToken(token) || chainHasNativeToken(token.chainId))
     .map((token) => {
-      let next = token;
-      if (isNativeToken(next) && !next.logoUrl) {
-        const meta = getNativeAssetMeta(next.chainId, networksInfo);
-        if (meta?.logoUrl) next = { ...next, logoUrl: meta.logoUrl };
-      }
-      if (isNativeToken(next) && isTestnetChain(next.chainId, networksInfo)) {
-        next = { ...next, priceUsd: 0, valueUsd: 0 };
-      }
-      return next;
+      if (!isNativeToken(token)) return token;
+      const chain = chains.get(token.chainId);
+      const next = withNativeLogo(token, chain);
+      return getChainEnvironmentLabel(token.chainId, chain?.name) === "TESTNET"
+        ? { ...next, priceUsd: 0, valueUsd: 0 }
+        : next;
     });
   const visibleTokens = finalTokens.filter(
     (token) =>

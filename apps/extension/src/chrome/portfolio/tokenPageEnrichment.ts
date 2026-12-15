@@ -91,7 +91,7 @@ export async function enrichPortfolioTokenPage(
         Number.isFinite(balance) && balance > 0
           ? balance * resolved.priceUsd
           : 0,
-      logoUrl: resolved.logoUrl || withMetadata.logoUrl,
+      logoUrl: withMetadata.logoUrl || resolved.logoUrl,
     };
   });
 }

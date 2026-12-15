@@ -1,3 +1,6 @@
+import { isNativeToken } from "@/chrome/portfolio/catalogTransforms";
+import { withNativeLogo } from "@/chrome/portfolio/nativeLogo";
+import { getResolvedChains } from "@/lib/chains";
 import {
   clearPortfolioHoldingsCache,
   getPortfolioHoldingsSnapshotSync,
@@ -46,8 +49,13 @@ export function toStoredHoldingsSnapshot(
 export function fromStoredHoldingsSnapshot(
   snapshot: PortfolioHoldingsCacheSnapshot,
 ): HoldingsSnapshot {
+  // Older snapshots can still contain remote SVGs for built-in currencies.
+  const chains = new Map(getResolvedChains(undefined).map((c) => [c.chainId, c]));
   return {
     ...snapshot,
+    tokens: snapshot.tokens.map((token) =>
+      isNativeToken(token) ? withNativeLogo(token, chains.get(token.chainId)) : token,
+    ),
     customTokenKeys: new Set(snapshot.customTokenKeys),
     allTokenKeys: new Set(snapshot.allTokenKeys),
     hiddenTokenKeys: new Set(snapshot.hiddenTokenKeys),

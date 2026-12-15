@@ -299,7 +299,7 @@ export async function loadPortfolioTokenCatalog(
         ...token,
         priceUsd,
         valueUsd: balanceNum > 0 ? balanceNum * priceUsd : 0,
-        logoUrl: logoUrl || token.logoUrl,
+        logoUrl: token.logoUrl || logoUrl,
       };
     }),
   );
