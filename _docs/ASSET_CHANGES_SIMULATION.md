@@ -279,20 +279,25 @@ If you modify `TxSimulator.sol`:
 1. `cd /path/to/contracts && forge build`
 2. Extract **exact** `deployedBytecode.object` from `out/TxSimulator.sol/TxSimulator.json`
 3. Update `SIMULATOR_BYTECODE` in `simulation/simulatorContract.ts`
-4. Update `SIMULATOR_ABI` / `BATCH_SIMULATOR_ABI` if the function signature changed
+4. For `CreationPreview.sol`, use **creation** `bytecode.object` in `simulation/creationPreview.ts` (Solidity 0.8.33, Cancun).
+5. Update `SIMULATOR_ABI` / `BATCH_SIMULATOR_ABI` if the function signature changed
 
 **Critical**: The bytecode must be from the **same compilation run**. Even recompiling the identical source can produce different bytecodes (metadata hash changes), causing `InvalidJump` EVM errors because internal jump offsets differ. Always extract and paste in one step.
 
 ## Limitations
 
-- **Contract deployments** use CREATE inside the injected sender. The outer
-  self-call consumes a nonce, so override it to the reviewed nonce minus one.
-  At nonce zero a separate outer caller preserves the deployment address and
-  constructor `msg.sender` but changes `tx.origin`. The preview flags this.
-  Verify the created address and probe it alongside bounded access-list or
-  init-code candidates. Name, symbol and decimals are read before the call
-  ends. Missing decimals fall back to raw units. Nested creations and tokens
-  absent from the candidate list may be missed.
+- **Contract deployments** use CREATE inside the injected sender for positive
+  nonces. The outer self-call consumes one nonce, so the override subtracts one.
+  For nonce zero, a top-level creation `eth_call` runs `CreationPreview.sol`.
+  It delegates to the exact init code at a temporary override address. This
+  preserves the deployment address, constructor sender, origin and value.
+  A temporary child holds the returned runtime for zero-value CALLCODE probes
+  against the new contract's storage. This adds gas overhead and call depth.
+  Nonce-zero previews leave the sender's code alone, so NFT receiver hooks
+  are unavailable. Existing asset probes and optional matching ERC-1155 logs
+  still apply. Both paths check the created address and read metadata before
+  the simulation ends. Missing decimals fall back to raw units. Nested creations
+  and tokens absent from the candidate list may be missed.
 - **State changes between simulation and execution**: The simulation is a snapshot — chain state may change before the user confirms. A small disclaimer is shown if the simulated tx reverts.
 - **Exotic tokens**: Fee-on-transfer or rebasing tokens may show slightly different amounts than actual execution
 - **Chain support**: Requires `eth_call` state overrides. `eth_createAccessList`

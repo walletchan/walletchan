@@ -42,8 +42,6 @@ export interface AssetChange {
 }
 
 export interface SimulationResult {
-  /** CREATE at nonce zero needs a distinct outer caller. */
-  deploymentOriginChanged?: boolean;
   txSuccess: boolean;
   nativeChange: AssetChange | null;
   tokenChanges: AssetChange[];

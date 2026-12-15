@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import { memo } from "react";
 import { useNetworks } from "@/contexts/NetworksContext";
 import { getResolvedChainById } from "@/lib/chains";
@@ -22,22 +21,14 @@ function AssetChangesDisplay(props: AssetChangesDisplayProps) {
   });
 
   return (
-    <>
-      <AssetChangesPanel
-        chainId={txRequest.tx.chainId}
-        explorerUrl={explorerUrl}
-        loading={loading}
-        result={result}
-        embedded={props.embedded}
-        approvalCleanup={props.approvalCleanup}
-      />
-      {result?.deploymentOriginChanged && (
-        <Text color="text.secondary" fontSize="xs" py={2}>
-          At nonce zero, the simulator uses a different tx.origin. Constructors
-          that check it may behave differently.
-        </Text>
-      )}
-    </>
+    <AssetChangesPanel
+      chainId={txRequest.tx.chainId}
+      explorerUrl={explorerUrl}
+      loading={loading}
+      result={result}
+      embedded={props.embedded}
+      approvalCleanup={props.approvalCleanup}
+    />
   );
 }
 

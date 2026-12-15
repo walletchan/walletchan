@@ -22,6 +22,7 @@ import {
   MAX_SIMULATION_ASSET_CHANGES,
   SIMULATION_GAS_LIMIT,
 } from "./constants";
+import { previewFirstCreation } from "./creationPreview";
 import { buildSimulationResult } from "./resultBuilder";
 import { DEPLOYMENT_SIMULATOR_ABI } from "./simulatorContract";
 import { buildIsolatedSimulatorOverride } from "./simulatorOverride";
@@ -100,38 +101,26 @@ export async function simulateDeployment(
     value,
     nonce,
   );
-  // The outer call increments its caller's nonce before CREATE. At nonce zero
-  // use a different caller, preserving constructor msg.sender but changing tx.origin.
-  const result = await callSimulatorWithLogs(client, {
-    account: nonce === 0 ? zeroAddress : from,
-    to: from,
-    gas: SIMULATION_GAS_LIMIT,
-    data: encodeFunctionData({
-      abi: DEPLOYMENT_SIMULATOR_ABI,
-      functionName: "simulateDeployment",
-      args: [value, data, candidates],
-    }),
-    stateOverride: [
-      {
-        ...buildIsolatedSimulatorOverride(from, parseEther("100000")),
-        nonce: Math.max(0, nonce - 1),
-      },
-    ],
-  });
-  if (!result.data) throw new Error("Missing deployment result");
-  const [success, ethDelta, tokens, deltas, receipts, deployment] =
-    decodeFunctionResult({
-      abi: DEPLOYMENT_SIMULATOR_ABI,
-      functionName: "simulateDeployment",
-      data: result.data,
-    });
-  if (
-    deployment.created !== (success ? predicted : zeroAddress) ||
-    tokens.length !== deltas.length ||
-    tokens.length > candidates.length
-  ) {
-    throw new Error("Unexpected deployment result");
-  }
+  const {
+    success,
+    ethDelta,
+    tokens,
+    deltas,
+    receipts,
+    deployment,
+    erc1155Deltas,
+  } =
+    nonce === 0
+      ? await previewFirstCreation(client, from, data, value, candidates)
+      : await previewCreate(
+          client,
+          from,
+          data,
+          value,
+          candidates,
+          nonce,
+          predicted,
+        );
   const index = tokens.indexOf(predicted);
   const nftsReceived = normalizeRawNftsReceived(receipts);
   const preview = await buildSimulationResult(client, tx.chainId, from, {
@@ -140,7 +129,7 @@ export async function simulateDeployment(
     nftsReceived,
     tokens: tokens.filter((_, i) => i !== index),
     deltas: deltas.filter((_, i) => i !== index),
-    erc1155Deltas: result.erc1155Deltas,
+    erc1155Deltas,
   });
   // Never cache hypothetical metadata by address. Another deployment using
   // this same nonce could have a completely different symbol and precision.
@@ -169,6 +158,56 @@ export async function simulateDeployment(
       valueUsd: null,
     });
   }
-  if (nonce === 0) preview.deploymentOriginChanged = true;
   return preview;
+}
+
+// The outer self-call consumes one nonce before CREATE.
+async function previewCreate(
+  client: PublicClient,
+  from: Address,
+  data: Hex,
+  value: bigint,
+  candidates: Address[],
+  nonce: number,
+  predicted: Address,
+) {
+  const result = await callSimulatorWithLogs(client, {
+    account: from,
+    to: from,
+    gas: SIMULATION_GAS_LIMIT,
+    data: encodeFunctionData({
+      abi: DEPLOYMENT_SIMULATOR_ABI,
+      functionName: "simulateDeployment",
+      args: [value, data, candidates],
+    }),
+    stateOverride: [
+      {
+        ...buildIsolatedSimulatorOverride(from, parseEther("100000")),
+        nonce: nonce - 1,
+      },
+    ],
+  });
+  if (!result.data) throw new Error("Missing deployment result");
+  const [success, ethDelta, tokens, deltas, receipts, deployment] =
+    decodeFunctionResult({
+      abi: DEPLOYMENT_SIMULATOR_ABI,
+      functionName: "simulateDeployment",
+      data: result.data,
+    });
+  if (
+    deployment.created !== (success ? predicted : zeroAddress) ||
+    tokens.length !== deltas.length ||
+    tokens.length > candidates.length
+  ) {
+    throw new Error("Unexpected deployment result");
+  }
+  return {
+    success,
+    ethDelta,
+    tokens,
+    deltas,
+    receipts,
+    deployment,
+    erc1155Deltas: result.erc1155Deltas,
+  };
 }

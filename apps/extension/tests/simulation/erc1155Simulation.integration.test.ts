@@ -187,7 +187,11 @@ test(
             data: encodeDeployData({
               abi: mint.abi,
               bytecode: mint.bytecode.object,
-              args: [existing, fail],
+              args: [
+                existing,
+                fail,
+                getContractAddress({ from: owner, nonce: BigInt(nonce ?? 0) }),
+              ],
             }),
           },
           owner,
@@ -212,18 +216,24 @@ test(
           undefined,
         );
       }
-      const mixed = await deploy(7, fixtures.Fixture20.address);
-      assert.equal(mixed.nativeChange?.rawDelta, "-1");
-      assert.equal(mixed.tokenChanges.length, 2);
-      assert.equal(
-        mixed.tokenChanges.find((c) => c.symbol === "F20")?.rawDelta,
-        String(2n * 10n ** 18n),
-      );
-      const failed = await deploy(7, fixtures.Fixture20.address, true);
-      assert.equal(failed.simulationFailed, false);
-      assert.equal(failed.txSuccess, false);
-      assert.deepEqual(failed.tokenChanges, []);
-      assert.equal(failed.nativeChange, null);
+      for (const selectedNonce of [0, 7]) {
+        const mixed = await deploy(selectedNonce, fixtures.Fixture20.address);
+        assert.equal(mixed.nativeChange?.rawDelta, "-1");
+        assert.equal(mixed.tokenChanges.length, 2);
+        assert.equal(
+          mixed.tokenChanges.find((c) => c.symbol === "F20")?.rawDelta,
+          String(2n * 10n ** 18n),
+        );
+        const failed = await deploy(
+          selectedNonce,
+          fixtures.Fixture20.address,
+          true,
+        );
+        assert.equal(failed.simulationFailed, false);
+        assert.equal(failed.txSuccess, false);
+        assert.deepEqual(failed.tokenChanges, []);
+        assert.equal(failed.nativeChange, null);
+      }
 
       await t.test(
         "constructor mint works with only eth_call and state overrides",
@@ -246,12 +256,16 @@ test(
               data: encodeDeployData({
                 abi: mint.abi,
                 bytecode: mint.bytecode.object,
-                args: [zeroAddress, false],
+                args: [
+                  zeroAddress,
+                  false,
+                  getContractAddress({ from: owner, nonce: 0n }),
+                ],
               }),
             },
             owner,
           );
-          assert.equal(result.deploymentOriginChanged, true);
+          assert.equal(result.txSuccess, true);
           assert.equal(result.tokenChanges[0]?.symbol, "CTOR");
           assert.equal(result.tokenChanges[0]?.formattedAmount, "123.45");
         },
@@ -453,7 +467,11 @@ test(
                 data: encodeDeployData({
                   abi: mint.abi,
                   bytecode: mint.bytecode.object,
-                  args: [zeroAddress, false],
+                  args: [
+                    zeroAddress,
+                    false,
+                    getContractAddress({ from: sender, nonce: 0n }),
+                  ],
                 }),
               },
               sender,

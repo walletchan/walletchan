@@ -5183,13 +5183,14 @@ rather than showing a partial preview.
 
 ### Contract creation previews
 
-Single requests without a destination run `simulateDeployment` in the injected
-TxSimulator. The UI remounts the preview for each reviewed nonce. The background
+Single requests without a destination use the injected TxSimulator for
+positive nonces. Nonce zero uses a top-level creation call and delegates
+the init code in the created account, preserving the actual transaction origin. The UI remounts the preview for each reviewed nonce. The background
 uses the pending nonce when none was supplied. The predicted CREATE address is
 always probed, even without an access list. Constructor token metadata stays
 local to that result. A failed CREATE is a simulated revert. An inconsistent
 address or RPC failure makes the preview unavailable. See
-[Asset changes](./ASSET_CHANGES_SIMULATION.md) for nonce-zero limitations.
+[Asset changes](./ASSET_CHANGES_SIMULATION.md) for nonce-zero execution details.
 
 ### Tenderly Simulation
 
