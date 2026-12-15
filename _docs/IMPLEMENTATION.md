@@ -5181,6 +5181,16 @@ unsupported mode, non-zero outer DelegationManager tx value, self-transfer with
 non-zero value/amount, or arbitrary calldata remains "simulation unavailable"
 rather than showing a partial preview.
 
+### Contract creation previews
+
+Single requests without a destination run `simulateDeployment` in the injected
+TxSimulator. The UI remounts the preview for each reviewed nonce. The background
+uses the pending nonce when none was supplied. The predicted CREATE address is
+always probed, even without an access list. Constructor token metadata stays
+local to that result. A failed CREATE is a simulated revert. An inconsistent
+address or RPC failure makes the preview unavailable. See
+[Asset changes](./ASSET_CHANGES_SIMULATION.md) for nonce-zero limitations.
+
 ### Tenderly Simulation
 
 Transaction confirmation includes a "Simulate on Tenderly" button:

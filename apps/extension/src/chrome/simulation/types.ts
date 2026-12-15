@@ -26,6 +26,8 @@ export interface NftAssetInfo {
 }
 
 export interface AssetChange {
+  /** Metadata exists only inside the simulated creation call. */
+  simulatedDeployment?: boolean;
   /** Token contract address, or `native` for the chain currency. */
   address: string;
   symbol: string;
@@ -40,6 +42,8 @@ export interface AssetChange {
 }
 
 export interface SimulationResult {
+  /** CREATE at nonce zero needs a distinct outer caller. */
+  deploymentOriginChanged?: boolean;
   txSuccess: boolean;
   nativeChange: AssetChange | null;
   tokenChanges: AssetChange[];

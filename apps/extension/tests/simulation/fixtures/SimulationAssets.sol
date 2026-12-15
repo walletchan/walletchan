@@ -86,3 +86,18 @@ contract FixtureMulticall {
         }
     }
 }
+
+contract ConstructorMint {
+    string public constant name = "Constructor Token";
+    string public constant symbol = "CTOR";
+    uint8 public constant decimals = 6;
+    mapping(address => uint256) public balanceOf;
+    event Transfer(address indexed from, address indexed to, uint256 amount);
+
+    constructor(address existing, bool fail) payable {
+        balanceOf[msg.sender] = 123_450_000;
+        emit Transfer(address(0), msg.sender, 123_450_000);
+        if (existing != address(0)) Fixture20(existing).transfer(msg.sender, 2 ether);
+        require(!fail, "constructor rollback");
+    }
+}

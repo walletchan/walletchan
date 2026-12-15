@@ -193,7 +193,7 @@ Inside `TransactionConfirmation.tsx`, the asset changes card sits between the tr
 - Inflows in `bauhaus.blue` with up arrow
 - Each row: token icon (20px) + amount + symbol + name, USD value + address with copy/explorer links
 - Collapsible (expanded by default)
-- Skipped for contract deployments (no `to` address)
+- Contract creation uses the same panel and refreshes when the reviewed nonce changes.
 - If simulation fails, the asset-change card is hidden but the confirmation
   surface shows an informational top banner so the user knows the preview is
   unavailable (best-effort, non-blocking)
@@ -278,14 +278,21 @@ If you modify `TxSimulator.sol`:
 
 1. `cd /path/to/contracts && forge build`
 2. Extract **exact** `deployedBytecode.object` from `out/TxSimulator.sol/TxSimulator.json`
-3. Update `SIMULATOR_BYTECODE` in `txSimulation.ts`
+3. Update `SIMULATOR_BYTECODE` in `simulation/simulatorContract.ts`
 4. Update `SIMULATOR_ABI` / `BATCH_SIMULATOR_ABI` if the function signature changed
 
 **Critical**: The bytecode must be from the **same compilation run**. Even recompiling the identical source can produce different bytecodes (metadata hash changes), causing `InvalidJump` EVM errors because internal jump offsets differ. Always extract and paste in one step.
 
 ## Limitations
 
-- **Contract deployments**: Skipped (no `to` address for `createAccessList`)
+- **Contract deployments** use CREATE inside the injected sender. The outer
+  self-call consumes a nonce, so override it to the reviewed nonce minus one.
+  At nonce zero a separate outer caller preserves the deployment address and
+  constructor `msg.sender` but changes `tx.origin`. The preview flags this.
+  Verify the created address and probe it alongside bounded access-list or
+  init-code candidates. Name, symbol and decimals are read before the call
+  ends. Missing decimals fall back to raw units. Nested creations and tokens
+  absent from the candidate list may be missed.
 - **State changes between simulation and execution**: The simulation is a snapshot — chain state may change before the user confirms. A small disclaimer is shown if the simulated tx reverts.
 - **Exotic tokens**: Fee-on-transfer or rebasing tokens may show slightly different amounts than actual execution
 - **Chain support**: Requires `eth_call` state overrides. `eth_createAccessList`

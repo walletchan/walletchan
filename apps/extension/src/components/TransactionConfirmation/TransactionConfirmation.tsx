@@ -119,7 +119,7 @@ function TransactionConfirmation({
     onRetryReview: () => {
       review.setGasOverrides(null); review.setGasValid(false);
       review.setGasLoading(feePaymentToken === "native");
-      review.setSimulationLoading(!review.isValueMalformed && !!tx.to && shouldShowTransactionEstimatedChanges(!!delegation7702, !!review.parsedApproval));
+      review.setSimulationLoading(!review.isValueMalformed && shouldShowTransactionEstimatedChanges(!!delegation7702, !!review.parsedApproval));
       transactionNonce.retry(); setFeePaymentQuote(null);
     },
   });
@@ -269,7 +269,7 @@ function TransactionConfirmation({
             onSimulationLoadingChange={review.setSimulationLoading}
             txRequest={txRequest}
             isValueMalformed={review.isValueMalformed}
-            isValueZero={review.isValueZero}
+            deploymentNonce={!tx.to && usesEditableNonce ? transactionNonce.nonce : undefined}
             onRevertedChange={review.setSimulationReverted}
             onSimulationUnavailableChange={review.setSimulationUnavailable}
             approvalCleanup={approvalCleanup}

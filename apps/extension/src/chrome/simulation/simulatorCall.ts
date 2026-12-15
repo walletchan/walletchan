@@ -39,7 +39,7 @@ function simulatorOutput(value: unknown): value is Hex {
   if (typeof value !== "string" || !/^0x(?:[a-f0-9]{2})+$/i.test(value))
     return false;
   try {
-    // Both simulator entry points share these exact output types. Reject
+    // All simulator entry points share these exact output types. Reject
     // malformed optional results before allowing their logs to supplement it.
     decodeAbiParameters(SIMULATOR_ABI[0].outputs, value as Hex);
     return true;
@@ -188,7 +188,7 @@ async function captureSimulatorLogs(
         if (data.toLowerCase() !== (await primary).data?.toLowerCase()) continue;
         return {
           data,
-          erc1155Deltas: parseErc1155Transfers(logs, call.account),
+          erc1155Deltas: parseErc1155Transfers(logs, call.to),
         };
       }
       cache.set(method, Date.now() + 60_000);
