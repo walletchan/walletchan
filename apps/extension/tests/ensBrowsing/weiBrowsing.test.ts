@@ -285,6 +285,7 @@ test("WNS reads its own registry and supports contenthash and bounded html() fal
       ok: true,
       kind: "web3",
       value: address,
+      directHtml: "<!doctype html><h1>WNS</h1>",
       ensName: "site.wei",
       trustedDirectly: true,
       contractAddress: address,

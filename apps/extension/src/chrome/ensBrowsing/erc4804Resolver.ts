@@ -36,7 +36,7 @@ export async function resolveContractAddress(
   }
   const client = getDirectClient(rpcUrl);
   const settings = await getEnsBrowsingSettings();
-  if (!settings.pinOnchainHtml) {
+  if (!settings.useLocalGateway || !settings.pinOnchainHtml) {
     try {
       await fetchErc4804(client, lower as `0x${string}`, { probeOnly: true });
     } catch (error) {

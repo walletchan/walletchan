@@ -80,11 +80,13 @@ export function isAuthorizedEnsBrowsingSender(
   }
 
   switch (type) {
+    case "ens-viewer-load":
+      return isTopLevelExtensionPage(sender, "viewer.html");
     case "ens-cache-check":
     case "ens-resolve":
       return isTopLevelExtensionPage(sender, "interstitial.html");
     case "ens-open-on-gateway":
-      return isTopLevelExtensionPage(sender, ERROR_PAGE);
+      return isTopLevelExtensionPage(sender, ERROR_PAGE) || isTopLevelExtensionPage(sender, "viewer.html");
     case "ens-probe-kubo":
       return isExtensionPage(sender, "index.html");
     case "ens-probe-kubo-api":

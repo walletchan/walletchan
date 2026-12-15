@@ -72,6 +72,7 @@ export async function resolveGweiContract(
       ok: true,
       kind: "web3",
       value: target.address,
+      contentChainId: target.chainId,
       ensName,
       trustedDirectly: true,
       contractAddress: target.address,

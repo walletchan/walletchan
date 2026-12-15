@@ -11,13 +11,8 @@ import {
 } from "./dnrRules";
 import { buildHostedGatewayUrl, buildSubdomainUrl } from "./gateway";
 import { probeKuboGateway } from "./kubo";
-import {
-  isGweiName,
-  isWeiName,
-  resolveEns,
-  resolveGwei,
-  resolveWei,
-} from "./resolver";
+import { resolveWebsite, stageViewer } from "./directViewer";
+import { viewerName } from "../dapp/onchainOrigin";
 import { getEnsBrowsingSettings } from "./settingsStorage";
 import type { ResolveKind, TabContext } from "./types";
 
@@ -63,6 +58,18 @@ export async function chooseGatewayUrl(
       host: settings.gatewayHost,
       port: settings.gatewayPort,
     });
+  }
+  if (
+    kind === "web3" &&
+    !(settings.useLocalGateway && settings.pinOnchainHtml) &&
+    chrome.runtime.getURL("/").startsWith("chrome-extension://")
+  ) {
+    const url = new URL(chrome.runtime.getURL("viewer.html"));
+    url.searchParams.set("name", ensName);
+    if (path !== "/") url.searchParams.set("path", path);
+    if (search) url.searchParams.set("query", search);
+    url.hash = hash;
+    return url.href;
   }
   return buildHostedGatewayUrl(kind, ensName, path || "/", search, hash);
 }
@@ -122,11 +129,7 @@ export async function resolveAndRedirect(
   search: string,
   hash: string,
 ): Promise<{ ok: true } | { ok: false; error: string; code?: string }> {
-  const result = isGweiName(ensName)
-    ? await resolveGwei(ensName)
-    : isWeiName(ensName)
-      ? await resolveWei(ensName)
-      : await resolveEns(ensName);
+  const result = await resolveWebsite(ensName);
   if (!result.ok) {
     if (result.code === "kubo-cors-blocked") {
       return { ok: false, error: result.error, code: result.code };
@@ -161,6 +164,7 @@ export async function resolveAndRedirect(
     resolvedAt: Date.now(),
     contractAddress: result.contractAddress,
   }).catch((error) => console.warn("[ens] cache write failed", error));
+  if (viewerName(target)) stageViewer(tabId, result);
   await prepareHostedGatewayNavigation(tabId, target);
   await chrome.tabs.update(tabId, { url: target });
   return { ok: true };
@@ -174,11 +178,7 @@ export async function refreshFromCache(
   hash: string,
   cachedValue: string,
 ): Promise<void> {
-  const result = isGweiName(ensName)
-    ? await resolveGwei(ensName)
-    : isWeiName(ensName)
-      ? await resolveWei(ensName)
-      : await resolveEns(ensName);
+  const result = await resolveWebsite(ensName);
   if (!result.ok) {
     console.log(
       `[ens] background refresh of ${ensName} failed: ${result.error}`,

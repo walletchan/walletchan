@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
+import { tabDappOrigin, senderDappOrigin } from "../../src/chrome/requests/dappPermissionStorage";
+import { matchesViewerDocument } from "../../src/chrome/dapp/onchainOrigin";
 
 // Run the real connection handlers with isolated storage/windowing boundaries.
 // No signer, device, network request, or real browser state is involved.
@@ -27,13 +29,14 @@ function harness(type = "safe", capability = "observe") {
     prompts: 0,
   };
   const dependencies: Record<string, any> = {
+    "./onchainOrigin": { matchesViewerDocument },
     "../accountStorage": {
       getActiveAccount: async () => state.account,
       getTabAccount: async () => state.account,
       clearTabAccount: async () => {},
     },
     "../requests/dappPermissionStorage": {
-      normalizeDappOrigin: (url: string) => new URL(url).origin,
+      tabDappOrigin, senderDappOrigin,
       getDappPermission: async () => state.permission,
       getPendingDappConnectionRequests: async () => state.pending,
       savePendingDappConnectionRequest: async (request: any) => state.pending.push(request),
@@ -202,4 +205,33 @@ test("the open connection picker offers every account without a Safe capability 
     row.onSelect();
   }
   assert.deepEqual(selected, accounts.map((account) => account.id));
+});
+
+test("viewer approval checks the current document for every account type", async (t) => {
+  const root = "chrome-extension://walletchan/";
+  const url = root + "viewer.html?name=dao.wei";
+  const viewer = { ...sender, origin: root.slice(0, -1), url, documentId: "live", tab: { ...sender.tab, url } };
+  const original = Object.getOwnPropertyDescriptor(globalThis, "chrome");
+  Object.defineProperty(globalThis, "chrome", { configurable: true, value: { runtime: {
+    getURL: (path: string) => root + path,
+    getContexts: async ({ documentIds }: { documentIds: string[] }) =>
+      documentIds[0] === "live" ? [{ documentUrl: url }] : [],
+  } } });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, "chrome", original);
+    else Reflect.deleteProperty(globalThis, "chrome");
+  });
+  for (const type of ["privateKey", "seedPhrase", "ledger", "trezor", "bankr", "impersonator", "safe"]) {
+    await t.test(type, async () => {
+      const { state, handlers } = harness(type);
+      state.tabUrl = url;
+      await handlers.handleRequestDappConnection({ requestId: "old_prompt", chainId: 1 }, viewer);
+      assert.equal(state.pending[0].origin, "onchain://dao.wei");
+      assert.equal((await handlers.handleConfirmDappConnection("old_prompt")).success, false);
+      assert.equal(state.permission, false);
+      await handlers.handleRequestDappConnection({ requestId: "live_prompt", chainId: 1 }, viewer);
+      assert.equal((await handlers.handleConfirmDappConnection("live_prompt")).success, true);
+      assert.deepEqual((await handlers.handleGetDappAccounts({}, viewer)).accounts, [address]);
+    });
+  }
 });

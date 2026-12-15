@@ -98,11 +98,12 @@ export async function resolveWei(name: string): Promise<ResolveResponse> {
         fetchWeiHtml,
       );
     }
-    await fetchWeiHtml(client, contractAddress);
+    const { body } = await fetchWeiHtml(client, contractAddress);
     return {
       ok: true,
       kind: "web3",
       value: contractAddress,
+      directHtml: new TextDecoder().decode(body),
       ensName,
       trustedDirectly: true,
       contractAddress,

@@ -1,3 +1,4 @@
+import { providerRequestId, providerOrigin } from "./transport";
 import type { NetworksInfo } from "@/types";
 import { getResolvedChainById } from "@/lib/chains";
 import { parseProviderChainId } from "../chainBoundary";
@@ -47,7 +48,7 @@ async function handleDappAccounts(msg: any): Promise<void> {
     return;
   }
 
-  const requestId = crypto.randomUUID();
+  const requestId = providerRequestId();
   waitForStorageResult<{
     success: boolean;
     accounts?: string[];
@@ -111,7 +112,7 @@ async function handleSwitchChain(msg: any): Promise<void> {
     const permission = await chrome.runtime.sendMessage({ type: "getDappAccounts" });
     if (permission?.success !== true) { fail("Unable to verify site permission", 4100); return; }
     if (!permission.accounts?.length) {
-      const requestId = crypto.randomUUID();
+      const requestId = providerRequestId();
       await chrome.runtime.sendMessage({
         type: "requestDappConnection", requestId, chainId,
         title: document.title?.trim().slice(0, 120) || undefined,
@@ -205,7 +206,7 @@ async function handleAddChain(msg: AddChainMessage): Promise<void> {
     return;
   }
 
-  const requestId = crypto.randomUUID();
+  const requestId = providerRequestId();
   waitForStorageResult<{
     success: boolean;
     error?: string;
@@ -251,7 +252,7 @@ async function handleAddChain(msg: AddChainMessage): Promise<void> {
     nativeCurrency,
     rpcUrls,
     blockExplorerUrls,
-    origin: window.location.origin,
+    origin: providerOrigin(),
     favicon: pageFaviconUrl(),
   });
 }

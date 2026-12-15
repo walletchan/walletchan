@@ -8,7 +8,8 @@ import {
   getDappPermissions,
   getPendingDappConnectionRequests,
   grantDappPermission,
-  normalizeDappOrigin,
+  tabDappOrigin,
+  senderDappOrigin,
   removePendingDappConnectionRequests,
   revokeDappPermission,
   savePendingDappConnectionRequest,
@@ -19,6 +20,7 @@ import {
   openExtensionPopup,
   writeResultToStorage,
 } from "../txHandlers";
+import { matchesViewerDocument } from "./onchainOrigin";
 import { tabHasDappAccountScope } from "./accountScope";
 import { cancelPendingRequestsForDappOrigin } from "../requests/pendingDappRequestLifecycle";
 import {
@@ -29,9 +31,6 @@ import { clearProviderRequestSurfaceHint } from "../windowing/providerRequestSur
 import { withDappAccountBinding } from "./accountRemovalPrivacy";
 import { getSafeAccountRecord } from "../safe/accountRepository";
 import { isSafeFeatureEnabled } from "../safe/featurePolicy";
-function trustedOrigin(sender: chrome.runtime.MessageSender): string | null {
-  return normalizeDappOrigin(sender.origin || sender.url || sender.tab?.url);
-}
 
 function safeTitle(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
@@ -88,7 +87,7 @@ export async function handleGetDappAccounts(
   if (sender.frameId !== undefined && sender.frameId !== 0) {
     return { success: true, accounts: [] as string[] };
   }
-  const origin = trustedOrigin(sender);
+  const origin = senderDappOrigin(sender);
   if (!origin || !(await getDappPermission(origin))) {
     return { success: true, accounts: [] as string[] };
   }
@@ -110,7 +109,7 @@ export async function handleRequestDappConnection(
 ) {
   const requestId =
     typeof message.requestId === "string" ? message.requestId : "";
-  const origin = trustedOrigin(sender);
+  const origin = senderDappOrigin(sender);
   clearProviderRequestSurfaceHint(sender.tab?.windowId);
 
   if (!requestId || !origin) return;
@@ -197,7 +196,8 @@ async function confirmDappConnectionUnderBindingLock(requestId: string) {
       : null;
   if (
     !requestTab ||
-    normalizeDappOrigin(requestTab.url) !== pending.origin ||
+    tabDappOrigin(requestTab.url) !== pending.origin ||
+    !(await matchesViewerDocument(pending.origin, pending.tabId!, pending.id)) ||
     (pending.frameId !== undefined && pending.frameId !== 0)
   ) {
     await removePendingDappConnectionRequests(
@@ -306,7 +306,7 @@ export async function handleRevokeDappPermission(origin: string) {
     const tabs = await chrome.tabs.query({});
     await Promise.all(
       tabs.map(async (tab) => {
-        if (!tab.id || normalizeDappOrigin(tab.url) !== normalizedOrigin) {
+        if (!tab.id || tabDappOrigin(tab.url) !== normalizedOrigin) {
           return;
         }
         await clearTabAccount(tab.id);
@@ -325,7 +325,7 @@ export async function handleGetDappConnectionContext(tabId: number) {
     return { success: false, error: "A valid tab id is required" };
   }
   const tab = await chrome.tabs.get(tabId).catch(() => null);
-  const origin = normalizeDappOrigin(tab?.url);
+  const origin = tabDappOrigin(tab?.url);
   if (!tab || !origin) {
     return {
       success: true,

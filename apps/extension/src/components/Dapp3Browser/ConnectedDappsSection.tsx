@@ -1,3 +1,4 @@
+import { dappLaunchUrl } from "@/chrome/dapp/onchainOrigin";
 import { browserFaviconForHostname } from "@/lib/browserFavicon";
 import { useMemo, useState } from "react";
 import {
@@ -126,7 +127,7 @@ export default function ConnectedDappsSection({
                 onOpen={() =>
                   dapp.origin.startsWith("https://")
                     ? onOpenHttpsUrl(dapp.origin)
-                    : location.assign(dapp.origin)
+                    : location.assign(dappLaunchUrl(dapp.origin))
                 }
                 favoriteAction={{
                   label: favorited

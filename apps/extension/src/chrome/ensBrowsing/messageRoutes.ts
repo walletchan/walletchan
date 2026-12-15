@@ -29,15 +29,13 @@ import {
   refreshFromCache,
   resolveAndRedirect,
 } from "./navigation";
+import { describeResolverError } from "./resolverSupport";
+import { loadViewer } from "./directViewer";
 import { isGweiName } from "./resolver";
 import { isAuthorizedEnsBrowsingSender } from "./senderAuthorization";
 import { getEnsBrowsingSettings } from "./settingsStorage";
 import type { TabContext } from "./types";
-import {
-  listWeb3Entries,
-  mfsPathFor,
-  removeWeb3CacheEntry,
-} from "./web3UrlCache";
+import { listWeb3Entries, mfsPathFor, removeWeb3CacheEntry } from "./web3UrlCache";
 
 export function handleEnsBrowsingMessage(
   msg: unknown,
@@ -51,6 +49,7 @@ export function handleEnsBrowsingMessage(
     "ens-cache-metadata",
     "ens-get-tab-ctx",
     "ens-cache-check",
+    "ens-viewer-load",
     "ens-resolve",
     "ens-open-on-gateway",
     "ens-probe-kubo",
@@ -68,6 +67,11 @@ export function handleEnsBrowsingMessage(
 
   if (!isAuthorizedEnsBrowsingSender(type, sender)) {
     sendResponse({ ok: false, error: "Unauthorized" });
+    return true;
+  }
+
+  if (type === "ens-viewer-load") {
+    loadViewer(sender).then(sendResponse, (error) => sendResponse({ error: describeResolverError(error) }));
     return true;
   }
 
@@ -165,12 +169,8 @@ export function handleEnsBrowsingMessage(
       return true;
     }
     (async () => {
-      if (isGweiName(name)) {
-        sendResponse({ cached: false });
-        return;
-      }
-      const cached = await getCached(name).catch(() => null);
-      if (!cached) {
+      const cached = isGweiName(name) ? null : await getCached(name).catch(() => null);
+      if (!cached || cached.kind === "web3") {
         sendResponse({ cached: false });
         return;
       }

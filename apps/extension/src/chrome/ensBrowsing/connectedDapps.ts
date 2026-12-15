@@ -1,5 +1,5 @@
 import { sanitizeUntrustedImageUrl } from "@/lib/remoteImagePolicy";
-import { getDappPermissions } from "../requests/dappPermissionStorage";
+import { getDappPermissions, normalizeDappOrigin } from "../requests/dappPermissionStorage";
 
 const MAX_BROWSER_CONNECTED_DAPPS = 24;
 const MAX_SITE_TITLE_CHARS = 120;
@@ -24,8 +24,7 @@ function browserConnectedDapp(value: unknown): BrowserConnectedDapp | null {
     return null;
   }
   if (
-    (url.protocol !== "https:" && url.protocol !== "http:") ||
-    url.origin.toLowerCase() !== permission.origin.toLowerCase()
+    normalizeDappOrigin(permission.origin) !== permission.origin.toLowerCase()
   ) {
     return null;
   }
@@ -40,7 +39,7 @@ function browserConnectedDapp(value: unknown): BrowserConnectedDapp | null {
   const favicon = sanitizeUntrustedImageUrl(permission.favicon) ?? undefined;
 
   return {
-    origin: url.origin,
+    origin: permission.origin.toLowerCase(),
     hostname: url.hostname.toLowerCase(),
     ...(title ? { title } : {}),
     ...(favicon ? { favicon } : {}),

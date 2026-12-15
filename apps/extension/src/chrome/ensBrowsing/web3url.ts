@@ -10,6 +10,7 @@
 // v1 scope: manual / 5219 mode only, index route only, HTML responses only.
 // Auto mode + path routing + non-HTML are deferred.
 
+import { describeResolverError } from "./resolverSupport";
 import { decodeAbiParameters, hexToBytes, parseAbi, type PublicClient } from "viem";
 
 export type Web3FetchResult = {
@@ -134,7 +135,7 @@ export async function fetchErc4804(
   } catch (e) {
     throw new Web3FetchError({
       kind: "call-reverted",
-      cause: e instanceof Error ? e.message : String(e),
+      cause: describeResolverError(e),
     });
   }
 
