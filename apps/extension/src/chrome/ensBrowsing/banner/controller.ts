@@ -1,3 +1,4 @@
+import { SELECTED_THEME_STORAGE_KEY } from "@/theme/tokens";
 import { setupAddressField } from "./addressField";
 import { wireBookmarkAction } from "./bookmarkActions";
 import { registerContentUpdateListener } from "./contentUpdates";
@@ -10,7 +11,7 @@ import {
   scheduleCacheMetadataCapture,
 } from "./transport";
 import type { AddressField, BannerTabContext } from "./types";
-import { buildBanner, mountedBannerHost } from "./view";
+import { buildBanner, mountedBannerHost, applyViewerTheme, updateBannerTheme } from "./view";
 
 let currentContext: BannerTabContext | null = null;
 let currentField: AddressField | null = null;
@@ -21,14 +22,23 @@ function buildCurrentValue(context: BannerTabContext): string {
   return `${context.ensName}${currentPagePath()}`;
 }
 
-async function mountBanner(): Promise<void> {
-  const context = await getBannerTabContext();
+async function mountBanner(viewer?: BannerTabContext): Promise<void> {
+  const context = viewer ?? await getBannerTabContext();
   if (!context) return;
   currentContext = context;
-  scheduleCacheMetadataCapture(context);
+  if (!viewer) scheduleCacheMetadataCapture(context);
   if (mountedBannerHost()) return;
 
-  const refs = buildBanner(await getBannerTheme());
+  const theme = await getBannerTheme();
+  const refs = buildBanner(theme);
+  if (viewer) applyViewerTheme(theme);
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local" || !changes[SELECTED_THEME_STORAGE_KEY]) return;
+    void getBannerTheme().then((next) => {
+      updateBannerTheme(refs, next);
+      if (viewer) applyViewerTheme(next);
+    });
+  });
   (document.documentElement || document.body).appendChild(refs.host);
   applyBannerBodyOffset();
   refs.urlInput.addEventListener("focus", () => (inputFocused = true));
@@ -95,4 +105,13 @@ export function initializeEnsBanner(): void {
   mountBanner().catch((error) => {
     console.warn("[ens-banner] mount failed", error);
   });
+}
+
+export function initializeViewerBanner(ensName: string): BannerTabContext {
+  const context: BannerTabContext = {
+    ensName, kind: "web3", value: "", path: currentPagePath(), trustedDirectly: true,
+  };
+  window.addEventListener("hashchange", syncFieldFromLocation);
+  void mountBanner(context);
+  return context;
 }

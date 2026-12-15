@@ -5,12 +5,16 @@ import type { BannerTabContext, BannerTheme } from "./types";
 export const FALLBACK_BANNER_THEME: BannerTheme = {
   themeId: "bauhaus",
   isDark: false,
-  bg: "#121212",
-  fg: "#FFFFFF",
-  fgMuted: "#A8A8A8",
+  bg: "#FFFFFF",
+  field: "#F0F0F0",
+  hover: "#F5F5F5",
+  selection: "#FFFFFF",
+  error: "#D02020",
+  fg: "#121212",
+  fgMuted: "#3A3A3A",
   border: "#000000",
   shadow: "0 2px 0 0 #000000",
-  accent: "#F0C020",
+  accent: "#1040C0",
 };
 
 export async function getBannerTabContext(): Promise<BannerTabContext | null> {

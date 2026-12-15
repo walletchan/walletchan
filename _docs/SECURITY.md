@@ -3051,6 +3051,9 @@ over a document-local MessageChannel. The viewer accepts only page-provider
 requests and the background still applies external validation and approval.
 The configured network RPC is trusted for the website bytes and name binding.
 
+The top-level viewer may also request public banner colors through
+`ens-get-theme-tokens`. Keep the banner outside the sandbox and derive its
+identity from the validated viewer URL, never from embedded page messages.
 `ens-viewer-load` requires the exact top-level packaged viewer. Use the
 browser-supplied URL and matching tab URL to identify the name. The sandbox
 cannot select a different identity. The `onchain://` permission namespace is

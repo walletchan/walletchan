@@ -67,6 +67,14 @@ try {
       await page.waitForURL(/(?:viewer|ens-error)\.html/, { timeout: 25000 });
       assert.equal(new URL(page.url()).pathname, "/viewer.html");
       await page.locator("iframe").waitFor({ timeout: 16000 });
+      const bar = page.locator("#walletchan-ens-banner");
+      await bar.waitFor({ timeout: 5000 });
+      const bounds = await bar.boundingBox();
+      const content = await page.locator("iframe").boundingBox();
+      assert.ok(bounds && content);
+      assert.equal(bounds.y, 0);
+      assert.equal(content.y, bounds.height);
+      assert.equal(content.y + content.height, page.viewportSize()!.height);
       const frame = page.frames()[1];
       await frame.waitForFunction(
         () => !!(window as any).ethereum && document.body?.innerText.length > 5,

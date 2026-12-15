@@ -80,6 +80,7 @@ export function isAuthorizedEnsBrowsingSender(
   }
 
   switch (type) {
+    case "ens-get-theme-tokens":
     case "ens-viewer-load":
       return isTopLevelExtensionPage(sender, "viewer.html");
     case "ens-cache-check":

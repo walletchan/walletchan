@@ -9,6 +9,9 @@ import {
   isThemeId,
   type ThemeId,
 } from "@/theme/tokens";
+import { bauhausTokens } from "@/theme/themes/bauhaus";
+import { midnightTokens } from "@/theme/themes/midnight";
+import type { BannerTheme } from "./banner/types";
 import { handleEnsBrowserMessage } from "./browserMessageRoutes";
 import {
   findCachedByGatewayLabel,
@@ -269,27 +272,21 @@ export function handleEnsBrowsingMessage(
         ? stored.selectedThemeId
         : DEFAULT_THEME_ID;
       const isDark = isDarkThemeId(themeId);
-      const theme = isDark
-        ? {
-            themeId,
-            isDark,
-            bg: "#0F1320",
-            fg: "#E6E8EF",
-            fgMuted: "#8C92A8",
-            border: "#202637",
-            shadow: "0 4px 14px 0 rgba(0,0,0,0.45)",
-            accent: "#F0C020",
-          }
-        : {
-            themeId,
-            isDark,
-            bg: "#121212",
-            fg: "#FFFFFF",
-            fgMuted: "#A8A8A8",
-            border: "#000000",
-            shadow: "0 2px 0 0 #000000",
-            accent: "#F0C020",
-          };
+      const { colors, shadows } = isDark ? midnightTokens : bauhausTokens;
+      const theme: BannerTheme = {
+        themeId,
+        isDark,
+        bg: colors.surface.raised,
+        field: colors.surface.base,
+        hover: colors.surface.raisedHover,
+        fg: colors.fg.primary,
+        fgMuted: colors.fg.secondary,
+        border: colors.border.default,
+        shadow: shadows.card,
+        accent: colors.accent.secondary,
+        selection: colors.accentFg.secondary,
+        error: colors.status.error.fg,
+      };
       sendResponse({ ok: true, theme });
     })();
     return true;

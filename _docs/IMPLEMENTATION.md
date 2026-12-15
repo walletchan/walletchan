@@ -2761,6 +2761,9 @@ browsing:
    path when ENS browsing is enabled.
 6. Local Kubo pages load `static/js/ens-banner.js`. Its source entrypoint,
    `chrome/ensBanner.ts`, only initializes `ensBrowsing/banner/controller.ts`.
+   The direct viewer mounts the same banner in the parent document using
+   its validated name and logical path, without gateway metadata capture.
+   Both surfaces apply wallet theme tokens and react to theme changes.
    The banner's restricted input grammar and page metadata live in
    `pageState.ts`; exact runtime requests in `transport.ts`; bookmark and
    hosted-gateway behavior in dedicated action modules; and closed-shadow DOM,

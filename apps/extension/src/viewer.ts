@@ -1,5 +1,6 @@
 import { onchainOrigin, viewerName } from "./chrome/dapp/onchainOrigin";
-import { buildHostedGatewayUrl } from "./chrome/ensBrowsing/gateway";
+import { initializeViewerBanner } from "./chrome/ensBrowsing/banner/controller";
+import { BANNER_HEIGHT_PX } from "./chrome/ensBrowsing/banner/styles";
 import { initializeBridgeState } from "./chrome/provider/contentBridge/initialization";
 import {
   resetDisconnectedChain,
@@ -16,35 +17,23 @@ import {
 } from "./chrome/provider/limits";
 
 const statusLine = document.querySelector("p")!;
-const gateway = document.querySelector("button")!;
+
 
 async function openWebsite() {
   const name = viewerName(location.href);
   if (!name || window !== top) throw new Error("Invalid website address.");
   const origin = onchainOrigin(name)!;
   document.title = name + " · WalletChan";
-  document.querySelector("strong")!.textContent = name;
-  const params = new URL(location.href).searchParams;
-  gateway.disabled = false;
-  gateway.onclick = () => {
-    const url = buildHostedGatewayUrl(
-      "web3",
-      name,
-      params.get("path") || "/",
-      params.get("query") || "",
-      location.hash,
-    );
-    void chrome.runtime.sendMessage({ type: "ens-open-on-gateway", url });
-  };
+  document.body.style.setProperty("--banner-height", BANNER_HEIGHT_PX + "px");
+  const context = initializeViewerBanner(name);
   const [site, provider] = await Promise.all([
     chrome.runtime.sendMessage({ type: "ens-viewer-load" }),
     fetch(chrome.runtime.getURL("static/js/inpage.js")).then((r) => r.text()),
   ]);
   if (site?.name !== name || !site.html || !site.documentId)
     throw new Error(site?.error || "Website unavailable.");
-  document.querySelector("small")!.textContent =
-    "Direct RPC · " + (site.chainId === 1 ? "Ethereum" : "Sepolia");
-  document.querySelector("small")!.title = site.address;
+  context.contractAddress = site.address;
+  context.value = site.address;
   bindViewerTransport(site.documentId, origin);
   const init = (await initializeBridgeState()) ?? {
     address: UNCONNECTED_ADDRESS,

@@ -42,7 +42,9 @@ function buildBookmark(
     kind: context.kind,
     contractAddress: context.contractAddress,
     title: metadata.title,
-    favicon: buildBrowserFaviconUrl(location.href) || metadata.favicon,
+    favicon: location.protocol === "chrome-extension:"
+      ? undefined
+      : buildBrowserFaviconUrl(location.href) || metadata.favicon,
     addedAt: Date.now(),
   };
 }

@@ -51,6 +51,11 @@ test("onchain grants belong only to the exact top-level packaged viewer and name
     } as chrome.runtime.MessageSender;
   }
   assert.equal(isTrustedWalletUiSender(sender(url)), false);
+  assert.equal(isAuthorizedEnsBrowsingSender("ens-get-theme-tokens", sender(url)), true);
+  assert.equal(isAuthorizedEnsBrowsingSender("ens-get-theme-tokens", {
+    ...sender(url), frameId: 1,
+  }), false);
+  assert.equal(isAuthorizedEnsBrowsingSender("ens-get-tab-ctx", sender(url)), false);
   assert.equal(
     isAuthorizedEnsBrowsingSender("ens-viewer-load", sender(url)),
     true,

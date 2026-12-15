@@ -8,28 +8,9 @@
         margin: 0;
         display: flex;
         flex-direction: column;
-        height: 100dvh;
+        height: calc(100dvh - var(--banner-height));
         font: 13px system-ui;
         color-scheme: light dark;
-      }
-      header {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 6px 14px;
-        border-bottom: 1px solid GrayText;
-      }
-      strong {
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      small {
-        white-space: nowrap;
-      }
-      button {
-        margin-left: auto;
-        white-space: nowrap;
-        cursor: pointer;
       }
       p {
         margin: auto;
@@ -40,16 +21,13 @@
       iframe {
         width: 100%;
         flex: 1;
+        min-height: 0;
         border: 0;
         background: Canvas;
       }
     </style>
   </head>
   <body>
-    <header>
-      <strong></strong><small>Direct RPC</small
-      ><button disabled>Open via gateway</button>
-    </header>
     <p role="status">Loading website from the contract…</p>
     <script type="module" src="/src/viewer.ts"></script>
   </body>

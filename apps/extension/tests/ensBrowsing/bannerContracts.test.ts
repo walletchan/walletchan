@@ -122,6 +122,15 @@ test("banner path and display splitting retain omnibox semantics", () => {
   });
 });
 
+test("viewer address and bookmarks use the logical site path", () => {
+  const viewer = "chrome-extension://walletchan/viewer.html?name=site.wei";
+  assert.equal(currentPagePath(new URL(viewer) as unknown as Location), "");
+  const deep = new URL(viewer + "&path=%2Fswap&query=%3Ffrom%3Deth#review");
+  assert.equal(currentPagePath(deep as unknown as Location), "/swap?from=eth#review");
+  const local = new URL("http://bafy.ipfs.localhost/viewer.html?name=site.wei");
+  assert.equal(currentPagePath(local as unknown as Location), "/viewer.html?name=site.wei");
+});
+
 test("hosted gateway targets preserve ENS, GNS, and ERC-4804 semantics", () => {
   assert.equal(
     buildHostedGatewayUrl(context(), "/docs?q=1#top"),
