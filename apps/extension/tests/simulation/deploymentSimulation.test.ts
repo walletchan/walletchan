@@ -66,3 +66,45 @@ test("malformed constructor metadata retains the balance in raw units", async ()
   assert.equal(result.tokenChanges[0].formattedAmount, "123 raw units");
   assert.equal(result.tokenChanges[0].valueUsd, null);
 });
+
+test("partial access lists retain touched tokens and add constructor arguments", async () => {
+  const touched = "0x2222222222222222222222222222222222222222";
+  const argument = "0x3333333333333333333333333333333333333333";
+  const data = tx.data + "0".repeat(24) + argument.slice(2);
+  const client = {
+    request: async ({ method }: { method: string }) => {
+      if (method !== "eth_createAccessList") throw { code: -32601 };
+      return {
+        error: "execution reverted",
+        accessList: [{ address: touched }],
+      };
+    },
+    call: async (call: { data: Hex }) => {
+      const { args } = decodeFunctionData({
+        abi: DEPLOYMENT_SIMULATOR_ABI,
+        data: call.data,
+      });
+      assert.deepEqual(args[2], [predicted, touched, argument]);
+      return {
+        data: encodeFunctionResult({
+          abi: DEPLOYMENT_SIMULATOR_ABI,
+          functionName: "simulateDeployment",
+          result: [
+            true,
+            0n,
+            [],
+            [],
+            [],
+            {
+              created: predicted,
+              name: "0x",
+              symbol: "0x",
+              decimals: "0x",
+            },
+          ],
+        }),
+      };
+    },
+  } as unknown as PublicClient;
+  await simulateDeployment(client, { ...tx, data }, from);
+});

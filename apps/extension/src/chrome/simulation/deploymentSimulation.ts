@@ -47,7 +47,7 @@ async function deploymentCandidates(
 ) {
   const addresses = new Set<Address>([predicted]);
   try {
-    const { accessList } = await client.request({
+    const { accessList, error } = await client.request({
       method: "eth_createAccessList",
       params: [
         {
@@ -65,14 +65,17 @@ async function deploymentCandidates(
       if (address !== from) addresses.add(address);
       if (addresses.size >= MAX_SIMULATION_ASSET_CHANGES) break;
     }
+    // An execution error can accompany a partial list in a successful RPC response.
+    if (!error) return [...addresses];
   } catch {
     // Some clients require a destination even for creation access lists.
-    for (const address of extractCalldataAddressCandidates(data, [
-      from,
-      predicted,
-    ])) {
-      addresses.add(address);
-    }
+  }
+  for (const address of extractCalldataAddressCandidates(data, [
+    from,
+    predicted,
+  ])) {
+    if (addresses.size >= MAX_SIMULATION_ASSET_CHANGES) break;
+    addresses.add(address);
   }
   // A preflight against current state would discard the yet-to-exist token.
   return [...addresses];
@@ -161,7 +164,10 @@ export async function simulateDeployment(
   // The collection does not exist on-chain yet. Use the same transient
   // metadata as the fungible preview and retain the per-ID URI enrichment.
   for (const change of preview.tokenChanges) {
-    if (change.nft && change.address.toLowerCase() === predicted.toLowerCase()) {
+    if (
+      change.nft &&
+      change.address.toLowerCase() === predicted.toLowerCase()
+    ) {
       change.symbol = metadataString(deployment.symbol, change.symbol);
       change.name = metadataString(deployment.name, change.name);
     }
