@@ -281,10 +281,10 @@ function TokenTransfer({
                   networksInfo={networksInfo} selectableChainIds={eligibleChainIds} isDisabled={isBusy}
                   onSwitch={handleChainChange} />
               )}
-              <EnsRecipientHistoryNotice recipient={recipientState.interoperableName?.isEnsName
+              {!recipientState.isXns && <EnsRecipientHistoryNotice recipient={recipientState.interoperableName?.isEnsName
                 ? recipientState.interoperableName.addressOrName : recipientState.recipient}
                 address={recipientState.isValid && !recipientState.isResolving ? recipientState.resolvedAddress : null}
-                chainId={catalog.selectedChainId} />
+                chainId={catalog.selectedChainId} />}
             </VStack>
           )}
           <AmountSection token={catalog.selectedToken} preparation={preparation} />

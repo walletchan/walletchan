@@ -56,7 +56,7 @@ export function RecipientSection({
     suggestions,
     selectRecipientAddress,
   } = recipientState;
-  const isNameInput = isResolvableName(recipient);
+  const isNameInput = recipientState.isXns || isResolvableName(recipient);
   const inputAvatar = isNameInput && isValid && recipientState.avatar ? recipientState.cachedRecipientAvatar : null;
   const hasRecipientChoices = otherAccounts.length + recipientContacts.length > 0;
   const showSuggestions = isSuggestionsOpen && suggestions.length > 0;

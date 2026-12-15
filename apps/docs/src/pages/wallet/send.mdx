@@ -35,6 +35,13 @@ public name. Always verify the address itself.
 Sending to a smart contract triggers an acknowledgement because contracts may
 not provide a way to return funds.
 
+### XNS names
+
+Enter a lowercase XNS name such as `alice@eth` in Send. WalletChan looks up the
+full name through your [Ethereum RPC](/settings/networks-and-rpcs). The `@eth`
+part is the XNS namespace. Your selected network stays the same, so check both
+the network and the resolved address before reviewing the transfer.
+
 ### Chain-specific recipients
 
 In Send, you can include the destination network with an ENS name or EVM
