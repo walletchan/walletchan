@@ -1,7 +1,3 @@
-// ---------------------------------------------------------------------------
-// Simulator bytecode & ABI
-// ---------------------------------------------------------------------------
-
 /** Runtime bytecode of TxSimulator.sol (not creation code).
  *  Includes ERC-1271 isValidSignature so Permit2 signature verification
  *  still works when the user's address has contract code (the simulator).
