@@ -146,3 +146,28 @@ test("deadline includes stalled response body reads", async () => {
     globalThis.fetch = original;
   }
 });
+
+test("snapshot preserves legacy candidate order, includes and deployment scoping", async () => {
+  const { buildClearSigningBundle } = await import("../lib/clearSigningBundle");
+  const archive = archiveFor({
+    "ercs/template.json": { display: descriptor.display },
+    "registry/p/calldata-b.json": descriptor,
+    "registry/p/calldata-a.json": { includes: "../../ercs/template.json", context: descriptor.context },
+    "registry/p/tests/ignored.json": descriptor,
+    "registry/p/eip712.json": {
+      context: { eip712: { deployments: [deployment] } },
+      display: { formats: { "Permit(address owner)": { intent: "Permit" } } },
+    },
+  });
+  const bundle = JSON.parse(await buildClearSigningBundle(archive));
+  const prefix = `8453:${address.toLowerCase()}`;
+  assert.deepEqual(bundle.entries[prefix + ":calldata"], [0, 1]);
+  assert.deepEqual(bundle.entries[prefix + ":eip712"], [2]);
+  assert.deepEqual(bundle.descriptors[0].display, descriptor.display);
+  assert.equal(bundle.descriptors.length, 3);
+  assert.equal(JSON.parse(await buildClearSigningBundle(archive)).revision, bundle.revision);
+  await assert.rejects(buildClearSigningBundle(archiveFor({
+    "registry/p/calldata-b.json": descriptor,
+    "registry/p/calldata-a.json": { includes: "./missing.json" },
+  })), /Missing registry include/);
+});
