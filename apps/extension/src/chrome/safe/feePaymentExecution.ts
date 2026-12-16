@@ -1,3 +1,5 @@
+import { createEoaFeePaymentSigner, assertFeePaymentSignerCurrent } from "../feePayment/signing";
+import { resolveEoaExecutionSigner } from "../eoaExecution/signer";
 import { WALLETCHAN_PIMLICO_PROXY_BASE } from "@/constants/externalUrls";
 import { resolveSafeExecutionTime } from "./executionTime";
 import { getAccountById } from "../accountStorage";
@@ -179,7 +181,7 @@ export async function executeSafeProposalWithFeeToken(input: {
   if (!canExecuteSafeWithFeeToken(account)) {
     throw new Error("Selected Safe executor supports native gas only");
   }
-  if (account.type !== "privateKey" && account.type !== "seedPhrase") {
+  if (account.type !== "privateKey" && account.type !== "seedPhrase" && account.type !== "gridplus") {
     throw new Error("Selected Safe executor cannot sign token-funded gas");
   }
   const calls = feePaymentSafeExecutionCalls({
@@ -197,8 +199,11 @@ export async function executeSafeProposalWithFeeToken(input: {
   const claimId = claim.effectClaim!.claimId;
   let preparedForBroadcast = false;
   try {
-    const key = await getLocalPrivateKeyForAccount(account.id, "");
+    const key = account.type === "gridplus"
+      ? await resolveEoaExecutionSigner(account, "", proposal.id)
+      : await getLocalPrivateKeyForAccount(account.id, "");
     if (!key || !getPasswordType()) throw new Error("Wallet is locked; unlock it and try again");
+    const signer = createEoaFeePaymentSigner(account, key);
     const authEpoch = getAuthCeremonyEpoch();
     await liveExecutable(proposal);
     const context = await getFeePaymentChainContext(
@@ -245,7 +250,7 @@ export async function executeSafeProposalWithFeeToken(input: {
       ...(eip7702Auth ? { eip7702Auth } : { eip7702Auth: undefined }),
     };
     const signature = await signPreparedUserOperation(
-      { account, privateKey: key },
+      signer,
       userOperation,
       proposal.chainId,
     );
@@ -307,6 +312,10 @@ export async function executeSafeProposalWithFeeToken(input: {
         }));
         await ensureSafeExecutorHistory(prepared, true);
         preparedForBroadcast = true;
+        return () => {
+          if (!isCurrentAuthCeremonyEpoch(authEpoch) || !getPasswordType()) throw new Error("Authentication changed during signing");
+          assertFeePaymentSignerCurrent(signer);
+        };
       },
     });
     const updated = await releaseSafeProposalEffect(proposal.id, claimId, {

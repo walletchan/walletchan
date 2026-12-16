@@ -1,6 +1,7 @@
 import { Buffer } from "buffer";
 import { parseTransaction, toHex, toRlp, type Hex } from "viem";
 import { assertGridPlusDecoderFits, selectGridPlusDecoderAbi } from "../chrome/gridplus/decoder";
+import { assertGridPlus7702Firmware, validateGridPlusAuthorizationPayload } from "../chrome/gridplus/authorization";
 import { Client, Calldata } from "gridplus-sdk";
 import type { GridPlusSignRequest } from "../chrome/gridplus/sdk";
 import { GRIDPLUS_RELAY_URL } from "../constants/externalUrls";
@@ -10,7 +11,7 @@ import { GRIDPLUS_BUILD_ENABLED } from "../app/buildFeatures";
 /** SDK transport only. Sender authorization is enforced before this function. */
 let active = false;
 export async function handleGridPlusOffscreenMessage(message: Record<string, unknown>) {
-  if (active) throw new Error("Another Lattice operation is still in progress.");
+  if (active) throw new Error("Another Gridplus operation is still in progress.");
   active = true;
   try { return await runGridPlusOffscreenMessage(message); }
   finally { active = false; }
@@ -55,16 +56,28 @@ async function runGridPlusOffscreenMessage(message: Record<string, unknown>) {
       const request = params as GridPlusSignRequest;
       const { decoderAbi, allowRawCalldata, ...data } = request.data;
       let decoder: Buffer | undefined;
-      if (data.encodingType === 4) {
+      if (data.encodingType === 6 || data.encodingType === 7) {
+        assertGridPlus7702Firmware(client.getFwVersion());
+        if (data.curveType !== 0 || data.hashType !== 1 || request.currency || data.protocol ||
+            typeof data.payload !== "string" || !/^0x(?:[0-9a-fA-F]{2})+$/.test(data.payload)) throw new Error("Invalid EIP-7702 device request.");
+        assertGridPlusDecoderFits((data.payload.length - 2) / 2);
+        if (data.encodingType === 6) validateGridPlusAuthorizationPayload(data.payload as Hex);
+      }
+      if (data.encodingType === 4 || data.encodingType === 7) {
         const firmware = client.getFwVersion();
         if (!firmware || !Number.isInteger(firmware.major) || !Number.isInteger(firmware.minor) ||
             firmware.major < 0 || firmware.minor < 0 || (firmware.major === 0 && firmware.minor < 15)) {
-          throw new Error("Update Lattice firmware to version 0.15.0 or later.");
+          throw new Error("Update Gridplus firmware to version 0.15.0 or later.");
         }
-        if (typeof data.payload !== "string" || !/^0x(?:[0-9a-fA-F]{2})+$/.test(data.payload)) throw new Error("Invalid Lattice transaction payload.");
+        if (typeof data.payload !== "string" || !/^0x(?:[0-9a-fA-F]{2})+$/.test(data.payload)) throw new Error("Invalid Gridplus transaction payload.");
         const transaction = parseTransaction(data.payload as Hex);
+        if (data.encodingType === 7) {
+          if (transaction.type !== "eip7702" || transaction.authorizationList?.length !== 1 ||
+              transaction.authorizationList[0].chainId !== transaction.chainId ||
+              transaction.authorizationList[0].nonce !== (transaction.nonce ?? 0) + 1) throw new Error("Invalid EIP-7702 transaction envelope.");
+        } else if (transaction.type !== "legacy" && transaction.type !== "eip1559") throw new Error("Invalid EVM transaction encoding.");
         if (transaction.to && transaction.data && transaction.data !== "0x") {
-          if (!decoderAbi && allowRawCalldata !== true) throw new Error("Contract decoding is required for Lattice signing.");
+          if (!decoderAbi && allowRawCalldata !== true) throw new Error("Contract decoding is required for Gridplus signing.");
           if (decoderAbi) {
             const entry = selectGridPlusDecoderAbi([decoderAbi], transaction.data);
             const { def } = Calldata.EVM.parsers.parseSolidityJSONABI(transaction.data.slice(2, 10), [entry]);
@@ -74,14 +87,14 @@ async function runGridPlusOffscreenMessage(message: Record<string, unknown>) {
               if (Array.isArray(value)) return value.map(rlpValue);
               if (typeof value === "string") return toHex(value);
               if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return value === 0 ? "0x" : toHex(value);
-              throw new Error("Invalid Lattice decoder definition.");
+              throw new Error("Invalid Gridplus decoder definition.");
             };
             decoder = Buffer.from(toRlp(rlpValue(def) as never).slice(2), "hex");
-            if (!decoder.length) throw new Error("Lattice decoder is empty.");
+            if (!decoder.length) throw new Error("Gridplus decoder is empty.");
           }
-        } else if (decoderAbi) throw new Error("Unexpected Lattice decoder.");
+        } else if (decoderAbi) throw new Error("Unexpected Gridplus decoder.");
         assertGridPlusDecoderFits((data.payload.length - 2) / 2, decoder?.length);
-      } else if (decoderAbi) throw new Error("Unsupported Lattice decoder request.");
+      } else if (decoderAbi) throw new Error("Unsupported Gridplus decoder request.");
       const result = await client.sign({ ...request, data: { ...data, ...(decoder ? { decoder } : {}) } } as Parameters<Client["sign"]>[0]);
       payload = { sig: result.sig, tx: result.tx, txHash: result.txHash }; break;
     }

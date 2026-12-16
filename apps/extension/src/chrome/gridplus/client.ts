@@ -1,3 +1,4 @@
+import { captureGridPlus7702Guard, isGridPlus7702Disabled, GRIDPLUS_7702_DISABLED_ERROR } from "./executionPolicy";
 import { GRIDPLUS_BUILD_ENABLED } from "../../app/buildFeatures";
 import { handleUnlockWallet } from "../authHandlers";
 import { getAccountById } from "../accountStorage";
@@ -18,38 +19,43 @@ export async function ensureGridPlusSigningSession(password = "") {
   gridPlusSigningEpoch();
 }
 
-export async function withGridPlusClient<T>(input: { opId: string; account: GridPlusAccount; releasesTransaction?: boolean },
+export async function withGridPlusClient<T>(input: { opId: string; account: GridPlusAccount; releasesTransaction?: boolean; requires7702?: boolean; expectedEpoch?: string },
   work: (client: GridPlusClient, guard: () => Promise<void>, beginEffect: () => void) => Promise<T>): Promise<T> {
   if (!GRIDPLUS_BUILD_ENABLED) throw new Error("GridPlus is not enabled in this build.");
   decodeGridPlusAccount(input.account);
+  const policyGuard = input.requires7702 ? captureGridPlus7702Guard(input.account.id) : () => {};
   const epoch = gridPlusSigningEpoch();
+  if (input.expectedEpoch !== undefined && input.expectedEpoch !== epoch) throw new Error("Signing session changed. Review the request again.");
   const key = getCachedVaultKey();
   if (!key) throw new Error("Wallet must be unlocked.");
   return gridPlusOperations.run(input.opId, async (check) => {
     const { credential } = await readGridPlusCredential(input.account.deviceId, key);
     const guard = async () => {
       check();
+      policyGuard();
       const current = await getAccountById(input.account.id);
       if (!current || current.type !== "gridplus" || current.deviceId !== input.account.deviceId ||
           current.walletUid !== input.account.walletUid || current.hdPath !== input.account.hdPath ||
           current.address.toLowerCase() !== input.account.address.toLowerCase()) {
-        throw new Error("The Lattice account changed. Review the request again.");
+        throw new Error("The Gridplus account changed. Review the request again.");
       }
+      if (input.requires7702 && isGridPlus7702Disabled(current)) throw new Error(GRIDPLUS_7702_DISABLED_ERROR);
       await assertGridPlusCredentialCurrent(input.account.deviceId, credential.generation, epoch);
       check();
+      policyGuard();
     };
     await guard();
     const client = gridPlusSdk.create(credential.privateKey);
     client.timeout = 20_000;
-    if (await client.connect(credential.deviceId) !== true) throw new Error("Lattice pairing was revoked. Add your Lattice again.");
+    if (await client.connect(credential.deviceId) !== true) throw new Error("Gridplus pairing was revoked. Add your Gridplus again.");
     await guard();
     if (gridPlusWalletUid(client.getWalletUid()) !== input.account.walletUid) {
-      throw new Error("Unlock the expected wallet or SafeCard on your Lattice.");
+      throw new Error("Unlock the expected wallet or SafeCard on your Gridplus.");
     }
     client.timeout = 120_000;
     const version = client.getFwVersion();
-    if (version.major === 0 && version.minor < 15) throw new Error("Update Lattice firmware to version 0.15.0 or later.");
-    const result = await work(client, guard, check.beginEffect);
+    if (version.major === 0 && version.minor < 15) throw new Error("Update Gridplus firmware to version 0.15.0 or later.");
+    const result = await work(client, guard, () => { policyGuard(); check.beginEffect(); });
     if (!input.releasesTransaction) await guard();
     return result;
   });

@@ -3,12 +3,12 @@ import { beginGridPlusSetup, beginGridPlusOnboardingSetup, pairGridPlusSetup, sc
 import { GRIDPLUS_BUILD_ENABLED } from "../../app/buildFeatures";
 import { isTrustedWalletUiSender } from "../trustedWalletUiSender";
 
-export const BACKGROUND_GRIDPLUS_MESSAGE_TYPES = ["gridPlusOnboardingBegin", "gridPlusCompleteOnboarding", "gridPlusBegin", "gridPlusPair", "gridPlusScan", "gridPlusImport", "gridPlusCancel"] as const;
+export const BACKGROUND_GRIDPLUS_MESSAGE_TYPES = ["gridPlusSet7702Enabled", "gridPlusOnboardingBegin", "gridPlusCompleteOnboarding", "gridPlusBegin", "gridPlusPair", "gridPlusScan", "gridPlusImport", "gridPlusCancel"] as const;
 
 export function routeGridPlusMessage(message: Record<string, unknown>, sender: chrome.runtime.MessageSender,
   sendResponse: (response: unknown) => void, environment?: Parameters<typeof completeGridPlusOnboarding>[2]) {
   const type = message?.type;
-  if (typeof type !== "string" || !["gridPlusOnboardingBegin", "gridPlusCompleteOnboarding", "gridPlusBegin", "gridPlusPair", "gridPlusScan", "gridPlusImport", "gridPlusCancel"].includes(type)) return { handled: false as const };
+  if (typeof type !== "string" || !["gridPlusSet7702Enabled", "gridPlusOnboardingBegin", "gridPlusCompleteOnboarding", "gridPlusBegin", "gridPlusPair", "gridPlusScan", "gridPlusImport", "gridPlusCancel"].includes(type)) return { handled: false as const };
   if (!GRIDPLUS_BUILD_ENABLED || !isTrustedWalletUiSender(sender) || !sender.documentId) {
     sendResponse({ success: false, error: "GridPlus setup is unavailable." });
     return { handled: true as const, keepChannelOpen: false };
@@ -20,6 +20,7 @@ export function routeGridPlusMessage(message: Record<string, unknown>, sender: c
   const owner = sender.documentId;
   const action = async () => {
     switch (type) {
+      case "gridPlusSet7702Enabled": return (await import("../gridplus/preferences")).setGridPlus7702Preference(message);
       case "gridPlusOnboardingBegin": return beginGridPlusOnboardingSetup(message, owner);
       case "gridPlusCompleteOnboarding":
         if (!environment) throw new Error("GridPlus onboarding is unavailable.");
@@ -31,9 +32,9 @@ export function routeGridPlusMessage(message: Record<string, unknown>, sender: c
       case "gridPlusCancel": return cancelGridPlusSetup(message, owner);
     }
   };
-  void action().then((result) => sendResponse({ ...result, success: true })).catch(() => {
+  void action().then((result) => sendResponse({ success: true, ...result })).catch(() => {
     // SDK errors may contain HTTP bodies. Never reflect them into renderer/logs.
-    sendResponse({ success: false, error: "Lattice operation failed or expired. Check the device and try again." });
+    sendResponse({ success: false, error: "Gridplus operation failed or expired. Check the device and try again." });
   });
   return { handled: true as const, keepChannelOpen: true };
 }

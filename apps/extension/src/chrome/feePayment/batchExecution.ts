@@ -1,3 +1,4 @@
+import { capturePendingRequestAuthorizationCommitSnapshot } from "../requests/pendingRequestLifecycle";
 import { WALLETCHAN_PIMLICO_PROXY_BASE } from "@/constants/externalUrls";
 import { getAccountById } from "../accountStorage";
 import { handleBatchFailure } from "../batch/batchFailure";
@@ -22,7 +23,7 @@ import {
 import { PimlicoClient } from "./pimlicoClient";
 import { removePendingUserOperation } from "./pendingOperations";
 import type { Address, Hex } from "./pimlicoTypes";
-import { signPreparedUserOperation, type FeePaymentSigner } from "./signing";
+import { signPreparedUserOperation, assertFeePaymentSignerCurrent, type FeePaymentSigner } from "./signing";
 import { submitUserOperationRecoverably } from "./submission";
 import { encodeMetaMaskDeleGatorCalls } from "./userOperation";
 import type { PreparedFeePaymentQuote } from "./quotes";
@@ -166,10 +167,10 @@ export async function processUsdcBatchInBackground(input: {
     assertFeePaymentQuoteChainState(quote, context);
     let eip7702Auth;
     if (context.needsAuthorization) {
-      if (!signer.privateKey || context.eoaNonce === null) {
+      if ((!signer.privateKey && !signer.eoaSigner) || context.eoaNonce === null) {
         throw new Error("Enable WalletChan's smart account before paying with a token");
       }
-      eip7702Auth = await signFeePaymentEip7702Authorization(signer.privateKey, {
+      eip7702Auth = await signFeePaymentEip7702Authorization(signer.privateKey ?? signer.eoaSigner!, {
         chainId: pending.chainId,
         currentEoaNonce: context.eoaNonce,
         rpcUrl: context.chain.rpcUrl,
@@ -214,6 +215,7 @@ export async function processUsdcBatchInBackground(input: {
     );
     if (!authorization.authorized) throw new Error(authorization.error);
 
+    const sourceSnapshot = await capturePendingRequestAuthorizationCommitSnapshot(pending);
     effectGuard.beginEffect();
     const signature = await signPreparedUserOperation(
       signer,
@@ -231,7 +233,17 @@ export async function processUsdcBatchInBackground(input: {
         chainId: pending.chainId,
       },
       userOperation: { ...userOperation, signature },
-      beforeBroadcast: effectGuard.beginEffect,
+      beforeBroadcast: async () => {
+        const latestAccount = pending.accountId ? await getAccountById(pending.accountId) : null;
+        if (!latestAccount || latestAccount.type !== signer.account.type || latestAccount.address.toLowerCase() !== sender.toLowerCase()) throw new Error("Pending request account changed during signing");
+        const live = await enforcePendingRequestAuthorizationAtConfirmation("batchTransaction", pending);
+        if (!live.authorized) throw new Error(live.error);
+        return () => {
+          if (!sourceSnapshot.isCurrent()) throw new Error("Request authorization changed during signing");
+          assertFeePaymentSignerCurrent(signer);
+          effectGuard.beginEffect();
+        };
+      },
     });
     if (!submission.outcomeUnknown) effectGuard.settleEffect();
     await updateBundleStatus(bundleId, { status: BUNDLE_STATUS.PENDING, atomic: true });

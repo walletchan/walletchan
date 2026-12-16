@@ -7697,3 +7697,33 @@ Native transfers/deployments retain device review. Nested call bytes remain
 opaque; outer ABI decoding does not claim full Safe/multicall coverage. No
 storage, provider capability or non-GridPlus signer changes. Real-device display
 acceptance remains required. See GRIDPLUS.md and tests/gridplus/decoder.test.ts.
+
+### GridPlus EIP-7702 and shared EOA execution (experimental)
+
+`chrome/eoaExecution/signer.ts` adapts local key and GridPlus signing below the
+existing batch coordinators. `authorization.ts` is the single atomic-batch
+delegate-recheck/default-repair owner used by ordinary and cross-dapp batching;
+`delegation.ts` prepares explicit Set/Revoke for local and hardware confirmation.
+GridPlus auth and outer approvals use SDK encodings 6 and 7, independent signature
+recovery, one pinned session epoch, live firmware >=0.18.9, unchanged device/card/
+path/pairing checks, and a post-approval nonce check. Existing delegation receives
+a final onchain check before a device-signed self-call is broadcast.
+
+Only opt-in Chromium builds grant GridPlus eip7702/erc5792Batch/crossDappBatch.
+UI planning, provider capabilities, intake and execution share the capability
+owner. Cross-dapp edits are blocked during signing and the final authorization
+checks the stored batch snapshot. No new provider/message method or secret
+storage shape exists. The existing crossDappBatch.accountType additionally accepts
+GridPlus; previous records remain unchanged. Opt-in builds reuse the shared
+executor for direct swaps/bridges, staking and approval cleanup, plus Privacy
+Pools single and multi-exit requests. The adapter also dispatches internal typed
+data for token-gas UserOperations, sponsored transfers and master-only ERC-7715
+grants. Token-gas authorization retains the bundler's current-nonce semantics;
+all four confirmation surfaces and Safe execution share this signer. Device
+session and request authorization are checked again after device approval and
+before submission. Force inclusion and raw eth_sign remain disabled. See
+GRIDPLUS.md for acceptance limits and recovery.
+
+### Gridplus account-wide EIP-7702 opt-out
+
+`GridPlusAccount.eip7702Disabled?: boolean` defaults to enabled when absent. Trusted wallet UI sends `gridPlusSet7702Enabled` with the exact account ID and a boolean `enabled`; background requires an unlocked, unchanged session and serializes the metadata update with account/secret workflows. An optional `bundleId` is accepted only when disabling and must identify a pending batch pinned to that Gridplus account. The first-action rejection claim covers persistence and normal batch rejection. Provider capabilities re-read the connected Gridplus account and omit batching when disabled; `wallet_sendCalls` returns atomic-not-supported before queuing. Shared execution eligibility blocks delegation setup, atomic batches/swaps and permission grants; token-paid gas offers native payment only. Device guards re-read the preference and use an in-memory revision at final release/broadcast, including disable/re-enable races; the resolved fee signer retains that revision through bundler submission. Ordinary signing and empty zero-address delegation revocation remain available. Existing delegation/grants are not revoked by the local setting.

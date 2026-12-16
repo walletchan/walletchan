@@ -52,7 +52,7 @@ test("ERC-7715 methods, queries, status, revocation, and approval are isolated",
   assert.doesNotMatch(status, /localSigner|sessionCache|masterAuthorization/);
   assert.doesNotMatch(queries, /localSigner|sessionCache|rpcHttpClient/);
   assert.doesNotMatch(revoke, /localSigner|sessionCache|vaultCrypto/);
-  assert.match(confirm, /from ["']\.\.\/localSigner["']/);
+  assert.match(confirm, /from ["']\.\.\/eoaExecution\/signer["']/);
   assert.doesNotMatch(confirm, /createPublicClient|secureHttpTransport/);
   assert.doesNotMatch(request, /localSigner|sessionCache|vaultCrypto/);
 });

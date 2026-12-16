@@ -17,7 +17,7 @@ export async function completeGridPlusOnboarding(input: Record<string, unknown>,
   try {
     await runSerializedAuthTransition(async () => {
       const setup = await getGridPlusSetup(input.deviceId, owner);
-      if (!setup.onboarding || !setup.walletUid) throw new Error("Pair your Lattice during onboarding first.");
+      if (!setup.onboarding || !setup.walletUid) throw new Error("Pair your Gridplus during onboarding first.");
       // Single-use consumption. The secret stays in this call's local scope while
       // normal first-credential initialization clears all globally staged state.
       gridPlusSetups.delete(setup.credential.pairingId);

@@ -9,7 +9,9 @@ test("pinned SDK honors zero retries and proxy constants match the real package"
   assert.equal(JSON.parse(makeClient().getStateData()).retryCount, 0);
   assert.equal(gridPlusSdk.signing.CURVES.SECP256K1, Constants.SIGNING.CURVES.SECP256K1);
   assert.equal(gridPlusSdk.signing.HASHES.KECCAK256, Constants.SIGNING.HASHES.KECCAK256);
-  assert.equal(gridPlusSdk.signing.ENCODINGS.EVM, Constants.SIGNING.ENCODINGS.EVM);
+  for (const encoding of ["EVM", "EIP7702_AUTH", "EIP7702_AUTH_LIST"] as const) {
+    assert.equal(gridPlusSdk.signing.ENCODINGS[encoding], Constants.SIGNING.ENCODINGS[encoding]);
+  }
 });
 
 test("SDK relay egress rejects redirects/ambient credentials and oversized responses", async (t) => {

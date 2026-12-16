@@ -1,3 +1,4 @@
+import { GRIDPLUS_BUILD_ENABLED } from "../../app/buildFeatures";
 import type { Account, AccountType } from "../types";
 
 export type SafeOwnerSigningPath = "bankr" | "local" | "ledger" | "trezor" | "gridplus";
@@ -38,7 +39,7 @@ export const SAFE_ACCOUNT_TYPE_POLICY = {
   gridplus: {
     ownerSigningPath: "gridplus",
     executionSigningPath: "gridplus",
-    feeTokenExecution: false,
+    feeTokenExecution: GRIDPLUS_BUILD_ENABLED,
   },
   trezor: {
     ownerSigningPath: "trezor",
@@ -75,10 +76,9 @@ export type SafeExecutorAccountType = AccountTypesWith<
   "executionSigningPath",
   SafeExecutionSigningPath
 >;
-export type SafeFeeTokenExecutorAccountType = AccountTypesWith<
-  "feeTokenExecution",
-  true
->;
+export type SafeFeeTokenExecutorAccountType = {
+  [Type in AccountType]: true extends (typeof SAFE_ACCOUNT_TYPE_POLICY)[Type]["feeTokenExecution"] ? Type : never;
+}[AccountType];
 
 export type SafeOwnerAccount = Extract<
   Account,

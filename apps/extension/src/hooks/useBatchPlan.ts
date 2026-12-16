@@ -1,3 +1,4 @@
+import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
 /**
  * Resolve the EIP-7702 plan for a PK/SP batch confirmation surface.
  *
@@ -87,7 +88,7 @@ export function useBatchPlan(args: {
       return;
     }
     if (
-      (accountType !== "privateKey" && accountType !== "seedPhrase") ||
+      !supportsEoa7702Execution(accountType) ||
       !accountId
     ) {
       setPlan({

@@ -14,10 +14,8 @@ import {
   type PreparedFeePaymentQuote,
 } from "../feePayment/quotes";
 import { assertFeePaymentQuoteChainState } from "../feePayment/quoteValidation";
-import {
-  signPreparedUserOperation,
-  type FeePaymentSigner,
-} from "../feePayment/signing";
+import { resolveGridPlusFeePaymentSigner, assertFeePaymentSignerCurrent,
+  signPreparedUserOperation, type FeePaymentSigner } from "../feePayment/signing";
 import { submitUserOperationRecoverably } from "../feePayment/submission";
 import {
   feePaymentCrossDappCalls,
@@ -40,7 +38,7 @@ import { enforceCrossDappBatchAuthorizationAtConfirmation } from "./lifecycle";
 
 type CrossDappBatchAccount = Extract<
   FeePaymentSigner["account"],
-  { type: "bankr" | "privateKey" | "seedPhrase" }
+  { type: "bankr" | "privateKey" | "seedPhrase" | "gridplus" }
 >;
 
 async function resolveFeePaymentSigner(
@@ -52,6 +50,7 @@ async function resolveFeePaymentSigner(
     if (!apiKey) throw new Error("Invalid password");
     return { account, apiKey };
   }
+  if (account.type === "gridplus") return resolveGridPlusFeePaymentSigner(account, password, crypto.randomUUID());
   const privateKey = await getLocalPrivateKeyForAccount(account.id, password);
   if (!privateKey) throw new Error("Invalid password");
   return { account, privateKey };
@@ -60,7 +59,7 @@ async function resolveFeePaymentSigner(
 async function assertLiveBatchAuthorization(
   batch: CrossDappBatch,
   account: CrossDappBatchAccount,
-): Promise<void> {
+): Promise<() => void> {
   const latest = await getAccountById(account.id);
   if (
     !latest ||
@@ -77,6 +76,10 @@ async function assertLiveBatchAuthorization(
     await commit.terminalize();
     throw new Error(commit.error);
   }
+  return () => {
+    const finalCommit = authorization.commit();
+    if (!finalCommit.authorized) throw new Error(finalCommit.error);
+  };
 }
 
 async function assertFeeFunds(
@@ -175,13 +178,13 @@ export async function executeCrossDappBatchWithFeeToken(input: {
     await assertFeeFunds(quote, sender, context);
     let eip7702Auth;
     if (context.needsAuthorization) {
-      if (!signer.privateKey || context.eoaNonce === null) {
+      if ((!signer.privateKey && !signer.eoaSigner) || context.eoaNonce === null) {
         throw new Error(
           "Enable WalletChan's smart account before paying with a token",
         );
       }
       eip7702Auth = await signFeePaymentEip7702Authorization(
-        signer.privateKey,
+        signer.privateKey ?? signer.eoaSigner!,
         {
           chainId: batch.chainId,
           currentEoaNonce: context.eoaNonce,
@@ -230,10 +233,14 @@ export async function executeCrossDappBatchWithFeeToken(input: {
       },
       userOperation: { ...userOperation, signature },
       beforeBroadcast: async () => {
-        await assertLiveBatchAuthorization(batch, account);
+        const commit = await assertLiveBatchAuthorization(batch, account);
         await clearCrossDappBatch();
         batchConsumed = true;
-        effectGuard!.beginEffect();
+        return () => {
+          commit();
+          assertFeePaymentSignerCurrent(signer);
+          effectGuard!.beginEffect();
+        };
       },
     });
     submissionAccepted = true;

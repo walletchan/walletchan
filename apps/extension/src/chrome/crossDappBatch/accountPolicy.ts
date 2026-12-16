@@ -1,3 +1,4 @@
+import { isGridPlus7702Disabled, GRIDPLUS_7702_DISABLED_ERROR } from "../gridplus/executionPolicy";
 import { BANKR_SUPPORTED_CHAIN_IDS } from "../../constants/networks";
 import { getStoredResolvedChainById } from "../../lib/chains";
 import { resolveActiveDelegate } from "../../utils/delegationResolution";
@@ -5,7 +6,7 @@ import { getAccountById } from "../accountStorage";
 import type { TransactionParams } from "../bankr/submission";
 import type { ERC5792Call } from "../erc5792Types";
 import type { Account } from "../types";
-import { hasAccountTypeCapability } from "../hardware/accountCapabilities";
+import { hasAccountTypeCapability, supportsEoa7702Execution } from "../hardware/accountCapabilities";
 
 export function hasConcreteRecipientAddress(
   to: TransactionParams["to"] | ERC5792Call["to"] | undefined,
@@ -21,6 +22,7 @@ export async function eligibilityErrorForCrossDappBatch(
   if (!account || account.type === "impersonator") {
     return "View-only accounts cannot use cross-dapp batching";
   }
+  if (account.type === "gridplus" && isGridPlus7702Disabled(await getAccountById(account.id))) return GRIDPLUS_7702_DISABLED_ERROR;
   if (!hasAccountTypeCapability(account.type, "crossDappBatch")) {
     return "This account type cannot use cross-dapp batching";
   }
@@ -29,7 +31,7 @@ export async function eligibilityErrorForCrossDappBatch(
       ? null
       : `Chain ${chainName} is not supported for Bankr batching`;
   }
-  if (account.type === "privateKey" || account.type === "seedPhrase") {
+  if (supportsEoa7702Execution(account.type)) {
     const resolved = await getStoredResolvedChainById(chainId);
     if (resolved?.rpcUrl) {
       try {

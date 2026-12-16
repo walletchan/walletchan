@@ -94,7 +94,7 @@ export const WALLET_UI_MESSAGE_TYPES = [
   "ledgerCancel",
   "addLedgerAccounts",
   "getLedgerDevices",
-  "gridPlusOnboardingBegin", "gridPlusCompleteOnboarding", "gridPlusBegin", "gridPlusPair", "gridPlusScan", "gridPlusImport", "gridPlusCancel",
+  "gridPlusSet7702Enabled", "gridPlusOnboardingBegin", "gridPlusCompleteOnboarding", "gridPlusBegin", "gridPlusPair", "gridPlusScan", "gridPlusImport", "gridPlusCancel",
   "confirmTransactionAsyncGridPlus", "trezorConnect", "trezorScan", "trezorCancel", "addTrezorAccounts", "getTrezorDevices",
   "removeAccount",
   "getAccounts",

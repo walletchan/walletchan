@@ -21,7 +21,7 @@ function createGridPlusClient(privateKey: string) {
         privateKey: stateData ? undefined : privateKey, stateData, timeout: client.timeout,
       }) as { ok?: boolean; stateData?: string; walletUid: string; firmware: typeof firmware; payload: T };
       if (!response?.ok || typeof response.stateData !== "string" || response.stateData.length > 8192) {
-        throw new Error("Lattice request failed. Check the device and try again.");
+        throw new Error("Gridplus request failed. Check the device and try again.");
       }
       stateData = response.stateData;
       walletUid = response.walletUid;
@@ -41,6 +41,6 @@ function createGridPlusClient(privateKey: string) {
 
 export const gridPlusSdk = {
   create: createGridPlusClient,
-  signing: { CURVES: { SECP256K1: 0 }, HASHES: { KECCAK256: 1 }, ENCODINGS: { EVM: 4 } },
+  signing: { CURVES: { SECP256K1: 0 }, HASHES: { KECCAK256: 1 }, ENCODINGS: { EVM: 4, EIP7702_AUTH: 6, EIP7702_AUTH_LIST: 7 } },
 };
 export type GridPlusClient = ReturnType<typeof createGridPlusClient>;

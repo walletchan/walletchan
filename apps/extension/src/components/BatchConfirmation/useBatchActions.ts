@@ -137,6 +137,21 @@ export function useBatchActions({
     );
   };
 
+  const handleDisable7702 = async () => {
+    if (isRejecting || state === "submitting" || splitting || isAddingToBatch) return;
+    setIsRejecting(true);
+    try {
+      const result = await chrome.runtime.sendMessage({ type: "gridPlusSet7702Enabled", accountId: batchRequest.accountId, enabled: false, bundleId: batchRequest.id });
+      if (!result?.success) throw new Error(result?.error || "Could not disable EIP-7702.");
+      onBeforeReject?.();
+      onRejected();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not disable EIP-7702.");
+      setState("error");
+      setIsRejecting(false);
+    }
+  };
+
   const handleReject = () => {
     if (isRejecting) return;
     setIsRejecting(true);
@@ -178,6 +193,7 @@ export function useBatchActions({
     splitting,
     handleConfirm,
     handleReject,
+    handleDisable7702,
     handleConfirmSplit,
     handleAddBundleToBatch,
   };

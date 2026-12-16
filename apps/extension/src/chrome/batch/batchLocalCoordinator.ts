@@ -1,3 +1,4 @@
+import { type EoaSigningMaterial } from "../eoaExecution/signer";
 import type { PendingBatchTxRequest } from "../erc5792Types";
 import type { GasEstimate } from "../gasEstimation";
 import type { PendingRequestEffectLease } from "../requests/pendingRequestResolution";
@@ -45,7 +46,7 @@ function processSequentialBatch(
   bundleId: string,
   pending: PendingBatchTxRequest,
   account: { id: string; address: string; type: string },
-  privateKey: `0x${string}`,
+  privateKey: EoaSigningMaterial,
   functionNames?: string[],
   precomputedGasEstimates?: GasEstimate[],
   effectLease?: PendingRequestEffectLease,
@@ -67,7 +68,7 @@ export async function processBatchTransactionAtomic7702InBackground(
   bundleId: string,
   pending: PendingBatchTxRequest,
   account: { id: string; address: string; type: string },
-  privateKey: `0x${string}`,
+  privateKey: EoaSigningMaterial,
   delegate: `0x${string}`,
   needsAuthorization: boolean,
   functionNames?: string[],

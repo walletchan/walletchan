@@ -1,3 +1,4 @@
+import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
 import { STAKING_CHAIN_ID } from "./constants";
 import { useMemo, useState } from "react";
 import { Box, Button, HStack, Spinner, Text, VStack } from "@chakra-ui/react";
@@ -46,8 +47,8 @@ export default function StakingScreen(props: StakingScreenProps) {
     onTransactionInitiated: props.onTransactionInitiated,
   });
   const isImpersonator = props.accountType === "impersonator";
-  const unsupportedHardware = props.accountType === "trezor" || props.accountType === "gridplus";
-  const hardwareName = props.accountType === "gridplus" ? "GridPlus" : "Trezor";
+  const unsupportedHardware = props.accountType === "trezor";
+  const hardwareName = "Trezor";
 
   if (controller.plan) {
     return (
@@ -101,7 +102,7 @@ export default function StakingScreen(props: StakingScreenProps) {
   );
   const canBatchApproval = needsApproval && (
     props.accountType === "bankr" ||
-    ((props.accountType === "privateKey" || props.accountType === "seedPhrase") && controller.delegate)
+    (supportsEoa7702Execution(props.accountType) && controller.delegate)
   );
 
   return (

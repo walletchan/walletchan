@@ -67,7 +67,7 @@ export async function handleConfirmCrossDappBatch(
       if (
         batchAccount.type !== "bankr" &&
         batchAccount.type !== "privateKey" &&
-        batchAccount.type !== "seedPhrase"
+        batchAccount.type !== "seedPhrase" && batchAccount.type !== "gridplus"
       ) {
         return {
           success: false,
@@ -129,8 +129,11 @@ export async function handleConfirmCrossDappBatch(
         encoded: outerBatchTx,
         password,
         precomputedGasEstimates,
-        authorizeBeforeEffect: () =>
-          enforceCrossDappBatchAuthorizationAtConfirmation(batch),
+        authorizeBeforeEffect: async () => {
+          const current = await getCrossDappBatch();
+          if (JSON.stringify(current) !== JSON.stringify(batch)) return { authorized: false as const, error: "The batch changed during signing. Review it again." };
+          return enforceCrossDappBatchAuthorizationAtConfirmation(batch);
+        },
       });
     }
     return publishCrossDappBatchShipResult({

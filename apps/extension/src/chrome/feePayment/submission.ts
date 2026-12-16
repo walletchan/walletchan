@@ -86,7 +86,7 @@ export async function submitUserOperationRecoverably(input: {
   client: PimlicoClient;
   record: Omit<PendingUserOperation, "userOperationHash" | "createdAt">;
   userOperation: PackedUserOperationV07;
-  beforeBroadcast?: () => void | Promise<void>;
+  beforeBroadcast?: () => void | (() => void) | Promise<void | (() => void)>;
 }): Promise<RecoverableSubmissionResult> {
   const userOperationHash = getPackedUserOperationHash(
     input.userOperation,
@@ -99,7 +99,8 @@ export async function submitUserOperationRecoverably(input: {
   });
 
   try {
-    await input.beforeBroadcast?.();
+    const commit = await input.beforeBroadcast?.();
+    commit?.();
   } catch (error) {
     await removePendingUserOperation(input.record.txId);
     throw error;

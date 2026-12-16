@@ -11,7 +11,8 @@ export function compactBackground(): Plugin {
       if (output.format !== "es" || chunk.fileName !== "background.js") return null;
       const result = await minify(code, {
         module: true,
-        compress: false,
+        // Compact boolean expressions without broader optimization or name mangling.
+        compress: { defaults: false, booleans: true },
         mangle: false,
         keep_classnames: true,
         keep_fnames: true,

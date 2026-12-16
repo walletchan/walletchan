@@ -1,3 +1,4 @@
+import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
 import { useCallback, useEffect, useState } from "react";
 import { encodeBatchCalls } from "@/chrome/batchTxHandlers";
 import type { GasEstimate } from "@/chrome/gasEstimation";
@@ -19,7 +20,7 @@ export function useStakingController(input: {
   const [delegate, setDelegate] = useState<PreparedStakingPlan["delegation"]>(null);
 
   useEffect(() => {
-    if (!input.accountId || (input.accountType !== "privateKey" && input.accountType !== "seedPhrase")) {
+    if (!input.accountId || !supportsEoa7702Execution(input.accountType)) {
       setDelegate(null);
       return;
     }
@@ -37,7 +38,7 @@ export function useStakingController(input: {
   }, [input.accountId, input.accountType]);
 
   const prepare = useCallback((action: PreparedStakingPlan["action"], amount: bigint) => {
-    if (!input.state || (input.accountType === "impersonator" || input.accountType === "gridplus")) return;
+    if (!input.state || input.accountType === "impersonator") return;
     const transactions = buildStakingTransactions({
       action,
       amount,
@@ -70,7 +71,7 @@ export function useStakingController(input: {
   }, []);
 
   const confirm = useCallback(async () => {
-    if (!plan || (input.accountType === "impersonator" || input.accountType === "gridplus")) return;
+    if (!plan || input.accountType === "impersonator") return;
     setSubmitting(true);
     const common = {
       originalTransactions: plan.transactions,

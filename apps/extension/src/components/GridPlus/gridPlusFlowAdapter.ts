@@ -5,7 +5,7 @@ import { GRIDPLUS_DERIVATION_OPTIONS } from "./gridPlusDerivation";
 
 export async function gridPlusMessage(message: Record<string, unknown>) {
   const response = await chrome.runtime.sendMessage(message);
-  if (!response?.success) throw new Error(response?.error || "Could not reach your Lattice.");
+  if (!response?.success) throw new Error(response?.error || "Could not reach your Gridplus.");
   return response;
 }
 
@@ -14,16 +14,16 @@ export function createGridPlusHardwareWalletProvider(device: HardwareWalletDevic
     name: "GridPlus", brand: GRIDPLUS_HARDWARE_WALLET_BRAND,
     defaultScheme: "standard", derivationOptions: GRIDPLUS_DERIVATION_OPTIONS,
     copy: {
-      initialStatus: "Reading Lattice addresses…",
+      initialStatus: "Reading Gridplus addresses…",
       connectedStatus: "Choose the accounts you want to add.",
-      addingStatus: "Adding Lattice accounts…",
-      connectError: "Could not connect to your Lattice.",
-      scanError: "Could not read Lattice addresses.", addError: "Could not add Lattice accounts.",
+      addingStatus: "Adding Gridplus accounts…",
+      connectError: "Could not connect to your Gridplus.",
+      scanError: "Could not read Gridplus addresses.", addError: "Could not add Gridplus accounts.",
       statusLabels: {}, devicePanel: {
-        connectedDescription: "Review and approve requests on your Lattice.",
-        readyStatusDescription: "Lattice ready",
+        connectedDescription: "Review and approve requests on your Gridplus.",
+        readyStatusDescription: "Gridplus ready",
         disconnectedDescription: "Your signing keys stay on the device. Pairing credentials are encrypted locally.",
-        disconnectedStatusDescription: "Keep your Lattice online and unlocked.",
+        disconnectedStatusDescription: "Keep your Gridplus online and unlocked.",
       },
     },
     operations: {

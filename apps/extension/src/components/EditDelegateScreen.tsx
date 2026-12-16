@@ -158,7 +158,7 @@ export function EditDelegateScreen({
 
   return (
     <FullScreenPickerLayer>
-      <AppScreen>
+      <AppScreen maxW="480px" mx="auto">
         <AppHeader
           title={
             <HStack spacing={2} minW={0}>

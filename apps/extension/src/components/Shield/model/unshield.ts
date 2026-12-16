@@ -159,7 +159,7 @@ export function parseUnshieldOperation(value: unknown): UnshieldOperation | null
       value.accountAddress.toLowerCase() !== value.recipient.toLowerCase() ||
       (value.accountType !== "bankr" && value.accountType !== "privateKey" &&
         value.accountType !== "seedPhrase" && value.accountType !== "ledger" &&
-        value.accountType !== "trezor") ||
+        value.accountType !== "trezor" && value.accountType !== "gridplus") ||
       gasLimit === null || gasLimit <= 0n || maxFeePerGas === null || maxFeePerGas <= 0n ||
       gasFeeEstimateWei === null || gasFeeEstimateWei !== gasLimit * maxFeePerGas ||
       netRecipientAmountWei !== amountWei || relayFeeWei !== 0n || feeBPS !== 0n

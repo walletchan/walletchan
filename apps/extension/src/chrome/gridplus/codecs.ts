@@ -18,23 +18,24 @@ export function gridPlusId(value: unknown): string {
 
 export function gridPlusDeviceId(value: unknown): string {
   if (typeof value !== "string" || !/^[a-zA-Z0-9]{6}$/.test(value)) {
-    throw new Error("Enter the six-character Lattice device ID.");
+    throw new Error("Enter the six-character Gridplus device ID.");
   }
   return value;
 }
 
 export function gridPlusWalletUid(value: unknown): string {
   if (typeof value !== "string" || !/^[0-9a-f]{64}$/.test(value) || /^0+$/.test(value)) {
-    throw new Error("Unlock the expected wallet on your Lattice.");
+    throw new Error("Unlock the expected wallet on your Gridplus.");
   }
   return value;
 }
 
 export function decodeGridPlusAccount(value: unknown): GridPlusAccount {
   const row = gridPlusRecord(value);
-  const allowed = new Set(["id", "type", "address", "displayName", "createdAt", "deviceId", "walletUid", "hdPath", "hdIndex"]);
+  const allowed = new Set(["id", "type", "address", "displayName", "createdAt", "deviceId", "walletUid", "hdPath", "hdIndex", "eip7702Disabled"]);
   if (Object.keys(row).some((key) => !allowed.has(key)) || row.type !== "gridplus" ||
       typeof row.address !== "string" || !isAddress(row.address) ||
+      (row.eip7702Disabled !== undefined && typeof row.eip7702Disabled !== "boolean") ||
       typeof row.hdIndex !== "number" || !isGridPlusPath(row.hdPath, row.hdIndex) ||
       !Number.isSafeInteger(row.createdAt) || (row.createdAt as number) < 0 ||
       (row.displayName !== undefined && (typeof row.displayName !== "string" || row.displayName.length > 100))) {
@@ -44,7 +45,7 @@ export function decodeGridPlusAccount(value: unknown): GridPlusAccount {
     id: gridPlusId(row.id), type: "gridplus", address: getAddress(row.address),
     createdAt: row.createdAt as number, deviceId: gridPlusId(row.deviceId),
     walletUid: gridPlusWalletUid(row.walletUid), hdPath: row.hdPath,
-    hdIndex: row.hdIndex, ...(row.displayName === undefined ? {} : { displayName: row.displayName as string }),
+    hdIndex: row.hdIndex, ...(row.eip7702Disabled === undefined ? {} : { eip7702Disabled: row.eip7702Disabled as boolean }), ...(row.displayName === undefined ? {} : { displayName: row.displayName as string }),
   };
 }
 

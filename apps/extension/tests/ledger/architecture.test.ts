@@ -159,6 +159,8 @@ test("Ledger requests remain reviewable and immutable until hardware approval", 
     signature,
     txUi,
     txActions,
+    txNotice,
+    txPrimaryAction,
     signatureUi,
     signatureScreen,
     status,
@@ -170,6 +172,8 @@ test("Ledger requests remain reviewable and immutable until hardware approval", 
         "src/components/TransactionConfirmation/TransactionConfirmation.tsx",
       ),
       source("src/components/TransactionConfirmation/ConfirmationActions.tsx"),
+      source("src/components/TransactionConfirmation/TransactionActionNotice.tsx"),
+      source("src/components/TransactionConfirmation/TransactionPrimaryAction.tsx"),
       source(
         "src/components/SignatureConfirmation/SignatureRequestConfirmation.tsx",
       ),
@@ -183,7 +187,7 @@ test("Ledger requests remain reviewable and immutable until hardware approval", 
     ]);
 
   const txSigning = transaction.indexOf("const signerInput =");
-  const txRemoval = transaction.indexOf("await removePendingTxRequest(txId)");
+  const txRemoval = transaction.indexOf("await removePendingTxRequest(txId)", txSigning);
   const signatureSigning = signature.indexOf(
     "signature = await signLedgerSignatureRequest",
   );
@@ -195,7 +199,7 @@ test("Ledger requests remain reviewable and immutable until hardware approval", 
   assert.ok(txRemoval > txSigning);
   assert.ok(signatureSigning >= 0);
   assert.ok(signatureRemoval > signatureSigning);
-  assert.match(txUi, /isReadOnly=\{isLedgerWaiting \|\| !!replacement\}/);
+  assert.match(txUi, /isReadOnly=\{isLedgerWaiting \|\| actions\.isRetrying \|\| !!replacement\}/);
   assert.match(txUi, /waitingForLedger=\{isLedgerWaiting\}/);
   assert.doesNotMatch(txUi, /isBackDisabled=\{isLedgerWaiting\}/);
   assert.match(
@@ -208,8 +212,14 @@ test("Ledger requests remain reviewable and immutable until hardware approval", 
   );
   assert.match(
     txUi,
-    /actions\.state === "error" &&[\s\S]+!isHardwareAccountType\(accountType\)/,
+    /actions\.state === "error"\s*\? "Retry the review before confirming"/,
   );
+  assert.match(txUi, /disabledReason=\{confirmDisabledReason\}/);
+  assert.match(txPrimaryAction, /confirmDisabledReason=\{disabledReason\}/);
+  assert.match(txNotice, /isHardwareAccountType\(accountType\)/);
+  assert.match(txNotice, /<HardwareAccountSigningStatus accountType=\{accountType\} active=\{hardwareWaiting\}/);
+  assert.match(txNotice, /<RequestRetryNotice/);
+  assert.match(txNotice, /actions\.handleRetry\(\)/);
   assert.match(signatureUi, /loadingText=\{isLedgerWaiting \? "Waiting"/);
   assert.match(
     signatureUi,
@@ -235,7 +245,9 @@ test("unsupported Ledger execution modes fail closed", async () => {
     source("src/components/Swap/swapSubmissionModel.ts"),
     source("src/chrome/ledger/transactionExecution.ts"),
   ]);
-  assert.match(batch, /isHardwareAccountType\(accountType\)/);
+  assert.match(batch, /getBatchConfirmationAccountPolicy\(accountType, !!customConfirmHandler\)/);
+  const batchPolicy = await source("src/components/BatchConfirmation/accountPolicy.ts");
+  assert.match(batchPolicy, /isHardwareAccountType\(accountType\) && !canBatchAccount/);
   assert.match(swap, /getSwapSubmissionKind\(/);
   assert.match(swapModel, /hasAccountTypeCapability\(accountType, "directSwap"\)/);
   assert.match(transaction, /isForceInclusionSupportedForAccount/);

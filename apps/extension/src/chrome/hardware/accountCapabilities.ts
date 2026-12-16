@@ -1,4 +1,6 @@
-import type { AccountType } from "../types";
+import { isGridPlus7702Disabled } from "../gridplus/executionPolicy";
+import { GRIDPLUS_BUILD_ENABLED } from "../../app/buildFeatures";
+import type { Account, AccountType } from "../types";
 
 export type AccountSigningTransport =
   | "bankr"
@@ -140,19 +142,19 @@ export const ACCOUNT_TYPE_CAPABILITIES = {
     personalSign: true,
     typedDataSign: true,
     rawEthSign: false,
-    erc5792Batch: false,
-    crossDappBatch: false,
-    eip7702: false,
-    erc7715: false,
-    feeTokenExecution: false,
-    sponsoredTransfer: false,
+    erc5792Batch: GRIDPLUS_BUILD_ENABLED,
+    crossDappBatch: GRIDPLUS_BUILD_ENABLED,
+    eip7702: GRIDPLUS_BUILD_ENABLED,
+    erc7715: GRIDPLUS_BUILD_ENABLED,
+    feeTokenExecution: GRIDPLUS_BUILD_ENABLED,
+    sponsoredTransfer: GRIDPLUS_BUILD_ENABLED,
     forceInclusion: false,
-    directSwap: false,
+    directSwap: GRIDPLUS_BUILD_ENABLED,
     safeOwner: true,
     safeNativeExecution: true,
-    privacyPoolsSingleTransaction: false,
-    privacyPoolsMultiExit: false,
-    approvalCleanupMutation: false,
+    privacyPoolsSingleTransaction: GRIDPLUS_BUILD_ENABLED,
+    privacyPoolsMultiExit: GRIDPLUS_BUILD_ENABLED,
+    approvalCleanupMutation: GRIDPLUS_BUILD_ENABLED,
     transactionReplacement: true,
     customNonce: true,
     agentPasswordSigning: true,
@@ -257,4 +259,18 @@ export function isHardwareAccountType(
   if (!isKnownAccountType(accountType)) return false;
   const transport = ACCOUNT_TYPE_CAPABILITIES[accountType].signingTransport;
   return transport === "ledger" || transport === "trezor" || transport === "gridplus";
+}
+
+/** EOA execution implemented by the shared local/device executor, excluding remote Bankr. */
+export function supportsEoa7702Execution(type: unknown): type is "privateKey" | "seedPhrase" | "gridplus" {
+  return isKnownAccountType(type) && ACCOUNT_TYPE_CAPABILITIES[type].eip7702 &&
+    (ACCOUNT_TYPE_CAPABILITIES[type].signingTransport === "local" || ACCOUNT_TYPE_CAPABILITIES[type].signingTransport === "gridplus");
+}
+
+export function isEoa7702SupportedAccount(account: Account): account is Extract<Account, { type: "privateKey" | "seedPhrase" | "gridplus" }> {
+  return supportsEoa7702Execution(account.type);
+}
+
+export function isEoa7702ExecutionAccount(account: Account): account is Extract<Account, { type: "privateKey" | "seedPhrase" | "gridplus" }> {
+  return supportsEoa7702Execution(account.type) && !isGridPlus7702Disabled(account);
 }

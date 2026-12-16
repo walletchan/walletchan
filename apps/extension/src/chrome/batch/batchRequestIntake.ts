@@ -1,3 +1,5 @@
+import { isGridPlus7702Disabled, GRIDPLUS_7702_DISABLED_ERROR } from "../gridplus/executionPolicy";
+import { getAccountById as getCurrentAccountById } from "../accounts/repository";
 /** ERC-5792 request validation and durable two-record queue commit. */
 import { ALLOWED_CHAIN_IDS } from "../../constants/chainRegistry";
 import { BANKR_SUPPORTED_CHAIN_IDS, CHAIN_NAMES } from "../../constants/networks";
@@ -25,7 +27,7 @@ import {
 import { pinnedBatchTxRequest } from "../requests/pinnedRequest";
 import { validateWalletSendCallsPayload } from "../provider/batchValidation";
 import type { Account } from "../types";
-import { getAccountTypeCapabilities } from "../hardware/accountCapabilities";
+import { getAccountTypeCapabilities, supportsEoa7702Execution } from "../hardware/accountCapabilities";
 import { clearProviderRequestSurfaceHint } from "../windowing/providerRequestSurface";
 import { createReviewedSafeProposal } from "../safe/proposalLifecycle";
 import { requireSafeFeature } from "../safe/featurePolicy";
@@ -62,10 +64,17 @@ export async function handleWalletSendCalls(
     }
 
     const chainId = Number(params.chainId);
-    const account = accountOverride ??
+    const resolvedAccount = accountOverride ??
       (typeof tabId === "number" ? await getTabAccount(tabId) : await getActiveAccount());
+    const account = resolvedAccount?.type === "gridplus" ? await getCurrentAccountById(resolvedAccount.id) : resolvedAccount;
+    if (resolvedAccount?.type === "gridplus") {
+      if (!account || isGridPlus7702Disabled(account)) {
+        await writeResultToStorage(`batchTxAck:${bundleId}`, { success: false, error: GRIDPLUS_7702_DISABLED_ERROR, code: ERC5792_ERRORS.ATOMIC_NOT_SUPPORTED });
+        return;
+      }
+    }
     const isBankrAccount = account?.type === "bankr";
-    const isPKOrSP = account?.type === "privateKey" || account?.type === "seedPhrase";
+    const isPKOrSP = supportsEoa7702Execution(account?.type);
     const isImpersonator = account?.type === "impersonator";
     const isSafe = account?.type === "safe";
     const supportsBatch =
@@ -80,7 +89,6 @@ export async function handleWalletSendCalls(
       });
       return;
     }
-
     const supportedChains = isBankrAccount ? BANKR_SUPPORTED_CHAIN_IDS : ALLOWED_CHAIN_IDS;
     if (!supportedChains.has(chainId)) {
       await writeResultToStorage(`batchTxAck:${bundleId}`, {
@@ -102,7 +110,6 @@ export async function handleWalletSendCalls(
       });
       return;
     }
-
     const normalizedCalls = normalizeBatchCallValues(params.calls);
     if (!normalizedCalls.ok) {
       await writeResultToStorage(`batchTxAck:${bundleId}`, {

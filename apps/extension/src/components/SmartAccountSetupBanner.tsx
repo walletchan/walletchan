@@ -32,6 +32,7 @@ import {
   Icon,
   Link,
   Collapse,
+  Button,
 } from "@chakra-ui/react";
 import {
   ChevronDownIcon,
@@ -55,12 +56,16 @@ export interface SmartAccountSetupBannerProps {
   onchainDelegate?: Address | null;
   /** Block explorer base URL (e.g. https://etherscan.io). Used for the address links. */
   explorerUrl?: string;
+  onDisable7702?: () => void;
+  isDisabling7702?: boolean;
 }
 
 export default function SmartAccountSetupBanner({
   delegate,
   onchainDelegate,
   explorerUrl,
+  onDisable7702,
+  isDisabling7702,
 }: SmartAccountSetupBannerProps) {
   const { tokens } = useTheme();
   const [expanded, setExpanded] = useState(false);
@@ -115,6 +120,7 @@ export default function SmartAccountSetupBanner({
           />
         </HStack>
       </HStack>
+      {onDisable7702 && <Button mt={2} size="xs" variant="ghost" isDisabled={isDisabling7702} onClick={onDisable7702}>Disable EIP-7702 and reject</Button>}
       <Collapse in={expanded} animateOpacity>
         <VStack
           spacing={1.5}

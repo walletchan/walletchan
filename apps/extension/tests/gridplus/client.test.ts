@@ -4,13 +4,14 @@ import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { decodeGridPlusAccount, gridPlusWalletUid } from "../../src/chrome/gridplus/codecs";
+import * as executionPolicy from "../../src/chrome/gridplus/executionPolicy";
 import { createGridPlusOperationRunner } from "../../src/chrome/gridplus/operation";
 
 const account = { id: "account-1", type: "gridplus", deviceId: "pairing-1", walletUid: "ab".repeat(32),
   hdPath: "m/44'/60'/0'/0/0", hdIndex: 0, address: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266", createdAt: 1 };
 
 async function harness() {
-  const state = { enabled: true, unlocked: true, generation: "generation-1", current: { ...account }, uid: account.walletUid, connected: true, calls: 0 };
+  const state = { enabled: true, unlocked: true, generation: "generation-1", current: { ...account, eip7702Disabled: false }, uid: account.walletUid, connected: true, calls: 0 };
   const sdk = { connect: async () => { state.calls++; return state.connected; }, getWalletUid: () => state.uid,
     getFwVersion: () => ({ major: 0, minor: 18, fix: 0 }), timeout: 0 };
   const mocks: Record<string, object> = {
@@ -18,6 +19,7 @@ async function harness() {
     "../authHandlers": { handleUnlockWallet: async () => ({ success: state.unlocked }) },
     "../accountStorage": { getAccountById: async () => state.current },
     "../sessionCache": { getCachedVaultKey: () => state.unlocked ? {} : null, resolvePasswordType: async () => state.unlocked ? "master" : null },
+    "./executionPolicy": executionPolicy,
     "./codecs": { decodeGridPlusAccount, gridPlusWalletUid },
     "./operation": { gridPlusOperations: createGridPlusOperationRunner() },
     "./repository": { gridPlusSigningEpoch: () => { if (!state.unlocked) throw new Error("locked"); return "epoch"; },
@@ -31,7 +33,7 @@ async function harness() {
   runInNewContext(`(function(require,module,exports) { ${code}\n})`)((name: string) => {
     assert.ok(mocks[name], `unexpected authority dependency ${name}`); return mocks[name];
   }, module, module.exports);
-  return { state, run: (work: (client: unknown, guard: () => Promise<void>) => Promise<unknown>) => module.exports.withGridPlusClient({ opId: "operation-1", account }, work) };
+  return { state, run: (work: (client: unknown, guard: () => Promise<void>, beginEffect: () => void) => Promise<unknown>, requires7702 = false) => module.exports.withGridPlusClient({ opId: "operation-1", account, requires7702 }, work) };
 }
 
 test("disabled/locked/unpaired/wrong-wallet GridPlus clients never reach signing", async () => {
@@ -57,4 +59,38 @@ test("account and credential changes during device approval suppress release", a
     await assert.rejects(h.run(async () => { mutate(h.state); return "signature"; }));
   }
   const h = await harness(); assert.equal(await h.run(async () => "verified"), "verified");
+});
+
+
+test("7702 opt-out blocks delegated signing but preserves ordinary signing and revocation", async () => {
+  const h = await harness();
+  h.state.current.eip7702Disabled = true;
+  let signed = false;
+  await assert.rejects(h.run(async () => { signed = true; }, true), /disabled/);
+  assert.equal(signed, false);
+  assert.equal(await h.run(async () => "ordinary-or-revoke", false), "ordinary-or-revoke");
+});
+
+test("disable during device approval suppresses release, including disable followed by re-enable", async () => {
+  for (const reenable of [false, true]) {
+    const h = await harness();
+    await assert.rejects(h.run(async () => {
+      h.state.current.eip7702Disabled = true;
+      executionPolicy.invalidateGridPlus7702Execution(account.id);
+      if (reenable) h.state.current.eip7702Disabled = false;
+      return "must-not-release";
+    }, true), /setting changed|disabled/);
+  }
+});
+
+test("last synchronous broadcast boundary rejects a preference change after its async guard", async () => {
+  const h = await harness();
+  let broadcast = false;
+  await assert.rejects(h.run(async (_device, guard, beginEffect) => {
+    await guard();
+    executionPolicy.invalidateGridPlus7702Execution(account.id);
+    beginEffect();
+    broadcast = true;
+  }, true), /setting changed/);
+  assert.equal(broadcast, false);
 });

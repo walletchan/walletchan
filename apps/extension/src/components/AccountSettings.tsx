@@ -1,3 +1,4 @@
+import { supportsEoa7702Execution, hasAccountTypeCapability } from "@/chrome/hardware/accountCapabilities";
 import { etherscanAddressUrl } from "@/constants/externalUrls";
 import { useState, useEffect, useRef, memo } from "react";
 import {
@@ -44,6 +45,7 @@ import {
   isCacheValid,
 } from "@/lib/ensIdentityCache";
 import AccountSettingsIdentity, { HardwareAccountDetails } from "./AccountSettingsIdentity";
+import GridPlus7702Setting from "./GridPlus/GridPlus7702Setting";
 import DelegatedPermissionsSection from "./DelegatedPermissionsSection";
 import SmartAccountSection from "./SmartAccountSection";
 import RevealPrivateKey from "./RevealPrivateKey";
@@ -78,7 +80,6 @@ interface AccountSettingsProps {
   apiKeyDraft?: BankrConfigDraft | null;
   onApiKeyDraftChange?: (draft: BankrConfigDraft | null) => void;
 }
-
 export type AccountSettingsSubView =
   | "settings"
   | "changeApiKey"
@@ -921,9 +922,10 @@ function AccountSettings({
               </ListSurface>
             </ScreenSection>
 
-            {(account.type === "privateKey" || account.type === "seedPhrase") && (
+            {supportsEoa7702Execution(account.type) && (
               <ScreenSection title="Account capabilities">
                 <ListSurface>
+                  {account.type === "gridplus" && <GridPlus7702Setting account={account} onUpdated={onAccountUpdated} />}
                   <ListItem interactive onClick={() => setView("smartAccount")}>
                     <ListItemMedia>
                       <BrainIcon boxSize={5} />
@@ -938,7 +940,7 @@ function AccountSettings({
                       <ChevronRightIcon boxSize={5} />
                     </ListItemActions>
                   </ListItem>
-                  <ListItem
+                  {hasAccountTypeCapability(account.type, "erc7715") && <ListItem
                     interactive
                     onClick={() => setView("delegatedPermissions")}
                   >
@@ -954,7 +956,7 @@ function AccountSettings({
                     <ListItemActions>
                       <ChevronRightIcon boxSize={5} />
                     </ListItemActions>
-                  </ListItem>
+                  </ListItem>}
                 </ListSurface>
               </ScreenSection>
             )}

@@ -1,3 +1,4 @@
+import { supportsEoa7702Execution } from "../../hardware/accountCapabilities";
 import { decodeFunctionData, toHex } from "viem";
 import { getStoredResolvedChainById } from "../../../lib/chains";
 import { resolveActiveDelegate } from "../../../utils/delegationResolution";
@@ -263,7 +264,7 @@ export async function queuePrivacyRagequitBatchConfirmation(
       account.address.toLowerCase() !== first.accountAddress.toLowerCase()
     ) throw new Error("operation-unavailable");
 
-    if (account.type === "privateKey" || account.type === "seedPhrase") {
+    if (supportsEoa7702Execution(account.type)) {
       const chain = await getStoredResolvedChainById(first.chainId);
       const resolution = await resolveActiveDelegate({
         accountId: account.id,

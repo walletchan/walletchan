@@ -8,7 +8,7 @@ import type {
 
 type LocalSigningAccount = Extract<
   Account,
-  { type: "privateKey" | "seedPhrase" }
+  { type: "privateKey" | "seedPhrase" | "gridplus" }
 >;
 
 export function makePendingPermissionRequest({

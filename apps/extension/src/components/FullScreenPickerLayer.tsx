@@ -1,5 +1,5 @@
 import { Box, Portal, type BoxProps } from "@chakra-ui/react";
-import { useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, type ReactNode } from "react";
 
 interface FullScreenPickerLayerProps extends BoxProps {
   children: ReactNode;
@@ -13,20 +13,20 @@ export function FullScreenPickerLayer({
   children,
   ...rest
 }: FullScreenPickerLayerProps) {
+  const focusLayer = useCallback((layer: HTMLDivElement | null) => {
+    layer?.focus({ preventScroll: true });
+  }, []);
+
   useEffect(() => {
     const appRoot =
       document.getElementById("root") ??
       document.getElementById("preview-root");
     if (!appRoot) return;
 
-    const previousAriaHidden = appRoot.getAttribute("aria-hidden");
     const wasInert = appRoot.hasAttribute("inert");
-    appRoot.setAttribute("aria-hidden", "true");
     appRoot.setAttribute("inert", "");
 
     return () => {
-      if (previousAriaHidden === null) appRoot.removeAttribute("aria-hidden");
-      else appRoot.setAttribute("aria-hidden", previousAriaHidden);
       if (!wasInert) appRoot.removeAttribute("inert");
     };
   }, []);
@@ -34,6 +34,8 @@ export function FullScreenPickerLayer({
   return (
     <Portal>
       <Box
+        ref={focusLayer}
+        tabIndex={-1}
         position="fixed"
         inset={0}
         zIndex="modal"

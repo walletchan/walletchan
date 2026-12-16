@@ -1,3 +1,4 @@
+import { isGridPlus7702Disabled } from "../gridplus/executionPolicy";
 import type { Account } from "../types";
 import {
   WALLET_SECRET_OPERATION_LOCK_KEY,
@@ -7,7 +8,7 @@ import {
 export interface PinnedErc7715GrantAccount {
   accountId: string;
   accountAddress: string;
-  accountType: "privateKey" | "seedPhrase";
+  accountType: "privateKey" | "seedPhrase" | "gridplus";
 }
 
 function accountMatchesPinnedGrant(
@@ -16,9 +17,10 @@ function accountMatchesPinnedGrant(
 ): boolean {
   return (
     !!account &&
+    !isGridPlus7702Disabled(account) &&
     account.id === pinned.accountId &&
     account.type === pinned.accountType &&
-    (account.type === "privateKey" || account.type === "seedPhrase") &&
+    (account.type === "privateKey" || account.type === "seedPhrase" || account.type === "gridplus") &&
     account.address.toLowerCase() === pinned.accountAddress.toLowerCase()
   );
 }

@@ -1,3 +1,4 @@
+import { isEoa7702ExecutionAccount } from "../hardware/accountCapabilities";
 import { getStoredResolvedChainById } from "@/lib/chains";
 import { probeErc7821Support } from "@/utils/delegationResolution";
 import { isAddress } from "viem";
@@ -41,10 +42,10 @@ export function createInitiateSetDelegationHandler(
   ): Promise<DelegationActionResult> {
     const account = await dependencies.getAccountById(accountId);
     if (!account) return { success: false, error: "Account not found" };
-    if (account.type !== "privateKey" && account.type !== "seedPhrase") {
+    if (!isEoa7702ExecutionAccount(account)) {
       return {
         success: false,
-        error: "Only PK and Seed Phrase accounts can set delegations",
+        error: "This account cannot set delegations",
       };
     }
     if (!isAddress(targetDelegate)) {

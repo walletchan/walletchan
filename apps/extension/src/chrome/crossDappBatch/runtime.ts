@@ -9,3 +9,5 @@ export function beginCrossDappBatchProcessing(): boolean {
 export function finishCrossDappBatchProcessing(): void {
   processing = false;
 }
+
+export function isCrossDappBatchProcessing(): boolean { return processing; }

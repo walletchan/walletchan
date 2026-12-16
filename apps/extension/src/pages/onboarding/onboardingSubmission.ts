@@ -120,7 +120,7 @@ export async function submitOnboardingAccount(
       const response = await requireSuccess<{ success: boolean; account: { address: string; displayName?: string } }>({
         type: "gridPlusCompleteOnboarding", ...input.gridPlusSelection,
         initializationId: input.initializationOwnerId, password: input.password,
-      }, "Connect your Lattice again to finish setup.");
+      }, "Connect your Gridplus again to finish setup.");
       finalAddress = response.account.address;
       finalDisplayAddress = response.account.displayName || finalAddress;
     } else if (input.accountType === "seedPhrase") {

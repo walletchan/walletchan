@@ -28,7 +28,7 @@ export function activeGridPlusWallet(client: GridPlusClient): string {
 }
 
 function device(setup: Setup) {
-  return { deviceId: setup.credential.pairingId, deviceLabel: "GridPlus Lattice1", deviceModel: "Lattice1" };
+  return { deviceId: setup.credential.pairingId, deviceLabel: "Gridplus", deviceModel: "Gridplus" };
 }
 
 export const beginGridPlusSetup = (input: Record<string, unknown>, owner: string) => beginSetup(input, owner, false);
@@ -42,7 +42,7 @@ async function beginSetup(input: Record<string, unknown>, owner: string, onboard
   for (const [id, item] of setups) {
     if (item.expiresAt <= Date.now() || item.epoch !== epoch) setups.delete(id);
   }
-  if (setups.size >= 4) throw new Error("Close another Lattice setup and try again.");
+  if (setups.size >= 4) throw new Error("Close another Gridplus setup and try again.");
   const deviceId = gridPlusDeviceId(input.deviceId);
   let pairingId: string = crypto.randomUUID();
   const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -80,7 +80,7 @@ async function beginSetup(input: Record<string, unknown>, owner: string, onboard
 export async function pairGridPlusSetup(input: Record<string, unknown>, owner: string) {
   const setup = await setupFor(input.deviceId, owner);
   if (typeof input.code !== "string" || !/^[a-zA-Z0-9]{6,8}$/.test(input.code)) {
-    throw new Error("Enter the pairing code displayed on your Lattice.");
+    throw new Error("Enter the pairing code displayed on your Gridplus.");
   }
   return gridPlusOperations.run(gridPlusId(input.opId), async (check) => {
     await setup.client.pair(input.code as string);
@@ -92,7 +92,7 @@ export async function pairGridPlusSetup(input: Record<string, unknown>, owner: s
 
 export async function scanGridPlusSetup(input: Record<string, unknown>, owner: string) {
   const setup = await setupFor(input.deviceId, owner);
-  if (!setup.walletUid) throw new Error("Pair your Lattice first.");
+  if (!setup.walletUid) throw new Error("Pair your Gridplus first.");
   const start = input.startIndex as number;
   const count = input.count as number;
   if (!Number.isSafeInteger(count) || count < 1 || count > 20) throw new Error("Invalid address count.");
@@ -100,12 +100,12 @@ export async function scanGridPlusSetup(input: Record<string, unknown>, owner: s
     hdPath: gridPlusPath(input.scheme as GridPlusDerivationScheme, start + index) }));
   return gridPlusOperations.run(gridPlusId(input.opId), async (check) => {
     await setup.client.fetchActiveWallet(); check(); await setupFor(input.deviceId, owner);
-    if (activeGridPlusWallet(setup.client) !== setup.walletUid) throw new Error("The active Lattice wallet changed.");
+    if (activeGridPlusWallet(setup.client) !== setup.walletUid) throw new Error("The active Gridplus wallet changed.");
     const addresses = [];
     for (const row of rows) {
       const values = await setup.client.getAddresses({ startPath: gridPlusPathIndices(row.hdPath), n: 1 });
       check(); await setupFor(input.deviceId, owner);
-      if (values.length !== 1 || typeof values[0] !== "string") throw new Error("Lattice returned invalid addresses.");
+      if (values.length !== 1 || typeof values[0] !== "string") throw new Error("Gridplus returned invalid addresses.");
       addresses.push({ ...row, address: getAddress(values[0]) });
     }
     return addresses;
@@ -116,19 +116,19 @@ export async function importGridPlusAccounts(input: Record<string, unknown>, own
   const setup = await setupFor(input.deviceId, owner);
   if (setup.onboarding) throw new Error("Create the onboarding credential before importing accounts.");
   if (!setup.walletUid || !Array.isArray(input.addresses) || input.addresses.length < 1 || input.addresses.length > 20) {
-    throw new Error("Select between 1 and 20 Lattice accounts.");
+    throw new Error("Select between 1 and 20 Gridplus accounts.");
   }
   const created = input.addresses.map((row) => decodeGridPlusAccount({ ...row,
     id: crypto.randomUUID(), type: "gridplus", deviceId: setup.credential.pairingId,
     walletUid: setup.walletUid, createdAt: Date.now() }));
   return gridPlusOperations.run(crypto.randomUUID(), async (check) => {
     await setup.client.fetchActiveWallet(); check(); await setupFor(input.deviceId, owner);
-    if (activeGridPlusWallet(setup.client) !== setup.walletUid) throw new Error("The active Lattice wallet changed.");
+    if (activeGridPlusWallet(setup.client) !== setup.walletUid) throw new Error("The active Gridplus wallet changed.");
     for (const account of created) {
       const addresses = await setup.client.getAddresses({ startPath: gridPlusPathIndices(account.hdPath), n: 1 });
       check(); await setupFor(input.deviceId, owner);
       if (typeof addresses[0] !== "string" || addresses[0].toLowerCase() !== account.address.toLowerCase()) {
-        throw new Error("Lattice address does not match the selected account.");
+        throw new Error("Gridplus address does not match the selected account.");
       }
     }
     const pairing = await prepareGridPlusPairing(setup.credential, setup.epoch);

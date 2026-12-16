@@ -15,7 +15,7 @@ Experimental Chromium integration, enabled only by `VITE_GRIDPLUS_ENABLED=true`.
 
 `offscreen/gridplusClient.ts` is the sole runtime SDK import. Its listener verifies the exact background sender. No SDK material reaches UI/provider messages. The pinned SDK patch bounds relay responses/deadlines, rejects redirects, honors zero retries and disables typed-data hash-only fallback. Build transforms retain CSP-safe dependency behavior without dynamic code generation.
 
-Safe approval/execution reuses these primitives. Privacy Pools mutations and the advanced capabilities documented in `_docs/GRIDPLUS.md` remain disabled pending acceptance. Tests: `tests/gridplus/README.md`.
+Safe approval/execution reuses these primitives. Opt-in builds also route Privacy Pools, built-in swaps/bridges, staking, cleanup, token gas, sponsorship and ERC-7715 through existing coordinators and guarded internal typed-data signing. Raw eth_sign and force inclusion stay disabled; manual acceptance is documented in `_docs/GRIDPLUS.md`. Tests: `tests/gridplus/README.md`.
 
 `onboarding.ts` consumes an empty-wallet stage once, initializes the normal vault
 through the marker lifecycle, then reuses the master-only importer. Stage custody
@@ -23,3 +23,12 @@ never enters React or storage before encryption. The live onboarding keepalive
 port revokes document authority on close; failure uses normal partial-wallet
 rollback. Tests cover empty-wallet gating, document/epoch/TTL revocation, ticket
 replay, credential failure, marker replacement and changed device output.
+
+`authorization.ts` owns the chain-specific preimage codec, firmware >=0.18.9
+policy and recovered authorization tuple. `signing.ts` exposes internal
+authorization signing and type-4 signing through the existing offscreen transport.
+The shared EOA adapter pins an auth epoch across both approvals; post-device
+nonce checks reject stale envelopes. Encodings 6/7 retain full payload and
+decoder limits. See `tests/gridplus/authorization.test.ts` and `tests/eoaExecution/`.
+
+`executionPolicy.ts` owns the account-wide 7702 opt-out and in-process revision guards. `preferences.ts` owns trusted-UI mutation and the claimed disable-and-reject batch action. Missing `eip7702Disabled` preserves enabled behavior. Normal signing and zero-address delegation revocation remain available.

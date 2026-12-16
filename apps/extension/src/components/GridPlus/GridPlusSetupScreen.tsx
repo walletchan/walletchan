@@ -39,7 +39,7 @@ export default function GridPlusSetupScreen({ onBack, onComplete, onCollect, onb
       if (pending || response.paired) { setPaired(response); setCode(""); }
       else setPending(response);
     } catch (cause) {
-      if (mounted.current) setError(cause instanceof Error ? cause.message : "Could not connect to your Lattice.");
+      if (mounted.current) setError(cause instanceof Error ? cause.message : "Could not connect to your Gridplus.");
     } finally { if (mounted.current) setBusy(false); op.current = null; }
   };
 
@@ -48,8 +48,8 @@ export default function GridPlusSetupScreen({ onBack, onComplete, onCollect, onb
     return renderLayout ? flow : <HardwareWalletSetupShell>{flow}</HardwareWalletSetupShell>;
   }
   const content = (
-        <ScreenSection title={pending ? "Pair your Lattice" : "Your Lattice"}
-          description={pending ? "Enter the pairing code shown on the device screen." : "Keep your Lattice online and unlocked. Find its device ID on the device."}>
+        <ScreenSection title={pending ? "Pair your Gridplus" : "Your Gridplus"}
+          description={pending ? "Enter the pairing code shown on the device screen." : "Keep your Gridplus online and unlocked. Find its device ID on the device."}>
           <VStack align="stretch" spacing={4}>
             <FormControl>
               <FormLabel htmlFor={pending ? "gridplus-code" : "gridplus-device"}>{pending ? "Pairing code" : "Device ID"}</FormLabel>
@@ -64,8 +64,8 @@ export default function GridPlusSetupScreen({ onBack, onComplete, onCollect, onb
   );
   const primaryAction = <Button w="full" variant="brand" isLoading={busy}
         isDisabled={pending ? code.length < 6 : deviceId.trim().length !== 6} onClick={() => void connect()}>
-        {pending ? "Pair Lattice" : "Connect"}
+        {pending ? "Pair Gridplus" : "Connect"}
       </Button>;
   if (renderLayout) return <>{renderLayout({ content, primaryAction })}</>;
-  return <HardwareWalletSetupShell><AppScreen><AppHeader title="Connect GridPlus Lattice1" onBack={onBack} /><ScreenBody>{content}</ScreenBody><StickyActionBar primaryAction={primaryAction} /></AppScreen></HardwareWalletSetupShell>;
+  return <HardwareWalletSetupShell><AppScreen><AppHeader title="Connect Gridplus" onBack={onBack} /><ScreenBody pt={5}>{content}</ScreenBody><StickyActionBar primaryAction={primaryAction} /></AppScreen></HardwareWalletSetupShell>;
 }

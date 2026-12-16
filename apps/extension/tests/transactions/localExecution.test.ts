@@ -61,7 +61,7 @@ test("local execution revalidates immediately before one broadcast", async (t) =
         name: "local-transaction-execution-boundaries",
         enforce: "pre",
         resolveId(source, importer) {
-          if (!importer?.split("?", 1)[0].endsWith("/chrome/transactions/localExecution.ts")) return null;
+          if (!importer || !["/chrome/transactions/localExecution.ts", "/chrome/eoaExecution/delegation.ts", "/chrome/eoaExecution/signer.ts"].some((suffix) => importer.split("?", 1)[0].endsWith(suffix))) return null;
           if (
             source === "@/lib/chains" ||
             source.endsWith("/src/lib/chains.ts")
@@ -235,7 +235,7 @@ test("local execution revalidates immediately before one broadcast", async (t) =
       await execute("seed-success", "seedPhrase");
       assert.deepEqual(
         hooks.events,
-        ["clear", "nonce", "gas", "authorize", "signed", "authorize", "rpc"],
+        ["clear", "nonce", "authorize", "signed", "authorize", "rpc"],
         JSON.stringify({ failures: hooks.failures, updates: hooks.updates }),
       );
       assert.equal(hooks.signed.length, 1);
@@ -260,7 +260,6 @@ test("local execution revalidates immediately before one broadcast", async (t) =
         assert.deepEqual(hooks.events, [
           "clear",
           "reserve",
-          "gas",
           "authorize",
           "signed",
           "authorize",
@@ -289,7 +288,7 @@ test("local execution revalidates immediately before one broadcast", async (t) =
     await t.test("account replacement after signing suppresses the raw RPC effect", async () => {
       reset("privateKey", "account-race");
       await execute("pk-account-race", "privateKey");
-      assert.deepEqual(hooks.events, ["clear", "nonce", "gas", "authorize", "signed"]);
+      assert.deepEqual(hooks.events, ["clear", "nonce", "authorize", "signed"]);
       assert.deepEqual(hooks.failures, ["Pending request account is no longer available"]);
       assert.equal(hooks.resets.length, 1);
       assert.equal(hooks.results.length, 0);
@@ -299,7 +298,7 @@ test("local execution revalidates immediately before one broadcast", async (t) =
     await t.test("a preparation fault releases its effect lease safely", async () => {
       reset("privateKey", "safe-fault");
       await execute("pk-safe-fault", "privateKey");
-      assert.deepEqual(hooks.events, ["clear", "nonce", "gas", "authorize", "signed"]);
+      assert.deepEqual(hooks.events, ["clear", "nonce", "authorize", "signed"]);
       assert.deepEqual(hooks.failures, ["preparation failed"]);
       assert.equal(await resetResult(), "allowed");
     });
@@ -309,7 +308,7 @@ test("local execution revalidates immediately before one broadcast", async (t) =
       await execute("pk-ambiguous", "privateKey");
       assert.deepEqual(
         hooks.events,
-        ["clear", "nonce", "gas", "authorize", "signed", "authorize", "rpc"],
+        ["clear", "nonce", "authorize", "signed", "authorize", "rpc"],
       );
       assert.deepEqual(hooks.failures, ["socket closed after write"]);
       assert.equal(await resetResult(), "blocked");

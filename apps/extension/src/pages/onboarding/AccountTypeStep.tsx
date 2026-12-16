@@ -20,7 +20,7 @@ export function AccountTypeStep({ onChoose, onBack }: {
   const options = [
     { title: "Ledger", type: "ledger", group: "Connect", icon: <LedgerLogo variant="lettermark" w="20px" /> },
     { title: "Trezor", type: "trezor", group: "Connect", icon: <TrezorLogo variant="lettermark" h="22px" /> },
-    ...(GRIDPLUS_BUILD_ENABLED && typeof chrome !== "undefined" && "offscreen" in chrome ? [{ title: "GridPlus", type: "gridplus", group: "Connect", icon: <GridPlusLogo aria-hidden="true" variant="lettermark" w="32px" /> } as const] : []),
+    ...(GRIDPLUS_BUILD_ENABLED && typeof chrome !== "undefined" && "offscreen" in chrome ? [{ title: "Gridplus", type: "gridplus", group: "Connect", icon: <GridPlusLogo aria-hidden="true" variant="lettermark" w="32px" /> } as const] : []),
     { title: "Safe", type: "safe", group: "Connect", icon: <SafeIcon boxSize="24px" color="status.success.emphasis" /> },
     { title: "Bankr API", type: "bankr", group: "Connect", icon: <Image src="/bankr-icon.png" alt="" boxSize="32px" /> },
     { title: "Seed Phrase", type: "seedPhrase", group: "Import", icon: <SeedIcon boxSize="20px" /> },

@@ -68,7 +68,7 @@ const accountTypes = [
     iconBg: "surface.sunken",
     iconColor: "fg.primary",
   },
-  { type: "gridplus" as const, title: "GridPlus Lattice1", icon: null, iconBg: "surface.sunken", iconColor: "fg.primary" },
+  { type: "gridplus" as const, title: "Gridplus", icon: null, iconBg: "surface.sunken", iconColor: "fg.primary" },
   {
     type: "safe" as const,
     title: "Safe",

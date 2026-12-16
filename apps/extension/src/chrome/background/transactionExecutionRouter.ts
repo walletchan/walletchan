@@ -166,6 +166,8 @@ export function createBackgroundTransactionExecutionMessageRouter(
                 message.gasOverrides,
                 message.forceInclusion,
                 message.nonce,
+                validatedFeePaymentToken(message.feePaymentToken, message.forceInclusion),
+                message.feePaymentQuoteId,
               ),
             conflictResult: dependencies.pendingResolutionConflict,
           })

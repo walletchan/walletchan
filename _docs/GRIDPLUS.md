@@ -59,10 +59,20 @@ cancellation cannot undo it or discard its result.
   pairing credential stays in background memory until the normal vault exists.
   A dedicated pairing-repair screen is not exposed. Re-pairing can be initiated from Add Account with the same device ID. If the
   pairing key is irrecoverable, remove its accounts and pair/import again.
-- Privacy Pools mutations remain disabled pending dedicated acceptance. Raw
-  `eth_sign`, EIP-7702, ERC-7715, EOA batches, fee-token execution, sponsored
-  transfers, force inclusion, built-in staking, approval cleanup and direct extension swaps/bridges
-  remain unsupported. The capability tables explicitly fail closed.
+- EIP-7702 explicit Set/Revoke, ERC-5792 batches (single, atomic and sequential),
+  and cross-dapp atomic batching use the shared EOA execution signer in opt-in
+  builds. Creating an authorization or signing a type-4 envelope requires live
+  firmware 0.18.9 or later. Installed delegation can execute ordinary EIP-1559
+  self-calls without another authorization. Device ABI/size limits still apply.
+- Opt-in builds also enable built-in swaps/bridges, staking, approval cleanup,
+  Privacy Pools single and multi-exit execution, token-paid gas (including Safe
+  execution), sponsored transfers and ERC-7715 permissions. Native batches reuse
+  the same EOA executor; internal typed-data signatures use the existing guarded
+  Lattice signer. Fee-token authorization uses the current EOA nonce because the
+  bundler sends the outer transaction. Master-only permission/privacy policies,
+  quote binding, device payload limits and final request/session checks remain.
+  Raw `eth_sign` and force inclusion remain unsupported. These feature paths
+  still require manual emulator and real-device acceptance.
 
 These are implementation boundaries, not claims that every transaction, Safe,
 WalletConnect, account-replacement or auth combination has passed device QA.
@@ -177,3 +187,44 @@ races, master/agent/passkey restore and password rotation, all supported derivat
 schemes, native/ERC-20/deployment transactions, replacement flows, custom chains,
 WalletConnect, Safe owner approval/execution and all existing signer regressions.
 Simulator coverage does not substitute for physical device behavior.
+
+## EIP-7702 and batching (experimental)
+
+`chrome/eoaExecution/` supplies a narrow local-key/GridPlus signer adapter and
+shared atomic authorization preparation. Existing batch and cross-dapp owners
+retain encoding, gas selections, request claims, origin/WalletConnect checks,
+reset leases, history, receipts and result routing. Explicit delegation keeps
+its existing Set/Revoke confirmation and custom-delegate master gate.
+
+The SDK receives encoding 6 for `0x05 || rlp(chainId, delegate, nonce)` and 7
+for the exact type-4 envelope. Authorizations are chain-specific, recovered
+against the selected account, and never released through a provider method.
+Self-submitted authorization nonce is outer nonce + 1. Only the selected
+account's single expected authorization is accepted. Both approvals pin one
+wallet-session epoch; device/card/path/pairing checks run for each operation.
+Old/unknown firmware, altered tuples, wrong signatures, oversized payloads,
+stale transaction nonces and changed installed delegation block submission.
+There is no fallback to personal-sign, EIP-712 or digest-only authorization.
+
+A first setup/repair batch requires authorization approval followed by outer
+transaction approval. An already-delegated batch requires only the transaction
+approval. The outer ERC-7821 self-call has zero value; individual inner calls
+retain their values. Cross-dapp staging cannot be edited during signing, and
+the final source gate rejects a changed stored batch.
+
+Protocol/transport tests: `tests/gridplus/authorization.test.ts` and
+`tests/eoaExecution/`. Disposable onchain acceptance (requires `anvil` on PATH):
+
+```sh
+pnpm --filter @walletchan/extension exec tsx scripts/gridplus-7702-runtime-qa.ts
+```
+
+That script starts and stops its own loopback chain, supplies a synthetic device
+signature to the actual GridPlus signer, verifies Set/Revoke code and receipts,
+and verifies the exact batched self-call bytes and zero outer value. Its test
+delegate records calldata hashes; it does not test inner-call execution or
+physical firmware/display behavior. No real wallet, relay or funds are used.
+Physical Lattice1/SafeCard approval, rejection, cancellation and display
+acceptance remain required before release. Disabling the build flag does not
+revoke onchain delegation; revoke explicitly in an accepted enabled build (or
+another compatible wallet) before withdrawing that recovery route.

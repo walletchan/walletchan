@@ -4,7 +4,7 @@ import type { SponsoredTransferIntentValidation } from "./validation";
 
 export type SponsoredTransferSignerAccount = Exclude<
   Account,
-  { type: "impersonator" | "ledger" | "trezor" | "gridplus" | "safe" }
+  { type: "impersonator" | "ledger" | "trezor" | "safe" }
 >;
 
 export function isSponsoredTransferSignerAccount(

@@ -10,22 +10,22 @@ export function createGridPlusOperationRunner(timeoutMs = 180_000) {
     cancel(id: string) {
       if (!active || active.id !== id || active.effectStarted) return false;
       active.cancelled = true;
-      active.reject(new Error("Lattice operation cancelled. Any device prompt may remain open."));
+      active.reject(new Error("Gridplus operation cancelled. Any device prompt may remain open."));
       return true;
     },
     async run<T>(id: string, work: (check: (() => void) & { beginEffect: () => void }) => Promise<T>): Promise<T> {
       if (!/^[a-zA-Z0-9-]{1,128}$/.test(id)) throw new Error("Invalid GridPlus operation.");
-      if (active) throw new Error("Another Lattice operation is still in progress.");
+      if (active) throw new Error("Another Gridplus operation is still in progress.");
       let reject!: (error: Error) => void;
       const cancelled = new Promise<never>((_resolve, fail) => { reject = fail; });
       const current = { id, cancelled: false, effectStarted: false, reject };
       active = current;
       const timer = setTimeout(() => {
         current.cancelled = true;
-        reject(new Error("Lattice operation expired. Review and try again."));
+        reject(new Error("Gridplus operation expired. Review and try again."));
       }, timeoutMs);
       const check = Object.assign(() => {
-        if (current.cancelled) throw new Error("Lattice operation cancelled or expired. Review and try again.");
+        if (current.cancelled) throw new Error("Gridplus operation cancelled or expired. Review and try again.");
       }, { beginEffect() { check(); current.effectStarted = true; clearTimeout(timer); } });
       const upstream = Promise.resolve().then(async () => {
         const result = await work(check);

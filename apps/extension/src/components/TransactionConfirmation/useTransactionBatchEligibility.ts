@@ -1,3 +1,4 @@
+import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
 import { useMemo } from "react";
 import type { CrossDappBatch } from "@/chrome/crossDappBatch/storage";
 import type { PendingTxRequest } from "@/chrome/requests/pendingTxStorage";
@@ -19,6 +20,7 @@ export function useTransactionBatchEligibility(
   });
   const canBatchAccount = useMemo(() => {
     if (
+      txRequest.delegation7702Meta ||
       txRequest.replacement ||
       isContractDeployment ||
       txRequest.privacyShieldMeta ||
@@ -26,7 +28,7 @@ export function useTransactionBatchEligibility(
       txRequest.privacyUnshieldMeta
     ) return false;
     if (accountType === "bankr") return true;
-    if (accountType === "privateKey" || accountType === "seedPhrase") {
+    if (supportsEoa7702Execution(accountType)) {
       return batchPlan.strategy === "atomic-7702";
     }
     return false;
@@ -34,6 +36,7 @@ export function useTransactionBatchEligibility(
     accountType,
     batchPlan.strategy,
     isContractDeployment,
+    txRequest.delegation7702Meta,
     txRequest.replacement,
     txRequest.privacyShieldMeta,
     txRequest.privacyRagequitMeta,

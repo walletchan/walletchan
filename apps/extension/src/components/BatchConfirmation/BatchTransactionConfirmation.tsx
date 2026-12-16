@@ -1,4 +1,4 @@
-import { isHardwareAccountType } from "@/chrome/hardware/accountCapabilities";
+import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
 import { memo, useEffect, useMemo, useState } from "react";
 import { getChainConfig } from "@/constants/chainConfig";
 import { FORCE_INCLUSION_CHAINS, isForceInclusionSupportedForAccount } from "@/constants/chainRegistry";
@@ -24,6 +24,7 @@ import { shouldConfirmSimulationFailure } from "@/components/RequestConfirmation
 import SmartAccountSetupBanner from "@/components/SmartAccountSetupBanner";
 import { AdvancedDetails } from "./AdvancedDetails";
 import { getBatchActionSummary } from "./batchActionSummary";
+import { getBatchConfirmationAccountPolicy } from "./accountPolicy";
 import { BatchDecisionSummary } from "./BatchDecisionSummary";
 import { CallsReview, CallsReviewHeaderAction } from "./CallsReview";
 import { ConfirmAction, RejectAction } from "./ConfirmationActions";
@@ -75,7 +76,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
   const fromAddress = params.from || accountAddress;
   const batchPlan = useBatchPlan({ accountId: batchRequest.accountId ?? null,
     accountType: accountType ?? null, chainId });
-  const isLocalSigningAccount = accountType === "privateKey" || accountType === "seedPhrase";
+  const isLocalSigningAccount = supportsEoa7702Execution(accountType);
   const isAtomic7702 = batchPlan.strategy === "atomic-7702";
   const isNonAtomic = isLocalSigningAccount && !isAtomic7702;
   const resolvedChainName = resolvedChain?.name ?? chainName;
@@ -157,7 +158,8 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
   const hasDeploymentCall = calls.some((call) => !call.to);
   const canSplitBatch = !isPrivacyRagequitBatch && !isIntakeValidating && isNonAtomic && !customConfirmHandler
     && !review.forceInclusion && calls.length > 0;
-  const canBatchAccount = accountType === "bankr" || isLocalSigningAccount;
+  const { canBatchAccount, unsupportedHardware, canConfirmBatch } =
+    getBatchConfirmationAccountPolicy(accountType, !!customConfirmHandler);
   const addToBatchDisabledReason = useMemo(() => {
     if (!crossDappBatch) return null;
     if (crossDappBatch.fromAddress.toLowerCase() !== fromAddress.toLowerCase()) {
@@ -205,14 +207,11 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
   if (actions.state === "sent") {
     return <SentState isDarkTheme={isDarkThemeId(themeId)} borders={tokens.borders} />;
   }
-
   const screenTitle = isPrivacyRagequitBatch
     ? "Public exit"
     : titleOverride
     ? titleOverride.replace(/\s*\([^)]*\)\s*$/, "")
     : calls.length === 1 ? "Transaction request" : "Batch request";
-  const unsupportedHardware = isHardwareAccountType(accountType);
-  const canConfirmBatch = !!customConfirmHandler || (accountType !== "impersonator" && !unsupportedHardware);
   const confirmDisabledReason = isIntakeValidating
     ? "Validating request"
     : actions.isRejecting
@@ -311,6 +310,8 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
           />}
           smartAccountSetup={batchPlan.needsAuthorization && batchPlan.delegate ? (
             <SmartAccountSetupBanner
+              onDisable7702={accountType === "gridplus" && !customConfirmHandler ? () => void actions.handleDisable7702() : undefined}
+              isDisabling7702={actions.isRejecting || actions.state === "submitting" || actions.isAddingToBatch || actions.splitting}
               delegate={batchPlan.delegate}
               onchainDelegate={batchPlan.onchainDelegate}
               explorerUrl={chainConfig.explorer}
@@ -370,7 +371,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
           accountType === "impersonator" && !customConfirmHandler
             ? <ViewOnlySigningNotice />
             : unsupportedHardware && !customConfirmHandler
-              ? <ViewOnlySigningNotice message={`Batch transactions are not supported with ${accountType === "ledger" ? "Ledger yet" : "Trezor"}.`} />
+              ? <ViewOnlySigningNotice message="Batch transactions are not supported with this hardware account." />
               : undefined
         }
         confirmAction={canConfirmBatch ? <ConfirmAction
@@ -396,5 +397,4 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
     </>
   );
 }
-
 export default memo(BatchTransactionConfirmation);

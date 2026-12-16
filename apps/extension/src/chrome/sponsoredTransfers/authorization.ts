@@ -1,3 +1,4 @@
+import { resolveEoaExecutionSigner } from "../eoaExecution/signer";
 import { signMessageViaApi } from "../bankr/signing";
 import { encryptWithVaultKey } from "../crypto";
 import { signTypedData } from "../localSigner";
@@ -91,6 +92,9 @@ export async function createSponsoredTransferAuthorization(input: {
         error: error instanceof Error ? error.message : "Signing failed",
       };
     }
+  } else if (account.type === "gridplus") {
+    const signer = await resolveEoaExecutionSigner(account, "", intentId);
+    signature = await signer.signTypedData(typedData, 8453);
   } else {
     let apiKey = getCachedApiKey();
     if (!apiKey && !getCachedPassword()) {

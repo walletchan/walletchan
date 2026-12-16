@@ -1,3 +1,4 @@
+import { hasAccountTypeCapability, isEoa7702ExecutionAccount } from "../hardware/accountCapabilities";
 import { EIP_7702_DEFAULT_DELEGATE } from "@/constants/chainRegistry";
 import { getStoredResolvedChainById } from "@/lib/chains";
 import { isErc7715TokenApprovalRevocationPermissionType } from "@/lib/erc7715ApprovalRevocation";
@@ -23,7 +24,7 @@ import type { Address, Erc7715PermissionRequest } from "./types";
 
 export type LocalSigningAccount = Extract<
   Account,
-  { type: "privateKey" | "seedPhrase" }
+  { type: "privateKey" | "seedPhrase" | "gridplus" }
 >;
 
 type NormalizedPermissionPreflight = {
@@ -57,11 +58,10 @@ export async function assertRequestExecutionPermissionsEligible(
     throw new Error("No active account");
   }
   if (
-    activeAccount.type !== "privateKey" &&
-    activeAccount.type !== "seedPhrase"
+    !isEoa7702ExecutionAccount(activeAccount) || !hasAccountTypeCapability(activeAccount.type, "erc7715")
   ) {
     throw new Error(
-      "wallet_requestExecutionPermissions requires a private key or seed phrase account",
+      "wallet_requestExecutionPermissions requires an account with delegated-permission support",
     );
   }
 

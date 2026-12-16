@@ -144,7 +144,7 @@ test("Set rejects non-local accounts, invalid targets, zero, failed auth, and in
         },
       }),
     );
-    assert.match((await handler("id", 1, CUSTOM)).error ?? "", /Only PK and Seed Phrase/);
+    assert.match((await handler("id", 1, CUSTOM)).error ?? "", /This account cannot/);
   }
 
   const base = createInitiateSetDelegationHandler(setDependencies());
@@ -240,7 +240,7 @@ test("revoke is PK/seed-only and queues an agent-capable zero-delegate request",
         },
       }),
     );
-    assert.match((await rejected("id", 1)).error ?? "", /Only PK and Seed Phrase/);
+    assert.match((await rejected("id", 1)).error ?? "", /This account cannot/);
   }
 });
 

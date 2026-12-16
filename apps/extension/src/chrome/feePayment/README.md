@@ -23,7 +23,7 @@ Implemented modules:
   exact ordered calls from background-owned storage.
 - `quotes.ts` owns short-lived exact-call quote pinning and one-time consume.
 - `quoteValidation.ts` rechecks live nonce and delegation bindings at confirm.
-- `signing.ts` chooses local or recovered-signer-verified Bankr EIP-712 signing.
+- `signing.ts` chooses local, recovered-signer-verified Bankr or guarded GridPlus EIP-712 signing.
 - `submission.ts` hashes and persists before broadcast, then classifies definite
   rejection versus an outcome-unknown transport response.
 - `receiptValidation.ts` requires a matching onchain EntryPoint event before
@@ -42,7 +42,7 @@ response retains it for receipt reconciliation without retrying.
 
 Safe execution uses the same exact-call pipeline for the reviewed outer
 `execTransaction` call. Its quote additionally binds the Safe proposal ID and
-currently selected private-key/seed executor. Changing executor invalidates the
+currently selected private-key/seed/GridPlus executor. Changing executor invalidates the
 renderer quote. The Safe proposal stores only the deterministic UserOperation
 hash and public executor/fee-token metadata while pending; verified EntryPoint
 finality supplies the real onchain transaction hash returned to a waiting dapp.
@@ -55,4 +55,6 @@ hash fanned back to every originating dapp.
 
 Ledger and impersonator accounts fail closed at capability discovery. Ledger
 remains native-gas-only even when its address already has WalletChan's official
-delegate onchain; this domain has no hardware UserOperation signing path.
+delegate onchain. Opt-in GridPlus uses its existing device typed-data signer,
+current-nonce authorization and a final synchronous device/session/source check
+after asynchronous pre-broadcast preparation.

@@ -1,3 +1,4 @@
+import { isCrossDappBatchProcessing } from "./runtime";
 import { updateBundleStatus } from "../batch/bundleStatusStorage";
 import { BUNDLE_STATUS } from "../erc5792Types";
 import { writeResultToStorage } from "../transactions/runtime";
@@ -13,6 +14,7 @@ export async function handleUpdateCallInCrossDappBatch(
   txId: string,
   newData: string,
 ): Promise<{ success: boolean; error?: string }> {
+  if (isCrossDappBatchProcessing()) return { success: false, error: "Batch signing is in progress" };
   const result = await updateEntryDataInCrossDappBatch(txId, newData);
   if (result.success) notifyBatchUpdated();
   return result;
@@ -21,6 +23,7 @@ export async function handleUpdateCallInCrossDappBatch(
 export async function handleRemoveFromCrossDappBatch(
   txId: string,
 ): Promise<{ success: boolean; error?: string }> {
+  if (isCrossDappBatchProcessing()) return { success: false, error: "Batch signing is in progress" };
   const batch = await getCrossDappBatch();
   if (!batch) return { success: false, error: "No active batch" };
   const entry = batch.entries.find((candidate) => candidate.txId === txId);
@@ -61,6 +64,7 @@ export async function handleRejectCrossDappBatch(): Promise<{
   success: boolean;
   error?: string;
 }> {
+  if (isCrossDappBatchProcessing()) return { success: false, error: "Batch signing is in progress" };
   const batch = await getCrossDappBatch();
   if (!batch) return { success: true };
   const seenBundles = new Set<string>();

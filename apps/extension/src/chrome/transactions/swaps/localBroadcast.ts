@@ -1,7 +1,7 @@
+import { eoaExecutionSigner, type EoaSigningMaterial } from "../../eoaExecution/signer";
 import { assertLocalAccountEffectBinding } from "../../accounts/localEffectBoundary";
 import {
   isBroadcastOutcomeUncertain,
-  signAndBroadcastTransaction,
 } from "../../localSigner";
 import { resetNonce } from "../../forceInclusion/nonceManager";
 import { applyReceiptToHistory, startReceiptPolling } from "../../forceInclusion/receiptPoller";
@@ -17,7 +17,7 @@ export async function broadcastSwapTxLocal(
   txId: string,
   pending: PinnedTxRequest,
   account: Account,
-  privateKey: `0x${string}`,
+  privateKey: EoaSigningMaterial,
   nonce: number,
   rpcUrl?: string,
   customChainMeta?: {
@@ -54,8 +54,7 @@ export async function broadcastSwapTxLocal(
           nonce,
         };
 
-    const result = await signAndBroadcastTransaction(
-      privateKey,
+    const result = await eoaExecutionSigner(privateKey).signAndBroadcast(
       txForSigning,
       rpcUrl,
       customChainMeta,

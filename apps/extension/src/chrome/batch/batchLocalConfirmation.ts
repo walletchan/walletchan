@@ -1,3 +1,6 @@
+import { createEoaFeePaymentSigner } from "../feePayment/signing";
+import { resolveEoaExecutionSigner, type EoaSigningMaterial } from "../eoaExecution/signer";
+import { isEoa7702ExecutionAccount } from "../hardware/accountCapabilities";
 /** Local signer credential restoration and batch execution path selection. */
 import { getAccountById } from "../accountStorage";
 import { resolveActiveDelegate } from "../../utils/delegationResolution";
@@ -15,9 +18,9 @@ import { resolveLocalBatchPrivateKey } from "./batchLocalKeyRecovery";
 
 type LocalBatchAccount = { id: string; address: string; type: string };
 export interface LocalBatchExecutors {
-  processSingle: (bundleId: string, pending: PendingBatchTxRequest, account: LocalBatchAccount, key: any, names?: string[], gas?: GasEstimate[], lease?: PendingRequestEffectLease) => void;
-  processNonAtomic: (bundleId: string, pending: PendingBatchTxRequest, account: LocalBatchAccount, key: any, names?: string[], gas?: GasEstimate[], lease?: PendingRequestEffectLease) => void;
-  processAtomic7702: (bundleId: string, pending: PendingBatchTxRequest, account: LocalBatchAccount, key: any, delegate: any, needsAuthorization: boolean, names?: string[], gas?: GasEstimate[], historyMeta?: undefined, lease?: PendingRequestEffectLease) => void;
+  processSingle: (bundleId: string, pending: PendingBatchTxRequest, account: LocalBatchAccount, key: EoaSigningMaterial, names?: string[], gas?: GasEstimate[], lease?: PendingRequestEffectLease) => void;
+  processNonAtomic: (bundleId: string, pending: PendingBatchTxRequest, account: LocalBatchAccount, key: EoaSigningMaterial, names?: string[], gas?: GasEstimate[], lease?: PendingRequestEffectLease) => void;
+  processAtomic7702: (bundleId: string, pending: PendingBatchTxRequest, account: LocalBatchAccount, key: EoaSigningMaterial, delegate: any, needsAuthorization: boolean, names?: string[], gas?: GasEstimate[], historyMeta?: undefined, lease?: PendingRequestEffectLease) => void;
 }
 
 export async function confirmLocalBatchWithExecutors(
@@ -82,17 +85,31 @@ export async function confirmLocalBatchWithExecutors(
     return { success: false, error: "Pending request is no longer valid" };
   }
 
-  if (account.type !== "privateKey" && account.type !== "seedPhrase") {
+  if (!isEoa7702ExecutionAccount(account)) {
     processingBundleIds.delete(bundleId);
     return { success: false, error: "Account does not support local signing" };
   }
 
-  const key = await resolveLocalBatchPrivateKey(account.id, password);
-  if (!key.ok) {
+  if (pending.accountType && pending.accountType !== account.type) {
     processingBundleIds.delete(bundleId);
-    return { success: false, error: key.error };
+    return { success: false, error: "Pending request account changed" };
   }
-  const privateKey = key.privateKey;
+  if (account.type === "gridplus" && forceInclusion) {
+    processingBundleIds.delete(bundleId);
+    return { success: false, error: "This execution mode is not supported for GridPlus" };
+  }
+  let privateKey: EoaSigningMaterial;
+  try {
+    if (account.type === "gridplus") privateKey = await resolveEoaExecutionSigner(account, password, bundleId);
+    else {
+      const key = await resolveLocalBatchPrivateKey(account.id, password);
+      if (!key.ok) throw new Error(key.error);
+      privateKey = key.privateKey;
+    }
+  } catch (error) {
+    processingBundleIds.delete(bundleId);
+    return { success: false, error: error instanceof Error ? error.message : "Wallet must be unlocked" };
+  }
 
   const forceResolution = await resolveLocalBatchForceInclusion(
     pending.chainId,
@@ -124,7 +141,6 @@ export async function confirmLocalBatchWithExecutors(
       };
     }
   }
-  // Remove from pending storage
   await removePendingBatchTxRequest(bundleId);
 
   const authorizeFinalEffect = async (): Promise<
@@ -162,7 +178,7 @@ export async function confirmLocalBatchWithExecutors(
     void processUsdcBatchInBackground({
       bundleId,
       pending,
-      signer: { account, privateKey },
+      signer: createEoaFeePaymentSigner(account, privateKey),
       functionNames,
       effectLease,
       quote: feePaymentQuote,
@@ -170,8 +186,8 @@ export async function confirmLocalBatchWithExecutors(
     return { success: true };
   }
 
-  // Branch to force inclusion if requested
   if (forceInclusionProcessor) {
+    if (typeof privateKey !== "string") throw new Error("Unsupported force-inclusion signer");
     const authorization = await authorizeFinalEffect();
     if (!authorization.authorized) {
       return { success: false, error: authorization.error };

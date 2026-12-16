@@ -26,6 +26,7 @@ export async function submitSponsoredTransfer(
   account: SponsoredTransferSignerAccount,
   record: SponsoredTransferIntentRecord,
   payload: SponsoredTransferRelayPayload,
+  assertAuthorizationCurrent?: () => void,
 ): Promise<SponsoredTransferHandlerResult> {
   const latestAccount = await getAccountById(account.id);
   if (
@@ -51,6 +52,7 @@ export async function submitSponsoredTransfer(
       state: "submitting",
       attempts: record.attempts + 1,
     });
+    assertAuthorizationCurrent?.();
     request = fetchTextBounded(
       SPONSORED_TRANSFER_API,
       {

@@ -1,3 +1,5 @@
+import { resolveEoaExecutionSigner } from "../eoaExecution/signer";
+import { isEoa7702ExecutionAccount } from "../hardware/accountCapabilities";
 /** Master-only approval and first-action-safe rejection of permission prompts. */
 
 import { assertErc7715PermissionEditIsAllowed } from "@/lib/erc7715PermissionEditing";
@@ -18,8 +20,6 @@ import { commitErc7715GrantForPinnedAccount } from "./grantBoundary";
 import { assertRequestExecutionPermissionsEligible } from "./preflightEligibility";
 import { getPermissionExpirySeconds } from "./preflightNormalization";
 import { runErc7715PermissionResolution } from "./resolution";
-import { getLocalPrivateKeyForAccount } from "../accounts/localKeyResolver";
-import { signTypedData } from "../localSigner";
 import { enforcePendingRequestAuthorizationAtConfirmation } from "../requests/pendingRequestLifecycle";
 import {
   type Erc7715PermissionRequest,
@@ -49,9 +49,9 @@ export async function handleConfirmErc7715PermissionRequest(
       if (!account || account.address.toLowerCase() !== pending.accountAddress) {
         throw new Error("Pending permission request is no longer valid");
       }
-      if (account.type !== "privateKey" && account.type !== "seedPhrase") {
+      if (!isEoa7702ExecutionAccount(account)) {
         throw new Error(
-          "wallet_requestExecutionPermissions requires a private key or seed phrase account",
+          "wallet_requestExecutionPermissions requires an account with delegated-permission support",
         );
       }
 
@@ -66,8 +66,7 @@ export async function handleConfirmErc7715PermissionRequest(
         account,
       );
       const approved = eligibility.requests[0];
-      const privateKey = await getLocalPrivateKeyForAccount(account.id, password);
-      if (!privateKey) throw new Error("Private key not found for account");
+      const signer = await resolveEoaExecutionSigner(account, password, requestId);
 
       const salt = randomSaltHex();
       const typedData = buildErc7710DelegationTypedData({
@@ -86,8 +85,7 @@ export async function handleConfirmErc7715PermissionRequest(
         return { success: false, error: authorization.error };
       }
       assertDelegatedAuthorityMasterAuthorization(expectedMasterAuthEpoch);
-      const signature = (await signTypedData(
-        privateKey,
+      const signature = (await signer.signTypedData(
         typedData,
         pending.chainId,
       )) as Hex;

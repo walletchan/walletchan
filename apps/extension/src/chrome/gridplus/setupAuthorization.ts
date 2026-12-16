@@ -18,12 +18,12 @@ export async function assertFreshGridPlusOnboarding(owner: string) {
 export async function getGridPlusSetup(id: unknown, owner: string) {
   const setup = gridPlusSetups.get(gridPlusId(id));
   if (!setup || setup.owner !== owner || setup.expiresAt <= Date.now() || setup.epoch !== getAuthCeremonyEpoch()) {
-    throw new Error("Lattice setup expired. Connect again.");
+    throw new Error("Gridplus setup expired. Connect again.");
   }
   if (setup.onboardingOwner && !gridPlusOnboardingDocuments.has(owner)) throw new Error("Onboarding document closed.");
   if (setup.onboarding) await assertFreshGridPlusOnboarding(owner);
   else assertCurrentMasterAuthorization(setup.epoch);
   // Every await is followed by ticket/epoch validation, including document close.
-  if (gridPlusSetups.get(gridPlusId(id)) !== setup || setup.expiresAt <= Date.now() || setup.epoch !== getAuthCeremonyEpoch()) throw new Error("Lattice setup expired.");
+  if (gridPlusSetups.get(gridPlusId(id)) !== setup || setup.expiresAt <= Date.now() || setup.epoch !== getAuthCeremonyEpoch()) throw new Error("Gridplus setup expired.");
   return setup;
 }

@@ -2,10 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Buffer } from "buffer";
 import * as viem from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import * as viemUtils from "viem/utils";
+import * as viemActions from "viem/actions";
 import { Calldata } from "gridplus-sdk";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
+import * as executionPolicy from "../../src/chrome/gridplus/executionPolicy";
+import * as authorization from "../../src/chrome/gridplus/authorization";
 import * as policy from "../../src/chrome/gridplus/decoder";
 
 const abi = viem.parseAbi(["function transfer(address recipient, uint256 amount)"]);
@@ -38,7 +43,8 @@ async function harness() {
     getActiveWallet() { return { uid: Buffer.alloc(32) }; }
   }
   const mocks: Record<string, unknown> = {
-    buffer: { Buffer }, viem, "gridplus-sdk": { Client, Calldata },
+    "./executionPolicy": executionPolicy,
+    buffer: { Buffer }, viem, "../chrome/gridplus/authorization": authorization, "gridplus-sdk": { Client, Calldata },
     "../chrome/gridplus/decoder": policy,
     "../constants/externalUrls": { GRIDPLUS_RELAY_URL: "test" },
     "../chrome/gridplus/types": { GRIDPLUS_APP_NAME: "WalletChan" },
@@ -50,9 +56,9 @@ async function harness() {
   runInNewContext(`(function(require,module,exports) { ${code}\n})`)((name: string) => {
     assert.ok(mocks[name], `unexpected dependency ${name}`); return mocks[name];
   }, module, module.exports);
-  const run = (payload: viem.Hex, decoderAbi?: unknown, allowRawCalldata?: boolean) => module.exports.handleGridPlusOffscreenMessage({
+  const run = (payload: viem.Hex, decoderAbi?: unknown, allowRawCalldata?: boolean, encodingType = 4) => module.exports.handleGridPlusOffscreenMessage({
     type: "offscreen:gridplus", method: "sign", privateKey: "01".repeat(32), timeout: 120000,
-    params: { data: { payload, decoderAbi, allowRawCalldata, encodingType: 4, curveType: 0, hashType: 1, signerPath: [1] } },
+    params: { data: { payload, decoderAbi, allowRawCalldata, encodingType, curveType: 0, hashType: 1, signerPath: [1] } },
   });
   return { state, run };
 }
@@ -92,19 +98,21 @@ test("ABI lookup preserves authority and selects decoded or raw review before on
   let revoked = false;
   let prompts = 0;
   const mocks: Record<string, unknown> = {
+    "./executionPolicy": executionPolicy,
     viem: { ...viem, createWalletClient: () => ({ prepareTransactionRequest: async () => ({
       type: "eip1559", chainId: 1, to, data, nonce: 0, gas: 100000n, maxFeePerGas: 2n, maxPriorityFeePerGas: 1n,
     }) }) },
     "../../constants/chainRegistry": { RPC_URLS: { 1: "unused" }, VIEM_CHAINS: { 1: {} } },
     "../../lib/chains": { getStoredResolvedChainById: async () => null },
     "../localSigner": { broadcastSerializedTransaction: () => assert.fail("unexpected broadcast") },
-    "./client": { withGridPlusClient: async (_input: unknown, work: Function) => work({ sign: (request: any) => { prompts++;
+    "./client": { withGridPlusClient: async (_input: unknown, work: (...args: any[]) => unknown) => work({ sign: (request: any) => { prompts++;
       assert.equal(request.data.allowRawCalldata, scenario === "unavailable");
       assert.equal(!!request.data.decoderAbi, scenario === "decoded");
       throw new Error("device-review");
     } }, async () => {
       if (revoked) throw new Error("revoked");
     }) },
+    "./authorization": authorization, "viem/utils": viemUtils, "viem/actions": viemActions,
     "./sdk": { gridPlusSdk: { signing: { CURVES: {}, HASHES: {}, ENCODINGS: {} } } },
     "./derivation": { gridPlusPathIndices: () => [1] }, "./verification": {}, "./decoder": policy,
     "../../lib/decoder/fetchAbi": { fetchContractAbi: () => { startedLookup(); return new Promise((resolve) => { finishLookup = resolve; }); } },
@@ -115,7 +123,7 @@ test("ABI lookup preserves authority and selects decoded or raw review before on
   runInNewContext(`(function(require,module,exports) { ${code}\n})`)((name: string) => {
     assert.ok(mocks[name], `unexpected dependency ${name}`); return mocks[name];
   }, module, module.exports);
-  const pending = module.exports.signAndBroadcastGridPlusTransaction({ account: { address: to }, tx: { chainId: 1, to, data, nonce: 0 } });
+  const pending = module.exports.signAndBroadcastGridPlusTransaction({ account: { address: to }, tx: { from: to, chainId: 1, to, data, nonce: 0 } });
   await started;
   revoked = scenario === "revoked";
   finishLookup(scenario === "unavailable" ? {} : { abi });
@@ -136,4 +144,25 @@ test("explicit raw-calldata requests retain full transaction bytes and still blo
   assert.equal(h.state.calls.length, 1);
   await assert.rejects(h.run(payload(), viem.parseAbi(["function approve(address spender, uint256 amount)"])[0], true));
   assert.equal(h.state.calls.length, 1);
+});
+
+
+test("offscreen validates dedicated 7702 encodings and keeps decoder bytes attached to type-4", async () => {
+  const h = await harness(); h.state.firmware = { major: 0, minor: 18, fix: 9 };
+  const authPayload = authorization.gridPlusAuthorizationPayload({ contractAddress: to, chainId: 1, nonce: 1 });
+  await h.run(authPayload, undefined, undefined, 6);
+  const signer = privateKeyToAccount(`0x${"01".repeat(32)}`);
+  const auth = await signer.signAuthorization({ address: to, chainId: 1, nonce: 1 });
+  const tx = viem.serializeTransaction({ type: "eip7702", chainId: 1, to, data, nonce: 0, gas: 200000n,
+    maxFeePerGas: 2n, maxPriorityFeePerGas: 1n, authorizationList: [auth] });
+  await h.run(tx, abi[0], undefined, 7);
+  assert.equal(h.state.calls[1].data.payload, tx);
+  assert.ok(h.state.calls[1].data.decoder.length);
+  await assert.rejects(h.run(tx, abi[0], undefined, 4), /encoding/);
+  await assert.rejects(h.run(payload(), abi[0], undefined, 7), /envelope/);
+  const chainZero = `0x05${viem.toRlp(["0x", to, "0x01"]).slice(2)}` as viem.Hex;
+  await assert.rejects(h.run(chainZero, undefined, undefined, 6));
+  h.state.firmware.fix = 8;
+  await assert.rejects(h.run(authPayload, undefined, undefined, 6), /firmware/);
+  assert.equal(h.state.calls.length, 2);
 });

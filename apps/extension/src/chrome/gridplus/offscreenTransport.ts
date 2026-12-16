@@ -15,9 +15,9 @@ export async function sendGridPlusOffscreen(message: Record<string, unknown>): P
     const channel = new MessageChannel();
     return new Promise((resolve, reject) => {
       const close = () => { clearTimeout(timer); channel.port1.close(); channel.port2.close(); };
-      const timer = setTimeout(() => { close(); reject(new Error("Lattice transport timed out.")); }, 125_000);
+      const timer = setTimeout(() => { close(); reject(new Error("Gridplus transport timed out.")); }, 125_000);
       channel.port1.onmessage = (event) => { close(); resolve(event.data); };
-      channel.port1.onmessageerror = () => { close(); reject(new Error("Invalid Lattice transport response.")); };
+      channel.port1.onmessageerror = () => { close(); reject(new Error("Invalid Gridplus transport response.")); };
       try { target.postMessage(message, [channel.port2]); }
       catch (error) { close(); reject(error); }
     });

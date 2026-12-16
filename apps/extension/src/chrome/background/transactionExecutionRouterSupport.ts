@@ -12,9 +12,9 @@ export type BackgroundTransactionExecutionDependencies = {
   handleConfirmTransaction: (txId: string, password: string) => Promise<any>;
   handleConfirmTransactionAsync: (txId: string, password: string, functionName?: string, forceInclusion?: boolean, feePaymentToken?: "native" | "token", feePaymentQuoteId?: string) => Promise<any>;
   handleConfirmTransactionAsyncPK: (txId: string, password: string, tabId?: number, functionName?: string, gasOverrides?: any, forceInclusion?: boolean, feePaymentToken?: "native" | "token", feePaymentQuoteId?: string, nonce?: unknown) => Promise<any>;
-  handleConfirmTransactionAsyncLedger: (txId: string, password: string, tabId?: number, functionName?: string, gasOverrides?: any, forceInclusion?: boolean, nonce?: unknown) => Promise<any>;
-  handleConfirmTransactionAsyncTrezor: (txId: string, password: string, tabId?: number, functionName?: string, gasOverrides?: any, forceInclusion?: boolean, nonce?: unknown) => Promise<any>;
-  handleConfirmTransactionAsyncGridPlus: (txId: string, password: string, tabId?: number, functionName?: string, gasOverrides?: any, forceInclusion?: boolean, nonce?: unknown) => Promise<any>;
+  handleConfirmTransactionAsyncLedger: (txId: string, password: string, tabId?: number, functionName?: string, gasOverrides?: any, forceInclusion?: boolean, nonce?: unknown, feePaymentToken?: "native" | "token", feePaymentQuoteId?: string) => Promise<any>;
+  handleConfirmTransactionAsyncTrezor: (txId: string, password: string, tabId?: number, functionName?: string, gasOverrides?: any, forceInclusion?: boolean, nonce?: unknown, feePaymentToken?: "native" | "token", feePaymentQuoteId?: string) => Promise<any>;
+  handleConfirmTransactionAsyncGridPlus: (txId: string, password: string, tabId?: number, functionName?: string, gasOverrides?: any, forceInclusion?: boolean, nonce?: unknown, feePaymentToken?: "native" | "token", feePaymentQuoteId?: string) => Promise<any>;
   handleConfirmImpersonatedTransaction: (txId: string, functionName?: string, gasOverrides?: any) => Promise<any>;
   handleInitiateTransfer: (message: any) => Promise<any>;
   runPendingRequestResolution: typeof PendingRequestResolutionModule.runPendingRequestResolution;

@@ -3148,3 +3148,47 @@ other global stage state is cleared normally. Failed incomplete initialization
 uses existing rollback, including `gridplusPairings`; complete wallets are never
 wiped by delayed rollback. Ordinary UI/provider messages cannot invoke this
 onboarding exception.
+
+### GridPlus EIP-7702 authority (experimental)
+
+The internal EOA execution adapter does not grant request authority. Existing
+local/seed and device callers retain pending-request claims, live origin/topic
+authorization, reset barriers, custom-delegate master gates and final effect
+leases. Automatic repair remains canonical-default-only. GridPlus authorization
+and outer transaction approvals pin the same auth epoch; each reconnect retains
+wallet UID, account path/address and pairing-generation checks.
+
+Only the canonical chain-specific 0x05 RLP authorization preimage is accepted.
+The background recovers its signer, reconstructs the tuple and validates exactly
+one selected-account authorization against the outer chain and nonce + 1.
+Offscreen independently rejects malformed/chain-zero preimages, mismatched
+type-4 lists, unsupported firmware and oversized payload/decoder combinations.
+Type-4 encoding retains the existing decoder checks and no-prehash budget.
+No raw digest signer or external authorization-signature release is added.
+
+After device approval, stale transaction nonces and changed installed delegates
+fail before RPC. Cross-dapp UI mutations are refused during signing; final source
+authorization additionally compares the stored batch with the reviewed snapshot.
+Session/device checks and master custom-grant revalidation remain required at
+the release boundary. Broadcast still uses one locally reconstructed signed
+envelope and tracks ambiguous outcomes by its deterministic hash.
+
+GridPlus advanced capability flags are available only in existing explicit
+experimental builds. Native swap/bridge, staking, cleanup and Privacy Pools
+execution reuse existing request/effect owners. Token-gas UserOperations,
+sponsored transfer authorizations and ERC-7715 grants use guarded internal typed
+data signing; external raw ERC-7710 signatures remain blocked. Master-only
+permission/privacy policies are unchanged. Token-gas authorizations use the
+current EOA nonce (bundler sender); self-sent type-4 transactions use nonce + 1.
+Post-device source/session checks precede UserOperation submission and sponsored
+relay submission. Force inclusion and raw eth_sign remain disabled.
+Cryptographic, synthetic-device and disposable-EVM tests do not establish real
+Lattice1/SafeCard display acceptance.
+
+GridPlus callers return a synchronous source-epoch commit after asynchronous
+pre-broadcast preparation. The signer executes it after its final device/credential
+check and before beginning the effect, closing revocation during that last await.
+
+### Gridplus EIP-7702 preference boundary
+
+`gridPlusSet7702Enabled` is wallet-UI-only and requires a live unlocked session; no provider/content-script audience may change it. `accounts[*].eip7702Disabled` is optional non-secret metadata for Gridplus only. Writes own the account storage and workflow locks, recheck the auth epoch, and preserve unrelated accounts. Disable-and-reject additionally owns the pending batch rejection claim and verifies its pinned account before writing. Capabilities/intake and execution eligibility check the opt-out; device release/broadcast guards discard approvals after preference changes. Per-account in-memory revisions cover changes during async guards, including disabling then enabling. New approvals are also blocked while the preference write is pending; finishing or failing that write invalidates approvals captured during the transition. Token-gas submission retains its resolved signer revision; permission publication shares the workflow lock and checks the current opt-out. Existing onchain authorization is unchanged, so disabling is a local execution policy, not cryptographic revocation. Normal messages/transfers and zero-address delegation revocation remain possible.

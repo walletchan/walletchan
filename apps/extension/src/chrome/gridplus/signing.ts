@@ -1,9 +1,13 @@
+import { gridPlusTransactionRequires7702 } from "./executionPolicy";
 import { createWalletClient, getAddress, getTypesForEIP712Domain, hashTypedData, http, keccak256,
   serializeTransaction, toHex, type Hex, type TransactionSerializable, type TypedData, type Abi, type AbiFunction } from "viem";
 import { RPC_URLS, VIEM_CHAINS, buildCustomViemChain } from "../../constants/chainRegistry";
 import { getStoredResolvedChainById } from "../../lib/chains";
 import { broadcastSerializedTransaction, type SignedTransaction } from "../localSigner";
-import type { TransactionParams } from "../bankr/submission";
+import type { TransactionRequest } from "../localSigning/types";
+import { assertGridPlus7702Firmware, gridPlusAuthorizationPayload, verifyGridPlusAuthorization, type GridPlusAuthorization } from "./authorization";
+import { getTransactionCount } from "viem/actions";
+import { recoverAuthorizationAddress } from "viem/utils";
 import type { SignatureMethod } from "../requests/pendingSignatureStorage";
 import type { GridPlusAccount } from "./types";
 import { withGridPlusClient } from "./client";
@@ -13,7 +17,7 @@ import { fetchContractAbi } from "../../lib/decoder/fetchAbi";
 import { selectGridPlusDecoderAbi, assertGridPlusDecoderFits } from "./decoder";
 import { verifyGridPlusDigest, verifyGridPlusMessage, verifyGridPlusTransaction } from "./verification";
 
-export async function signGridPlusTypedDataForAccount(input: { opId: string; account: GridPlusAccount; typedData: object; chainId: number }): Promise<Hex> {
+export async function signGridPlusTypedDataForAccount(input: { opId: string; account: GridPlusAccount; expectedEpoch?: string; requires7702?: boolean; typedData: object; chainId: number }): Promise<Hex> {
   const supplied = input.typedData as { types: TypedData; primaryType: string; domain: Record<string, unknown>; message: Record<string, unknown> };
   const typedData = { ...supplied, types: { EIP712Domain: getTypesForEIP712Domain({ domain: supplied.domain }), ...supplied.types } };
   if (typedData.domain.chainId !== undefined && Number(typedData.domain.chainId) !== input.chainId) throw new Error("Typed data chain does not match the request.");
@@ -54,10 +58,22 @@ export async function signGridPlusSignatureRequest(input: { opId: string; accoun
 }
 
 export async function signAndBroadcastGridPlusTransaction(input: {
-  opId: string; account: GridPlusAccount; tx: TransactionParams & { nonce: number };
+  opId: string; account: GridPlusAccount; expectedEpoch?: string; requires7702?: boolean; tx: TransactionRequest & { nonce: number };
   gasOverrides?: { gasLimit: string; maxFeePerGas: string; maxPriorityFeePerGas: string };
-  beforeBroadcast?: (prepared: { serializedTransaction: Hex; transactionHash: Hex }) => Promise<void>;
+  beforeBroadcast?: (prepared: { serializedTransaction: Hex; transactionHash: Hex }) => Promise<void | (() => void)>;
 }): Promise<SignedTransaction> {
+  if (input.tx.from.toLowerCase() !== input.account.address.toLowerCase()) throw new Error("Transaction signer mismatch.");
+  const authorizations = input.tx.authorizationList;
+  if (authorizations) {
+    if (authorizations.length !== 1) throw new Error("Exactly one EIP-7702 authorization is required.");
+    const auth = authorizations[0];
+    gridPlusAuthorizationPayload({ contractAddress: auth.address as Hex, chainId: auth.chainId, nonce: auth.nonce });
+    if (auth.chainId !== input.tx.chainId || auth.nonce !== input.tx.nonce + 1 ||
+        (await recoverAuthorizationAddress({ authorization: auth })).toLowerCase() !== input.account.address.toLowerCase()) {
+      throw new Error("EIP-7702 authorization does not match this transaction and account.");
+    }
+  }
+  if (input.tx.type === "eip7702" && !authorizations) throw new Error("Missing EIP-7702 authorization.");
   const resolved = await getStoredResolvedChainById(input.tx.chainId);
   const rpc = resolved?.rpcUrl || RPC_URLS[input.tx.chainId];
   if (!rpc) throw new Error("No RPC configured for this chain.");
@@ -70,17 +86,20 @@ export async function signAndBroadcastGridPlusTransaction(input: {
     account: getAddress(input.account.address), chain,
     to: tx.to ? getAddress(tx.to) : undefined, data: (tx.data || "0x") as Hex,
     value: BigInt(tx.value || "0"), nonce: tx.nonce,
+    ...(authorizations ? { type: "eip7702", authorizationList: authorizations } : {}),
     ...(tx.gas ? { gas: BigInt(tx.gas) } : {}), ...(tx.gasPrice ? { gasPrice: BigInt(tx.gasPrice) } : {}),
     ...(tx.maxFeePerGas ? { maxFeePerGas: BigInt(tx.maxFeePerGas) } : {}),
     ...(tx.maxPriorityFeePerGas ? { maxPriorityFeePerGas: BigInt(tx.maxPriorityFeePerGas) } : {}),
   } as never);
   const transaction = { ...prepared } as Record<string, unknown>;
   delete transaction.account; delete transaction.chain; delete transaction.from;
-  if (transaction.type !== "legacy" && transaction.type !== "eip1559") throw new Error("GridPlus supports legacy and EIP-1559 transactions only.");
+  if (transaction.type !== "legacy" && transaction.type !== "eip1559" && transaction.type !== "eip7702") throw new Error("Unsupported GridPlus transaction type.");
   const serializable = transaction as TransactionSerializable;
   const payload = serializeTransaction(serializable);
   assertGridPlusDecoderFits((payload.length - 2) / 2);
-  return withGridPlusClient({ ...input, releasesTransaction: true }, async (device, guard, beginEffect) => {
+  const requires7702 = input.requires7702 || gridPlusTransactionRequires7702(input.tx);
+  return withGridPlusClient({ ...input, requires7702, releasesTransaction: true }, async (device, guard, beginEffect) => {
+    if (authorizations) assertGridPlus7702Firmware(device.getFwVersion());
     let decoderAbi: AbiFunction | undefined;
     if (serializable.to && serializable.data && serializable.data !== "0x") {
       try {
@@ -96,16 +115,37 @@ export async function signAndBroadcastGridPlusTransaction(input: {
     const result = await device.sign({ data: {
       signerPath: gridPlusPathIndices(input.account.hdPath), payload, decoderAbi, allowRawCalldata: !decoderAbi,
       curveType: gridPlusSdk.signing.CURVES.SECP256K1, hashType: gridPlusSdk.signing.HASHES.KECCAK256,
-      encodingType: gridPlusSdk.signing.ENCODINGS.EVM,
+      encodingType: authorizations ? gridPlusSdk.signing.ENCODINGS.EIP7702_AUTH_LIST : gridPlusSdk.signing.ENCODINGS.EVM,
     } });
     const serializedTransaction = await verifyGridPlusTransaction(serializable, result.sig, input.account.address);
     if ((result.tx && result.tx.replace(/^0x/, "").toLowerCase() !== serializedTransaction.slice(2).toLowerCase()) ||
-        (result.txHash && result.txHash.toLowerCase() !== keccak256(serializedTransaction).toLowerCase())) throw new Error("Lattice returned inconsistent transaction bytes.");
+        (result.txHash && result.txHash.toLowerCase() !== keccak256(serializedTransaction).toLowerCase())) throw new Error("Gridplus returned inconsistent transaction bytes.");
     await guard();
-    await input.beforeBroadcast?.({ serializedTransaction, transactionHash: keccak256(serializedTransaction) });
+    const liveNonce = await getTransactionCount(client, { address: getAddress(input.account.address), blockTag: "pending" });
+    if (BigInt(liveNonce) > BigInt(tx.nonce)) throw new Error("Transaction nonce changed during device approval. Review and try again.");
     await guard();
+    const commit = await input.beforeBroadcast?.({ serializedTransaction, transactionHash: keccak256(serializedTransaction) });
+    await guard();
+    commit?.();
     beginEffect();
     const broadcast = await broadcastSerializedTransaction(client as never, serializedTransaction, { chainId: input.tx.chainId, supportsSyncSend: false });
     return { ...broadcast, signedGasLimit: serializable.gas };
+  });
+}
+
+/** Internal authorization only; never exposed as a provider signature method. */
+export async function signGridPlusAuthorization(input: { opId: string; account: GridPlusAccount; expectedEpoch?: string; authorization: GridPlusAuthorization }) {
+  const payload = gridPlusAuthorizationPayload(input.authorization);
+  return withGridPlusClient({ ...input, requires7702: !/^0x0{40}$/i.test(input.authorization.contractAddress) }, async (device, guard) => {
+    assertGridPlus7702Firmware(device.getFwVersion());
+    await guard();
+    const result = await device.sign({ data: {
+      signerPath: gridPlusPathIndices(input.account.hdPath), payload,
+      curveType: gridPlusSdk.signing.CURVES.SECP256K1, hashType: gridPlusSdk.signing.HASHES.KECCAK256,
+      encodingType: gridPlusSdk.signing.ENCODINGS.EIP7702_AUTH,
+    } });
+    const authorization = await verifyGridPlusAuthorization(input.authorization, result.sig, input.account.address);
+    await guard();
+    return authorization;
   });
 }

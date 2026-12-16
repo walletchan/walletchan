@@ -1,3 +1,5 @@
+import { isEoa7702SupportedAccount as isEoa7702ExecutionAccount } from "../../hardware/accountCapabilities";
+import { resolveEoaExecutionSigner } from "../../eoaExecution/signer";
 import { BANKR_SUPPORTED_CHAIN_IDS } from "../../../constants/networks";
 import { bindPendingBankrCredential } from "../../bankr/credentialBinding";
 import { attachClearSignedMetaToHistory } from "../../clearSignedMetaSnapshot";
@@ -13,6 +15,7 @@ import type {
   BankrAccount,
   PrivateKeyAccount,
   SeedPhraseAccount,
+  GridPlusAccount,
 } from "../../types";
 import { getUnlockedBankrApiKey } from "../bankrSession";
 import { getRpcUrl } from "../rpcConfig";
@@ -101,10 +104,12 @@ export async function handleExecuteSwapDirect(
     };
   }
 
-  if (account.type !== "privateKey" && account.type !== "seedPhrase") {
+  if (!isEoa7702ExecutionAccount(account)) {
     return { success: false, error: "Unsupported account type" };
   }
-  const privateKey = await resolveLocalSwapPrivateKey(account);
+  const privateKey = account.type === "gridplus"
+    ? await resolveEoaExecutionSigner(account, "", crypto.randomUUID())
+    : await resolveLocalSwapPrivateKey(account);
   if (!privateKey) return { success: false, error: "Wallet must be unlocked" };
 
   const { rpcUrl, customChainMeta } = await resolveSwapChain(chainId);
@@ -238,7 +243,7 @@ interface PreparedLocalSwap {
 async function prepareLocalSwap(
   transactions: SwapTxEntry[],
   chainName: string,
-  account: PrivateKeyAccount | SeedPhraseAccount,
+  account: PrivateKeyAccount | SeedPhraseAccount | GridPlusAccount,
   chainId: number,
   gasEstimates?: SwapGasOverride[],
 ): Promise<PreparedLocalSwap[]> {

@@ -151,3 +151,30 @@ test("treats a mismatched provider hash as outcome unknown", async () => {
   assert.equal(result.outcomeUnknown, true);
   assert.match(result.warning ?? "", /different UserOperation hash/);
 });
+
+test("a final synchronous commit blocks authority revoked while async preparation completes", async () => {
+  const values = installChromeStorage();
+  let sent = false;
+  let authorized = true;
+  const client = { sendUserOperation: async () => { sent = true; return getPackedUserOperationHash(operation, 8453); } } as PimlicoClient;
+  await assert.rejects(submitUserOperationRecoverably({
+    client, record: record(), userOperation: operation,
+    beforeBroadcast: async () => {
+      queueMicrotask(() => { authorized = false; });
+      return () => { if (!authorized) throw new Error("Authorization changed"); };
+    },
+  }), /Authorization changed/);
+  assert.equal(sent, false);
+  assert.deepEqual(values.pendingUserOperations, []);
+});
+
+test("final commit executes directly before submission", async () => {
+  installChromeStorage();
+  const order: string[] = [];
+  const client = { sendUserOperation: async () => { order.push("send"); return getPackedUserOperationHash(operation, 8453); } } as PimlicoClient;
+  await submitUserOperationRecoverably({
+    client, record: record(), userOperation: operation,
+    beforeBroadcast: async () => { order.push("prepare"); return () => { order.push("commit"); }; },
+  });
+  assert.deepEqual(order, ["prepare", "commit", "send"]);
+});

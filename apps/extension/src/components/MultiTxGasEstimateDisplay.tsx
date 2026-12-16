@@ -1,3 +1,4 @@
+import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
 import { useState, useEffect, useMemo, useCallback, memo } from "react";
 import { Button, Box, VStack, HStack, Text, Input, IconButton, Tooltip } from "@chakra-ui/react";
 import { WarningIcon, ExternalLinkIcon } from "@chakra-ui/icons";
@@ -31,7 +32,6 @@ import {
 } from "@/components/GasEstimate/model/balanceWarnings";
 import type { NativeFeePaymentSummary } from "@/components/feePaymentUi";
 import { ChainLinkIcon, PencilIcon } from "@/components/GasEstimate/BatchGasIcons";
-
 interface TxGasInput {
   tx: {
     from: string;
@@ -271,7 +271,7 @@ function MultiTxGasEstimateDisplay({
   }, []);
 
   const isLocalSigningAccount =
-    accountType === "privateKey" || accountType === "seedPhrase";
+    supportsEoa7702Execution(accountType);
   const requiresGasPassthrough = isLocalSigningAccount && !!onGasEstimates;
   const isEditable =
     isLocalSigningAccount &&

@@ -54,7 +54,7 @@ function isRecoverableAccountType(
   return (type === "bankr" &&
       PRIVACY_POOLS_RELEASE_POLICY.bankrMutations === "enabled") ||
     type === "privateKey" || type === "seedPhrase" || type === "ledger" ||
-    type === "trezor";
+    type === "trezor" || type === "gridplus";
 }
 
 function accountMatches(
@@ -178,7 +178,7 @@ function parsePublicRecoveryPreview(
     typeof value.accountAddress !== "string" || !ADDRESS.test(value.accountAddress) ||
     (value.accountType !== "bankr" && value.accountType !== "privateKey" &&
       value.accountType !== "seedPhrase" && value.accountType !== "ledger" &&
-      value.accountType !== "trezor") ||
+      value.accountType !== "trezor" && value.accountType !== "gridplus") ||
     typeof value.amountWei !== "string" || !UINT.test(value.amountWei) ||
     BigInt(value.amountWei) <= 0n ||
     typeof value.originalAmountWei !== "string" || !UINT.test(value.originalAmountWei) ||

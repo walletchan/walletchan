@@ -1,13 +1,12 @@
+import { eoaExecutionSigner, type EoaSigningMaterial } from "../eoaExecution/signer";
 /** Atomic EIP-7702 + ERC-7821 local batch execution. */
-import { assertAutomaticEip7702AuthorizationAllowed } from "../delegatedAuthorityPolicy";
-import { getOnchainDelegate } from "../../utils/delegationResolution";
+import { prepareAtomicAuthorization, assertAtomicDelegateCurrent } from "../eoaExecution/authorization";
 import { getStoredResolvedChainById } from "../../lib/chains";
 import { bumpGasForEip7702Auth } from "../gasEstimation";
 import { encodeBatchCalls, omitOuterValueForEip7702 } from "./batchTxEncoding";
 import { fetchAndStoreBatchGasData } from "./batchGasEnrichment";
 import { handleBatchFailure } from "./batchFailure";
 import { processingBundleIds } from "./batchExecutionRuntime";
-import { signAndBroadcastTransaction, signEip7702Authorization } from "../localSigner";
 import { getNextNonce, resetNonce } from "../forceInclusion/nonceManager";
 import { enforcePendingRequestAuthorizationAtConfirmation } from "../requests/pendingRequestLifecycle";
 import { guardPendingRequestEffectLease, type PendingRequestEffectLease } from "../requests/pendingRequestResolution";
@@ -18,7 +17,7 @@ import { updateBundleStatus } from "./bundleStatusStorage";
 import { BUNDLE_STATUS, type PendingBatchTxRequest } from "../erc5792Types";
 
 export interface Atomic7702ExecutionDependencies {
-  authorizeBeforeBroadcast: (pending: PendingBatchTxRequest, account: { id: string; address: string; type: string }, beginEffect: () => void) => Promise<void>;
+  authorizeBeforeBroadcast: (pending: PendingBatchTxRequest, account: { id: string; address: string; type: string }, beginEffect: () => void) => Promise<void | (() => void)>;
   trackCompletion: (bundleId: string, txHash: string, pending: PendingBatchTxRequest) => Promise<void>;
 }
 
@@ -32,7 +31,7 @@ export async function processAtomic7702LocalBatch(
   bundleId: string,
   pending: PendingBatchTxRequest,
   account: { id: string; address: string; type: string },
-  privateKey: `0x${string}`,
+  privateKey: EoaSigningMaterial,
   delegate: `0x${string}`,
   needsAuthorization: boolean,
   functionNames?: string[],
@@ -98,7 +97,7 @@ export async function processAtomic7702LocalBatch(
       chainName: pending.chainName,
       chainId,
       createdAt: pending.timestamp,
-      accountType: account.type as "privateKey" | "seedPhrase",
+      accountType: account.type as "privateKey" | "seedPhrase" | "gridplus",
       functionName: displayName,
       accountId: pending.accountId,
       privacyRagequitMeta: pending.privacyRagequitMeta ? { version: 1 } : undefined,
@@ -125,54 +124,10 @@ export async function processAtomic7702LocalBatch(
     // is processed; see EIP-7702 "authorization processing" section).
     const txNonce = await getNextNonce(fromAddr, chainId);
 
-    // Race-window defense: `needsAuthorization` was decided at confirm-click
-    // time. Between then and now (~100-500ms typically, longer if multiple
-    // RPCs ran in parallel) the user could have revoked the delegation via
-    // Settings, or a concurrent flow could have changed onchain state. If
-    // the EOA is no longer onchain-delegated to a usable contract, force
-    // re-authorization so the batch tx self-call still dispatches through
-    // the delegate's code. Without this guard a `needsAuthorization=false`
-    // decision could ride into a broadcast against a code-less EOA where
-    // the ERC-7821 calldata is silently no-op'd by the chain.
-    //
-    // Only re-checks the onchain delegate; the custom/default fallback was
-    // already resolved at confirm-click and shouldn't flip mid-broadcast
-    // (those are storage/registry reads, not chain state).
-    if (!needsAuthorization && rpcUrl) {
-      try {
-        const onchain = await getOnchainDelegate(rpcUrl, chainId, fromAddr as `0x${string}`);
-        if (!onchain || onchain.toLowerCase() !== delegate.toLowerCase()) {
-          console.warn(
-            "[atomic-7702] onchain delegate changed between resolve and broadcast — re-authorizing",
-            { expected: delegate, actual: onchain },
-          );
-          needsAuthorization = true;
-        }
-      } catch (err) {
-        // RPC blip during re-check — bundle an auth tuple defensively. The
-        // overhead is ~25k gas; the alternative is a silent no-op tx.
-        console.warn(
-          "[atomic-7702] onchain delegate re-check failed — re-authorizing defensively",
-          err,
-        );
-        needsAuthorization = true;
-      }
-    }
-
-    let authorizationList:
-      | readonly import("viem").SignedAuthorization[]
-      | undefined;
-    if (needsAuthorization) {
-      assertAutomaticEip7702AuthorizationAllowed(delegate);
-      const auth = await signEip7702Authorization(privateKey, {
-        contractAddress: delegate,
-        chainId,
-        nonce: txNonce + 1,
-        rpcUrl,
-        customChainMeta,
-      });
-      authorizationList = [auth];
-    }
+    const setup = await prepareAtomicAuthorization({ signer: eoaExecutionSigner(privateKey),
+      address: fromAddr as `0x${string}`, chainId, txNonce, delegate, needsAuthorization, rpcUrl, customChainMeta });
+    const authorizationList = setup.authorizationList;
+    needsAuthorization = setup.needsAuthorization;
 
     // Use the UI's wrapped atomic estimate exactly when present. That is the
     // value the user reviewed, and it already includes ERC-7821 wrapper cost
@@ -234,8 +189,7 @@ export async function processAtomic7702LocalBatch(
       throw new Error(authorization.error);
     }
 
-    const result = await signAndBroadcastTransaction(
-      privateKey,
+    const result = await eoaExecutionSigner(privateKey).signAndBroadcast(
       {
         from: fromAddr,
         to: outerBatchTx.to,
@@ -250,12 +204,14 @@ export async function processAtomic7702LocalBatch(
       },
       rpcUrl,
       customChainMeta,
-      () =>
-        dependencies.authorizeBeforeBroadcast(
+      async () => {
+        if (account.type === "gridplus" && !authorizationList) await assertAtomicDelegateCurrent(rpcUrl, chainId, fromAddr as `0x${string}`, delegate);
+        return dependencies.authorizeBeforeBroadcast(
           pending,
           account,
           effectGuard.beginEffect,
-        ),
+        );
+      },
     );
     effectGuard.settleEffect();
 

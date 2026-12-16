@@ -319,10 +319,11 @@ export default function EditDelegateModal({
   const customNeedsProbe =
     choice === "custom" && customAddressIsValid && !customMatchesOnchain;
   const probeBlocks = customNeedsProbe && probeState.kind !== "supported";
-  const setDisabled =
-    submitting || defaultIsNoOp || customIsNoOp || probeBlocks;
+  const eip7702Disabled = account.type === "gridplus" && account.eip7702Disabled === true;
+  const setDisabled = eip7702Disabled || submitting || defaultIsNoOp || customIsNoOp || probeBlocks;
 
   const setDisabledReason: string | null = (() => {
+    if (eip7702Disabled) return "EIP-7702 is disabled in this account’s settings.";
     if (submitting) return null;
     if (defaultIsNoOp) return "Already delegated to the WalletChan default.";
     if (choice !== "custom") return null;

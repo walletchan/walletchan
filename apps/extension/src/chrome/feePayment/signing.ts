@@ -1,3 +1,5 @@
+import { gridPlusSigningEpoch } from "../gridplus/repository";
+import { resolveEoaExecutionSigner, type EoaExecutionSigner, type EoaSigningMaterial } from "../eoaExecution/signer";
 import { signMessageViaApi } from "../bankr/signing";
 import type { Account } from "../types";
 import type { Hex, PackedUserOperationV07 } from "./pimlicoTypes";
@@ -24,11 +26,14 @@ export type FeePaymentSigner =
         { type: "privateKey" | "seedPhrase" | "ledger" }
       >;
       privateKey: Hex;
+      eoaSigner?: never;
       apiKey?: never;
     }
+  | { account: Extract<Account, { type: "gridplus" }>; eoaSigner: EoaExecutionSigner; epoch: string; privateKey?: never; apiKey?: never }
   | {
       account: Extract<Account, { type: "bankr" }>;
       apiKey: string;
+      eoaSigner?: never;
       privateKey?: never;
     };
 
@@ -42,6 +47,9 @@ export async function signPreparedUserOperation(
     userOperation.sender.toLowerCase()
   ) {
     throw new Error("UserOperation account no longer matches the reviewed account");
+  }
+  if (signer.eoaSigner) {
+    return signer.eoaSigner.signTypedData(getMetaMaskUserOperationTypedData(userOperation, chainId), chainId);
   }
   if (signer.privateKey) {
     return signMetaMaskUserOperation(
@@ -61,4 +69,28 @@ export async function signPreparedUserOperation(
     ],
   );
   return result.signature as Hex;
+}
+
+export async function resolveGridPlusFeePaymentSigner(account: Extract<Account, { type: "gridplus" }>, password: string, opId: string): Promise<FeePaymentSigner> {
+  const eoaSigner = await resolveEoaExecutionSigner(account, password, opId);
+  return createEoaFeePaymentSigner(account, eoaSigner);
+}
+
+/** Last synchronous guard after a potentially long hardware approval. */
+export function assertFeePaymentSignerCurrent(signer: FeePaymentSigner): void {
+  signer.eoaSigner?.assert7702Current?.();
+  if (signer.eoaSigner && signer.epoch !== gridPlusSigningEpoch()) throw new Error("Signing session changed. Review the request again.");
+}
+
+/** Reuse already-resolved signing material without reopening a signing session. */
+export function createEoaFeePaymentSigner(
+  account: Extract<Account, { type: "privateKey" | "seedPhrase" | "gridplus" }>,
+  material: EoaSigningMaterial,
+): FeePaymentSigner {
+  if (account.type === "gridplus") {
+    if (typeof material === "string") throw new Error("Gridplus requires a device signer");
+    return { account, eoaSigner: material, epoch: gridPlusSigningEpoch() };
+  }
+  if (typeof material !== "string") throw new Error("Local account requires a local signer");
+  return { account, privateKey: material };
 }

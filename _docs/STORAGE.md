@@ -527,3 +527,19 @@ preflight: an orphaned or malformed record must never be silently overwritten.
 The normal onboarding marker and vault formats are unchanged. Finalization uses
 normal vault initialization, encrypted account import and incomplete-wallet
 rollback; the reset manifest already includes the pairing key.
+
+GridPlus 7702/batching adds `"gridplus"` as an accepted value of the existing
+`crossDappBatch.accountType`. No key or required field is added, previous batch
+records stay readable, and no migration or credential rewrite is needed.
+Authorization tuples stay in the execution call stack and signed transaction
+bytes; no reusable raw authorization record is persisted.
+
+GridPlus advanced execution additionally accepts `gridplus` in the existing
+ERC-7715 pending/grant accountType, sponsored-transfer intent accountType and
+Privacy Pools operation/recovery summary accountType fields. Their codecs and
+writers use the same additive account value; existing keys, required fields,
+encryption and previous records are unchanged. No data migration is needed.
+
+### Gridplus EIP-7702 opt-out
+
+Optional `accounts[*].eip7702Disabled?: boolean` is accepted only on Gridplus records. Absent/false means enabled; true disables that account’s 7702 execution on all chains. The exact Gridplus codec preserves booleans and rejects other values. No eager migration, new storage key, ciphertext rewrite or chain-specific record is needed: older records retain existing enabled behavior. Account rename/reorder/import paths preserve existing records. The trusted `gridPlusSet7702Enabled` route updates only the selected record under the shared account/secret locks. Disabling leaves existing delegation and permission grants installed onchain; revoke delegation remains available.

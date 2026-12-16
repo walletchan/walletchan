@@ -26,7 +26,7 @@ export default function HardwareAccountDetails({
   const [device, setDevice] = useState<StoredHardwareDevice | null>(null);
 
   useEffect(() => {
-    if (account.type === "gridplus") { setDevice({ label: "GridPlus Lattice1", model: "Lattice1" }); return; }
+    if (account.type === "gridplus") { setDevice({ label: "Gridplus", model: "" }); return; }
     let active = true;
     const messageType =
       account.type === "ledger" ? "getLedgerDevices" : "getTrezorDevices";
@@ -43,7 +43,7 @@ export default function HardwareAccountDetails({
     };
   }, [account.deviceId, account.type]);
 
-  const providerName = account.type === "gridplus" ? "GridPlus" : account.type === "ledger" ? "Ledger" : "Trezor";
+  const providerName = account.type === "gridplus" ? "Gridplus" : account.type === "ledger" ? "Ledger" : "Trezor";
 
   return (
     <ScreenSection
@@ -53,9 +53,9 @@ export default function HardwareAccountDetails({
         <ListItem>
           <ListItemContent>
             <ListItemTitle>{device?.label || providerName}</ListItemTitle>
-            <ListItemDescription>
+            {account.type !== "gridplus" && <ListItemDescription>
               {device?.model || `${providerName} model unavailable`}
-            </ListItemDescription>
+            </ListItemDescription>}
           </ListItemContent>
         </ListItem>
         <ListItem>

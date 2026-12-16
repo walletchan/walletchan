@@ -1,3 +1,5 @@
+import { isGridPlus7702Disabled } from "../gridplus/executionPolicy";
+import { getAccountById as getCurrentAccountById } from "../accounts/repository";
 import { ALLOWED_CHAIN_IDS } from "../../constants/chainRegistry";
 import { BANKR_SUPPORTED_CHAIN_IDS } from "../../constants/networks";
 import {
@@ -12,7 +14,7 @@ import {
 import { getActiveAccount } from "../accountStorage";
 import { getAllDelegatesForAccount } from "../delegationStorage";
 import type { Account } from "../types";
-import { getAccountTypeCapabilities } from "../hardware/accountCapabilities";
+import { getAccountTypeCapabilities, supportsEoa7702Execution } from "../hardware/accountCapabilities";
 import { getSafeAccountRecord } from "../safe/accountRepository";
 import { isSafeFeatureEnabled } from "../safe/featurePolicy";
 
@@ -27,7 +29,9 @@ export async function handleWalletGetCapabilities(
   chainIds?: `0x${string}`[],
   accountOverride?: Account,
 ): Promise<Record<string, any>> {
-  const account = accountOverride ?? (await getActiveAccount());
+  const resolvedAccount = accountOverride ?? (await getActiveAccount());
+  const account = resolvedAccount?.type === "gridplus" ? await getCurrentAccountById(resolvedAccount.id) : resolvedAccount;
+  if (resolvedAccount?.type === "gridplus" && (!account || isGridPlus7702Disabled(account))) return {};
   if (
     address &&
     account?.address &&
@@ -67,8 +71,7 @@ export async function handleWalletGetCapabilities(
   }
 
   if (
-    account?.type === "privateKey" ||
-    account?.type === "seedPhrase"
+    supportsEoa7702Execution(account?.type)
   ) {
     const candidateSet = new Set<number>(ALLOWED_CHAIN_IDS);
     for (const chain of getResolvedChains(networksInfo)) {

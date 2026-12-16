@@ -2,6 +2,7 @@
 const unavailable = (): never => { throw new Error("GridPlus is not enabled in this build."); };
 export const ensureGridPlusSigningSession = unavailable;
 export const signAndBroadcastGridPlusTransaction = unavailable;
+export const signGridPlusAuthorization = unavailable;
 export const signGridPlusSignatureRequest = unavailable;
 export const signGridPlusTypedDataForAccount = unavailable;
 export const cancelGridPlusOperation = async () => false;

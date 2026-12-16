@@ -29,7 +29,7 @@ export interface SponsoredTransferIntentRecord {
   txId: string;
   accountId: string;
   accountAddress: string;
-  accountType: "bankr" | "privateKey" | "seedPhrase";
+  accountType: "bankr" | "privateKey" | "seedPhrase" | "gridplus";
   to: string;
   value: string;
   amount: string;
@@ -91,7 +91,7 @@ function isRecord(value: unknown): value is SponsoredTransferIntentRecord {
     /^(?:0x)?[0-9a-fA-F]{40}$/.test(item.accountAddress) &&
     (item.accountType === "bankr" ||
       item.accountType === "privateKey" ||
-      item.accountType === "seedPhrase") &&
+      item.accountType === "seedPhrase" || item.accountType === "gridplus") &&
     typeof item.to === "string" &&
     /^(?:0x)?[0-9a-fA-F]{40}$/.test(item.to) &&
     typeof item.value === "string" &&

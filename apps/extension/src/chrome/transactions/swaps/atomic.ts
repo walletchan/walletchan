@@ -1,3 +1,5 @@
+import { isEoa7702ExecutionAccount } from "../../hardware/accountCapabilities";
+import { resolveEoaExecutionSigner } from "../../eoaExecution/signer";
 import { pinnedBatchTxRequest } from "../../requests/pinnedRequest";
 import { beginPendingRequestEffectLease } from "../../requests/pendingRequestResolution";
 import { resolveActiveDelegate } from "../../../utils/delegationResolution";
@@ -47,14 +49,16 @@ export async function handleExecuteSwapAtomicPK(
   );
   if (!validation.ok) return { success: false, error: validation.error };
   const account = locked.account;
-  if (account.type !== "privateKey" && account.type !== "seedPhrase") {
+  if (!isEoa7702ExecutionAccount(account)) {
     return {
       success: false,
-      error: "Atomic-7702 swap requires a PK or Seed Phrase account",
+      error: "Atomic swap requires an EIP-7702 signing account",
     };
   }
 
-  const privateKey = await resolveLocalSwapPrivateKey(account);
+  const privateKey = account.type === "gridplus"
+    ? await resolveEoaExecutionSigner(account, "", crypto.randomUUID())
+    : await resolveLocalSwapPrivateKey(account);
   if (!privateKey) return { success: false, error: "Wallet must be unlocked" };
   const { rpcUrl } = await resolveSwapChain(chainId);
   if (!rpcUrl) {

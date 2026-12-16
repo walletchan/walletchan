@@ -14,7 +14,7 @@ export async function readGridPlusPairings(): Promise<GridPlusPairingMap> {
 /** Also used with an explicitly master-recovered key before factor removal. */
 export async function readGridPlusCredential(pairingId: string, vaultKey: CryptoKey) {
   const record = (await readGridPlusPairings())[pairingId];
-  if (!record) throw new Error("GridPlus pairing is missing. Pair your Lattice again.");
+  if (!record) throw new Error("GridPlus pairing is missing. Pair your Gridplus again.");
   const plaintext = await decryptWithVaultKey(vaultKey, record.encryptedCredential);
   if (!plaintext || plaintext.length > 2048) throw new Error("GridPlus pairing could not be decrypted.");
   const credential = decodeGridPlusCredential(JSON.parse(plaintext), { pairingId, deviceId: record.deviceId, generation: record.generation });
@@ -24,11 +24,11 @@ export async function readGridPlusCredential(pairingId: string, vaultKey: Crypto
 export async function prepareGridPlusPairing(credential: GridPlusCredential, expectedEpoch: string) {
   assertCurrentMasterAuthorization(expectedEpoch);
   const key = getCachedVaultKey();
-  if (!key) throw new Error("Unlock with the master password to pair your Lattice.");
+  if (!key) throw new Error("Unlock with the master password to pair your Gridplus.");
   const encryptedCredential = await encryptWithVaultKey(key, JSON.stringify(credential));
   assertCurrentMasterAuthorization(expectedEpoch);
   return { deviceId: credential.deviceId, generation: credential.generation,
-    label: "GridPlus Lattice1", addedAt: Date.now(), encryptedCredential };
+    label: "Gridplus", addedAt: Date.now(), encryptedCredential };
 }
 
 /** No stale SDK callback can persist or revive a pairing after reset/removal. */

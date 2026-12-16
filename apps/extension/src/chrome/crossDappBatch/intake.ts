@@ -1,3 +1,4 @@
+import { isCrossDappBatchProcessing } from "./runtime";
 import {
   getPendingBatchTxRequestById,
   removePendingBatchTxRequest,
@@ -31,6 +32,7 @@ export async function handleAddToCrossDappBatch(
     | ApprovalRevokeTarget
     | ApprovalRevokeTarget[],
 ): Promise<{ success: boolean; error?: string }> {
+  if (isCrossDappBatchProcessing()) return { success: false, error: "Batch signing is in progress" };
   const pending = await getPendingTxRequestById(txId);
   if (!pending) {
     return { success: false, error: "Pending request not found" };
@@ -38,6 +40,7 @@ export async function handleAddToCrossDappBatch(
   if (!pending.tx.from) {
     return { success: false, error: "Pending request is no longer valid" };
   }
+  if (pending.delegation7702Meta) return { success: false, error: "Delegation changes must be confirmed individually" };
   if (pending.replacement) {
     return { success: false, error: "Replacement transactions cannot be batched" };
   }
@@ -153,6 +156,7 @@ export function handleAddApprovalRevokesToTransactionBatch(
 export async function handleAddCallsToCrossDappBatch(
   bundleId: string,
 ): Promise<{ success: boolean; error?: string }> {
+  if (isCrossDappBatchProcessing()) return { success: false, error: "Batch signing is in progress" };
   const pending = await getPendingBatchTxRequestById(bundleId);
   if (!pending) {
     return { success: false, error: "Pending batch request not found" };
