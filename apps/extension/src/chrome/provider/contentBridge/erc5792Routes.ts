@@ -1,3 +1,4 @@
+import { providerRequestId, providerOrigin } from "./transport";
 import { waitForStorageResult } from "../../storageResultWaiter";
 import { validateProviderChainBoundary } from "../chainBoundary";
 import {
@@ -11,7 +12,7 @@ function post(type: string, msg: Record<string, unknown>): void {
 
 async function handleGetCapabilities(msg: any): Promise<void> {
   const { id, address, chainIds } = msg;
-  const requestId = crypto.randomUUID();
+  const requestId = providerRequestId();
   waitForStorageResult<any>(`capabilitiesResult:${requestId}`, 15_000)
     .then((result) => {
       if (result?.success === false) {
@@ -54,7 +55,7 @@ async function handleSendCalls(msg: any): Promise<void> {
     });
     return;
   }
-  const bundleId = crypto.randomUUID();
+  const bundleId = providerRequestId();
   waitForStorageResult<{
     success: boolean;
     id?: string;
@@ -92,14 +93,14 @@ async function handleSendCalls(msg: any): Promise<void> {
     bundleId,
     params: { ...params, chainId: `0x${boundary.chainId.toString(16)}` },
     providerChainId: boundary.chainId,
-    origin: window.location.origin,
+    origin: providerOrigin(),
     favicon: pageFaviconUrl(),
   });
 }
 
 async function handleGetCallsStatus(msg: any): Promise<void> {
   const { id, bundleId } = msg;
-  const requestId = crypto.randomUUID();
+  const requestId = providerRequestId();
   waitForStorageResult<any>(`callsStatusResult:${requestId}`, 15_000)
     .then((result) => {
       if (result?.success === false) {

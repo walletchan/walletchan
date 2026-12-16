@@ -1,13 +1,10 @@
 import type { Address } from "viem";
-
 import type { NftMetadata } from "../nftMetadata";
 import type { ApprovalChange, ResidualApproval } from "./approvalTypes";
-
+import type { Erc1155Delta } from "./erc1155Transfers";
 export type {
-  ApprovalChange,
-  ApprovalChangeType,
-  ApprovalSystem,
-  ApprovalVerification,
+  ApprovalChange, ApprovalChangeType,
+  ApprovalSystem, ApprovalVerification,
   ResidualApproval,
 } from "./approvalTypes";
 
@@ -27,6 +24,8 @@ export interface NftAssetInfo {
 }
 
 export interface AssetChange {
+  /** Metadata exists only inside the simulated creation call. */
+  simulatedDeployment?: boolean;
   /** Token contract address, or `native` for the chain currency. */
   address: string;
   symbol: string;
@@ -76,4 +75,5 @@ export interface RawSimulationResult {
   tokens: Address[];
   deltas: bigint[];
   nftsReceived: RawNftReceived[];
+  erc1155Deltas?: Erc1155Delta[];
 }

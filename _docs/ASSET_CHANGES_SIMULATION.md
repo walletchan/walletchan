@@ -193,7 +193,7 @@ Inside `TransactionConfirmation.tsx`, the asset changes card sits between the tr
 - Inflows in `bauhaus.blue` with up arrow
 - Each row: token icon (20px) + amount + symbol + name, USD value + address with copy/explorer links
 - Collapsible (expanded by default)
-- Skipped for contract deployments (no `to` address)
+- Contract creation uses the same panel and refreshes when the reviewed nonce changes.
 - If simulation fails, the asset-change card is hidden but the confirmation
   surface shows an informational top banner so the user knows the preview is
   unavailable (best-effort, non-blocking)
@@ -212,11 +212,11 @@ ERC-721 implements `balanceOf(address) returns (uint256)` (the count of NFTs own
 
 2. **Receiver-hook capture (incoming NFTs)** — `TxSimulator.sol` implements `onERC721Received`, `onERC1155Received`, `onERC1155BatchReceived`, plus `supportsInterface` for the receiver interfaces. When the simulated call uses `safeTransferFrom` / `_safeMint`, those callbacks fire on the user's address (because the simulator bytecode is injected there), and each `(token, tokenId, amount, standard)` tuple is appended to a storage-backed `NftReceived[]`.
 
-3. **ERC-721 Enumerable fallback (`_enumerateNewErc721Tokens`)** — Some collections call plain `_mint` instead of `_safeMint` so the receiver hook never fires. After the inner call, for each candidate with a positive `balanceOf` delta the simulator walks `tokenOfOwnerByIndex(this, idx)` for indices `[balanceBefore, balanceAfter)` and pushes any tokenIds not already captured by the hook. Bounded to 50 iterations per collection (so a runaway ERC-20 with a colossal delta can't loop forever) and breaks immediately when the contract isn't Enumerable (the staticcall just reverts). Catches Uniswap V3's NonfungiblePositionManager.
+3. **ERC-721 Enumerable fallback (`NftEnumeration._scanEnumerable`)** — Some collections call plain `_mint` instead of `_safeMint` so the receiver hook never fires. After the inner call, for each candidate with a positive `balanceOf` delta the simulator walks `tokenOfOwnerByIndex(owner, idx)` for indices `[balanceBefore, balanceAfter)` and pushes any tokenIds not already captured by the hook. Bounded to 50 iterations per collection (so a runaway ERC-20 with a colossal delta can't loop forever) and breaks immediately when the contract isn't Enumerable (the staticcall just reverts). Catches Uniswap V3's NonfungiblePositionManager.
 
-4. **`nextTokenId()` fallback (`_enumerateViaNextTokenId`)** — Counter-based ERC-721s like **Uniswap V4 PositionManager** have neither receiver hook nor Enumerable. They expose `nextTokenId() returns (uint256)`, an incrementing counter advanced on every `_mint`. Before the inner call we snapshot `nextTokenId()` for every candidate (returning a sentinel for contracts that don't expose it). After the call, for each candidate with positive ERC-721 delta and an advanced counter, we walk `[nextBefore, nextAfter)` calling `ownerOf(id)` and push every id currently owned by the user. This catches contracts that mint via `_mint` AND don't implement Enumerable. Same 50-iteration cap.
+4. **`nextTokenId()` fallback (`NftEnumeration._scanCounter`)** — Counter-based ERC-721s like **Uniswap V4 PositionManager** have neither receiver hook nor Enumerable. They expose `nextTokenId() returns (uint256)`, an incrementing counter advanced on every `_mint`. Before the inner call we snapshot `nextTokenId()` for every candidate (returning a sentinel for contracts that don't expose it). After the call, for each candidate with positive ERC-721 delta and an advanced counter, we walk `[nextBefore, nextAfter)` calling `ownerOf(id)` and push every id currently owned by the user. This catches contracts that mint via `_mint` AND don't implement Enumerable. Newly deployed collections have no pre-state counter, so the simulator checks ownership for the last 50 IDs below the post-state counter. Both scans are bounded to 50 IDs per collection.
 
-5. **In-simulator tokenURI capture (`_captureTokenUris`)** — After the call finishes and all NFT entries are populated (via hook + Enumerable + nextTokenId paths), the simulator staticcalls `tokenURI(id)` (ERC-721) or `uri(id)` (ERC-1155) for every entry and stores the **raw return bytes** in the `NftReceived.tokenUriRaw` field. This is critical for state-dependent onchain metadata (Uniswap V3/V4 position SVGs render the current pool tick + price range — querying `tokenURI` *after* `eth_call` returns would give the pre-tx state because the chain doesn't actually change). TS decodes the raw bytes via `decodeAbiParameters([{type:"string"}], raw)`.
+5. **In-simulator tokenURI capture (`_captureTokenUris`)** — After the call finishes and all NFT entries are populated (via hook + Enumerable + nextTokenId paths), the simulator probes `tokenURI(id)` (ERC-721) or `uri(id)` (ERC-1155) for every entry and stores the **raw return bytes** in the `NftReceived.tokenUriRaw` field. This is critical for state-dependent onchain metadata (Uniswap V3/V4 position SVGs render the current pool tick + price range — querying `tokenURI` *after* `eth_call` returns would give the pre-tx state because the chain doesn't actually change). TS decodes the raw bytes via `decodeAbiParameters([{type:"string"}], raw)`.
 
 6. **URI resolution** — `enrichReceivedNfts()` decodes each `tokenUriRaw` into a string and feeds it to `resolveNftMetadata()`, which handles:
    - `data:application/json;base64,...` and `data:application/json,...` (synchronous)
@@ -226,7 +226,20 @@ ERC-721 implements `balanceOf(address) returns (uint256)` (the count of NFTs own
    - JSON metadata fields: `image`, `image_url`, `imageUrl`, `image_data`, `animation_url` (first non-empty wins)
    - Inline SVG markup → wrapped as `data:image/svg+xml;utf8,...`
 
-7. **Outgoing NFTs / non-safe transfers** — These don't trigger the receiver callbacks. We fall back to the `balanceOf` delta and show `±N` for the collection without specific tokenIds (the `NftAssetInfo.tokenId` field is `null`). For incoming non-safe mints we still get tokenIds via the Enumerable fallback (step 3) or `nextTokenId()` fallback (step 4).
+7. **Outgoing NFTs / non-safe transfers** — ERC-721 sends retain the collection
+   `balanceOf` delta without specific token IDs. ERC-1155 uses successful
+   `TransferSingle`/`TransferBatch` events, netted by contract and token ID, so
+   both individual sends and batch sends show their exact signed quantities.
+   `simulatorCall.ts` keeps the original `eth_call` authoritative while replaying
+   identical simulator calldata/bytecode/state overrides via `eth_simulateV1`,
+   with `debug_traceCall`/callTracer logs as fallback. Only matching simulator
+   output can supplement its asset changes; ERC-20/ERC-721/native results and
+   revert verdicts stay on the original path. Failed trace frames and descendants
+   are ignored. The log projection replaces matching ERC-1155 receipt quantities
+   while preserving captured post-state metadata and removes zero-net round trips.
+   Outgoing-only rows show collection metadata, token ID and amount; they do not
+   claim to have captured a post-state token URI. For incoming non-safe ERC-721
+   mints, Enumerable and `nextTokenId()` discovery remain unchanged.
 
 8. **Two-phase metadata + retry** — Initial simulation returns immediately with `metadataLoading: true` for any NFT whose IPFS/HTTPS fetch hasn't completed yet. The retry loop in `AssetChangesDisplay` then calls `retryTokenMetadata`, which uses the **already-captured `tokenUri` string** (stored on the `AssetChange.nft` entry) — it does NOT re-query the contract, because the post-tx state is no longer available. NFT entries are excluded from the ERC-20 decimals/price retry path entirely.
 
@@ -237,7 +250,12 @@ NFT images render inside an iframe with `sandbox=""` (a unique opaque origin —
 ### NFT-specific limitations
 
 - **Outgoing tokenId tracking** — We only know "user lost N from this collection" via the `balanceOf` delta. The specific tokenIds aren't recoverable without log access.
-- **ERC-1155 outgoing** — Single-arg `balanceOf` reverts and no callback fires for outgoing transfers, so ERC-1155 sends are invisible. (ERC-1155 *receives* via `_safeMint` / `safeTransferFrom` work fine.)
+- **ERC-1155 logging availability** — Outgoing detection needs `eth_simulateV1`
+  or Geth-compatible `debug_traceCall` with callTracer logs. If neither works,
+  or logged execution output differs from the authoritative `eth_call`, retain
+  the original balance/hook preview; outgoing ERC-1155 remains unavailable on
+  that endpoint. Logs, trace frames/depth, batch event size and unique NFT IDs
+  are bounded. Like the other previews, events are supplied by the configured RPC.
 - **Non-Enumerable + non-`nextTokenId` + non-safe-mint ERC-721s** — If a contract uses plain `_mint`, doesn't implement ERC-721 Enumerable, AND doesn't expose `nextTokenId()`, none of the three discovery paths work. We see the count delta but not the tokenId, so the row shows `±N` without an image. Most production ERC-721 contracts (Uniswap V3, Uniswap V4, OpenSea collections, ERC721A, etc.) hit at least one of these paths.
 - **Slow IPFS gateways** — `ipfs.io` is best-effort with a 5s timeout. Users will see the placeholder until the retry loop resolves the metadata (or all 3 retries are exhausted).
 - **Enumerable ordering assumption** — The fallback assumes ERC-721 Enumerable appends new tokens to the end of the owner's list (the OpenZeppelin/standard behavior). For collections that insert in the middle or reorder, the recovered tokenIds may be wrong. Standard implementations are safe.
@@ -256,18 +274,36 @@ See `_docs/ERC5792.md` → "Simulation & Tenderly" for the full flow.
 
 ## Updating the Simulator Contract
 
-If you modify `TxSimulator.sol`:
+Changes to `NftEnumeration.sol` require rebuilding both simulators.
 
-1. `cd /path/to/contracts && forge build`
+1. In the contracts repository, run `forge build --use 0.8.33 --evm-version cancun src/utils/TxSimulator.sol src/utils/CreationPreview.sol`.
 2. Extract **exact** `deployedBytecode.object` from `out/TxSimulator.sol/TxSimulator.json`
-3. Update `SIMULATOR_BYTECODE` in `txSimulation.ts`
-4. Update `SIMULATOR_ABI` / `BATCH_SIMULATOR_ABI` if the function signature changed
+3. Update `SIMULATOR_BYTECODE` in `simulation/simulatorContract.ts`
+4. For `CreationPreview.sol`, use **creation** `bytecode.object` in `simulation/creationPreview.ts` (Solidity 0.8.33, Cancun).
+5. Update `SIMULATOR_ABI` / `BATCH_SIMULATOR_ABI` if the function signature changed
 
 **Critical**: The bytecode must be from the **same compilation run**. Even recompiling the identical source can produce different bytecodes (metadata hash changes), causing `InvalidJump` EVM errors because internal jump offsets differ. Always extract and paste in one step.
 
 ## Limitations
 
-- **Contract deployments**: Skipped (no `to` address for `createAccessList`)
+- **Contract deployments** use CREATE inside the injected sender for positive
+  nonces. The outer self-call consumes one nonce, so the override subtracts one.
+  For nonce zero, a top-level creation `eth_call` runs `CreationPreview.sol`.
+  It delegates to the exact init code at a temporary override address. This
+  preserves the deployment address, constructor sender, origin and value.
+  A temporary child holds the returned runtime for zero-value CALLCODE probes
+  against the new contract's storage. This adds gas overhead and call depth.
+  Both paths inherit the storage-free `NftEnumeration.sol` implementation.
+  TxSimulator seeds the scan from its receiver hooks. The nonce-zero wrapper
+  leaves the sender's code alone and starts with no hooks. It uses the deployer
+  as owner and reads the new collection through its transient runtime reader.
+  Enumeration, deduplication and URI capture happen in memory to preserve
+  constructor storage. Up to 64 additional receipts are returned. Nonce-zero
+  previews omit URIs that would exceed the runtime code size limit, keeping
+  the IDs. Optional matching ERC-1155 logs still apply. Both paths check the
+  created address and read metadata before
+  the simulation ends. Missing decimals fall back to raw units. Nested creations
+  and tokens absent from the candidate list may be missed.
 - **State changes between simulation and execution**: The simulation is a snapshot — chain state may change before the user confirms. A small disclaimer is shown if the simulated tx reverts.
 - **Exotic tokens**: Fee-on-transfer or rebasing tokens may show slightly different amounts than actual execution
 - **Chain support**: Requires `eth_call` state overrides. `eth_createAccessList`

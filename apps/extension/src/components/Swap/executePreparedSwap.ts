@@ -119,7 +119,11 @@ export async function executePreparedSwap({
       });
     }
 
-    if (result.success) return true;
+    if (result.success) {
+      if (result.error) toast({ title: "Check transaction status", description: result.error,
+        status: "warning", duration: 6000 });
+      return true;
+    }
     toast({
       title: "Swap failed",
       description: result.error || "Could not execute swap",

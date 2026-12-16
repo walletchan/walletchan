@@ -1,5 +1,7 @@
 import { isGridPlus7702Disabled, GRIDPLUS_7702_DISABLED_ERROR } from "../gridplus/executionPolicy";
 import { getAccountById as getCurrentAccountById } from "../accounts/repository";
+import { enqueueBunkerRequest } from "../safeBunker/inbox";
+import { normalizeBunkerIngressBatch } from "../safeBunker/ingress";
 /** ERC-5792 request validation and durable two-record queue commit. */
 import { ALLOWED_CHAIN_IDS } from "../../constants/chainRegistry";
 import { BANKR_SUPPORTED_CHAIN_IDS, CHAIN_NAMES } from "../../constants/networks";
@@ -13,16 +15,12 @@ import type { ERC5792Call, WalletConnectRequestMetadata, WalletSendCallsParams }
 import { openExtensionPopup } from "../extensionPopup";
 import {
   capturePendingRequestAuthorizationCommitSnapshot,
-  pendingRequestLifecycleErrors,
-  validatePendingRequestAuthorization,
+  pendingRequestLifecycleErrors, validatePendingRequestAuthorization,
 } from "../requests/pendingRequestLifecycle";
 import { writeResultToStorage } from "../transactions/runtime";
 import {
-  getPendingBatchTxRequestById,
-  bindPendingBatchTxRequestCredential,
-  markPendingBatchTxRequestReady,
-  removePendingBatchTxRequest,
-  savePendingBatchTxRequest,
+  getPendingBatchTxRequestById, bindPendingBatchTxRequestCredential, markPendingBatchTxRequestReady,
+  removePendingBatchTxRequest, savePendingBatchTxRequest,
 } from "../requests/pendingBatchTxStorage";
 import { pinnedBatchTxRequest } from "../requests/pinnedRequest";
 import { validateWalletSendCallsPayload } from "../provider/batchValidation";
@@ -67,20 +65,22 @@ export async function handleWalletSendCalls(
     const resolvedAccount = accountOverride ??
       (typeof tabId === "number" ? await getTabAccount(tabId) : await getActiveAccount());
     const account = resolvedAccount?.type === "gridplus" ? await getCurrentAccountById(resolvedAccount.id) : resolvedAccount;
-    if (resolvedAccount?.type === "gridplus") {
-      if (!account || isGridPlus7702Disabled(account)) {
-        await writeResultToStorage(`batchTxAck:${bundleId}`, { success: false, error: GRIDPLUS_7702_DISABLED_ERROR, code: ERC5792_ERRORS.ATOMIC_NOT_SUPPORTED });
-        return;
-      }
+    if (resolvedAccount?.type === "gridplus" && (account?.type !== "gridplus" || isGridPlus7702Disabled(account))) {
+      await writeResultToStorage(`batchTxAck:${bundleId}`, { success: false, error: GRIDPLUS_7702_DISABLED_ERROR, code: ERC5792_ERRORS.ATOMIC_NOT_SUPPORTED });
+      return;
     }
     const isBankrAccount = account?.type === "bankr";
     const isPKOrSP = supportsEoa7702Execution(account?.type);
     const isImpersonator = account?.type === "impersonator";
+    if (account?.type === "safeBunker") {
+      await enqueueBunkerRequest({ id: bundleId, accountId: account.id, chainId,
+        calls: normalizeBunkerIngressBatch(account, params),
+        routes: [{ kind: "batch", origin: senderOrigin ?? origin, requestId: bundleId,
+          ...(walletConnect ? { topic: walletConnect.topic, remoteId: walletConnect.requestId } : { tabId, frameId }) }] });
+      clearProviderRequestSurfaceHint(senderWindowId); openExtensionPopup(senderWindowId); return;
+    }
     const isSafe = account?.type === "safe";
-    const supportsBatch =
-      !!account &&
-      (getAccountTypeCapabilities(account.type).erc5792Batch ||
-        isImpersonator);
+    const supportsBatch = !!account && (getAccountTypeCapabilities(account.type).erc5792Batch || isImpersonator);
     if (!account || !supportsBatch) {
       await writeResultToStorage(`batchTxAck:${bundleId}`, {
         success: false,

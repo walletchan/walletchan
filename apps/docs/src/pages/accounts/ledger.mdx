@@ -48,8 +48,11 @@ inclusion](/transactions/force-inclusion) through OP Stack or Arbitrum parent-ch
 routes. Arbitrum can require separate device approvals for the L2 transaction
 and its L1 submission.
 
-The built-in Swap/Bridge shortcut, ERC-5792 batches, fee-token gas, and
-EIP-7702/ERC-7715 are not offered. Every Ledger signing feature still requires
+Built-in Swap/Bridge sends each transaction separately, with a device approval
+for each token approval/setup and swap or bridge call. Calls are not batched.
+A rejected or uncertain submission stops the remaining calls; check Activity
+before starting again. ERC-5792 batches, fee-token gas, and EIP-7702/ERC-7715
+are not offered. Every Ledger signing feature still requires
 real-device approval.
 
 ## Troubleshooting

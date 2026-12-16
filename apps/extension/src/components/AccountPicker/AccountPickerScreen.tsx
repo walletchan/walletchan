@@ -1,14 +1,16 @@
+import { useVisibleIdentityAddresses } from "@/hooks/useVisibleIdentityAddresses";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AddIcon, ExternalLinkIcon, SettingsIcon } from "@chakra-ui/icons";
 import { Flex, IconButton, Text } from "@chakra-ui/react";
 
 import type { Account } from "@/chrome/types";
+import { useNetworks } from "@/contexts/NetworksContext";
 import { AccountPickerRow } from "@/components/AccountPickerRow";
 import { CopyButton } from "@/components/CopyButton";
 import SortableAccountPickerRows, {
   type SortableRenderState,
 } from "@/components/SortableAccountPickerRows";
-import { getDefaultAccountExplorerUrl } from "@/components/accountExplorerUtils";
+import { getAccountExplorerUrl } from "@/components/accountExplorerUtils";
 import { getWalletTypeLabel } from "@/components/accountIdentityLabels";
 import {
   FullScreenPicker,
@@ -29,8 +31,9 @@ export interface AccountPickerScreenProps {
   title: string;
   onBack: () => void;
   onAccountSelect?: (account: Account) => void;
-  onAccountSettings: (account: Account) => void;
-  onAddAccount: () => void;
+  onAccountSettings?: (account: Account) => void;
+  onSelectAll?: () => void;
+  onAddAccount?: () => void;
   onAccountsReordered?: (accounts: Account[]) => void;
   mode?: "select" | "manage";
 }
@@ -42,15 +45,18 @@ export default function AccountPickerScreen({
   title,
   onBack,
   onAccountSelect,
+  onSelectAll,
   onAccountSettings,
   onAddAccount,
   onAccountsReordered,
   mode = "select",
 }: AccountPickerScreenProps) {
+  const { networksInfo } = useNetworks();
   const [query, setQuery] = useState("");
   const [reorderError, setReorderError] = useState<string | null>(null);
   const pickerRef = useRef<HTMLDivElement>(null);
   const activeAccountRowRef = useRef<HTMLElement | null>(null);
+  const visibleAddresses = useVisibleIdentityAddresses(pickerRef);
   const seedGroupMap = useSeedGroupMap(accounts);
   const {
     identities,
@@ -58,7 +64,9 @@ export default function AccountPickerScreen({
     getDisplayName,
     getEnsAvatar,
     getSecondaryIdentity,
-  } = useAccountIdentityLabels(accounts);
+  } = useAccountIdentityLabels(accounts, 1, {
+    resolveAddresses: visibleAddresses, priorityAddress: activeAccount?.address,
+  });
 
   const normalizedQuery = query.trim().toLowerCase();
   const filteredAccounts = useMemo(() => {
@@ -118,7 +126,7 @@ export default function AccountPickerScreen({
   };
 
   const openAccount = (account: Account) => {
-    if (mode === "manage") onAccountSettings(account);
+    if (mode === "manage") onAccountSettings?.(account);
     else onAccountSelect?.(account);
   };
 
@@ -127,7 +135,7 @@ export default function AccountPickerScreen({
     sortableState?: SortableRenderState,
   ) => {
     const isActive = account.id === activeAccount?.id;
-    const explorerHref = getDefaultAccountExplorerUrl(account.address);
+    const explorerHref = getAccountExplorerUrl(account, networksInfo);
 
     return (
       <AccountPickerRow
@@ -161,7 +169,7 @@ export default function AccountPickerScreen({
                 variant="ghost"
               />
             )}
-            {mode === "select" && (
+            {mode === "select" && onAccountSettings && (
               <IconButton
                 aria-label={`Settings for ${getDisplayName(account)}`}
                 icon={<SettingsIcon />}
@@ -181,7 +189,7 @@ export default function AccountPickerScreen({
       ref={pickerRef}
       title={title}
       onBack={onBack}
-      trailing={
+      trailing={onAddAccount && (
         <IconButton
           aria-label="Add account"
           icon={<AddIcon boxSize={4} />}
@@ -193,7 +201,7 @@ export default function AccountPickerScreen({
           onClick={onAddAccount}
           _hover={{ color: "accent.highlight", bg: "surface.raisedHover" }}
         />
-      }
+      )}
       controls={
         <FullScreenPickerSearch
           label="Search accounts"
@@ -204,9 +212,16 @@ export default function AccountPickerScreen({
         />
       }
     >
+      {onSelectAll && !normalizedQuery && (
+        <FullScreenPickerGroup label={null}>
+          <ListItem interactive aria-pressed={!activeAccount} tone={!activeAccount ? "highlight" : "default"} onClick={onSelectAll}>
+            <ListItemContent><ListItemTitle>All accounts</ListItemTitle></ListItemContent>
+          </ListItem>
+        </FullScreenPickerGroup>
+      )}
       {filteredAccounts.length > 0 ? (
         <>
-          {!normalizedQuery && accounts.length > 1 ? (
+          {!onSelectAll && !normalizedQuery && accounts.length > 1 ? (
             <SortableAccountPickerRows
               accounts={accounts}
               label={null}
@@ -233,7 +248,7 @@ export default function AccountPickerScreen({
         />
       )}
 
-      <FullScreenPickerGroup label={null}>
+      {onAddAccount && <FullScreenPickerGroup label={null}>
         <ListItem interactive onClick={onAddAccount}>
           <ListItemMedia>
             <Flex
@@ -251,7 +266,7 @@ export default function AccountPickerScreen({
             <ListItemTitle>Add account</ListItemTitle>
           </ListItemContent>
         </ListItem>
-      </FullScreenPickerGroup>
+      </FullScreenPickerGroup>}
     </FullScreenPicker>
   );
 }

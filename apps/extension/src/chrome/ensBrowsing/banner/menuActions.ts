@@ -1,4 +1,5 @@
 import { ensHistoryUrl, ensLimoUrl, gnsGatewayUrl, web3GatewayUrl } from "@/constants/externalUrls";
+import { buildHostedGatewayUrl as hostedUrl } from "../gateway";
 import { currentPagePath } from "./pageState";
 import { openGatewayWithBypass } from "./transport";
 import type { BannerRefs, BannerTabContext } from "./types";
@@ -32,7 +33,7 @@ export function wireBannerMenu(
   }
 
   const isWei = /\.wei$/i.test(context.ensName);
-  const isWeb3 = !isWei && !isGwei && context.kind === "web3" && !!context.contractAddress;
+  const isWeb3 = !isWei && !isGwei && context.kind === "web3";
   if (isWeb3 || isGwei || isWei) {
     const label = refs.openGatewayItem.querySelector("span");
     if (label) {
@@ -59,7 +60,9 @@ export function wireBannerMenu(
   });
   refs.openGatewayItem.addEventListener("click", () => {
     closeMenu();
-    const url = buildHostedGatewayUrl(context, currentPagePath());
+    const url = location.protocol === "chrome-extension:"
+      ? hostedUrl("web3", context.ensName, currentPagePath())
+      : buildHostedGatewayUrl(context, currentPagePath());
     openGatewayWithBypass(url);
   });
 }

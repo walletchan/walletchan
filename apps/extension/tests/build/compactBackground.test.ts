@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
-import { compactBackground } from "../../scripts/build/compactBackground";
+import { compactExecutable } from "../../scripts/build/compactExecutable";
 
 async function render(code: string, format = "es", fileName = "background.js", sourcemap = false) {
-  const hook = compactBackground().renderChunk;
+  const hook = compactExecutable("background").renderChunk;
   assert.equal(typeof hook, "function");
   return (hook as Function)(code, { fileName }, { format, sourcemap });
 }

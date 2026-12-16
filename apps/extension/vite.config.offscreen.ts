@@ -1,3 +1,4 @@
+import { compactExecutable } from "./scripts/build/compactExecutable";
 import { gridPlusCspCompatibility } from "./scripts/gridplus-build-boundary";
 import { defineConfig, type Plugin } from "vite";
 import path from "path";
@@ -44,7 +45,12 @@ export default defineConfig({
       "reflect-metadata": "reflect-metadata/lite",
     },
   },
-  plugins: [...sharedConfig.plugins, gridPlusCspCompatibility(), hardwareOffscreenCspBoundary()],
+  plugins: [
+    ...sharedConfig.plugins,
+    gridPlusCspCompatibility(),
+    ...(process.env.VITE_GRIDPLUS_ENABLED === "true" ? [compactExecutable("offscreen")] : []),
+    hardwareOffscreenCspBoundary(),
+  ],
   build: {
     ...sharedBuildConfig,
     outDir: `${buildDir}/static/js`,

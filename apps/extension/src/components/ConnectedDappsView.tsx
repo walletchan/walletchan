@@ -1,3 +1,5 @@
+import { dappLaunchUrl } from "@/chrome/dapp/onchainOrigin";
+import { browserFaviconForHostname } from "@/lib/browserFavicon";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CloseIcon, ExternalLinkIcon } from "@chakra-ui/icons";
 import {
@@ -10,7 +12,6 @@ import {
 } from "@chakra-ui/react";
 import type { DappPermission } from "@/chrome/requests/dappPermissionStorage";
 import DappSiteIcon from "@/components/DappSiteIcon";
-import { googleFaviconUrl } from "@/constants/externalUrls";
 import { useDappOriginFormatter } from "@/hooks/useDappOriginDisplay";
 import {
   AppHeader,
@@ -151,7 +152,7 @@ export default function ConnectedDappsView({ onBack }: ConnectedDappsViewProps) 
                       justifyContent="flex-start"
                       textAlign="start"
                       gap={3}
-                      onClick={() => chrome.tabs.create({ url: permission.origin })}
+                      onClick={() => chrome.tabs.create({ url: dappLaunchUrl(permission.origin) })}
                       _hover={{ bg: "surface.raisedHover" }}
                       _active={{ bg: "surface.sunken" }}
                     >
@@ -159,7 +160,7 @@ export default function ConnectedDappsView({ onBack }: ConnectedDappsViewProps) 
                         src={
                           displayOrigin.faviconSrc ||
                           permission.favicon ||
-                          googleFaviconUrl(permission.hostname, 64)
+                          browserFaviconForHostname(permission.hostname, 64)
                         }
                         fallbackSrc={displayOrigin.faviconFallbackSrc}
                         label={displayOrigin.label}

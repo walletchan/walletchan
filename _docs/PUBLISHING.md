@@ -93,10 +93,57 @@ release source; rebuild if the merged source differs from the validated branch.
 
 ### 2. GitHub Actions builds the release
 
+The repository Actions secret `VITE_DEFILLAMA_SEARCH_KEY` is required for
+release packaging. The workflow passes it to both Chrome and Firefox builds
+so dapp directory search is configured consistently with local store builds,
+and fails before Chrome packaging if it is missing. The search key is embedded
+in the distributed extension; keep its literal value out of source control.
+
 The [release workflow](/.github/workflows/release.yml) triggers on `v*` tags and:
 
-1. Runs `pnpm zip` (which builds the extension and creates the zip)
-2. Publishes `walletchan-vX.Y.Z.zip` to [GitHub Releases](https://github.com/walletchan/walletchan/releases)
+1. Builds the Chrome and Firefox ZIPs with `pnpm zip` and `pnpm zip:firefox`.
+2. Generates `SHA256SUMS` for the exact final ZIPs.
+3. Creates or resumes a draft release and uploads both ZIPs and the checksum file.
+4. Requires exactly those three assets, downloads them again and checks every
+   byte against the local build hashes. Rechecks the remote tag against the
+   built source commit before publication.
+5. Publishes the draft. Repository immutable releases must be enabled: GitHub
+   locks the assets/tag and automatically signs a release attestation.
+6. Requires the published release to report `immutable: true`, then runs
+   `gh release verify` and `gh release verify-asset` for all three assets.
+
+`.github/scripts/publish-release.mjs` owns this sequence. Release jobs are
+serialized per tag. Draft lookup falls back to the paginated releases list
+when GitHub's by-tag endpoint returns 404; it rejects multiple matches and
+keeps other API errors fatal. The workflow checks out release tooling separately from
+source, so a manual dispatch from master can use current publishing safeguards
+while building an unchanged older tag. The publishing helper's fixture tests
+run before dependency installation.
+
+An administrator can enable and check the repository setting with:
+
+```bash
+gh api --method PUT repos/walletchan/walletchan/immutable-releases
+gh api repos/walletchan/walletchan/immutable-releases
+```
+
+Enablement applies to future publications; existing published releases do not
+become immutable automatically. The workflow token only needs `contents: write`;
+it does not receive administration permissions or a permanent signing key.
+
+After downloading release assets, users can verify them with a recent GitHub CLI:
+
+```bash
+gh release verify vX.Y.Z --repo walletchan/walletchan
+gh release verify-asset vX.Y.Z ./walletchan-vX.Y.Z.zip --repo walletchan/walletchan
+gh release verify-asset vX.Y.Z ./walletchan-firefox-vX.Y.Z.zip --repo walletchan/walletchan
+sha256sum -c SHA256SUMS
+```
+
+The signed attestation binds the release tag, commit and asset digests. It is
+release-integrity evidence, not a claim of reproducible builds or independent
+build-provenance attestation. Published ZIPs cannot be replaced or extended;
+corrections require a new version. Release titles and notes remain editable.
 
 Release notes come from the matching version section in the root `CHANGELOG.md`,
 with its full-changelog link. `.github/scripts/release-notes.mjs` extracts that
@@ -124,6 +171,22 @@ Users can download the zip from GitHub Releases and load it as an unpacked exten
 
 Once approved, **CWS users** receive the update.
 
+### Retry an unpublished tag or draft
+
+The Release workflow also supports `workflow_dispatch` with an existing `tag`
+whose release is missing or still draft. Dispatch it from `master` to use
+current CI tooling while checking out and building the unchanged tagged source. The workflow verifies
+the tag/version and commit, installs pinned Anvil and Playwright Chromium, runs
+the full security suite, and requires a clean checkout before packaging. Do not
+move a released tag to repair CI. The publisher refuses an already published
+release without uploading or replacing anything. Retry packaging only while
+missing or draft. If publication succeeded but the final verification step
+failed, rerun the verification commands above; do not rebuild or republish.
+
+```bash
+gh workflow run release.yml --ref master -f tag=vX.Y.Z
+```
+
 ### Manual release (optional)
 
 The one-off `Recover v4.1.0 release` workflow builds the original Chrome release
@@ -142,7 +205,17 @@ pnpm zip        # builds + zips with `key` (for GitHub Release)
 pnpm zip:cws    # builds + zips without `key` (for CWS upload)
 ```
 
-Then upload `apps/extension/zip/walletchan-vX.Y.Z.zip` to a new GitHub release.
+Also build the Firefox release ZIP with `pnpm zip:firefox`. Use the shared
+publisher from a checkout of the exact tagged source, with prepared release
+notes and a Contents-write GitHub token:
+
+```bash
+GITHUB_REPOSITORY=walletchan/walletchan node .github/scripts/publish-release.mjs vX.Y.Z /path/to/release-notes.md
+```
+
+For historical source without this helper, use the current helper's absolute
+path while keeping the tagged source checkout as the working directory. Never
+publish an empty release first: all assets must be verified while still draft.
 
 ## GitHub Releases (Sideloading)
 
@@ -306,29 +379,47 @@ mismatched account IDs.
 | next    | Deferred onboarding seed backup                                       | `seedGroups[*].backupPending?: true` is optional non-secret metadata set only for newly generated onboarding wallets. Existing/imported groups omit it; no eager migration or ciphertext rewrite. Verify reminder persistence across lock/restart and exact-group removal after master-authorized confirmation. |
 | next    | Transactional onboarding + lazy/authenticated key hardening             | Fresh setup writes the additive, non-secret `onboardingInitialization` marker before any wallet material. Missing is normal for existing users; a complete wallet is never rolled back because marker cleanup failed, while an owned/abandoned incomplete setup can be removed safely. `passkeyUnlock` is created only after explicit biometric setup. Missing data means biometric unlock is disabled. V1 passkeys remain readable; passkey setup atomically adds the V2 dedicated-key mnemonic vault and authenticated key check, while ordinary password unlock does not rewrite V1 phrases. A partial older `encryptedVaultKeyMaster` + legacy `encryptedApiKey` state converts on the next master unlock, while passkey/agent unlock fails clearly until then. Missing/invalid `autoLockTimeout` becomes the finite 15-minute default; an exact stored `0` remains explicit Never. Browsers without native `storage.session` proactively delete old fallback password-recovery halves and keep Never sessions in memory only; the cleanup also removes stale local fallback ciphertext after a browser later gains native session support without disrupting a valid current native session. Wallet reset rotates `walletConnectStorageNamespace` so replacement wallets cannot inherit SDK sessions, and clears bounded encrypted `sponsoredTransferIntents` retry state. Optional pending-request authority/tag fields and `txHistory.broadcastUncertain` are additive; old stored rows remain decodable and routes fail closed rather than guessing missing authority. No install-time secret decryption or destructive key-format migration is required. Reset, passkey removal, and master-password change clear the passkey wrapper. |
 
+### Local reputation snapshot updates (next)
+
+This change adds only the disposable `walletchan-reputation-v1` IndexedDB cache.
+Existing wallet keys, permissions, and pending request shapes are unchanged;
+no eager migration or unlock is needed. Refresh packaged snapshots with
+`pnpm --filter @walletchan/extension exec tsx scripts/sync-reputation-snapshots.ts`
+before packaging. Validate their schemas/revisions, empty/corrupt/stale caches,
+first-run offline coverage, worker restarts, and local connection checks with
+zero hostname/search/favicon egress. Compare the candidate against the actual
+latest released Chrome ZIP in a disposable profile, setting
+`EXTENSION_QA_BASELINE_VERSION` to that release. Backend legacy endpoints remain
+available for older clients; do not retire them with this release.
+
 ### Testing an update locally
 
 Use a disposable browser profile with synthetic accounts. Never delete credential
 or vault keys from a real wallet to simulate an older version: doing so can
 remove the only wrapper that recovers its keys.
 
-Build the released `v4.1.0` source in a separate temporary directory, and build
-the candidate normally with `pnpm build:extension`. Then run:
+Extract the released `v4.2.0` Chrome ZIP in a separate temporary directory (or
+build that tag), and build the candidate normally with `pnpm build:extension`.
+Then run:
 
 ```bash
-EXTENSION_QA_BASELINE_BUILD=/absolute/path/to/v4.1.0/apps/extension/build \
+EXTENSION_QA_BASELINE_BUILD=/absolute/path/to/v4.2.0/build \
   pnpm --filter @walletchan/extension qa:extension:upgrade
 ```
 
 The runner creates encrypted records through the released background handlers,
 then updates a copy of that extension in the same Chromium profile and origin.
-Only the temporary candidate copy receives a synthetic version bump and an
-update-event observer; repository manifests and the user's browser are untouched.
+The temporary copies share a disposable public identity key; only the candidate
+copy receives a synthetic version bump and an update-event observer. Repository
+manifests and the user's browser are untouched.
 It checks the actual update lifecycle, repeats a restart and update hook,
 verifies local/sync records and IndexedDB history, and exercises master/agent unlock, local signing,
 master-only recovery, and an existing pending request returning after unlock.
-Both explicit Never and 15-minute auto-lock settings are covered. Public Ledger/Safe metadata is preserved; this is not a hardware or
-Safe execution test. Bankr ownership verification uses a local fixture signer.
+Both explicit Never and 15-minute auto-lock settings, full-size Unicode personal
+messages, and the exact intended Base/Sepolia/Tempo default-RPC replacements are
+covered; custom endpoints and all other settings must remain equal. Set
+`EXTENSION_QA_BASELINE_VERSION` explicitly when testing an older release. Public
+Ledger/Safe metadata is preserved; this is not a hardware or Safe execution test. Bankr ownership verification uses a local fixture signer.
 All profiles are removed in `finally`; no transaction is broadcast.
 
 Frozen older vault/passkey fixtures and migration tests additionally cover legacy
@@ -351,3 +442,182 @@ Before every release that touches `chrome.storage`:
 - **Never commit the .pem file** to the repository (it's in `.gitignore`)
 - The website API caches GitHub responses for 5 minutes to avoid rate limits
 - CWS publishing info and permission justifications are in `CHROME_WEBSTORE.md`
+
+### Sepolia default RPC compatibility (next release)
+
+Ethereum Sepolia now defaults to the live-verified PublicNode endpoint. The shared
+network normalizer upgrades only exact saved copies of the retired shipped dRPC
+default; background reads work before the UI opens, and the existing locked
+`ensureNetworksInfo` path persists the change once. This changes no key or record
+shape and needs no secret access or eager install-time migration. Check trailing
+slashes, old chain-name aliases, custom RPC preservation and repeated startup.
+
+### Bunker notification-index compatibility
+
+The additive safeBunkerPendingV1 key holds only account/request IDs and creation
+time. Older journals remain readable without migration or ciphertext changes.
+On the next authenticated pending-request load, synchronizeBunkerPendingIndex
+reconstructs the index under the owning domain lock and skips unchanged writes.
+Before first unlock, the existing unsigned inbox still contributes to the badge.
+Check missing-index repair twice, unchanged encrypted journal bytes, inbox/index
+deduplication, badge persistence while locked, removal after submission/rejection,
+account deletion and reset cleanup. Never use notification hints for authority.
+
+Bunker history rotation metadata is additive and optional: older rows render
+without the card until unlocked journal reconciliation backfills public
+addresses and indices from each operation's review. No install-time seed
+access or encrypted-journal rewrite is needed.
+
+Bunker pending-deployment checks: verify an unsigned preparation adds no account;
+a broadcast attempt publishes a selectable pending account and both Activity rows.
+Lock/restart preserves it without permitting owner execution. A mined success
+updates both rows; canonical three-confirmation verification clears pending state
+without stealing the selected account. Missing history repairs idempotently. Check
+reverted/uncertain submission, exact retry, gas payer history attribution and old
+confirmed accounts with no deploymentPending field.
+
+
+## Safe Bunker release checks
+
+Current behavior is specified in
+[SAFE_BUNKER_IMPLEMENTATION.md](./SAFE_BUNKER_IMPLEMENTATION.md) and
+[SAFE_BUNKER_DERIVATION.md](./SAFE_BUNKER_DERIVATION.md). No dedicated-phrase alpha
+reader, dual derivation fallback or automatic conversion exists. Do not silently
+wipe user data or advertise current discovery as recovery of incompatible alpha
+identities. Ordinary released mnemonic/account/auth data remains data-preserving.
+
+Before releasing Bunker changes:
+
+- Audit source-group retention, zero-EOA derivation/backup, password/passkey
+  hydration, reset/onboarding ownership and current storage formats in STORAGE.md.
+- Preserve master-only Bunker operations; do not infer authority from an unlocked
+  general key, notification index, initial public snapshot or a UI checkbox.
+- Run Bunker identity/runtime/history tests, account/auth/request/Safe regressions
+  appropriate to the change, UI checks, typecheck and full pnpm build:extension.
+  Disposable Anvil tests prove synthetic behavior, not all public RPC networks.
+- Manually accept create/import/shared backup, manual Find/Add existing, same-page
+  deployment, both Activity histories, per-account default payer, exact retry,
+  owner recovery/removal, lock/restart and network restrictions. Physical Ledger
+  approval/rejection needs device QA. Do not claim an unimplemented Trezor path.
+- Preserve encrypted deployment evidence and exposure journals when removing
+  display surfaces or Activity rows. Explicit account removal deletes its Bunker
+  records; last-source-account removal clears the phrase/group too. Verify both
+  removal orders with mixed regular/Bunker accounts and Bunkers across chains.
+  No extra recovery-details backup is required.
+- Verify canonical onchain reverts show the red Home rotation shortcut and badge,
+  survive reload/lock, permit a new request with the same n+1, and clear only after
+  successful confirmed spending or manual rotation. Check multiple accounts,
+  approval-count coexistence, failed Activity/bundle receipts and index repair.
+- Disclose chain/infrastructure restrictions and incompatible-alpha limitations.
+  Do not downgrade to a build unaware of the current identity/journal keys.
+
+safeBunkerBindingsV2 stores public source/chain references; safeBunkerJournalsV2
+stores encrypted operations/exposure and operational deployment evidence. Source
+phrases and backup reminders remain in the ordinary mnemonic/seed-group lifecycle.
+This documentation cleanup does not migrate storage or publish a release.
+
+### Safe Bunker ERC-4337 release checks
+
+- Deploy the Safe-aware Pimlico proxy before enabling the matching extension.
+- Verify module/setup/EntryPoint runtime pins on each target chain.
+- Verify module-required v3 deployment, rediscovery, import and restart/recovery;
+  module-free Bunkers have no supported compatibility or upgrade path.
+- Run Safe Bunker, shared fee-payment, proxy and account/auth/hardware regressions.
+- Verify five earlier signed attempts cannot starve a later recovery, including
+  RPC errors and restart of the persisted reconciliation cursor. Exercise shared
+  calldata boundaries and legacy inbox rejection with failed result delivery,
+  stale handoff and agent rejection. Old journals/inboxes without the new optional
+  cursor/rejection fields remain readable without eager migration. Rollback must
+  preserve support for those additive fields; no released wallet key is replaced.
+- Verify orphaned import/expiry anchors recover only through master-authorized
+  confirmed proof replacement and explicit rotation; preserve signature evidence
+  and reject a moving/mismatched proof without writes. Exercise byte-limited
+  journals below ninety records through queue, review, signing and settlement,
+  retaining unresolved signatures, pending delivery and recovery headroom.
+- Complete live Pimlico native/ERC-20 billing acceptance and Ledger/Trezor device
+  QA. Disposable-node and mocked-provider results do not replace those checks.
+- Rollback must retain the new optional journal fields and required module
+  configuration; an older binary that rejects the module is not a safe rollback.
+
+### Signature-history upgrade verification
+
+For the additive history v4 schema, verify older databases upgrade without changing
+transaction/asset-transfer records. Missing signature stores/data are normal on
+older installs. Sign a message after unlock, restart/reunlock and verify the
+encrypted entry can still be read. Confirm password change preserves readability,
+transaction-history clear preserves signatures, signature clear preserves coverage
+state, and full wallet reset clears all three signature stores. Verify shared account
+metadata is counted once, retained while referenced and removed on final
+prune/discard/clear. Export schema v2 groups signatures under account ID with
+address/type once. This feature has no released older signature format: local
+development data has already been normalized; the temporary converter and UI
+route have been removed. Recording has no retroactive off-chain backfill. Check
+JSON export in Chromium and Firefox; real Ledger/Trezor signing remains a device QA gate.
+
+### Per-tab account selection migration
+
+Verify an old `storage.sync.tabAccounts` map near 8 KiB copies to local storage
+without changing the selected account for any tab. Local presence, including an
+empty map, is the migration commit marker; the old sync copy is read-only for one
+release cycle. Test reload and update, repeated migration, copy failure (legacy
+source preserved), subsequent local edits, and reset/onboarding removal of both
+areas. No credential or vault migration is involved.
+
+Bunker swap-history metadata is additive and optional. Verify journals without
+swapMeta still load, new metadata survives authenticated restart/compaction, and
+history repair is idempotent. Older swaps that never retained the pair cannot
+be reconstructed as swaps from arbitrary CALLs or receipt transfers alone.
+
+### Bunker Send/staking parity reload checks
+
+The optional encrypted Bunker `transferMeta` and `nativeMax` journal fields need
+no eager migration. Reload checks should include an old journal without them,
+new native/ERC-20 Send Activity rows, and a native MAX request with self-paid
+ETH, an existing EntryPoint deposit, an EOA payer, and an ERC-20 fee token. Verify
+the exact adjusted amount before confirming. Check Base staking approval/deposit,
+redeem and claim via the Bunker confirmation, plus non-Base blocking. Deployment
+maximum fees should show fiat when the native-price transport succeeds. Browser
+and real-device acceptance remain separate from automated no-device regressions.
+
+### Bunker review restoration acceptance
+
+Reload/lock a pending in-wallet swap and verify the normal swap overview and
+fresh price-impact acknowledgement and no refresh button on a healthy review.
+Use error Retry to refresh an expired route: the old unsigned
+request must be rejected before a new firm quote/review; a request signed in
+another window must stay on status/recovery. Group then separate Send/Swap
+requests and verify metadata/context survive; grouped swaps must require
+separation for review. Delete a remembered EOA payer and verify self fallback,
+including an unsigned stale review. Exercise native MAX with custom calldata
+using self/native, self/ERC-20 and EOA gas payment. Existing journals without the
+new optional context/member fields must still decode; unsigned legacy swaps
+without refresh inputs show recreation guidance.
+
+### Safe Bunker onboarding acceptance
+
+Check Import or connect → Import → Safe Bunker separately from normal Seed
+Phrase import. A valid original phrase should lead to password, automatic
+existing-Bunker discovery, chain selection and normal success/open-wallet.
+Verify no EOA or deployment transaction is created. Test no results, partial RPC
+failures, incorrect phrases, password validation, Retry, cancellation and lock
+before/during discovery. With multiple selected networks, a later failure must
+preserve already imported accounts and offer explicit completion. Close/reload
+before account commit to exercise owned initialization recovery; after commit,
+Bunker-only setup must remain configured with its phrase/binding/journal intact.
+Existing seed/private-key/Bankr/Safe/Ledger/Trezor/view-only onboarding must retain
+its previous behavior; hardware acceptance remains manual.
+
+### Base default RPC compatibility
+
+Base uses the official `https://mainnet.base.org` public endpoint. Exact saved
+copies of `https://base.drpc.org` (including trailing slashes) use the existing
+shared default normalization and idempotent `ensureNetworksInfo` persistence.
+Distinct custom endpoints and visibility settings remain intact; no key or
+record shape changes. Verify fresh settings, saved defaults and custom RPCs.
+
+### Tempo mainnet RPC compatibility
+
+Tempo mainnet (4217) uses `https://rpc.tempo.xyz`. Exact saved Presto URLs
+(`https://rpc.presto.tempo.xyz`, including trailing slashes) upgrade through the
+shared default normalizer and existing idempotent persistence. Custom RPCs
+and Tempo Moderato testnet (42431) remain unchanged. No storage shape changes.

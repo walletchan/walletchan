@@ -159,12 +159,11 @@ test("Ledger requests remain reviewable and immutable until hardware approval", 
     signature,
     txUi,
     txActions,
-    txNotice,
-    txPrimaryAction,
     signatureUi,
     signatureScreen,
     status,
     sharedStatus,
+    actionNotice,
   ] = await Promise.all([
       source("src/chrome/ledger/transactionExecution.ts"),
       source("src/chrome/ledger/signatureConfirmation.ts"),
@@ -172,8 +171,6 @@ test("Ledger requests remain reviewable and immutable until hardware approval", 
         "src/components/TransactionConfirmation/TransactionConfirmation.tsx",
       ),
       source("src/components/TransactionConfirmation/ConfirmationActions.tsx"),
-      source("src/components/TransactionConfirmation/TransactionActionNotice.tsx"),
-      source("src/components/TransactionConfirmation/TransactionPrimaryAction.tsx"),
       source(
         "src/components/SignatureConfirmation/SignatureRequestConfirmation.tsx",
       ),
@@ -184,6 +181,7 @@ test("Ledger requests remain reviewable and immutable until hardware approval", 
       source(
         "src/components/HardwareWallet/HardwareWalletSigningStatus.tsx",
       ),
+      source("src/components/TransactionConfirmation/TransactionActionNotice.tsx"),
     ]);
 
   const txSigning = transaction.indexOf("const signerInput =");
@@ -210,16 +208,11 @@ test("Ledger requests remain reviewable and immutable until hardware approval", 
     txUi,
     /requestState=\{isLedgerWaiting \? "ready" : actions\.state\}/,
   );
-  assert.match(
-    txUi,
-    /actions\.state === "error"\s*\? "Retry the review before confirming"/,
-  );
-  assert.match(txUi, /disabledReason=\{confirmDisabledReason\}/);
-  assert.match(txPrimaryAction, /confirmDisabledReason=\{disabledReason\}/);
-  assert.match(txNotice, /isHardwareAccountType\(accountType\)/);
-  assert.match(txNotice, /<HardwareAccountSigningStatus accountType=\{accountType\} active=\{hardwareWaiting\}/);
-  assert.match(txNotice, /<RequestRetryNotice/);
-  assert.match(txNotice, /actions\.handleRetry\(\)/);
+  assert.match(txUi, /<TransactionActionNotice/);
+  assert.match(actionNotice, /actions\.state === "error" && !!actions\.error/);
+  assert.match(actionNotice, /<RequestRetryNotice/);
+  assert.match(actionNotice, /isHardwareAccountType\(accountType\)/);
+  assert.match(actionNotice, /active=\{hardwareWaiting\}/);
   assert.match(signatureUi, /loadingText=\{isLedgerWaiting \? "Waiting"/);
   assert.match(
     signatureUi,

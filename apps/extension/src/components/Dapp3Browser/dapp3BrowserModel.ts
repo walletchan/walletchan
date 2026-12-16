@@ -3,7 +3,6 @@ import {
   ensLinkUrl,
   gnsGatewayUrl,
   web3GatewayUrl,
-  googleFaviconUrl,
 } from "@/constants/externalUrls";
 import type { EnsBookmark } from "@/chrome/ensBrowsing/bookmarks";
 import type { CachedResolve } from "@/chrome/ensBrowsing/cache";
@@ -119,7 +118,7 @@ export function connectedFavoriteOrigins(
 ): ReadonlySet<string> {
   return new Set(
     bookmarks
-      .map((bookmark) => bookmark.launchUrl)
+      .map((bookmark) => bookmark.launchUrl ?? (bookmark.kind === "web3" ? "onchain://" + bookmark.ensName : undefined))
       .filter((url): url is string => typeof url === "string"),
   );
 }
@@ -164,7 +163,7 @@ export function favoriteDappDisplayUrl(bookmark: EnsBookmark): string {
     : `${bookmark.ensName}${bookmark.path}`;
 }
 
-export function favoriteDappFaviconUrl(bookmark: EnsBookmark): string {
+export function favoriteDappFaviconUrl(bookmark: EnsBookmark): string | undefined {
   const favicon = bookmark.favicon?.trim();
   if (
     favicon &&
@@ -175,25 +174,14 @@ export function favoriteDappFaviconUrl(bookmark: EnsBookmark): string {
   }
 
   if (bookmark.launchUrl) {
-    return googleFaviconUrl(favoriteDappDisplayUrl(bookmark), 64);
+    return undefined;
   }
 
   const gatewayOrigin = bookmarkGatewayOrigin(bookmark);
-  if (!gatewayOrigin) return googleFaviconUrl(bookmark.ensName, 64);
+  if (!gatewayOrigin) return undefined;
   return `${gatewayOrigin}${favicon ? gatewayAssetPath(favicon) : "/favicon.ico"}`;
 }
 
-export function favoriteDappFaviconFallbackUrl(bookmark: EnsBookmark): string {
-  const hostname = bookmark.launchUrl
-    ? favoriteDappDisplayUrl(bookmark)
-    : (() => {
-        const gatewayOrigin = bookmarkGatewayOrigin(bookmark);
-        return gatewayOrigin
-          ? new URL(gatewayOrigin).hostname
-          : bookmark.ensName;
-      })();
-  return googleFaviconUrl(hostname, 64);
-}
 
 export function favoriteDappBrowserFaviconPageUrl(
   bookmark: EnsBookmark,
@@ -221,7 +209,7 @@ export function bookmarkForConnectedDapp(
   return {
     ensName: dapp.hostname,
     path: "/",
-    launchUrl: dapp.origin,
+    ...(dapp.origin.startsWith("onchain://") ? { kind: "web3" as const } : { launchUrl: dapp.origin }),
     title: dapp.title,
     favicon: dapp.favicon,
     addedAt,

@@ -217,8 +217,7 @@ export function getSignatureIntent({
   if (isSiwe) {
     return {
       title: `Sign in to ${originHostname}`,
-      description:
-        "This proves control of your wallet without sending a transaction.",
+      description: "",
     };
   }
 
@@ -241,8 +240,7 @@ export function getSignatureIntent({
         : originHostname;
     return {
       title: `Authorize ${application}`,
-      description:
-        "Review the structured fields below before authorizing this request.",
+      description: "",
     };
   }
 

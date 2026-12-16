@@ -1,3 +1,4 @@
+import { ACTIVITY_WALLET_UI_MESSAGE_TYPES } from "./activityMessageTypes";
 /**
  * Security audience for every message handled by the background composition root.
  *
@@ -9,6 +10,7 @@
  * ENS browsing messages are intentionally not listed here. They are handled
  * before the main router and enforce their own page-specific sender policy.
  */
+import { BACKGROUND_SAFE_BUNKER_MESSAGE_TYPES } from "./safeBunkerMessageTypes";
 import { PRIVACY_WALLET_UI_MESSAGE_TYPES } from "./privacyMessageTypes";
 export const PROVIDER_MESSAGE_TYPES = [
   "openProviderRequestSidePanel",
@@ -81,6 +83,8 @@ export const WALLET_UI_MESSAGE_TYPES = [
   "updateCallInCrossDappBatch",
   "rejectCrossDappBatch",
   "confirmCrossDappBatch",
+
+  ...BACKGROUND_SAFE_BUNKER_MESSAGE_TYPES,
 
   // Account and seed phrase management
   "addBankrAccount",
@@ -159,15 +163,7 @@ export const WALLET_UI_MESSAGE_TYPES = [
   "initiateErc7715PermissionRevoke",
   "getPendingWatchAssetRequests",
   "getPendingAddChainRequests",
-  "getTxHistory",
-  "getTxHistoryPage",
-  "getSendRecipientReferences",
-  "getTxHistoryItem",
-  "getTransactionCalldata",
-  "resolveHistoryNftMetadata",
-  "getProcessingTxs",
-  "getFailedTxResult",
-  "checkPendingTxReceipt",
+  ...ACTIVITY_WALLET_UI_MESSAGE_TYPES,
 
   // Secret operations and migration
   "migrateFromLegacy",
@@ -246,6 +242,7 @@ export const WALLET_UI_MESSAGE_TYPES = [
   "getDappConnectionContext",
   "getPendingDappConnectionRequests",
   "getDappConnectionReputation",
+  "getDappConnectionFavicon",
   "confirmDappConnection",
   "rejectDappConnection",
   "revokeDappPermission",

@@ -43,6 +43,7 @@ export function RecipientSection({
     isResolving,
     isLoadingExtras,
     isValid,
+    networkMismatch,
     resolvedAddress,
     resolvedName,
     error,
@@ -55,7 +56,7 @@ export function RecipientSection({
     suggestions,
     selectRecipientAddress,
   } = recipientState;
-  const isNameInput = isResolvableName(recipient);
+  const isNameInput = recipientState.isXns || isResolvableName(recipient);
   const inputAvatar = isNameInput && isValid && recipientState.avatar ? recipientState.cachedRecipientAvatar : null;
   const hasRecipientChoices = otherAccounts.length + recipientContacts.length > 0;
   const showSuggestions = isSuggestionsOpen && suggestions.length > 0;
@@ -178,7 +179,7 @@ export function RecipientSection({
             _focusVisible: { bg: "status.warning.tint", borderColor: "status.warning.emphasis",
               boxShadow: "0 0 0 1px var(--chakra-colors-status-warning-emphasis)" },
           } : undefined}
-          isInvalid={Boolean(recipient) && !isResolving && !isValid}
+          isInvalid={Boolean(recipient) && !isResolving && !isValid && !networkMismatch}
           role="combobox"
           aria-label="Recipient address, name service, wallet, or contact"
           aria-autocomplete="list"
@@ -258,7 +259,7 @@ export function RecipientSection({
           </VStack>
         )}
       </Box>
-      {recipient && !isResolving && !isValid && (
+      {recipient && !isResolving && !isValid && !networkMismatch && (
         <Text fontSize="xs" color="chart.negative" fontWeight="700" mt={1}>
           {error || "Invalid address or name"}
         </Text>

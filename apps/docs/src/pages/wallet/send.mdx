@@ -1,6 +1,6 @@
 ---
 title: Send tokens
-description: Send native currency or ERC-20 tokens with WalletChan, including contacts, names, MAX gas reserve, calldata, Safe proposals, and view-only behavior.
+description: Send native currency or ERC-20 tokens with WalletChan, including chain-specific ENS recipients, contacts, network mismatch checks, MAX gas reserve, calldata, and Safe proposals.
 searchPriority: 7
 outline: 3
 ---
@@ -35,6 +35,37 @@ public name. Always verify the address itself.
 Sending to a smart contract triggers an acknowledgement because contracts may
 not provide a way to return funds.
 
+### XNS names
+
+Enter a lowercase XNS name such as `alice@eth` in Send. WalletChan looks up the
+full name through your [Ethereum RPC](/settings/networks-and-rpcs). The `@eth`
+part is the XNS namespace. Your selected network stays the same, so check both
+the network and the resolved address before reviewing the transfer.
+
+### Chain-specific recipients
+
+In Send, you can include the destination network with an ENS name or EVM
+address, such as `name.eth@base` or `0x…@eip155:8453` (using the full address).
+WalletChan supports EVM networks only. Chain labels are resolved through the
+`on.eth` registry using your [Ethereum RPC](/settings/networks-and-rpcs);
+`eip155:` followed by a numeric chain ID identifies the network directly.
+ENS names must have a receiving address for that destination network.
+
+An optional `#` followed by eight uppercase hexadecimal characters checks the
+resolved address and network together. A checksum mismatch, missing ENS address,
+or failed lookup blocks review. Check the recipient with its owner and verify
+your Ethereum RPC before trying again.
+
+If the recipient specifies another network, **Recipient chain mismatch** blocks
+review until you choose the matching network. Use **Switch to** when offered;
+WalletChan keeps the recipient but resets the asset selection and clears the
+amount and calldata, so check these again. This changes the Send network; it does not
+bridge funds. If the network is missing or hidden, add or enable it in network
+settings. Your account must also support sending on that network.
+
+This syntax is available in Send; it does not change the recipient formats
+accepted by [Shield withdrawals](/privacy/unshield-and-recovery).
+
 ### Lookalike recipient warnings
 
 WalletChan compares the destination against saved contacts and previous Send
@@ -47,6 +78,17 @@ Name resolution follows the transfer network. WalletChan preserves the name you
 entered, while saved account/contact profiles retain their established identity.
 A familiar label is not proof that the name resolves to that destination on every
 network.
+
+## ENS address updated notice
+
+For supported `.eth` recipients, Send checks indexed address-record changes and
+shows **ENS address updated** when a change is found within the last 30 days.
+The notice is advisory and never replaces the resolved destination. Confirm the
+full address with the recipient before sending.
+
+Basenames (`.base.eth`), ownership changes and resolver changes are not covered
+by this check. Missing or unavailable indexed history shows no notice; that is
+not proof of safety.
 
 ## Enter the amount
 
@@ -72,14 +114,12 @@ Send uses the normal [transaction review](/transactions/review). The exact
 completion path depends on the account:
 
 - Private-key and seed accounts sign locally.
-- Ledger asks for hardware approval.
+- Ledger and Trezor ask for hardware approval.
 - View-only shows a no-signing warning. Unsigned submission exists only for an
   explicitly opted-in local/fork RPC.
 - Safe creates a proposal and moves funds only after approval and execution.
+- Safe Bunker reviews calls and owner rotation on its bound network.
 - Bankr submits remotely.
-
-The Base gas-free USDC interface is currently feature-gated off and should not
-be expected in production.
 
 ## If something looks wrong
 

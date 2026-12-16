@@ -1,3 +1,4 @@
+import { onchainOrigin, viewerName, viewerSenderName } from "../dapp/onchainOrigin";
 import { withStorageLock } from "../storageLock";
 
 export interface DappPermission {
@@ -36,7 +37,22 @@ async function updatePendingRequestBadge(): Promise<void> {
   await updateBadge();
 }
 
+export function tabDappOrigin(url?: string): string | null {
+  const name = viewerName(url);
+  return name ? onchainOrigin(name) : webOrigin(url);
+}
+
+export function senderDappOrigin(sender: chrome.runtime.MessageSender): string | null {
+  const name = viewerSenderName(sender);
+  return name ? onchainOrigin(name) : webOrigin(sender.origin || sender.url);
+}
+
 export function normalizeDappOrigin(value: string | undefined): string | null {
+  if (value?.startsWith("onchain://")) return onchainOrigin(value.slice("onchain://".length));
+  return webOrigin(value);
+}
+
+function webOrigin(value: string | undefined): string | null {
   if (!value) return null;
   try {
     const url = new URL(value);

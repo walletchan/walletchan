@@ -59,6 +59,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: path.resolve(__dirname, "index.html"),
+        viewer: path.resolve(__dirname, "viewer.html"),
         explorer: path.resolve(__dirname, "explorer.html"),
       },
       output: {

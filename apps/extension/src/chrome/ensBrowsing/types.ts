@@ -16,6 +16,8 @@ export type ResolveResponse =
       kind: ResolveKind;
       value: string;
       ensName: string;
+      directHtml?: string;
+      contentChainId?: number;
       // `true` when the resolution bypassed verified-state checks. Always true
       // in this iteration (Helios is deferred); the field is kept so the
       // banner / error surfaces can warn the user once Helios lands.

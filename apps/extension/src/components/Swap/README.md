@@ -84,7 +84,9 @@ message, RPC, or storage effects except the existing explorer/copy actions in
 - `prepareBridgeSwap.ts` refreshes the expiring Bungee route and stages approval
   and bridge calls.
 - `swapBatchPlan.ts` preserves the Bankr atomic, private-key/seed EIP-7702, and
-  sequential fallback decision.
+  sequential fallback decision. Ledger and Trezor always use individual
+  transactions; the confirmation uses the shared hardware waiting banner and
+  disables fee edits and navigation while submitting.
 - `executePreparedSwap.ts` is the irreversible runtime-message boundary for
   Bankr batch, local EIP-7702, sequential signed execution, quote-bound
   token-paid execution, and developer-RPC impersonated execution.
@@ -98,3 +100,20 @@ branches when changing this domain.
 
 UI architecture tests live under `tests/ui/`; transaction behavior remains
 covered by the existing swap, batch, local-signing, and security suites.
+
+- BunkerSwapConfirmation combines the embedded SwapConfirmation body with the
+  existing BunkerAccountScreen controller. SwapConfirmationActions owns the
+  ordinary EOA/multisig footer; it never owns Bunker signing. Preparation stages
+  one unsigned Bunker intent, preserving the actual account type and firm-quote
+  impact guard. Shared Bunker controls handle gas, rotation and completion.
+  Inline creation retains pending metadata without triggering generic navigation.
+
+Estimated changes for Bunker swaps live inside the shared Transactions collapse.
+The collapse keeps children mounted while closed so simulation still drives the
+Bunker confirmation guard. No separate Request details section is rendered.
+
+`useBunkerSwapPresentation.tsx` reconstructs a reopened Bunker swap using the
+existing SwapConfirmation/price-impact components. It also owns the one-shot
+resume trigger after normal form readiness. Durable context contains inputs,
+never acknowledgement state. Inline and restored Refresh use the same pinned
+account navigation and ordinary firm-quote preparation after unsigned rejection.

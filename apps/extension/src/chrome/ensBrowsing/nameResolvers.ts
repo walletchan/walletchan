@@ -107,7 +107,7 @@ export async function resolveEns(
   }
 
   const settings = await getEnsBrowsingSettings();
-  if (settings.pinOnchainHtml) {
+  if (settings.useLocalGateway && settings.pinOnchainHtml) {
     return fetchPinAndCacheErc4804(
       client,
       address.toLowerCase() as `0x${string}`,

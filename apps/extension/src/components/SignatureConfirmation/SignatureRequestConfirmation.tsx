@@ -1,5 +1,6 @@
 import { isDirectSigningAccountType } from "@/chrome/accounts/accountTypePolicy";
 import { isHardwareAccountType } from "@/chrome/hardware/accountCapabilities";
+import { browserFaviconForHostname } from "@/lib/browserFavicon";
 import { memo, useEffect, useMemo, useState } from "react";
 import { WarningTwoIcon } from "@chakra-ui/icons";
 import { Button, Spinner, VStack } from "@chakra-ui/react";
@@ -14,7 +15,6 @@ import { Eip712DigestDisplay } from "@/components/DigestDisplay";
 import Erc7710DelegationDisplay from "@/components/Erc7710DelegationDisplay";
 import SiweMessageDisplay from "@/components/SiweMessageDisplay";
 import TypedDataDisplay from "@/components/TypedDataDisplay";
-import { googleFaviconUrl } from "@/constants/externalUrls";
 import { useNetworks } from "@/contexts/NetworksContext";
 import { useThemedToast } from "@/hooks/useThemedToast";
 import { useDappOriginFormatter } from "@/hooks/useDappOriginDisplay";
@@ -71,7 +71,7 @@ function SignatureRequestConfirmation({
   const formatOrigin = useDappOriginFormatter();
   const rawOriginHostname = getOriginHostname(trustedOrigin, origin);
   const originHostname = formatOrigin(origin).hostname ?? rawOriginHostname;
-  const fallbackFavicon = googleFaviconUrl(rawOriginHostname);
+  const fallbackFavicon = browserFaviconForHostname(rawOriginHostname);
   const trustedFavicon = favicon || fallbackFavicon;
   const resolvedChain = getResolvedChainById(signature.chainId, networksInfo);
   const displayChainName = resolvedChain?.name ?? chainName;

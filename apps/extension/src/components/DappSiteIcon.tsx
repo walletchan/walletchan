@@ -1,10 +1,6 @@
-import { useEffect, useState } from "react";
 import { Box, Image, Text } from "@chakra-ui/react";
 import { isDarkThemeId, useTheme } from "@/theme";
-import {
-  INERT_IMAGE_SRC,
-  useCachedAvatarSrc,
-} from "@/hooks/useCachedAvatarSrc";
+import { useSafeImageSources } from "@/hooks/useSafeImageSources";
 
 interface DappSiteIconProps {
   src?: string | null;
@@ -12,6 +8,7 @@ interface DappSiteIconProps {
   label: string;
   size?: string;
   imageSize?: string;
+  hideWhenMissing?: boolean;
 }
 
 /**
@@ -24,21 +21,14 @@ export default function DappSiteIcon({
   label,
   size = "38px",
   imageSize = "24px",
+  hideWhenMissing = false,
 }: DappSiteIconProps) {
-  const [failed, setFailed] = useState(false);
-  const safeSrc = useCachedAvatarSrc(src);
-  const safeFallbackSrc = useCachedAvatarSrc(fallbackSrc);
+  const { src: resolvedSrc, onError } = useSafeImageSources(src, fallbackSrc);
   const { themeId } = useTheme();
   const isDarkTheme = isDarkThemeId(themeId);
-  const resolvedSrc =
-    safeSrc && safeSrc !== INERT_IMAGE_SRC
-      ? safeSrc
-      : safeFallbackSrc && safeFallbackSrc !== INERT_IMAGE_SRC
-        ? safeFallbackSrc
-        : null;
-  const showImage = !!resolvedSrc && !failed;
+  const showImage = !!resolvedSrc;
 
-  useEffect(() => setFailed(false), [resolvedSrc]);
+  if (hideWhenMissing && !showImage) return null;
 
   return (
     <Box
@@ -59,7 +49,7 @@ export default function DappSiteIcon({
           alt=""
           boxSize={imageSize}
           objectFit="contain"
-          onError={() => setFailed(true)}
+          onError={onError}
         />
       ) : (
         <Text color="fg.primary" fontSize="sm" fontWeight="700">

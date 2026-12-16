@@ -18,11 +18,14 @@ Review in dependency order:
 1. `authorization.ts` — optional master-epoch assertion at commit boundaries.
 2. `repository.ts` — the `accounts` record, address normalization, queries,
    ordering, and display names.
-3. `selectionStorage.ts` — global/per-tab selection mirrors and stale-ID repair.
+3. `selectionStorage.ts` — synced global selection, device-local tab selection and stale-ID repair.
+   `tabSelectionRepository.ts` owns the locked local map and idempotent legacy-sync migration.
 4. `bankrStorage.ts` — atomic Bankr account + prepared encrypted credential
    metadata commits.
 5. `localStorage.ts` — private-key/view-only metadata add/remove/reset.
 6. `seedStorage.ts`, `seedGroupStorage.ts` — derived-account/group metadata.
+   `seedRemoval.ts` counts regular and Bunker references together, clears removed
+   Bunker records and deletes the phrase/group on final-account removal.
 7. `legacyMigration.ts` — serialized pre-multi-account compatibility commit.
 8. `tabResolver.ts` — connected/pending-dapp-only per-tab selection policy.
 9. `localEffectBoundary.ts` — final ID/type/address revalidation immediately

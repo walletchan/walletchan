@@ -1,7 +1,7 @@
 import {
   getDappPermission,
   getPendingDappConnectionRequests,
-  normalizeDappOrigin,
+  tabDappOrigin,
 } from "../requests/dappPermissionStorage";
 
 /**
@@ -13,7 +13,7 @@ export async function tabHasDappAccountScope(tabId: number): Promise<boolean> {
   if (!Number.isInteger(tabId) || tabId < 0) return false;
 
   const tab = await chrome.tabs.get(tabId).catch(() => null);
-  const origin = normalizeDappOrigin(tab?.url);
+  const origin = tabDappOrigin(tab?.url);
   if (origin && (await getDappPermission(origin))) return true;
 
   const pending = await getPendingDappConnectionRequests();

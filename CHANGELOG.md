@@ -12,6 +12,51 @@ To regenerate the `[Unreleased]` section from git diffs, invoke the `/changelog`
 
 _Nothing yet._
 
+## [4.4.0] - 2026-11-30
+
+### Added
+
+- Chain-specific Send recipients such as `name.eth@base` and `0x…@eip155:8453`, with optional address-and-network checksums and explicit network-mismatch guidance.
+- Ethereum RPC configuration before adding an account, with endpoint and Ethereum mainnet validation.
+
+### Changed
+
+- Dapp connection reputation checks use locally stored phishing and directory lists without sending the site's hostname for a lookup.
+- Public name and avatar lookups resolve accounts separately and prioritize visible accounts while retaining cached labels during refresh.
+- Derived seed addresses check balances when selected, with **Check all balances** available for broader discovery.
+
+### Fixed
+
+- Transaction previews include outgoing ERC-1155 quantities and net changes per token ID when supported by the selected RPC.
+- Safe receipt checks respect a custom Ethereum RPC during provider outages.
+- Site icons use the browser's local favicon cache, and fallback images load only after the primary image fails.
+- WalletConnect initialization no longer sends SDK analytics when telemetry is disabled.
+- Directory search is configured in GitHub release builds.
+
+## [4.3.0] - 2026-11-29
+
+### Added
+
+- Trezor hardware accounts in Chromium, with Trezor Suite approvals, address discovery, transaction and message signing, and supported Safe-owner and Privacy Pools actions.
+- Safe Bunker accounts with a stable address per network, owner rotation during successful transactions, shared seed-phrase recovery, and native or supported token-paid gas.
+- Encrypted signed-message history in Activity, with content and digest review, account/date-filtered JSON export, and independent signature-history clearing.
+- Advisory notices in Send when supported ENS address records changed within the last 30 days.
+- Clear signing for recognized CoW Protocol orders on Base, including signed amounts, fees, receiver, expiry and partial-fill limits.
+
+### Changed
+
+- Saved seed phrases appear directly in Add account with an action to derive more addresses; Seed phrase opens the create/import choice separately.
+- Clearer account and recipient identities, onboarding choices, transaction reviews, explorer details and biometric settings.
+
+### Fixed
+
+- Typed-data signing accepts supported namespaced struct names, including Hyperliquid requests, while preserving their signing digests.
+- Cached custom-network balances remain visible during refreshes and failed RPC reads.
+- Per-tab account selections remain device-local without exhausting browser sync-storage quota, while preserving existing selections on upgrade.
+- Transaction reviews can refresh after RPC errors without resubmitting, and resolved fullscreen reviews return to Activity.
+- Updated Base, Ethereum Sepolia and Tempo default RPC endpoints while preserving distinct custom endpoints.
+- Fee-token approvals handle tokens that require an existing allowance to be reset before increasing it.
+
 ## [4.2.0] - 2026-10-10
 
 ### Added
@@ -867,7 +912,9 @@ This release is a full rebuild of the wallet — multiple account types, a real 
 - View address on Debank from the homepage.
 - Lock-wallet button and footer attribution.
 
-[Unreleased]: https://github.com/walletchan/walletchan/compare/v4.2.0...HEAD
+[Unreleased]: https://github.com/walletchan/walletchan/compare/v4.4.0...HEAD
+[4.4.0]: https://github.com/walletchan/walletchan/compare/v4.3.0...v4.4.0
+[4.3.0]: https://github.com/walletchan/walletchan/compare/v4.2.0...v4.3.0
 [4.2.0]: https://github.com/walletchan/walletchan/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/apoorvlathey/walletchan/compare/v4.0.0...v4.1.0
 [4.0.0]: https://github.com/apoorvlathey/walletchan/compare/v3.19.0...v4.0.0

@@ -1,11 +1,5 @@
 import type { DescriptorKind } from "@/lib/clearSigning/types";
-import {
-  CLEAR_SIGNING_CACHE_SCHEMA_VERSION,
-  readDescriptorCache,
-  writeDescriptorCache,
-  type DescriptorCacheEntry,
-} from "./descriptorCache";
-import { resolveRemoteDescriptor } from "./descriptorResolver";
+import { resolveLocalDescriptor } from "./descriptorResolver";
 import { getClearSigningEnabled } from "./settings";
 import type {
   DescriptorLookup,
@@ -15,25 +9,14 @@ import type {
 
 export interface ClearSigningHandlerDependencies {
   getEnabled: () => Promise<boolean>;
-  readCache: (
-    lookup: DescriptorLookup,
-  ) => Promise<DescriptorCacheEntry | null>;
   resolveDescriptor: (
     lookup: DescriptorLookup,
   ) => Promise<GetDescriptorResponse["descriptor"]>;
-  writeCache: (
-    lookup: DescriptorLookup,
-    descriptor: GetDescriptorResponse["descriptor"],
-  ) => Promise<void>;
-  now: () => number;
 }
 
 const DEFAULT_DEPENDENCIES: ClearSigningHandlerDependencies = {
   getEnabled: getClearSigningEnabled,
-  readCache: readDescriptorCache,
-  resolveDescriptor: resolveRemoteDescriptor,
-  writeCache: writeDescriptorCache,
-  now: () => Date.now(),
+  resolveDescriptor: resolveLocalDescriptor,
 };
 
 function normalizeLookup(
@@ -65,24 +48,7 @@ export async function handleGetClearSigningDescriptorWithDependencies(
 
   const lookup = normalizeLookup(message);
   if (!lookup) return { descriptor: null, enabled };
-  const tag = `[clear-signing/bg] ${lookup.kind} ${lookup.chainId}:${lookup.address}`;
-
-  const cached = await dependencies.readCache(lookup);
-  if (cached) {
-    console.log(
-      `${tag} cache ${cached.descriptor ? "HIT" : "MISS"} (age=${Math.round(
-        (dependencies.now() - cached.updatedAt) / 1000,
-      )}s)`,
-    );
-    return { descriptor: cached.descriptor, enabled };
-  }
-  console.log(`${tag} cache empty → fetching from proxy`);
-
   const descriptor = await dependencies.resolveDescriptor(lookup);
-  await dependencies.writeCache(lookup, descriptor);
-  console.log(
-    `${tag} cached ${descriptor ? "hit" : "miss"} (schema v${CLEAR_SIGNING_CACHE_SCHEMA_VERSION})`,
-  );
   return { descriptor, enabled };
 }
 

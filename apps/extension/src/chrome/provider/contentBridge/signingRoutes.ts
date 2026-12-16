@@ -1,3 +1,4 @@
+import { providerRequestId, providerOrigin } from "./transport";
 import type { NetworksInfo } from "@/types";
 import { waitForStorageResult } from "../../storageResultWaiter";
 import { validateProviderChainBoundary } from "../chainBoundary";
@@ -43,7 +44,7 @@ async function handleSendTransaction(msg: any): Promise<void> {
     });
     return;
   }
-  const txId = crypto.randomUUID();
+  const txId = providerRequestId();
   waitForStorageResult<{
     success: boolean;
     txHash?: string;
@@ -84,7 +85,7 @@ async function handleSendTransaction(msg: any): Promise<void> {
       ...(maxPriorityFeePerGas ? { maxPriorityFeePerGas } : {}),
     },
     providerChainId: boundary.chainId,
-    origin: window.location.origin,
+    origin: providerOrigin(),
     favicon: pageFaviconUrl(),
   });
 }
@@ -101,7 +102,7 @@ async function handleSignature(msg: any): Promise<void> {
     });
     return;
   }
-  const sigId = crypto.randomUUID();
+  const sigId = providerRequestId();
   waitForStorageResult<{
     success: boolean;
     signature?: string;
@@ -132,7 +133,7 @@ async function handleSignature(msg: any): Promise<void> {
     sigId,
     signature: { method, params, chainId: boundary.chainId },
     providerChainId: boundary.chainId,
-    origin: window.location.origin,
+    origin: providerOrigin(),
     favicon: pageFaviconUrl(),
   });
 }
@@ -149,7 +150,7 @@ async function handleWatchAsset(msg: any): Promise<void> {
     });
     return;
   }
-  const watchAssetId = crypto.randomUUID();
+  const watchAssetId = providerRequestId();
   waitForStorageResult<{ success: boolean; error?: string; code?: number }>(
     `watchAssetResult:${watchAssetId}`,
     null,
@@ -175,7 +176,7 @@ async function handleWatchAsset(msg: any): Promise<void> {
     asset,
     chainId: boundary.chainId,
     providerChainId: boundary.chainId,
-    origin: window.location.origin,
+    origin: providerOrigin(),
     favicon: pageFaviconUrl(),
   });
 }
@@ -197,7 +198,7 @@ async function handleRpcRequest(msg: any): Promise<void> {
     });
     return;
   }
-  const rpcId = crypto.randomUUID();
+  const rpcId = providerRequestId();
   waitForStorageResult<{ result?: unknown; error?: string }>(
     `rpcResult:${rpcId}`,
     30_000,

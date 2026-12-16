@@ -1,7 +1,9 @@
 import {
   getDappPermission,
+  tabDappOrigin,
   normalizeDappOrigin,
 } from "./dappPermissionStorage";
+import { matchesViewerDocument } from "../dapp/onchainOrigin";
 import { validatePendingBankrCredential } from "../bankr/credentialBinding";
 import { terminalizeUnauthorizedPendingRequest } from "./pendingRequestTerminalization";
 
@@ -156,13 +158,14 @@ export async function validateInjectedPendingRequestAuthorization(
     };
   }
 
-  const [permission, tab] = await Promise.all([
+  const [permission, tab, currentDocument] = await Promise.all([
     getDappPermission(origin),
     chrome.tabs.get(pending.tabId as number).catch(() => null),
+    matchesViewerDocument(origin, pending.tabId as number, pending.id),
   ]);
-  const currentTabOrigin = normalizeDappOrigin(tab?.url);
+  const currentTabOrigin = tabDappOrigin(tab?.url);
   if (
-    !permission ||
+    !permission || !currentDocument ||
     currentTabOrigin !== origin ||
     revokingDappOrigins.has(origin) ||
     (dappOriginRevocationEpochs.get(origin) ?? 0) !== revocationEpoch

@@ -11,12 +11,14 @@ interface UseTransferSubmissionOptions {
   accountType: TransferAccountType;
   resolvedAddress: string | null;
   tokenAmount: string;
+  isMaxSelected?: boolean;
   chainName: string;
   isNativeToken: boolean;
   trimmedHexData: string;
   isContractDeployment: boolean;
   sponsored: SponsoredTransferState;
   recipientSafetyPasses: boolean;
+  expectedRecipientChainId?: number | null;
   onTransferInitiated: (sponsored?: boolean) => void;
 }
 
@@ -25,19 +27,22 @@ export function useTransferSubmission({
   fromAddress,
   resolvedAddress,
   tokenAmount,
+  isMaxSelected,
+  accountType,
   chainName,
   isNativeToken,
   trimmedHexData,
   isContractDeployment,
   sponsored,
   recipientSafetyPasses,
+  expectedRecipientChainId,
   onTransferInitiated,
 }: UseTransferSubmissionOptions) {
   const toast = useThemedToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const initiateNormalTransfer = async (deployment: boolean) => {
-    if (!token || (!resolvedAddress && !deployment)) return;
+    if (!token || (!resolvedAddress && !deployment) || (expectedRecipientChainId != null && expectedRecipientChainId !== token.chainId)) return;
     const txParts = buildTransferTx({
       to: deployment ? "0x" : resolvedAddress!,
       amount: tokenAmount,
@@ -54,6 +59,7 @@ export function useTransferSubmission({
       chrome.runtime.sendMessage(
         {
           type: "initiateTransfer",
+          ...(accountType === "safeBunker" && isMaxSelected && isNativeToken && BigInt(txParts.value) > 0n ? { nativeMax: true } : {}),
           tx: {
             from: fromAddress,
             to: deployment ? null : txParts.to,
@@ -83,7 +89,7 @@ export function useTransferSubmission({
   };
 
   const submit = async (canSubmit: boolean) => {
-    if (!canSubmit || !token || !recipientSafetyPasses) return;
+    if (!canSubmit || !token || !recipientSafetyPasses || (expectedRecipientChainId != null && expectedRecipientChainId !== token.chainId)) return;
     setIsSubmitting(true);
     try {
       if (sponsored.isSponsoredFlow) {
@@ -119,7 +125,7 @@ export function useTransferSubmission({
   };
 
   const sendFallback = async () => {
-    if (!token || !resolvedAddress || !tokenAmount || !recipientSafetyPasses) return;
+    if (!token || !resolvedAddress || !tokenAmount || !recipientSafetyPasses || (expectedRecipientChainId != null && expectedRecipientChainId !== token.chainId)) return;
     setIsSubmitting(true);
     sponsored.clearFailure();
     try {

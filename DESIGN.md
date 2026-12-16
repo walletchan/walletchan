@@ -2113,6 +2113,57 @@ Browser acceptance covered named active and clean cards, responsive layout,
 three trophy ranks, contract/incomplete and fewer-rank fixtures, stable hover,
 PNG clipboard copy, countdown/focus/Escape and the colored Chrome header icon.
 
+## Safe Bunker extension
+
+Current flow: [_docs/SAFE_BUNKER_IMPLEMENTATION.md](./_docs/SAFE_BUNKER_IMPLEMENTATION.md).
+Use existing Warm Midnight/Bauhaus semantic tokens and shared list, header,
+confirmation, address/copy, fee and account-menu primitives.
+
+- Add-account Bunker option and Bunker avatars use the info page's amber Safe
+  logo. Account avatars retain a bound-chain badge; account-picker subtitles are
+  source name · Bunker, and Send contacts label the type Bunker.
+- Saved-source cards are compact, fully clickable rows with a wallet icon,
+  phrase name and adjacent known-chain logos. A muted chevron anchors the right
+  edge. Names/logos wrap when needed; chain tooltips remain hoverable, and each
+  row has one keyboard focus target. No separate Proceed button or footer row.
+- Network selection has a compact primary-foreground Deploy on label and full-width
+  selector. The selected source name sits top-right; a created or imported source gets a
+  small amber superscript new pill during this flow. Created/imported sources
+  share normal deferred backup rather than a dedicated Bunker phrase ceremony.
+- Before network selection, centered or separates deployment from Find already
+  deployed Bunkers. This explicit button owns search progress; absence has useful
+  copy, failed checks have compact Retry, and neither starts automatically.
+  Add existing results and their Add selected accounts action sit below the search
+  button. Each result row is one full-width checkbox label with amber selection.
+  Header pills and seed-card logos represent stored accounts only; finding an
+  onchain Bunker does not add either indicator until the account is imported.
+- Selecting a network hides that search alternative and reveals determining-address
+  feedback, Safe-address copy, and the same screen's payer/gas/Deploy footer.
+  There is no separate deployment/name/review page or Continue setup card.
+- Deployment and transaction requests use the same compact account menu, right-
+  aligned chain-native balances, animated gas loader and fee popover. Failed
+  balances show a dash. Per-account default payer uses a square amber checkbox.
+- Requests preload before navigation and open directly into shared confirmation;
+  loaders stay in gas/asset sections. Owner rotation shows the shared exact old/new
+  owner card and Remove owner / Set owner rows. Activity reuses those projections.
+- Settings contains name/network/owner metadata, phrase reveal, refresh, rotation
+  and removal. No recovery-details/export page or extra metadata backup. Removal
+  uses the existing themed destructive confirmation with account identity and
+  seed-backup acknowledgment; Cancel/Escape do not remove the account.
+
+Source-row design audit (2026-10-17): retained the existing compact wallet
+identity and semantic tokens. Verified both themes at 360px/700px, wrapped long
+names/multiple chain icons, and native click/Enter/Space navigation without nested
+focus targets.
+
+Preserve native gas dust notation, contrast, keyboard focus/tooltips, scrolling
+restoration and narrow-width behavior. Confirm/signing authority remains in the
+background; loaders, preference checkboxes and displayed balances are not gates.
+
+Bunker removal reuses the regular two-step AccountRemovalModal over account
+settings. There is no dedicated removal destination or backup checkbox. Both
+steps explicitly name phrase deletion only for the last regular-or-Bunker account
+using that phrase; cancel leaves settings and account data intact.
 ## Send ENS history warning
 
 The Send recipient field shows a compact warning for address updates within
@@ -2122,3 +2173,105 @@ The Send recipient field shows a compact warning for address updates within
 sits beneath, aligned with the heading. Existing warning tint, border and radius
 remain; the long bold sentence is removed. Loading shows muted “Checking ENS history…” status text; unavailable history
 stays silent. Only address-record events trigger the warning (2026-10-16).
+
+### Bunker gas payer controls
+
+Bunker transaction confirmation reuses the compact DecisionAccountSelector and
+FeePaymentSelector drawer. The current Bunker appears first with a semantic
+warning-variant This Bunker pill. Self-payment is the implicit default; either
+payer type can be explicitly remembered with the existing checkbox. Preserve
+Warm Midnight and Bauhaus tokens, native controls, fixed confirmation actions
+and existing manual fee-token selection. No new palette or typography.
+
+Bunker control audit: the shared payer menu and fee drawer were rendered in
+Midnight and Bauhaus at 360px, with keyboard/menu dismissal, insufficient-token
+feedback, manual USDT selection, both default-checkbox directions and no
+horizontal overflow. The existing typography, semantic colors and action
+hierarchy are preserved; no new visual system was introduced.
+
+- 2026-10-20 Bunker fee fallback: native balance and EntryPoint deposit discovery
+  can trigger the existing funded-token selection before native gas estimation
+  succeeds. Clear the native error/loading state on token changes; preserve the
+  shared drawer, manual choice, confirmation guard and existing theme tokens.
+
+- 2026-10-20 Bunker signed-failure controls: expired signed reviews remain
+  responsive and offer Check status alongside Back to wallet. They never
+  refresh themselves as unsigned quotes or display a disabled full-width
+  Confirm. Existing compact footer controls and theme tokens are preserved.
+
+## CoW order review (2026-10-20)
+
+CoW order clear signing extends the existing trustworthy, precise, approachable
+financial review. It reuses Warm Midnight/Bauhaus type, neutral surfaces, intent
+tokens, aligned values, token logos and identity disclosures. No new palette,
+card treatment or motion is introduced. Amounts retain fiat subvalues and expose
+full precision on hover/focus; expiration includes timezone and seconds. Minimum/
+maximum and partial-fill wording describes the signed limits. Audit: keyboard
+access to precision and contract disclosures, compact wrapping, two-theme and
+320px review are covered by the focused browser QA script.
+
+## Activity history and export
+
+Signed messages extend the existing compact activity ledger with a right-aligned
+three-dot trigger beside the network filter, shared date bands, neutral rows, brand amber signature icons
+in existing icon chips and muted timestamps. The read-only dialog reuses modal focus management,
+monospace content and copy controls. Data settings use the existing screen frame,
+account selector, labeled date inputs and sticky primary export action. The separate history deletion screens
+share an account checklist and a confirmation dialog. Both themes use current typography, surface/foreground/border/accent
+tokens and component recipes; no new palette, shadow, font or motion (2026-10-21).
+
+Activity defaults to transactions on every return from Assets or Positions.
+Signatures are selected through the same compact bottom ActionSheet as Assets, with no separate
+filter row, recording footer or explanatory empty-state copy. The shared dot
+glyph matches the existing portfolio options control.
+
+Signature details use a content-first, compact wallet inspector: app and date,
+a network row, then a bounded signed-content panel. Technical metadata
+uses the same collapsed disclosure as transaction reviews. Copy actions belong
+to the exact payload and digest; the close icon handles dismissal.
+The former explanatory footer is removed (2026-11-27).
+Design audit: precise, compact, approachable; existing Outfit/mono typography
+and semantic theme tokens, no decorative additions. Two-theme 320/420px browser
+review checks wrapping, disclosure keyboard access and modal focus restoration.
+
+The per-account signature inspector omits the account and account type; Source
+appears only for WalletConnect and internal requests (2026-11-27).
+
+Per-account signature details omit account identity and account type. Source is
+shown only for WalletConnect or internal requests; injected dapps already have
+their origin in the header (2026-11-27).
+
+### Direct Bunker swap confirmation
+
+In-wallet Bunker swaps go from Review Swap to Confirm Swap using the existing
+swap overview/call disclosures and shared Bunker confirmation footer. Retain
+Warm Midnight/Bauhaus tokens, compact amount/fiat rows, gas payer and fee-token
+selectors, and one Cancel/Confirm Swap action pair. Multisig Safe proposals stay
+separate. No new visual system or motion is introduced.
+
+## Onboarding Ethereum RPC
+
+The existing Warm Midnight onboarding remains compact, calm, and direct.
+“Configure Ethereum RPC” is a quiet, 44px-target action in the bottom-right
+corner of the welcome screen’s outer frame. It opens a dedicated one-field screen with the existing
+back header and sticky amber Save action, before any account setup begins.
+The labeled URL input, muted supporting copy, inline validation and pending
+state reuse existing typography, intent colors, spacing and focus treatment.
+No new tokens, illustrations, cards, motion or step-progress rail are added.
+The form fits the 360px viewport without horizontal overflow; keyboard labels,
+disabled/loading states and desktop/narrow layouts are checked in Chromium.
+
+## Send: chain-qualified recipients
+
+Send keeps the existing Warm Midnight asset, recipient and amount layout.
+An ERC-7828 network mismatch adds one compact raised box directly below the
+recipient input, titled “Recipient chain mismatch”, with a muted explanation,
+warning border and secondary “Switch to <network>” action. The switch action
+places a known chain logo immediately before the network name; unknown logos
+add no placeholder. The qualified input stays visible. Review remains
+disabled until the resolved destination and selected network match. The action
+uses the existing network-selection reset, clearing amount, token selection
+and calldata while retaining the recipient. Hidden, unknown and account-ineligible
+networks show a short explanation without an actionable switch. Matching
+recipients use the ordinary resolved-address pill and review action. No new
+tokens, illustrations, motion or layout system are introduced.

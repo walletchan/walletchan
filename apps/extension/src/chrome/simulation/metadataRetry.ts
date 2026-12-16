@@ -39,6 +39,7 @@ export async function retryTokenMetadata(
   //   - USD value missing for non-NFT entries
   //   - NFT image not yet resolved (metadataLoading)
   const needsRetry = tokenChanges.filter((c) => {
+    if (c.simulatedDeployment) return false;
     if (c.symbol.includes("...")) return true;
     if (c.nft) return !!c.nft.metadataLoading;
     return c.valueUsd === null || !c.logoUrl;
@@ -176,6 +177,7 @@ export async function retryTokenMetadata(
 
   // 4. Merge updates into existing token changes
   const updated = tokenChanges.map((c) => {
+    if (c.simulatedDeployment) return c;
     const addr = c.address.toLowerCase();
 
     // NFT path: only metadata may have changed.

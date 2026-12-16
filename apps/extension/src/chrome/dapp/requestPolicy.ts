@@ -1,6 +1,7 @@
 import {
   getDappPermission,
-  normalizeDappOrigin,
+  tabDappOrigin,
+  senderDappOrigin,
 } from "../requests/dappPermissionStorage";
 
 export const DAPP_CONNECTION_REQUIRED_ERROR =
@@ -22,12 +23,12 @@ export function trustedTopLevelDappOrigin(
   if (sender.frameId !== undefined && sender.frameId !== 0) return null;
   if (typeof sender.tab?.id !== "number") return null;
 
-  const origin = normalizeDappOrigin(sender.origin || sender.url);
+  const origin = senderDappOrigin(sender);
   if (!origin) return null;
 
   // Fail closed across navigation races: the sender frame and current top-level
   // tab must still describe the same origin when Chrome provides both values.
-  const tabOrigin = normalizeDappOrigin(sender.tab.url);
+  const tabOrigin = tabDappOrigin(sender.tab.url);
   if (tabOrigin && tabOrigin !== origin) return null;
 
   return { origin, tabId: sender.tab.id };

@@ -602,7 +602,7 @@ test("Shield deposit form stays concise and does not repeat the private balance"
   assert.doesNotMatch(pickerSource, /SHIELDED_ETH_NETWORK_NAME|Ethereum|Sepolia/);
   assert.match(pickerSource, /Safe accounts cannot shield/);
   assert.match(pickerSource, /account\.type === "ledger"\) return "Ledger"/);
-  assert.match(pickerSource, /useAccountIdentityLabels\(accounts, SHIELDED_ETH_CHAIN_ID\)/);
+  assert.match(pickerSource, /useAccountIdentityLabels\(accounts, SHIELDED_ETH_CHAIN_ID(?:,|\))/);
   assert.match(pickerSource, /getDisplayName\(selected\)/);
   assert.match(pickerSource, /getEnsAvatar\(selected\)/);
   assert.match(pickerSource, /getDisplayName\(candidate\)/);
@@ -782,7 +782,7 @@ test("Shield details and Activity use elapsed compliance progress without step c
   assert.match(statusSource, /getPrivacyShieldActivityState/);
   assert.match(statusSource, /getPrivacyTransactionIdentity/);
   assert.match(statusSource, /<PrivacyShieldIcon/);
-  assert.match(statusSource, /labelOverride=\{privacyIdentity\?\.label\}/);
+  assert.match(statusSource, /labelOverride=\{isOwnerRotation \? "Owner rotation" : privacyIdentity\?\.label\}/);
   assert.match(statusSource, /Compliance check/);
   assert.match(statusSource, /<ShieldComplianceInfoPopover/);
   assert.match(detailSource, /getShieldOperationProgress/);

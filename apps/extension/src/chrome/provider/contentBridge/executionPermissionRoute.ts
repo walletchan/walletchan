@@ -1,3 +1,4 @@
+import { providerRequestId, providerOrigin } from "./transport";
 import { waitForStorageResult } from "../../storageResultWaiter";
 import { validateProviderChainBoundary } from "../chainBoundary";
 import {
@@ -28,7 +29,7 @@ export async function handleExecutionPermissionPageMessage(
 
   try {
     if (method === "wallet_requestExecutionPermissions") {
-      const requestId = crypto.randomUUID();
+      const requestId = providerRequestId();
       const enqueueResult = await chrome.runtime.sendMessage({
         type: "walletExecutionPermissions",
         requestId,
@@ -36,7 +37,7 @@ export async function handleExecutionPermissionPageMessage(
         params,
         chainId: boundary.chainId,
         providerChainId: boundary.chainId,
-        origin: window.location.origin,
+        origin: providerOrigin(),
         favicon: pageFaviconUrl(),
       });
       if (enqueueResult?.success !== true) {
@@ -73,7 +74,7 @@ export async function handleExecutionPermissionPageMessage(
       params,
       chainId: boundary.chainId,
       providerChainId: boundary.chainId,
-      origin: window.location.origin,
+      origin: providerOrigin(),
       favicon: pageFaviconUrl(),
     });
     post({

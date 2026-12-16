@@ -5,6 +5,14 @@ export interface PageMetadata {
 }
 
 export function currentPagePath(pageLocation: Location = location): string {
+  if (pageLocation.protocol === "chrome-extension:" && pageLocation.pathname === "/viewer.html") {
+    const params = new URLSearchParams(pageLocation.search);
+    const path = params.get("path") || "/";
+    const query = params.get("query") || "";
+    const value = (path.startsWith("/") ? path : "/") +
+      (query.startsWith("?") ? query : "") + pageLocation.hash;
+    return value === "/" ? "" : value;
+  }
   const path = pageLocation.pathname + pageLocation.search + pageLocation.hash;
   return path === "/" ? "" : path;
 }

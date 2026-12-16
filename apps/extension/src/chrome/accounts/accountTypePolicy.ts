@@ -21,6 +21,7 @@ export const ACCOUNT_TYPE_CAPABILITIES = {
   gridplus: { directSigner: true, forceInclusion: false, forceInclusionBatch: false },
   trezor: { directSigner: true, forceInclusion: false, forceInclusionBatch: false },
   impersonator: { directSigner: false, forceInclusion: false, forceInclusionBatch: false },
+  safeBunker: { directSigner: false, forceInclusion: false, forceInclusionBatch: false },
   safe: { directSigner: false, forceInclusion: false, forceInclusionBatch: false },
 } as const satisfies Record<AccountType, AccountTypeCapabilities>;
 

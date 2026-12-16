@@ -29,6 +29,38 @@ fixture signer; all other Bankr API requests are blocked. This validates the
 real recovered-address check without live credentials or remote submission.
 Keep this helper aligned with the production onboarding screens.
 
+### Onboarding RPC browser check
+
+After `pnpm build:extension`, run:
+
+```bash
+pnpm --filter @walletchan/extension exec tsx scripts/onboarding-rpc-runtime-qa.ts
+```
+
+Requires local `anvil` and Playwright Chromium. Uses disposable profiles, a
+chain-ID-1 local node and blocked external connections; it never touches the
+user profile or live funds. Checks pre-account configuration, invalid/offline
+and wrong-chain endpoints, seed-preview and normal-wallet RPC routing, native
+and ERC-20 reads, and reload persistence. Synthetic captures and screenshots
+are written to `/tmp/walletchan-onboarding-rpc-qa` by default; override with
+`ONBOARDING_RPC_QA_OUTPUT`.
+
+### ERC-7828 Send browser check
+
+After building the extension, run:
+
+```bash
+pnpm --filter @walletchan/extension exec tsx scripts/erc7828-runtime-qa.ts
+```
+
+Requires Anvil and Playwright Chromium. Uses disposable Ethereum/Base nodes,
+a recording ENS fixture and a temporary browser profile with external traffic
+blocked. Checks chain-qualified Send, explicit network switching, checksum and
+unsupported-network errors, stale responses, cleared amount state and the
+pinned transaction-review payload. It rejects the review without signing or
+broadcasting. Screenshots/captures default to `/tmp/walletchan-erc7828-qa`;
+set `ERC7828_QA_OUTPUT` to choose another artifact directory.
+
 ## Agent instructions
 
 `AGENTS.md` is the shared repository instruction file; do not maintain a

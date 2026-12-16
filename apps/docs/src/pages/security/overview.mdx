@@ -1,6 +1,6 @@
 ---
 title: How WalletChan protects you
-description: WalletChan's security model for encrypted secrets, request pinning, dapp isolation, signing, images, Ledger, Safe, and privacy authority.
+description: WalletChan's security model for encrypted secrets, request pinning, dapp isolation, signing, images, Ledger, Trezor, Safe, Bunker, and privacy authority.
 searchPriority: 8
 outline: 3
 ---
@@ -34,9 +34,10 @@ content. Switching accounts cannot redirect a pending request.
 ## Different signers, different boundaries
 
 - Private-key/seed accounts sign locally once, then broadcast the same bytes.
-- Ledger keeps keys on hardware and needs physical confirmation.
+- Ledger and Trezor keep keys on hardware and need device approval.
 - View-only is reject-only outside an exact developer impersonation RPC.
 - Safe uses verified owners, threshold, nonce, proposals, and execution.
+- Safe Bunker derives rotating owners from its source phrase and requires a master session.
 - Bankr signs remotely and proves the returned signer.
 
 ## What you see before signing
@@ -45,11 +46,29 @@ Origin, signer, network, plain-language action, simulation, asset changes,
 approvals, clear signing, decoded/raw calldata, fees, and warnings. Typed data
 and SIWE pass bounded validation before review.
 
+## Public identity and site checks
+
+WalletChan resolves public account names and avatars separately for each
+address rather than combining different accounts in one lookup. Account
+pickers prioritize visible rows and retain cached labels while refreshing.
+RPC providers and image hosts can still observe individual requests. See
+[account identity controls](/accounts/manage#inspect-and-copy).
+
+[Dapp reputation checks](/dapps/connect#reputation-warnings) use public lists
+stored on your device. List updates download the same public datasets without
+including the site being checked.
+
 ## Remote content
 
 Avatars, favicons, token logos, and NFT media are treated as untrusted. Remote
 raster content is byte-bounded, decoded, resized, and re-encoded; SVG/HTML
 content is rejected in privileged image paths.
+
+Site favicons use Chromium's local browser cache, with a fallback icon when
+unavailable. WalletChan does not send site domains to an external favicon
+service. Supplied remote images, including token and directory logos, can
+still contact their image hosts. A fallback image is fetched only after the
+primary image fails or is absent.
 
 ## What WalletChan cannot protect against
 
@@ -62,3 +81,8 @@ content is rejected in privileged image paths.
 
 Use [Passwords and unlock](/security/passwords) and
 [Backups](/security/backups) to configure your side of the security model.
+
+## Report a security issue
+
+Found a vulnerability? Follow our [security disclosure policy](/security/disclosure)
+to report it privately.

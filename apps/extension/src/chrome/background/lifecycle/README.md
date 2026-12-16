@@ -4,6 +4,13 @@ These modules register Chrome/service-worker lifecycle callbacks or run the
 released immediate startup sequence. They receive domain effects explicitly;
 none owns wallet business policy.
 
+`reputationRefresh.ts` additionally registers an independent public-list alarm
+and non-blocking cache initialization before wallet recovery. It never awaits
+network work or changes install/update wallet migrations.
+
+`clearSigningRefresh.ts` schedules registry synchronization independently of
+wallet startup and request handling. Only its own alarm triggers a refresh.
+
 Review in service-worker execution order:
 
 1. `storageAuthLock.ts` — permission-lock and auto-lock cache refresh.
@@ -18,9 +25,11 @@ Review in service-worker execution order:
 5. `startupRecovery.ts` — sidepanel initialization, transaction/bridge/force
    recovery, ENS/WalletConnect startup, and browser-startup WalletConnect init.
 6. `actionFallback.ts` — action-click sidepanel verification and popup fallback.
-7. `trustedUiPorts.ts` — exact-sender wake/keepalive ports.
-8. `../composition/lifecycle.ts` registers the ordered `../messagePipeline.ts` listener.
-9. `notificationClicks.ts` — explorer navigation, transaction-error popup, and
+7. `identityPorts.ts` — one-account trusted-UI identity subscriptions; shared
+   scheduling policy lives in `../../identity/resolutionQueue.ts`.
+8. `trustedUiPorts.ts` — exact-sender wake/keepalive ports.
+9. `../composition/lifecycle.ts` registers the ordered `../messagePipeline.ts` listener.
+10. `notificationClicks.ts` — explorer navigation, transaction-error popup, and
    notification cleanup.
 
 Lifecycle composition calls these registration/start functions in that exact

@@ -1,4 +1,7 @@
 import { capturePendingRequestAuthorizationCommitSnapshot } from "../requests/pendingRequestLifecycle";
+import { assertSignatureHistorySession, discardSignatureHistory, prepareSignatureHistory, commitSignatureHistory } from "../signatureHistory/repository";
+import { typedDataHistoryEntry } from "../signatureHistory/model";
+import { getUserOperationTypedData } from "./userOperation";
 import { WALLETCHAN_PIMLICO_PROXY_BASE } from "@/constants/externalUrls";
 import { getAccountById } from "../accountStorage";
 import { applyReceiptToHistory } from "../forceInclusion/receiptPoller";
@@ -192,6 +195,10 @@ export async function processUsdcTransactionInBackground(input: {
       chainId,
     );
     effectGuard.settleEffect();
+    const signatureHistory = await prepareSignatureHistory(typedDataHistoryEntry({
+      id: `user-operation:${txId}`, account: signer.account, origin: pending.origin,
+      chainId: chainId, typedData: getUserOperationTypedData(userOperation, chainId), kind: "userOperation",
+    }));
     const submission = await submitUserOperationRecoverably({
       client,
       record: {
@@ -203,15 +210,27 @@ export async function processUsdcTransactionInBackground(input: {
       },
       userOperation: { ...userOperation, signature },
       beforeBroadcast: async () => {
-        const latestAccount = pending.accountId ? await getAccountById(pending.accountId) : null;
-        if (!latestAccount || latestAccount.type !== signer.account.type || latestAccount.address.toLowerCase() !== sender.toLowerCase()) throw new Error("Pending request account changed during signing");
-        const live = await enforcePendingRequestAuthorizationAtConfirmation("transaction", pending);
-        if (!live.authorized) throw new Error(live.error);
-        return () => {
-          if (!sourceSnapshot.isCurrent()) throw new Error("Request authorization changed during signing");
-          assertFeePaymentSignerCurrent(signer);
-          effectGuard.beginEffect();
-        };
+        try {
+          await commitSignatureHistory(signatureHistory);
+          const current = await getAccountById(signer.account.id);
+          if (!current || current.type !== signer.account.type || current.address.toLowerCase() !== sender.toLowerCase()) throw new Error("Signing account changed");
+          const live = await enforcePendingRequestAuthorizationAtConfirmation("transaction", pending);
+          if (!live.authorized) throw new Error(live.error);
+          return () => {
+            try {
+              if (!sourceSnapshot.isCurrent()) throw new Error("Request authorization changed during signing");
+              assertFeePaymentSignerCurrent(signer);
+              assertSignatureHistorySession(signatureHistory);
+              effectGuard.beginEffect();
+            } catch (error) {
+              void discardSignatureHistory(signatureHistory.id).catch(() => {});
+              throw error;
+            }
+          };
+        } catch (error) {
+          await discardSignatureHistory(signatureHistory.id).catch(() => {});
+          throw error;
+        }
       },
     });
     if (!submission.outcomeUnknown) effectGuard.settleEffect();

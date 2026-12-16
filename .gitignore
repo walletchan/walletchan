@@ -35,6 +35,9 @@ out
 # typescript
 *.tsbuildinfo
 
+# Waku generated route types
+/apps/docs/src/pages.gen.ts
+
 # misc
 .DS_Store
 .env

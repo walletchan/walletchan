@@ -15,3 +15,6 @@ These tests mirror `src/chrome/history/`:
 
 RPC retry timing and upstream token metadata are intentionally kept behind the
 domain boundaries; tests here focus on deterministic policy and persistence.
+
+Off-chain signature history coverage lives in `../signatureHistory/`, mirroring
+its own source domain. Both use the shared additive IndexedDB schema.

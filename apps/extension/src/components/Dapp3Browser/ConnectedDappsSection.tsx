@@ -1,10 +1,11 @@
+import { dappLaunchUrl } from "@/chrome/dapp/onchainOrigin";
+import { browserFaviconForHostname } from "@/lib/browserFavicon";
 import { useMemo, useState } from "react";
 import {
   addBookmark,
   removeBookmark,
   type EnsBookmark,
 } from "@/chrome/ensBrowsing/bookmarks";
-import { googleFaviconUrl } from "@/constants/externalUrls";
 import { useDappOriginFormatter } from "@/hooks/useDappOriginDisplay";
 import Dapp3SiteCard from "./Dapp3SiteCard";
 import {
@@ -114,11 +115,11 @@ export default function ConnectedDappsSection({
                 iconSrc={
                   displayOrigin.faviconSrc ||
                   dapp.favicon ||
-                  googleFaviconUrl(dapp.hostname, 64)
+                  browserFaviconForHostname(dapp.hostname, 64)
                 }
                 iconFallbackSrc={
                   displayOrigin.faviconFallbackSrc ||
-                  googleFaviconUrl(dapp.hostname, 64)
+                  browserFaviconForHostname(dapp.hostname, 64)
                 }
                 label={displayOrigin.label}
                 title={displayOrigin.label}
@@ -126,7 +127,7 @@ export default function ConnectedDappsSection({
                 onOpen={() =>
                   dapp.origin.startsWith("https://")
                     ? onOpenHttpsUrl(dapp.origin)
-                    : location.assign(dapp.origin)
+                    : location.assign(dappLaunchUrl(dapp.origin))
                 }
                 favoriteAction={{
                   label: favorited
@@ -142,7 +143,7 @@ export default function ConnectedDappsSection({
                             ...bookmarkForConnectedDapp(dapp),
                             favicon:
                               dapp.favicon ||
-                              googleFaviconUrl(dapp.hostname, 64),
+                              browserFaviconForHostname(dapp.hostname, 64),
                           }),
                     ),
                 }}

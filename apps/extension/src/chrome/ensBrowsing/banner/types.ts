@@ -14,6 +14,10 @@ export interface BannerTheme {
   themeId: "bauhaus" | "midnight";
   isDark: boolean;
   bg: string;
+  field: string;
+  hover: string;
+  selection: string;
+  error: string;
   fg: string;
   fgMuted: string;
   border: string;

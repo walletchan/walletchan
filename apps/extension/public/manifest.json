@@ -1,6 +1,6 @@
 {
   "name": "WalletChan - Web3 Wallet",
-  "version": "4.2.0",
+  "version": "4.4.0",
   "manifest_version": 3,
   "description": "Self-custodial Web3 wallet for Ethereum and EVM. Swap, Bridge, and Sign clearly.",
   "homepage_url": "https://walletchan.com",
@@ -67,8 +67,10 @@
     "declarativeNetRequestWithHostAccess",
     "unlimitedStorage"
   ],
+  "sandbox": { "pages": ["onchain-sandbox.html"] },
   "content_security_policy": {
-    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; worker-src 'self'; frame-src 'none';"
+    "sandbox": "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none';",
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; worker-src 'self'; frame-src 'self';"
   },
   "host_permissions": [
     "https://*/*",

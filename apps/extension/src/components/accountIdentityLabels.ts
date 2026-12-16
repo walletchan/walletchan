@@ -20,6 +20,7 @@ export function getWalletTypeLabel(
   }
   if (account.type === "ledger") return `Ledger · Account ${account.hdIndex + 1}`;
   if (account.type === "gridplus") return `Gridplus · Account ${account.hdIndex + 1}`;
+  if (account.type === "safeBunker") return `${seedGroupMap.get(account.seedGroupId) || "Seed phrase"} · Bunker`;
   if (account.type === "trezor") return `Trezor · Account ${account.hdIndex + 1}`;
   if (account.type === "safe") return "Safe multisig";
   return "View only";
@@ -41,6 +42,7 @@ export function getAccountSettingsTypeLabel(account: Account): string {
       return "Trezor";
     case "impersonator":
       return "View-Only";
+    case "safeBunker": return "Safe Bunker";
     case "safe":
       return "Safe";
   }

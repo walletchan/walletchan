@@ -1,54 +1,33 @@
-import { WALLETCHAN_CLEAR_SIGNING_API } from "@/constants/externalUrls";
-import type { Erc7730Descriptor } from "@/lib/clearSigning/types";
-import { fetchJsonBounded } from "../network/boundedHttp";
-import type { DescriptorLookup } from "./types";
+import { WALLETCHAN_CLEAR_SIGNING_SNAPSHOT } from "@/constants/externalUrls";
+import { fetchTextBounded, readResponseTextBounded } from "../network/boundedHttp";
+import { publicSnapshotRepository } from "../storage/publicSnapshotRepository";
+import { MAX_REGISTRY_BYTES } from "./registry";
+import { RegistryStore, type RegistryRecord } from "./registryStore";
+import { getClearSigningEnabled } from "./settings";
 
-export const CLEAR_SIGNING_REQUEST_TIMEOUT_MS = 10_000;
-export const CLEAR_SIGNING_RESPONSE_MAX_BYTES = 512 * 1024;
+const repository = publicSnapshotRepository<"registry", RegistryRecord>("walletchan-clear-signing-v1");
 
-/** The only clear-signing descriptor network egress. */
-export async function fetchClearSigningDescriptor(
-  lookup: DescriptorLookup,
-): Promise<Erc7730Descriptor | null> {
-  const url = new URL(WALLETCHAN_CLEAR_SIGNING_API);
-  url.searchParams.set("chainId", String(lookup.chainId));
-  url.searchParams.set("address", lookup.address);
-  url.searchParams.set("kind", lookup.kind);
-  if (
-    lookup.selector &&
-    /^0x[0-9a-fA-F]{8}$/.test(lookup.selector)
-  ) {
-    url.searchParams.set("selector", lookup.selector.toLowerCase());
-  }
-  if (lookup.formatKey) url.searchParams.set("formatKey", lookup.formatKey);
-
-  let response: Response;
-  let data: unknown;
-  try {
-    const fetched = await fetchJsonBounded(
-      url,
-      { method: "GET" },
-      {
-        timeoutMs: CLEAR_SIGNING_REQUEST_TIMEOUT_MS,
-        maxBytes: CLEAR_SIGNING_RESPONSE_MAX_BYTES,
-        invalidMessage: "Clear-signing service returned invalid JSON",
-      },
-    );
-    response = fetched.response;
-    data = fetched.data;
-  } catch (error) {
-    console.warn("[clear-signing] network error:", error);
-    return null;
-  }
-  if (response.status === 404) return null;
-  if (!response.ok) {
-    console.warn(
-      `[clear-signing] fetch ${url.toString()} -> ${response.status}`,
-    );
-    return null;
-  }
-  if (data && typeof data === "object" && "descriptor" in data) {
-    return (data as { descriptor: Erc7730Descriptor }).descriptor;
-  }
-  return null;
+export async function downloadRegistry(etag: string | null) {
+  const { response, text } = await fetchTextBounded(
+    WALLETCHAN_CLEAR_SIGNING_SNAPSHOT,
+    { headers: etag ? { "If-None-Match": etag } : {} },
+    { timeoutMs: 15_000, maxBytes: MAX_REGISTRY_BYTES },
+  );
+  return { status: response.status, text };
 }
+
+export const registryStore = new RegistryStore({
+  read: () => repository.read("registry"),
+  write: record => repository.write("registry", record),
+  enabled: getClearSigningEnabled,
+  now: Date.now,
+  bundled: async () => {
+    const response = await fetch(chrome.runtime.getURL("clear-signing.json.gz"), {
+      signal: AbortSignal.timeout(3_000),
+    });
+    if (!response.ok || !response.body) throw new Error("Packaged registry unavailable");
+    const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
+    return readResponseTextBounded(new Response(stream), MAX_REGISTRY_BYTES);
+  },
+  download: downloadRegistry,
+});

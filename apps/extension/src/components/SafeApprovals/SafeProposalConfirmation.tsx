@@ -29,10 +29,7 @@ import { createSafeApprovalCleanup } from "./approvalCleanupAdapter";
 import { useSafeProposalReviewRefresh } from "./hooks/useSafeProposalReviewRefresh";
 import { SafeRiskDecision } from "@/components/SafeReview/SafeRiskDecision";
 import { useSafeRiskDecision } from "@/components/SafeReview/useSafeRiskDecision";
-import {
-  SafeProposalRequestDetails,
-  SafeProposalStatusPill,
-} from "./SafeProposalRequestDetails";
+import { SafeProposalRequestDetails, SafeProposalStatusPill } from "./SafeProposalRequestDetails";
 import {
   canRejectSafeProposal,
   getAvailableSafeOwnerAccounts,
@@ -285,6 +282,7 @@ export function SafeProposalConfirmation({
         <CopyButton
           label="Copy Safe transaction JSON"
           value={JSON.stringify(proposal.calls.map((call) => ({
+            from: safeAccount.address,
             to: call.to,
             value: call.value,
             data: call.data,

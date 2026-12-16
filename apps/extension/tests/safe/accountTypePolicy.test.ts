@@ -21,6 +21,7 @@ const accountTypes: AccountType[] = [
   "gridplus",
   "trezor",
   "impersonator",
+  "safeBunker",
   "safe",
 ];
 

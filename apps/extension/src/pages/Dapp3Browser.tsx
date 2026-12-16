@@ -361,7 +361,7 @@ export default function Dapp3Browser() {
                 return (
                   <Dapp3SiteCard
                     key={site.ensName}
-                    iconSrc={site.favicon || cachedFaviconUrl(site)}
+                    iconSrc={site.kind === "web3" ? undefined : site.favicon || cachedFaviconUrl(site)}
                     iconFallbackSrc={cachedFaviconFallbackUrl(site)}
                     label={site.ensName}
                     title={site.ensName}

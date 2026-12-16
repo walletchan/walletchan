@@ -84,5 +84,14 @@ export async function readContenthashViaUniversalResolver(
 }
 
 export function describeResolverError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  // Viem diagnostics may include a credential-bearing RPC URL and calldata.
+  // These messages appear in the viewer and in the interstitial error URL.
+  const message = error instanceof Error ? error.message : String(error);
+  if (/status:\s*429\b|rate limit/i.test(message)) {
+    return "RPC rate limit reached. Retry shortly or choose another RPC in Settings.";
+  }
+  if (/https?:\/\/|request body:|raw call arguments:/i.test(message)) {
+    return "Unable to read the website from the configured RPC.";
+  }
+  return message.slice(0, 300);
 }

@@ -1,9 +1,9 @@
+import { browserFaviconForHostname } from "@/lib/browserFavicon";
 import { Box, Image, Text } from "@chakra-ui/react";
 import type { CompletedTransaction } from "@/chrome/txHistoryStorage";
 import ChainIcon from "@/components/ChainIcon";
 import { resolveChainIconMeta } from "@/lib/chainIcons";
 import SafeImage from "@/components/SafeImage";
-import { googleFaviconUrl } from "@/constants/externalUrls";
 import { INERT_IMAGE_SRC } from "@/hooks/useCachedAvatarSrc";
 import { PrivacyShieldIcon } from "@/components/shared/PrivacyShieldIcon";
 import { SafeIcon } from "@/components/shared/AccountTypeIcons";
@@ -39,13 +39,14 @@ function ActivityIcon({
     .slice(0, 3)
     .toUpperCase();
   const imageSrc =
+    tx.safeDeploymentMeta || tx.safeBunkerMeta?.kind === "recovery" ||
     tx.origin === "WalletChan" ||
     tx.origin === "BankrWallet" ||
     tx.origin === "Cross-Dapp Batch"
       ? "/walletchan-icon.png"
       : originFaviconSrc ||
         tx.favicon ||
-        (originHostname ? googleFaviconUrl(originHostname) : undefined);
+        (originHostname ? browserFaviconForHostname(originHostname) : undefined);
 
   if (!imageSrc) {
     return (
@@ -61,10 +62,10 @@ function ActivityIcon({
       fallbackSrc={
         originFaviconFallbackSrc ||
         (originHostname && !tx.origin.startsWith("Send ")
-          ? googleFaviconUrl(originHostname)
+          ? browserFaviconForHostname(originHostname)
           : undefined)
       }
-      alt={internalSendSymbol || "favicon"}
+      alt={tx.safeDeploymentMeta || tx.safeBunkerMeta?.kind === "recovery" ? "WalletChan" : internalSendSymbol || "favicon"}
       boxSize={originHostname ? "28px" : "20px"}
       objectFit="cover"
       fallback={

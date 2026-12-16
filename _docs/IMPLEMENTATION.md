@@ -49,7 +49,8 @@ Trezor participates in this shared direct-signer policy and external EIP-712
 verifier protection. Its core force-inclusion capabilities remain disabled.
 `hardware/accountCapabilities.ts` owns the broader per-feature support matrix;
 Ledger retains single force inclusion and Bankr retains atomic approval cleanup.
-Direct in-extension swap/bridge stays disabled for both hardware account types.
+Direct in-extension swaps and bridges use ordered individual hardware approvals
+and broadcasts for Ledger and Trezor. They never enter the batching paths.
 
 When adding a future account type:
 
@@ -1199,9 +1200,8 @@ Activity/Holdings triggers by whichever counter is newer.
 - **Initial exclusions:** Ledger fails closed for ERC-5792/cross-dapp batches
   (including multi-commitment Privacy Pools public exits),
   EIP-7702/ERC-7715 authority, ERC-4337 token-funded gas (including addresses
-  already delegated to WalletChan), batch force inclusion, sponsored transfers, and
-  the direct in-extension swap shortcut. A dapp swap that submits one normal
-  transaction uses the supported single-transaction path.
+  already delegated to WalletChan), batch force inclusion, and sponsored transfers.
+  Built-in swaps and bridges use the normal hardware signer once per reviewed leg.
 
 Wallet-UI messages `ledgerConnect`, `ledgerScan`, `ledgerCancel`,
 `addLedgerAccounts`, and `getLedgerDevices` are handled by
@@ -1286,7 +1286,7 @@ trusted `confirmSignatureRequest` route.
   agent-blocked. Trezor supports replacement transactions, the reduced
   WalletConnect transaction/personal/EIP-712 method set, Safe owner approval,
   native-gas Safe execution, and single-transaction Privacy Pools paths. Safe
-  token gas, ERC-5792/cross-dapp batches, ERC-7715, direct swap/bridge,
+  token gas, ERC-5792/cross-dapp batches, ERC-7715,
   multi-exit, force inclusion, sponsored transfer, and approval-cleanup
   mutation are centrally capability-gated and background-rejected.
 - **Firefox release boundary:** the Trezor tile and route are compile-time
@@ -1296,7 +1296,7 @@ trusted `confirmSignatureRequest` route.
   Trezor Suite origin/transport markers in every JavaScript artifact.
 - **Production budgets and packaging:** the generated background bundle
   receives syntax-only Terser compaction with `compress: false` and
-  `mangle: false` before the existing fixed 4 MiB budget runs. This removes
+  `mangle: false` before the 4.25 MiB combined Safe Bunker/Trezor budget runs. This removes
   whitespace and comments without optimizer or identifier-rewrite semantics.
   Release scripts delete the exact same-version Chrome or Firefox ZIP before
   writing it, preventing `zip -r` from retaining stale chunks. Firefox removes
@@ -1323,7 +1323,7 @@ not yet send Trezor clear-signing metadata.
   `addSeedPhraseGroup`; backing out before submission persists nothing. The
   generated phrase starts concealed, and an amber backup checkbox in the
   sticky action region must be checked before Continue advances to naming.
-- **Address picker (shared)**: `components/SeedAddressPicker.tsx` is the single picker UI used by both flows: (1) new-import in `SeedPhraseSetup`, and (2) "Derive Addresses" on an existing seed group in `AddAccount`. Each row renders avatar (ENS or blockie), ENS name, BIP44 index, truncated address, portfolio USD total (`fetchPortfolio`, aborted on unmount), a copy button, and an Etherscan-mainnet link. Selected new addresses use the amber commitment checkbox treatment, and the import/derive submit action uses `brand`. The picker calls the background `previewSeedAddresses` handler, which accepts EITHER a raw `mnemonic` (import flow, no auth) OR a `seedGroupId` (existing-group flow, decrypts the stored mnemonic — requires an unlocked master session, including biometric). Paginates 5 at a time. Existing-group mode initial-fetches `0..maxExistingIndex + 5` so users see their already-added real accounts in context (locked as "added"). `addSeedPhraseGroup` and `deriveSeedAccount` both accept `indices: number[]` — bankr/seed collisions are silently skipped, PK collisions still convert in place, and view-only impersonators are ignored so they can coexist with imported seed accounts. `addSeedPhraseGroup` prevalidates that at least one selected index can be imported or converted before creating a seed group or writing `mnemonicVault`; duplicate-only imports fail without persisting seed material. Generate flow is unchanged (always derives index 0; nothing to discover on a fresh mnemonic).
+- **Address picker (shared)**: `components/SeedAddressPicker.tsx` is the single picker UI used by both flows: (1) new-import in `SeedPhraseSetup`, and (2) "Derive Addresses" on an existing seed group in `AddAccount`. Each row renders avatar (ENS or blockie), ENS name, BIP44 index, truncated address, portfolio USD total (selected addresses only by default; explicit “Check all balances” discovery is sequential and aborted on unmount), a copy button, and an Etherscan-mainnet link. Selected new addresses use the amber commitment checkbox treatment, and the import/derive submit action uses `brand`. The picker calls the background `previewSeedAddresses` handler, which accepts EITHER a raw `mnemonic` (import flow, no auth) OR a `seedGroupId` (existing-group flow, decrypts the stored mnemonic — requires an unlocked master session, including biometric). Paginates 5 at a time. Existing-group mode initial-fetches `0..maxExistingIndex + 5` so users see their already-added real accounts in context (locked as "added"). `addSeedPhraseGroup` and `deriveSeedAccount` both accept `indices: number[]` — bankr/seed collisions are silently skipped, PK collisions still convert in place, and view-only impersonators are ignored so they can coexist with imported seed accounts. `addSeedPhraseGroup` prevalidates that at least one selected index can be imported or converted before creating a seed group or writing `mnemonicVault`; duplicate-only imports fail without persisting seed material. Generate flow is unchanged (always derives index 0; nothing to discover on a fresh mnemonic).
 
 #### PK → Seed Phrase Account Conversion
 
@@ -1433,26 +1433,43 @@ The extension maintains address consistency between storage and the active accou
   public `VITE_THE_GRAPH_API_KEY` / `NEXT_PUBLIC_THE_GRAPH_API_KEY` used by
   swiss-knife and compiles it only into the service-worker bundle; without a
   configured key it falls back to the legacy public ENS subgraph endpoint.
-- Every new connection prompt also performs a wallet-UI-only
+- Every connection prompt performs a wallet-UI-only
   `getDappConnectionReputation` lookup. The renderer supplies only the opaque
-  pending request ID; `dapp/reputationClient.ts` re-resolves the durable
-  Chrome-attested hostname and concurrently queries WalletChan's bounded
-  first-party `/api/domain-reputation` proxy plus the existing DefiLlama
-  directory client. MetaMask blocklist and fuzzy matches always win. Otherwise,
-  the Railway service's checked-in custom allowlist returns a trusted result;
-  entries may opt into dot-boundary subdomain matching with
-  `allowAllSubdomains`, and those results show `Verified domain`. If there is
-  no custom match, an exact DefiLlama route-hostname match (with only `www.`
-  normalization) shows `Listed on DeFiLlama` even when the negative-list
-  request is unavailable or stale. Sites missing from both trusted sources show
-  an amber warning when negative-list coverage is unavailable, or an ordinary
-  unlisted warning after a fresh negative result. Known/fuzzy threats retain
-  their red warning even from a stale last-known-good snapshot and require an
-  explicit renderer
-  acknowledgement before the trusted-UI Connect action is enabled. Network
-  failure warns but does not prevent connection. Reputation is live
-  presentation state and is never added to `dappPermissions` or
-  `pendingDappConnectionRequests`.
+  pending request ID; `dapp/reputationClient.ts` resolves the durable
+  Chrome-attested hostname and checks local phishing/custom-domain/directory
+  snapshots. It never sends that hostname to a service or searches DeFiLlama.
+  The separate `dapp/reputation/` domain owns bounded snapshot validation,
+  SHA-256 content revisions, disposable IndexedDB persistence, bundled offline
+  fallbacks, and a local detector. Threat and lookalike warnings retain priority;
+  custom-domain inheritance remains explicit and dot-boundary checked. Directory
+  recognition matches exact hosts with only `www.` normalization; shared-platform
+  roots are excluded from positive recognition. Curated blocklist suffix matches
+  retain source attribution. Negative coverage older than an hour warns unavailable;
+  stale known threats still warn and require the existing acknowledgement.
+- `background/lifecycle/reputationRefresh.ts` registers a five-minute alarm and
+  starts non-blocking initialization on every worker startup. Downloads use fixed
+  public snapshot URLs, no user identifiers, a 15-second deadline, and 8/4 MiB
+  decompressed ceilings. Phishing revalidates every five minutes; directory data
+  every 12 hours. ETags/check timestamps survive worker restarts; 304 never renews
+  upstream `fetchedAt`. Failed or invalid/rollback updates preserve the last good
+  snapshot. Connection checks never wait for an upstream request, initiate refresh,
+  or fall back to the old hostname API. Startup failure cannot block wallet recovery.
+- The additive `walletchan-reputation-v1` IndexedDB database contains public lists
+  only and leaves accounts, permissions, vaults, and pending queues unchanged.
+  Older installs need no migration: bundled `public/reputation/*.json` data covers
+  empty/corrupt/unavailable caches immediately, while remote updates are independent.
+  Refresh those checked-in assets with `tsx scripts/sync-reputation-snapshots.ts`.
+  Connection icons accept packaged/browser-cache/raster-data sources only.
+  `getDappConnectionFavicon` resolves an opaque pending request ID, verifies the
+  live requesting tab origin, and reads Chrome’s processed `/_favicon/` cache
+  for that exact page. Only a bounded PNG data URL reaches the renderer; no
+  remote favicon URL is fetched. This lookup is independent of reputation and
+  never delays Connect. Unsupported browsers and missing/closed tabs keep the
+  icon hidden. Missing or failed icons leave no placeholder frame,
+  and never trigger a remote favicon lookup. Explicit browser directory search
+  and ENS contenthash provenance remain
+  separate features with their existing network behavior. Legacy backend routes
+  remain available for older extension releases.
 - Request surfaces share the same origin presentation formatter. When
   WalletChan Browser is disabled, hosted and local gateway origins are not
   rewritten through the ENS resolution cache: connection, transaction,
@@ -1595,6 +1612,7 @@ The following chains are supported for transaction signing (listed in dropdown o
 | Berachain | 80094 | https://rpc.berachain.com | ✅ | | |
 | Blast | 81457 | https://rpc.blast.io | ✅ | ✅ | |
 | BNB Chain | 56 | https://bsc-dataseed.binance.org | ✅ | | ✅ |
+| Elysium | 99901 | https://rpc.elysium.kinetiq.xyz | ✅ | | |
 | HyperEVM | 999 | https://rpc.hyperliquid.xyz/evm | ✅ | | |
 | Ink | 57073 | https://rpc-gel.inkonchain.com | ✅ | ✅ | |
 | Linea | 59144 | https://rpc.linea.build | ✅ | | |
@@ -1614,6 +1632,34 @@ The following chains are supported for transaction signing (listed in dropdown o
 | ZKsync Era | 324 | https://mainnet.era.zksync.io | ✅ | | |
 
 These are configured in `src/constants/chainRegistry.ts` (the single source of truth for built-in chain data) and normalized into `networksInfo` by the service-worker bootstrap if storage is missing.
+
+Elysium (Kinetiq) mainnet (`99901`) uses HYPE (18 decimals) and ships hidden;
+its current public testnet (`99801`) ships hidden with the same logo. Official
+network settings and both RPC chain IDs were verified on 2026-12-15:
+<https://elysium.kinetiq.xyz/docs/connecting-to-elysium>. This is unrelated to
+Vulcan Forged's Elysium (`1339`/`1338`): CoinGecko's exact mainnet platform is
+`elysium-kinetiq`, its native price ID is `hyperliquid`, and GeckoTerminal uses
+`elysium`. 0x's exact Swap API row enables mainnet swaps; both website allowlists
+are synchronized. WalletChan's live bridge catalog advertises sending and
+receiving through Relay. Bankr remains disabled without verified API support.
+Safe Config has no exact `99901` entry, so no official Transaction Service or
+recommended singleton version is available; Safe support remains dynamically
+gated. Both RPCs expose 11,185 bytes at the default delegate and return true
+for the plain batch probe, but neither ID is in the installed MetaMask v1.3
+deployment registry. Automatic EIP-7702 support remains false pending verified
+official deployment provenance. Pimlico discovery rejected the local credential
+for both IDs; neither fee-token catalog enables Elysium. No new token address
+or fee-token policy was added.
+
+The bundled `/chainIcons/elysium.png` comes from the live bridge catalog's
+`https://assets.relay.link/icons/99901/light.png`; it is a native 728x728 PNG
+used directly by notifications, with a light logo surface in both themes.
+Elyscan (`https://elyscan.live`) supplies mainnet explorer links; the testnet
+uses Conduit's Blockscout (`https://explorer-elysium-testnet.t.conduit.xyz`).
+The operator's integrated explorer returned HTTP 429 during research, so its
+compatibility with WalletChan's standard `/tx/` links could not be verified.
+Testnet Blockscout returned HTTP 403 to the research client; its page rendering
+still needs browser acceptance.
 
 Robinhood Chain mainnet (`4663`) and its native testnet (`46630`) support
 WalletChan's automatic MetaMask v1.3 stateless DeleGator path for private-key
@@ -1653,7 +1699,7 @@ Built-in chain metadata and user-customized chain state are intentionally split:
 - Edit Network exposes `This RPC allows sending txs from impersonated accounts` inside each endpoint's Add/Edit form, and manual Add Network exposes the same developer option under Advanced details. Send and Swap remain visible for impersonator accounts and stage their normal review screens. Without the selected endpoint's opt-in, confirmation stays disabled/reject-only. When enabled, a pinned single transaction or each reviewed sequential built-in-swap leg uses the standard `eth_sendTransaction` object (`from`, optional `to`, `data`, `value`, and reviewed gas fields) without a signature. The same exact selected-endpoint opt-in admits the existing bounded read-only provider proxy methods against that private RPC so dapp gas estimation and other transaction preflight can complete; it does not expand the proxy method allowlist. The fork RPC must already unlock or impersonate that address (for example Anvil auto/manual impersonation or a Tenderly Virtual TestNet admin RPC). The background rechecks the pinned account, active RPC, exact endpoint flag, provider authorization when applicable, and reset/effect lease at the irreversible boundary; endpoint changes are serialized against submission. Signatures, ERC-5792/cross-dapp batches, fee-token gas, EIP-7702/ERC-7715 authority, and normal public-RPC impersonator sends remain blocked.
 - Custom explorer navigation is normalized separately from RPC configuration. Dapp proposals require public HTTPS. Settings may additionally retain explicit loopback HTTP(S) for local development; unsafe legacy explorer values are ignored rather than rendered.
 - `src/contexts/NetworksContext.tsx` is a read-through mirror: it initializes via `ensureNetworksInfo` and subscribes to `chrome.storage.onChanged` for `networksInfo`, so long-lived sidepanels pick up chains added by other extension flows.
-- Registry entries may set `hiddenByDefault: true`. The default is applied only when that built-in chain has no stored `networksInfo` entry, so newly introduced chains do not trigger homepage balance RPC calls until enabled, while an existing user visibility choice remains authoritative. Blast, Mantle, Mode, Scroll, Sonic, and every native testnet currently use this default. Settings → Chains presents separate Active and Hidden tabs; showing a testnet makes it available to local signers, Ledger, impersonator flows, provider switching, and other visible-chain consumers without a custom-chain form.
+- Registry entries may set `hiddenByDefault: true`. The default is applied only when that built-in chain has no stored `networksInfo` entry, so newly introduced chains do not trigger homepage balance RPC calls until enabled, while an existing user visibility choice remains authoritative. Blast, Elysium, Mantle, Mode, Scroll, Sonic, and every native testnet currently use this default. Settings → Chains presents separate Active and Hidden tabs; showing a testnet makes it available to local signers, Ledger, impersonator flows, provider switching, and other visible-chain consumers without a custom-chain form.
 
 **Important:** Do not read `CHAIN_REGISTRY` and `networksInfo` separately in components/handlers to rebuild chain lists or look up RPC/explorer/native currency data. That is what caused custom-chain support to drift across screens. New runtime chain logic should go through `src/lib/chains.ts`, and new network mutations should stay inside `src/chrome/network/` and use the shared repository/lock so stale popup snapshots cannot delete chains added by the background.
 
@@ -1710,10 +1756,25 @@ domain while retaining their root import paths as export-only facades.
 `nftMetadataPolicy.ts`; `nftMetadata.ts` alone owns the public-HTTPS fetch,
 manual redirect revalidation, five-second deadline, and 256 KiB body cap.
 Unknown calldata scanning remains capped at 64 unique ABI-padded addresses.
+Reserved EVM precompile addresses (zero through `0x11`) are excluded from these
+guesses: small NFT IDs/quantities must not become gas-exhausting token probes.
 One Multicall3 preflight keeps contracts whose `balanceOf(address)` succeeds or
 whose ERC-165 response identifies ERC-1155, caches only complete ERC-20
 name/symbol/decimals for ten minutes, and deliberately returns the original
 bounded candidates when Multicall3 is unavailable.
+
+ERC-1155 simulation outflows are projected from successful TransferSingle/
+TransferBatch logs, netted by contract and token ID. `simulation/simulatorCall.ts`
+keeps the original bytecode `eth_call` authoritative and replays its exact
+bytecode/state overrides through `eth_simulateV1`, with bounded callTracer-log
+fallback. Only matching return bytes can supplement the original asset preview;
+optional logging failures retain its ERC-20/ERC-721/native results and verdict.
+Reverted trace subtrees are excluded. The shared single/batch path supplies
+atomic, non-atomic, cross-dapp and Safe/Bunker consumers without signer dispatch
+changes. Incoming ERC-1155 post-state metadata is preserved while amounts are
+netted, including receipt-then-send cancellation. Both logging APIs unavailable
+still means outgoing ERC-1155 cannot be shown on that endpoint. No signing,
+authorization, message schema or persisted storage change is involved.
 
 ### Per-Account-Type Chain Restrictions
 
@@ -2322,15 +2383,15 @@ src/
 │   ├── clearSignedMetaSnapshot.ts # Stable Activity snapshot compatibility facade
 │   └── clearSigning/        # ERC-7730 descriptor/snapshot audit domain (see README.md)
 │   │   ├── types.ts         # Transport, lookup, and snapshot input contracts
-│   │   ├── descriptorCache.ts # Exact v3 key/schema/TTL repository
+│   │   ├── descriptorCache.ts # Legacy cache cleanup and preference key
 │   │   ├── settings.ts      # Default-on preference and disable-time purge
-│   │   ├── descriptorClient.ts # Bounded public descriptor transport
+│   │   ├── descriptorClient.ts # Packaged and periodic registry transport
 │   │   ├── deploymentExtension.ts # Pure proxy deployment binding
 │   │   ├── descriptorResolver.ts # Direct then configured-RPC proxy fallback
 │   │   ├── handlers.ts      # Validation/cache/resolution coordinator
 │   │   ├── counterparty.ts  # Best-effort label/name enrichment
 │   │   ├── assetSnapshotBuilders.ts # Approve/transfer/native summaries
-│   │   ├── erc7730Snapshot.ts # Remote-plus-built-in descriptor summary
+│   │   ├── erc7730Snapshot.ts # Local registry and built-in summary
 │   │   ├── snapshot.ts      # Summary precedence and null-on-error boundary
 │   │   └── historyAttachment.ts # Fire-and-forget history patch
 ├── constants/
@@ -2534,6 +2595,44 @@ wrapper shape, and every private/seed account backed by the required encrypted
 key/group records. It does not infer completion from one ciphertext key. A
 complete wallet goes directly to success without exposing account secrets.
 
+### Ethereum RPC before account setup
+
+The first welcome screen exposes **Configure Ethereum RPC**, before Create or
+Import can trigger account lookups. `EthereumRpcSetupStep` and
+`useOnboardingEthereumRpc` load the canonical Ethereum entry through the existing
+trusted-UI `ensureNetworksInfo` route. Opening either screen makes no Ethereum
+RPC request. Save normalizes and validates the URL, permits HTTP only for
+local/private nodes, and probes only the entered endpoint with bounded
+`eth_chainId`. A mismatch or unavailable endpoint stays on the form without
+saving or trying a default provider. Successful chain ID 1 validation saves
+through `updateNetwork`, preserving the built-in chain metadata, explorer,
+visibility and other network preferences.
+
+The selection uses the released `networksInfo` / saved-RPC repository rather
+than an onboarding-only copy. It survives page reload, fresh initialization,
+completion and ordinary wallet startup. Existing users retain their current
+RPCs; there is no new storage key, schema or migration. The initial active
+network selection retains the existing account-flow policy; choosing an
+Ethereum RPC changes Ethereum requests, not the defaults of other chains.
+
+ENS identity, browsing and history timestamps, portfolio balance reads,
+simulation, configured transaction clients, injected-provider and WalletConnect
+RPC reads use the configured endpoint. `getEnsHistoryBlockTimestamp` now resolves
+the saved Ethereum URL instead of a built-in constant. Safe receipt recovery
+keeps a custom Ethereum endpoint exclusive, including during outages; it never
+falls back to a built-in/canonical Ethereum provider when a custom URL is set.
+Default Ethereum and other-chain receipt recovery retain their existing retry
+behavior. Portfolio APIs, pricing, name-service gateways and other non-RPC
+services remain separate and are not redirected to the Ethereum node.
+
+`scripts/onboarding-rpc-runtime-qa.ts` runs a local chain-ID-1 Anvil node through
+a recording proxy and disposable Chromium profiles, with external connections
+blocked. It checks invalid/offline/wrong-chain URLs, first-screen request
+silence, reload persistence, seed-preview resolution, private-key and seed
+imports, new seed creation, ordinary native/ERC-20 balance reads, and zero
+built-in Ethereum RPC attempts. Captures and screenshots default to
+`/tmp/walletchan-onboarding-rpc-qa`.
+
 ### Transactional Fresh-Wallet Initialization
 
 The policy-free `onboardingInitialization.ts` facade exposes the focused
@@ -2645,11 +2744,21 @@ browsing:
    ERC-5219 `request([],[])` or manual raw `/` calldata. Local snapshots reject
    non-200, encoded, chunked, non-HTML, empty, and over-1-MiB responses.
    Full path-dependent sites remain available through the hosted gateway.
-5. The service worker chooses either the hosted gateway (`eth.limo`,
-   `gwei.domains`, or `w3eth.io`) or the configured local Kubo gateway based on
-   the existing `ensBrowsing` settings. Raw `0x` address mode follows the same split:
-   `pinOnchainHtml` OFF probes support and routes to hosted `w3eth.io`;
-   `pinOnchainHtml` ON fetches and pins the HTML body to local Kubo.
+5. Chromium opens contract HTML in the private `viewer.html` page by default.
+   IPFS/IPNS keep their gateway selection. When both local gateway and pinning
+   are enabled, contract HTML prefers Kubo. An offline gateway or unreachable
+   pin API falls back to the Chromium viewer without changing settings or
+   opening a hosted gateway. CORS errors retain the setup flow. The gateway
+   probe runs before reusing cached CIDs. Raw addresses and ENS address
+   fallbacks probe ERC-4804, GNS uses its explicit content chain, and WNS reads
+   `html()`. The viewer offers a user-initiated hosted gateway option.
+   `directViewer.ts` consumes one short-lived tab/name handoff or re-resolves
+   from the exact viewer URL. HTML never enters the durable resolution cache.
+   Only a packaged opaque sandbox renders it. `src/viewer.ts` transfers a
+   MessagePort, the bundled provider and the public initial account projection.
+   It sends allowlisted calls through the existing content bridge and listens
+   for permission, account and network changes. Approval IDs include Chrome's
+   document ID so replacing a page invalidates outstanding requests.
    Local Kubo API calls use a 10-second abort and a 64 KiB streaming response
    cap, so a non-Kubo or malicious localhost service cannot pin the service
    worker indefinitely or feed an unbounded control response.
@@ -2658,6 +2767,9 @@ browsing:
    path when ENS browsing is enabled.
 6. Local Kubo pages load `static/js/ens-banner.js`. Its source entrypoint,
    `chrome/ensBanner.ts`, only initializes `ensBrowsing/banner/controller.ts`.
+   The direct viewer mounts the same banner in the parent document using
+   its validated name and logical path, without gateway metadata capture.
+   Both surfaces apply wallet theme tokens and react to theme changes.
    The banner's restricted input grammar and page metadata live in
    `pageState.ts`; exact runtime requests in `transport.ts`; bookmark and
    hosted-gateway behavior in dedicated action modules; and closed-shadow DOM,
@@ -2676,12 +2788,13 @@ contract's `html()` function. Invalid/unsupported contenthashes and failed
 registry reads fail closed. HTML reads use the bounded configured RPC and
 require nonempty output of at most 1 MiB. With both local-gateway and HTML
 pinning enabled, the existing onchain HTML cache/pinning boundary stores it
-under an isolated Kubo CID origin; otherwise the hosted target is wei.limo.
+under an isolated Kubo CID origin. Direct mode uses the sandbox, with wei.limo
+available on explicit request.
 Production Chromium background builds explicitly compact formatting with
 Terser because Vite skips its minifier for ES library output. Compression and
 name mangling remain disabled; function/class names and license comments are
 retained. Development output remains readable, and the existing privacy
-worker-boundary scan and 4 MiB background budget still run after formatting.
+worker-boundary scan and 4.25 MiB background budget still run after formatting.
 Gateway DNR construction is shared across families while retaining existing
 rule IDs, priorities, patterns, and tab-scoped bypass behavior.
 WNS gateway interception is enabled only for local-gateway routing and goes
@@ -2793,8 +2906,9 @@ ERC-4804 address-mode pages do not trigger it.
 The same projection supplies favicon sources across those surfaces: a safe
 cached raster or processed Chrome favicon first, a local asset path projected
 onto the matching public eth.limo/gwei.domains/w3eth.io gateway next, Chrome's
-fixed-size `/_favicon/` endpoint for the exact local page as fallback, and then
-the public favicon service or letter tile. Inline SVG page favicons remain
+fixed-size `/_favicon/` endpoint for the exact page as fallback, and then the
+existing letter tile. Ordinary HTTP(S) sites use that browser-cache projection
+too. No public favicon lookup service is used. Inline SVG page favicons remain
 excluded from renderer image sources. `DappSiteIcon`, `RequestIdentity`, batch
 call identities, pending requests, activity, and watch-asset prompts all
 consume this shared order rather than resolving local dapp icons independently.
@@ -3061,6 +3175,22 @@ WalletConnect support is a parallel dapp transport for sites that do not list Wa
 
 **Environment:** WalletConnect uses `VITE_WALLETCONNECT_PROJECT_ID` (or `VITE_WC_PROJECT_ID`) when provided, and otherwise falls back to WalletChan's default public WalletConnect project ID. Every extension-owned WalletConnect Core instance explicitly sets `telemetryEnabled: false`; relay traffic required for pairing and active sessions remains functional network activity.
 
+The pinned `@walletconnect/core@2.23.9` package has a tracked pnpm patch in
+`patches/@walletconnect__core@2.23.9.patch`: upstream `EventClient.init()` sends
+Pulse analytics even with telemetry disabled. All three published runtime
+artifacts now return before reading the client ID when disabled, and the
+`sendEvent` boundary independently suppresses analytics with a local empty 204
+response. The existing disabled-telemetry constructor still clears only its
+analytics queue; relay identity, sessions, pairings and namespace selection are
+preserved. No wallet storage migration or additional consent UI is needed.
+
+`tests/walletConnect/telemetry.test.ts` executes the installed ESM and CommonJS
+artifacts in production-mode subprocesses with intercepted fetch. It checks
+INIT and sink opt-out, no client-ID access or queued-event restore, local queue
+cleanup and preserved session/keychain fixtures. An enabled positive control
+ensures the SDK's test-mode INIT bypass cannot hide regressions. Recheck this
+patch and test whenever upgrading WalletConnect Core.
+
 **Supported request behavior:**
 
 - `eth_sendTransaction` uses the same confirmation screens and Bankr/PK/Seed signing paths as injected dapp transactions.
@@ -3091,8 +3221,8 @@ button and preparation hook's final submission handler both enforce the gate;
 refresh, failed refresh, and cancellation invalidate old confirmation callbacks.
 Safe swaps pass this same firm-quote review before creating the proposal, then
 open the existing Safe approval screen for owner signing and execution.
-Ledger built-in swaps remain unsupported
-and view-only accounts cannot submit.
+Ledger and Trezor built-in swaps use sequential hardware transactions.
+View-only accounts require the explicit developer-RPC exception described above.
 
 Swap eligibility follows the exact chain IDs checked in 0x's **Swap and
 Gasless APIs** table. `chainRegistry.ts` derives `ZEROX_SUPPORTED_CHAIN_IDS`
@@ -3584,6 +3714,21 @@ exact WalletChan sender EIP-712 signature before forwarding
 recover to that same sender and use the official delegate and exact route
 chain. `PIMLICO_PROXY_DISABLED=true` is the operational kill switch.
 
+The proxy also accepts Safe4337Module v0.3.0 operations using its 77-byte
+`validAfter || validUntil || ownerSignature` format. `safePolicy.ts` verifies
+SafeOp typed data through the additive `@walletchan/shared/safe4337` export,
+requires zero validAfter and a future expiry within five minutes, and reads
+current authority at one block using trusted viem chain RPC defaults. It
+requires the canonical Safe 1.4.1 proxy/singleton, one owner with threshold one,
+and the pinned module runtime enabled as both module and fallback handler.
+Safe operations cannot attach EIP-7702 authorizations. Estimation alone permits
+an exact sender-only balance override for this signature format; submissions
+never accept overrides. Existing 65-byte EOA verification remains unchanged.
+Rate limiting runs before signature/authority checks to bound unauthenticated
+RPC work; rejected signatures consume the existing send budget (10/minute/IP).
+This backend must be deployed before Bunker self-paid submissions can work;
+updating the extension alone leaves the old proxy rejecting Safe signatures.
+
 Every built-in EVM chain addition runs the Pimlico discovery and live-quote
 gate in `.agents/skills/walletchan-chain-research/SKILL.md`. The extension fee
 catalog and website proxy catalog must change together; the fee-payment token
@@ -3785,7 +3930,13 @@ bypasses this policy on the generic signature-request path.
 
 - Console error with details logged
 - Background writes error to `chrome.storage.local` under `sigResult:{sigId}` so the content script picks it up
-- Dapp receives: `{ success: false, error: "Data must conform to EIP-712 schema" }`
+- Injected and WalletConnect errors retain `Data must conform to EIP-712 schema`
+  and append the specific validator reason plus caller-owned request context:
+  method, origin, payload format, primary type, domain and a schema summary.
+  `signatures/eip712/diagnostics.ts` bounds each string to 160 characters,
+  summarizes at most eight types/eight fields each, and caps the whole error at
+  4096 characters. It excludes message values, extra payload fields and wallet
+  state. Raw ERC-7710 rejection keeps its exact existing guidance.
 - No popup shown
 - Request not stored in pending signature requests
 
@@ -3795,6 +3946,35 @@ split under `signatures/eip712/` across `validator.ts` (bounded orchestration),
 (internal-account verifying-contract rejection), `schemaValidation.ts` (pure
 graph/type checks), and `sanitization.ts` (schema-only projection). Request
 intake owns only the integration and durable rejection result.
+
+Struct type names accept colon-separated identifier segments, including nested
+struct references and their arrays, without dapp or origin exceptions. The
+ordinary schema checks require a declared own primary type. Identifier restrictions,
+own type references, graph/depth bounds, delegation and account-domain checks
+apply equally to ordinary and namespaced requests. No compatibility denylist,
+secondary hashing implementation or signing-payload rewriting is used.
+
+The extension pins released viem 2.58.8 without an encoder patch. Upstream fixed
+dependency parsing in 2.57.12 and colon-containing names in 2.57.17. Dependency
+resolution strips only array suffixes and preserves full struct names; wallet
+validation still requires own schema properties. Local signing, displayed viem
+digests, Trezor hashes and hardware/remote signature recovery all consume the
+same corrected encoder. Ledger's SDK uses canonical full-name schema encoding.
+Remote/hardware responses still must recover to the pinned account against the
+correct digest; an incompatible signer fails closed.
+
+The released upgrade increases the background bundle from about 4.36 MB to
+4.78 MB. Its component budget is 4.75 MiB (previously 4.25 MiB);
+the overall package, prover artifact/worker, memory, runtime and concurrency
+budgets are unchanged.
+
+The SDK-shaped Hyperliquid fixture verifies V3/V4 object/JSON requests and unchanged
+viem/ethers digests; all five signer types are covered through confirmation/release
+with mocked signer I/O and both master and agent factors. Generic regressions
+require different child schemas to hash differently even with empty arrays, and
+agree with ethers plus the clear-signing type encoding. Prefix aliases cannot
+change the digest; a remote signature over the previous incorrect digest is
+rejected. Live site and hardware acceptance require separate QA.
 
 **Files**: `eip712Validator.ts` (stable facade),
 `signatures/eip712/` (validation policy),
@@ -3853,7 +4033,14 @@ The animation shows:
 - "Your transaction has been submitted" subtext
 - Auto-closes popup after 1 second
 
-In sidepanel mode, the view navigates back immediately without the animation (sidepanel stays open for further interactions).
+Sidepanel and fullscreen confirmation views return to Activity after submission.
+`app/hooks/useResolvedTransactionNavigation.ts` also reconciles the selected
+transaction against fresh local pending-request storage on mount, storage
+changes, focus, and visibility restoration. A request resolved in another
+renderer follows the existing confirmation navigation callback, with Activity
+selection taking precedence over earlier Assets selections. Read failures do
+not imply resolution, and disposed/stale reads cannot navigate a newer review.
+Popup success animations retain their existing lifecycle.
 
 ### Receipt Polling & Flashblocks
 
@@ -4081,7 +4268,7 @@ Any helper that reads a `chrome.storage` array/map/object, mutates it, and
 writes the full value back must serialize that key through
 the stable `src/chrome/storageLock.ts` facade. `storage/lock.ts` owns the one
 shared in-process queue. Use a lock key that includes the storage area and
-storage key (for example `local:pendingTxRequests` or `sync:tabAccounts`) so
+storage key (for example `local:pendingTxRequests` or `local:tabAccounts`) so
 unrelated stores can still write in parallel while same-key read-modify-write
 operations cannot clobber each other.
 
@@ -4153,11 +4340,10 @@ chrome.runtime.onMessage.addListener((message) => {
 
 ### Clear History
 
-Users can clear transaction history via Settings:
+Settings → Data and privacy has separate entries for clearing transaction and
+signature history. Both use the same account checklist. The confirmation dialog
+names the history type and account scope, with initial focus on Cancel.
 
-- Navigate to Settings → "Clear Transaction History"
-- Confirmation modal prevents accidental deletion
-- Message: "This will permanently delete all transaction records. This action cannot be undone."
 
 ## ERC-5792 Bundle Status Storage
 
@@ -4235,6 +4421,22 @@ The provider resolves Zerion string chain IDs to numeric EVM chain IDs using the
 Zerion `/v1/chains/` endpoint plus static fallbacks for known slugs; positions
 that cannot be represented as a numeric EVM `chainId` are skipped because the
 public `PortfolioResponse` contract uses numeric chain IDs.
+
+The Alchemy fallback follows every `data.pageKey` before normalizing balances
+and computing totals, keeping the same network selection and cache policy on
+all pages (including after a free-tier retry). Repeated cursors, failed later
+pages, or more than 200 pages / 20,000 raw entries fail the provider instead of
+publishing an incomplete portfolio as complete.
+
+After response bounding, the website fills missing wallet/DeFi asset logos from
+chain-and-contract-matched CoinGecko token lists shared with the swap token-list
+route. Built-in native assets use absolute hosted native-asset icon URLs (ETH
+on Base uses the Ethereum icon). Existing provider logos and explicit overrides
+win. Lists are cached for an hour, concurrent reads are deduplicated, stale
+lists survive refresh failures, and cold requests time out after five seconds.
+Logo lookup failures do not affect balances or totals; summary-only responses
+skip logo enrichment. This gives external consumers the same basic token-list
+fallback without requiring extension-local metadata resolution.
 
 The website sorts provider wallet tokens by value and returns at most 1,000
 tokens, 100 DeFi positions, and 50 assets/rewards per position. The complete
@@ -4345,6 +4547,11 @@ the locally fixed provider rather than the production backend.
   totals and snapshots.
 - Fresh popup/sidepanel mounts hydrate asynchronously from the reset-aware
   `chrome.storage.local.portfolioHoldingsCache` before the live fetch starts.
+  The fast catalog paint applies hydrated RPC balances before filtering empty
+  rows. Custom-chain native and custom ERC-20 zero placeholders therefore keep
+  their cached holdings during revalidation, including failed RPC reads; a
+  successful zero read still removes the holding. Browser regression coverage:
+  `tests/portfolio/portfolioCachedRpcRefresh.test.ts`.
   Cache V4 is keyed by address plus the visible-chain reload key, capped to four
   entries, limited to 4 MiB total and 1,000 tokens per entry, TTL-pruned after
   24 hours, and treated as optional display data. V3 invalidates older unbounded
@@ -4683,14 +4890,12 @@ continue to fail the main audience gate.
 
 `ClearSigningView` renders ERC-7730-style descriptors for transaction calldata
 and EIP-712 messages before the raw decoder/typed-data panel. Descriptor
-resolution is remote-first, local-second:
+resolution uses a local registry before the built-in fallbacks.
 
-- `chrome/clearSigningHandlers.ts` is the stable facade over the focused
-  `chrome/clearSigning/` audit domain. `descriptorCache.ts` owns the exact v3
-  key/schema and 1-day hit / 1-day miss TTL; `descriptorClient.ts` owns the
-  10-second, 512 KiB bounded public request; `descriptorResolver.ts` owns the
-  configured-RPC proxy fallback and immutable deployment extension; and
-  `handlers.ts` coordinates opt-out, validation, cache, and resolution.
+- The background loads the newest valid packaged or IndexedDB registry.
+  A separate alarm checks for updates daily using a content ETag. Lookups
+  never start downloads or send contract details to the registry service.
+  Proxy discovery still uses configured RPC. See `CLEAR_SIGNING.md`.
 - `lib/clearSigning/builtinDescriptors.ts` is the local descriptor registry.
   It contains generic selector descriptors (ERC-20 transfer/approve, Safe
   MultiSend) and address-bound custom descriptors (GNS NameNFT,
@@ -4719,9 +4924,21 @@ resolution is remote-first, local-second:
   Approve, transfer, native-send, and ERC-7730 metadata retain that priority.
   Asset snapshot builders persist `tokenDecimals` alongside the formatted
   amount so compact Activity formatting never has to infer ERC-20 precision.
-  If the remote registry misses or has no matching format, the ERC-7730 builder
-  falls back to the local registry before recording `clearSignedMeta`; builder
+  If the local registry misses or has no matching format, the ERC-7730 builder
+  falls back to built-in descriptors before recording `clearSignedMeta`; builder
   or history-write failures remain optional and never delay transaction flow.
+
+### CoW order clear signing
+
+`lib/clearSigning/cowOrder.ts` owns presentation-only recognition for the reviewed
+Base CoW settlement deployment. Canonical domain/hash, request chain, exact
+Order schema and bounded order semantics must all match before the existing
+clear-signing field renderer pairs amounts with tokens, resolves zero receiver,
+and formats expiry. The local profile takes precedence for CoW-looking orders;
+remote descriptors cannot bypass the guard. Failure preserves generic typed-data
+review. Signed payloads, permissions, password policies and all signer dispatch/
+release gates remain unchanged. See `CLEAR_SIGNING.md` for supported order
+variants, profile scope and QA; other chains currently retain the raw fallback.
 
 ### Typed Data Display
 
@@ -4975,6 +5192,21 @@ unsupported mode, non-zero outer DelegationManager tx value, self-transfer with
 non-zero value/amount, or arbitrary calldata remains "simulation unavailable"
 rather than showing a partial preview.
 
+### Contract creation previews
+
+Single requests without a destination use the injected TxSimulator for
+positive nonces. Nonce zero uses a top-level creation call and delegates
+the init code in the created account, preserving the actual transaction origin.
+Both inherit the storage-free `NftEnumeration.sol` logic for ERC-721 Enumerable,
+counter-based ownership checks, deduplication and post-state URI capture.
+Recompile both embedded artifacts when the shared implementation changes.
+The UI remounts the preview for each reviewed nonce. The background
+uses the pending nonce when none was supplied. The predicted CREATE address is
+always probed, even without an access list. Constructor token metadata stays
+local to that result. A failed CREATE is a simulated revert. An inconsistent
+address or RPC failure makes the preview unavailable. See
+[Asset changes](./ASSET_CHANGES_SIMULATION.md) for nonce-zero execution details.
+
 ### Tenderly Simulation
 
 Transaction confirmation includes a "Simulate on Tenderly" button:
@@ -4985,7 +5217,7 @@ Transaction confirmation includes a "Simulate on Tenderly" button:
 
 ## ENS/Basename/WNS/GNS/Mega Identity Resolution
 
-Accounts in the dropdown automatically resolve ENS names, Basenames, WNS `.wei` names, GNS `.gwei` names, MegaNames `.mega` names, and avatars. Results are cached in `chrome.storage.local` for 6 hours.
+Account identity surfaces resolve ENS names, Basenames, WNS `.wei` names, GNS `.gwei` names, MegaNames `.mega` names, and avatars on demand. Results, including misses, are cached in `chrome.storage.local` for 6 hours.
 
 ### Network-qualified resolution
 
@@ -5016,10 +5248,70 @@ The shared address pill requires an explicit chain ID from its caller.
 
 The existing `ensIdentityCache` storage key now holds entries keyed by
 `chainId:lowercaseAddress`. Legacy address-only entries are not reused. Expired
-entries and unverified name hints are hidden while fresh resolution runs.
+complete entries remain visible while refreshing; unverified name hints remain hidden until forward verification.
 Transaction history snapshots add `counterpartyEnsChainId`; old unqualified ENS
 labels are not used as verified history labels. User-authored contact/account
 labels remain fixed labels for their stored addresses, not payment resolution.
+
+### XNS on Send
+
+Only Send opts into XNS forward resolution. Before parsing ERC-7828,
+`useInteroperableRecipient` checks for two lowercase XNS labels separated by
+`@`. Each label contains 1–20 ASCII letters or digits with optional single
+internal hyphens. `lib/xnsResolution.ts` calls `getAddress(string)` with the
+full name through the configured Ethereum mainnet client. The namespace in
+`alice@eth` leaves the selected network unchanged. Missing records and RPC
+errors block review. Input and network changes invalidate pending results.
+XNS skips ENS normalization, avatars, history and reverse lookups.
+
+### ERC-7828 on Send
+
+The Send page opts into ERC-7828 with `allowInteroperableNames`; shared recipient
+hooks used by Unshield and other flows retain their existing plain-address/name
+behavior. Accepted EVM forms include `name.eth@ethereum`, `name.eth@base`,
+`name.eth@eip155:8453`, and raw `0x…@chain` addresses with optional uppercase
+8-character `#checksum`. This does not add ERC-7831 colon syntax.
+
+`lib/interoperableNames.ts` owns bounded parsing, normalization and canonical
+ERC-7930 version-1 EVM serialization. A supplied checksum must match the first
+four bytes of Keccak-256 over the binary payload excluding its version field.
+Explicit `eip155:<chainId>` references parse locally. Readable labels resolve
+through the configured mainnet client's authoritative `on.eth` resolver, using
+ENSIP-10 wildcard `resolve` and ENSIP-24 `data(node, "interoperable-address")`.
+Registry records must be exact, canonical EVM chain identifiers with no account
+address. No local alias table or external name API replaces registry resolution.
+Successful chain metadata is cached in memory for one hour, bounded to 128
+entries and keyed by configured Ethereum RPC plus normalized label; failed
+lookups are not cached. Account ENS names resolve on mainnet using the target
+chain's ENSIP-11 coin type, without falling through to independent WNS/GNS/Mega
+services based on their suffix. Unsupported namespaces, invalid checksums,
+malformed data and missing target-chain addresses fail closed.
+
+`useInteroperableRecipient` publishes the expected chain while resolving its
+address, rejects delayed responses after input changes with a per-input epoch,
+and masks provider error text. `useTransferRecipient` withholds a usable
+address until the selected chain matches. A mismatch shows `RecipientChainNotice`
+with an explicit Switch action. The action reuses the normal network change,
+resetting amount, token and calldata. Known chain visibility, Bankr's registry
+support flags, imported-Safe chains and bound-account restrictions use the same
+`getVisibleChains`/eligible-chain set for the notice, pickers and Send gate.
+No RPC URL from name metadata is installed or queried for an unknown network.
+
+Before normal, sponsored or fallback Send, `useTransferSubmission` checks the
+expected recipient chain against the selected token's chain. Existing background
+transfer intake then pins that chain and destination/calldata in the normal
+review request; signer authorization and execution are unchanged. Qualified ENS
+names also supply their underlying name to the existing recipient-history notice.
+
+`tests/network/erc7828Resolution.test.ts` checks configured-RPC routing, namespace
+records, provider-scoped caching and coin types. Codec, all-account submission
+and stale-response tests cover malformed inputs and wrong-network rejection.
+`scripts/erc7828-runtime-qa.ts` exercises the built Send UI against disposable
+Ethereum/Base Anvil nodes and a recording ENS fixture: mismatch/explicit switch,
+amount reset, checksum and unsupported-network errors, out-of-order registry
+responses, and correct Base address/chain in the pending review. It rejects the
+review and verifies no transaction was broadcast. Screenshots and captures are
+written to `/tmp/walletchan-erc7828-qa`.
 
 ### Resolution Priority
 
@@ -5028,9 +5320,35 @@ ENS (for the requested network, resolved through Ethereum mainnet) takes precede
 1. **Name**: ENS name > Basename > WNS `.wei` name > GNS `.gwei` name > MegaNames `.mega` name > truncated address
 2. **Avatar**: ENS avatar (when ENS name exists) > Basename avatar (when only Basename exists) > GNS avatar text record (when only a GNS name exists) > Mega avatar (when only Mega name exists) > BankrAvatar (Bankr accounts) > BlockieAvatar (wallet-account fallback only). WNS names have no avatar support.
 
-Normal cache misses are resolved through per-chain Multicall3 batches in
-`ensBatchIdentity.ts`; explicit single-address refreshes retain the parallel
-`resolveEnsIdentity()` path in `ensUtils.ts`. If ENS name exists, ENS avatar is
+Cache misses and manual refreshes use the background-owned `account-identity`
+port and `chrome/identity/resolutionQueue.ts`. The exact wallet-UI sender check
+also applies to onboarding; page/content-script/browsing documents cannot use
+this port. Each port subscribes to one address and chain. Jobs are deduplicated
+across popup, sidepanel and onboarding, run at most two accounts concurrently,
+and prioritize the active account ahead of queued row enrichment. Disconnect
+removes demand; jobs with no subscribers are discarded before starting, and
+running name lookups check demand before starting avatar enrichment. Already
+sent requests may finish. The queue is bounded to 128 jobs.
+
+`ensBatchIdentity.ts` constructs each chain's Multicall from exactly one account.
+The compatibility array API partitions addresses before building calldata.
+Both Viem client Multicall aggregation and HTTP JSON-RPC batching are explicitly
+disabled, including forward checks, L2 fallbacks and NFT avatar follow-ups.
+Verified names publish immediately, before avatar enrichment completes; each
+account's final result updates independently. A fresh cache hit sends no RPC.
+
+Closed account, connection and Safe-owner selectors resolve only their selected
+account. Opening these pickers resolves visible rows using IntersectionObserver;
+scrolling/filtering removes queued demand while all cached labels remain readable.
+Send's closed recipient picker reads cached identities without querying every
+other wallet account or saved contact. Seed selection derives locally, enriches
+visible names, checks selected portfolios sequentially, and requires explicit
+“Check all balances” for discovery across loaded candidates. Unchecked or unavailable balances
+leave the balance area blank. These changes prevent explicit
+cross-account request bundling; the same provider can still correlate separate
+requests by timing or IP address.
+
+ If ENS name exists, ENS avatar is
 fetched; Basename avatar is only fetched when no ENS name is found; GNS and Mega
 avatars are fetched through their `text(tokenId, "avatar")` records when their
 names win resolution priority. WNS names have no avatar support. Shared request
@@ -5053,19 +5371,14 @@ user's account list.
 ### Architecture
 
 ```
-AccountSwitcher.tsx
-  └── useEnsIdentities(addresses)         # React hook
-        └── ensIdentityCache.ts           # Cache read/write (chrome.storage.local)
-              ├── ensBatchIdentity.ts     # Multicall reverse-name/avatar enrichment
-              └── ensUtils.ts             # Single-identity/manual-refresh RPC calls
-                    ├── getEnsName()      # mainnet reverse resolution
-                    ├── getBasename()     # Base L2 reverse resolution
-                    ├── getWeiName()      # WNS/GNS reverse resolution (via wei.ts SDK)
-                    ├── getMegaName()     # MegaNames reverse resolution (MegaETH chain 4326)
-                    ├── getEnsAvatar()    # mainnet avatar lookup
-                    ├── getBasenameAvatar() # Base L2 avatar lookup
-                    ├── getGweiAvatar()   # GNS avatar text-record lookup
-                    └── getMegaAvatar()   # MegaNames avatar lookup (text record)
+AccountSwitcher / account and recipient pickers
+  └── useEnsIdentities(addresses, chainId, demand)
+        ├── ensIdentityCache.ts             # Compatible six-hour display cache
+        └── ensIdentityRequest.ts           # One-address port subscription
+              └── lifecycle/identityPorts.ts # Trusted UI validation
+                    └── identity/resolutionQueue.ts # Shared, bounded demand
+                          └── ensBatchIdentity.ts    # One-account calldata
+                                └── ensUtils.ts      # Non-batching clients
 ```
 
 ### Cache
@@ -5075,9 +5388,9 @@ AccountSwitcher.tsx
   the UI refreshes them in the background; expiry does not blank names or avatars.
   Partial name hints still wait for verification. This display cache does not
   authorize payment-address resolution.
-- **Schema**: `Record<lowercaseAddress, { name, avatar, resolvedAt, needsAvatar? }>`
+- **Schema**: `Record<chainId:lowercaseAddress, { name, avatar, resolvedAt, needsAvatar?, reverseVersion? }>`
 - **Forward-name hint**: Add contact may write `needsAvatar: true`; the next
-  batch keeps that name and fetches only its avatar before clearing the flag.
+  lookup forward-verifies that name and then fetches its avatar before clearing the flag.
 - **Manual refresh**: "Refresh ENS Data" button in Account Settings forces re-resolution (ignores cache)
 
 ### Remote Image Sanitization
@@ -5104,6 +5417,25 @@ uses an inert pixel until `avatarImageCache.ts` has produced a safe raster.
 - `SafeImage.tsx` is the shared renderer primitive for metadata-controlled
   images. Packaged image paths and bounded raster data are allowed directly;
   public HTTPS stays inert until the background returns re-encoded bytes.
+- `useSafeImageSources` shares sequential primary/fallback loading across
+  `SafeImage`, `DappSiteIcon` and `Dapp3SiteIcon`. Fallback fetches start only
+  after primary fetch/decode or DOM loading fails. Source changes cannot paint
+  the prior site's resolved image. Cache/transport failures use existing local
+  placeholders and do not block wallet actions.
+- `browserFavicon.ts` builds only same-extension Chromium `/_favicon/` cache
+  URLs for bounded credential-free HTTP(S) pages. It never fetches a page or
+  constructs a public lookup URL; Firefox/non-extension previews return no
+  browser-cache source. RPC settings project only the already-filtered provider
+  hostname, never RPC paths, query strings or credentials.
+- `remoteImagePolicy.ts` rejects Google favicon-service URLs, including legacy
+  saved metadata and redirect targets, before privileged fetches. Pending
+  requests, history, permissions, bookmarks and image-cache schemas are unchanged;
+  existing users need no migration. Explicit directory logos and safe
+  site-supplied imagery still use the bounded raster pipeline.
+- `tests/preview/faviconPrivacy.test.ts` checks actual React image primitives in
+  Chromium with captured image-cache messages and blocked external requests.
+  `tests/avatar/faviconPrivacy.test.ts` covers legacy lookup rejection and
+  browser-cache URL/unsupported-browser behavior.
 - `tokens/nftMetadata.ts` resolves onchain tokenURI metadata under the same public
   HTTPS and manual-redirect policy. JSON is streamed under 256 KiB, inline
   data/name/description fields are bounded, and SVG/HTML image markup is
@@ -5119,7 +5451,7 @@ uses an inert pixel until `avatarImageCache.ts` has produced a safe raster.
 | ----------------------------------------- | --------------------------------------------------------------------------- |
 | `src/lib/ensUtils.ts`                     | ENS/Basename/WNS/GNS/Mega name + avatar resolution, `resolveEnsIdentity()`  |
 | `src/lib/ensBatchIdentity.ts`             | Per-chain Multicall3 reverse-name and avatar-record resolution              |
-| `src/lib/ensIdentityCache.ts`             | Cache read/write, batch refresh, and forward-name hint seeding              |
+| `src/lib/ensIdentityCache.ts`             | Cache read/write, worker subscription, and forward-name hint seeding              |
 | `src/utils/wei.ts`                        | Wei/Gwei Name Service SDK — forward/reverse `.wei` and `.gwei` resolution   |
 | `src/utils/mega.ts`                       | MegaNames utility — ABI, constants, `isMega()` for `.mega` resolution       |
 | `src/hooks/useEnsIdentities.ts`           | React hook: loads cache, resolves stale entries, exposes `refreshAddress()` |
@@ -6924,7 +7256,7 @@ The list shows both transaction and signature requests. Each request shows:
 
 ### Origin Favicon Styling
 
-Origin favicons are displayed with a white background container to handle transparent icons. Falls back to Google's favicon service if no favicon is available.
+Origin favicons retain the existing icon container and letter fallback. Missing icons use the browser cache when supported; no third-party favicon lookup is made.
 
 ### Homepage Layout
 
@@ -7093,9 +7425,32 @@ Approval-first batches use the final reviewed action as their Activity title,
 so staking records remain “Stake WCHAN” while the approval/deposit breakdown
 stays available in the batch detail.
 
+### Sequential hardware swaps and bridges
+
+`transactions/swaps/hardwareDirect.ts` shares Ledger/Trezor orchestration while
+reusing `signAndBroadcastLedgerTransaction` / `signAndBroadcastTrezorTransaction`.
+`swapBatchPlan.ts` leaves both on the direct path: each approval, Permit2 setup,
+and final swap/bridge call receives a fresh nonce, independent device approval,
+and native-gas broadcast. Existing quote preparation and bridge receipt/status
+tracking are reused. Gas overrides remain per leg; token-paid gas stays disabled.
+
+The trusted-UI route retains the internal-operation reset barrier. Session
+restoration runs once, then every leg and its final broadcast recheck the auth
+epoch, expiry-aware unlocked capability, and exact account/device/path binding.
+History remains absent while awaiting approval and commits before raw broadcast.
+For each non-final call the executor waits up to 60 seconds for a successful
+receipt matching the submitted hash before requesting the next signature.
+An unresolved prerequisite returns to Activity polling without resuming the
+sequence. The last call uses normal asynchronous receipt tracking.
+Device rejection, definitive failure, revert, ambiguous broadcast, or bookkeeping
+failure after submission stops the remaining calls. Partial submissions return
+the submitted history IDs and a visible warning, avoiding an automatic replay.
+Real-device QA for both hardware types remains required before release.
+
+
 ## Cross-Chain Bridging
 
-The Swap surface doubles as a Bridge surface when `sellChainId !== buyChainId`. There is no separate Bridge entry point — Bankr/private-key/seed accounts use the same UI, confirmation screen, and wallet-type routing. Safe accounts use this surface only for same-chain proposals until destination Safe deployment verification is available. See `_docs/BRIDGE.md` → "Extension support" for the full breakdown.
+The Swap surface doubles as a Bridge surface when `sellChainId !== buyChainId`. There is no separate Bridge entry point — Bankr/private-key/seed/Ledger/Trezor accounts use the same UI, confirmation screen, and wallet-type routing. Safe accounts use this surface only for same-chain proposals until destination Safe deployment verification is available. See `_docs/BRIDGE.md` → "Extension support" for the full breakdown.
 
 ### Architecture
 
@@ -7186,7 +7541,7 @@ overwriting approvals received during its network request. An opportunistic
 in-memory receipt poller starts immediately after outer execution, while a dedicated
 30-second Chrome alarm and every service-worker startup reconcile unresolved
 executions independently of the slower Transaction Service sync. Receipt reads
-try the selected RPC first and then WalletChan's pinned built-in/canonical
+keep a custom Ethereum RPC exclusive; other configurations try the selected RPC first and then WalletChan's pinned built-in/canonical
 endpoints. A provider exception is never collapsed into “receipt not found”:
 if every trusted endpoint fails, the durable request carries an explicit
 retrying RPC warning until any endpoint responds. Safe sync also recovers stale
@@ -7633,6 +7988,115 @@ explains that Safe message signing is unsupported. Generic direct-signer
 preflight and signature release still reject Safe records. WalletConnect does
 not advertise unsupported Safe signature methods.
 
+## Safe Bunker
+
+The required Safe4337Module configuration, self-funded native/ERC-20 execution,
+payer defaults and module-required v3 deployments are specified in
+[SAFE_BUNKER_4337.md](./SAFE_BUNKER_4337.md). That specification supersedes
+the older no-module/external-payer-only descriptions below.
+
+
+The current flow and runtime are documented in
+[SAFE_BUNKER_IMPLEMENTATION.md](./SAFE_BUNKER_IMPLEMENTATION.md); the frozen
+path/salt/CREATE2 contract is in
+[SAFE_BUNKER_DERIVATION.md](./SAFE_BUNKER_DERIVATION.md).
+
+A standard Safe 1.4.1 has one owner/threshold one and executes user CALLs plus an
+atomic final owner swap. One normal source phrase derives one Bunker per chain,
+with different hardened signer branches and different Safe addresses across
+chains. Each account supports only its bound chain. All source access, management,
+review/signing, retry and recovery require master authority; agent execution and
+extra stored signing/phrase capabilities are absent.
+
+### Creation and rediscovery
+
+Add account → Safe Bunker → intro → saved seed phrases → network page. Source
+cards are fully clickable rows with icon/name/known-chain logos together and a
+right-edge chevron. Chain tooltips retain hover names; the row owns keyboard focus. Create/import saves a normal phrase group without adding an EOA. The normal
+backup reminder/reveal covers zero-EOA groups too. The selected source name appears
+in the header, with a flow-local superscript new badge for a phrase created or imported here.
+
+The network page offers Deploy on and, before selecting a chain, an explicit
+Find already deployed Bunkers action. Discovery never runs automatically. Unknown
+or failed probes do not disable a chain; known deployed/pending chains do.
+Add existing uses verified checkbox rows and sends no transaction or rotation.
+No Safe address/deployment hash is requested from the user.
+
+Choosing a chain determines the address and immediately shows the shared
+payer/gas/Deploy footer on the same page. The search alternative disappears.
+The default hidden name is SafeBunker - <chainName>. There is no separate
+name/deployment/review page or Continue setup list. Internal preparation is not
+an account. Broadcast publishes/selects a pending account and opens Home Activity;
+three-confirmation canonical verification enables execution afterward.
+
+### Requests and signing
+
+Provider, internal Send, ERC-5792, WalletConnect and supported same-chain swap
+CALLs queue unsigned provenance-bound intents, then drain into encrypted journals.
+Home uses the ordinary pending banner/list and toolbar badge. Navigation preloads
+UI code plus a fresh public view before opening confirmation; seeded mounts skip
+duplicate reads, and lock/account changes invalidate late opens. Gas/simulation
+loaders remain within their sections. Snapshots never authorize signing.
+
+Deployment and transaction payers share PayerFields/DecisionAccountSelector and
+one chain-bound native-balance hook. The square amber default-payer checkbox is
+per Bunker account. The worker persists that choice with exact outer bytes before
+broadcast. Without an explicit UI override, the selector follows the operation's
+payer or latest saved default; refresh preserves a deliberate selection.
+
+Review verifies pinned infrastructure and owner authority, prepares gas and binds
+calls/routes, chain, nonce, owner/successor indices, payer, gas and expiry in a
+digest. Public RPC work is outside long-held secret locks; latest claims merge
+prepared fields into freshly loaded state. The inner signature is persisted
+before signed RPC. Payer signing is followed by a fresh block-pinned authority
+check and exact gas-capped simulation, then durable outer bytes/hash and release.
+Auth, reset, route and expiry gates apply at the final boundary, including after
+hardware approval. Ambiguity retries identical outer bytes only.
+
+Submitted transactions immediately leave approvals and stay in Activity. FIFO
+blocks later owner execution until reconciliation. Unsigned Reject commits before
+result delivery and does not await fee RPC; durable outbox flags retry delivery.
+Late reviews cannot resurrect rejected requests. Signed exposure cannot be canceled
+by dismissing UI. Canonical receipt/hash/owner-change evidence advances the owner;
+reorgs and unknown exposure preserve recovery requirements. A canonically confirmed
+revert settles as `reverted`, keeps the owner unchanged and permits new requests
+using the same n → n+1 successor. Home shows “Last Tx reverted, Rotate owner” in
+a red backup-style banner linking to Settings → Rotate owner. A successful
+confirmed rotation, manual or part of another transaction, clears the warning.
+The shared browser badge shows a red dot while any live Bunker has the warning;
+approval counts remain visible on the red badge when requests also exist.
+
+### Storage, history and settings
+
+Public source/chain headers are safeBunkerBindingsV2; encrypted state/exposure/
+signatures are safeBunkerJournalsV2. The original phrase remains in mnemonicVault.
+The unsigned inbox and notification index grant no authority. Full formats and
+ownership are in [STORAGE.md](./STORAGE.md). No dedicated-phrase alpha reader exists;
+regular wallet data remains data-preserving.
+
+Both deployment and execution publish Safe and gas-payer Activity rows, with public
+user-call/rotation metadata and correct external gas attribution. Raw bytes and
+signatures remain encrypted. The deployment hash/raw transaction are still needed
+for verification, exact retry, integrity and history repair; no separate display-
+only recovery-details record exists.
+
+Settings owns name/network/last verified owner, phrase reveal, refresh, explicit
+owner rotation and guarded removal. There is no recovery-details export or public-
+metadata backup requirement. Manual recovery matches the current owner in bounded
+local derivation pages without a genesis log scan. Add existing preserves known
+exposure and does not force a rotation. Removal requires phrase-backup acknowledgment
+through the shared AccountRemovalModal and live master access, refuses
+last-account/unresolved effects, repairs selection,
+then deletes the account, binding and journal atomically. Sync failure preserves identity
+for retry. Shared seed cleanup counts both regular and Bunker accounts: the last
+account removal clears its phrase, seed group and leftover Bunker records; other
+accounts keep the phrase available. Activity history remains independent.
+
+All target chains must pass the frozen canonical EVM profile/EIP-1559 checks;
+zkSync Era is excluded. Provider signatures, EOA delegation/permissions, Shield,
+sponsorship/force inclusion and cross-chain bridges are unsupported. External Safe
+clients can bypass rotation; no post-quantum guarantee is claimed. See the detailed
+implementation reference for owner files, exact checks and validation boundaries.
 ### Send ENS change history
 
 Send mounts `Transfer/EnsRecipientHistoryNotice.tsx` only for a successfully
@@ -7666,6 +8130,330 @@ script uses synthetic resolution/history and covers all four signing account
 props, both themes, narrow layout, unavailable and stale responses; it does not
 replace live subgraph verification or real Ledger signing QA.
 
+### Safe Bunker and Trezor integration build allowance
+
+Combining the Bunker runtime with Trezor produces a syntax-compacted background
+bundle of approximately 4.08 MiB. The background-only release budget is 4.25 MiB
+(4,456,448 bytes); prover, artifact and total-build limits remain unchanged.
+Bunker gas payers must satisfy the shared Safe executor policy and
+`safeBunker/payerPolicy.ts`. GridPlus can execute imported Safe transactions,
+but Bunker excludes it from selection and submission because Bunker must
+journal the signed bytes before broadcast. `signPreparedTrezorTransaction` signs the exact reviewed
+EIP-1559 envelope without RPC field preparation or broadcast, verifies the device
+bytes and recovered signer, and returns to the Bunker final authority/persistence
+gate. Device ID/path are revalidated after approval; each Trezor attempt uses a
+fresh opaque SDK operation ID.
+
+Bunker post-sign fee-check recovery is owned by safeBunker/feeExpiry.ts and
+reconciliation.ts. Expired signed reviews never trigger renderer re-estimation.
+See SAFE_BUNKER_4337.md for confirmed-expiry and unchanged-authority requirements.
+
+Bunker gas preparation preserves ERC-7677 paymaster postOp limits and the
+paymaster verification-gas floor. Account/verification/pre-verification budgets
+include proportional headroom. A realistic public dummy ECDSA signature avoids
+underpricing compressed L1 signature bytes on L2s. Native operations omit
+paymaster-only zero fields. ERC-20 reviews validate the completed paymaster
+envelope while still unsigned; a gas increase triggers fresh sponsorship
+before review, with bounded retries for the selected token only. Bounded
+approval and maximum token cost are recomputed from the final envelope. The
+signed preflight retains gas caps and reports the exact field and numeric
+required/reviewed limits without exposing signatures or calldata. No gas field
+is mutated after owner signing.
+
+
+Bunker self-payment submission makes exactly one send attempt after durably
+saving its hash/signature. Only an acknowledgement matching that deterministic
+hash becomes pending; transport failures, explicit rejections and hash mismatches
+remain ambiguous. `feeSubmission.ts` preserves bounded HTTP/RPC/AA-code diagnostics
+without reflecting provider text, URLs, error.data or signed bytes. Failed sends
+are surfaced to confirmation and Activity; ambiguous history uses the existing
+broadcastUncertain/error fields and “Verifying broadcast” label. No automatic
+replacement or re-signing occurs.
+
+Reconciliation can resolve submitted, pending and ambiguous expired SafeOps after
+a confirmed canonical block is strictly past validUntil, with the expected current
+owner and both Safe/EntryPoint nonces unchanged at that block. A consumed nonce
+blocks expiry even when the bundler reports no receipt. The canonical expiry
+anchor, original hash/signature and exposed-successor reservations are retained.
+Expired rows become dropped, and dapp/batch results report invalidation rather
+than user rejection. EntryPoint event lookup over at most 10,000 blocks from the
+saved signing block provides a chain-verified receipt fallback when the bundler
+receipt service is unavailable. Older stuck rows repair through the same startup/
+alarm reconciliation. No storage schema or key changes are required.
+
+
+Bunker completion is owned by BunkerAccountScreen, which retains the current
+confirmation during an in-flight action and deduplicates release observations.
+Sidepanel/fullscreen completion selects the Bunker and Public Activity. Popup
+acknowledgement reuses TransactionSentScreen and closes after one second; uncertain
+releases route to Activity without a success animation. useBunkerNavigation cancels
+stale preloads before completion navigation. Production self-payment also requires
+the hosted Pimlico proxy's Safe signature verifier deployment, independently of
+the extension build (see SAFE_BUNKER_4337.md).
+
+Bunker gas option/quote routes preserve fixed `bunkerPolicyMessage` and
+`bunkerStepMessage` diagnostics. The shared recognized paymaster postOp token
+collection failure remains a safe policy message across the fee-payment step
+and background response, explaining insufficient tokens remaining after the
+transaction. Unknown provider text/data remains redacted; failed quote
+preparation never signs or submits. See `tests/safeBunker/feeQuoteErrors.test.ts`.
+
+### Signed message history and activity export
+
+`chrome/signatureHistory/` owns encrypted off-chain signing history. The shared
+`walletchan-history` database upgrades additively to v4 with `signatures`,
+`signatureAccounts` and `signatureState` stores; existing transaction and transfer rows are preserved.
+Generic private-key/seed, Bankr and shared Ledger/Trezor confirmation handlers
+prepare exact signed-content records after signing, then commit inside the final
+wallet-secret release check. Account/hardware bindings and external typed-data
+policy are checked before writing, with origin/topic/credential authority checked
+before and after the write. Session-key/epoch checks reject lock or auth changes.
+Failed/cancelled/discarded signatures do not leave successful history records.
+The existing pending-request effect lease remains held through recording/release.
+A record means the signature was created and authorized for release, not that a
+dapp received it; MV3 termination between record and result publication cannot
+prove delivery. The history is not a provider-response recovery outbox.
+
+Safe owner approval records are attributed to the actual signing owner. ERC-7715
+grant commits, sponsored ERC-3009 release and fee-paid UserOperation broadcast
+also record exact typed-data projections in their owning boundaries. Ordinary
+transaction envelopes/EIP-7702 transaction authorizations stay in transaction
+history. Externally created remote-agent signatures are unobservable.
+
+The history-only encryption codec bounds plaintext at 2 MiB, covering accepted
+Unicode messages without changing shared secret decryption limits or the stored
+AES-GCM envelope. Existing small rows remain readable without migration.
+The general vault key encrypts signature content (including origin/message) and
+shared account metadata. A signature keeps an account ID reference; address/type
+are hydrated from one encrypted account record. Encrypted ID/reference/time and
+account ID/address are bound to public indexes on read. Metadata is decrypted once
+per account per read. No released signature format predates this feature.
+Raw returned signature bytes are never added. Writes are idempotent by operation
+ID, retain 10,000 rows / 25 MiB, and record prune count and recording start.
+Explicit signature clear preserves coverage state; wallet reset clears all three
+signature stores independently of transaction-history clearing.
+
+Settings uses `getActivityHistorySummary` to count indexed transactions plus matching
+Safe proposals for the export filters. This route and `getSignatureHistory`,
+`clearSignatureHistory` and `exportActivity` are wallet-UI-only,
+are composed through the status router and fail closed while locked. JSON export
+uses account/date filters, schema v2 with `accounts[accountId]` containing
+address/type once and nested signatures, plus explicit transaction fields;
+it excludes full calldata, raw transactions, authorization lists and credentials.
+The public Activity wrapper retains the transaction ledger while switching to
+Signatures. Settings → Data and privacy → Activity History owns JSON download
+and confirmed clearing. Tests: `tests/signatureHistory/repository.test.ts`, the
+all-signer confirmation suite, and `scripts/signature-history-qa.mjs`.
+
+History reads/clear use the shared cold-session restoration primitive only when
+the general vault-key capability is absent. Export obtains this through the
+history read, then captures its final session epoch/key. Restoration never
+bypasses manual lock, expiry or factor policy.
+
+Exports also include a `safeTransactions` array of local/imported Safe proposal
+metadata so Safe Activity is covered independently of the gas-paying EOA history.
+It excludes collected signatures and full call data and filters by Safe address.
+
+
+Signature pruning/clear/discard atomically remove unreferenced account metadata.
+The existing 25 MiB retention budget includes shared metadata once per account;
+individual signature rows remain independently writable and operation-idempotent.
+
+### Dapp connection sync-quota recovery
+
+The released per-tab account map could hit Chrome Sync's per-item size limit
+before a dapp connection prompt was queued. `accounts/tabSelectionRepository.ts`
+now owns device-local `tabAccounts`; the synced global active account and
+address mirrors remain small. Worker startup/update and lazy locked reads copy
+the old map before use, with an existing local map authoritative even when empty.
+The legacy synced copy remains read-only for one release cycle. Existing tab
+choices survive the migration, and a failed copy leaves legacy data unchanged.
+The local reset manifest includes the new location; legacy sync cleanup remains
+in its manifest. No permissions, wallet keys or pending request bindings change.
+Provider account-read failures now return a bounded error instead of leaving an
+unhandled background rejection.
+
+`tests/accounts/tabSelectionStorage.test.ts` covers the 8 KiB boundary, concurrent
+growth, copy failure, stale-source precedence and malformed rows. The production
+`scripts/dapp-tab-quota-qa.mjs` reproduces the original error with
+`--expect-quota-error` against an old build, then verifies migration, account
+selection, injected account reads and explicit connection approval in an isolated
+Chromium profile against the candidate. It never signs or submits.
+
+### Direct in-wallet Bunker swaps
+
+Swap retains the real safeBunker account type rather than mapping it to imported
+Safe. Preparation stages unsigned same-chain calls via the existing trusted,
+master-gated createSafeBunkerRequest route. That inline route suppresses only
+the automatic request-open broadcast; it retains the normal encrypted journal and
+pending badge. Other ingress keeps its default notification behavior. No message
+shape, storage key or persisted schema changes.
+
+BunkerSwapConfirmation adapts the ordinary embedded swap overview to the shared
+BunkerAccountScreen/BunkerTransactionConfirmation. Review content is ephemeral
+and scoped to the exact request ID; it grants no execution authority. The
+Bunker coordinator still owns fee review, simulation, payer defaults, signing,
+rotation and settlement. Firm-quote impact acknowledgement gates the actual
+Bunker confirm handler. Cancel/Back rejects the unsigned staged request; signed
+requests keep the existing status/recovery controls. Completion retains normal
+Activity/popup behavior. Imported multisig Safes keep proposal creation, and
+Bunker bridges remain unsupported.
+
+Bunker in-wallet swap preparation carries the existing SwapMeta token-pair/logo
+snapshot through createSafeBunkerRequest into the encrypted operation journal.
+The optional metadata is strictly bounded, allowed only for internal wallet
+transactions, and immutable when a request ID is reused. History projection
+reuses normal swapMeta and repairs missing public metadata from authenticated
+journals. Activity prefers explicit swap presentation over generic Bunker call
+decoding. Older records without a saved pair retain their generic presentation;
+receipt transfers alone do not establish swap intent.
+
+Swap submission completion uses the shared returnToActivity navigation helper,
+which advances Activity above both the previous Activity and Assets counters.
+It also explicitly selects Public mode and clears swap-entry tokens. Incrementing
+Activity alone can leave Assets selected after repeated navigation.
+
+### Bunker internal Send and staking parity
+
+Internal Send derives optional `transferMeta` from a canonical native/ERC-20
+transfer and token metadata in the background, then queues the authenticated
+Bunker journal directly. Activity projects the normal Send recipient/token row.
+Custom calldata remains a generic Bunker action. No metadata is guessed for old
+entries that never retained it.
+
+Native Send MAX carries a bounded `nativeMax.limit` intent. While unsigned,
+review recomputes the amount up to that cap. Self-paid ETH reserves the maximum
+EntryPoint prefund shortfall plus 10% headroom, accounting for an existing
+EntryPoint deposit; at most three estimation passes rebuild the exact Safe
+calls and owner rotation. An EOA payer or ERC-20 gas token uses the available
+amount up to the cap. The final amount is shown and simulated before signing.
+Signed calls are immutable, and MAX requests cannot be grouped.
+
+Built-in Base staking stages approval/deposit, redeem, or claim calls through
+`createSafeBunkerRequest` and the shared Bunker confirmation. It never calls the
+EOA staking executors. A synchronous preparation claim prevents duplicate
+requests. Other-chain Bunkers cannot start Base staking. Deployment and execution
+fee displays share `useNativePriceUsd`; unavailable fiat prices remain omitted.
+
+Bunker home Send initializes its native token on the account's deployed chain;
+ordinary home Send retains the Ethereum default and asset-row Send keeps the
+clicked token. Swap also pins initial source/destination chains to the Bunker
+chain, including unsupported swap networks, which stay unavailable instead of
+silently falling back to Ethereum. Cached swap-token selection remains restricted
+to the account's selectable chains.
+
+Bunker confirmation reuses the standard EOA revert presentation and controls:
+`SimulationRevertedBanner` above request details, `RevertWarning` for a failed gas
+review on a known reverting request, `RequestRetryNotice` for other preparation
+errors, and `SimulationFailureConfirmButton` with the shared failure predicate
+and acknowledgement dialog. `BunkerAssetPreview` forwards the existing loading,
+revert and unavailability callbacks without a separate completion lifecycle.
+Gas review proceeds independently, as on the EOA surface. Confirm waits for
+preview completion and a valid authoritative review; a known revert uses the
+shared acknowledgement instead of a separate unconditional block. Safe4337 still
+requires valid bundler/paymaster preparation and exact execution validation;
+acknowledgement cannot bypass either. MAX re-simulation preserves its prepared
+review while keeping Confirm disabled until the adjusted preview finishes.
+Already signed/submitted lifecycle errors retain their normal retry/status
+presentation. Swap places the warning outside its collapsed transactions and
+omits an extra Request details heading.
+
+### Resumable Bunker swap reviews and refresh
+
+Internal swap staging saves optional bounded `swapContext` beside `swapMeta`:
+sell/buy token identities, amounts in base units, display prices/logos and
+slippage. No acknowledgement is persisted. `useBunkerSwapPresentation` reconstructs
+the existing embedded `SwapConfirmation`, `SwapPriceImpactNotice` and shared
+price-impact decision on reopened requests. Legacy unsigned swaps without enough
+context require recreation instead of a generic confirmation bypass.
+
+Inline and resumed reviews refresh through the existing error Retry controls;
+a fresh review has no persistent refresh button. ERC-20 quote failures use the
+shared fee selector's optional request-refresh callback. The request coordinator
+first rejects the exact unsigned intent using the existing locked rejection
+route; a signed-race failure reloads status and never starts another quote. On
+success, `useBunkerNavigation` selects/revalidates the pinned account and opens
+the ordinary Swap flow with the saved inputs. `useResumeSwapReview` waits for
+normal form readiness and calls existing firm-quote preparation once. Account
+changes, lock and newer requests invalidate delayed navigation. Each new quote
+gets a new request ID and acknowledgement state; no signed payload is rewritten.
+
+Group members retain optional swap/send metadata and swap context. Groups with
+swaps require the existing separation action before execution, preserving each
+swap's own review/acknowledgement. Saved payer projections validate ID, address
+and current executor capability. Missing/ineligible defaults and unsigned stale
+payer reviews fall back to self; signed reviews retain their exact identity.
+Native MAX now uses the same bounded reservation loop with custom calldata,
+which is never rewritten. Zero-value calldata calls remain ordinary requests.
+
+### Safe Bunker recovery and journal capacity
+
+`reconciliationPage.ts` selects at most five operations in round-robin order,
+initially prioritizing submitted hashes. Each attempt checkpoints the optional
+encrypted `reconcileAfter` ID before RPC work, independently of unverified
+settlement changes, so provider errors and service-worker restarts cannot strand
+later recoveries. This scheduling metadata is excluded from review snapshots and
+public views; canonical receipt/owner checks still own settlement.
+
+`callValidation.ts` shares canonical CALL/count/aggregate-calldata validation
+between unsigned inbox intake, journal intake and the journal decoder. Oversized
+new requests fail before acknowledgment. Older accepted inbox entries can still
+be read and invalid CALLs receive terminal rejection through normal publication.
+Inbox-only rejection uses the existing confirmation command and commits optional
+`rejection: "user" | "invalid"` before result delivery. Pending hints omit these
+records; authenticated reconciliation/draining retries delivery before removal.
+The locked handoff rechecks live inbox membership so a stale drain cannot recreate
+a rejected request. Auth/RPC/capacity failures remain retryable; signed journal
+operations retain the existing rejection prohibition.
+
+Safe Bunker recovery and journal capacity are owned by `recoveryAnchor.ts` and
+`journalCapacity.ts`. Ordinary reads still reject an orphaned verification
+anchor. Explicit master recovery alone may verify the full pinned configuration
+at a new confirmed block, recheck its hash, and commit a replacement anchor with
+`exposureUnknown` and a bounded owner scan. Invalidated signatures become
+outstanding again; exact signatures, envelopes and successor reservations remain.
+Spending stays blocked until a confirmed explicit recovery rotation.
+
+Every journal write compacts fully published terminal operations by serialized
+byte size as well as count. Ten recent receipts are preferred; byte pressure may
+remove older receipts while retaining the latest receipt, current revert warning,
+undelivered results and unresolved signatures (including expired signatures under
+the current owner). The existing 512 KiB bound reserves 32 KiB for recovery and
+the future serialized EOA envelope of reviewed/signed operations. Oversized live
+intent fails before signature release. No storage key or schema changes.
+
+### Safe Bunker onboarding import
+
+Import or connect now includes a dedicated Safe Bunker choice under Import.
+Its seed-entry step reuses SeedPhraseSetup in phrase-only collection mode:
+validate the original 12-word phrase, skip ordinary derivation/account selection,
+then reuse PasswordStep. Regular seed import and fresh wallet creation are
+unchanged. The Bunker branch has four setup steps, using the existing shell's
+optional step labels.
+
+The existing owned initialization establishes master credentials and calls
+saveSeedPhraseOnly. The controller clears phrase/password form state once the
+phrase is encrypted, then waits for selection through
+useBunkerOnboardingSelection. Discovery reuses useBunkerDiscovery and the shared
+BunkerExistingImport list, which is also used by the in-wallet Bunker flow.
+Only verified existing deployments are imported via addExistingSafeBunker; this
+path creates no EOA and never submits deployment or rotation transactions.
+Independent network failures do not block selecting successful results.
+
+Partial import failures retain already committed accounts, allow retry, and
+provide Continue with imported accounts. Back is disabled during import and once
+an account commits. Cancel/lock/unmount invalidates delayed discovery selection
+and invokes the existing owned rollback; structurally complete accounts are
+preserved. A Bunker-only wallet is complete only when its source group, mnemonic,
+matching binding and journal exist alongside credentials. Status inspection also
+recognizes unmarked Bunker records as authoritative recovery material. Normal
+completion validates the selected account/source/chain and reuses existing
+account selection, onboarding completion and wallet-opening behavior.
+
+During Bunker setup, pagehide requests best-effort owner-bound rollback. The
+existing initialization-marker recovery remains the fallback after a crash or
+closed page; committed accounts remain protected by structural completeness.
+
 ### GridPlus initial onboarding (experimental Chromium builds)
 
 `gridPlusOnboardingBegin` is restricted to a live top-level onboarding document
@@ -7677,6 +8465,13 @@ marker lifecycle, then invokes normal master-only GridPlus import with fresh
 wallet UID/path/address proofs. Failed incomplete setup rolls back. Closing the
 onboarding keepalive port synchronously drops its stage and revokes finalization
 authority. Existing-wallet setup and all signing authorization stay unchanged.
+
+### GridPlus build size
+
+GridPlus-enabled Chromium builds reuse the background Terser formatter for
+`offscreen.js`, shortening local variables while preserving function, class and
+property names. The offscreen CSP check and package size limits still apply.
+Default builds keep the original offscreen output.
 
 ### GridPlus on-device contract decoding (experimental)
 

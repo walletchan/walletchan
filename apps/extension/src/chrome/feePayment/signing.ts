@@ -4,7 +4,7 @@ import { signMessageViaApi } from "../bankr/signing";
 import type { Account } from "../types";
 import type { Hex, PackedUserOperationV07 } from "./pimlicoTypes";
 import {
-  getMetaMaskUserOperationTypedData,
+  getUserOperationTypedData,
   signMetaMaskUserOperation,
 } from "./userOperation";
 
@@ -49,7 +49,7 @@ export async function signPreparedUserOperation(
     throw new Error("UserOperation account no longer matches the reviewed account");
   }
   if (signer.eoaSigner) {
-    return signer.eoaSigner.signTypedData(getMetaMaskUserOperationTypedData(userOperation, chainId), chainId);
+    return signer.eoaSigner.signTypedData(getUserOperationTypedData(userOperation, chainId), chainId);
   }
   if (signer.privateKey) {
     return signMetaMaskUserOperation(
@@ -64,7 +64,7 @@ export async function signPreparedUserOperation(
     [
       signer.account.address,
       jsonSafeTypedData(
-        getMetaMaskUserOperationTypedData(userOperation, chainId),
+        getUserOperationTypedData(userOperation, chainId),
       ),
     ],
   );

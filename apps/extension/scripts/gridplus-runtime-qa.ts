@@ -46,7 +46,7 @@ try {
   if (freshOnboarding) {
     page = onboarding;
     await page.getByRole("button", { name: "Import or connect existing account", exact: true }).click();
-    await page.getByText("GridPlus", { exact: true }).click();
+    await page.getByText(/^GridPlus$/i).click();
   } else {
     await completeOnboarding(onboarding, "privateKey");
     page = await context.newPage();

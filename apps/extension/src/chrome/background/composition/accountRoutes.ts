@@ -52,10 +52,7 @@ import {
   hasUnresolvedSponsoredTransferIntent,
   withSponsoredTransferOperation,
 } from "../../sponsoredTransfers/intentStorage";
-import {
-  WALLET_SECRET_OPERATION_LOCK_KEY,
-  withStorageLock,
-} from "../../storageLock";
+import { WALLET_SECRET_OPERATION_LOCK_KEY, withStorageLock } from "../../storageLock";
 import { isTrustedWalletUiSender } from "../../trustedWalletUiSender";
 import {
   handleAddPrivateKeyAccount,
@@ -74,6 +71,7 @@ import { createBackgroundAccountManagementMessageRouter } from "../accountManage
 import { createBackgroundDappPermissionMessageRouter } from "../dappPermissionRouter";
 import { createBackgroundSecretManagementMessageRouter } from "../secretManagementRouter";
 import { createBackgroundWalletConnectSessionMessageRouter } from "../walletConnectSessionRouter";
+import { routeBackgroundSafeBunkerMessage } from "../safeBunkerRouter";
 import { createBackgroundSafeAccountMessageRouter } from "../safeAccountRouter";
 import { routeBackgroundSafeProposalMessage } from "../safeProposalRouter";
 import type { PendingResolutionComposition } from "./pendingResolution";
@@ -83,6 +81,7 @@ import { handleConfirmTrezorSignatureRequest } from "../../trezor/signatureConfi
 import { clearTxHistoryForAddresses } from "../../txHistoryStorage";
 import { assertPrivacyAccountRemovalSafe } from "../../privacy/accountSafety";
 import { getDappConnectionReputation } from "../../dapp/reputationClient";
+import { getDappConnectionFavicon } from "../../dapp/connectionFavicon";
 
 export function composeAccountRoutes(pending: PendingResolutionComposition) {
   const routeBackgroundSafeAccountMessage =
@@ -95,6 +94,7 @@ export function composeAccountRoutes(pending: PendingResolutionComposition) {
       handleGetDappConnectionContext,
       getPendingDappConnectionRequests,
       getDappConnectionReputation,
+      getDappConnectionFavicon,
       handleConfirmDappConnection,
       handleRejectDappConnection,
       handleRevokeDappPermission,
@@ -176,6 +176,7 @@ export function composeAccountRoutes(pending: PendingResolutionComposition) {
     });
 
   return {
+    routeBackgroundSafeBunkerMessage,
     routeBackgroundSafeAccountMessage,
     routeBackgroundSafeProposalMessage,
     routeBackgroundDappPermissionMessage,

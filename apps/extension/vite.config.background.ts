@@ -5,7 +5,7 @@ import { minify as minifyJavaScript } from "terser";
 import { nodePolyfills } from "vite-plugin-node-polyfills";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { sharedConfig, sharedBuildConfig, buildDir } from "./vite.config";
-import { compactBackground } from "./scripts/build/compactBackground";
+import { compactExecutable } from "./scripts/build/compactExecutable";
 
 const isFirefox = process.env.BROWSER === "firefox";
 
@@ -201,7 +201,7 @@ export default defineConfig(({ mode }) => {
           process: true,
         },
       }),
-      ...(mode === "production" ? [compactBackground()] : []),
+      ...(mode === "production" ? [compactExecutable("background")] : []),
       privacySdkServiceWorkerBoundary(),
       trezorServiceWorkerBoundary(),
       firefoxTrezorBoundary(),

@@ -6,10 +6,10 @@ import {
   type Address,
   type PublicClient,
 } from "viem";
-
 import { extractCalldataAddressCandidates } from "../calldataAddressCandidates";
 import { preflightAssetCandidates } from "../erc20CandidatePreflight";
 import { normalizeRawNftsReceived } from "./assetChangeNormalization";
+import { simulateDeployment } from "./deploymentSimulation";
 import { getSimulationClient } from "./client";
 import {
   MAX_SIMULATION_ASSET_CHANGES,
@@ -26,10 +26,9 @@ import {
 } from "./approvalAttachment";
 import { buildSimulationResult } from "./resultBuilder";
 import { buildRetryOverrides } from "./stateOverrides";
-import {
-  SIMULATOR_ABI,
-} from "./simulatorContract";
+import { SIMULATOR_ABI } from "./simulatorContract";
 import { buildIsolatedSimulatorOverride } from "./simulatorOverride";
+import { callSimulatorWithLogs } from "./simulatorCall";
 import type {
   RawSimulationResult as RawSimResult,
   SimulationResult,
@@ -38,7 +37,8 @@ import type {
 export async function simulateAssetChanges(
   tx: {
     from: string;
-    to?: string;
+    to?: string | null;
+    nonce?: number;
     data?: string;
     value?: string;
     chainId: number;
@@ -65,10 +65,14 @@ export async function simulateAssetChanges(
     metadataComplete: true,
   };
 
-  // Skip contract deployments (no `to` address)
   if (!tx.to) {
-    console.log("[TxSim] Skipping: no 'to' address (contract deployment)");
-    return EMPTY;
+    try {
+      const client = await getSimulationClient(tx.chainId);
+      if (client) return await simulateDeployment(client, tx, getAddress(accountAddress));
+    } catch {
+      // Keep transport/decoding errors distinct from a constructor revert.
+    }
+    return { ...EMPTY, simulationFailed: true, simulationError: "Deployment simulation unavailable" };
   }
 
   const approvalPromise = createApprovalProjectionPromise(
@@ -199,7 +203,8 @@ export async function simulateAssetChanges(
       const retryOverrides = await buildRetryOverrides(client, from, to, candidates);
       console.log("[TxSim] Built retry overrides:", retryOverrides.length, "addresses");
       const retryResult = await runSimulation(client, from, to, value, data, candidates, retryOverrides);
-      if (retryResult.tokens.length > 0 || retryResult.ethDelta !== 0n) {
+      if (retryResult.tokens.length > 0 || retryResult.ethDelta !== 0n ||
+          retryResult.nftsReceived.length > 0 || retryResult.erc1155Deltas?.some((entry) => entry.delta !== 0n)) {
         console.log("[TxSim] Retry succeeded! tokens:", retryResult.tokens.length, "ethDelta:", retryResult.ethDelta.toString());
         return attachApprovals(
           await buildSimulationResult(
@@ -232,10 +237,7 @@ export async function simulateAssetChanges(
   }
 }
 
-// ---------------------------------------------------------------------------
-// Simulation core — runs the eth_call with state overrides and decodes result
-// ---------------------------------------------------------------------------
-
+/** Run eth_call with state overrides and decode the simulator result. */
 async function runSimulation(
   client: PublicClient,
   from: Address,
@@ -254,7 +256,7 @@ async function runSimulation(
   const label = extraOverrides.length > 0 ? "[TxSim retry]" : "[TxSim]";
   console.log(`${label} Running eth_call simulation (extraOverrides: ${extraOverrides.length})...`);
 
-  const result = await client.call({
+  const result = await callSimulatorWithLogs(client, {
     account: from,
     to: from,
     data: callData,
@@ -290,10 +292,6 @@ async function runSimulation(
     tokens: tokens as Address[],
     deltas: deltas as bigint[],
     nftsReceived: normalizedNftsReceived,
+    erc1155Deltas: result.erc1155Deltas,
   };
 }
-
-
-// ---------------------------------------------------------------------------
-// Batch simulation — executes all calls sequentially in a single eth_call
-// ---------------------------------------------------------------------------

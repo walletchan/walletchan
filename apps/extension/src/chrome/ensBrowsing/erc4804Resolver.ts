@@ -1,7 +1,13 @@
 import type { PublicClient } from "viem";
 
 import { getStoredRpcUrl } from "@/lib/chains";
-import { addToKubo, KuboPinError, removeMfsPath, unpinFromKubo } from "./kubo";
+import {
+  addToKubo,
+  KuboPinError,
+  probeKuboGateway,
+  removeMfsPath,
+  unpinFromKubo,
+} from "./kubo";
 import { describeResolverError, getDirectClient } from "./resolverSupport";
 import { getEnsBrowsingSettings } from "./settingsStorage";
 import type { ResolveResponse } from "./types";
@@ -36,7 +42,7 @@ export async function resolveContractAddress(
   }
   const client = getDirectClient(rpcUrl);
   const settings = await getEnsBrowsingSettings();
-  if (!settings.pinOnchainHtml) {
+  if (!settings.useLocalGateway || !settings.pinOnchainHtml) {
     try {
       await fetchErc4804(client, lower as `0x${string}`, { probeOnly: true });
     } catch (error) {
@@ -68,15 +74,21 @@ export async function fetchPinAndCacheErc4804(
   address: `0x${string}`,
   ensName: string,
   trustedDirectly: boolean,
-  fetchHtml: (
+  fetchHtml?: (
     client: PublicClient,
     address: `0x${string}`,
-  ) => Promise<Web3FetchResult> = fetchErc4804,
+  ) => Promise<Web3FetchResult>,
+  contentChainId = 1,
 ): Promise<ResolveResponse> {
+  // A cached CID may outlive the local gateway. Check before pinning or
+  // evicting anything, and use the normal ENS/raw probe when offline.
+  const gatewayOnline = await probeKuboGateway({ force: true });
   let body: Uint8Array;
   let contentType: string | null;
   try {
-    const fetched = await fetchHtml(client, address);
+    const fetched = fetchHtml
+      ? await fetchHtml(client, address)
+      : await fetchErc4804(client, address, { probeOnly: !gatewayOnline });
     body = fetched.body;
     contentType = fetched.contentType;
   } catch (error) {
@@ -99,6 +111,20 @@ export async function fetchPinAndCacheErc4804(
     };
   }
 
+  // Keep validated WNS/GNS bytes only in the ephemeral viewer handoff.
+  // ENS and raw contracts use the viewer's stricter manual/5219 read.
+  const site = {
+    ok: true,
+    kind: "web3",
+    ensName,
+    trustedDirectly,
+    contractAddress: address,
+    contentChainId,
+    directHtml: fetchHtml ? new TextDecoder().decode(body) : undefined,
+  } as const;
+  const direct = { ...site, value: address };
+  if (!gatewayOnline) return direct;
+
   let contentHash: string;
   try {
     contentHash = await sha256Hex(body);
@@ -112,14 +138,7 @@ export async function fetchPinAndCacheErc4804(
   const existing = await getWeb3CacheEntry(address).catch(() => null);
   if (existing && existing.contentHash === contentHash) {
     bumpWeb3LastAccess(address).catch(() => undefined);
-    return {
-      ok: true,
-      kind: "web3",
-      value: existing.cid,
-      ensName,
-      trustedDirectly,
-      contractAddress: address,
-    };
+    return { ...site, value: existing.cid };
   }
 
   let cid: string;
@@ -145,6 +164,7 @@ export async function fetchPinAndCacheErc4804(
     cid = pinned.cid;
   } catch (error) {
     if (error instanceof KuboPinError) {
+      if (error.detail.kind === "unreachable") return direct;
       if (error.detail.kind === "cors") {
         return {
           ok: false,
@@ -168,14 +188,7 @@ export async function fetchPinAndCacheErc4804(
     lastAccess: Date.now(),
     ensName,
   }).catch((error) => console.warn("[ens] web3 cache write failed", error));
-  return {
-    ok: true,
-    kind: "web3",
-    value: cid,
-    ensName,
-    trustedDirectly,
-    contractAddress: address,
-  };
+  return { ...site, value: cid };
 }
 
 async function evictWeb3(entry: {

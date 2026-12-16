@@ -9,6 +9,9 @@ import {
   isThemeId,
   type ThemeId,
 } from "@/theme/tokens";
+import { bauhausTokens } from "@/theme/themes/bauhaus";
+import { midnightTokens } from "@/theme/themes/midnight";
+import type { BannerTheme } from "./banner/types";
 import { handleEnsBrowserMessage } from "./browserMessageRoutes";
 import {
   findCachedByGatewayLabel,
@@ -29,15 +32,13 @@ import {
   refreshFromCache,
   resolveAndRedirect,
 } from "./navigation";
+import { describeResolverError } from "./resolverSupport";
+import { loadViewer } from "./directViewer";
 import { isGweiName } from "./resolver";
 import { isAuthorizedEnsBrowsingSender } from "./senderAuthorization";
 import { getEnsBrowsingSettings } from "./settingsStorage";
 import type { TabContext } from "./types";
-import {
-  listWeb3Entries,
-  mfsPathFor,
-  removeWeb3CacheEntry,
-} from "./web3UrlCache";
+import { listWeb3Entries, mfsPathFor, removeWeb3CacheEntry } from "./web3UrlCache";
 
 export function handleEnsBrowsingMessage(
   msg: unknown,
@@ -51,6 +52,7 @@ export function handleEnsBrowsingMessage(
     "ens-cache-metadata",
     "ens-get-tab-ctx",
     "ens-cache-check",
+    "ens-viewer-load",
     "ens-resolve",
     "ens-open-on-gateway",
     "ens-probe-kubo",
@@ -68,6 +70,11 @@ export function handleEnsBrowsingMessage(
 
   if (!isAuthorizedEnsBrowsingSender(type, sender)) {
     sendResponse({ ok: false, error: "Unauthorized" });
+    return true;
+  }
+
+  if (type === "ens-viewer-load") {
+    loadViewer(sender).then(sendResponse, (error) => sendResponse({ error: describeResolverError(error) }));
     return true;
   }
 
@@ -165,12 +172,8 @@ export function handleEnsBrowsingMessage(
       return true;
     }
     (async () => {
-      if (isGweiName(name)) {
-        sendResponse({ cached: false });
-        return;
-      }
-      const cached = await getCached(name).catch(() => null);
-      if (!cached) {
+      const cached = isGweiName(name) ? null : await getCached(name).catch(() => null);
+      if (!cached || cached.kind === "web3") {
         sendResponse({ cached: false });
         return;
       }
@@ -269,27 +272,21 @@ export function handleEnsBrowsingMessage(
         ? stored.selectedThemeId
         : DEFAULT_THEME_ID;
       const isDark = isDarkThemeId(themeId);
-      const theme = isDark
-        ? {
-            themeId,
-            isDark,
-            bg: "#0F1320",
-            fg: "#E6E8EF",
-            fgMuted: "#8C92A8",
-            border: "#202637",
-            shadow: "0 4px 14px 0 rgba(0,0,0,0.45)",
-            accent: "#F0C020",
-          }
-        : {
-            themeId,
-            isDark,
-            bg: "#121212",
-            fg: "#FFFFFF",
-            fgMuted: "#A8A8A8",
-            border: "#000000",
-            shadow: "0 2px 0 0 #000000",
-            accent: "#F0C020",
-          };
+      const { colors, shadows } = isDark ? midnightTokens : bauhausTokens;
+      const theme: BannerTheme = {
+        themeId,
+        isDark,
+        bg: colors.surface.raised,
+        field: colors.surface.base,
+        hover: colors.surface.raisedHover,
+        fg: colors.fg.primary,
+        fgMuted: colors.fg.secondary,
+        border: colors.border.default,
+        shadow: shadows.card,
+        accent: colors.accent.secondary,
+        selection: colors.accentFg.secondary,
+        error: colors.status.error.fg,
+      };
       sendResponse({ ok: true, theme });
     })();
     return true;

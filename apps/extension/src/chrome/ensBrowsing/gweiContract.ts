@@ -66,12 +66,14 @@ export async function resolveGweiContract(
         ensName,
         true,
         fetchGweiHtml,
+        target.chainId,
       );
     }
     return {
       ok: true,
       kind: "web3",
       value: target.address,
+      contentChainId: target.chainId,
       ensName,
       trustedDirectly: true,
       contractAddress: target.address,

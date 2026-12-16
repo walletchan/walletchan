@@ -1,3 +1,6 @@
+import { registerIdentityPorts } from "../lifecycle/identityPorts";
+import { startBunkerReconciliation } from "../../safeBunker/reconciliation";
+import { migrateTabAccountStorage } from "../../accounts/tabSelectionRepository";
 /** Chrome listener registration and immediate startup composition. */
 
 import { sanitizeCustomExplorerUrl } from "@/lib/externalNavigation";
@@ -69,6 +72,10 @@ import { registerTabAccountLifecycle } from "../lifecycle/tabAccounts";
 import { registerTrustedUiPortLifecycle } from "../lifecycle/trustedUiPorts";
 import { startSafeSync } from "../../safe/sync";
 import { registerPrivacyAspRefreshLifecycle } from "../lifecycle/privacyAspRefresh";
+import { registerReputationRefreshLifecycle } from "../lifecycle/reputationRefresh";
+import { registerClearSigningRefresh } from "../lifecycle/clearSigningRefresh";
+import { registryStore } from "../../clearSigning/descriptorClient";
+import { reputationStore } from "../../dapp/reputation/runtime";
 
 export type BackgroundMessageListener = (
   message: any,
@@ -79,7 +86,17 @@ export type BackgroundMessageListener = (
 export function registerBackgroundLifecycle(
   onMessage: BackgroundMessageListener,
 ): void {
+  registerClearSigningRefresh(chrome.alarms, () => registryStore.refresh());
+  registerReputationRefreshLifecycle({
+    alarms: chrome.alarms,
+    initialize: () => reputationStore.initialize(),
+    refresh: () => reputationStore.refresh(),
+  });
+  void migrateTabAccountStorage().catch((error) =>
+    console.warn("[WalletChan] Tab selection migration deferred", error),
+  );
   startSafeSync();
+  startBunkerReconciliation();
   registerStorageAuthLockLifecycle({
     storageOnChanged: chrome.storage.onChanged as any,
     autoLockStorageKey: AUTO_LOCK_STORAGE_KEY,
@@ -133,6 +150,7 @@ export function registerBackgroundLifecycle(
     freshInstallThemeId: FRESH_INSTALL_THEME_ID,
     isThemeId,
     migrateFromLegacyStorage,
+    migrateTabAccountStorage,
     getSyncStorage: (keys) => chrome.storage.sync.get(keys),
     setSyncStorage: (values) => chrome.storage.sync.set(values),
     getRuntimeUrl: (path) => chrome.runtime.getURL(path),
@@ -176,6 +194,8 @@ export function registerBackgroundLifecycle(
     delay: (milliseconds) =>
       new Promise((resolve) => setTimeout(resolve, milliseconds)),
   });
+
+  registerIdentityPorts();
 
   registerTrustedUiPortLifecycle({
     connectEvent: chrome.runtime.onConnect,

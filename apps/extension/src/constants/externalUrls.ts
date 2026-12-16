@@ -40,9 +40,14 @@ export const WALLETCHAN_BRIDGE_API_BASE = `${WALLETCHAN_API_BASE}/bridge`;
 export const WALLETCHAN_SPONSORED_TRANSFER_API = `${WALLETCHAN_API_BASE}/sponsored-transfer`;
 export const WALLETCHAN_PREMIUM_STATUS_API = `${WALLETCHAN_API_BASE}/premium-status`;
 export const WALLETCHAN_VAULT_DATA_API = `${WALLETCHAN_API_BASE}/vault-data`;
-export const WALLETCHAN_CLEAR_SIGNING_API = `${WALLETCHAN_API_BASE}/clearsigning/descriptor`;
+export const WALLETCHAN_CLEAR_SIGNING_SNAPSHOT = `${WALLETCHAN_API_BASE}/clearsigning/snapshot`;
 export const WALLETCHAN_PIMLICO_PROXY_BASE = `${WALLETCHAN_API_BASE}/gas/pimlico`;
 export const WALLETCHAN_DOMAIN_REPUTATION_API = `${WALLETCHAN_API_BASE}/domain-reputation`;
+// Public, identical-for-every-client datasets; never append a hostname/query.
+export const REPUTATION_SNAPSHOT_URLS = {
+  phishing: "https://walletchandomain-reputation-production.up.railway.app/v1/snapshots/phishing",
+  directory: "https://walletchandomain-reputation-production.up.railway.app/v1/snapshots/directory",
+} as const;
 
 // Address labels, function signatures, and verified contract source / ABI
 export const ETH_SH_LABELS_BASE = "https://eth.sh/api/labels";
@@ -108,8 +113,6 @@ export const PRIVACY_POOLS_CLOAKED_RELAYER_URL = "https://api.clkd.xyz";
 
 // Remote assets — icons, token images, favicons, and IPFS metadata
 export const WALLETCHAN_ICON_URL = `${WALLETCHAN_SITE_URL}/images/walletchan-icon.png`;
-export const googleFaviconUrl = (domain: string, size = 32) =>
-  `https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(`https://${domain}`)}&size=${size}`;
 export const USDC_LOGO_URL =
   "https://coin-images.coingecko.com/coins/images/6319/small/usdc.png";
 export const USDT_LOGO_URL = "https://coin-images.coingecko.com/coins/images/325/small/Tether.png";
@@ -205,16 +208,22 @@ export const BASE_RECONCILIATION_RPCS = [
   "https://base.drpc.org",
 ] as const;
 
+// Retired shipped defaults recognized only for exact legacy-default upgrades.
+export const RETIRED_SEPOLIA_RPC_URL = "https://sepolia.drpc.org";
+export const RETIRED_TEMPO_RPC_URL = "https://rpc.presto.tempo.xyz";
+
 // Built-in chain endpoints; chainRegistry.ts owns capabilities and metadata.
 export const BUILT_IN_CHAIN_URLS = {
   1: { rpc: "https://eth.drpc.org", explorer: ETHERSCAN_URL },
   2741: { rpc: "https://api.mainnet.abs.xyz", explorer: "https://abscan.org" },
   42161: { rpc: "https://arb1.arbitrum.io/rpc", explorer: "https://arbiscan.io" },
   43114: { rpc: "https://api.avax.network/ext/bc/C/rpc", explorer: "https://snowtrace.io" },
-  8453: { rpc: BASE_RECONCILIATION_RPCS[1], explorer: BASESCAN_URL },
+  8453: { rpc: BASE_RECONCILIATION_RPCS[0], explorer: BASESCAN_URL },
   80094: { rpc: "https://rpc.berachain.com", explorer: "https://berascan.com" },
   81457: { rpc: "https://rpc.blast.io", explorer: "https://blastscan.io" },
   56: { rpc: "https://bsc-dataseed.binance.org", explorer: "https://bscscan.com" },
+  99901: { rpc: "https://rpc.elysium.kinetiq.xyz", explorer: "https://elyscan.live" },
+  99801: { rpc: "https://testnet-rpc.elysium.kinetiq.xyz", explorer: "https://explorer-elysium-testnet.t.conduit.xyz" },
   999: { rpc: "https://rpc.hyperliquid.xyz/evm", explorer: "https://hyperevmscan.io" },
   57073: { rpc: "https://rpc-gel.inkonchain.com", explorer: "https://explorer.inkonchain.com" },
   59144: { rpc: "https://rpc.linea.build", explorer: "https://lineascan.build" },
@@ -228,11 +237,11 @@ export const BUILT_IN_CHAIN_URLS = {
   4663: { rpc: "https://rpc.mainnet.chain.robinhood.com", explorer: "https://robinhoodchain.blockscout.com" },
   534352: { rpc: "https://rpc.scroll.io", explorer: "https://scrollscan.com" },
   146: { rpc: "https://rpc.soniclabs.com", explorer: "https://sonicscan.org" },
-  4217: { rpc: "https://rpc.presto.tempo.xyz", explorer: "https://explore.mainnet.tempo.xyz" },
+  4217: { rpc: "https://rpc.tempo.xyz", explorer: "https://explore.mainnet.tempo.xyz" },
   130: { rpc: "https://mainnet.unichain.org", explorer: "https://uniscan.xyz" },
   480: { rpc: "https://worldchain-mainnet.g.alchemy.com/public", explorer: "https://worldscan.org" },
   324: { rpc: "https://mainnet.era.zksync.io", explorer: "https://explorer.zksync.io" },
-  11155111: { rpc: "https://sepolia.drpc.org", explorer: SEPOLIA_ETHERSCAN_URL },
+  11155111: { rpc: SEPOLIA_FALLBACK_RPC_URL, explorer: SEPOLIA_ETHERSCAN_URL },
   560048: { rpc: "https://rpc.hoodi.ethpandaops.io", explorer: "https://hoodi.etherscan.io" },
   11124: { rpc: "https://api.testnet.abs.xyz", explorer: "https://sepolia.abscan.org" },
   421614: { rpc: "https://arbitrum-sepolia.drpc.org", explorer: "https://sepolia.arbiscan.io" },

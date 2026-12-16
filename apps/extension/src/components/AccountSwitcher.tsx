@@ -1,4 +1,4 @@
-import { memo, useCallback, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRightIcon } from "@chakra-ui/icons";
 import { Button, Flex, HStack, Icon, IconButton, Text, VStack } from "@chakra-ui/react";
 
@@ -17,8 +17,10 @@ interface AccountSwitcherProps {
   activeAccount: Account | null;
   explorerChains: ResolvedChain[];
   onAccountSelect: (account: Account) => void;
-  onAddAccount: () => void;
-  onAccountSettings: (account: Account) => void;
+  onSelectAll?: () => void;
+  disabled?: boolean;
+  onAddAccount?: () => void;
+  onAccountSettings?: (account: Account) => void;
   onShowQr?: () => void;
   isPickerOpen?: boolean;
   onPickerOpenChange?: (isOpen: boolean) => void;
@@ -42,6 +44,8 @@ function AccountSwitcher({
   activeAccount,
   explorerChains,
   onAccountSelect,
+  onSelectAll,
+  disabled,
   onAddAccount,
   onAccountSettings,
   onShowQr,
@@ -52,7 +56,11 @@ function AccountSwitcher({
   const [uncontrolledPickerOpen, setUncontrolledPickerOpen] = useState(false);
   const isPickerOpen = controlledPickerOpen ?? uncontrolledPickerOpen;
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const { getDisplayName, getEnsAvatar } = useAccountIdentityLabels(accounts);
+  const restoreFocusRef = useRef(false);
+  const { getDisplayName, getEnsAvatar } = useAccountIdentityLabels(accounts, 1, {
+    resolveAddresses: activeAccount ? [activeAccount.address] : [],
+    priorityAddress: activeAccount?.address,
+  });
 
   const setPickerOpen = useCallback(
     (isOpen: boolean) => {
@@ -63,9 +71,17 @@ function AccountSwitcher({
   );
 
   const closePicker = useCallback((restoreFocus = true) => {
+    restoreFocusRef.current = restoreFocus;
     setPickerOpen(false);
-    if (restoreFocus) requestAnimationFrame(() => triggerRef.current?.focus());
   }, [setPickerOpen]);
+
+  useEffect(() => {
+    if (isPickerOpen || !restoreFocusRef.current) return;
+    restoreFocusRef.current = false;
+    // Wait for the picker to unmount and release inert before restoring focus.
+    const frame = requestAnimationFrame(() => triggerRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [isPickerOpen]);
 
   const selectAccount = (account: Account) => {
     onAccountSelect(account);
@@ -73,12 +89,12 @@ function AccountSwitcher({
   };
 
   const openAccountSettings = (account: Account) => {
-    onAccountSettings(account);
+    onAccountSettings?.(account);
     closePicker(false);
   };
 
   const addAccount = () => {
-    onAddAccount();
+    onAddAccount?.();
     closePicker(false);
   };
 
@@ -87,6 +103,7 @@ function AccountSwitcher({
       <Flex w="full" minH="64px" position="relative" align="center" isolation="isolate">
         <Button
           ref={triggerRef}
+          isDisabled={disabled}
           aria-haspopup="listbox"
           aria-expanded={isPickerOpen}
           aria-label="Choose account"
@@ -141,14 +158,15 @@ function AccountSwitcher({
                 <Flex pointerEvents="auto" flexShrink={0}>
                   <CopyButton value={activeAccount.address} label="Copy active address" />
                 </Flex>
-                <AccountExplorerMenu address={activeAccount.address} chains={explorerChains} />
+                <AccountExplorerMenu address={activeAccount.address} chains={explorerChains}
+                  boundChainId={activeAccount.type === "safeBunker" ? activeAccount.chainId : undefined} />
               </HStack>
             </VStack>
             <ChevronRightIcon boxSize={5} color="fg.muted" flexShrink={0} />
           </HStack>
         ) : (
           <HStack position="relative" zIndex={1} w="full" justify="space-between" px={3} pointerEvents="none">
-            <Text color="fg.secondary" fontWeight="600">Choose account</Text>
+            <Text color="fg.secondary" fontWeight="600">{onSelectAll ? "All accounts" : "Choose account"}</Text>
             <ChevronRightIcon boxSize={5} color="fg.muted" />
           </HStack>
         )}
@@ -163,8 +181,9 @@ function AccountSwitcher({
             mode="select"
             onBack={() => closePicker()}
             onAccountSelect={selectAccount}
-            onAccountSettings={openAccountSettings}
-            onAddAccount={addAccount}
+            onSelectAll={onSelectAll && (() => { onSelectAll(); closePicker(); })}
+            onAccountSettings={onAccountSettings && openAccountSettings}
+            onAddAccount={onAddAccount && addAccount}
             onAccountsReordered={onAccountsReordered}
           />
         </FullScreenPickerLayer>

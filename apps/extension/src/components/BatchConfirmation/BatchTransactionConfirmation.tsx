@@ -6,12 +6,7 @@ import { useNetworks } from "@/contexts/NetworksContext";
 import { useBatchPlan } from "@/hooks/useBatchPlan";
 import { useDappOriginFormatter } from "@/hooks/useDappOriginDisplay";
 import { getResolvedChainById } from "@/lib/chains";
-import {
-  isDarkThemeId,
-  useIconChipBg,
-  useStripTokens,
-  useTheme,
-} from "@/theme";
+import { isDarkThemeId, useIconChipBg, useStripTokens, useTheme } from "@/theme";
 import { omitOuterValueForEip7702 } from "@/chrome/batchTxHandlers";
 import { ConfirmationScreen } from "@/components/ui";
 import { ViewOnlySigningNotice } from "@/components/shared/ViewOnlySigningNotice";
@@ -245,6 +240,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
         onBack={onBack}
         bg={pageBgColor ?? "surface.base"}
         trailing={<CopyButton label="Copy batch JSON" value={JSON.stringify(calls.map((call) => ({
+          from: fromAddress,
           to: call.to || null,
           value: call.value && call.value !== "0x0" ? call.value : "0",
           data: call.data || "0x",

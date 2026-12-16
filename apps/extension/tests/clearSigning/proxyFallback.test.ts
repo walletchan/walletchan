@@ -24,14 +24,14 @@ async function withoutConsole<T>(operation: () => Promise<T>): Promise<T> {
   }
 }
 
-test("a direct remote descriptor wins without proxy RPC", async () => {
-  const { resolveRemoteDescriptor } = await import(
+test("a direct local descriptor wins without proxy RPC", async () => {
+  const { resolveLocalDescriptor } = await import(
     "../../src/chrome/clearSigning/descriptorResolver"
   );
   const direct = { metadata: { contractName: "Direct" } };
   let proxyCalls = 0;
   const result = await withoutConsole(() =>
-    resolveRemoteDescriptor(lookup, {
+    resolveLocalDescriptor(lookup, {
       fetchDescriptor: async () => direct,
       resolveProxy: async () => {
         proxyCalls += 1;
@@ -43,8 +43,8 @@ test("a direct remote descriptor wins without proxy RPC", async () => {
   assert.equal(proxyCalls, 0);
 });
 
-test("proxy fallback refetches implementation and extends a cloned deployment", async () => {
-  const { resolveRemoteDescriptor } = await import(
+test("proxy fallback looks up implementation and extends a cloned deployment", async () => {
+  const { resolveLocalDescriptor } = await import(
     "../../src/chrome/clearSigning/descriptorResolver"
   );
   const implementationDescriptor = {
@@ -57,7 +57,7 @@ test("proxy fallback refetches implementation and extends a cloned deployment", 
   };
   const fetches: DescriptorLookup[] = [];
   const result = await withoutConsole(() =>
-    resolveRemoteDescriptor(lookup, {
+    resolveLocalDescriptor(lookup, {
       fetchDescriptor: async (candidate) => {
         fetches.push(candidate);
         return candidate.address === PROXY ? null : implementationDescriptor;
@@ -103,12 +103,12 @@ test("deployment extension selects the matching context and deduplicates", async
 });
 
 test("proxy resolver or implementation failures remain a null descriptor", async () => {
-  const { resolveRemoteDescriptor } = await import(
+  const { resolveLocalDescriptor } = await import(
     "../../src/chrome/clearSigning/descriptorResolver"
   );
   assert.equal(
     await withoutConsole(() =>
-      resolveRemoteDescriptor(lookup, {
+      resolveLocalDescriptor(lookup, {
         fetchDescriptor: async () => null,
         resolveProxy: async () => {
           throw new Error("RPC unavailable");
@@ -119,7 +119,7 @@ test("proxy resolver or implementation failures remain a null descriptor", async
   );
   assert.equal(
     await withoutConsole(() =>
-      resolveRemoteDescriptor(lookup, {
+      resolveLocalDescriptor(lookup, {
         fetchDescriptor: async () => null,
         resolveProxy: async () => ({
           implementation: IMPLEMENTATION,

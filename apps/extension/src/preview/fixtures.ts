@@ -1,4 +1,6 @@
-import type { Account } from "@/chrome/types";
+import { applyCowSignatureScenario } from "./cowOrderFixtures";
+import type { Account as AnyAccount } from "@/chrome/types";
+type Account = Exclude<AnyAccount, { type: "safeBunker" }>;
 import type { PendingTxRequest } from "@/chrome/requests/pendingTxStorage";
 import type { PendingSignatureRequest } from "@/chrome/requests/pendingSignatureStorage";
 import type { PendingBatchTxRequest } from "@/chrome/erc5792Types";
@@ -8,7 +10,6 @@ import type { PendingWatchAssetRequest } from "@/chrome/requests/pendingWatchAss
 import type { PendingAddChainRequest } from "@/chrome/requests/pendingAddChainStorage";
 import type { CustomToken } from "@/chrome/customTokenStorage";
 import type { HiddenPortfolioToken } from "@/chrome/portfolio/hiddenTokens";
-import { googleFaviconUrl } from "@/constants/externalUrls";
 import {
   ERC7710_EMPTY_CAVEAT_ARGS,
   METAMASK_DELEGATOR_V1_3_CAVEAT_ENFORCERS,
@@ -19,7 +20,6 @@ import { previewNetworks } from "./networkFixtures";
 import { applyPreviewBatchScenario } from "./batchScenarioFixtures";
 import { applySafeSignatureScenario } from "./safeWarningFixtures";
 import { createDefillamaSwapData, getReadmeTxOverrides } from "./readmeScenarioFixtures";
-
 export { previewNetworks, previewNetworkRpcUrls } from "./networkFixtures";
 import type { PreviewWallet, PreviewWalletType } from "./types";
 export type { PreviewWallet, PreviewWalletType } from "./types";
@@ -216,7 +216,6 @@ export function createPreviewSignatureScenario(
   scenario: string,
 ): PendingSignatureRequest {
   const wallet = getPreviewWallet(walletType);
-
   if (scenario === "typed-data-long") {
     const typedData = {
       domain: {
@@ -294,9 +293,9 @@ export function createPreviewSignatureScenario(
     });
   }
 
-  return applySafeSignatureScenario(createPreviewSignatureRequest(walletType, {
+  return applyCowSignatureScenario(applySafeSignatureScenario(createPreviewSignatureRequest(walletType, {
     id: `preview-signature-${scenario}-${walletType}`,
-  }), scenario);
+  }), scenario), scenario);
 }
 
 export function createPreviewBatchRequest(
@@ -414,7 +413,7 @@ export function createPreviewBatchScenario(
       defillamaUsdc: previewBaseUsdc,
       weth: previewWeth,
       approveData,
-      defillamaFavicon: googleFaviconUrl("swap.defillama.com", 64),
+      defillamaFavicon: PREVIEW_ASSETS.dapps.aave,
       defillamaSwapData: createDefillamaSwapData(wallet.address, previewSpender, previewBaseUsdc),
     },
   );

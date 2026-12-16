@@ -15,6 +15,7 @@ export const BACKGROUND_DAPP_PERMISSION_MESSAGE_TYPES = [
   "getDappConnectionContext",
   "getPendingDappConnectionRequests",
   "getDappConnectionReputation",
+  "getDappConnectionFavicon",
   "confirmDappConnection",
   "rejectDappConnection",
   "revokeDappPermission",
@@ -36,6 +37,7 @@ type Dependencies = {
   handleGetDappConnectionContext: (tabId: number) => Promise<any>;
   getPendingDappConnectionRequests: () => Promise<any>;
   getDappConnectionReputation: (requestId: unknown) => Promise<any>;
+  getDappConnectionFavicon: (requestId: unknown) => Promise<any>;
   handleConfirmDappConnection: (requestId: string) => Promise<any>;
   handleRejectDappConnection: (requestId: string) => Promise<any>;
   handleRevokeDappPermission: (origin: string) => Promise<any>;
@@ -72,7 +74,9 @@ export function createBackgroundDappPermissionMessageRouter(
   return (message, sender, sendResponse) => {
     switch (message?.type) {
       case "getDappAccounts": {
-        dependencies.handleGetDappAccounts(message, sender).then(sendResponse);
+        dependencies.handleGetDappAccounts(message, sender).then(sendResponse).catch(() =>
+          sendResponse({ success: false, accounts: [], code: -32603, error: "Could not read wallet account selection" }),
+        );
         return HANDLED_ASYNC;
       }
 
@@ -114,6 +118,12 @@ export function createBackgroundDappPermissionMessageRouter(
 
       case "getPendingDappConnectionRequests": {
         dependencies.getPendingDappConnectionRequests().then(sendResponse);
+        return HANDLED_ASYNC;
+      }
+
+      case "getDappConnectionFavicon": {
+        dependencies.getDappConnectionFavicon(message.requestId).then(sendResponse)
+          .catch(() => sendResponse({ success: false }));
         return HANDLED_ASYNC;
       }
 

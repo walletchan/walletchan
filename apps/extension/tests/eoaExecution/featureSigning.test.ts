@@ -24,7 +24,7 @@ async function harness() {
     "../delegatedAuthorityPolicy": { assertAutomaticEip7702AuthorizationAllowed: (target: string) => assert.equal(target, official) },
     "./constants": { WALLETCHAN_OFFICIAL_DELEGATE: official },
     "../bankr/signing": { signMessageViaApi: async (...args: unknown[]) => { state.calls.push(["bankr", ...args]); return { signature: "0xabcd" }; } },
-    "./userOperation": { getMetaMaskUserOperationTypedData: () => typed, signMetaMaskUserOperation: async (...args: unknown[]) => { state.calls.push(["local", ...args]); return "0x5678"; } },
+    "./userOperation": { getUserOperationTypedData: () => typed, signMetaMaskUserOperation: async (...args: unknown[]) => { state.calls.push(["local", ...args]); return "0x5678"; } },
   };
   async function load(file: string) {
     const source = await readFile(new URL(`../../src/chrome/feePayment/${file}.ts`, import.meta.url), "utf8");

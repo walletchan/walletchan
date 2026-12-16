@@ -1,6 +1,6 @@
 {
   "name": "@walletchan/extension",
-  "version": "4.2.0",
+  "version": "4.4.0",
   "private": true,
   "license": "GPL-3.0-only",
   "type": "module",
@@ -112,7 +112,7 @@
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "snarkjs": "0.7.5",
-    "viem": "^2.21.0"
+    "viem": "2.58.8"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.12.1",
@@ -120,6 +120,7 @@
     "@fontsource/jetbrains-mono": "5.2.7",
     "@fontsource/outfit": "5.2.7",
     "@metamask/delegation-deployments": "^1.4.0",
+    "@metamask/phishing-controller": "12.6.0",
     "@playwright/test": "^1.61.1",
     "@types/chrome": "^0.0.276",
     "@types/node": "^20",
