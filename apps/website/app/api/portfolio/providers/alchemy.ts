@@ -56,7 +56,7 @@ export const alchemyProvider: PortfolioProvider = {
     return !!process.env.ALCHEMY_API_KEY;
   },
 
-  async fetch(address, chainIds, options): Promise<ProviderResult> {
+  async fetch(address, chainIds): Promise<ProviderResult> {
     const apiKey = process.env.ALCHEMY_API_KEY!;
     const url = `https://api.g.alchemy.com/data/v1/${apiKey}/assets/tokens/by-address`;
 
@@ -77,9 +77,9 @@ export const alchemyProvider: PortfolioProvider = {
           includeErc20Tokens: true,
           ...(pageKey ? { pageKey } : {}),
         }),
-        ...(options?.forceRefresh
-          ? { cache: "no-store" as const }
-          : { next: { revalidate: 60 } }),
+        // Cache only the assembled portfolio. A cached page can supply a stale
+        // cursor to a later request and silently cut off the remaining assets.
+        cache: "no-store",
       });
       if (!res.ok) throw new Error(`Alchemy ${res.status}`);
       return (await res.json()) as AlchemyTokensResponse;

@@ -52,7 +52,7 @@ test("native holdings without provider metadata use each network's native curren
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("all Alchemy pages retain later USDC and unpriced balances with the requested cache policy", async () => {
+test("all Alchemy pages retain later USDC and unpriced balances without caching individual pages", async () => {
   const originalFetch = globalThis.fetch;
   const address = "0xab7def16d63c49422bd8692e118ab780eb5410e6";
   try {
@@ -62,8 +62,8 @@ test("all Alchemy pages retain later USDC and unpriced balances with the request
         const body = JSON.parse(String(init?.body));
         bodies.push(body);
         const request = init as RequestInit & { next?: { revalidate: number } };
-        assert.equal(request.cache, forceRefresh ? "no-store" : undefined);
-        assert.equal(request.next?.revalidate, forceRefresh ? undefined : 60);
+        assert.equal(request.cache, "no-store");
+        assert.equal(request.next?.revalidate, undefined);
         if (!body.pageKey) return Response.json({ data: { tokens: Array.from({ length: 100 }, () => ({
           network: "base-mainnet", tokenAddress: "0x0000000000000000000000000000000000000001", tokenBalance: "0x0",
         })), pageKey: "second" } });
