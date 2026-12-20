@@ -186,6 +186,11 @@ function App() {
   const [crossDappBatch, setCrossDappBatch] = useState<CrossDappBatch | null>(null);
   const [activityTabTrigger, setActivityTabTrigger] = useState(0);
   const [holdingsTabTrigger, setHoldingsTabTrigger] = useState(0);
+  const [homeScrollReset, setHomeScrollReset] = useState(0);
+  const requestActivity = useCallback((scroll: "top" | "restore" = "top") => {
+    setActivityTabTrigger((current) => Math.max(current + 1, holdingsTabTrigger + 1));
+    if (scroll === "top") setHomeScrollReset((key) => key + 1);
+  }, [holdingsTabTrigger]);
   const [privateHomeTab, setPrivateHomeTab] = useState<"assets" | "activity">("assets");
   const openPrivateActivity = useCallback(() => {
     setWalletHomeMode("private");
@@ -1237,9 +1242,7 @@ function App() {
                       Math.max(current + 1, activityTabTrigger + 1),
                     );
                   } else {
-                    setActivityTabTrigger((current) =>
-                      Math.max(current + 1, holdingsTabTrigger + 1),
-                    );
+                    requestActivity(wasUserRejected ? "restore" : "top");
                   }
                   setView("main");
                 }
@@ -1360,7 +1363,7 @@ function App() {
                 (crossDappBatch != null &&
                   crossDappBatch.entries.length > 0);
               if (view === "batchTxConfirm" && !hasOtherPending) {
-                setActivityTabTrigger((k) => k + 1);
+                requestActivity(wasUserRejected ? "restore" : "top");
                 setView("main");
               }
             }
@@ -1391,7 +1394,7 @@ function App() {
             view === "crossDappBatchConfirm" &&
             (isInSidePanel || isFullscreenTab)
           ) {
-            setActivityTabTrigger((k) => k + 1);
+            requestActivity();
             setView("main");
           }
         }
@@ -1413,7 +1416,7 @@ function App() {
 
     chrome.storage.onChanged.addListener(handleStorageChange);
     return () => chrome.storage.onChanged.removeListener(handleStorageChange);
-  }, [chainName, address, displayAddress, selectedTxRequest, selectedSignatureRequest, selectedErc7715PermissionRequest, selectedBatchRequest, pendingWatchAssetRequest, pendingRequests, pendingBatchRequests, pendingSignatureRequests, pendingErc7715PermissionRequests, crossDappBatch, view, isInSidePanel, isFullscreenTab, activityTabTrigger, holdingsTabTrigger, openPrivateActivity]);
+  }, [chainName, address, displayAddress, selectedTxRequest, selectedSignatureRequest, selectedErc7715PermissionRequest, selectedBatchRequest, pendingWatchAssetRequest, pendingRequests, pendingBatchRequests, pendingSignatureRequests, pendingErc7715PermissionRequests, crossDappBatch, view, isInSidePanel, isFullscreenTab, activityTabTrigger, requestActivity, openPrivateActivity]);
 
   // Keep the Home dapp context synchronized with both tab switches and
   // same-tab navigations (for example New Tab -> app.aave.com).
@@ -1688,10 +1691,10 @@ function App() {
       setView,
     });
 
-  const returnToActivity = useCallback(() => {
-    setActivityTabTrigger((current) => Math.max(current + 1, holdingsTabTrigger + 1));
+  const returnToActivity = useCallback((scroll: "top" | "restore" = "top") => {
+    requestActivity(scroll);
     setView("main");
-  }, [holdingsTabTrigger]);
+  }, [requestActivity]);
 
   const { bunkerRequestAccount, bunkerRequestId, bunkerInitialView, bunkerInitialError, pendingBunkerRequests, openPendingBunker, openBunker, handleBunkerSubmitted, bunkerSwapResume, handleBunkerSwapRefresh } = useBunkerNavigation({
     unlocked: isWalletUnlocked, accounts, view, setView, onSelectAccount: handleAccountSwitch,
@@ -1703,7 +1706,7 @@ function App() {
     if (selectedTxRequest?.replacement) {
       setSelectedTxRequest(null);
       preNavigatedRef.current = true;
-      returnToActivity();
+      returnToActivity("restore");
       return;
     }
     const combined = getCombinedRequests(
@@ -2463,8 +2466,8 @@ function App() {
       return <SafeFeatureUnavailable title="Safe account is no longer selected" onBack={() => setView("main")} />;
     }
     const shouldReturnToActivity = safeProposalEntryPoint === "activity";
-    const leaveSafeApprovals = () => { setSelectedSafeProposalId(null); setSafeProposalEntryPoint("requests"); if (shouldReturnToActivity) returnToActivity(); else setView("main"); };
-    return <SafeApprovalsSurface account={requestAccount} chainId={selectedChain?.chainId ?? 8453} accounts={accounts} proposalId={selectedSafeProposalId} fullscreen={isFullscreenTab} onBack={leaveSafeApprovals} onProposalBack={shouldReturnToActivity ? leaveSafeApprovals : undefined} onExecutionSubmitted={() => { setWalletHomeMode("public"); setSelectedSafeProposalId(null); setSafeProposalEntryPoint("requests"); setActivityTabTrigger((current) => current + 1); setView("main"); }} onExecutionConfirmed={() => { setWalletHomeMode("public"); setSelectedSafeProposalId(null); setSafeProposalEntryPoint("requests"); setActivityTabTrigger((current) => current + 1); setView("main"); }} />;
+    const leaveSafeApprovals = () => { setSelectedSafeProposalId(null); setSafeProposalEntryPoint("requests"); if (shouldReturnToActivity) returnToActivity("restore"); else setView("main"); };
+    return <SafeApprovalsSurface account={requestAccount} chainId={selectedChain?.chainId ?? 8453} accounts={accounts} proposalId={selectedSafeProposalId} fullscreen={isFullscreenTab} onBack={leaveSafeApprovals} onProposalBack={shouldReturnToActivity ? leaveSafeApprovals : undefined} onExecutionSubmitted={() => { setWalletHomeMode("public"); setSelectedSafeProposalId(null); setSafeProposalEntryPoint("requests"); returnToActivity(); }} onExecutionConfirmed={() => { setWalletHomeMode("public"); setSelectedSafeProposalId(null); setSafeProposalEntryPoint("requests"); returnToActivity(); }} />;
   }
 
   // Transfer view
@@ -2485,11 +2488,7 @@ function App() {
               }}
               onTransferInitiated={(sponsored?: boolean) => {
                 setTransferToken(null);
-                if (sponsored) {
-                  // Sponsored flow: no tx confirmation screen, go straight to activity
-                  setView("main");
-                  setActivityTabTrigger((n) => n + 1);
-                }
+                if (sponsored) returnToActivity();
                 // Normal flow: the newPendingTxRequest listener will auto-switch to txConfirm
               }}
             />
@@ -2565,7 +2564,7 @@ function App() {
         onBack={() => setView("main")}
         onUnlockRequired={() => requestUnlockReturn({ view: "privacyAction" })}
         onOpenBiometricSettings={() => { setSettingsInitialTab("biometricUnlock"); setView("settings"); }}
-        onUnshieldSubmitted={() => { openPrivateActivity(); setActivityTabTrigger((current) => current + 1); setView("main"); }}
+        onUnshieldSubmitted={() => { openPrivateActivity(); returnToActivity(); }}
       />
     );
   }
@@ -2670,8 +2669,8 @@ function App() {
         isFullscreenTab={isFullscreenTab} transaction={selectedCompletedTx}
         unshieldOperation={selectedUnshieldOperation} fallback={<LoadingFallback />}
         onUnshield={() => { openPrivacyAction("unshield", selectedCompletedTx?.privacyShieldMeta ?? null); setSelectedCompletedTx(null); }}
-        onBackUnshield={() => { setSelectedUnshieldOperation(null); openPrivateActivity(); setActivityTabTrigger((current) => current + 1); setView("main"); }}
-        onBackTransaction={() => { setSelectedCompletedTx(null); returnToActivity(); }}
+        onBackUnshield={() => { setSelectedUnshieldOperation(null); openPrivateActivity(); returnToActivity("restore"); }}
+        onBackTransaction={() => { setSelectedCompletedTx(null); returnToActivity("restore"); }}
       />
     );
   }
@@ -2765,7 +2764,7 @@ function App() {
                 crossDappBatch={crossDappBatch}
                 onBack={() => {
                   if (selectedTxRequest.replacement) {
-                    setSelectedTxRequest(null); returnToActivity();
+                    setSelectedTxRequest(null); returnToActivity("restore");
                   } else setView(totalCount > 1 ? "pendingTxList" : "main");
                 }}
                 onConfirmed={handleTxConfirmed}
@@ -2890,7 +2889,7 @@ function App() {
                   openPrivateActivity();
                 }
                 setSelectedBatchRequest(null);
-                setActivityTabTrigger((k) => k + 1);
+                requestActivity();
                 if (pendingBatchRequests.length > 1) {
                   const remaining = pendingBatchRequests.filter(
                     (r) => r.id !== selectedBatchRequest.id,
@@ -2905,7 +2904,7 @@ function App() {
                 }
               }}
               onRejected={() => {
-                setActivityTabTrigger((k) => k + 1);
+                requestActivity("restore");
                 // Pre-nav has already routed to an adjacent request (if any).
                 // Skip fallback routing to avoid a second transition.
                 if (preNavigatedRef.current) {
@@ -2991,11 +2990,11 @@ function App() {
         isFullscreenTab={isFullscreenTab}
         onBack={() => setView(totalCount > 1 ? "pendingTxList" : "main")}
         onConfirmed={() => {
-          setActivityTabTrigger((k) => k + 1);
+          requestActivity();
           if (isInSidePanel || isFullscreenTab) setView("main");
         }}
         onRejected={() => {
-          setActivityTabTrigger((k) => k + 1);
+          requestActivity("restore");
           if (preNavigatedRef.current) {
             preNavigatedRef.current = false;
             return;
@@ -3619,7 +3618,7 @@ function App() {
       isLoading={false}
       showRequestSkeleton={isApprovalRequestLoading}
     >
-      <ScreenStack view={view}>{screen}</ScreenStack>
+      <ScreenStack view={view} homeScrollReset={homeScrollReset}>{screen}</ScreenStack>
 
       {/* QR Code Modal */}
       {address && (

@@ -218,6 +218,8 @@ export default function PortfolioTabs({ address, accounts = [], connectedDappCha
   // The greater trigger is the parent's most recent explicit tab request.
   useEffect(() => {
     if (activityTabTrigger > holdingsTabTrigger) {
+      // An automatic switch must not replay a prior manual Activity offset.
+      tabScrollPositionsRef.current.set(2, 0);
       selectTab(2);
     }
   }, [activityTabTrigger, holdingsTabTrigger, selectTab]);
