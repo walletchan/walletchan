@@ -51,4 +51,6 @@ export const STAKING_INDEXER_API_URL =
 
 // WCHAN Vault Indexer API
 export const WCHAN_VAULT_INDEXER_API_URL =
-  process.env.NEXT_PUBLIC_WCHAN_VAULT_INDEXER_API_URL || "http://localhost:42072";
+  process.env.NEXT_PUBLIC_WCHAN_VAULT_INDEXER_ENABLED === "true"
+    ? process.env.NEXT_PUBLIC_WCHAN_VAULT_INDEXER_API_URL || "http://localhost:42072"
+    : "";

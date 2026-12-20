@@ -33,11 +33,10 @@ import { erc20Abi, weth9Abi, wchanVaultAbi, dripRewardsAbi } from "./abi";
 import VaultStake from "./VaultStake";
 import VaultStats from "./VaultStats";
 import { useTokenData } from "../../contexts/TokenDataContext";
+import { WCHAN_VAULT_INDEXER_API_URL as VAULT_INDEXER_URL } from "../../constants";
 
 const POLL_MS = 5_000;
 
-const VAULT_INDEXER_URL =
-  process.env.NEXT_PUBLIC_WCHAN_VAULT_INDEXER_API_URL || "";
 const VAULT_INDEXER_CHAIN_ID = Number(
   process.env.NEXT_PUBLIC_WCHAN_VAULT_INDEXER_CHAIN_ID || "0"
 );

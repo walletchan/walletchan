@@ -73,7 +73,7 @@ const isSponsoredDisabled =
   process.env.SPONSORED_USDC_TRANSFER_DISABLED?.toLowerCase() === "true";
 
 export async function POST(req: NextRequest) {
-  if (isSponsoredDisabled) {
+  if (isSponsoredDisabled || !WCHAN_VAULT_INDEXER_API_URL) {
     return NextResponse.json(
       { error: "Sponsored transfers are temporarily disabled" },
       { status: 503 }
