@@ -20,7 +20,7 @@
  * on page load which caused rate-limiting and stale 0-price responses.
  *
  * DEGRADATION:
- *   - Indexer (sources 1+2) failing → 502 (or stale cache if available)
+ *   - Indexer (sources 1+2) failing → zero vault fields, preserve independent prices
  *   - Price APIs (sources 3+4) failing → falls back to last known good prices so
  *     wethApy/tvlUsd don't drop to 0 on intermittent failures. Only returns 0
  *     on the very first request if the price API is down (no prior cache exists).
@@ -87,27 +87,20 @@ export async function GET() {
     return NextResponse.json(cached);
   }
 
-  if (!WCHAN_VAULT_INDEXER_API_URL) {
-    return NextResponse.json(
-      { error: "Vault indexer URL not configured" },
-      { status: 503 }
-    );
+  async function fetchVault(path: string) {
+    if (!WCHAN_VAULT_INDEXER_API_URL) return null;
+    const res = await fetch(WCHAN_VAULT_INDEXER_API_URL + path, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return null;
+    return res.json();
   }
 
   const [apyResult, statsResult, ethPriceResult, wchanResult] =
     await Promise.allSettled([
-      fetch(`${WCHAN_VAULT_INDEXER_API_URL}/apy?window=7d`, {
-        cache: "no-store",
-      }).then((r) => {
-        if (!r.ok) throw new Error(`Indexer APY ${r.status}`);
-        return r.json();
-      }),
-      fetch(`${WCHAN_VAULT_INDEXER_API_URL}/stats`, {
-        cache: "no-store",
-      }).then((r) => {
-        if (!r.ok) throw new Error(`Indexer stats ${r.status}`);
-        return r.json();
-      }),
+      fetchVault("/apy?window=7d"),
+      fetchVault("/stats"),
       fetch(COINGECKO_ETH_URL, { cache: "no-store" }).then((r) => {
         if (!r.ok) throw new Error(`CoinGecko ${r.status}`);
         return r.json();
@@ -115,23 +108,11 @@ export async function GET() {
       getWchanPoolData(),
     ]);
 
-  // Indexer data is required
-  if (
-    apyResult.status === "rejected" ||
-    statsResult.status === "rejected"
-  ) {
-    // Return stale cache if available
-    if (cached) {
-      return NextResponse.json(cached);
-    }
-    return NextResponse.json(
-      { error: "Failed to fetch vault indexer data" },
-      { status: 502 }
-    );
-  }
-
-  const apyData = apyResult.value;
-  const statsData = statsResult.value;
+  const available =
+    apyResult.status === "fulfilled" && apyResult.value != null &&
+    statsResult.status === "fulfilled" && statsResult.value != null;
+  const apyData = available ? apyResult.value : {};
+  const statsData = available ? statsResult.value : {};
 
   // Prices are optional — when APIs fail, fall back to last known good prices.
   // These are stored separately from `cached` so a bad fetch (price=0) written

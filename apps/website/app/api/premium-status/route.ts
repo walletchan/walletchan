@@ -19,20 +19,21 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  const unavailable = () =>
+    NextResponse.json({
+      isPremium: false,
+      balance: "0",
+      sponsoredTransfersEnabled: false,
+    });
+  if (!WCHAN_VAULT_INDEXER_API_URL) return unavailable();
+
   try {
     const res = await fetch(
       `${WCHAN_VAULT_INDEXER_API_URL}/balances/${address.toLowerCase()}`,
-      { next: { revalidate: 60 } }
+      { next: { revalidate: 60 }, signal: AbortSignal.timeout(5000) }
     );
 
-    if (!res.ok) {
-      return NextResponse.json(
-        { isPremium: false, balance: "0" },
-        {
-          headers: { "Cache-Control": "public, max-age=60" },
-        }
-      );
-    }
+    if (!res.ok) return unavailable();
 
     const data = await res.json();
     const balance = BigInt(data.shares);
@@ -48,9 +49,6 @@ export async function GET(req: NextRequest) {
       }
     );
   } catch {
-    return NextResponse.json(
-      { isPremium: false, balance: "0" },
-      { status: 502 }
-    );
+    return unavailable();
   }
 }
