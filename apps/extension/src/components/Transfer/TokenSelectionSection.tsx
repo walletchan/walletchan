@@ -1,7 +1,6 @@
 import { ChevronRightIcon } from "@chakra-ui/icons";
 import { Box, Button, HStack, Text, VStack } from "@chakra-ui/react";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
-import type { TokenListEntry } from "@/chrome/swapApi";
 import ChainIcon from "@/components/ChainIcon";
 import TokenSelector from "@/components/Swap/TokenSelector";
 import type { NetworkSelectorOption } from "@/components/shared/NetworkSelector";
@@ -15,7 +14,6 @@ interface TokenSelectionSectionProps {
   chainEnvironmentLabel: "TESTNET" | undefined;
   token: PortfolioToken | null;
   holdings: PortfolioToken[];
-  tokenList: TokenListEntry[];
   holdingsLoading: boolean;
   resolvedCustomToken: PortfolioToken | null;
   customTokenLoading: boolean;
@@ -26,7 +24,6 @@ interface TokenSelectionSectionProps {
   onSelectToken: (token: PortfolioToken) => void;
   onResolveCustomAddress: (address: string) => Promise<void>;
   onSelectCustomToken: (token: PortfolioToken) => void;
-  onTokenSelectorOpenChange: (isOpen: boolean) => void;
 }
 
 export function TokenSelectionSection({
@@ -36,7 +33,6 @@ export function TokenSelectionSection({
   chainEnvironmentLabel,
   token,
   holdings,
-  tokenList,
   holdingsLoading,
   resolvedCustomToken,
   customTokenLoading,
@@ -47,7 +43,6 @@ export function TokenSelectionSection({
   onSelectToken,
   onResolveCustomAddress,
   onSelectCustomToken,
-  onTokenSelectorOpenChange,
 }: TokenSelectionSectionProps) {
   const { tokens } = useTheme();
   return (
@@ -123,7 +118,6 @@ export function TokenSelectionSection({
         >
           <TokenSelector
             holdings={holdings}
-            tokenList={tokenList}
             chainId={selectedChainId}
             selectedToken={token}
             onSelect={onSelectToken}
@@ -136,7 +130,6 @@ export function TokenSelectionSection({
             triggerContentAlign="right"
             dropdownAlign="right"
             isLoadingHoldings={holdingsLoading}
-            onOpenChange={onTokenSelectorOpenChange}
             networkOptions={networkOptions}
             onSelectChain={onSelectChain}
           />

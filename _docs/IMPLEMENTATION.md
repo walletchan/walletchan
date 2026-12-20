@@ -3238,7 +3238,7 @@ Price and firm quote reads use the fixed WalletChan swap proxy through
 `network/boundedHttp.ts`: GET only, redirects rejected, ambient credentials and
 referrers omitted, a 15-second deadline, and a 2 MiB response ceiling. Token
 catalog responses use the same deadline with a 2 MiB ceiling and a strict
-2,000-entry runtime codec before cache or UI release; token-price responses use
+10,000-entry runtime codec before cache or UI release; token-price responses use
 10 seconds and 64 KiB. Invalid JSON and non-object top-level
 responses retain distinct released errors, and remote error/reason strings are
 truncated to 1,000 characters.
@@ -4449,9 +4449,10 @@ Send and Swap keep at most 200 ranked portfolio assets in React/RPC working
 state, while pinning native assets, custom assets, recent receipts, and an
 explicitly selected asset. Token-management screens use a 300-asset working
 set. Shared token pickers and hidden-token management mount/cache logos for 60
-rows at a time and advance with normal pagination. Swap and bridge remote token
-catalogs are independently validated and capped at 2,000 entries with 2 MiB
-transport ceilings.
+rows at a time and advance with normal pagination. The background indexes up to 10,000
+validated swap tokens for Send and supplemental Swap/Bridge search. The
+Bungee catalog retains its separate 2,000-entry cap. Both requests retain
+2 MiB transport ceilings. Search terms and exclusions stay in the extension.
 
 While public Holdings is mounted (including its Activity tab), a renderer-owned
 60-second timer refreshes the portfolio without a skeleton. It uses the latest

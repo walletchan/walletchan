@@ -253,7 +253,6 @@ function TokenTransfer({
             chainEnvironmentLabel={chainEnvironmentLabel}
             token={catalog.selectedToken}
           holdings={catalog.holdings}
-            tokenList={catalog.tokenList}
             holdingsLoading={catalog.holdingsLoading}
             resolvedCustomToken={catalog.resolvedCustomToken}
             customTokenLoading={catalog.customTokenLoading}
@@ -264,7 +263,6 @@ function TokenTransfer({
             onSelectToken={handleTokenSelect}
             onResolveCustomAddress={catalog.resolveCustomAddress}
             onSelectCustomToken={handleCustomTokenSelect}
-            onTokenSelectorOpenChange={catalog.setIsTokenSelectorOpen}
           />
 
           {preparation.isContractDeployment ? (

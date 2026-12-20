@@ -1,8 +1,8 @@
+import { TokenPageControls, type TokenNavigation } from "./TokenPageControls";
 import type { RefObject } from "react";
 import {
   Box,
   Button,
-  Flex,
   HStack,
   Image,
   Spinner,
@@ -39,8 +39,7 @@ interface TokenPickerContentProps {
   popularTokens: PortfolioToken[];
   visibleHoldings: PortfolioToken[];
   visibleRest: TokenListEntry[];
-  remainingTokenCount: number;
-  onShowMore: () => void;
+  navigation: TokenNavigation;
   onSelectHolding: (token: PortfolioToken) => void;
   onSelectListEntry: (token: TokenListEntry) => void;
   onSelectPortfolio: (token: PortfolioToken) => void;
@@ -133,8 +132,7 @@ export function TokenPickerContent({
   popularTokens,
   visibleHoldings,
   visibleRest,
-  remainingTokenCount,
-  onShowMore,
+  navigation,
   onSelectHolding,
   onSelectListEntry,
   onSelectPortfolio,
@@ -320,19 +318,13 @@ export function TokenPickerContent({
         </FullScreenPickerGroup>
       )}
 
-      {remainingTokenCount > 0 && (
-        <Flex mt={3} justify="center">
-          <Button type="button" variant="ghost" size="sm" onClick={onShowMore}>
-            Show more tokens
-          </Button>
-        </Flex>
-      )}
+      <TokenPageControls {...navigation} />
 
-      {!hasResults && isLoadingHoldings && !searchTerm && (
+      {!hasResults && isLoadingHoldings && (
         <Box py={8} role="status">
           <VStack spacing={3}>
             <Spinner size="sm" color="accent.secondary" />
-            <Text color="fg.secondary" fontSize="sm">Loading balances…</Text>
+            <Text color="fg.secondary" fontSize="sm">Loading tokens…</Text>
           </VStack>
         </Box>
       )}

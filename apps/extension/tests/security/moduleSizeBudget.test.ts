@@ -127,6 +127,7 @@ const budgets: Record<string, number> = {
   "swap/tokenListCodec.ts": 45,
   "swap/tokenListPolicy.ts": 45,
   "swap/tokenList.ts": 65,
+  "swap/tokenSearch.ts": 100,
   "swap/tokenLogo.ts": 70,
   "swap/tokenPrice.ts": 40,
   "customTokenStorage.ts": 12,

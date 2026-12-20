@@ -1145,7 +1145,7 @@ dust-token objects in the extension.
 Swap egress is isolated under `chrome/swap/`. `transport.ts` alone performs
 fixed-proxy HTTP reads and retains the 2 MiB quote/catalog / 64 KiB price
 ceilings plus bounded remote error text. Token catalogs pass a strict
-2,000-entry codec before storage or caller release. `rpcClient.ts` alone resolves a
+10,000-entry codec before storage or caller release. `rpcClient.ts` alone resolves a
 configured chain RPC through the shared bounded transport. ERC-20 and Permit2
 read failures return zero as released UI fallback behavior; they cannot sign or
 broadcast. `erc20.ts` and `permit2.ts` contain the only approval calldata
