@@ -24,9 +24,7 @@ import {
   Button,
   usePrefersReducedMotion,
 } from "@chakra-ui/react";
-import {
-  ChevronDownIcon,
-} from "@chakra-ui/icons";
+import { ChevronDownIcon } from "@chakra-ui/icons";
 import { parseApproveCalldata } from "@/lib/erc20Approve";
 import ERC20ApproveDisplay from "@/components/ERC20ApproveDisplay";
 import type { ERC5792Call } from "@/chrome/erc5792Types";
@@ -83,6 +81,7 @@ export function CallCard({
   favicon,
   hideCalldataDigest = false,
   onEditCallData,
+  readOnly = false,
 }: {
   call: ERC5792Call;
   index: number;
@@ -95,6 +94,7 @@ export function CallCard({
   origin?: string;
   favicon?: string | null;
   hideCalldataDigest?: boolean;
+  readOnly?: boolean;
   onEditCallData?: (
     newData: string,
   ) => Promise<{ success: boolean; error?: string }>;
@@ -152,6 +152,7 @@ export function CallCard({
   const clearSigningMatched =
     clearSigningResolved && clearSigningResolution.matched;
   const hasPrimarySigning = clearSigningMatched;
+  const stackAction = readOnly && hasPrimarySigning && !!originHostname;
   const technicalDetailsOpen = approve || hasPrimarySigning
     ? primaryTechnicalDetailsOpen
     : hasCalldata && call.to && !approve && !clearSigningResolved
@@ -198,13 +199,15 @@ export function CallCard({
         className="call-card-trigger"
         type="button"
         variant="unstyled"
-        display="flex"
+        display={stackAction ? "grid" : "flex"}
+        gridTemplateColumns="auto minmax(0, 1fr) auto auto"
+        rowGap={stackAction ? 1 : undefined}
         w="full"
         minH="44px"
         h="auto"
         px={3}
         py={2}
-        gap={2}
+        columnGap={2}
         onClick={() => {
           if (approve || hasPrimarySigning) {
             setPrimaryTechnicalDetailsOpen((open) => !open);
@@ -229,19 +232,24 @@ export function CallCard({
           py={0}
           border="1px solid"
           borderColor={isDarkTheme ? "border.strong" : "border.default"}
+          gridRow="1 / 3"
+          alignSelf={stackAction ? "start" : undefined}
           minW="20px"
           textAlign="center"
         >
           {index + 1}
         </Badge>
-        <VStack spacing={0} align="start" flex={1} minW={0}>
+        <VStack display={stackAction ? "contents" : "flex"} spacing={0} align="start" flex={1} minW={0}>
           {hasPrimarySigning ? (
             <Text
-              fontSize="md"
+              gridColumn="2 / -1"
+              fontSize={stackAction ? "sm" : "md"}
               fontWeight="700"
               color="text.primary"
-              lineHeight="1.2"
-              isTruncated
+              lineHeight={stackAction ? "short" : "1.2"}
+              maxW="100%"
+              whiteSpace="normal"
+              overflowWrap="anywhere"
             >
               {clearSigningResolution.intent || "Action"}
             </Text>
@@ -328,7 +336,7 @@ export function CallCard({
             </Text>
           )}
           {originHostname && (
-            <HStack spacing={1} maxW="100%">
+            <HStack spacing={1} minW={0} maxW="100%">
               <Box
                 boxSize="14px"
                 bg={iconChipBg}
@@ -374,11 +382,7 @@ export function CallCard({
           )}
         </VStack>
         {hasPrimarySigning && (
-          <Text
-            fontSize="2xs"
-            color="text.tertiary"
-            fontWeight="600"
-          >
+          <Text fontSize="2xs" color="text.secondary" fontWeight="600" flexShrink={0}>
             Calldata
           </Text>
         )}
@@ -394,6 +398,7 @@ export function CallCard({
           )}
         <ChevronDownIcon
           className="call-chevron"
+          flexShrink={0}
           boxSize={4}
           color="text.secondary"
           transform={technicalDetailsOpen ? "rotate(180deg)" : "rotate(0deg)"}
@@ -564,6 +569,7 @@ function CalldataCallContent({
 
   const technicalFields = (
     <VStack
+      bg={clearSigningMatched ? "bg.muted" : undefined}
       spacing={0}
       align="stretch"
       borderTop="1px solid"
@@ -720,6 +726,14 @@ function CalldataCallContent({
 
   return (
     <VStack spacing={0} align="stretch">
+      <Collapse
+        id={detailsId}
+        in={technicalDetailsOpen}
+        animateOpacity={!prefersReducedMotion}
+      >
+        {technicalFields}
+      </Collapse>
+
       {call.to && call.data ? (
         <Box
           display={clearSigningMatched ? "block" : "none"}
@@ -740,14 +754,6 @@ function CalldataCallContent({
           />
         </Box>
       ) : null}
-
-      <Collapse
-        id={detailsId}
-        in={technicalDetailsOpen}
-        animateOpacity={!prefersReducedMotion}
-      >
-        {technicalFields}
-      </Collapse>
     </VStack>
   );
 }
@@ -813,6 +819,7 @@ export function BatchCallsList({
         return (
           <CallCard
             key={index}
+            readOnly
             call={call}
             index={index}
             chainId={chainId}

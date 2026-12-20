@@ -561,9 +561,9 @@ test("Safe request completion routes only on a same-proposal executed transition
   assert.match(appSurfaces, /onExecutionConfirmed=\{onExecutionConfirmed\}/);
   assert.match(app, /safeProposalEntryPoint === "activity"/);
   assert.match(app, /onProposalBack=\{shouldReturnToActivity \? leaveSafeApprovals : undefined\}/);
-  assert.match(app, /if \(shouldReturnToActivity\) returnToActivity\(\)/);
+  assert.match(app, /if \(shouldReturnToActivity\) returnToActivity\("restore"\)/);
   assert.match(app, /openSafeApprovals\(proposalId, "activity"\)/);
-  assert.match(app, /setActivityTabTrigger\(\(current\) => current \+ 1\)/);
+  assert.match(app, /onExecutionConfirmed=.*returnToActivity\(\)/);
   assert.match(appSurfaces, /onProposalBack=\{onProposalBack\}/);
   assert.match(requestsScreen, /onBack=\{onProposalBack \?\? \(\(\) => setSelected\(null\)\)\}/);
   assert.match(requestsScreen, /backLabel=\{onProposalBack \? "Back to Activity" : undefined\}/);
@@ -589,7 +589,7 @@ test("Safe execution freezes review state and opens public Activity after submis
   assert.match(confirmation, /isLoading=\{submissionLocked \|\| operation === "approve"/);
   assert.match(requestsScreen, /onExecutionSubmitted=\{onExecutionSubmitted\}/);
   assert.match(appSurfaces, /onExecutionSubmitted=\{onExecutionSubmitted\}/);
-  assert.match(app, /onExecutionSubmitted=.*setWalletHomeMode\("public"\).*setActivityTabTrigger/);
+  assert.match(app, /onExecutionSubmitted=.*setWalletHomeMode\("public"\).*returnToActivity\(\)/);
 });
 
 test("Safe execution lists local owners first and permits another local account", () => {
