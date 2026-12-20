@@ -40,6 +40,18 @@ async function run(wallet, mode, width, theme) {
         localStorage.setItem(SELECTED_THEME_STORAGE_KEY, '${theme}');
         await chrome.storage.local.set({ [SELECTED_THEME_STORAGE_KEY]: '${theme}' });
         document.body.classList.add('preview-canvas');
+        // Portfolio responses require an HTTPS logo URL. Simulate the image
+        // cache locally with the same packaged USDC artwork used by the picker.
+        const usdc = previewPortfolioResponse.tokens.find(token => token.contractAddress === previewBaseUsdc);
+        const icon = new Image();
+        icon.src = usdc.logoUrl;
+        await icon.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = icon.naturalWidth;
+        canvas.height = icon.naturalHeight;
+        canvas.getContext('2d').drawImage(icon, 0, 0);
+        const usdcRaster = canvas.toDataURL();
+        usdc.logoUrl = new URL(usdc.logoUrl, 'https://example.com').href;
         const account = getPreviewWallet('privateKey');
         const transport = chrome.runtime.sendMessage;
         const rpc = window.fetch;
@@ -54,7 +66,9 @@ async function run(wallet, mode, width, theme) {
         window.completed = 0;
         chrome.runtime.sendMessage = (message, callback) => {
           let response;
-          if (message.type === 'getDelegationStatus' && '${wallet}' === 'seedPhrase' && '${mode}' === 'send') {
+          if (message.type === 'cacheAvatarImage' && message.url === usdc.logoUrl) {
+            response = { dataUrl: usdcRaster };
+          } else if (message.type === 'getDelegationStatus' && '${wallet}' === 'seedPhrase' && '${mode}' === 'send') {
             response = {success:true, delegate:null};
           } else if (message.type.startsWith('executeSwap')) {
             window.attempts.push(message);
@@ -87,8 +101,8 @@ async function run(wallet, mode, width, theme) {
         };
         const done = () => window.completed++;
         const props = {accountId: account.accountId, accountType: '${wallet}', fromAddress: account.address,
-          chainId:8453, chainName:'Base', token:previewPortfolioResponse.tokens[1],
-          initialBuyToken: {address:previewBaseUsdc, name:'USD Coin', symbol:'USDC', decimals:6},
+          chainId:8453, chainName:'Base', token:usdc,
+          initialBuyToken: {address:previewBaseUsdc, name:usdc.name, symbol:usdc.symbol, decimals:usdc.decimals, logoURI:usdc.logoUrl},
           onBack(){}, onTransferInitiated:done, onSwapInitiated:done, onChainChange(){}};
         ReactDOMClient.createRoot(document.getElementById('preview-root')).render(
           React.createElement(ThemeProvider, null, React.createElement(NetworksProvider, null,
@@ -97,10 +111,13 @@ async function run(wallet, mode, width, theme) {
     }));
     await page.goto(base + "/preview/" + mode + "?wallet=privateKey&frame=popup&theme=" + theme + "&canvas=1");
     await button("Add tokens").waitFor();
+    const usdcLogo = page.locator('img[alt="USDC"], button:has-text("USDC") img[alt=""][src^="data:image/png;"]');
+    await expect(usdcLogo).toBeVisible();
     await shot("single");
     if (mode === "send") await page.locator("#send-recipient").fill(recipient);
     await button("Add tokens").click();
     await button(/ETH.*Base/s).first().click();
+    await expect(usdcLogo).toBeVisible();
     await button(/USDC.*Base/s).first().click();
     await page.getByRole("searchbox").fill("Ethereum");
     await button(/ETH.*Ethereum/s).first().click();
@@ -153,6 +170,7 @@ async function run(wallet, mode, width, theme) {
       await expect(amount("USDC", "Base")).toHaveValue("240.84225");
     }
     await expect(button("Review " + mode)).toBeEnabled({ timeout: 12000 });
+    await expect(usdcLogo).toBeVisible();
     await shot("edit");
     await button("Review " + mode).click();
     const confirm = button("Confirm " + mode);
