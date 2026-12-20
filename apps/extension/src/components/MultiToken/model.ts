@@ -44,8 +44,40 @@ export function isFunded(token: PortfolioToken) {
     && units(token.balance, token.decimals) > 0n;
 }
 
+export function maxPortion(token: PortfolioToken) {
+  return token.contractAddress === "native" ? 95 : 100;
+}
+
 export function portion(token: PortfolioToken, percent: number) {
   return formatUnits(units(token.balance, token.decimals) * BigInt(percent) / 100n, token.decimals);
+}
+
+/** Use one base unit per step for small, indivisible balances. Never convert a large balance to Number. */
+export function balanceSlider({ token, amount }: InputAsset) {
+  const balance = units(token.balance, token.decimals);
+  const entered = units(amount, token.decimals);
+  const value = entered > balance ? balance : entered;
+  const discrete = balance < 100n;
+  const rounded = balance ? (value * 100n + balance / 2n) / balance : 0n;
+  // portion floors to base units. Recover the original step if rounding down lost it.
+  const step = !discrete && balance * (rounded + 1n) / 100n === value ? rounded + 1n : rounded;
+  const percent = Number(step);
+  const nearZero = percent === 0 && value > 0n;
+  const nearFull = percent === 100 && value < balance;
+  // Keep Home and End reachable for manually entered amounts near either endpoint.
+  const position = discrete ? Number(value) : nearZero ? 0.1 : nearFull ? 99.9 : percent;
+  const limit = discrete ? Number(balance * BigInt(maxPortion(token)) / 100n) : maxPortion(token);
+  return {
+    position,
+    label: nearZero ? "<1%" : nearFull ? ">99%" : percent + "%",
+    percent,
+    discrete,
+    // A manually entered native amount can exceed the slider's gas reserve.
+    max: Math.max(limit, position),
+    amountAt: (step: number) => discrete
+      ? formatUnits(BigInt(step), token.decimals)
+      : portion(token, step),
+  };
 }
 
 export function amountIssue({ token, amount }: InputAsset) {

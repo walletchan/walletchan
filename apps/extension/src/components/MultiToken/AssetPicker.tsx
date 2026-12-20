@@ -4,7 +4,7 @@ import { CheckIcon } from "@chakra-ui/icons";
 import { AppHeader, AppScreen, ScreenBody, StickyActionBar } from "@/components/ui";
 import { formatUsd } from "@/lib/currencyFormatUtils";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
-import { assetKey, MAX_INPUTS, portion, sharesSymbol, type InputAsset } from "./model";
+import { assetKey, MAX_INPUTS, maxPortion, portion, sharesSymbol, type InputAsset } from "./model";
 import { AssetRow } from "./AssetRow";
 
 interface Props {
@@ -33,7 +33,7 @@ export function AssetPicker({ holdings, selected, network, onBack, onApply }: Pr
     const key = assetKey(token);
     if (keys.has(key)) setDraft(draft.filter((item) => assetKey(item.token) !== key));
     else if (draft.length < MAX_INPUTS) {
-      const amount = portion(token, token.contractAddress === "native" ? 95 : 100);
+      const amount = portion(token, maxPortion(token));
       setDraft([...draft, { token, amount }]);
     }
   };

@@ -8454,7 +8454,11 @@ The existing Send and Swap screens open `components/MultiToken/` on demand.
 The picker uses visible, funded portfolio tokens from the existing bounded
 catalog. Users select 2–10 inputs. ERC-20 selections start at full balance.
 New native selections start at 95% to leave room for fees. The review checks
-actual gas estimates. A previously entered amount is retained.
+actual gas estimates. A previously entered amount is retained. Each row has
+a percentage slider synchronized with the typed amount. Pointer drags snap
+at quarter balances. Keyboard arrows adjust one percentage point at a time.
+The slider stops at 95% for native assets and 100% for ERC-20s. Balances
+below 100 base units move one base unit at a time.
 
 Send resolves one address. Lookalike and chain-qualified recipient gates apply
 before review. The wallet rechecks balances and checks recipient code on each

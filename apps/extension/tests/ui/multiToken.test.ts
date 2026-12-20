@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { amountIssue, assetKey, groupByNetwork, impact, isFunded, portion, sharesSymbol, totalOutput, units } from "../../src/components/MultiToken/model";
+import { amountIssue, assetKey, balanceSlider, groupByNetwork, impact, isFunded, portion, sharesSymbol, totalOutput, units } from "../../src/components/MultiToken/model";
 import type { PortfolioToken } from "../../src/chrome/portfolio/api";
 
 const token: PortfolioToken = {
@@ -22,6 +22,26 @@ test("decimal entry never rounds into a transfer or loses a base unit", () => {
   assert.equal(amountIssue({ token: native, amount: native.balance }), "Leave some for gas");
   assert.equal(isFunded({ ...token, contractAddress: "0x" + "0".repeat(40) }), false);
   assert.equal(isFunded({ ...token, balance: "0" }), false);
+});
+
+test("percentage sliders round-trip exact portions, including low precision balances", () => {
+  for (const asset of [token, { ...token, decimals: 0, balance: "101" },
+    { ...token, contractAddress: "native", decimals: 18, balance: "1.000000000000000001" }]) {
+    const slider = balanceSlider({ token: asset, amount: "" });
+    assert.equal(slider.max, asset.contractAddress === "native" ? 95 : 100);
+    for (let i = 0; i <= slider.max; i++) {
+      const amount = slider.amountAt(i);
+      assert.equal(units(amount, asset.decimals), units(asset.balance, asset.decimals) * BigInt(i) / 100n);
+      assert.equal(balanceSlider({ token: asset, amount }).position, i);
+    }
+  }
+  const whole = balanceSlider({ token: { ...token, decimals: 0, balance: "3" }, amount: "1" });
+  assert.equal(whole.max, 3);
+  assert.equal(whole.label, "33%");
+  assert.equal(whole.amountAt(2), "2");
+  assert.equal(balanceSlider({ token, amount: "0.000001" }).label, "<1%");
+  assert.equal(balanceSlider({ token, amount: "9007199254740993" }).label, ">99%");
+  assert.equal(balanceSlider({ token, amount: token.balance }).label, "100%");
 });
 
 test("network grouping preserves review order, including tokens sharing a symbol or contract", () => {

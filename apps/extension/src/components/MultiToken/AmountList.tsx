@@ -2,8 +2,9 @@ import { Box, Button, HStack, IconButton, Input, Text, VStack } from "@chakra-ui
 import { CloseIcon } from "@chakra-ui/icons";
 import { formatUsd } from "@/lib/currencyFormatUtils";
 import { formatTokenAmountFromBase } from "@/lib/tokenFormatUtils";
+import { AmountSlider } from "./AmountSlider";
 import { AssetRow } from "./AssetRow";
-import { amountIssue, assetKey, impact, portion, sharesSymbol, type InputAsset, type Output } from "./model";
+import { amountIssue, assetKey, impact, maxPortion, portion, sharesSymbol, type InputAsset, type Output } from "./model";
 import type { usePrices } from "./usePrices";
 
 export function AmountList({ items, network, setItems, edit, output, results, selling }: {
@@ -29,7 +30,7 @@ export function AmountList({ items, network, setItems, edit, output, results, se
         const { error, price } = results[key] ?? {};
         const loss = output && price ? impact(item, price.buyAmount, output) : null;
         const issue = amountIssue(item) ?? error;
-        const percent = token.contractAddress === "native" ? 95 : 100;
+        const percent = maxPortion(token);
         const update = (value: string) => setItems(items.map((row, i) => i === index ? { token, amount: value } : row));
         return (
           <VStack key={key} align="stretch" spacing={1} borderTop="1px solid" borderColor="border.subtle" py={2}>
@@ -50,7 +51,7 @@ export function AmountList({ items, network, setItems, edit, output, results, se
               <Button variant="ghost" size="xs" minH="26px" minW={0} px={1} color="fg.secondary"
                 onClick={() => update(portion(token, percent))}>
                 <Text isTruncated>Bal. {token.balanceFormatted}</Text>
-                <Text as="span" color="accent.secondary" ml={1}>{percent === 95 ? "95%" : "Max"}</Text>
+                <Text as="span" color="accent.secondary" ml={1}>{percent === 95 ? "Use 95%" : "Max"}</Text>
               </Button>
               {!issue && output && price ? (
                 <Text isTruncated color={loss && loss > 3 ? "status.warning.emphasis" : "fg.secondary"}>
@@ -59,6 +60,7 @@ export function AmountList({ items, network, setItems, edit, output, results, se
                 </Text>
               ) : !issue && token.priceUsd > 0 && <Text isTruncated>{formatUsd(Number(amount) * token.priceUsd)}</Text>}
             </HStack>
+            <AmountSlider item={item} network={network(token.chainId)} update={update} />
             {issue && <Text role="alert" fontSize="xs" color="status.error.emphasis">{issue}</Text>}
           </VStack>
         );

@@ -69,9 +69,15 @@ async function run(wallet, mode, width, theme) {
               callback?.(result);
               return result;
             });
-          } else if (message.type === 'fetchSwapQuote') {
+          } else if (message.type === 'fetchSwapPrice' || message.type === 'fetchSwapQuote') {
             return transport({...message, type:'fetchSwapPrice'}).then(result => {
-              result.data.transaction = {to:previewBaseUsdc, data:'0x12345678', value:message.sellAmount, gas:'150000'};
+              // The preview rate is quoted for 0.5 ETH. Scale both estimates and firm quotes to the chosen portion.
+              for (const key of ['buyAmount', 'minBuyAmount']) {
+                result.data[key] = String(BigInt(result.data[key]) * BigInt(message.sellAmount) / 500000000000000000n);
+              }
+              if (message.type === 'fetchSwapQuote') {
+                result.data.transaction = {to:previewBaseUsdc, data:'0x12345678', value:message.sellAmount, gas:'150000'};
+              }
               callback?.(result);
               return result;
             });
@@ -101,7 +107,31 @@ async function run(wallet, mode, width, theme) {
     await shot("picker");
     await button(/Continue with 3/).click();
     const amount = (symbol, chain) => page.getByLabel(symbol + " amount on " + chain);
+    const slider = (symbol, chain) => page.getByRole("slider", { name: symbol + " balance on " + chain, exact: true });
+    const baseEth = slider("ETH", "Base");
+    await expect(baseEth).toHaveAttribute("aria-valuenow", "95");
+    await expect(slider("USDC", "Base")).toHaveAttribute("aria-valuenow", "100");
+    const track = await baseEth.locator("..").locator(".chakra-slider__track").boundingBox();
+    const drag = async (percent) => {
+      const thumb = await baseEth.boundingBox();
+      await page.mouse.move(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(track.x + track.width * percent / 95, track.y + track.height / 2, { steps: 8 });
+      await page.mouse.up();
+    };
+    await drag(52);
+    await expect(amount("ETH", "Base")).toHaveValue("1.40613");
+    await expect(slider("ETH", "Ethereum")).toHaveAttribute("aria-valuenow", "95");
+    await baseEth.press("ArrowRight");
+    await expect(baseEth).toHaveAttribute("aria-valuenow", "51");
+    await baseEth.press("Home");
+    await expect(button("Review " + mode)).toBeDisabled();
+    await baseEth.press("End");
+    await expect(amount("ETH", "Base")).toHaveValue("2.671647");
     await amount("ETH", "Base").fill("0.5");
+    await expect(baseEth).toHaveAttribute("aria-valuenow", "18");
+    await drag(50);
+    await expect(amount("ETH", "Base")).toHaveValue("1.40613");
     await amount("ETH", "Ethereum").fill("0.5");
     if (mode === "swap") {
       await expect(page.getByText("Already the receive token")).toBeVisible();
@@ -115,7 +145,12 @@ async function run(wallet, mode, width, theme) {
       await expect(page.locator("#send-recipient")).toHaveValue(recipient);
       await amount("USDC", "Base").fill("0.0000001");
       await expect(button("Review send")).toBeDisabled();
-      await amount("USDC", "Base").fill("12.345678");
+      await slider("USDC", "Base").press("End");
+      await expect(amount("USDC", "Base")).toHaveValue("321.123");
+      const usdcTrack = slider("USDC", "Base").locator("..").locator(".chakra-slider__track");
+      const bounds = await usdcTrack.boundingBox();
+      await page.mouse.click(bounds.x + bounds.width * 0.75, bounds.y + bounds.height / 2);
+      await expect(amount("USDC", "Base")).toHaveValue("240.84225");
     }
     await expect(button("Review " + mode)).toBeEnabled({ timeout: 12000 });
     await shot("edit");
@@ -140,12 +175,12 @@ async function run(wallet, mode, width, theme) {
     assert.equal(first.type, mode === "swap" || ["ledger", "trezor", "seedPhrase"].includes(wallet)
       ? "executeSwapDirect" : wallet === "bankr" ? "executeSwapBatch" : "executeSwapAtomicPK");
     const calls = first.transactions ?? first.originalTransactions;
-    assert.equal(calls[0].tx.value, "0x6f05b59d3b20000");
+    assert.equal(BigInt(calls[0].tx.value), 1406130000000000000n);
     assert.ok(calls.every((entry) => entry.tx.chainId === 8453 && first.fromAddress === entry.tx.from));
     if (mode === "send") {
       assert.equal(calls[0].tx.to.toLowerCase(), recipient);
       assert.ok(calls[1].tx.data.toLowerCase().includes(recipient.slice(2)));
-      assert.equal(BigInt("0x" + calls[1].tx.data.slice(-64)), 12345678n);
+      assert.equal(BigInt("0x" + calls[1].tx.data.slice(-64)), 240842250n);
     }
     if (messages.length > 1) {
       assert.equal(messages[1].transactions[0].tx.chainId, 1);
