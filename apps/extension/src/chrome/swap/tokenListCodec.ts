@@ -1,6 +1,6 @@
 import type { TokenListEntry } from "./types";
 
-export const MAX_SWAP_TOKEN_LIST_ENTRIES = 2_000;
+export const MAX_SWAP_TOKEN_LIST_ENTRIES = 10_000;
 const ADDRESS = /^(?:0x[a-fA-F0-9]{40}|0x[eE]{40})$/;
 
 export function decodeSwapTokenList(value: unknown): TokenListEntry[] {

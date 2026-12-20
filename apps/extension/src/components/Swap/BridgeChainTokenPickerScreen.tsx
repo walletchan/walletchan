@@ -1,3 +1,4 @@
+import { TokenPageControls, type TokenNavigation } from "./TokenPageControls";
 import type { RefObject } from "react";
 import { Box, Button, Text, VStack } from "@chakra-ui/react";
 import { CheckIcon } from "@chakra-ui/icons";
@@ -49,8 +50,7 @@ interface BridgeChainTokenPickerScreenProps {
   isAddressSearch: boolean;
   visibleHoldings: readonly PortfolioToken[];
   remainingTokens: readonly PortfolioToken[];
-  remainingTokenCount: number;
-  onShowMore: () => void;
+  navigation: TokenNavigation;
   tokensLoading: boolean;
   tokensStale: boolean;
   isSelectedToken: (token: PortfolioToken) => boolean;
@@ -184,8 +184,7 @@ export function BridgeChainTokenPickerScreen({
   isAddressSearch,
   visibleHoldings,
   remainingTokens,
-  remainingTokenCount,
-  onShowMore,
+  navigation,
   tokensLoading,
   tokensStale,
   isSelectedToken,
@@ -345,13 +344,7 @@ export function BridgeChainTokenPickerScreen({
         </FullScreenPickerGroup>
       )}
 
-      {remainingTokenCount > 0 && !tokensLoading && !tokensStale && (
-        <Box py={3} textAlign="center">
-          <Button type="button" variant="ghost" size="sm" onClick={onShowMore}>
-            Show more tokens
-          </Button>
-        </Box>
-      )}
+      <TokenPageControls {...navigation} />
 
       {!chainsLoading &&
         chains.length > 0 &&

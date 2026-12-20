@@ -462,3 +462,26 @@ test("approval builders preserve target, amount, uint160 clamp, and expiry", () 
     Date.now = originalNow;
   }
 });
+
+test("legacy capped lists refresh immediately and remain available offline", async () => {
+  const tokens = Array.from({ length: 2_000 }, (_, i) => ({
+    address: "0x" + i.toString(16).padStart(40, "0"),
+    name: "Token", symbol: "T", decimals: 18, logoURI: "",
+  }));
+  installStorage({ "swapTokenList:1": { tokens, fetchedAt: Date.now() } });
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => { throw new Error("offline"); };
+    assert.equal((await getCachedTokenList(1)).length, 2_000);
+    let requests = 0;
+    globalThis.fetch = async () => {
+      requests++;
+      return Response.json({ tokens });
+    };
+    await getCachedTokenList(1);
+    await getCachedTokenList(1);
+    assert.equal(requests, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

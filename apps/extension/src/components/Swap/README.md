@@ -23,6 +23,9 @@ feature-local hooks below. Keep it free of RPC/storage implementations.
   token/chain discovery and selection presentation. The bridge picker uses one
   token/address search, balance-prioritized network chips, compact popular-token
   shortcuts, then wallet holdings and the remaining catalog.
+- `useTokenPage` and `TokenPageControls` share a 60-row page across local
+  results and background search. Send browses the catalog directly. Swap
+  and Bridge supplement Bungee results only during search.
 
 Send and Swap/Bridge token discovery share the compact `on <network> v`
 network button. It opens the shared searchable network selector as a nested

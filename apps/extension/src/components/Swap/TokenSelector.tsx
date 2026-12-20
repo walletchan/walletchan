@@ -7,7 +7,7 @@ import { useNetworks } from "@/contexts/NetworksContext";
 import { useCachedAvatarMap } from "@/hooks/useCachedAvatarSrc";
 import { FullScreenPickerLayer } from "@/components/FullScreenPickerLayer";
 import { TokenPickerContent } from "@/components/Swap/TokenPickerContent";
-import { TOKEN_PICKER_PAGE_SIZE } from "@/chrome/portfolio/consumerPolicy";
+import { useTokenPage } from "./useTokenPage";
 import { NetworkSelectorScreen } from "@/components/shared/NetworkSelector";
 import { TokenSelectorTrigger } from "./TokenSelectorTrigger";
 import type { TokenSelectorProps } from "./TokenSelectorTypes";
@@ -43,7 +43,6 @@ function entryToPortfolioToken(
 }
 export default function TokenSelector({
   holdings,
-  tokenList,
   selectedToken,
   onSelect,
   excludeAddress,
@@ -56,7 +55,6 @@ export default function TokenSelector({
   chainName,
   triggerContentAlign = "left",
   isLoadingHoldings = false,
-  onOpenChange,
   networkOptions,
   onSelectChain,
 }: TokenSelectorProps) {
@@ -64,7 +62,6 @@ export default function TokenSelector({
   const [isOpen, setIsOpen] = useState(false);
   const [panel, setPanel] = useState<"tokens" | "chains">("tokens");
   const [search, setSearch] = useState("");
-  const [visibleCount, setVisibleCount] = useState(TOKEN_PICKER_PAGE_SIZE);
   const inputRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const lastSubmittedRef = useRef("");
@@ -74,19 +71,16 @@ export default function TokenSelector({
     setIsOpen(false);
     setPanel("tokens");
     setSearch("");
-    onOpenChange?.(false);
     if (restoreFocus) {
       requestAnimationFrame(() => triggerRef.current?.focus());
     }
-  }, [onOpenChange]);
+  }, []);
   const handleTriggerClick = () => {
     setPanel("tokens");
     setIsOpen(true);
-    onOpenChange?.(true);
   };
   useEffect(() => {
     if (isOpen) {
-      setVisibleCount(TOKEN_PICKER_PAGE_SIZE);
       lastSubmittedRef.current = "";
       const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 50);
       return () => window.clearTimeout(focusTimer);
@@ -104,10 +98,6 @@ export default function TokenSelector({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [closeDropdown, isOpen, panel]);
 
-  useEffect(() => {
-    setVisibleCount(TOKEN_PICKER_PAGE_SIZE);
-  }, [searchTerm]);
-
   // Auto-resolve when a valid address is typed/pasted
   useEffect(() => {
     const val = search.trim();
@@ -120,32 +110,6 @@ export default function TokenSelector({
       onCustomAddress(val);
     }
   }, [search, onCustomAddress]);
-
-  const heldAddresses = useMemo(() => {
-    const set = new Set<string>();
-    for (const h of holdings) {
-      if (h.contractAddress === "native") {
-        set.add(NATIVE_TOKEN_ADDRESS.toLowerCase());
-      } else {
-        set.add(h.contractAddress.toLowerCase());
-      }
-    }
-    return set;
-  }, [holdings]);
-
-  const restTokens = useMemo(
-    () =>
-      tokenList
-        .filter(
-          (t) =>
-            (chainHasNativeToken(chainId) ||
-              t.address.toLowerCase() !== NATIVE_TOKEN_ADDRESS.toLowerCase()) &&
-            !heldAddresses.has(t.address.toLowerCase()) &&
-            t.address.toLowerCase() !== excludeLower,
-        )
-        .sort((a, b) => a.symbol.localeCompare(b.symbol)),
-    [tokenList, heldAddresses, excludeLower, chainId],
-  );
 
   const filteredHoldings = useMemo(() => {
     const base = holdings.filter((h) => {
@@ -164,23 +128,25 @@ export default function TokenSelector({
     );
   }, [holdings, searchTerm, excludeLower]);
 
-  const filteredRest = useMemo(() => {
-    if (!searchTerm) return restTokens;
-    return restTokens.filter(
-      (t) =>
-        t.symbol.toLowerCase().includes(searchTerm) ||
-        t.name.toLowerCase().includes(searchTerm) ||
-        t.address.toLowerCase().includes(searchTerm),
-    );
-  }, [restTokens, searchTerm]);
-
-  const visibleRest = useMemo(
-    () => filteredRest.slice(0, visibleCount),
-    [filteredRest, visibleCount],
-  );
+  const exclude = useMemo(() => [
+      ...holdings.map((h) => h.contractAddress === "native"
+        ? NATIVE_TOKEN_ADDRESS.toLowerCase() : h.contractAddress.toLowerCase()),
+      ...(!chainHasNativeToken(chainId) ? [NATIVE_TOKEN_ADDRESS.toLowerCase()] : []),
+      ...(excludeLower ? [excludeLower] : []),
+  ], [holdings, chainId, excludeLower]);
+  const page = useTokenPage({
+    open: isOpen && panel === "tokens",
+    chainId,
+    term: searchTerm,
+    localCount: filteredHoldings.length,
+    exclude,
+    popular: POPULAR_PER_CHAIN[chainId],
+  });
+  const visibleRest = page.rows;
+  const tokenList = page.popular;
   const visibleHoldings = useMemo(
-    () => filteredHoldings.slice(0, visibleCount),
-    [filteredHoldings, visibleCount],
+    () => filteredHoldings.slice(page.offset, page.end),
+    [filteredHoldings, page.offset, page.end],
   );
 
   // Popular tokens: ordered per-chain list, matched against holdings + token
@@ -301,7 +267,7 @@ export default function TokenSelector({
   };
 
   const hasResults =
-    filteredHoldings.length > 0 || filteredRest.length > 0;
+    visibleHoldings.length > 0 || visibleRest.length > 0;
   const isAddressSearch = /^0x[a-fA-F0-9]{40}$/.test(search.trim());
 
   return (
@@ -337,13 +303,7 @@ export default function TokenSelector({
               popularTokens={popularTokens}
               visibleHoldings={visibleHoldings}
               visibleRest={visibleRest}
-              remainingTokenCount={
-                Math.max(0, filteredHoldings.length - visibleHoldings.length) +
-                Math.max(0, filteredRest.length - visibleRest.length)
-              }
-              onShowMore={() =>
-                setVisibleCount((count) => count + TOKEN_PICKER_PAGE_SIZE)
-              }
+              navigation={page.navigation}
               onSelectHolding={handleSelectHolding}
               onSelectListEntry={handleSelectListEntry}
               onSelectPortfolio={handleSelectPortfolio}
@@ -361,7 +321,7 @@ export default function TokenSelector({
                   : undefined
               }
               isAddressSearch={isAddressSearch}
-              isLoadingHoldings={isLoadingHoldings}
+              isLoadingHoldings={isLoadingHoldings || page.loading}
               hasResults={hasResults}
               chainId={chainId}
               chainName={chainName}

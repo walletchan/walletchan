@@ -1,5 +1,7 @@
 /** Trusted-UI transport for swap quotes and bridge discovery/status data. */
 
+import { createTokenSearch } from "../swap/tokenSearch";
+
 export const BACKGROUND_SWAP_BRIDGE_DATA_MESSAGE_TYPES = [
   "fetchSwapPrice",
   "fetchSwapQuote",
@@ -49,6 +51,7 @@ export function createBackgroundSwapBridgeDataMessageRouter(
   message: any,
   sendResponse: (response?: any) => void,
 ) => BackgroundSwapBridgeDataRouteResult {
+  const search = createTokenSearch(dependencies.getCachedTokenList);
   return (message, sendResponse) => {
     switch (message?.type) {
       case "fetchSwapPrice":
@@ -127,7 +130,9 @@ export function createBackgroundSwapBridgeDataMessageRouter(
 
       case "fetchSwapTokenList":
         respondWithData(
-          dependencies.getCachedTokenList(message.chainId),
+          message.query
+            ? search(message.chainId, message.query)
+            : dependencies.getCachedTokenList(message.chainId),
           sendResponse,
         );
         return HANDLED_ASYNC;

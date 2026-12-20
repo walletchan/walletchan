@@ -21,7 +21,7 @@ import { KNOWN_TOKEN_LOGOS } from "@/chrome/txSimulation";
 import { useCachedAvatarMap } from "@/hooks/useCachedAvatarSrc";
 import { chainHasNativeToken } from "@/constants/chainRegistry";
 import { BridgeChainTokenPickerScreen } from "./BridgeChainTokenPickerScreen";
-import { TOKEN_PICKER_PAGE_SIZE } from "@/chrome/portfolio/consumerPolicy";
+import { useTokenPage } from "./useTokenPage";
 
 const NATIVE_TOKEN_ADDRESS = "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE";
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
@@ -168,10 +168,6 @@ export default function BridgeChainTokenModal({
   const [tokensChainId, setTokensChainId] = useState<number | null>(null);
   const [tokensLoading, setTokensLoading] = useState(false);
   const [tokenSearch, setTokenSearch] = useState("");
-  const [visibleTokenCount, setVisibleTokenCount] = useState(
-    TOKEN_PICKER_PAGE_SIZE,
-  );
-
   const [resolvedCustom, setResolvedCustom] = useState<ResolvedCustomToken | null>(null);
   const [customLoading, setCustomLoading] = useState(false);
   const [customError, setCustomError] = useState<string | null>(null);
@@ -195,7 +191,6 @@ export default function BridgeChainTokenModal({
     setResolvedCustom(null);
     setCustomError(null);
     setCustomLoading(false);
-    setVisibleTokenCount(TOKEN_PICKER_PAGE_SIZE);
     lastResolvedAddrRef.current = "";
     // Defer focus past the dropdown's mount animation.
     const id = window.setTimeout(() => {
@@ -203,10 +198,6 @@ export default function BridgeChainTokenModal({
     }, 60);
     return () => window.clearTimeout(id);
   }, [isOpen, initialChainId, initialPanel, initialTokenSearch]);
-
-  useEffect(() => {
-    setVisibleTokenCount(TOKEN_PICKER_PAGE_SIZE);
-  }, [currentChainId, tokenSearch]);
 
   // Load chain list once per open + mode flip.
   useEffect(() => {
@@ -422,17 +413,30 @@ export default function BridgeChainTokenModal({
         ).includes(term),
     );
   }, [restTokens, term]);
+  const exclude = useMemo(() => [
+      ...heldAddressSet, ...tokens.map((token) => token.address.toLowerCase()),
+      NATIVE_TOKEN_ADDRESS.toLowerCase(), ZERO_ADDRESS,
+      ...(excludeLower ? [excludeLower] : []),
+  ], [heldAddressSet, tokens, excludeLower]);
+  const page = useTokenPage({
+    open: isOpen && panel === "tokens" && !tokensStale,
+    chainId: currentChainId,
+    term,
+    searchOnly: true,
+    localCount: filteredHoldings.length + filteredRest.length,
+    exclude,
+  });
   const visibleHoldings = useMemo(
-    () => filteredHoldings.slice(0, visibleTokenCount),
-    [filteredHoldings, visibleTokenCount],
+    () => filteredHoldings.slice(page.offset, page.end),
+    [filteredHoldings, page.offset, page.end],
   );
-  const visibleRest = useMemo(
-    () => filteredRest.slice(0, visibleTokenCount),
-    [filteredRest, visibleTokenCount],
-  );
-  const remainingTokenCount =
-    Math.max(0, filteredHoldings.length - visibleHoldings.length) +
-    Math.max(0, filteredRest.length - visibleRest.length);
+  const visibleRest = useMemo(() => {
+    const start = Math.max(0, page.offset - filteredHoldings.length);
+    const end = Math.max(0, page.end - filteredHoldings.length);
+    return filteredRest.slice(start, end).concat(
+      page.rows.map((token) => bungeeToPortfolio(token, currentChainId)),
+    );
+  }, [filteredRest, filteredHoldings.length, page.offset, page.end, page.rows, currentChainId]);
 
   // Popular / trending chips — same dataset as the legacy selectors so the
   // user sees a consistent quick-pick set. Drops the last entry from each
@@ -678,11 +682,8 @@ export default function BridgeChainTokenModal({
       isAddressSearch={isAddressSearch}
       visibleHoldings={visibleHoldings}
       remainingTokens={visibleRest}
-      remainingTokenCount={remainingTokenCount}
-      onShowMore={() =>
-        setVisibleTokenCount((count) => count + TOKEN_PICKER_PAGE_SIZE)
-      }
-      tokensLoading={tokensLoading}
+      navigation={page.navigation}
+      tokensLoading={tokensLoading || page.loading}
       tokensStale={tokensStale}
       isSelectedToken={isSelectedToken}
       resolveLogo={resolveLogo}

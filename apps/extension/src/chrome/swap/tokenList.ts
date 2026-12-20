@@ -11,6 +11,7 @@ import type { TokenListEntry } from "./types";
 
 interface CachedTokenList {
   tokens: unknown;
+  complete?: boolean;
   fetchedAt: number;
 }
 
@@ -24,7 +25,9 @@ export async function getCachedTokenList(
   const key = tokenListCacheKey(chainId);
   const stored = await chrome.storage.local.get(key);
   const cached = stored[key] as CachedTokenList | undefined;
-  if (cached && Date.now() - cached.fetchedAt < TOKEN_LIST_CACHE_TTL_MS) {
+  // Released clients persisted only the first 2,000 entries.
+  const truncated = !cached?.complete && Array.isArray(cached?.tokens) && cached.tokens.length === 2_000;
+  if (cached && !truncated && Date.now() - cached.fetchedAt < TOKEN_LIST_CACHE_TTL_MS) {
     return mergePinnedTokens(chainId, decodeSwapTokenList(cached.tokens));
   }
 
@@ -35,13 +38,13 @@ export async function getCachedTokenList(
       timeoutMs: SWAP_REQUEST_TIMEOUT_MS,
       maxBytes: SWAP_CATALOG_RESPONSE_MAX_BYTES,
     });
-    if (!response.ok) {
+    if (!response.ok || !Array.isArray(data.tokens)) {
       return mergePinnedTokens(chainId, decodeSwapTokenList(cached?.tokens));
     }
     const tokens = decodeSwapTokenList(data.tokens);
     try {
       await chrome.storage.local.set({
-        [key]: { tokens, fetchedAt: Date.now() } satisfies CachedTokenList,
+        [key]: { tokens, complete: true, fetchedAt: Date.now() } satisfies CachedTokenList,
       });
     } catch {
       // Cache writes are best-effort; return the fetched list anyway.
