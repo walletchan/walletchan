@@ -138,3 +138,8 @@ Neither alters existing submission gates. Tests live in
 `tests/ui/ensRecipientHistory.test.ts`; `scripts/ens-recipient-history-qa.mjs`
 checks the production Send composition with synthetic resolution/history across
 four signer props, both themes, 320px layout, unavailable data and stale responses.
+
+Direct signers can open the lazy MultiToken flow from the balance row. It keeps
+the recipient controller, contact picker, ENS history and lookalike gate here.
+Contract acknowledgement moves to each selected network in GroupReview.
+Calldata and deployment drafts remain on the single-token path.

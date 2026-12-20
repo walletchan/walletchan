@@ -9,7 +9,7 @@ import {
   validateLockedSwapTransactions,
 } from "./accountPolicy";
 import { processSwapTxBankr } from "./bankrLeg";
-import { selectSwapHistoryEntry } from "./historyMetadata";
+import { groupHistoryMetadata } from "./historyMetadata";
 import type {
   SwapAccountLock,
   SwapExecutionResult,
@@ -53,13 +53,7 @@ export async function handleExecuteSwapBatch(
   const functionNames = originalTransactions
     .map((transaction) => transaction.functionName || transaction.origin)
     .join(", ");
-  const swapMeta = originalTransactions.find(
-    (transaction) => transaction.swapMeta,
-  )?.swapMeta;
-  const bridge = originalTransactions.find(
-    (transaction) => transaction.bridge,
-  )?.bridge;
-  const mainEntry = selectSwapHistoryEntry(originalTransactions);
+  const { swapMeta, bridge, origin, favicon } = groupHistoryMetadata(originalTransactions);
 
   const { estimateGasLimitWithBuffer } = await import("../../gasEstimation");
   const buffered = await estimateGasLimitWithBuffer(
@@ -84,9 +78,9 @@ export async function handleExecuteSwapBatch(
     pinnedTxRequest(locked.account, {
       id: txId,
       tx: batchTxParams,
-      origin: mainEntry?.origin ?? `Batch: ${functionNames}`,
+      origin: origin ?? `Batch: ${functionNames}`,
       favicon:
-        mainEntry?.favicon ?? originalTransactions[0]?.favicon ?? null,
+        favicon ?? null,
       chainName,
       timestamp: Date.now(),
       trustedInternal: true,

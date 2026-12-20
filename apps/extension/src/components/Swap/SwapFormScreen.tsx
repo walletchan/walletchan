@@ -54,6 +54,7 @@ interface SwapFormScreenProps {
   sourceNativePriceUsd?: number;
   isSubmitting: boolean;
   canSwap: boolean;
+  onAddTokens?: () => void;
   onBack: () => void;
   onOpenSellChainPicker: () => void;
   onOpenSellTokenPicker: () => void;
@@ -85,6 +86,7 @@ export function SwapFormScreen(props: SwapFormScreenProps) {
         <VStack spacing={3} align="stretch">
           <Box position="relative">
             <SellTokenCard
+              onAddTokens={props.onAddTokens}
               sellToken={props.sellToken}
               sellChainId={props.sellChainId}
               sellAmount={props.sellAmount}

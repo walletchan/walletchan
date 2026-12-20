@@ -77,3 +77,9 @@ fire-and-forget submission to the owning executor.
 
 Shared pending storage, lifecycle claims, receipt polling, account storage,
 local-signing primitives, and batch execution remain outside this directory.
+
+Multi-token Send and Swap reuse the internal swap executors. The UI supplies
+one reviewed group per source network. Sequential local and hardware execution
+check the optional, transient review expiry before advancing. A warning from
+any group stops the UI queue. Atomic work can continue in the background once
+accepted. Group history keeps all Socket quote IDs for settlement.

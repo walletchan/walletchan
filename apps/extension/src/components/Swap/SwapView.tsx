@@ -1,3 +1,5 @@
+import { isDirectSigningAccountType } from "@/chrome/accounts/accountTypePolicy";
+import { MultiTokenFlow } from "../MultiToken/lazy";
 import { memo, useMemo, useEffect, useRef, useState } from "react";
 import { NATIVE_TOKEN_ADDRESS } from "@/chrome/swapApi";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
@@ -40,19 +42,14 @@ function SwapView({
   const initialSellToken = useMemo(() => resumeSwap ? bunkerSwapSellToken(resumeSwap.context, resumeSwap.chainId) : providedInitialSellToken, [resumeSwap, providedInitialSellToken]);
   const initialBuyToken = useMemo(() => resumeSwap ? { ...resumeSwap.context.buy, logoURI: resumeSwap.context.buy.logo ?? undefined } : providedInitialBuyToken, [resumeSwap, providedInitialBuyToken]);
   const initialSwapChainId = resolveInitialSwapChainId(initialChainId, initialSellToken, bunkerAccount?.chainId);
+  const [multiple, setMultiple] = useState(false);
   const [sellChainId, setSellChainId] = useState(initialSwapChainId);
   const [buyChainId, setBuyChainId] = useState(initialSwapChainId);
-  const [picker, setPicker] = useState<{
-    side: "sell" | "buy";
-    panel: "chains" | "tokens";
-  } | null>(null);
+  const [picker, setPicker] = useState<{ side: "sell" | "buy"; panel: "chains" | "tokens" } | null>(null);
   const { networksInfo } = useNetworks();
   const isBridge = sellChainId !== buyChainId;
   const sellChainConfig = getChainConfig(sellChainId);
-  const chainName =
-    getResolvedChainById(sellChainId, networksInfo)?.name ||
-    sellChainConfig.name ||
-    initialChainName;
+  const chainName = getResolvedChainById(sellChainId, networksInfo)?.name || sellChainConfig.name || initialChainName;
   const canSendImpersonatedTransaction = useImpersonatedSwapPolicy(accountType, sellChainId);
   const resolvedBuyChainName =
     getResolvedChainById(buyChainId, networksInfo)?.name ??
@@ -60,7 +57,7 @@ function SwapView({
   const { holdingsAllChains, sellToken, setSellToken } = useSellTokenData({
     fromAddress,
     chainId: sellChainId,
-    isSwapSupported: SWAP_SUPPORTED_CHAIN_IDS.has(sellChainId),
+    isSwapSupported: multiple || SWAP_SUPPORTED_CHAIN_IDS.has(sellChainId),
     initialSellToken,
   });
   const autoSelectedSellRef = useRef(Boolean(initialSellToken));
@@ -82,7 +79,7 @@ function SwapView({
   });
   const { slippageBps, setSlippageBps } = useSwapSlippage(resumeSwap?.context.slippageBps);
   const quotes = useSwapQuotes({
-    sellToken,
+    sellToken: multiple ? null : sellToken,
     buyTokenAddress: buyToken.buyTokenAddress,
     sellTokenAmount: amount.sellTokenAmount,
     fromAddress,
@@ -282,6 +279,14 @@ function SwapView({
       />
     );
   }
+  const multiSigner = accountId && isDirectSigningAccountType(accountType) ? { accountId, accountType, fromAddress } : null;
+  if (multiple && multiSigner) {
+    return <MultiTokenFlow key={accountId} mode="swap" signer={multiSigner}
+      holdings={holdingsAllChains} initialToken={sellToken} initialAmount={amount.sellTokenAmount}
+      chainId={buyChainId} setChain={setBuyChainId} buy={buyToken}
+      slippage={slippageBps} setSlippage={setSlippageBps}
+      onBack={() => setMultiple(false)} onDone={onSwapInitiated} />;
+  }
   if (picker) {
     const selectedIsBuy = picker.side === "buy";
     return (
@@ -319,6 +324,7 @@ function SwapView({
   const sourceNative = findNativeTokenForChain(holdingsAllChains, sellChainId);
   return (
     <SwapFormScreen
+      onAddTokens={multiSigner && !prepared.isSubmitting ? () => setMultiple(true) : undefined}
       fromAddress={fromAddress}
       accountType={accountType}
       sellToken={sellToken}
@@ -374,16 +380,9 @@ function SwapView({
         amount.setAmountFromSlider(value);
       }}
       onUseDestinationNative={() => {
-        if (!quotes.destNativeInfo) return;
-        buyToken.setKnownBuyToken(
-          NATIVE_TOKEN_ADDRESS,
-          {
-            name: quotes.destNativeInfo.name,
-            symbol: quotes.destNativeInfo.symbol,
-            decimals: quotes.destNativeInfo.decimals,
-          },
-          quotes.destNativeInfo.logoUrl,
-        );
+        const native = quotes.destNativeInfo;
+        if (!native) return;
+        buyToken.setKnownBuyToken(NATIVE_TOKEN_ADDRESS, native, native.logoUrl);
         buyToken.setBuyTokenPriceUsd(0);
         quotes.clearQuotes();
         quotes.setQuoteError(null);

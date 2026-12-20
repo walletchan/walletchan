@@ -20,6 +20,8 @@ import type { TransferRecipient } from "./hooks/useTransferRecipient";
 
 interface RecipientSectionProps {
   recipientState: TransferRecipient;
+  /** Multi-token review checks the pinned recipient separately on every source chain. */
+  deferContractCheck?: boolean;
   explorerUrl: string;
   label?: string;
   chooserLabel?: string;
@@ -27,7 +29,7 @@ interface RecipientSectionProps {
 }
 
 export function RecipientSection({
-  recipientState,
+  recipientState, deferContractCheck,
   explorerUrl,
   label = "Recipient",
   chooserLabel = "Contacts",
@@ -264,7 +266,7 @@ export function RecipientSection({
           {error || "Invalid address or name"}
         </Text>
       )}
-      {isRecipientContract && (
+      {isRecipientContract && !deferContractCheck && (
         <Box
           mt={2}
           border={tokens.borders.thin}

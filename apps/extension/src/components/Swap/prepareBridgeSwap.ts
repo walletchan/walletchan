@@ -29,6 +29,7 @@ interface PrepareBridgeSwapOptions {
   buyChainId: number;
   resolvedBuyChainName: string;
   slippageBps: number;
+  deferBatch?: boolean;
   toast: ReturnType<typeof useThemedToast>;
 }
 
@@ -45,6 +46,7 @@ export async function prepareBridgeSwap({
   buyChainId,
   resolvedBuyChainName,
   slippageBps,
+  deferBatch,
   toast,
 }: PrepareBridgeSwapOptions): Promise<PreparedSwapPlan | null> {
   let sellAmountWei: string;
@@ -143,6 +145,15 @@ export async function prepareBridgeSwap({
     return null;
   }
 
+  const received = route.output.token;
+  if (deferBatch && (
+    (received?.chainId && received.chainId !== buyChainId) ||
+    (received?.decimals !== undefined && received.decimals !== buyTokenInfo.decimals) ||
+    (received?.address && received.address.toLowerCase() !== buyTokenAddress.toLowerCase()) ||
+    (transactionData.chainId && transactionData.chainId !== sellChainId) ||
+    (approval && (approval.tokenAddress.toLowerCase() !== sellToken.contractAddress.toLowerCase() ||
+      BigInt(approval.amount) > BigInt(sellAmountWei)))
+  )) throw Error("Bridge approval or network does not match " + sellToken.symbol);
   const transactions: PreparedSwapTxEntry[] = [];
   if (approval && sellToken.contractAddress !== "native") {
     const allowanceResponse = await new Promise<{
@@ -210,7 +221,7 @@ export async function prepareBridgeSwap({
     },
   });
 
-  const { batchTx, delegation } = await buildSwapBatchPlan({
+  const { batchTx, delegation } = deferBatch ? { batchTx: null, delegation: null } : await buildSwapBatchPlan({
     transactions,
     accountType,
     accountId,
@@ -227,12 +238,14 @@ export async function prepareBridgeSwap({
     gasPrice: "0",
     totalNetworkFee: "0",
     liquidityAvailable: true,
-    minBuyAmount: route.output.minAmountOut ?? route.output.amount,
+    minBuyAmount: route.output.minAmountOut ?? (deferBatch ? "0" : route.output.amount),
     allowanceTarget: approval?.spenderAddress ?? "",
     issues: {},
     fees: {},
     route: { fills: [] },
   } as SwapQuoteResponse;
 
-  return { transactions, batchTx, delegation, quote };
+  const expiry = route.quoteExpiry;
+  const expiresAt = expiry && expiry < 1e12 ? expiry * 1000 : expiry;
+  return { transactions, batchTx, delegation, quote, expiresAt };
 }

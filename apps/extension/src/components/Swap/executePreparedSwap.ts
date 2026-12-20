@@ -20,7 +20,7 @@ interface ExecutePreparedSwapOptions {
   toast: ReturnType<typeof useThemedToast>;
 }
 
-export async function executePreparedSwap({
+export async function submitPreparedCalls({
   transactions,
   batchTx,
   delegation,
@@ -31,94 +31,99 @@ export async function executePreparedSwap({
   feePaymentQuoteId,
   chainId,
   chainName,
-  toast,
-}: ExecutePreparedSwapOptions): Promise<boolean> {
-  try {
-    let result: { success: boolean; txIds?: string[]; error?: string };
-    if (feePaymentToken === "token") {
-      result = await new Promise((resolve) => {
-        chrome.runtime.sendMessage(
-          {
-            type: "executeSwapWithFeeToken",
-            requestId: feePaymentRequestId,
-            quoteId: feePaymentQuoteId,
-            originalTransactions: transactions,
-            chainId,
-            chainName,
-            accountId: accountLock?.accountId,
-            fromAddress: accountLock?.fromAddress,
-          },
-          resolve,
-        );
-      });
-    } else if (batchTx && delegation) {
-      const gasOverrides =
-        gasEstimates && gasEstimates.length > 0
-          ? {
-              gasLimit: String(
-                gasEstimates.reduce(
-                  (total, estimate) =>
-                    total + (Number(estimate?.gasLimit) || 0),
-                  0,
-                ),
+}: Omit<ExecutePreparedSwapOptions, "toast">) {
+  let result: { success: boolean; txIds?: string[]; error?: string };
+  if (feePaymentToken === "token") {
+    result = await new Promise((resolve) => {
+      chrome.runtime.sendMessage(
+        {
+          type: "executeSwapWithFeeToken",
+          requestId: feePaymentRequestId,
+          quoteId: feePaymentQuoteId,
+          originalTransactions: transactions,
+          chainId,
+          chainName,
+          accountId: accountLock?.accountId,
+          fromAddress: accountLock?.fromAddress,
+        },
+        resolve,
+      );
+    });
+  } else if (batchTx && delegation) {
+    const gasOverrides =
+      gasEstimates && gasEstimates.length > 0
+        ? {
+            gasLimit: String(
+              gasEstimates.reduce(
+                (total, estimate) =>
+                  total + (Number(estimate?.gasLimit) || 0),
+                0,
               ),
-              maxFeePerGas: gasEstimates[0].maxFeePerGas,
-              maxPriorityFeePerGas:
-                gasEstimates[0].maxPriorityFeePerGas,
-            }
-          : undefined;
-      result = await new Promise((resolve) => {
-        chrome.runtime.sendMessage(
-          {
-            type: "executeSwapAtomicPK",
-            originalTransactions: transactions,
-            chainId,
-            chainName,
-            accountId: accountLock?.accountId,
-            fromAddress: accountLock?.fromAddress,
-            gasOverrides,
-          },
-          resolve,
-        );
-      });
-    } else if (batchTx) {
-      result = await new Promise((resolve) => {
-        chrome.runtime.sendMessage(
-          {
-            type: "executeSwapBatch",
-            batchTx,
-            originalTransactions: transactions,
-            chainId,
-            chainName,
-            accountId: accountLock?.accountId,
-            fromAddress: accountLock?.fromAddress,
-          },
-          resolve,
-        );
-      });
-    } else {
-      result = await new Promise((resolve) => {
-        chrome.runtime.sendMessage(
-          {
-            type: "executeSwapDirect",
-            transactions,
-            chainName,
-            accountId: accountLock?.accountId,
-            fromAddress: accountLock?.fromAddress,
-            gasEstimates: gasEstimates
-              ? gasEstimates.map((estimate) => ({
-                  gasLimit: estimate.gasLimit,
-                  maxFeePerGas: estimate.maxFeePerGas,
-                  maxPriorityFeePerGas:
-                    estimate.maxPriorityFeePerGas,
-                }))
-              : undefined,
-          },
-          resolve,
-        );
-      });
-    }
+            ),
+            maxFeePerGas: gasEstimates[0].maxFeePerGas,
+            maxPriorityFeePerGas:
+              gasEstimates[0].maxPriorityFeePerGas,
+          }
+        : undefined;
+    result = await new Promise((resolve) => {
+      chrome.runtime.sendMessage(
+        {
+          type: "executeSwapAtomicPK",
+          originalTransactions: transactions,
+          chainId,
+          chainName,
+          accountId: accountLock?.accountId,
+          fromAddress: accountLock?.fromAddress,
+          gasOverrides,
+        },
+        resolve,
+      );
+    });
+  } else if (batchTx) {
+    result = await new Promise((resolve) => {
+      chrome.runtime.sendMessage(
+        {
+          type: "executeSwapBatch",
+          batchTx,
+          originalTransactions: transactions,
+          chainId,
+          chainName,
+          accountId: accountLock?.accountId,
+          fromAddress: accountLock?.fromAddress,
+        },
+        resolve,
+      );
+    });
+  } else {
+    result = await new Promise((resolve) => {
+      chrome.runtime.sendMessage(
+        {
+          type: "executeSwapDirect",
+          transactions,
+          chainName,
+          accountId: accountLock?.accountId,
+          fromAddress: accountLock?.fromAddress,
+          gasEstimates: gasEstimates
+            ? gasEstimates.map((estimate) => ({
+                gasLimit: estimate.gasLimit,
+                maxFeePerGas: estimate.maxFeePerGas,
+                maxPriorityFeePerGas:
+                  estimate.maxPriorityFeePerGas,
+              }))
+            : undefined,
+        },
+        resolve,
+      );
+    });
+  }
 
+  return result;
+}
+
+export async function executePreparedSwap(options: ExecutePreparedSwapOptions): Promise<boolean> {
+  const { toast } = options;
+  try {
+    const result = await submitPreparedCalls(options);
     if (result.success) {
       if (result.error) toast({ title: "Check transaction status", description: result.error,
         status: "warning", duration: 6000 });

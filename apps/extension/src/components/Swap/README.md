@@ -120,3 +120,8 @@ existing SwapConfirmation/price-impact components. It also owns the one-shot
 resume trigger after normal form readiness. Durable context contains inputs,
 never acknowledgement state. Inline and restored Refresh use the same pinned
 account navigation and ordinary firm-quote preparation after unsigned rejection.
+
+The optional MultiToken screen shares the buy controller, slippage preference,
+price-impact acknowledgement, preparation and execution adapters. It defers
+batch planning until all firm calls for a network are ready. See
+`../MultiToken/README.md` for selection, gas and submission boundaries.

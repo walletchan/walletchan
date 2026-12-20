@@ -93,14 +93,16 @@ export function useBuyTokenData({
       return;
     }
 
+    let cancelled = false;
     chrome.runtime.sendMessage(
       { type: "fetchTokenPrice", chainId: buyChainId, address },
       (response) => {
-        if (response?.success && response.priceUsd > 0) {
+        if (!cancelled && response?.success && response.priceUsd > 0) {
           setBuyTokenPriceUsd(response.priceUsd);
         }
       },
     );
+    return () => { cancelled = true; };
   }, [buyTokenAddress, buyChainId, holdingsAllChains]);
 
   const setSelectedBuyToken = (token: PortfolioToken) => {

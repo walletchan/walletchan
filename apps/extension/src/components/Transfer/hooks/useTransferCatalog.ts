@@ -311,7 +311,7 @@ export function useTransferCatalog({
   return {
     selectedChainId,
     selectedToken,
-    holdings,
+    holdings, allTokens,
     chainBalances,
     fundedChainIds,
     holdingsLoading,

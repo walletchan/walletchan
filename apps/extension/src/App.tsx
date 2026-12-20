@@ -2475,7 +2475,7 @@ function App() {
     return (
       <AppFeatureFrame isFullscreenTab={isFullscreenTab}>
             <TokenTransfer
-              token={transferToken}
+              accountId={activeAccount?.id} token={transferToken}
               fromAddress={address}
               chainId={activeSafeChainIds?.values().next().value ?? selectedChain?.chainId ?? 8453}
               accountType={activeAccount?.type || "bankr"}
@@ -2489,7 +2489,6 @@ function App() {
               onTransferInitiated={(sponsored?: boolean) => {
                 setTransferToken(null);
                 if (sponsored) returnToActivity();
-                // Normal flow: the newPendingTxRequest listener will auto-switch to txConfirm
               }}
             />
       </AppFeatureFrame>

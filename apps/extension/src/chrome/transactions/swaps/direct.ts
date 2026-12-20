@@ -1,13 +1,12 @@
 import { BANKR_SUPPORTED_CHAIN_IDS } from "../../../constants/networks";
 import { bindPendingBankrCredential } from "../../bankr/credentialBinding";
 import { attachClearSignedMetaToHistory } from "../../clearSignedMetaSnapshot";
-import { getNextNonce } from "../../forceInclusion/nonceManager";
+import { getNextNonce, resetNonce } from "../../forceInclusion/nonceManager";
 import type { PinnedTxRequest } from "../../requests/pendingTxStorage";
 import { pinnedTxRequest } from "../../requests/pinnedRequest";
 import {
   addTxToHistory,
   updateTxInHistory,
-  type SwapMeta,
 } from "../../txHistoryStorage";
 import type {
   BankrAccount,
@@ -119,6 +118,13 @@ export async function handleExecuteSwapDirect(
 
   for (let index = 0; index < prepared.length; index += 1) {
     const item = prepared[index];
+    const expiry = transactions[index].reviewExpiresAt;
+    if (expiry !== undefined && Date.now() >= expiry) {
+      const error = "Quotes expired. Remaining calls were not sent.";
+      resetNonce(account.address, chainId);
+      await failPreparedTail(prepared.slice(index), error);
+      return { success: index > 0, txIds: prepared.map(({ txId }) => txId), error };
+    }
     const result = await broadcastSwapTxLocal(
       item.txId,
       item.pending,
@@ -147,7 +153,8 @@ export async function handleExecuteSwapDirect(
         prepared.slice(index + 1),
         "Skipped because the previous transaction's broadcast is still unconfirmed",
       );
-      return { success: true, txIds: prepared.map(({ txId }) => txId) };
+      return { success: true, txIds: prepared.map(({ txId }) => txId),
+        error: "Broadcast unconfirmed. Check Activity before trying again." };
     }
   }
 
@@ -232,8 +239,6 @@ interface PreparedLocalSwap {
   txId: string;
   pending: PinnedTxRequest;
   nonce: number;
-  functionName?: string;
-  swapMeta?: SwapMeta;
 }
 
 async function prepareLocalSwap(
@@ -287,13 +292,7 @@ async function prepareLocalSwap(
       { ...entry.tx, to: entry.tx.to ?? undefined },
       chainId,
     );
-    prepared.push({
-      txId,
-      pending,
-      nonce,
-      functionName: entry.functionName,
-      swapMeta: entry.swapMeta,
-    });
+    prepared.push({ txId, pending, nonce });
   }
   return prepared;
 }

@@ -1,5 +1,5 @@
 import { ChevronDownIcon } from "@chakra-ui/icons";
-import { Button, HStack, Text } from "@chakra-ui/react";
+import { Button, Flex, HStack, Text } from "@chakra-ui/react";
 import { forwardRef } from "react";
 import { useTheme } from "@/theme";
 import { TIER_LABELS, type GasTierSelection } from "@/lib/gasTiers";
@@ -52,26 +52,28 @@ export const GasFeeTrigger = forwardRef<HTMLButtonElement, GasFeeTriggerProps>(
           Gas fee
         </Text>
         <HStack spacing={1.5} minW={0} flex="1" justify="flex-end">
-          <Text
-            fontSize="xs"
-            fontWeight="700"
-            color="text.primary"
-            sx={{ fontVariantNumeric: "tabular-nums" }}
-            noOfLines={1}
-          >
-            {fiatFee || nativeFee}
-          </Text>
-          {fiatFee && (
+          <Flex minW={0} wrap="wrap" justify="flex-end" align="center" columnGap={1.5}>
             <Text
-              fontSize="2xs"
-              color="text.tertiary"
-              fontWeight="600"
-              fontFamily="mono"
+              fontSize="xs"
+              fontWeight="700"
+              color="text.primary"
+              sx={{ fontVariantNumeric: "tabular-nums" }}
               noOfLines={1}
             >
-              {nativeFee}
+              {fiatFee || nativeFee}
             </Text>
-          )}
+            {fiatFee && (
+              <Text
+                fontSize="2xs"
+                color="text.tertiary"
+                fontWeight="600"
+                fontFamily="mono"
+                noOfLines={1}
+              >
+                {nativeFee}
+              </Text>
+            )}
+          </Flex>
           {tier && (
             <Text
               px={2}

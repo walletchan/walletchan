@@ -8,6 +8,8 @@ export interface SwapTxEntry {
   functionName?: string;
   swapMeta?: SwapMeta;
   bridge?: BridgeMeta;
+  /** Transient limit for sequential multi-token reviews. Never persisted. */
+  reviewExpiresAt?: number;
 }
 
 export interface SwapAccountLock {

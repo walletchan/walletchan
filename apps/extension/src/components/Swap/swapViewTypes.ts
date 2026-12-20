@@ -160,6 +160,7 @@ export interface PreparedDelegation {
 }
 
 export interface PreparedSwapPlan {
+  expiresAt?: number;
   transactions: PreparedSwapTxEntry[];
   batchTx: { to: string; data: string; value: string } | null;
   delegation: PreparedDelegation | null;

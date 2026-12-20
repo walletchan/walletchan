@@ -1,3 +1,4 @@
+import { AddTokensButton } from "../MultiToken/AddTokensButton";
 import { ChevronRightIcon } from "@chakra-ui/icons";
 import { Box, Button, HStack, Text, VStack } from "@chakra-ui/react";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
@@ -8,6 +9,7 @@ import { useTheme } from "@/theme";
 import { AdaptiveBalance } from "./AdaptiveBalance";
 
 interface TokenSelectionSectionProps {
+  onAddTokens?: () => void;
   selectedChainId: number;
   chainName: string;
   triggerChainLabel: string;
@@ -27,7 +29,7 @@ interface TokenSelectionSectionProps {
 }
 
 export function TokenSelectionSection({
-  selectedChainId,
+  selectedChainId, onAddTokens,
   chainName,
   triggerChainLabel,
   chainEnvironmentLabel,
@@ -135,19 +137,20 @@ export function TokenSelectionSection({
           />
         </Box>
       </HStack>
-      {token && (
-        <Box
+      {(token || onAddTokens) && (
+        <HStack
           mt={2.5}
           pt={2.5}
           borderTop={tokens.borders.thin}
           borderColor="border.subtle"
         >
-          <AdaptiveBalance
+          <AddTokensButton onClick={onAddTokens} />
+          {token && <AdaptiveBalance
             balanceStr={token.balance}
             balanceFormatted={token.balanceFormatted}
             priceUsd={token.priceUsd > 0 ? token.priceUsd : null}
-          />
-        </Box>
+          />}
+        </HStack>
       )}
     </Box>
   );

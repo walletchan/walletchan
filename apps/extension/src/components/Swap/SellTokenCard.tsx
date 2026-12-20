@@ -1,3 +1,4 @@
+import { AddTokensButton } from "../MultiToken/AddTokensButton";
 import {
   Box,
   Button,
@@ -26,6 +27,7 @@ import {
 } from "./SwapTokenControls";
 
 interface SellTokenCardProps {
+  onAddTokens?: () => void;
   sellToken: PortfolioToken | null;
   sellChainId: number;
   sellAmount: string;
@@ -45,7 +47,7 @@ interface SellTokenCardProps {
 }
 
 export function SellTokenCard({
-  sellToken,
+  sellToken, onAddTokens,
   sellChainId,
   sellAmount,
   sellTokenAmount,
@@ -191,28 +193,30 @@ export function SellTokenCard({
         </InputRightElement>
       </InputGroup>
 
-      {sellToken && (
-        <Text
-          mt={1.5}
-          minW={0}
-          textAlign="right"
-          fontSize="xs"
-          color="fg.secondary"
-          fontWeight="500"
-          noOfLines={1}
-        >
-          Balance{" "}
-          {Number(parseFloat(sellToken.balance).toPrecision(6)).toLocaleString(
-            "en-US",
-            { maximumFractionDigits: 6 },
-          )}
-          {hasPrice && (
-            <Text as="span" color="fg.muted">
-              {" · "}{formatUsd(sellBalance * sellToken.priceUsd)}
-            </Text>
-          )}
-        </Text>
-      )}
+      <HStack justify="space-between" mt={1.5}>
+        <AddTokensButton onClick={onAddTokens} />
+        {sellToken && (
+          <Text ml="auto"
+            minW={0}
+            textAlign="right"
+            fontSize="xs"
+            color="fg.secondary"
+            fontWeight="500"
+            noOfLines={1}
+          >
+            Balance{" "}
+            {Number(parseFloat(sellToken.balance).toPrecision(6)).toLocaleString(
+              "en-US",
+              { maximumFractionDigits: 6 },
+            )}
+            {hasPrice && (
+              <Text as="span" color="fg.muted">
+                {" · "}{formatUsd(sellBalance * sellToken.priceUsd)}
+              </Text>
+            )}
+          </Text>
+        )}
+      </HStack>
 
       {sellToken && sellBalance > 0 && (
         <Box px={1} pt={3} pb={6} minW={0}>

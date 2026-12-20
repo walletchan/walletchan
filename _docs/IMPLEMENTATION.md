@@ -8447,3 +8447,41 @@ account selection, onboarding completion and wallet-opening behavior.
 During Bunker setup, pagehide requests best-effort owner-bound rollback. The
 existing initialization-marker recovery remains the fallback after a crash or
 closed page; committed accounts remain protected by structural completeness.
+
+## Multi-token Send and Swap
+
+The existing Send and Swap screens open `components/MultiToken/` on demand.
+The picker uses visible, funded portfolio tokens from the existing bounded
+catalog. Users select 2–10 inputs. ERC-20 selections start at full balance.
+New native selections start at 95% to leave room for fees. The review checks
+actual gas estimates. A previously entered amount is retained.
+
+Send resolves one address. Lookalike and chain-qualified recipient gates apply
+before review. The wallet rechecks balances and checks recipient code on each
+source network. Contract recipients need explicit consent on that network.
+No calldata, deployment or sponsored send is included. Tokens stay on their
+original networks.
+
+Swap builds a route per token into one asset on one network. Indicative
+requests run with at most three workers. A missing route blocks the entire
+selection until the user retries or edits it. The estimate is summed in output
+base units. Both indicative and firm reviews require acknowledgement for price
+impact above 3% on any leg. Firm reviews expire after 90 seconds or sooner if
+a bridge quote expires. Refresh requires a new decision.
+
+The wallet groups the exact calls by source network and preserves each
+approval before its trade. A group uses Bankr batching, local EIP-7702 when
+available, or the existing ordered direct execution path. Ledger and Trezor
+still prompt for each transaction. Only direct signers can enter. Imported
+Safes, Bunkers and view-only accounts retain their existing screens.
+
+Each group has a native gas editor and call details. The UI submits one
+group at a time, stopping on reported failure or uncertainty without replay.
+A background acknowledgement can precede mining or a later failure. Closing
+the UI stops future groups and leaves accepted work in Activity. Networks
+settle independently. For batched bridges the source hash identifies one
+pending record and history holds the individual Socket orders.
+
+Run `node scripts/multi-token-qa.mjs` from the extension with the preview
+server running. The harness uses synthetic balances and intercepts submissions.
+Real device and provider checks remain separate.

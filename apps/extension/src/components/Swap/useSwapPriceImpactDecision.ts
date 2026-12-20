@@ -19,6 +19,10 @@ export function useSwapPriceImpactDecision(input: Input) {
     ? ((input.inputUsd - outputUsd) / input.inputUsd) * 100
     : null;
   const reviewKey = JSON.stringify([input.reviewContext, input.inputUsd, outputUsd, priceImpact, input.quoteLoading]);
+  return { outputUsd, priceImpact, decision: useImpactAcknowledgement(priceImpact, reviewKey) };
+}
+
+export function useImpactAcknowledgement(priceImpact: number | null, reviewKey: string) {
   const [state, setState] = useState({ key: reviewKey, acknowledged: false, isOpen: false });
   const current = state.key === reviewKey
     ? state
@@ -27,17 +31,13 @@ export function useSwapPriceImpactDecision(input: Input) {
   if (state.key !== reviewKey) setState(current);
   const requiresAcknowledgement = priceImpact !== null && priceImpact > 3;
   return {
-    outputUsd,
-    priceImpact,
-    decision: {
-      requiresAcknowledgement,
-      blocked: requiresAcknowledgement && !current.acknowledged,
-      acknowledged: current.acknowledged,
-      isOpen: current.isOpen,
-      setAcknowledged: (value: boolean) => setState((previous) =>
-        previous.key === reviewKey ? { ...previous, acknowledged: value } : previous),
-      setOpen: (value: boolean) => setState((previous) =>
-        previous.key === reviewKey ? { ...previous, isOpen: value } : previous),
-    },
+    requiresAcknowledgement,
+    blocked: requiresAcknowledgement && !current.acknowledged,
+    acknowledged: current.acknowledged,
+    isOpen: current.isOpen,
+    setAcknowledged: (value: boolean) => setState((previous) =>
+      previous.key === reviewKey ? { ...previous, acknowledged: value } : previous),
+    setOpen: (value: boolean) => setState((previous) =>
+      previous.key === reviewKey ? { ...previous, isOpen: value } : previous),
   };
 }

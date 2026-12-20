@@ -733,3 +733,13 @@ and safeBunkerJournalsV2. Existing valid V2 Bunkers already satisfy these
 references, so no migration is required. Unmarked incomplete Bunker records stay
 protected as authoritative data; owned incomplete setup may use normal rollback.
 Already committed accounts survive cancellation or later network failures.
+
+### Multi-token bridge history (next release)
+
+IndexedDB transaction history optionally includes `bridge.routes[]` for
+multiple Socket orders sharing one source hash. Each row carries its quote ID
+(`requestHash`), input symbol, optional route name, status code, destination
+hash and refund hash. The top-level status reflects the group. Legacy entries
+without routes keep the single-order path. No migration, new storage key or
+schema version is required. The existing `pendingBridges` record omits its
+optional single quote ID for groups. Selection and review drafts are ephemeral.

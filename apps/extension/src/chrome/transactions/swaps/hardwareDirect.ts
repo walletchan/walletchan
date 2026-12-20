@@ -81,6 +81,9 @@ export async function executeHardwareSwap(
     let publishedTxHash: string | null = null;
 
     try {
+      if (entry.reviewExpiresAt !== undefined && Date.now() >= entry.reviewExpiresAt) {
+        return { success: index > 0, txIds, error: "Quotes expired. Remaining calls were not sent." };
+      }
       await assertAccountAndSession();
       const nonce = await getNextNonce(account.address, entry.tx.chainId);
       const signerInput = {

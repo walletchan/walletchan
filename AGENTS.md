@@ -629,6 +629,7 @@ apps/extension/src/
 │   ├── BatchConfirmation/     # ERC-5792 review/decision UI domain
 │   ├── ClearSigning/          # Clear-signing descriptor/rendering UI domain
 │   ├── Ledger/                # Hardware pairing/address selection/signing status
+│   ├── MultiToken/            # Optional Send and Swap selection, routing and per-network review
 │   ├── Portfolio/Holdings/    # Portfolio loading and holdings UI domain
 │   ├── SafeAccount/           # Safe import, progressive discovery, and authority UI
 │   ├── TransactionConfirmation/ # Single-tx review/decision UI domain

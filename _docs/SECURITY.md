@@ -3608,3 +3608,13 @@ Rejection, known revert, ambiguous send,
 or post-send history failure stops the unsent tail; partial execution is reported
 with a warning and never retried automatically. Batching, delegation and
 token-paid gas remain disabled for hardware accounts.
+
+### Multi-token reviews
+
+Multi-token Send and Swap reuse the trusted UI swap handlers and existing
+account locks, signer adapters, session checks and native gas overrides.
+No provider method, content-script access or secret store is added. A plan
+does not resume after interruption. Every selected network requires a valid
+review, including contract-recipient consent for Send. Source transactions
+and destination settlement remain distinct. The only new durable data is the
+optional grouped bridge history described in STORAGE.md.

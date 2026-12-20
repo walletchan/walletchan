@@ -2275,3 +2275,18 @@ and calldata while retaining the recipient. Hidden, unknown and account-ineligib
 networks show a short explanation without an actionable switch. Matching
 recipients use the ordinary resolved-address pill and review action. No new
 tokens, illustrations, motion or layout system are introduced.
+
+## Multi-token Send and Swap
+
+The compact Warm Midnight wallet keeps the single-token form first. A quiet
+blue Add tokens action sits beside the balance. The picker supports network
+and contract search, an Under $10 filter, checked rows and a selected count.
+On return, token and chain marks share the left edge with editable, right-aligned
+tabular amounts opposite. The common destination stays visible below the list.
+The sticky amber action remains the sole commitment. Review groups each fee,
+call disclosure and contract warning under its own network.
+
+The design uses existing typography, semantic colors, 4px spacing rhythm and
+card radii. Selection includes a checkmark, errors include text, controls have
+keyboard labels and numeric edits need no dragging. No extra animations or
+display fonts. Checked compact popup layouts at 320–380px in the preview harness.

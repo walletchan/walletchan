@@ -7,7 +7,7 @@ import {
   resolveSwapChain,
   validateLockedSwapTransactions,
 } from "./accountPolicy";
-import { selectSwapHistoryEntry } from "./historyMetadata";
+import { groupHistoryMetadata } from "./historyMetadata";
 import type {
   SwapAccountLock,
   SwapExecutionResult,
@@ -81,13 +81,7 @@ export async function handleExecuteSwapAtomicPK(
     data: (transaction.tx.data ?? "0x") as `0x${string}`,
     value: (transaction.tx.value ?? "0x0") as `0x${string}`,
   }));
-  const swapMeta = originalTransactions.find(
-    (transaction) => transaction.swapMeta,
-  )?.swapMeta;
-  const bridge = originalTransactions.find(
-    (transaction) => transaction.bridge,
-  )?.bridge;
-  const mainEntry = selectSwapHistoryEntry(originalTransactions);
+  const { swapMeta, bridge, origin, favicon } = groupHistoryMetadata(originalTransactions);
   const functionNames = originalTransactions
     .map((transaction) => transaction.functionName || transaction.origin)
     .filter(Boolean) as string[];
@@ -101,8 +95,8 @@ export async function handleExecuteSwapAtomicPK(
       from: account.address as `0x${string}`,
       calls,
     },
-    origin: mainEntry?.origin ?? "swap",
-    favicon: mainEntry?.favicon ?? originalTransactions[0]?.favicon ?? null,
+    origin: origin ?? "swap",
+    favicon: favicon ?? null,
     chainName,
     chainId,
     timestamp: Date.now(),

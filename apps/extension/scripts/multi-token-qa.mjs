@@ -1,0 +1,172 @@
+/** Run with dev:preview. Production forms, synthetic balances, quotes and submission transport. */
+import assert from "node:assert/strict";
+import { mkdtemp } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { chromium, expect } from "@playwright/test";
+
+const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || "chrome" });
+const base = process.env.PREVIEW_URL || "http://127.0.0.1:4317";
+const output = await mkdtemp(path.join(os.tmpdir(), "walletchan-multi-"));
+console.log(output);
+const recipient = "0x1111111111222222222233333333334444444444";
+const errors = [];
+
+async function run(wallet, mode, width, theme) {
+  const page = await browser.newPage({ viewport: { width, height: 675 } });
+  page.setDefaultTimeout(12000);
+  page.on("pageerror", (error) => errors.push(error.message));
+  const button = (name) => page.getByRole("button", { name });
+  const shot = async (stage) => {
+    await page.screenshot({ path: path.join(output, [wallet, mode, stage].join("-") + ".png") });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false);
+  };
+  try {
+    await page.route("**/src/preview/index.tsx*", (route) => route.fulfill({
+      contentType: "application/javascript",
+      body: `
+        import React from '/node_modules/.vite/deps/react.js';
+        import ReactDOMClient from '/node_modules/.vite/deps/react-dom_client.js';
+        import { ThemeProvider, SELECTED_THEME_STORAGE_KEY } from '/src/theme/index.ts';
+        import { NetworksProvider } from '/src/contexts/NetworksContext.tsx';
+        import { installPreviewChrome } from '/src/preview/previewChrome.ts';
+        import { getPreviewWallet, previewBaseUsdc } from '/src/preview/fixtures.ts';
+        import { previewPortfolioResponse } from '/src/preview/previewEnvironment.ts';
+        import Transfer from '/src/components/Transfer/TokenTransfer.tsx';
+        import Swap from '/src/components/Swap/SwapView.tsx';
+        import '/src/index.css';
+        import '/src/preview/preview.css';
+        installPreviewChrome();
+        localStorage.setItem(SELECTED_THEME_STORAGE_KEY, '${theme}');
+        await chrome.storage.local.set({ [SELECTED_THEME_STORAGE_KEY]: '${theme}' });
+        document.body.classList.add('preview-canvas');
+        const account = getPreviewWallet('privateKey');
+        const transport = chrome.runtime.sendMessage;
+        const rpc = window.fetch;
+        window.fetch = async (url, init) => {
+          if ('${wallet}' !== 'privateKey' && init?.body?.includes?.('eth_getCode')) {
+            const req = JSON.parse(init.body);
+            return Response.json({ id: req.id, jsonrpc: '2.0', result: '0x' });
+          }
+          return rpc(url, init);
+        };
+        window.attempts = [];
+        window.completed = 0;
+        chrome.runtime.sendMessage = (message, callback) => {
+          let response;
+          if (message.type === 'getDelegationStatus' && '${wallet}' === 'seedPhrase' && '${mode}' === 'send') {
+            response = {success:true, delegate:null};
+          } else if (message.type.startsWith('executeSwap')) {
+            window.attempts.push(message);
+            response = window.fail ? { success: true, error: 'Broadcast unconfirmed' } : { success: true, txIds: ['fixture'] };
+          } else if (message.type === 'fetchBridgeQuote') {
+            return transport(message).then(result => {
+              const route = result.data.result.manualRoutes[0];
+              route.quoteId = 'fixture-' + message.inputToken;
+              route.quoteExpiry = Math.floor(Date.now()/1000) + 120;
+              route.txData.value = message.inputAmount;
+              if (window.noRoute) result.success = false;
+              callback?.(result);
+              return result;
+            });
+          } else if (message.type === 'fetchSwapQuote') {
+            return transport({...message, type:'fetchSwapPrice'}).then(result => {
+              result.data.transaction = {to:previewBaseUsdc, data:'0x12345678', value:message.sellAmount, gas:'150000'};
+              callback?.(result);
+              return result;
+            });
+          } else return transport(message, callback);
+          callback?.(response);
+          return Promise.resolve(response);
+        };
+        const done = () => window.completed++;
+        const props = {accountId: account.accountId, accountType: '${wallet}', fromAddress: account.address,
+          chainId:8453, chainName:'Base', token:previewPortfolioResponse.tokens[1],
+          initialBuyToken: {address:previewBaseUsdc, name:'USD Coin', symbol:'USDC', decimals:6},
+          onBack(){}, onTransferInitiated:done, onSwapInitiated:done, onChainChange(){}};
+        ReactDOMClient.createRoot(document.getElementById('preview-root')).render(
+          React.createElement(ThemeProvider, null, React.createElement(NetworksProvider, null,
+            React.createElement(${mode === "send" ? "Transfer" : "Swap"},props))));
+      `,
+    }));
+    await page.goto(base + "/preview/" + mode + "?wallet=privateKey&frame=popup&theme=" + theme + "&canvas=1");
+    await button("Add tokens").waitFor();
+    await shot("single");
+    if (mode === "send") await page.locator("#send-recipient").fill(recipient);
+    await button("Add tokens").click();
+    await button(/ETH.*Base/s).first().click();
+    await button(/USDC.*Base/s).first().click();
+    await page.getByRole("searchbox").fill("Ethereum");
+    await button(/ETH.*Ethereum/s).first().click();
+    await shot("picker");
+    await button(/Continue with 3/).click();
+    const amount = (symbol, chain) => page.getByLabel(symbol + " amount on " + chain);
+    await amount("ETH", "Base").fill("0.5");
+    await amount("ETH", "Ethereum").fill("0.5");
+    if (mode === "swap") {
+      await expect(page.getByText("Already the receive token")).toBeVisible();
+      await expect(button("Review swap")).toBeDisabled();
+      await page.evaluate(() => { window.noRoute = true; });
+      await button("Remove USDC on Base").click();
+      await expect(page.getByText("No bridge route")).toBeVisible();
+      await page.evaluate(() => { window.noRoute = false; });
+      await button("Retry quotes").click();
+    } else {
+      await expect(page.locator("#send-recipient")).toHaveValue(recipient);
+      await amount("USDC", "Base").fill("0.0000001");
+      await expect(button("Review send")).toBeDisabled();
+      await amount("USDC", "Base").fill("12.345678");
+    }
+    await expect(button("Review " + mode)).toBeEnabled({ timeout: 12000 });
+    await shot("edit");
+    await button("Review " + mode).click();
+    const confirm = button("Confirm " + mode);
+    await confirm.waitFor();
+    if (mode === "send" && wallet === "privateKey") {
+      await expect(confirm).toBeDisabled();
+      for (const network of ["Base", "Ethereum"]) {
+        await page.getByText("I verified this contract can receive these tokens on " + network + ".").click();
+      }
+    }
+    await expect(confirm).toBeEnabled({ timeout: 12000 });
+    await shot("review");
+    await page.evaluate((stop) => { window.fail = stop; }, wallet === "trezor");
+    await confirm.click();
+    if (wallet === "trezor") await button("View Activity").waitFor();
+    else await page.waitForFunction(() => window.completed === 1);
+    const messages = await page.evaluate(() => window.attempts);
+    const first = messages[0];
+    assert.equal(messages.length, wallet === "trezor" ? 1 : 2);
+    assert.equal(first.type, mode === "swap" || ["ledger", "trezor", "seedPhrase"].includes(wallet)
+      ? "executeSwapDirect" : wallet === "bankr" ? "executeSwapBatch" : "executeSwapAtomicPK");
+    const calls = first.transactions ?? first.originalTransactions;
+    assert.equal(calls[0].tx.value, "0x6f05b59d3b20000");
+    assert.ok(calls.every((entry) => entry.tx.chainId === 8453 && first.fromAddress === entry.tx.from));
+    if (mode === "send") {
+      assert.equal(calls[0].tx.to.toLowerCase(), recipient);
+      assert.ok(calls[1].tx.data.toLowerCase().includes(recipient.slice(2)));
+      assert.equal(BigInt("0x" + calls[1].tx.data.slice(-64)), 12345678n);
+    }
+    if (messages.length > 1) {
+      assert.equal(messages[1].transactions[0].tx.chainId, 1);
+      if (mode === "swap") assert.equal(messages[1].transactions[0].bridge.destinationChainId, 8453);
+    }
+    console.log("PASS", wallet, mode, width, theme);
+  } catch (error) {
+    console.log(await page.locator("body").innerText(), errors);
+    await shot("failure");
+    throw error;
+  } finally {
+    await page.close();
+  }
+}
+
+try {
+  for (const wallet of ["privateKey", "seedPhrase", "ledger", "trezor", "bankr"]) {
+    await run(wallet, "send", wallet === "privateKey" ? 320 : 380, wallet === "seedPhrase" ? "bauhaus" : "midnight");
+    await run(wallet, "swap", 360, "midnight");
+  }
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}

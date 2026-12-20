@@ -14,3 +14,5 @@ These tests mirror `src/chrome/bridge/`:
 
 The existing network API-egress suite independently verifies redirect,
 credential, referrer, cache, deadline, and response-size enforcement.
+- `groupedRoutes.test.ts` covers distinct quote IDs sharing a source hash,
+  mismatched replies, partial delivery, restart, refund and full settlement.

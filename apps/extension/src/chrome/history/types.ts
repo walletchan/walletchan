@@ -87,6 +87,15 @@ export interface AssetChangeRecord {
 
 /** Source-chain bridge metadata with an optional settled destination leg. */
 export interface BridgeMeta {
+  /** Only present for several independent Socket orders sharing a source hash. */
+  routes?: Array<{
+    requestHash: string;
+    symbol: string;
+    routeName?: string;
+    bungeeStatusCode?: number;
+    destinationTxHash?: string;
+    refundTxHash?: string;
+  }>;
   /** Socket quote ID retained under its released field name. */
   requestHash?: string;
   sourceChainId: number;

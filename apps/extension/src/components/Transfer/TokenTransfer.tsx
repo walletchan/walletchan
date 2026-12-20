@@ -1,3 +1,5 @@
+import { isDirectSigningAccountType } from "@/chrome/accounts/accountTypePolicy";
+import { MultiTokenFlow } from "../MultiToken/lazy";
 import { RecipientChainNotice } from "./RecipientChainNotice";
 import { Button, VStack } from "@chakra-ui/react";
 import { WarningTwoIcon } from "@chakra-ui/icons";
@@ -32,7 +34,7 @@ import { useTransferSubmission } from "./hooks/useTransferSubmission";
 import type { TokenTransferProps } from "./types";
 
 function TokenTransfer({
-  token: initialToken,
+  accountId, token: initialToken,
   fromAddress,
   chainId,
   accountType,
@@ -43,6 +45,7 @@ function TokenTransfer({
 }: TokenTransferProps) {
   const { networksInfo } = useNetworks();
   const [isNetworkPickerOpen, setIsNetworkPickerOpen] = useState(false);
+  const [multiple, setMultiple] = useState(false);
   const catalog = useTransferCatalog({
     initialToken,
     initialChainId: chainId,
@@ -211,26 +214,59 @@ function TokenTransfer({
     );
   }
 
-  if (recipientState.isRecipientPickerOpen) {
-    return (
-      <RecipientPicker
-        accounts={recipientState.filteredRecipientAccounts}
-        contacts={recipientState.filteredRecipientContacts}
-        allContacts={recipientState.allAddressContacts}
-        recipient={recipientState.recipient}
-        search={recipientState.recipientSearch}
-        onSearchChange={recipientState.setRecipientSearch}
-        getAccountDisplayName={recipientState.getAccountDisplayName}
-        getAccountEnsAvatar={recipientState.getAccountEnsAvatar}
-        onSelect={recipientState.selectRecipientAccount}
-        onSelectAddress={recipientState.selectRecipientAddress}
-        onRemoveContact={recipientState.removeContact}
-        onReorderContacts={recipientState.reorderContacts}
-        onBack={recipientState.closeRecipientPicker}
-      />
-    );
-  }
+  const recipientPicker = recipientState.isRecipientPickerOpen ? (
+    <RecipientPicker
+      accounts={recipientState.filteredRecipientAccounts}
+      contacts={recipientState.filteredRecipientContacts}
+      allContacts={recipientState.allAddressContacts}
+      recipient={recipientState.recipient}
+      search={recipientState.recipientSearch}
+      onSearchChange={recipientState.setRecipientSearch}
+      getAccountDisplayName={recipientState.getAccountDisplayName}
+      getAccountEnsAvatar={recipientState.getAccountEnsAvatar}
+      onSelect={recipientState.selectRecipientAccount}
+      onSelectAddress={recipientState.selectRecipientAddress}
+      onRemoveContact={recipientState.removeContact}
+      onReorderContacts={recipientState.reorderContacts}
+      onBack={recipientState.closeRecipientPicker}
+    />
+  ) : null;
 
+  const multiSigner = accountId && isDirectSigningAccountType(accountType) &&
+    !preparation.isContractDeployment && !preparation.hasNativeCalldata && preparation.isHexDataValid
+    ? { accountId, accountType, fromAddress } : null;
+  const recipientField = (
+    <VStack align="stretch" spacing={0}>
+      <RecipientSection
+        recipientState={recipientState} deferContractCheck={multiple && !!multiSigner}
+        explorerUrl={explorerUrl}
+        hasPoisoningWarning={Boolean(recipientSafety.match) && recipientState.isValid && !recipientState.isResolving}
+      />
+      {recipientState.networkMismatch && recipientState.expectedChainId !== null && (
+        <RecipientChainNotice expectedChainId={recipientState.expectedChainId}
+          networksInfo={networksInfo} selectableChainIds={eligibleChainIds} isDisabled={isBusy}
+          onSwitch={handleChainChange} />
+      )}
+      {!recipientState.isXns && <EnsRecipientHistoryNotice recipient={recipientState.interoperableName?.isEnsName
+        ? recipientState.interoperableName.addressOrName : recipientState.recipient}
+        address={recipientState.isValid && !recipientState.isResolving ? recipientState.resolvedAddress : null}
+        chainId={catalog.selectedChainId} />}
+    </VStack>
+  );
+  const recipientNotice = !preparation.isContractDeployment && recipientState.isValid && !recipientState.isResolving
+    && recipientState.resolvedAddress && (recipientSafety.status !== "ready" || recipientSafety.match) ? (
+      <RecipientSafetyNotice safety={recipientSafety} address={recipientState.resolvedAddress} />
+    ) : undefined;
+  if (multiple && multiSigner) {
+    return <MultiTokenFlow key={accountId} mode="send" signer={multiSigner}
+      holdings={catalog.allTokens} initialToken={catalog.selectedToken} initialAmount={preparation.tokenAmount}
+      field={recipientField} picker={recipientPicker} notice={recipientNotice}
+      address={recipientState.isValid && !recipientState.isResolving && recipientState.matchesNetwork &&
+        recipientSafety.canProceed ? recipientState.resolvedAddress : null}
+      expectedChainId={recipientState.expectedChainId} onBack={() => setMultiple(false)}
+      onDone={() => onTransferInitiated(true)} />;
+  }
+  if (recipientPicker) return recipientPicker;
   return (
     <AppScreen stickyActionClearance={4}>
       <AppHeader
@@ -247,12 +283,13 @@ function TokenTransfer({
             sponsored={sponsored}
           />
           <TokenSelectionSection
+            onAddTokens={multiSigner && !isBusy ? () => setMultiple(true) : undefined}
             selectedChainId={catalog.selectedChainId}
             chainName={chainName}
             triggerChainLabel={triggerChainLabel}
             chainEnvironmentLabel={chainEnvironmentLabel}
             token={catalog.selectedToken}
-          holdings={catalog.holdings}
+            holdings={catalog.holdings}
             holdingsLoading={catalog.holdingsLoading}
             resolvedCustomToken={catalog.resolvedCustomToken}
             customTokenLoading={catalog.customTokenLoading}
@@ -268,22 +305,7 @@ function TokenTransfer({
           {preparation.isContractDeployment ? (
             <DeploymentBanner />
           ) : (
-            <VStack align="stretch" spacing={0}>
-              <RecipientSection
-                recipientState={recipientState}
-                explorerUrl={explorerUrl}
-                hasPoisoningWarning={Boolean(recipientSafety.match) && recipientState.isValid && !recipientState.isResolving}
-              />
-              {recipientState.networkMismatch && recipientState.expectedChainId !== null && (
-                <RecipientChainNotice expectedChainId={recipientState.expectedChainId}
-                  networksInfo={networksInfo} selectableChainIds={eligibleChainIds} isDisabled={isBusy}
-                  onSwitch={handleChainChange} />
-              )}
-              {!recipientState.isXns && <EnsRecipientHistoryNotice recipient={recipientState.interoperableName?.isEnsName
-                ? recipientState.interoperableName.addressOrName : recipientState.recipient}
-                address={recipientState.isValid && !recipientState.isResolving ? recipientState.resolvedAddress : null}
-                chainId={catalog.selectedChainId} />}
-            </VStack>
+            recipientField
           )}
           <AmountSection token={catalog.selectedToken} preparation={preparation} />
           {preparation.isNativeToken && (
@@ -306,10 +328,7 @@ function TokenTransfer({
       </ScreenBody>
 
       <StickyActionBar
-        notice={!preparation.isContractDeployment && recipientState.isValid && !recipientState.isResolving
-          && recipientState.resolvedAddress && (recipientSafety.status !== "ready" || recipientSafety.match) ? (
-            <RecipientSafetyNotice safety={recipientSafety} address={recipientState.resolvedAddress} />
-          ) : undefined}
+        notice={recipientNotice}
         secondaryAction={(
           <Button variant="secondary" onClick={onBack} isDisabled={isBusy}>
             Cancel
