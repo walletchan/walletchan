@@ -44,7 +44,11 @@ export async function getNextNonce(
   chainId: number,
 ): Promise<number> {
   const nextNonce = await peekNextNonce(address, chainId);
-  return reserveNonce(address, chainId, nextNonce);
+  // Another request can reserve while this RPC is in flight. Read the tip
+  // again synchronously with reservation, leaving exact replacement nonces alone.
+  const tip = nonceCache.get(cacheKey(address, chainId));
+  const current = tip && Date.now() - tip.timestamp < NONCE_TTL_MS ? tip.value : 0;
+  return reserveNonce(address, chainId, Math.max(nextNonce, current));
 }
 
 /**
@@ -57,10 +61,8 @@ export async function peekNextNonce(
   chainId: number,
 ): Promise<number> {
   const key = cacheKey(address, chainId);
-  const cached = nonceCache.get(key);
-
-  // Fetch onchain nonce (pending count)
   const result = await fetchNonceFromRpc(address, chainId);
+  const cached = nonceCache.get(key);
 
   if ("error" in result) {
     // RPC failed — use cached if available and fresh, else surface the
@@ -111,6 +113,12 @@ export function reserveNonce(
     timestamp: Date.now(),
   });
   return normalized;
+}
+
+/** Undo only an unsent reservation at the tip. Never rewind another pending send. */
+export function releaseUnusedNonce(address: string, chainId: number, nonce: number): void {
+  const cached = nonceCache.get(cacheKey(address, chainId));
+  if (cached?.value === nonce + 1) cached.value = nonce;
 }
 
 /**

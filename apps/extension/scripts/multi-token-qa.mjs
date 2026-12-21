@@ -16,6 +16,9 @@ const errors = [];
 async function run(wallet, mode, width, theme) {
   const page = await browser.newPage({ viewport: { width, height: 675 } });
   page.setDefaultTimeout(12000);
+  page.setDefaultNavigationTimeout(30000);
+  await page.route("**/*", route => new URL(route.request().url()).origin === new URL(base).origin
+    ? route.continue() : route.abort());
   page.on("pageerror", (error) => errors.push(error.message));
   const button = (name) => page.getByRole("button", { name });
   const shot = async (stage) => {
@@ -101,7 +104,7 @@ async function run(wallet, mode, width, theme) {
             return transport({...message, type:'fetchSwapPrice'}).then(result => {
               // The preview rate is quoted for 0.5 ETH. Scale both estimates and firm quotes to the chosen portion.
               for (const key of ['buyAmount', 'minBuyAmount']) {
-                result.data[key] = String(BigInt(result.data[key]) * BigInt(message.sellAmount) / 500000000000000000n);
+                result.data[key] = String(BigInt(result.data[key]) * BigInt(message.sellAmount) / (window.highImpact ? 1000000000000000000n : 500000000000000000n));
               }
               if (sameNetwork) {
                 result.data.buyAmount = result.data.minBuyAmount = message.sellAmount;
@@ -308,6 +311,10 @@ async function run(wallet, mode, width, theme) {
     assert.equal(messages.length, wallet === "trezor" ? 1 : 2);
     assert.equal(first.type, mode === "swap" || ["ledger", "trezor", "seedPhrase"].includes(wallet)
       ? "executeSwapDirect" : wallet === "bankr" ? "executeSwapBatch" : "executeSwapAtomicPK");
+    if (first.type === "executeSwapAtomicPK") {
+      assert.ok(first.reviewedDelegation.delegate);
+      assert.equal(typeof first.reviewedDelegation.needsAuth, "boolean");
+    }
     const calls = first.transactions ?? first.originalTransactions;
     assert.equal(BigInt(calls[0].tx.value), 1406130000000000000n);
     assert.ok(calls.every((entry) => entry.tx.chainId === 8453 && first.fromAddress === entry.tx.from));
@@ -319,6 +326,31 @@ async function run(wallet, mode, width, theme) {
     if (messages.length > 1) {
       assert.equal(messages[1].transactions[0].tx.chainId, 1);
       if (mode === "swap") assert.equal(messages[1].transactions[0].bridge.destinationChainId, 8453);
+    }
+    if (wallet === "privateKey" && mode === "swap") {
+      await page.reload();
+      await page.evaluate(() => { window.highImpact = true; });
+      await multiple.click();
+      await mainnetEth.click();
+      await button(/Continue with 2/).click();
+      await amount("ETH", "Base").fill("0.5");
+      await amount("ETH", "Ethereum").fill("0.5");
+      const warning = page.getByText(/High price impact/i).first();
+      await expect(warning).toBeVisible();
+      for (let i = 0; i < 2; i++) {
+        await page.getByRole("group", { name: "You receive" }).getByRole("button", { name: "USDC", exact: true }).click();
+        await page.getByText("USDC", { exact: true }).first().click();
+        await expect(warning).toBeVisible();
+        await expect(button("Review swap")).toBeDisabled();
+      }
+      await warning.click();
+      await page.getByText("I understand the price impact and want to continue.").click();
+      await page.keyboard.press("Escape");
+      await button("Review swap").click();
+      await expect(confirm).toBeVisible();
+      await expect(warning).toBeVisible();
+      await expect(confirm).toBeDisabled();
+      await shot("impact");
     }
     if (wallet === "privateKey") {
       await page.reload();

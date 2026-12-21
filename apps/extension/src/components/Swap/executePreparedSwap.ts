@@ -69,6 +69,7 @@ export async function submitPreparedCalls({
       chrome.runtime.sendMessage(
         {
           type: "executeSwapAtomicPK",
+          reviewedDelegation: delegation,
           originalTransactions: transactions,
           chainId,
           chainName,

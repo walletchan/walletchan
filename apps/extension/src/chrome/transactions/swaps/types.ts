@@ -8,7 +8,7 @@ export interface SwapTxEntry {
   functionName?: string;
   swapMeta?: SwapMeta;
   bridge?: BridgeMeta;
-  /** Transient limit for sequential multi-token reviews. Never persisted. */
+  /** Transient limit for the reviewed group across all signer paths. Never persisted. */
   reviewExpiresAt?: number;
 }
 

@@ -1,6 +1,7 @@
+import { swapReviewGuard } from "./review";
 import { getAccountById } from "../../accountStorage";
 import { attachClearSignedMetaToHistory } from "../../clearSignedMetaSnapshot";
-import { getNextNonce, resetNonce } from "../../forceInclusion/nonceManager";
+import { getNextNonce, releaseUnusedNonce } from "../../forceInclusion/nonceManager";
 import { applyReceiptToHistory, startReceiptPolling } from "../../forceInclusion/receiptPoller";
 import { fetchReceipt } from "../../forceInclusion/receiptRpc";
 import { ensureLedgerSigningSession } from "../../ledger/session";
@@ -40,6 +41,7 @@ export async function executeHardwareSwap(
   account: LedgerAccount | TrezorAccount,
   gasEstimates?: SwapGasOverride[],
 ): Promise<SwapExecutionResult> {
+  const assertCurrent = swapReviewGuard(transactions);
   if (account.type === "ledger") await ensureLedgerSigningSession("");
   else await ensureTrezorSigningSession("");
   const authEpoch = getAuthCeremonyEpoch();
@@ -77,21 +79,23 @@ export async function executeHardwareSwap(
       trustedInternal: true,
     });
     const gasOverride = gasEstimates?.[index];
+    let reserved: number | undefined;
     let committed = false;
     let publishedTxHash: string | null = null;
 
     try {
-      if (entry.reviewExpiresAt !== undefined && Date.now() >= entry.reviewExpiresAt) {
-        return { success: index > 0, txIds, error: "Quotes expired. Remaining calls were not sent." };
-      }
+      assertCurrent();
       await assertAccountAndSession();
       const nonce = await getNextNonce(account.address, entry.tx.chainId);
+      reserved = nonce;
+      assertCurrent();
       const signerInput = {
         opId: account.type === "trezor" ? createTrezorOperationId() : txId,
         tx: { ...entry.tx, nonce },
         gasOverrides: gasOverride,
         beforeBroadcast: async () => {
           await assertAccountAndSession();
+          assertCurrent();
           const txForHistory = gasOverride
             ? {
                 ...entry.tx,
@@ -125,6 +129,7 @@ export async function executeHardwareSwap(
             entry.tx.chainId,
           );
           await assertAccountAndSession();
+          assertCurrent();
         },
       };
       const result = account.type === "ledger"
@@ -178,7 +183,7 @@ export async function executeHardwareSwap(
         return { success: true, txIds,
           error: "Transaction submitted, but its history update failed. Remaining transactions were not sent." };
       }
-      resetNonce(account.address, entry.tx.chainId);
+      if (reserved !== undefined) releaseUnusedNonce(account.address, entry.tx.chainId, reserved);
       const message = error instanceof Error ? error.message : "Hardware transaction failed";
       if (committed) {
         await updateTxInHistory(txId, {

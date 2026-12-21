@@ -8,6 +8,8 @@ import {
   resolveLockedSwapAccount,
   validateLockedSwapTransactions,
 } from "./accountPolicy";
+import { encodeBatchCalls } from "../../batch/batchTxEncoding";
+import { reviewedBatchCalls, swapReviewGuard } from "./review";
 import { processSwapTxBankr } from "./bankrLeg";
 import { groupHistoryMetadata } from "./historyMetadata";
 import type {
@@ -44,6 +46,12 @@ export async function handleExecuteSwapBatch(
   if (!validation.ok) return { success: false, error: validation.error };
   if (locked.account.type !== "bankr") {
     return { success: false, error: "Batch swap requires a Bankr account" };
+  }
+
+  const expected = encodeBatchCalls(reviewedBatchCalls(originalTransactions), locked.account.address);
+  if (batchTx.to.toLowerCase() !== expected.to.toLowerCase() ||
+      batchTx.data !== expected.data || batchTx.value !== expected.value) {
+    return { success: false, error: "Batch does not match the reviewed calls" };
   }
 
   const apiKey = await getUnlockedBankrApiKey();
@@ -94,7 +102,7 @@ export async function handleExecuteSwapBatch(
     return { success: false, error: "Wallet reset is in progress" };
   }
 
-  void processSwapTxBankr(
+  const leg = await processSwapTxBankr(
     txId,
     pending,
     apiKey,
@@ -102,6 +110,10 @@ export async function handleExecuteSwapBatch(
     swapMeta,
     bridge,
     effectLease,
+    swapReviewGuard(originalTransactions),
   );
+  if (leg.kind !== "accepted") {
+    return { success: leg.kind !== "failed", error: leg.error, txIds: [txId] };
+  }
   return { success: true, txIds: [txId] };
 }

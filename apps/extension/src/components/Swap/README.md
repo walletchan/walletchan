@@ -85,6 +85,7 @@ message, RPC, or storage effects except the existing explorer/copy actions in
 
 - `prepareSameChainSwap.ts` obtains a firm quote and stages allowance, Permit2,
   and swap calls.
+- `swapValue.ts` checks each firm native debit before calls are grouped.
 - `prepareBridgeSwap.ts` refreshes the expiring Bungee route and stages approval
   and bridge calls.
 - `swapBatchPlan.ts` preserves the Bankr atomic, private-key/seed EIP-7702, and

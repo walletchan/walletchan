@@ -10,6 +10,7 @@ import type { useThemedToast } from "@/hooks/useThemedToast";
 import { BUNGEE_NATIVE_TOKEN, type BungeeQuoteResponse } from "@walletchan/shared/bungee";
 import type { PreparedSwapTxEntry } from "./swapViewTypes";
 import { getExecutableBridgeRouteSelection } from "./bridgeRouteUtils";
+import { reviewedSwapValue } from "./swapValue";
 import { buildSwapBatchPlan } from "./swapBatchPlan";
 import type {
   PreparedSwapPlan,
@@ -205,7 +206,7 @@ export async function prepareBridgeSwap({
       from: fromAddress,
       to: transactionData.to,
       data: transactionData.data,
-      value: `0x${BigInt(transactionData.value || "0").toString(16)}`,
+      value: reviewedSwapValue(transactionData.value ?? "0", sellToken.contractAddress, sellAmountWei, "bridge"),
       chainId: sellChainId,
     },
     origin: `Bridge ${sellToken.symbol.toUpperCase()} → ${resolvedBuyChainName}`,
@@ -245,7 +246,10 @@ export async function prepareBridgeSwap({
     route: { fills: [] },
   } as SwapQuoteResponse;
 
-  const expiry = route.quoteExpiry;
+  const expiry = route.quoteExpiry ?? route.expiresAt ?? freshQuote.data?.result?.quoteExpiry;
   const expiresAt = expiry && expiry < 1e12 ? expiry * 1000 : expiry;
+  if (expiresAt !== undefined && (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now())) {
+    throw Error("Bridge quote expired. Refresh the route.");
+  }
   return { transactions, batchTx, delegation, quote, expiresAt };
 }

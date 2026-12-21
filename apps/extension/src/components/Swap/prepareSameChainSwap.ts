@@ -8,6 +8,7 @@ import {
 } from "@/chrome/swapApi";
 import type { useThemedToast } from "@/hooks/useThemedToast";
 import type { PreparedSwapTxEntry } from "./swapViewTypes";
+import { reviewedSwapValue } from "./swapValue";
 import { buildSwapBatchPlan } from "./swapBatchPlan";
 import type { PreparedSwapPlan, SwapAccountType } from "./swapViewTypes";
 import { to0xToken } from "./swapViewUtils";
@@ -107,6 +108,9 @@ export async function prepareSameChainSwap({
 
   const transactions: PreparedSwapTxEntry[] = [];
   const firm = firmQuote.data;
+  if (BigInt(firm.sellAmount) !== BigInt(sellAmountWei)) {
+    throw Error("Quote does not match the selected amount");
+  }
   if (deferBatch && (firm.sellToken.toLowerCase() !== to0xToken(sellToken).toLowerCase() ||
     firm.buyToken.toLowerCase() !== buyTokenAddress.toLowerCase())) {
     throw Error("Quote does not match the selected pair");
@@ -203,7 +207,7 @@ export async function prepareSameChainSwap({
       from: fromAddress,
       to: swapTransaction.to,
       data: swapTransaction.data,
-      value: `0x${BigInt(swapTransaction.value).toString(16)}`,
+      value: reviewedSwapValue(swapTransaction.value, sellToken.contractAddress, sellAmountWei, "swap"),
       chainId,
       gas: swapTransaction.gas,
       ...(swapTransaction.gasPrice

@@ -374,7 +374,6 @@ function SwapView({
         const native = quotes.destNativeInfo;
         if (!native) return;
         buyToken.setKnownBuyToken(NATIVE_TOKEN_ADDRESS, native, native.logoUrl);
-        buyToken.setBuyTokenPriceUsd(0);
         quotes.clearQuotes();
         quotes.setQuoteError(null);
       }}

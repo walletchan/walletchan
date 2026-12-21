@@ -11,6 +11,7 @@ import {
   resolveLockedSwapAccount,
   validateLockedSwapTransactions,
 } from "./accountPolicy";
+import { swapReviewGuard } from "./review";
 import { groupHistoryMetadata } from "./historyMetadata";
 import type {
   SwapAccountLock,
@@ -116,7 +117,8 @@ export async function handleExecuteSwapWithFeeToken(
     .map((entry) => entry.functionName || entry.origin)
     .filter(Boolean) as string[];
   processingBundleIds.add(bundleId);
-  void processUsdcBatchInBackground({
+  const result = await processUsdcBatchInBackground({
+    assertCurrent: swapReviewGuard(args.originalTransactions),
     bundleId,
     pending,
     signer,
@@ -125,5 +127,5 @@ export async function handleExecuteSwapWithFeeToken(
     quote,
     historyMeta: { swapMeta, bridge },
   });
-  return { success: true, txIds: [bundleId] };
+  return { ...result, txIds: [bundleId] };
 }

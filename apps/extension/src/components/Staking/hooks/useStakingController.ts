@@ -103,6 +103,7 @@ export function useStakingController(input: {
       if (plan.batchTx && plan.delegation) {
         chrome.runtime.sendMessage({
           type: "executeStakingAtomicPK",
+          reviewedDelegation: plan.delegation,
           ...common,
           gasOverrides: plan.gasEstimates?.[0],
         }, resolve);

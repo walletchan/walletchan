@@ -1,6 +1,6 @@
 /** Atomic EIP-7702 + ERC-7821 local batch execution. */
 import { assertAutomaticEip7702AuthorizationAllowed } from "../delegatedAuthorityPolicy";
-import { getOnchainDelegate } from "../../utils/delegationResolution";
+import { getOnchainDelegate, readOnchainDelegate } from "../../utils/delegationResolution";
 import { getStoredResolvedChainById } from "../../lib/chains";
 import { bumpGasForEip7702Auth } from "../gasEstimation";
 import { encodeBatchCalls, omitOuterValueForEip7702 } from "./batchTxEncoding";
@@ -8,7 +8,7 @@ import { fetchAndStoreBatchGasData } from "./batchGasEnrichment";
 import { handleBatchFailure } from "./batchFailure";
 import { processingBundleIds } from "./batchExecutionRuntime";
 import { signAndBroadcastTransaction, signEip7702Authorization } from "../localSigner";
-import { getNextNonce, resetNonce } from "../forceInclusion/nonceManager";
+import { getNextNonce, releaseUnusedNonce, resetNonce } from "../forceInclusion/nonceManager";
 import { enforcePendingRequestAuthorizationAtConfirmation } from "../requests/pendingRequestLifecycle";
 import { guardPendingRequestEffectLease, type PendingRequestEffectLease } from "../requests/pendingRequestResolution";
 import { writeResultToStorage } from "../transactions/runtime";
@@ -27,6 +27,11 @@ export interface AtomicBatchHistoryMeta {
   bridge?: import("../txHistoryStorage").BridgeMeta;
 }
 
+export interface AtomicBatchReview {
+  onchainDelegate: string | null;
+  assertCurrent: () => void;
+}
+
 export async function processAtomic7702LocalBatch(
   dependencies: Atomic7702ExecutionDependencies,
   bundleId: string,
@@ -39,7 +44,8 @@ export async function processAtomic7702LocalBatch(
   precomputedGasEstimates?: import("../gasEstimation").GasEstimate[],
   historyMeta?: AtomicBatchHistoryMeta,
   effectLease?: PendingRequestEffectLease,
-): Promise<void> {
+  review?: AtomicBatchReview,
+): Promise<{ success: boolean; error?: string }> {
   const { calls } = pending.params;
   const chainId = pending.chainId;
   const fromAddr = account.address;
@@ -54,7 +60,7 @@ export async function processAtomic7702LocalBatch(
     await handleBatchFailure(bundleId, pending, message);
     effectGuard.releaseIfSafe();
     processingBundleIds.delete(bundleId);
-    return;
+    return { success: false, error: message };
   }
   const rpcUrl = resolvedChain?.rpcUrl;
   const customChainMeta = resolvedChain?.isCustom
@@ -111,9 +117,11 @@ export async function processAtomic7702LocalBatch(
     await handleBatchFailure(bundleId, pending, message);
     effectLease?.release();
     processingBundleIds.delete(bundleId);
-    return;
+    return { success: false, error: message };
   }
 
+  let reserved: number | undefined;
+  let submittedHash: string | undefined;
   try {
     if (!outerBatchTx) {
       throw new Error("Failed to encode batch transaction");
@@ -124,21 +132,24 @@ export async function processAtomic7702LocalBatch(
     // txNonce + 1 (the EOA's nonce is bumped by inclusion before the auth list
     // is processed; see EIP-7702 "authorization processing" section).
     const txNonce = await getNextNonce(fromAddr, chainId);
+    reserved = txNonce;
 
-    // Race-window defense: `needsAuthorization` was decided at confirm-click
-    // time. Between then and now (~100-500ms typically, longer if multiple
-    // RPCs ran in parallel) the user could have revoked the delegation via
-    // Settings, or a concurrent flow could have changed onchain state. If
-    // the EOA is no longer onchain-delegated to a usable contract, force
-    // re-authorization so the batch tx self-call still dispatches through
-    // the delegate's code. Without this guard a `needsAuthorization=false`
-    // decision could ride into a broadcast against a code-less EOA where
-    // the ERC-7821 calldata is silently no-op'd by the chain.
-    //
-    // Only re-checks the onchain delegate; the custom/default fallback was
-    // already resolved at confirm-click and shouldn't flip mid-broadcast
-    // (those are storage/registry reads, not chain state).
-    if (!needsAuthorization && rpcUrl) {
+    // Wallet-initiated reviews bind both the existing delegation and whether
+    // a new authorization was shown. Never silently repair a changed review.
+    const assertReviewedDelegation = async () => {
+      if (!review) return;
+      if (!rpcUrl) throw Error("Cannot verify smart account delegation");
+      const current = await readOnchainDelegate(rpcUrl, chainId, fromAddr as `0x${string}`);
+      if (!current.ok || current.delegate?.toLowerCase() !== review.onchainDelegate?.toLowerCase()) {
+        throw Error("Smart account delegation changed or could not be verified. Review again.");
+      }
+      review.assertCurrent();
+    };
+    if (review) {
+      await assertReviewedDelegation();
+    } else if (!needsAuthorization && rpcUrl) {
+      // Legacy dapp batches retain their canonical-only repair policy. A
+      // self-call to an undelegated EOA would otherwise silently do nothing.
       try {
         const onchain = await getOnchainDelegate(rpcUrl, chainId, fromAddr as `0x${string}`);
         if (!onchain || onchain.toLowerCase() !== delegate.toLowerCase()) {
@@ -234,6 +245,7 @@ export async function processAtomic7702LocalBatch(
       throw new Error(authorization.error);
     }
 
+    review?.assertCurrent();
     const result = await signAndBroadcastTransaction(
       privateKey,
       {
@@ -250,16 +262,18 @@ export async function processAtomic7702LocalBatch(
       },
       rpcUrl,
       customChainMeta,
-      () =>
-        dependencies.authorizeBeforeBroadcast(
-          pending,
-          account,
-          effectGuard.beginEffect,
-        ),
+      async () => {
+        if (review) await assertReviewedDelegation();
+        await dependencies.authorizeBeforeBroadcast(pending, account, () => {
+          review?.assertCurrent();
+          effectGuard.beginEffect();
+        });
+      },
     );
     effectGuard.settleEffect();
 
     const txHash = result.txHash;
+    submittedHash = txHash;
     if (pending.privacyRagequitMeta) {
       const { recordPrivacyRagequitBatchSubmitted } = await import(
         "../privacy/ragequit/lifecycle"
@@ -267,14 +281,13 @@ export async function processAtomic7702LocalBatch(
       await recordPrivacyRagequitBatchSubmitted(pending, txHash);
     }
 
+    let warning = result.broadcastUncertain ? "Broadcast unconfirmed. Check Activity." : undefined;
     if (result.receipt) {
-      const success =
-        result.receipt.status === "success" ||
-        (result.receipt.status as unknown) === "0x1";
-      await applyReceiptToHistory(bundleId, txHash, chainId, result.receipt, {
+      const success = await applyReceiptToHistory(bundleId, txHash, chainId, result.receipt, {
         rpcUrl,
         signedGasLimit: result.signedGasLimit,
       });
+      if (!success) warning = "Transaction reverted onchain";
       await updateBundleStatus(bundleId, {
         status: success ? BUNDLE_STATUS.CONFIRMED : BUNDLE_STATUS.REVERTED,
         txHash,
@@ -303,10 +316,17 @@ export async function processAtomic7702LocalBatch(
       success: true,
       txHash,
     });
+    return { success: true, error: warning };
   } catch (error) {
-    resetNonce(fromAddr, chainId);
+    if (review && submittedHash) {
+      startReceiptPolling(bundleId, submittedHash, chainId);
+      return { success: true, error: "Submitted, but history update failed. Check Activity." };
+    }
+    if (!review) resetNonce(fromAddr, chainId);
+    else if (reserved !== undefined) releaseUnusedNonce(fromAddr, chainId, reserved);
     const message = error instanceof Error ? error.message : "Unknown error";
     await handleBatchFailure(bundleId, pending, message);
+    return { success: false, error: message };
   } finally {
     effectGuard.releaseIfSafe();
     processingBundleIds.delete(bundleId);

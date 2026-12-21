@@ -113,6 +113,9 @@ test("firm approvals stay with each swap or bridge and batch once per source net
     const items = [token, { ...token, chainId: 1 }, other].map((token) => ({ token, amount: "1.25" }));
     const reads: number[] = [];
     let badRoute = false;
+    let localValue = "0";
+    let bridgeValue = "0";
+    let expiresAt: number | undefined;
     Object.assign(globalThis, { chrome: { runtime: { sendMessage(message: any, callback: (result: any) => void) {
       const ok = (value: object) => callback({ success: true, ...value });
       switch (message.type) {
@@ -124,13 +127,13 @@ test("firm approvals stay with each swap or bridge and batch once per source net
         case "fetchSwapQuote": return ok({ data: {
           sellAmount: message.sellAmount, buyAmount: "1200000", minBuyAmount: "1100000",
           sellToken: message.sellToken, buyToken: message.buyToken, issues: { allowance: { spender } },
-          transaction: { to: spender, data: "0x12345678", value: "0", gas: "200000" },
+          transaction: { to: spender, data: "0x12345678", value: localValue, gas: "200000" },
         } });
         case "fetchBridgeQuote": return ok({ data: { result: { manualRoutes: [{
-          quoteId: message.inputToken, output: { amount: "1200000", minAmountOut: "1100000",
+          quoteId: message.inputToken, expiresAt, output: { amount: "1200000", minAmountOut: "1100000",
             token: { address: destination, chainId: 1, decimals: 6 } },
-          approvalData: { amount: message.inputAmount, tokenAddress: badRoute ? spender : message.inputToken, spenderAddress: spender },
-          txData: { to: spender, chainId: message.originChainId, data: "0xabcd", value: "0" },
+          approvalData: /^0xe{40}$/i.test(message.inputToken) ? null : { amount: message.inputAmount, tokenAddress: badRoute ? spender : message.inputToken, spenderAddress: spender },
+          txData: { to: spender, chainId: message.originChainId, data: "0xabcd", value: bridgeValue },
         }] } } });
         default: throw Error("Unexpected message " + message.type);
       }
@@ -157,6 +160,34 @@ test("firm approvals stay with each swap or bridge and batch once per source net
     for (const accountType of ["impersonator", "safe", "safeBunker"]) {
       await assert.rejects(prepare({ ...options, signer: { ...options.signer, accountType } }), /signing account/);
     }
+    localValue = "1";
+    await assert.rejects(prepare(options), /transaction value/);
+    const native = items.map(({ token }, i) => i === 1
+      ? { token: { ...token, contractAddress: "native", decimals: 18 }, amount: "0.5" }
+      : items[i]);
+    for (const value of ["510000000000000000", "499999999999999999", "-1", "0x1" + "0".repeat(64)]) {
+      localValue = value;
+      await assert.rejects(prepare({ ...options, items: native }), /value/);
+    }
+    localValue = "500000000000000000";
+    const valid = await prepare({ ...options, items: native });
+    assert.equal(BigInt(valid.groups[1].transactions[0].tx.value), BigInt(localValue));
+    localValue = "0";
+    bridgeValue = "123";
+    expiresAt = Date.now() + 12000;
+    assert.equal((await prepare(options)).expiresAt, expiresAt);
+    expiresAt = Date.now() - 1;
+    await assert.rejects(prepare(options), /quote expired/);
+    expiresAt = undefined;
+    bridgeValue = "-1";
+    await assert.rejects(prepare(options), /value/);
+    bridgeValue = "0";
+    const eth = { ...token, contractAddress: "native", decimals: 18 };
+    const bridging = { ...options, items: [{token:eth,amount:"0.5"},items[1],items[2]] };
+    bridgeValue = "499999999999999999";
+    await assert.rejects(prepare(bridging), /transaction value/);
+    bridgeValue = "501000000000000000";
+    await prepare(bridging);
     badRoute = true;
     await assert.rejects(prepare(options), /approval or network/);
   } finally {

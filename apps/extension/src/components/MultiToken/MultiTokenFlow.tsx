@@ -104,9 +104,13 @@ export default function MultiTokenFlow(props: Props) {
       setBusy(false);
     }
   };
-  if (review) return <ReviewScreen review={review} network={network} onBack={() => setReview(null)}
-    onDone={onDone} allowed={allowed && review.recipient === recipient && review.signer.accountId === signer.accountId &&
-      review.signer.fromAddress === fromAddress && review.signer.accountType === accountType} />;
+  // A price arriving during preparation must still participate in the firm decision.
+  const pricedReview = review?.output && !review.output.price && output?.price &&
+    output.chainId === review.output.chainId && output.address === review.output.address
+    ? { ...review, output: { ...review.output, price: output.price } } : review;
+  if (pricedReview) return <ReviewScreen review={pricedReview} network={network} onBack={() => setReview(null)}
+    onDone={onDone} allowed={allowed && pricedReview.recipient === recipient && pricedReview.signer.accountId === signer.accountId &&
+      pricedReview.signer.fromAddress === fromAddress && pricedReview.signer.accountType === accountType} />;
   if (selecting) {
     const initial = !hasSelection && initialToken && (props.mode === "swap" || initialAmount)
       ? assets.get(assetKey(initialToken)) : undefined;

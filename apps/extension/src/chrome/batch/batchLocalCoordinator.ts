@@ -4,6 +4,7 @@ import type { PendingRequestEffectLease } from "../requests/pendingRequestResolu
 import {
   processAtomic7702LocalBatch,
   type AtomicBatchHistoryMeta,
+  type AtomicBatchReview,
 } from "./batchAtomic7702Execution";
 import {
   trackAtomicBundleCompletion,
@@ -74,7 +75,8 @@ export async function processBatchTransactionAtomic7702InBackground(
   precomputedGasEstimates?: GasEstimate[],
   historyMeta?: AtomicBatchHistoryMeta,
   effectLease?: PendingRequestEffectLease,
-): Promise<void> {
+  review?: AtomicBatchReview,
+) {
   return processAtomic7702LocalBatch(
     {
       authorizeBeforeBroadcast: authorizePendingLocalBatchBroadcast,
@@ -90,5 +92,6 @@ export async function processBatchTransactionAtomic7702InBackground(
     precomputedGasEstimates,
     historyMeta,
     effectLease,
+    review,
   );
 }

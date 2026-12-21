@@ -130,6 +130,7 @@ test("focused transaction modules stay one-way and audit-sized", async () => {
     "transactions/bankrConfirmation.ts": 200,
     "transactions/requestActions.ts": 100,
     "transactions/swaps/types.ts": 60,
+    "transactions/swaps/review.ts": 35,
     "transactions/swaps/accountPolicy.ts": 130,
     "transactions/swaps/bankrLeg.ts": 180,
     "transactions/swaps/localBroadcast.ts": 140,
@@ -228,7 +229,7 @@ test("swap coordinators preserve account locks and effect leases", async () => {
     "beginPendingRequestEffectLease(",
     batchBinding,
   );
-  const batchEffect = batch.indexOf("void processSwapTxBankr(", batchLease);
+  const batchEffect = batch.indexOf("await processSwapTxBankr(", batchLease);
   assert.ok(batchBinding >= 0 && batchLease > batchBinding);
   assert.ok(batchEffect > batchLease);
 
@@ -238,7 +239,7 @@ test("swap coordinators preserve account locks and effect leases", async () => {
     atomicBinding,
   );
   const atomicEffect = atomic.indexOf(
-    "void processBatchTransactionAtomic7702InBackground(",
+    "await processBatchTransactionAtomic7702InBackground(",
     atomicLease,
   );
   assert.ok(atomicBinding >= 0 && atomicLease > atomicBinding);

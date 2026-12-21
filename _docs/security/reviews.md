@@ -119,5 +119,13 @@ Multi-token Send and Swap reuse the trusted UI swap handlers and existing
 account locks, signer adapters, session checks and native gas overrides.
 No provider method, content-script access or secret store is added. A plan
 does not resume after interruption. Every selected network requires a valid
-review, including contract-recipient consent for Send. Source transactions
-and destination settlement remain distinct. Grouped swap and bridge display metadata is described in STORAGE.md.
+review, including contract-recipient consent for Send. Check each native debit
+before grouping. Local swaps spend only the selected native amount. Bridges
+can also attach a separately displayed native fee. Bankr batches must match
+the encoded reviewed calls. Local atomic reviews bind the existing delegate,
+the target delegate and whether authorization is required. A changed or
+unreadable delegation stops the operation. Check the earliest quote expiry
+after signing and before submission. Never reuse a submitted nonce to recover
+from a history failure. Stop on a known revert or uncertain outcome and
+release only unused reservations. Source transactions and destination
+settlement remain distinct. See STORAGE.md for grouped bridge metadata.
