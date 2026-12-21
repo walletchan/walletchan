@@ -4,8 +4,7 @@
 > Date: 2026-07-10
 > Scope: Browser extension UI and navigation only
 
-This document defines the next visual and interaction-design direction for the
-WalletChan extension. The goal is to make WalletChan feel like a trustworthy,
+This document records the earlier extension redesign. The goal is to make WalletChan feel like a trustworthy,
 polished mobile wallet while preserving its unusually capable feature set and
 the existing Chakra UI architecture.
 
@@ -14,11 +13,9 @@ signature, authentication, storage, message-passing, or crypto behavior.
 
 Companion references:
 
-- [`WARM_MIDNIGHT.md`](./WARM_MIDNIGHT.md): current screen-by-screen WalletChan
-  branding decisions, approval status, and fresh-session handoff. This takes
-  precedence over historical screen targets in this document.
-- [`STYLING.md`](./STYLING.md): current theme token contract and historical
-  Bauhaus specification.
+- [DESIGN.md](../DESIGN.md) and the [WalletChan UI skill](../.agents/skills/walletchan-ui/SKILL.md)
+  supersede historical screen targets here.
+- [STYLING.md](./STYLING.md) covers tokens and component APIs.
 - [`THEME.md`](./THEME.md): current Chakra theme engine and authoring rules.
 - [`THEMING_PRD.md`](./THEMING_PRD.md): original Bauhaus/Midnight rollout and
   Midnight design brief.

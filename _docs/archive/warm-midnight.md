@@ -1,0 +1,698 @@
+# Historical Warm Midnight decisions
+
+Frozen context for earlier screen reviews. These notes can explain an existing
+behavior. Use current production code and the active design guide for new work.
+
+## 5. Approved surface decisions
+
+### 5.1 Unlock
+
+The unlock screen is the first completed Warm Midnight brand surface.
+
+- Keep the compact WalletChan wordmark header and hamburger/menu entry.
+- The animated mascot is the central identity moment.
+- The instruction below the mascot is centered and reads
+  `Enter password to unlock`.
+- The input placeholder is `Password`.
+- Remove generic `Welcome back` and `Unlock your wallet to continue` copy.
+- Remove the local-decryption/trust-information box from this screen.
+- The primary Unlock action uses the amber brand treatment.
+- Keep biometric unlock as the secondary large action when configured.
+- Pending requests use a lifted graphite notice directly below the header.
+  Its soft subtle frame retains the rounded unlock-screen treatment, while its
+  spacing and placement mirror the homepage pending-request banner: a bare
+  ringing bell at left, one centered label, and a bare chevron at right. The
+  unlock version stays graphite instead of using the homepage's full amber
+  fill, and stays still when reduced motion is requested. The count includes
+  unresolved Safe proposals as well as ordinary transaction, signature, batch,
+  and permission prompts. A Safe-only queue reads **N Pending Safe Requests**;
+  mixed queues retain the generic **N Pending Requests** label. Proposal
+  details remain hidden until the wallet is unlocked.
+- `Forgot password?` appears only after an incorrect password.
+- An incorrect-password label occupies a reserved position at the input's top
+  right so the rest of the layout does not move.
+- Invalid submission shakes the input; reduced motion receives a safe fallback.
+
+Mascot lifecycle:
+
+- Empty password, including input focus: sleeping.
+- First typed character: attentive.
+- Correct password or successful biometric ceremony: brief success state with
+  sparkles and one quiet sparkle cue, followed by the screen fade.
+- Incorrect password: invalid/concerned state with Manpu.
+- Automatic biometric prompt: attentive while the OS prompt is active.
+- Cancelled biometric prompt: return to the password-mode flow.
+- Manual biometric retry follows the same attentive/success/cancel behavior.
+- A visible success state is held for 500ms before fading so the reaction can
+  be perceived; reduced motion uses the shorter documented timing.
+- Password unlock must not trigger a passkey prompt after the homepage appears.
+- Successful biometric unlock must not trigger a second passkey prompt.
+
+Relevant files:
+
+- `components/UnlockScreen.tsx`
+- `components/UnlockMascot.tsx`
+- `components/UnlockMascot.css`
+- `components/unlockMascotState.ts`
+- `components/pendingUnlockRequestLabel.ts`
+- `components/SafeAccount/usePendingSafeProposalCount.ts`
+- `sounds/soundManager.ts`
+
+### 5.2 App header
+
+- Keep one mascot/logo at the left and the Anton WalletChan wordmark.
+- Keep Lock, Settings, and the compact menu affordance.
+- Do not restore the `$WCHAN`, WalletChan OS, or other permanent promotional
+  banner.
+- Do not add a second mascot elsewhere on the homepage.
+
+### 5.3 Homepage account identity
+
+- Use one compact account surface.
+- The whole account surface opens the account picker.
+- Show account avatar and display/ENS name on the first line.
+- Show the middle-truncated address below it with tightly grouped QR, copy, and
+  explorer actions where applicable.
+- Copy and explorer actions prevent the parent account-picker behavior.
+- Preserve a stable right-side chevron and sufficient separation between it
+  and the address actions at every supported width.
+- Address text may grow when the popup grows, but must yield before action
+  buttons and the chevron.
+- Do not show `Private key`, `Seed phrase`, `Bankr`, or another wallet-type tag
+  in the homepage account card.
+- Wallet-type details remain available inside account management.
+
+There is no global homepage network selector. Without a connected dapp, a
+global chain has no useful meaning.
+
+Account explorer behavior:
+
+- Clicking the explorer icon directly opens the active address on Ethereum
+  Etherscan.
+- Hovering the icon opens an opaque popover below it.
+- The pointer can move into the popover without closing it.
+- The popover lists enabled networks that have explorers; selecting one opens
+  the active address on that network's explorer.
+- Rows use round chain icons and Midnight visibility chips for transparent
+  artwork.
+- Explorer hover uses WalletChan amber, matching token-address explorer actions.
+
+Relevant files:
+
+- `components/AccountSwitcher.tsx`
+- `components/AccountExplorerMenu.tsx`
+- `components/AccountNetworkControls.tsx`
+- `components/MiddleTruncatedAddress.tsx`
+
+### 5.4 Per-tab account and chain model
+
+Do not undo these functional behaviors while styling account or dapp surfaces:
+
+- Each browser tab maintains its own selected account and injected-dapp chain.
+- A tab initially inherits the most recently active account.
+- After selection, changing another tab does not overwrite it.
+- Dapps receive the account selected for their tab.
+- An account switch emits `accountsChanged` only to a permitted dapp in that
+  tab.
+- A new tab inherits the account that was most recently active in the wallet.
+- Transaction and signature requests remain pinned to the initiating tab's
+  account.
+
+See the Account Selection and Address Synchronization sections of
+`IMPLEMENTATION.md` before changing this flow.
+
+### 5.5 Portfolio balance and quick actions
+
+- Portfolio balance is the primary homepage value.
+- Keep one stable four-column row: Send, Swap, Shield, More.
+- Every action owns an equal column and a consistent compact target; expansion
+  to popup-window or sidepanel width must not produce large uneven gaps.
+- The Send shortcut is the amber Warm Midnight emphasis.
+- Other actions remain quiet neutral/brand-supporting controls.
+- WalletConnect activity is represented by a small notification dot on More,
+  not a promotional card above the account.
+- The WalletConnect submenu entry carries the corresponding highlighted state.
+- Safe accounts reuse this exact row. Capability may disable Send, while Swap
+  and Shield stay visible but disabled until Safe proposal flows exist.
+- Do not add Approvals or Security buttons beneath the shared row. Pending Safe
+  proposals use one compact amber banner near the account identity: official
+  Safe mark, **Pending Safe Requests**, one total such as **2 pending
+  requests**, and a quiet **View** cue. The complete banner is the action
+  target. Account settings remains the security destination.
+- Safe Activity rows truncate action and origin context independently, convert
+  serialized service-origin JSON into a human app label, and suppress the
+  ordinary empty-transaction state whenever proposal activity is visible.
+- Terminal Safe Activity rows open as receipt-style **Transaction details**,
+  not live request reviews. Keep the originating dapp identity, Safe calls,
+  signer record, status, hashes, and explorer route; do not re-run simulation,
+  refresh approval authority, claim that a connected site is still waiting,
+  expose signing/execution/rejection controls, or render a sticky action footer.
+  Executed uses the semantic green checked pill, while Replaced and Cancelled
+  remain quiet neutral outcomes. Pending Activity rows may still open the live
+  request flow because they remain actionable.
+- Safe Requests uses an official Safe-marked app header, the standard account
+  identity/address utilities, a quiet header reload action, and one
+  separator-owned list. Rows use a chain logo, plain-language action, a
+  wallet/contact-resolved counterparty, and a compact color-independent
+  lifecycle label. Give each row a muted upper-left **Nonce #N** label using the
+  transaction's actual Safe nonce; same-nonce alternatives deliberately repeat
+  that value. Future Safe nonces may reference it with **Blocked · Execute nonce
+  #N first**; use a centered middle dot and do not show this copy for
+  non-sequencing failures. Do
+  not repeat the chain name or Safe-service origin in the row. There is no
+  standalone raw proposal form; reviewed wallet and dapp actions create
+  requests.
+- Keep unsigned **Reject** as the neutral secondary beside approval or
+  execution. If no signature exists it rejects locally; after any signature it
+  reads **Reject onchain**, uses the shared red danger treatment from signature
+  rejection, and opens a separately reviewed same-nonce rejection proposal.
+  That proposal uses **Sign rejection** and **Execute rejection** as its amber
+  commitment verbs. Its review keeps the no-asset-change summary to one
+  subdued, normal-weight line, titles the action **Reject pending transaction
+  #N** in the same secondary treatment, and places the semantic yellow **Needs
+  approval** pill at the right edge of the **Request details** heading row.
+  Locally **Available** signers use the same warning treatment. Back performs
+  navigation only, and no pending signed row receives a dismiss/hide shortcut.
+- Once execution crosses the broadcast boundary, replace the commitment action
+  with passive **Confirming onchain…** copy. Do not show Execute again, a normal
+  **Reconcile status** action, a green submitted-success panel, or a red error
+  panel for ordinary broadcast uncertainty. The state pill and footer carry
+  progress while background receipt reconciliation runs; deterministic failure
+  remains a labeled error only after reconciliation proves it. When every
+  trusted receipt RPC is unavailable, add one semantic-yellow notice reading
+  **RPC unavailable. WalletChan will keep checking automatically.** This is a
+  retrying infrastructure condition, not a red execution failure.
+
+Relevant file: `components/HomeQuickActions.tsx`.
+
+### 5.6 Injected dapp connection and homepage dock
+
+WalletChan now requires explicit account-visibility permission before an
+injected dapp receives accounts.
+
+- A first connection request opens a full-screen confirmation.
+- Permission is stored per exact trusted origin, not per account.
+- Returning approved sites do not prompt unnecessarily.
+- Whichever account the user selects for that tab is available to the approved
+  site.
+- Account access is not restricted to a manually selected subset of addresses.
+- Connected dapps remain manageable even when their tab is no longer open.
+
+Homepage dock rules:
+
+- The dock exists only on the homepage.
+- Send and Swap/Bridge use their own token/network context and do not show it.
+- If the current tab has no connected dapp, render no dock row at all.
+- The dock must update when navigation changes the URL within the same tab; it
+  must not require switching away and back.
+- When connected, the left region shows the dapp favicon, hostname, and
+  `Connected` status.
+- Hovering the connected status changes it to a padded red `Disconnect?`
+  action without disturbing the rest of the dock.
+- Disconnect is not duplicated inside the chain sheet.
+- Only the right chain region opens the network sheet.
+- The right-region highlight hugs the chain icon/name content with padding; it
+  must not paint an arbitrary half of the dock.
+
+Dapp network sheet:
+
+- Mobile bottom sheet, approximately 75% viewport height.
+- Respect the homepage maximum width in wider windows/sidepanels.
+- Include search at the top.
+- Sort networks with the largest portfolio balances first.
+- Show a small wallet/money icon beside a non-zero USD balance.
+- When a network balance is zero, leave the balance line empty.
+- Use round chain icons and visibility chips for transparent/dark logos.
+- Keep the dapp favicon on a physical light background where necessary.
+
+Connected-dapp management:
+
+- `More` contains a `Connected dapps` submenu entry rather than rendering the
+  entire list inline.
+- The submenu lists every persisted permission, not only currently open tabs.
+- The left/main portion of a dapp row opens the site in a new tab.
+- The entire trailing remove region is clickable and visually separated; it
+  revokes the permission so a future connection request prompts again.
+
+Relevant files:
+
+- `components/DappConnectionConfirmation.tsx`
+- `components/HomeDappDock.tsx`
+- `components/DappSiteIcon.tsx`
+- `components/ConnectedDappsView.tsx`
+- `components/MoreActionsView.tsx`
+- `chrome/dapp/connectionHandlers.ts`
+- `chrome/requests/dappPermissionStorage.ts`
+
+### 5.7 Portfolio tabs and chart
+
+- Root destinations are Assets, Positions, and Activity.
+- Selected Midnight tab uses the restrained amber underline, not a permanent
+  blue outlined tab.
+- The chart remains secondary to the total balance.
+- Positive chart color is semantic green.
+- Use a curved path rather than sharp linear corners.
+- Chart and token-list edges align cleanly.
+- Avoid the bottom-right double-radius artifact between chart and holdings.
+- Keep vertical spacing compact between tabs, performance label, chart, filter,
+  and list.
+
+### 5.8 Assets controls
+
+- The network filter, search action, and vertical three-dot menu sit below the
+  chart and immediately above the token list.
+- Search is an icon at rest. Clicking it replaces the control row with a full
+  search input.
+- The input filters holdings by token name or symbol.
+- Search and clear icons are vertically centered and the clear hover target
+  does not become an oversized floating block.
+- The portfolio menu opens a mobile action sheet containing:
+  - Refresh portfolio
+  - Unify balances and Auto filter chain
+  - Add custom token
+  - Hide tokens
+- Group refresh, display preferences, and token management with spacing and
+  dividers between groups. Keep labels and icons at full foreground contrast;
+  actions use semibold labels, preferences use regular weight, and enabled
+  preferences retain amber checkmarks.
+- Use compact sheet density with 44px action targets and 4px on each side of
+  group dividers to keep the five-option menu short.
+- Do not restore separate `+` and reload buttons beside the network filter.
+
+### 5.9 Asset rows and token action sheet
+
+- Token logos and token typography are deliberately compact.
+- The complete row is one click target.
+- Remove inline copy and three-dot actions from the row.
+- Clicking a token opens its action sheet.
+- The sheet respects the same maximum width as the homepage/network sheet.
+- Header format is a single line: token logo + token name + `on` + chain logo +
+  chain name.
+- Actions include icons and use this order:
+  1. Send
+  2. Swap
+  3. Address, when the asset has a real contract address
+  4. Edit token, for locally editable tokens
+  5. Hide token, isolated at the bottom
+- Address uses middle truncation and keeps copy/explorer beside the `Address`
+  label.
+- Native assets must not show a fake `0x0000...` address entry.
+- Hide token is red on the neutral resting surface. In Bauhaus, its red filled
+  hover uses a contrasting visible foreground.
+
+### 5.10 Aggregate assets
+
+When `All networks` is selected, WalletChan aggregates canonical copies of
+specific assets across supported built-in mainnets:
+
+- ETH, only on built-in mainnets where ETH is the native currency.
+- Canonical USDC, using the verified address map in `canonicalTokens.ts`.
+- Canonical USDT, using the verified address map in `canonicalTokens.ts`.
+- Do not aggregate arbitrary same-symbol tokens, bridged lookalikes, testnets,
+  or custom networks without verified canonical identity.
+
+Aggregate row behavior:
+
+- Show combined token amount and USD value.
+- Show `N networks` beside the symbol.
+- Place the disclosure arrow immediately beside the network count so the row
+  remains aligned with ordinary holdings.
+- Expanded chain rows use the token logo with a smaller chain badge overlay,
+  consistent with normal asset identity.
+- The expanded region uses a slightly lighter surface and square joins; do not
+  create a rounded nested card.
+
+### 5.11 Low-value assets
+
+- The low-value group is a noise-control mechanism, not a strict price rule.
+- Always keep up to the four largest holdings outside the group.
+- Only create the low-value group when the account has at least five holdings.
+- If an account has only one to four low-value assets, show them normally.
+- The collapsed summary shows `Low-value assets`, combined value, and the asset
+  count. Remove the redundant `Assets worth less than $0.10 each` line.
+- Keep the asset count on one line at compact widths.
+- Expanding the group scrolls the page just enough to bring its holdings into
+  view.
+
+### 5.12 Network filter
+
+- `All networks` is the default portfolio scope.
+- The filter picker must not clip selected-row corner/focus treatment.
+- Long custom-network and testnet names remain readable.
+- Chain logos are round and receive a visibility chip where needed.
+
+### 5.13 Activity
+
+- Activity uses one defined-edge list surface below the shared network filter.
+  Date groups are quiet recessed section markers inside that owner; they are
+  not separate cards and do not introduce decorative rules outside the list.
+- Transaction rows reuse the Assets list grid and spacing: compact identity at
+  left, intent and context in the flexible middle column, and tabular financial
+  or status metadata on one trailing rail.
+- Rows use a 64px compact rhythm. Explorer controls stay at the 24px minimum
+  target height so they do not inflate the intent line or detach it from the
+  context line below. Bridge rows add one 2px spacing step between their two
+  lines to offset the denser dual-chain explorer treatment.
+- Keep each row to two scanning lines. Long non-financial intents may span the
+  complete content width; sends reserve the trailing first line for the signed
+  amount. Function selectors are converted to readable sentence case.
+- Intent and context use character-level single-line truncation, preserving the
+  readable beginning of long actions and hostnames instead of dropping the
+  complete final word at compact widths.
+- Outgoing amounts keep a visible minus sign and semantic loss color. Exact
+  1-99,999 base-unit values for 18-decimal assets use `wei`; other tiny values
+  stay as readable decimals when room permits and switch to subscript-zero
+  notation at compact widths. Dust beyond the row's six-decimal summary
+  precision is omitted rather than rendering a misleading zero tail; exact
+  precision remains available in transaction details.
+- Status is an inline icon plus label, never a detached pill. Confirmed,
+  pending, failed, bridge, and force-inclusion states remain understandable
+  without color and share the second trailing line with relative time.
+- The complete transaction identity/content area opens the full-screen detail
+  destination. Explorer actions occupy the first line's rightmost edge while
+  status and relative time occupy the second line's rightmost edge. The row
+  uses an overlay details button with explorer siblings, so explorer clicks
+  never open details and fulfilled bridges expose distinct chain-marked links.
+- Activity, Assets, and Positions retain independent scroll offsets. Activity
+  remains mounted while hidden so its async history load cannot collapse the
+  shared scroll owner, and returning from transaction details reapplies the
+  saved offset after history content is ready.
+- Cached token media follows the same inert-image rule as Assets: transparent,
+  unavailable, or stale cache entries render visible symbol initials.
+- Address-bearing send and clear-signing context resolves against the current
+  contact book and wallet account names instead of freezing the historical
+  label. Contact add/edit broadcasts and account add/rename broadcasts update
+  mounted Activity rows immediately, including while the tab is hidden.
+- Different-asset swaps and bridges use a lightly overlapping horizontal pair
+  of readable token marks in source-to-destination order. Same-asset bridges
+  collapse duplicate marks into one larger token identity; their title and
+  right-edge explorer controls already communicate the chain transition.
+- Website and protocol favicons use the same rounded-square identity frame as
+  Positions and fill a 28px frame edge to edge inside the stable 32px media
+  slot, while tokens and chain identities remain circular. Shape alone
+  therefore separates dapp activity from asset activity at scanning speed.
+- The full filtered history remains available in the Activity scroll owner;
+  the root tab does not silently truncate after ten entries.
+- Preview coverage uses deterministic send, swap, batch, bridge, name-service,
+  pending, and failed entries and is reviewed at compact, popup, popup-window,
+  and sidepanel widths in both themes and all three signing wallet fixtures.
+
+Relevant files:
+
+- `components/Activity/ActivityList.tsx`
+- `components/Activity/ActivityItem.tsx`
+- `components/Activity/ActivityMedia.tsx`
+- `components/Activity/ActivityStatus.tsx`
+- `components/Activity/ActivityExplorerActions.tsx`
+- `components/Activity/useActivityExplorers.ts`
+- `components/Activity/activityModel.ts`
+
+### 5.14 Add account
+
+- The root Add account screen is a concise 2-by-2 account-type launcher.
+- Private key, seed phrase, Bankr API, and view-only setup each open as a
+  focused child screen with their own title, fields, validation, and action.
+- Back from a type-specific screen returns to the account-type launcher; Back
+  from the launcher returns to the account list.
+- Keep Bankr visibly unavailable when a Bankr account already exists, without
+  hiding the account type.
+- Keep the launcher surfaces neutral, with restrained semantic color confined
+  to the account-type icons. Bankr uses its real product mark rather than a
+  generic bot glyph.
+- Seed phrase setup continues to expose saved seed groups for deriving another
+  address before offering a new phrase flow. When no saved group exists,
+  selecting Seed phrase opens the import-or-create choice directly instead of
+  showing an empty interstitial.
+- Final account-creation actions use the amber brand treatment. Validation,
+  encryption, and background account handlers remain unchanged.
+- Safe setup is a compact two-path flow: Find by owner or enter a Safe address.
+  Use Safe's official monogram for Safe identity. Owner discovery needs no
+  permanent helper copy; manual entry keeps one short supporting line.
+  Discovery mechanics belong in progress and error states.
+- In the untouched state, a quiet horizontal divider with centered **or**
+  separates owner discovery from manual entry. Owner discovery has no helper
+  copy inside or above its selector. Selecting an owner removes the divider and
+  complete manual-address path, leaving discovery and Safe results in focus.
+- Owner selection or change immediately shows a horizontally centered spinner
+  and **Finding Safes…** status. Once the visible-network total resolves, the
+  same stable status row reports **Checked 0 of N networks…** and advances with
+  each batch; there is no empty transition between selection and progress.
+- Manual Safe-address scanning centers its **Checking networks…** spinner and
+  status in the same way, keeping progress treatment consistent across paths.
+- When a selected or manually entered Safe resolves, bring the **Verified
+  Safe** heading to the start of the scroll area. Match transaction Advanced
+  details: smooth movement normally and instant movement under reduced motion.
+- Discovered Safe rows keep the address as a large independent selection
+  target. Copy and first-verified-chain explorer controls sit beside it as
+  separate 24px actions, followed by the verified-chain marks; utility actions
+  never select the Safe.
+- Safe import review does not repeat the address or a verified-network count.
+  Verified-chain logos sit beside the section heading; each defined-edge chain
+  card leads with network identity, then labeled threshold and balance facts,
+  followed by plain-language owner rows. Safe version is quiet metadata and
+  the explorer remains attached to its chain.
+
+### 5.15 Transaction review
+
+- The screen follows one decision path: requesting dapp and plain-language
+  action, estimated balance changes, clear-signed request details, then
+  advanced tooling.
+- The former `Expected outcome` box is replaced by a compact masthead. Dapp
+  identity and chain establish context first; the action follows beneath one
+  separator without repeating the hostname in oversized copy.
+- A small amber review marker supplies WalletChan warmth without competing
+  with the final amber Confirm action.
+- Request details read as a compact ledger with sentence-case labels, neutral
+  network identity, row separators, and no duplicated origin/signer rows.
+- Asset direction remains explicit in text and signed amounts. Do not use a
+  decorative colored rail beside every asset row. The parent owns the
+  `Estimated changes` heading; the simulator must not add a second disclosure
+  heading inside it.
+- The pinned decision region shows the signing account and network fee above
+  Reject/Confirm. Local accounts expose Slow, Standard, Fast, and Custom in an
+  anchored upward popover; opening it must never move the action buttons out of
+  the viewport. Bankr keeps its managed-fee readout.
+- Calldata, digest, Tenderly, and batching controls remain behind Advanced
+  details. Technical surfaces use defined edges without resting shadows.
+  Midnight's active calldata tab uses a thin amber rule rather than a second
+  filled action color.
+- The final single-transaction `Confirm` button uses `variant="brand"` so the
+  commit action is WalletChan amber. Do not replace it with the blue `primary`
+  variant during confirmation refactors. Reject remains the neutral secondary
+  action.
+- Preserve every simulation warning, copy/explorer affordance, pending-request
+  control, force-inclusion option, and Bankr/private-key/seed-phrase execution
+  path while changing this composition.
+
+### 5.16 Transaction details
+
+- Transaction details is the post-submission counterpart to transaction review,
+  not a separate dashboard. It follows the same readable hierarchy: requesting
+  identity and network status, actual balance changes, human-readable action,
+  compact transaction metadata, then technical diagnostics.
+- Confirmed, pending, and failed state always pairs its semantic color with an
+  icon and text. Failure detail follows the status immediately; bridge progress
+  names its terminal or in-flight state.
+- Actual asset movement reuses the request review's explicit Send and Receive
+  direction groups, signed tabular values, token identity fallbacks, and
+  destination-chain context. A bridge uses one compact directional ledger with
+  source and destination chain identities, aligned signed token values,
+  chain-correct explorer actions, settlement state, and the provider route.
+- Transaction details does not repeat the already-established chain in the
+  Balance changes heading. Token identities use the request-review 28px scale,
+  expose the shared contract popover, and align counterparty metadata beneath
+  the symbol. Non-zero dust remains visible through exact wei or compact
+  subscript-zero notation.
+- Human-readable submission snapshots paint synchronously. ERC-7730 descriptors
+  may enrich the same rounded summary surface with decoded fields, but must not
+  replace it with a loading, empty, or visually detached card. Current
+  wallet/contact labels continue to win inside shared address controls.
+- Same-chain swaps use one Action/From/To ledger; EIP-7702 delegation changes
+  use Action/Delegate/Policy or Result rows; ERC-7715 revocations retain their
+  receipt-specific permission ledger. Generic deployments and undecoded calls
+  still show a truthful Action row while leaving Advanced details open.
+- Atomic batch calls keep the shared call list and amber count. Sequential
+  fallback receipts identify the submitted call number without presenting the
+  execution as atomic. Force inclusion uses one L1-deposit/L2-inclusion ledger,
+  and broadcast uncertainty remains an explicit in-progress state.
+- Compact post-submission metadata owns the paid or maximum gas-fee pill, the
+  signing-account identity pill, sequential-call context, and centered quiet
+  timestamp. Fiat leads the comfortably padded gas pill, with three meaningful
+  native decimals beneath and full native precision available on hover and in
+  its accessible name. The
+  transaction hash is not repeated: the primary correct-chain explorer action
+  sits beside the chain in the status line. Force-inclusion's distinct L1/L2
+  links remain in its progress ledger.
+- Function, From/To, raw value, calldata/deploy bytes, and gas diagnostics live
+  behind one native Advanced details disclosure. Technical surfaces use one
+  defined edge, quiet separators, and no resting shadow.
+- Preserve force-inclusion L1/L2 state and explorer links, rebroadcast behavior,
+  receipt enrichment, bridge settlement data, metadata fallback, back-scroll
+  restoration, and wallet-type-neutral history rendering.
+
+### 5.17 dapp3 browser
+
+- The standalone `browse.html` launcher uses the canonical Midnight graphite
+  elevation ramp rather than its legacy emerald-on-black palette.
+- Amber is reserved for the mascot spotlight, Open action, example hover, and
+  fallback dapp identity; keyboard focus remains financial blue.
+- The resolver is one focused decision path with a visible field label,
+  inline text error, and native keyboard-operable controls.
+- Favorite dapps appear first and may represent either resolver-backed sites or
+  ordinary HTTP(S) dapps saved from the connected list. Connected dapps follow
+  in a three-row scroll region, with last-used context, direct canonical-origin
+  navigation, and hover/focus favorite and disconnect actions. Recent
+  ENS/GNS/onchain dapps remain last in the same restrained, responsive
+  4/3/2-column tile grammar.
+- The resolver input filters connected dapps by hostname, title, and origin as
+  the user types. Runtime/storage events plus focus and visibility reconciliation
+  keep favorites, cached sites, and permissions current without page reload.
+- The same field is a compact command surface: normal credential-free HTTPS
+  URLs get a direct-open row, while free text receives debounced DefiLlama
+  directory suggestions. The elevated graphite result list supports arrow-key
+  selection, Escape dismissal, loading/error feedback, and safe-raster marks.
+  Directory progress reuses the shared Midnight three-dot pulse used by
+  simulation and gas estimation instead of introducing a browser-only loader.
+- Suggestion rows preserve the launcher by opening their validated HTTPS dapp
+  in a new tab. Hover, keyboard selection, or focus reveals a compact trailing
+  star; it favorites the dapp without opening it and uses the same filled amber
+  saved state as connected-dapp cards.
+- The top-level browser-only connected-site read is bounded and sanitized;
+  existing interstitial routing and remote-image safety remain unchanged.
+- Image-backed dapp marks use the same near-white contrast canvas and neutral
+  edge as More → Connected dapps so transparent dark artwork remains legible.
+  Generated letter fallbacks and the browser mascot now use that same white
+  canvas instead of an amber wrapper. Raster marks are larger with rounded
+  image corners while the outer tile geometry stays fixed.
+- A populated browser search field shows a bare 36px clear icon immediately to
+  the left of Open, without a resting border or background. Clearing retains
+  focus, closes the current result state, and leaves the field ready for a new
+  query.
+
+## Address controls and contacts
+
+Every displayed `0x` address still follows the repository standard:
+
+- Middle truncation where space is constrained.
+- Inline copy feedback using Copy -> Check, never a toast.
+- Correct-chain explorer link when chain context exists.
+- The homepage account's no-global-chain exception defaults to Etherscan and
+  offers other explorers through the hover popover.
+- Saved Address Book labels are the first text identity across address,
+  account, signer, and delegate surfaces, ahead of wallet names and public
+  name/API labels. Resolved avatars remain independent and may still accompany
+  the user label. Address overflow
+  disclosures keep copy/explorer together and place Add/Edit contact beneath
+  them. Batch-call targets use this same labeled-address pill instead of a
+  separate copy/explorer chip. When adding a new contact from a pill, its
+  current wallet, public-name, or API label seeds the Label field; raw and
+  truncated address fallbacks do not. The Address Book itself uses the
+  full-screen searchable list grammar.
+  Contact rows keep the user label primary, show a cached public primary name
+  instead of the truncated address when one exists, and replace the blockie
+  with a safely cached resolved avatar when available. The deterministic
+  blockie remains visible while an avatar loads and whenever none exists.
+  Its address field resolves supported name services in place with quiet
+  loading, resolved-address, and corrective error states before Save.
+  Send autocomplete suggestions use the same compact avatar/name/address
+  identity stack while preserving arrow-key, Enter, and Escape behavior.
+  Selecting a known contact or wallet keeps that identity stable in the
+  recipient header without a transient resolver status.
+  The full Send contact group reuses the Address Book's editable row and
+  deletion dialog, including its explicit drag handle. Pointer, touch, and
+  keyboard reordering is available with an unfiltered list; searching keeps
+  rows selectable and editable but pauses ordering until the filter is clear.
+  A quiet plus action remains aligned to the Contacts heading in Send and opens
+  the same shared Add contact dialog, including when no contacts are saved.
+
+## Confirmation details
+
+Transaction-like decisions use `ConfirmationScreen` with a fixed reading
+order: requesting identity and plain-language action, financial impact
+(`AssetDeltaRow`), request context, then `InlineDisclosure` for advanced
+technical detail. The single-transaction screen keeps the pinned signer and
+network-fee selector directly above Reject/Confirm; local accounts open an
+upward fee-tier popover so the decision buttons remain visible.
+
+
+Fee-asset selection reuses the compact `ActionSheet`: each native/USDC choice
+shows its token logo, amount, fiat estimate, balance, and a text insufficiency
+state; the compact trigger repeats the selected token logo. USDC preparation
+uses the shared transaction-fee `ShapesLoader` beside “Estimating Fees”, not a
+provider-specific progress sentence. Keep Pimlico, EntryPoint, paymaster,
+allowance, nonce, and one-time delegate details inside the existing Advanced
+disclosure; only the material one-time-upgrade warning appears in the primary
+review.
+
+A strict standalone ERC-20 `approve(address,uint256)` request skips the
+financial-impact section entirely, including approval revocation with amount
+zero. Its editable Request details approval surface already owns token,
+allowance, spender, and mutation controls. Nested approvals,
+`increaseAllowance`, permits, multicalls, batches, and Safe requests retain
+Estimated changes. Within that shared simulation surface, approval changes use
+one separator-led allowance ledger rather than a tinted nested warning card:
+one semantic `Approval changed` heading, token identity, then aligned
+allowance/spender/expiration rows. Do not repeat helper text or an
+increase/unlimited status beneath the token name; the bold allowance row owns
+the exact state, while warning iconography and color establish urgency. When
+approval changes and asset deltas coexist, place one full-width subtle divider
+between the approval ledger and the Send/Receive groups.
+
+A verified nonzero ERC-20 allowance that remains after an outgoing asset
+change uses one distinct, unboxed warning region after the Send/Receive groups.
+Lead it with a full-width divider and a restrained amber tint, then show token
+logo/symbol, concise `Approval remains` copy, and one compact 36px `Revoke?`
+action. Give the action a warning-toned fill, border, and foreground so it
+remains visible against the warning wash without competing with the final
+confirmation action. The token symbol must reuse the asset-row contract
+popover for address, copy, and explorer disclosure. Do not fetch or display
+spender names in this space-constrained region. Explain that the action
+appends a batch revoke call in a hover/focus popover, and keep disabled reasons
+inline and specific. With multiple actionable rows, add one compact centered
+`Revoke all` control beneath them; retain the per-token actions and use one
+loading state for the atomic bulk mutation. Hide the bulk control as soon as
+fewer than two uncompleted rows remain. When this is the final Estimated changes group, consume
+the parent's bottom padding and let its overflow clipping supply the shared
+lower corner radius. Do not wrap this region in a nested card, introduce a
+modal, repeat the asset amount, or reuse the approval-change ledger above the
+asset deltas; the visual order must read as asset consequence first, optional
+cleanup second.
+
+Native-gas Private Key, Seed Phrase, and Ledger confirmations place the
+editable address nonce immediately below Add to batch in that same Advanced
+disclosure. Use one compact label/value row with a small decimal field and
+validation text only when needed; never surface it for Bankr or view-only
+accounts, and never imply that an EOA transaction nonce controls a fee-token
+UserOperation or force-inclusion deposit.
+Post-submission Transaction details repeat the signed address nonce as the
+final Advanced-details row, after confirmed or estimated gas diagnostics.
+
+Pending local/Ledger Transaction details place one centered pair of compact,
+natural-width 32px actions directly after status: a quiet outlined danger
+**Cancel** action and amber brand **Speed Up** commitment. Both open the normal
+transaction review rather than acting inline. Replacement review uses an
+intent-token info/warning notice, a locked
+compact nonce row, locked transaction content, native fee payment, and the
+existing editable gas popover; a below-floor gas choice gets concise inline
+error text instead of another card or dialog. Speed Up alone adds the concise
+resubmission notice while retaining the original request identity, simulation,
+clear-signing summary, and action language. Cancel needs no explanatory card.
+Its Activity row uses the WalletChan mark, “Cancel Transaction”, and no
+redundant second line; the title spans both text tracks so it sits on the
+mark's vertical centerline while status metadata remains on the lower track.
+Dropped transactions use the warning status language, distinct from execution
+failures.
+
+The outcome masthead is the only deliberately emphasized content surface. Asset direction
+always has a text label or signed amount in addition to semantic color. Review
+default, long-number, and disabled/error states at
+`/preview/decision-primitives` and the production `/preview/tx` route.
+
+ERC-7715 permission review follows that same decision path. Reusable authority
+is explained before its editable amount/time controls; the destination chain
+lives beside the permission-limits heading; delegate identity and app-provided
+reason form one separator-led context surface; and request type, manager,
+caveats, terms, and raw JSON live in one scroll-aware Advanced details
+disclosure. The pinned signer stays in the sticky footer with secondary Reject
+and amber Grant permission actions. Do not repeat origin, signer, or network in
+the body, and do not render individual caveats as nested cards.

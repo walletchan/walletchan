@@ -10,7 +10,7 @@ description: Research and verify EVM chain metadata, WalletChan feature support,
 1. Read the repo guidance first when working inside WalletChan:
    - `AGENTS.md`
    - `_docs/ADD_CHAIN.md`
-   - `_docs/IMPLEMENTATION.md`
+   - `_docs/implementation/chains.md` for runtime chain selection and registry behavior
    - `_docs/SWAP.md` when swap support is relevant
    - `_docs/SAFE_ACCOUNTS.md` when Safe support is relevant
    - `_docs/7702.md` when EIP-7702 support is relevant

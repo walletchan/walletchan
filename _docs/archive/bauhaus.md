@@ -1,0 +1,877 @@
+# Historical Bauhaus brief
+
+Frozen visual brief for the original extension theme. Current theme contracts
+and component APIs supersede the code examples below.
+
+## 1. Design Philosophy
+
+The Bauhaus style embodies the revolutionary principle "form follows function" while celebrating pure geometric beauty and primary color theory. This is **constructivist modernism**—every element is deliberately composed from circles, squares, and triangles. The aesthetic should evoke 1920s Bauhaus posters: bold, asymmetric, architectural, and unapologetically graphic.
+
+**Vibe**: Constructivist, Geometric, Modernist, Artistic-yet-Functional, Bold, Architectural
+
+**Core Concept**: The interface is not merely a layout—it is a **geometric composition**. Every section is constructed rather than designed. Think of the page as a Bauhaus poster brought to life: shapes overlap, borders are thick and deliberate, colors are pure primaries (Red #D02020, Blue #1040C0, Yellow #F0C020), and everything is grounded by stark black (#121212) and clean white.
+
+**Key Characteristics**:
+
+- **Geometric Purity**: All decorative elements derive from circles, squares, and triangles
+- **Hard Shadows**: 4px and 8px offset shadows (never soft/blurred) create depth through layering
+- **Color Blocking**: Entire sections use solid primary colors as backgrounds
+- **Thick Borders**: 2px and 4px black borders define every major element
+- **Asymmetric Balance**: Grids are used but intentionally broken with overlapping elements
+- **Constructivist Typography**: Massive uppercase headlines with tight tracking
+- **Functional Honesty**: No gradients, no subtle effects—everything is direct and declarative
+
+## 2. Design Token System (Chakra UI Theme)
+
+### Theme Configuration
+
+```typescript
+// theme.ts
+import { extendTheme, type ThemeConfig } from "@chakra-ui/react";
+
+const config: ThemeConfig = {
+  initialColorMode: "light",
+  useSystemColorMode: false,
+};
+
+const theme = extendTheme({
+  config,
+  colors: {
+    bauhaus: {
+      background: "#F0F0F0",
+      foreground: "#121212",
+      red: "#D02020",
+      blue: "#1040C0",
+      yellow: "#F0C020",
+      border: "#121212",
+      muted: "#E0E0E0",
+      white: "#FFFFFF",
+    },
+  },
+  fonts: {
+    heading: "'Outfit', sans-serif",
+    body: "'Outfit', sans-serif",
+  },
+  fontWeights: {
+    medium: 500,
+    bold: 700,
+    black: 900,
+  },
+  radii: {
+    none: "0",
+    full: "9999px",
+  },
+  shadows: {
+    bauhaus: {
+      sm: "3px 3px 0px 0px #121212",
+      md: "4px 4px 0px 0px #121212",
+      lg: "6px 6px 0px 0px #121212",
+      xl: "8px 8px 0px 0px #121212",
+    },
+  },
+  borders: {
+    bauhaus: {
+      thin: "2px solid #121212",
+      thick: "4px solid #121212",
+    },
+  },
+  components: {
+    // Component-specific styles defined below
+  },
+});
+
+export default theme;
+```
+
+### Colors (Single Palette - Light Mode)
+
+The palette is strictly limited to the Bauhaus primaries, plus stark black and white.
+
+| Token                | Value     | Usage                         |
+| -------------------- | --------- | ----------------------------- |
+| `bauhaus.background` | `#F0F0F0` | Off-white canvas              |
+| `bauhaus.foreground` | `#121212` | Stark Black text/borders      |
+| `bauhaus.red`        | `#D02020` | Bauhaus Red (primary actions) |
+| `bauhaus.blue`       | `#1040C0` | Bauhaus Blue (sections)       |
+| `bauhaus.yellow`     | `#F0C020` | Bauhaus Yellow (accents)      |
+| `bauhaus.border`     | `#121212` | Thick, distinct borders       |
+| `bauhaus.muted`      | `#E0E0E0` | Muted backgrounds             |
+
+### Typography
+
+- **Font Family**: **'Outfit'** (geometric sans-serif from Google Fonts). This typeface's circular letterforms and clean geometry perfectly embody Bauhaus principles.
+- **Font Import**: `Outfit:wght@400;500;700;900`
+
+**Heading Styles (Responsive)**:
+
+```typescript
+// In theme components
+Heading: {
+  baseStyle: {
+    fontFamily: "'Outfit', sans-serif",
+    fontWeight: "black",
+    textTransform: "uppercase",
+    letterSpacing: "tighter",
+    lineHeight: "0.9",
+  },
+  sizes: {
+    "4xl": {
+      fontSize: { base: "2.5rem", sm: "3.75rem", lg: "6rem" }, // 40px → 60px → 96px
+    },
+    "3xl": {
+      fontSize: { base: "1.875rem", sm: "2.25rem", lg: "3rem" }, // 30px → 36px → 48px
+    },
+    "2xl": {
+      fontSize: { base: "1.5rem", sm: "1.875rem", lg: "2.25rem" }, // 24px → 30px → 36px
+    },
+  },
+}
+```
+
+**Text Weights**:
+
+| Usage       | Weight                | Additional Styles                                     |
+| ----------- | --------------------- | ----------------------------------------------------- |
+| Headlines   | `fontWeight="black"`  | `textTransform="uppercase"` `letterSpacing="tighter"` |
+| Subheadings | `fontWeight="bold"`   | `textTransform="uppercase"`                           |
+| Body        | `fontWeight="medium"` | Default                                               |
+| Labels      | `fontWeight="bold"`   | `textTransform="uppercase"` `letterSpacing="widest"`  |
+
+### Radius & Border
+
+- **Radius**: Binary extremes—either `borderRadius="none"` (0px) for squares/rectangles or `borderRadius="full"` (9999px) for circles. No in-between rounded corners.
+- **Border Widths**:
+  - Mobile: `border="2px solid"` with `borderColor="bauhaus.border"`
+  - Desktop: `border="4px solid"` with `borderColor="bauhaus.border"`
+  - Navigation/Major divisions: `borderBottom="4px solid"` with `borderColor="bauhaus.border"`
+
+### Shadows/Effects
+
+**Hard Offset Shadows** (inspired by Bauhaus layering):
+
+```typescript
+// Usage with sx prop or boxShadow
+boxShadow = "3px 3px 0px 0px #121212"; // Small
+boxShadow = "4px 4px 0px 0px #121212"; // Medium
+boxShadow = "6px 6px 0px 0px #121212"; // Large
+boxShadow = "8px 8px 0px 0px #121212"; // XL
+
+// Or using theme tokens
+boxShadow = "bauhaus.md";
+```
+
+**Button Press Effect** (using sx or \_active):
+
+```tsx
+_active={{
+  transform: "translate(2px, 2px)",
+  boxShadow: "none",
+}}
+```
+
+**Card Hover** (using sx or \_hover):
+
+```tsx
+_hover={{
+  transform: "translateY(-4px)",
+}}
+transition="transform 0.2s ease-out"
+```
+
+**Patterns** (using pseudo-elements or Box):
+
+```tsx
+// Dot grid pattern
+<Box
+  _before={{
+    content: '""',
+    position: "absolute",
+    inset: 0,
+    backgroundImage: "radial-gradient(#fff 2px, transparent 2px)",
+    backgroundSize: "20px 20px",
+    opacity: 0.5,
+  }}
+/>
+```
+
+## 3. Component Stylings
+
+### Buttons
+
+**Chakra Button Variants**:
+
+```typescript
+// In theme.ts components.Button
+Button: {
+  baseStyle: {
+    fontWeight: "bold",
+    textTransform: "uppercase",
+    letterSpacing: "wider",
+    borderRadius: "none",
+    border: "2px solid",
+    borderColor: "bauhaus.border",
+    transition: "all 0.2s ease-out",
+    _active: {
+      transform: "translate(2px, 2px)",
+      boxShadow: "none",
+    },
+  },
+  variants: {
+    primary: {
+      bg: "bauhaus.red",
+      color: "white",
+      boxShadow: "4px 4px 0px 0px #121212",
+      _hover: {
+        bg: "bauhaus.red",
+        opacity: 0.9,
+      },
+    },
+    secondary: {
+      bg: "bauhaus.blue",
+      color: "white",
+      boxShadow: "4px 4px 0px 0px #121212",
+      _hover: {
+        bg: "bauhaus.blue",
+        opacity: 0.9,
+      },
+    },
+    yellow: {
+      bg: "bauhaus.yellow",
+      color: "bauhaus.foreground",
+      boxShadow: "4px 4px 0px 0px #121212",
+      _hover: {
+        bg: "bauhaus.yellow",
+        opacity: 0.9,
+      },
+    },
+    outline: {
+      bg: "white",
+      color: "bauhaus.foreground",
+      boxShadow: "4px 4px 0px 0px #121212",
+      _hover: {
+        bg: "gray.100",
+      },
+    },
+    ghost: {
+      border: "none",
+      boxShadow: "none",
+      _hover: {
+        bg: "gray.200",
+      },
+      _active: {
+        transform: "none",
+      },
+    },
+  },
+  sizes: {
+    md: {
+      px: 6,
+      py: 3,
+      fontSize: "sm",
+    },
+    lg: {
+      px: 8,
+      py: 4,
+      fontSize: "md",
+    },
+    xl: {
+      px: 12,
+      py: 6,
+      fontSize: "xl",
+    },
+  },
+}
+```
+
+**Pill Variant** (for rounded buttons):
+
+```tsx
+<Button variant="primary" borderRadius="full">
+  Pill Button
+</Button>
+```
+
+### Cards
+
+**Card Component Style**:
+
+```tsx
+<Box
+  bg="white"
+  border="4px solid"
+  borderColor="bauhaus.border"
+  boxShadow="8px 8px 0px 0px #121212"
+  position="relative"
+  p={6}
+  _hover={{
+    transform: "translateY(-4px)",
+  }}
+  transition="transform 0.2s ease-out"
+>
+  {/* Geometric decorator in top-right corner */}
+  <Box
+    position="absolute"
+    top={2}
+    right={2}
+    w={2}
+    h={2}
+    bg="bauhaus.red" // or blue/yellow, cycle through
+    borderRadius="full" // or "none" for square
+  />
+  {/* Card content */}
+</Box>
+```
+
+**Triangle Decorator** (using CSS clip-path):
+
+```tsx
+<Box
+  position="absolute"
+  top={2}
+  right={2}
+  w={2}
+  h={2}
+  bg="bauhaus.yellow"
+  clipPath="polygon(50% 0%, 0% 100%, 100% 100%)"
+/>
+```
+
+### Accordion (FAQ)
+
+```tsx
+<Accordion allowToggle>
+  <AccordionItem
+    border="4px solid"
+    borderColor="bauhaus.border"
+    boxShadow="4px 4px 0px 0px #121212"
+    mb={4}
+  >
+    {({ isExpanded }) => (
+      <>
+        <AccordionButton
+          bg={isExpanded ? "bauhaus.red" : "white"}
+          color={isExpanded ? "white" : "bauhaus.foreground"}
+          _hover={{ bg: isExpanded ? "bauhaus.red" : "gray.100" }}
+          p={4}
+        >
+          <Box
+            flex="1"
+            textAlign="left"
+            fontWeight="bold"
+            textTransform="uppercase"
+          >
+            Question Title
+          </Box>
+          <AccordionIcon
+            transform={isExpanded ? "rotate(180deg)" : "rotate(0deg)"}
+            transition="transform 0.2s"
+          />
+        </AccordionButton>
+        <AccordionPanel
+          bg="#FFF9C4"
+          borderTop="4px solid"
+          borderColor="bauhaus.border"
+          p={4}
+        >
+          Answer content here...
+        </AccordionPanel>
+      </>
+    )}
+  </AccordionItem>
+</Accordion>
+```
+
+## 4. Layout & Spacing
+
+**Container**:
+
+```tsx
+<Container maxW="7xl" px={{ base: 4, md: 6, lg: 8 }}>
+  {/* Content */}
+</Container>
+```
+
+**Section Padding**:
+
+```tsx
+<Box py={{ base: 12, md: 16, lg: 24 }} px={{ base: 4, md: 6, lg: 8 }}>
+  {/* Section content */}
+</Box>
+```
+
+**Grid Systems**:
+
+```tsx
+// Stats Grid (4 columns on desktop)
+<SimpleGrid
+  columns={{ base: 1, sm: 2, lg: 4 }}
+  spacing={0}
+  divider={<StackDivider borderColor="bauhaus.border" borderWidth="2px" />}
+>
+  {/* Stats items */}
+</SimpleGrid>
+
+// Features Grid (3 columns on desktop)
+<SimpleGrid columns={{ base: 1, md: 2, lg: 3 }} spacing={8}>
+  {/* Feature cards */}
+</SimpleGrid>
+```
+
+**Spacing Scale**: Use Chakra's default spacing (4 = 16px, 6 = 24px, 8 = 32px, etc.)
+
+**Section Dividers**:
+
+```tsx
+<Box borderBottom="4px solid" borderColor="bauhaus.border">
+  {/* Section content */}
+</Box>
+```
+
+## 5. Non-Genericness (Bold Choices)
+
+**This design MUST NOT look like generic Bootstrap or Material UI. The following are mandatory:**
+
+**Color Blocking** - Entire sections use solid primary colors as backgrounds:
+
+```tsx
+// Hero right panel
+<Box bg="bauhaus.blue" />
+
+// Stats section
+<Box bg="bauhaus.yellow" />
+
+// Blog/Showcase section
+<Box bg="bauhaus.blue" />
+
+// Benefits section
+<Box bg="bauhaus.red" />
+
+// Final CTA
+<Box bg="bauhaus.yellow" />
+
+// Footer
+<Box bg="bauhaus.foreground" /> // Near-black
+```
+
+**Geometric Logo** - Navigation features three geometric shapes:
+
+```tsx
+<HStack spacing={1}>
+  <Box w={3} h={3} bg="bauhaus.red" borderRadius="full" />
+  <Box w={3} h={3} bg="bauhaus.blue" transform="rotate(45deg)" />
+  <Box
+    w={0}
+    h={0}
+    borderLeft="6px solid transparent"
+    borderRight="6px solid transparent"
+    borderBottom="10px solid"
+    borderBottomColor="bauhaus.yellow"
+  />
+</HStack>
+```
+
+**Geometric Compositions** - Use abstract compositions of overlapping shapes:
+
+```tsx
+<Box position="relative">
+  {/* Large circle */}
+  <Box
+    position="absolute"
+    top={-10}
+    right={-10}
+    w={40}
+    h={40}
+    bg="bauhaus.yellow"
+    opacity={0.4}
+    borderRadius="full"
+  />
+  {/* Rotated square */}
+  <Box
+    position="absolute"
+    bottom={10}
+    left={10}
+    w={24}
+    h={24}
+    bg="bauhaus.red"
+    opacity={0.3}
+    transform="rotate(45deg)"
+  />
+</Box>
+```
+
+**Rotated Elements** - Deliberate 45° rotation:
+
+```tsx
+// Step number with counter-rotated inner content
+<Box transform="rotate(45deg)" bg="bauhaus.red" p={4}>
+  <Text transform="rotate(-45deg)">1</Text>
+</Box>
+```
+
+**Image Treatments**:
+
+```tsx
+// Grayscale by default, color on hover
+<Box
+  as="img"
+  filter="grayscale(100%)"
+  _hover={{ filter: "grayscale(0%)" }}
+  transition="filter 0.3s ease-out"
+  borderRadius="full" // or "none" alternating
+/>
+```
+
+**Unique Decorations** - Small geometric shapes as corner decorations:
+
+```tsx
+// Cycle through shapes and colors
+const decorators = [
+  { shape: "full", color: "bauhaus.red" },
+  { shape: "none", color: "bauhaus.blue" },
+  { shape: "triangle", color: "bauhaus.yellow" },
+];
+```
+
+## 6. Icons & Imagery
+
+**Icon Library**: `lucide-react` or `@chakra-ui/icons`
+
+**Icon Style**:
+
+```tsx
+import { Circle, Square, Triangle, Check, ChevronDown } from "lucide-react";
+
+// Icon in bordered container
+<Box
+  border="2px solid"
+  borderColor="bauhaus.border"
+  p={3}
+  boxShadow="3px 3px 0px 0px #121212"
+>
+  <Icon as={Check} w={6} h={6} strokeWidth={2} />
+</Box>;
+```
+
+**Icon Integration** - Icons in geometric containers:
+
+```tsx
+// Feature icon
+<Flex
+  w={12}
+  h={12}
+  align="center"
+  justify="center"
+  border="2px solid"
+  borderColor="bauhaus.border"
+  boxShadow="3px 3px 0px 0px #121212"
+>
+  <Icon as={Zap} w={6} h={6} />
+</Flex>
+
+// Benefit check icon
+<Flex
+  w={8}
+  h={8}
+  align="center"
+  justify="center"
+  bg="bauhaus.yellow"
+  borderRadius="full"
+  border="2px solid"
+  borderColor="bauhaus.border"
+>
+  <Icon as={Check} w={4} h={4} />
+</Flex>
+```
+
+## 7. Responsive Strategy
+
+**Mobile-First Approach**: Use Chakra's responsive array/object syntax.
+
+Extension surface identity must not depend on viewport height. A Chrome side
+panel can be shorter than the 600px action popup when the browser window is
+small. Resolve popup, tab, and side-panel contexts from Chrome's extension-view
+identity, apply the side-panel `100dvh` shell before first paint, and keep one
+`data-screen-scroll-owner` region responsible for vertical overflow.
+
+**Breakpoints** (Chakra defaults):
+
+| Name   | Value  | Description |
+| ------ | ------ | ----------- |
+| `base` | 0px    | Mobile      |
+| `sm`   | 480px  | Small       |
+| `md`   | 768px  | Tablet      |
+| `lg`   | 992px  | Desktop     |
+| `xl`   | 1280px | Large       |
+
+**Typography Scaling**:
+
+```tsx
+<Heading
+  fontSize={{ base: "2.5rem", sm: "3.75rem", lg: "6rem" }}
+  // Or using array: fontSize={["2.5rem", "3.75rem", "3.75rem", "6rem"]}
+>
+  HEADLINE
+</Heading>
+```
+
+**Border/Shadow Scaling**:
+
+```tsx
+<Box
+  border={{ base: "2px solid", lg: "4px solid" }}
+  borderColor="bauhaus.border"
+  boxShadow={{ base: "3px 3px 0px 0px #121212", lg: "8px 8px 0px 0px #121212" }}
+/>
+```
+
+**Navigation** - Show/hide based on breakpoint:
+
+```tsx
+// Mobile hamburger
+<IconButton
+  display={{ base: "flex", md: "none" }}
+  icon={<HamburgerIcon />}
+/>
+
+// Desktop nav
+<HStack spacing={8} display={{ base: "none", md: "flex" }}>
+  {/* Nav links */}
+</HStack>
+```
+
+**Grid Adaptations**:
+
+```tsx
+// Stats: 1 col → 2 col → 4 col
+<SimpleGrid columns={{ base: 1, sm: 2, lg: 4 }} />
+
+// Features: 1 col → 2 col → 3 col
+<SimpleGrid columns={{ base: 1, md: 2, lg: 3 }} />
+
+// How It Works: 1 col → 2 col → 4 col
+<SimpleGrid columns={{ base: 1, sm: 2, md: 4 }} />
+```
+
+## 8. Animation & Micro-Interactions
+
+### Interaction sounds
+
+Treat sound like motion: it should clarify or reinforce an outcome, not decorate
+every input. WalletChan uses short cues only for selected success/completion
+moments, action-sheet transitions, and rare, meaningful state changes. Routine
+navigation, typing, scrolling, and blanket press/release audio stay silent.
+Portfolio token rows and the Send, Swap, Shield, and More actions are the
+deliberate hover exception; their distinct cues must remain fine-pointer-only
+and centrally rate-limited.
+
+Feature components call semantic cues through `src/sounds/soundManager.ts` and
+must not import Cuelume directly. Every cue must remain understandable visually,
+respect Settings → Sounds, and fail silently when Web Audio is unavailable or
+blocked. See `_docs/WARM_MIDNIGHT.md` for the current product-level contract.
+
+The custom value pulse is reserved for values that visibly transition. The
+portfolio chart cue follows NumberFlow updates and is rate-limited to one pulse
+per 26ms. Slider movement uses a quieter 3ms attack / 18ms decay tick for actual
+non-snap value changes, also capped at one per 26ms. Normalize 0/25/50/75/100
+stops before playback, discard repeats within a stop, and use `release` once on
+stop entry.
+Portfolio token hover uses its 14ms value-click sibling rather than the longer
+pulse, while retaining fine-pointer gating and a 140ms cooldown.
+
+**Feel**: Mechanical, snappy, geometric (no soft organic movement)
+
+**Transition Props**:
+
+```tsx
+transition = "all 0.2s ease-out";
+// or
+transition = "transform 0.2s ease-out, box-shadow 0.2s ease-out";
+```
+
+**Button Press**:
+
+```tsx
+_active={{
+  transform: "translate(2px, 2px)",
+  boxShadow: "none",
+}}
+```
+
+**Card Hover/Lift**:
+
+```tsx
+_hover={{
+  transform: "translateY(-4px)",
+}}
+```
+
+**Icon Scale on Hover** (using group):
+
+```tsx
+<Box role="group">
+  <Icon
+    _groupHover={{ transform: "scale(1.1)" }}
+    transition="transform 0.2s ease-out"
+  />
+</Box>
+```
+
+**Accordion Icon Rotation**:
+
+```tsx
+<AccordionIcon
+  transform={isExpanded ? "rotate(180deg)" : "rotate(0deg)"}
+  transition="transform 0.2s ease-out"
+/>
+```
+
+**Framer Motion Integration** (for advanced animations):
+
+```tsx
+import { motion } from "framer-motion";
+
+const MotionBox = motion(Box);
+
+// Fade in from bottom on scroll
+<MotionBox
+  initial={{ opacity: 0, y: 20 }}
+  whileInView={{ opacity: 1, y: 0 }}
+  transition={{ duration: 0.3, ease: "easeOut" }}
+  viewport={{ once: true }}
+>
+  {/* Content */}
+</MotionBox>
+
+// Count up animation for stats
+<MotionBox
+  initial={{ scale: 0.8 }}
+  whileInView={{ scale: 1 }}
+  transition={{ duration: 0.2 }}
+/>
+```
+
+**Background Patterns**: Static (no animation on patterns)
+
+## 9. Complete Theme Example
+
+```typescript
+// theme.ts
+import { extendTheme, type ThemeConfig } from "@chakra-ui/react";
+
+const config: ThemeConfig = {
+  initialColorMode: "light",
+  useSystemColorMode: false,
+};
+
+const theme = extendTheme({
+  config,
+  colors: {
+    bauhaus: {
+      background: "#F0F0F0",
+      foreground: "#121212",
+      red: "#D02020",
+      blue: "#1040C0",
+      yellow: "#F0C020",
+      border: "#121212",
+      muted: "#E0E0E0",
+      white: "#FFFFFF",
+    },
+  },
+  fonts: {
+    heading: "'Outfit', sans-serif",
+    body: "'Outfit', sans-serif",
+  },
+  fontWeights: {
+    medium: 500,
+    bold: 700,
+    black: 900,
+  },
+  styles: {
+    global: {
+      body: {
+        bg: "bauhaus.background",
+        color: "bauhaus.foreground",
+      },
+    },
+  },
+  components: {
+    Button: {
+      baseStyle: {
+        fontWeight: "bold",
+        textTransform: "uppercase",
+        letterSpacing: "wider",
+        borderRadius: "none",
+        border: "2px solid",
+        borderColor: "bauhaus.border",
+        transition: "all 0.2s ease-out",
+        _active: {
+          transform: "translate(2px, 2px)",
+          boxShadow: "none",
+        },
+      },
+      variants: {
+        primary: {
+          bg: "bauhaus.red",
+          color: "white",
+          boxShadow: "4px 4px 0px 0px #121212",
+          _hover: { bg: "bauhaus.red", opacity: 0.9 },
+        },
+        secondary: {
+          bg: "bauhaus.blue",
+          color: "white",
+          boxShadow: "4px 4px 0px 0px #121212",
+          _hover: { bg: "bauhaus.blue", opacity: 0.9 },
+        },
+        yellow: {
+          bg: "bauhaus.yellow",
+          color: "bauhaus.foreground",
+          boxShadow: "4px 4px 0px 0px #121212",
+          _hover: { bg: "bauhaus.yellow", opacity: 0.9 },
+        },
+        outline: {
+          bg: "white",
+          color: "bauhaus.foreground",
+          boxShadow: "4px 4px 0px 0px #121212",
+          _hover: { bg: "gray.100" },
+        },
+        ghost: {
+          border: "none",
+          boxShadow: "none",
+          _hover: { bg: "gray.200" },
+          _active: { transform: "none" },
+        },
+      },
+      sizes: {
+        md: { px: 6, py: 3, fontSize: "sm" },
+        lg: { px: 8, py: 4, fontSize: "md" },
+        xl: { px: 12, py: 6, fontSize: "xl" },
+      },
+      defaultProps: {
+        variant: "primary",
+        size: "md",
+      },
+    },
+    Heading: {
+      baseStyle: {
+        fontWeight: "black",
+        textTransform: "uppercase",
+        letterSpacing: "tighter",
+        lineHeight: "0.9",
+      },
+    },
+    Link: {
+      baseStyle: {
+        fontWeight: "bold",
+        textTransform: "uppercase",
+        letterSpacing: "wider",
+        _hover: {
+          textDecoration: "none",
+          color: "bauhaus.red",
+        },
+      },
+    },
+  },
+});
+
+export default theme;
+```

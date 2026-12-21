@@ -3,6 +3,27 @@
 Fast visual workflow for extension UI/theme work without loading the Chrome
 extension through `chrome://extensions`.
 
+## Compare with an existing screen
+
+Choose the closest ID or family with the [extension UI skill](../.agents/skills/walletchan-ui/SKILL.md).
+From the root, these commands build an isolated preview in Chrome without a
+server, real wallet or external requests. PNGs and self-contained galleries
+stay in `_temp/ui-review/`. Without flags the gallery shows archived examples.
+
+| Command | What to inspect |
+| --- | --- |
+| `pnpm ui:review send --capture` | Current 360×600 Midnight fixture. Save the printed PNG path and add `--before <path>` after editing for a pixel comparison. |
+| `pnpm ui:review forms --matrix` | Single and multiple editors with the same starting values. Check identity, amount controls, available space and pinned actions. |
+| `pnpm ui:review swap-review --matrix` | The same decision at different heights. Check how much of the outcome fits above signer and fees. |
+
+`--matrix` takes one ID or family. It captures Midnight at 320×568, 360×600
+and 420×760 (sidepanel), plus Bauhaus at 360×600 where supported. For Send
+and Swap it uses a funded second chain, adds an asset through the picker and
+removes it again. It checks preselection, amount retention, review readiness
+and Send recipient and footer placement. It stops before submission.
+Other IDs exercise the named fixture only. Use the interactive preview for
+other transitions, account types, unusual data and expanded or scrolled states.
+
 ## Run
 
 ```bash

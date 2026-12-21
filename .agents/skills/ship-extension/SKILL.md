@@ -12,8 +12,8 @@ Ship extension changes by creating a branch, committing, creating a PR on origin
 ## Instructions
 
 1. Run `git status` and `git diff --stat` to see what changed.
-2. Create a new branch from the current state with a descriptive `codex/` name.
-3. Stage only the relevant changed files and commit with `--no-gpg-sign` and a clear commit message.
+2. Use the current topic branch or start a short, descriptive, unprefixed one from current `origin/master`, preserving the approved changes.
+3. Complete the validation and pre-commit security checks in `AGENTS.md`. Stage only the relevant changed files and commit with `--no-gpg-sign` and a clear commit message.
 4. Push the branch to `origin` with `-u`.
 5. Create a PR on `origin` (repo: `walletchan/walletchan`) targeting `master` using `gh pr create`. Use a concise title and a body with a Summary section.
 6. Stop after creating the PR unless the user explicitly authorized merging. With that authorization, merge using `gh pr merge --merge`.
