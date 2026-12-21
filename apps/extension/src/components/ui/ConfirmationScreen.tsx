@@ -24,6 +24,7 @@ export interface ConfirmationScreenProps
   headingRef?: Ref<HTMLHeadingElement>;
   bodyRef?: Ref<HTMLDivElement>;
   bodyProps?: ScreenBodyProps;
+  sectionSpacing?: number;
   navigation?: ReactNode;
   outcome: ReactNode;
   financialImpact?: ReactNode;
@@ -56,6 +57,7 @@ export const ConfirmationScreen = forwardRef<
     headingRef,
     bodyRef,
     bodyProps,
+    sectionSpacing = 5,
     navigation,
     outcome,
     financialImpact,
@@ -85,7 +87,7 @@ export const ConfirmationScreen = forwardRef<
       />
 
       <ScreenBody ref={bodyRef} pt={3} {...bodyProps}>
-        <VStack align="stretch" spacing={5} minW={0}>
+        <VStack align="stretch" spacing={sectionSpacing} minW={0}>
           {navigation}
 
           {outcome}

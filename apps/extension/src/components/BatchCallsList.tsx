@@ -12,7 +12,7 @@ import { browserFaviconForHostname } from "@/lib/browserFavicon";
  * `BatchCallsList` supplies that state for read-only history surfaces.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Box,
   VStack,
@@ -77,6 +77,7 @@ export function CallCard({
   onFunctionName,
   onClearSigningAction,
   decodedName,
+  summary,
   origin,
   favicon,
   hideCalldataDigest = false,
@@ -91,6 +92,7 @@ export function CallCard({
   onFunctionName: (name: string) => void;
   onClearSigningAction?: (name?: string) => void;
   decodedName?: string;
+  summary?: ReactNode;
   origin?: string;
   favicon?: string | null;
   hideCalldataDigest?: boolean;
@@ -162,28 +164,9 @@ export function CallCard({
   const sym = nativeAsset?.symbol ?? "ETH";
   const nativeDecimals = nativeAsset?.decimals ?? 18;
 
-  // Unified inline summary — covers ERC-20 transfer ("Send 100 USDC to
-  // vitalik.eth"), approve ("Approve unlimited USDC to uniswap-router"),
-  // revoke, and native-coin sends ("Send 0.1 ETH to vitalik.eth"). Hook
-  // returns null for anything else, so the existing fallback chain handles
-  // contract calls unchanged. Passing `call.value` lets the hook detect the
-  // empty-data + value > 0 native-send shape.
-  const inlineSummary = useErc20InlineSummary(
-    call.to,
-    call.data,
-    chainId,
-    call.value,
-  );
-
-  const displayName = inlineSummary?.text
-    ? inlineSummary.text
-    : decodedName
-      ? decodedName
-      : !hasCalldata && hasValue
-        ? `Send ${sym}`
-        : hasCalldata
-          ? "Contract Call"
-          : "Call";
+  const inlineSummary = useErc20InlineSummary(call.to, call.data, chainId, call.value);
+  const fallback = hasCalldata ? "Contract Call" : hasValue ? `Send ${sym}` : "Call";
+  const displayName = inlineSummary?.text || decodedName || fallback;
 
   return (
     <Box
@@ -408,6 +391,7 @@ export function CallCard({
           aria-hidden
         />
       </Button>
+      {summary}
 
       {hasCalldata && call.to ? (
         <CalldataCallContent
@@ -769,6 +753,7 @@ export function BatchCallsList({
   origin,
   favicon,
   originPerCall,
+  callSummaries,
   originCallIndex,
   hideCalldataDigest = false,
 }: {
@@ -777,6 +762,7 @@ export function BatchCallsList({
   origin?: string;
   favicon?: string | null;
   originPerCall?: TxCallOrigin[];
+  callSummaries?: ReactNode[];
   originCallIndex?: number;
   hideCalldataDigest?: boolean;
 }) {
@@ -827,6 +813,7 @@ export function BatchCallsList({
             onToggle={() => toggleCall(index)}
             onFunctionName={(name) => handleFunctionName(index, name)}
             decodedName={decodedFunctionNames[index]}
+            summary={callSummaries?.[index]}
             origin={callOrigin?.origin ?? fallbackOrigin}
             favicon={callOrigin ? callOrigin.favicon : fallbackFavicon}
             hideCalldataDigest={hideCalldataDigest}

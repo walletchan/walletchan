@@ -1,9 +1,9 @@
 # Extension UI Architecture
 
 This document is the source of truth for organizing WalletChan's React
-renderer. `_docs/STYLING.md` owns visual tokens and interaction grammar;
-`_docs/IMPLEMENTATION.md` owns wallet behavior and message flows. This document
-owns component, hook, state, and feature-folder boundaries.
+renderer. It defines component, hook, state and feature-folder boundaries.
+[DESIGN.md](../DESIGN.md) owns visual decisions. Use the
+[implementation map](./IMPLEMENTATION.md) for wallet behavior and messages.
 
 ## Goals
 
@@ -177,7 +177,7 @@ network control, while Send/Swap and WalletConnect retain their respective
 selection contexts. Do not infer a global product selection from the remaining
 `App.tsx` `chainName` state or shared saved `chrome.storage.sync.chainName`.
 Those still couple renderer updates and already-connected provider initialization. See
-`IMPLEMENTATION.md` → "Chain State and Switching" for the current runtime
+[Chain State and Switching](./implementation/chains.md#chain-state-and-switching) for the current runtime
 behavior, including the unconnected mainnet default and connection-first switch flow.
 
 ## Dependency direction
@@ -261,15 +261,15 @@ types rather than introducing another account-type allowlist.
 ## Refactor checklist
 
 1. Confirm the snapshot/recovery commit exists.
-2. Read this document, `_docs/STYLING.md`, and the feature README.
+2. Read the feature README and relevant rules here. For visual changes follow the [UI skill](../.agents/skills/walletchan-ui/SKILL.md).
 3. Identify public exports, callers, effects, and fragile lifecycle behavior.
 4. Add or identify characterization coverage for pure decisions.
 5. Extract one coherent boundary while keeping the old import facade.
 6. Run targeted tests, typecheck, ESLint, and `git diff --check`.
 7. Run preview or packaged QA proportional to the affected screen.
 8. Lower the source-size ratchet and update the domain audit map.
-9. Update `_docs/IMPLEMENTATION.md` only when runtime UI architecture or flow
-   changed; do not duplicate styling rules here.
+9. Update the owning `_docs/implementation/` section when runtime UI architecture
+   or flow changes. Keep styling rules in their own guide.
 
 ## Safe Bunker surface
 

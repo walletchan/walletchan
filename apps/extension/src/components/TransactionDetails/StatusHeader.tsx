@@ -6,7 +6,9 @@ import {
 } from "@chakra-ui/icons";
 import { Button, HStack, Spinner, Text, VStack } from "@chakra-ui/react";
 import type { CompletedTransaction } from "@/chrome/txHistoryStorage";
+import { isGroupedSwap } from "@/components/Activity/activityIdentityModel";
 import ChainIcon from "@/components/ChainIcon";
+import TokenLogo from "@/components/TokenLogo";
 import { RequestIdentity } from "@/components/RequestConfirmation/RequestIdentity";
 import ShieldComplianceInfoPopover from "@/components/Shield/ShieldComplianceInfoPopover";
 import { SHIELDED_ETH_NETWORK_NAME } from "@/components/Shield/model/shieldedAsset";
@@ -127,6 +129,7 @@ export default function StatusHeader({
   const originHostname = getOriginHostname(tx.origin);
   const openableOrigin = getOpenableOrigin(tx.origin);
   const privacyIdentity = getPrivacyTransactionIdentity(tx);
+  const groupedSwap = !originHostname && isGroupedSwap(tx) ? tx.swapMeta : undefined;
   const isOwnerRotation = tx.safeBunkerMeta?.kind === "recovery";
   const isInternalWalletChan =
     !!tx.safeDeploymentMeta || isOwnerRotation || (!privacyIdentity && !originHostname && tx.origin.startsWith("WalletChan"));
@@ -194,6 +197,12 @@ export default function StatusHeader({
         identityIcon={
           privacyIdentity ? (
             <PrivacyShieldIcon boxSize="24px" color="accent.highlight" />
+          ) : groupedSwap ? (
+            <TokenLogo
+              symbol={groupedSwap.buyTokenSymbol}
+              logoUrl={groupedSwap.buyTokenLogo}
+              size="24px"
+            />
           ) : undefined
         }
         onOpenOrigin={

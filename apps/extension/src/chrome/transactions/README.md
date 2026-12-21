@@ -72,8 +72,15 @@ Effect order for direct swaps is fixed: validate every prepared leg against
 one locked account and chain, recover only that account's credential, prepare
 history/nonces in order, then await each irreversible leg. A definite or
 ambiguous outcome stops and terminalizes the unsent tail. Atomic and Bankr
-batch paths acquire an internal-operation effect lease before handing their
-fire-and-forget submission to the owning executor.
+batch paths acquire an internal-operation effect lease and await submission.
+Receipt tracking continues in the background.
 
 Shared pending storage, lifecycle claims, receipt polling, account storage,
 local-signing primitives, and batch execution remain outside this directory.
+
+Multi-token Send and Swap reuse the internal swap executors. The UI supplies
+one reviewed group per source network. `swaps/review.ts` projects the reviewed
+batch calls and supplies the earliest transient quote deadline to each signer.
+Each submission checks that deadline again after signing or remote authorization.
+Any group warning stops the UI queue. Group history keeps all Socket quote IDs
+for settlement.

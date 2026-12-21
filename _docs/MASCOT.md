@@ -8,5 +8,5 @@ Keep transaction confirmations focused on the details the user must review.
 Reuse packaged assets and existing behavior; avoid one-off character animations
 inside screens. Respect reduced-motion preferences.
 
-See [WARM_MIDNIGHT.md](./WARM_MIDNIGHT.md) for placement and visual direction,
+See [DESIGN.md](../DESIGN.md) for placement and visual direction,
 and [STYLING.md](./STYLING.md) for local UI conventions.

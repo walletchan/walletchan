@@ -3,7 +3,6 @@ import {
   isBroadcastOutcomeUncertain,
   signAndBroadcastTransaction,
 } from "../../localSigner";
-import { resetNonce } from "../../forceInclusion/nonceManager";
 import { applyReceiptToHistory, startReceiptPolling } from "../../forceInclusion/receiptPoller";
 import type { PinnedTxRequest } from "../../requests/pendingTxStorage";
 import type { Account } from "../../types";
@@ -26,6 +25,7 @@ export async function broadcastSwapTxLocal(
     explorer?: string;
   },
   gasOverrides?: GasOverrides,
+  assertCurrent?: () => void,
 ): Promise<{
   success: boolean;
   txHash?: string;
@@ -35,7 +35,9 @@ export async function broadcastSwapTxLocal(
   const abortController = new AbortController();
   activeAbortControllers.set(txId, abortController);
 
+  let submittedHash: string | undefined;
   try {
+    assertCurrent?.();
     const txForSigning = gasOverrides
       ? {
           ...pending.tx,
@@ -59,19 +61,26 @@ export async function broadcastSwapTxLocal(
       txForSigning,
       rpcUrl,
       customChainMeta,
-      () => assertLocalAccountEffectBinding(account),
+      async () => {
+        await assertLocalAccountEffectBinding(account);
+        assertCurrent?.();
+      },
     );
     const txHash = result.txHash;
+    submittedHash = txHash;
 
     if (txHash) {
       if (result.receipt) {
-        await applyReceiptToHistory(
+        const succeeded = await applyReceiptToHistory(
           txId,
           txHash,
           pending.tx.chainId,
           result.receipt,
           { rpcUrl, signedGasLimit: result.signedGasLimit },
         );
+        if (!succeeded) {
+          return { success: false, txHash, error: "Transaction reverted onchain" };
+        }
       } else {
         await updateTxInHistory(txId, {
           status: "pending",
@@ -95,8 +104,11 @@ export async function broadcastSwapTxLocal(
   } catch (error) {
     const errorMessage =
       error instanceof Error ? error.message : "Unknown error";
-    resetNonce(pending.tx.from, pending.tx.chainId);
-    await handleTransactionFailure(txId, pending, errorMessage);
+    if (submittedHash) {
+      startReceiptPolling(txId, submittedHash, pending.tx.chainId);
+      return { success: false, txHash: submittedHash, error: "Submitted, but history update failed. Check Activity." };
+    }
+    await handleTransactionFailure(txId, pending, errorMessage).catch(() => undefined);
     return { success: false, error: errorMessage };
   } finally {
     activeAbortControllers.delete(txId);

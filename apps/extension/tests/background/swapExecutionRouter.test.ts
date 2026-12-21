@@ -70,8 +70,10 @@ test("all swap paths enter the reset barrier before exact account-bound executio
     chainName: "Base",
     ...accountLock,
   });
+  const reviewedDelegation = { delegate: "0xabc", onchainDelegate: null, needsAuth: true };
   await dispatch(deps, {
     type: "executeSwapAtomicPK",
+    reviewedDelegation,
     originalTransactions: ["tx-c"],
     chainId: 8453,
     chainName: "Base",
@@ -91,6 +93,7 @@ test("all swap paths enter the reset barrier before exact account-bound executio
       "atomic",
       {
         originalTransactions: ["tx-c"],
+        reviewedDelegation,
         chainId: 8453,
         chainName: "Base",
         accountLock,

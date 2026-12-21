@@ -8,6 +8,8 @@ changing its public `TokenHoldings` contract.
 | `TokenHoldings.tsx` | Composes controller hooks and the holdings presentation. |
 | `types.ts` | Public props and shared domain types. |
 | `cache.ts` | Four-entry renderer LRU, persistent snapshot adapter, and coalesced progressive writes. |
+| `useHoldingsChainKey.ts` | Shared network configuration key for Home, Send and Swap. |
+| `pickerHoldings.ts` | Bounded Send and Swap rows with missing prices filled from the matching Home snapshot. |
 | `transforms.ts` | Pure token enrichment, filtering, aggregation, and totals. |
 | `progressiveRowsModel.ts` | Pure bounded page projection across ordered holdings sections. |
 | `progressiveRefreshModel.ts` | Pure one-attempt-per-refresh selection for visible balance RPC reads. |
@@ -19,6 +21,7 @@ changing its public `TokenHoldings` contract.
 | `useVisibleHoldingLogos.ts` | Restricts raster image caching to rendered rows. |
 | `useHoldingsViewModel.ts` | Memoized filters, rows, and totals. |
 | `useTokenManagement.ts` | Edit/hide modal state and hide-token mutation flow. |
+| `HoldingValue.tsx` | Right-aligned USD value and token amount for individual, grouped and expanded rows. |
 | `TokenRow.tsx` | Adapter for a single existing portfolio token row. |
 | `AggregatedAssetRow.tsx` | Expandable cross-network asset summary. |
 | `AssetRow.tsx` | Selects single-token versus aggregate row presentation. |

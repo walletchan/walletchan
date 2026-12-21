@@ -36,20 +36,22 @@ test("network pickers reuse the shared selector or its ordering model", async ()
 });
 
 test("Send and Swap token pickers share the compact nested network trigger", async () => {
-  const [trigger, sendPicker, swapPicker, swapModal] = await Promise.all([
+  const [trigger, picker, sendPicker, swapPicker, swapModal] = await Promise.all([
     readSource("components/shared/TokenPickerNetworkButton.tsx"),
     readSource("components/Swap/TokenPickerContent.tsx"),
+    readSource("components/Swap/TokenSelector.tsx"),
     readSource("components/Swap/BridgeChainTokenPickerScreen.tsx"),
     readSource("components/Swap/BridgeChainTokenModal.tsx"),
   ]);
 
   assert.match(trigger, /Change network, currently \$\{chainName\}/u);
-  assert.match(trigger, />\s*on\s*</u);
+  assert.match(trigger, /!inHeader && \(/u);
   assert.match(trigger, /ChevronDownIcon/u);
-  assert.match(trigger, /h="24px"/u);
+  assert.match(trigger, /inHeader \? "34px" : "24px"/u);
   assert.match(trigger, /borderColor="border\.default"/u);
-  assert.match(sendPicker, /<TokenPickerNetworkButton/u);
-  assert.match(swapPicker, /<TokenPickerNetworkButton/u);
+  assert.match(sendPicker, /<TokenPickerContent/u);
+  assert.match(swapPicker, /<TokenPickerContent/u);
+  assert.match(picker, /trailing=\{onOpenNetworkPicker[\s\S]*?<TokenPickerNetworkButton inHeader/u);
   assert.match(swapModal, /setPanel\("chains"\)/u);
   assert.match(swapModal, /setPanel\("tokens"\)[\s\S]*?onSelectChain\(chainId\)/u);
 });

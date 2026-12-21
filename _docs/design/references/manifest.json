@@ -1,0 +1,35 @@
+{
+  "revision": "18f96fa47c049528fa86806b9fe2440934cc214a",
+  "examples": {
+    "confirmations": [
+      ["swap-review", "swap", "quoted", "Swap/SwapConfirmation", "One sell and receive group above the signer and fee controls", "Review swap"],
+      ["batch-swap", "batch", "defillama-swap", "BatchConfirmation/BatchTransactionConfirmation", "Several calls with one net outcome"],
+      ["tx-approval", "tx", "default", "TransactionConfirmation/TransactionConfirmation", "Spender and editable allowance"],
+      ["tx-fees", "tx", "readme-fees-usdc", "TransactionConfirmation/TransactionDecisionSummary", "Token payment and maximum fee in the footer"],
+      ["signature", "signature", "personal-sign", "SignatureConfirmation/SignatureRequestConfirmation", "Origin, requested message and sign action"]
+    ],
+    "forms": [
+      ["send", "send", "default", "Transfer/TokenTransfer", "Recipient, balance, amount slider and paired actions"],
+      ["swap", "swap", "quoted", "Swap/SwapFormScreen", "Linked amount fields, balance and quote"]
+    ],
+    "pickers": [
+      ["sell-token", "swap-picker", "sell", "Swap/BridgeChainTokenPickerScreen", "Search scope, owned tokens and available balance"],
+      ["sell-chain", "swap-picker", "chains", "Swap/BridgeChainTokenPickerScreen", "One selected network and a compact list"]
+    ],
+    "activity": [
+      ["home", "home", "default", "PortfolioTabs", "Portfolio context, tabs and asset values"],
+      ["history", "portfolio", "activity-selected", "Activity/ActivityList", "Grouped dates and amounts across mixed states"],
+      ["bridge-receipt", "tx-detail", "bridge", "TransactionDetails/BridgeSummary", "Source and destination with independent settlement"],
+      ["swap-receipt", "tx-detail", "swap", "TransactionDetails/TxDetailScreen", "Balance changes before transaction metadata"]
+    ],
+    "settings": [
+      ["settings-root", "settings", "root", "Settings/SettingsMain", "Searchable destinations with consistent rows"],
+      ["security", "settings", "security", "Settings/SecuritySettings", "Current values and navigation affordances"],
+      ["appearance", "settings", "appearance", "Settings/AppearanceSettings", "Selected option conveyed by outline and check"]
+    ],
+    "onboarding": [
+      ["welcome", "onboarding", "welcome", "../pages/Onboarding", "Create, import and setup priorities"],
+      ["unlock", "unlock", "pending-requests", "UnlockView", "Pending work without displacing unlock"]
+    ]
+  }
+}

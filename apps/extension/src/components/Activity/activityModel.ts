@@ -7,6 +7,7 @@ import {
 } from "@/lib/tokenAmountFormat";
 import {
   formatActivityAddress,
+  getActivitySwapIdentity,
   getLiveActivityAddressLabel,
 } from "./activityIdentityModel";
 import {
@@ -343,18 +344,15 @@ export function getActivityPresentation(
       compactValue: null,
     };
   }
-  const arrow = " → ";
-  const arrowIndex = tx.origin.indexOf(arrow);
-  let bridgeIntent: string | null = null;
-
-  if (tx.bridge) {
-    if (arrowIndex !== -1) {
-      bridgeIntent = `${tx.origin.slice(0, arrowIndex)} → ${tx.origin.slice(arrowIndex + arrow.length)}`;
-    } else if (tx.swapMeta?.sellTokenSymbol && tx.bridge.destinationChainName) {
-      bridgeIntent = `Bridge ${tx.swapMeta.sellTokenSymbol.toUpperCase()} → ${tx.bridge.destinationChainName}`;
-    } else if (tx.bridge.destinationChainName) {
-      bridgeIntent = `Bridge → ${tx.bridge.destinationChainName}`;
-    }
+  const swap = !privacyIdentity && getActivitySwapIdentity(tx);
+  if (swap) {
+    return {
+      originHostname,
+      intent: swap.intent,
+      context: swap.inputs || originHostname || tx.chainName,
+      value: null,
+      compactValue: null,
+    };
   }
 
   const intent = privacyIdentity
@@ -362,14 +360,10 @@ export function getActivityPresentation(
     : tx.clearSignedMeta
       ? getClearSignedIntent(tx.clearSignedMeta)
       : tx.transferMeta
-      ? `Send ${tx.transferMeta.symbol}`
-      : bridgeIntent
-        ? bridgeIntent
-        : tx.swapMeta
-          ? `Swap ${tx.swapMeta.sellTokenSymbol} → ${tx.swapMeta.buyTokenSymbol}`
-          : originHostname && tx.functionName
-            ? formatActivityFunctionName(tx.functionName)
-            : tx.origin;
+        ? `Send ${tx.transferMeta.symbol}`
+        : originHostname && tx.functionName
+          ? formatActivityFunctionName(tx.functionName)
+          : tx.origin;
 
   const contextParts: string[] = [];
   const clearSignedContext = tx.clearSignedMeta

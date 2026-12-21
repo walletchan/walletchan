@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { parseEther, parseUnits } from "viem";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
 import {
@@ -52,11 +52,8 @@ export function useSwapQuotes({
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [destNativeInfo, setDestNativeInfo] =
     useState<DestinationNativeInfo | null>(null);
-  const quoteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const fetchQuote = useCallback(() => {
-    if (quoteTimerRef.current) clearTimeout(quoteTimerRef.current);
-
+  useEffect(() => {
     const buyAddress = buyTokenAddress.trim();
     if (
       !sellToken ||
@@ -95,7 +92,9 @@ export function useSwapQuotes({
     setQuote(null);
     setBridgeQuote(null);
 
-    quoteTimerRef.current = setTimeout(() => {
+    // Runtime messages can resolve after the user has moved a token or changed the pair.
+    let cancelled = false;
+    const timer = setTimeout(() => {
       if (isBridge) {
         chrome.runtime.sendMessage(
           {
@@ -117,6 +116,7 @@ export function useSwapQuotes({
             slippage: slippageBps / 100,
           },
           (response) => {
+            if (cancelled) return;
             setQuoteLoading(false);
             setQuote(null);
             if (
@@ -145,6 +145,7 @@ export function useSwapQuotes({
           slippageBps,
         },
         (response) => {
+          if (cancelled) return;
           setQuoteLoading(false);
           setBridgeQuote(null);
           if (response?.success && response.data) {
@@ -162,6 +163,10 @@ export function useSwapQuotes({
         },
       );
     }, 500);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [
     sellToken,
     buyTokenAddress,
@@ -172,13 +177,6 @@ export function useSwapQuotes({
     buyChainId,
     isBridge,
   ]);
-
-  useEffect(() => {
-    fetchQuote();
-    return () => {
-      if (quoteTimerRef.current) clearTimeout(quoteTimerRef.current);
-    };
-  }, [fetchQuote]);
 
   useEffect(() => {
     if (!isBridge || !quoteError || quoteLoading) {
@@ -231,9 +229,7 @@ export function useSwapQuotes({
 
   return {
     quote,
-    setQuote,
     bridgeQuote,
-    setBridgeQuote,
     quoteLoading,
     quoteError,
     setQuoteError,

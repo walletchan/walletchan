@@ -1,17 +1,16 @@
-import { ChevronRightIcon } from "@chakra-ui/icons";
-import { Box, Button, HStack, Text, VStack } from "@chakra-ui/react";
+import { Box, HStack, Text } from "@chakra-ui/react";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
-import ChainIcon from "@/components/ChainIcon";
+import { AddTokensButton } from "@/components/MultiToken/AddTokensButton";
 import TokenSelector from "@/components/Swap/TokenSelector";
 import type { NetworkSelectorOption } from "@/components/shared/NetworkSelector";
-import { useTheme } from "@/theme";
-import { AdaptiveBalance } from "./AdaptiveBalance";
+import { AmountSection } from "./AmountSection";
+import type { TransferPreparation } from "./hooks/useTransferPreparation";
 
 interface TokenSelectionSectionProps {
+  preparation: TransferPreparation;
+  onAddTokens?: () => void;
   selectedChainId: number;
   chainName: string;
-  triggerChainLabel: string;
-  chainEnvironmentLabel: "TESTNET" | undefined;
   token: PortfolioToken | null;
   holdings: PortfolioToken[];
   holdingsLoading: boolean;
@@ -27,10 +26,10 @@ interface TokenSelectionSectionProps {
 }
 
 export function TokenSelectionSection({
+  preparation,
   selectedChainId,
+  onAddTokens,
   chainName,
-  triggerChainLabel,
-  chainEnvironmentLabel,
   token,
   holdings,
   holdingsLoading,
@@ -44,110 +43,37 @@ export function TokenSelectionSection({
   onResolveCustomAddress,
   onSelectCustomToken,
 }: TokenSelectionSectionProps) {
-  const { tokens } = useTheme();
+  const insufficient = parseFloat(preparation.amount) > 0 && !preparation.isAmountValid();
   return (
-    <Box
-      bg="surface.raised"
-      border={tokens.borders.thin}
-      borderColor="border.subtle"
-      borderRadius="lg"
-      p={3}
-    >
-      <HStack spacing={2} align="center" minW={0}>
-        <VStack align="flex-start" spacing={1} flex="1 1 0" minW={0}>
-          <Button
-            variant="ghost"
-            minH="44px"
-            h="auto"
-            px={1}
-            w="full"
-            minW={0}
-            justifyContent="flex-start"
-            rightIcon={<ChevronRightIcon color="fg.muted" />}
-            onClick={onOpenNetworkPicker}
-          >
-            <HStack spacing={2} minW={0}>
-              <ChainIcon
-                chainId={selectedChainId}
-                chainName={chainName}
-                size="24px"
-                withChip
-              />
-              <VStack align="flex-start" spacing={0} minW={0}>
-                <Text fontSize="xs" fontWeight="500" color="fg.secondary">
-                  Network
-                </Text>
-                <Text
-                  fontSize="sm"
-                  fontWeight="600"
-                  color="fg.primary"
-                  noOfLines={1}
-                  maxW="clamp(92px, 30vw, 140px)"
-                >
-                  {triggerChainLabel}
-                </Text>
-              </VStack>
-            </HStack>
-          </Button>
-          {chainEnvironmentLabel && (
-            <Text
-              alignSelf="center"
-              fontSize="8px"
-              fontWeight="700"
-              letterSpacing="0.08em"
-              px={1.5}
-              py={0.5}
-              bg="accent.highlight"
-              color="accentFg.highlight"
-              border="1px solid"
-              borderColor="border.default"
-              borderRadius={tokens.radii.badge}
-              lineHeight="1"
-              flexShrink={0}
-            >
-              {chainEnvironmentLabel}
-            </Text>
-          )}
-        </VStack>
-        <Box
-          ml="auto"
-          flex="0 1 auto"
-          minW={0}
-          maxW="144px"
-          sx={{ "> button": { maxWidth: "144px" } }}
-        >
-          <TokenSelector
-            holdings={holdings}
-            chainId={selectedChainId}
-            selectedToken={token}
-            onSelect={onSelectToken}
-            onCustomAddress={onResolveCustomAddress}
-            onSelectCustomToken={onSelectCustomToken}
-            resolvedCustomToken={resolvedCustomToken}
-            customTokenLoading={customTokenLoading}
-            customTokenError={customTokenError}
-            chainName={chainName}
-            triggerContentAlign="right"
-            dropdownAlign="right"
-            isLoadingHoldings={holdingsLoading}
-            networkOptions={networkOptions}
-            onSelectChain={onSelectChain}
-          />
-        </Box>
+    <Box role="group" aria-label="You send">
+      <HStack justify="space-between" mb={1} minH="32px">
+        <Text fontSize="sm" fontWeight="600" color="fg.secondary">
+          You send
+        </Text>
+        <AddTokensButton label="Send multiple" size="sm" onClick={onAddTokens} />
       </HStack>
-      {token && (
-        <Box
-          mt={2.5}
-          pt={2.5}
-          borderTop={tokens.borders.thin}
-          borderColor="border.subtle"
-        >
-          <AdaptiveBalance
-            balanceStr={token.balance}
-            balanceFormatted={token.balanceFormatted}
-            priceUsd={token.priceUsd > 0 ? token.priceUsd : null}
-          />
-        </Box>
+      <TokenSelector
+        holdings={holdings}
+        chainId={selectedChainId}
+        selectedToken={token}
+        onSelect={onSelectToken}
+        onCustomAddress={onResolveCustomAddress}
+        onSelectCustomToken={onSelectCustomToken}
+        resolvedCustomToken={resolvedCustomToken}
+        customTokenLoading={customTokenLoading}
+        customTokenError={customTokenError}
+        chainName={chainName}
+        isLoadingHoldings={holdingsLoading}
+        networkOptions={networkOptions}
+        onOpenChainPicker={onOpenNetworkPicker}
+        onSelectChain={onSelectChain}
+      >
+        <AmountSection token={token} preparation={preparation} insufficient={insufficient} />
+      </TokenSelector>
+      {insufficient && (
+        <Text role="alert" fontSize="xs" color="chart.negative" fontWeight="600" mt={1}>
+          Insufficient balance
+        </Text>
       )}
     </Box>
   );

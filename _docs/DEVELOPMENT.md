@@ -8,10 +8,11 @@ This pnpm workspace contains the browser extension, website, docs site, and doma
 or CI check is currently required by GitHub; repository validation requirements
 still apply. There are no bypass actors.
 
-Start a `codex/` branch from current `origin/master`, commit and push the topic
-branch, and open a PR targeting `master`. Never push directly to `master` or
-bypass its protection. Merge only when explicitly requested. After a merge,
-return to `master` and fast-forward it while preserving uncommitted local work.
+Start a short, descriptive, unprefixed branch from current `origin/master`.
+When publishing, commit and push the topic branch and open a PR targeting
+`master`. Never push directly to `master` or bypass its protection. Merge only
+when explicitly requested. After a merge, return to `master` and fast-forward it
+while preserving uncommitted local work.
 Leave files requested to stay local out of the PR.
 
 ## Extension validation types and onboarding

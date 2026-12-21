@@ -12,6 +12,7 @@ export type TransferAccountType =
   | "safeBunker";
 
 export interface TokenTransferProps {
+  accountId?: string;
   token?: PortfolioToken | null;
   fromAddress: string;
   chainId: number;

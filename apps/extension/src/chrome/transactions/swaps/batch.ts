@@ -8,8 +8,10 @@ import {
   resolveLockedSwapAccount,
   validateLockedSwapTransactions,
 } from "./accountPolicy";
+import { encodeBatchCalls } from "../../batch/batchTxEncoding";
+import { reviewedBatchCalls, swapReviewGuard } from "./review";
 import { processSwapTxBankr } from "./bankrLeg";
-import { selectSwapHistoryEntry } from "./historyMetadata";
+import { groupHistoryMetadata } from "./historyMetadata";
 import type {
   SwapAccountLock,
   SwapExecutionResult,
@@ -46,6 +48,12 @@ export async function handleExecuteSwapBatch(
     return { success: false, error: "Batch swap requires a Bankr account" };
   }
 
+  const expected = encodeBatchCalls(reviewedBatchCalls(originalTransactions), locked.account.address);
+  if (batchTx.to.toLowerCase() !== expected.to.toLowerCase() ||
+      batchTx.data !== expected.data || batchTx.value !== expected.value) {
+    return { success: false, error: "Batch does not match the reviewed calls" };
+  }
+
   const apiKey = await getUnlockedBankrApiKey();
   if (!apiKey) return { success: false, error: "Wallet must be unlocked" };
 
@@ -53,13 +61,7 @@ export async function handleExecuteSwapBatch(
   const functionNames = originalTransactions
     .map((transaction) => transaction.functionName || transaction.origin)
     .join(", ");
-  const swapMeta = originalTransactions.find(
-    (transaction) => transaction.swapMeta,
-  )?.swapMeta;
-  const bridge = originalTransactions.find(
-    (transaction) => transaction.bridge,
-  )?.bridge;
-  const mainEntry = selectSwapHistoryEntry(originalTransactions);
+  const { swapMeta, bridge, origin, favicon } = groupHistoryMetadata(originalTransactions);
 
   const { estimateGasLimitWithBuffer } = await import("../../gasEstimation");
   const buffered = await estimateGasLimitWithBuffer(
@@ -84,9 +86,9 @@ export async function handleExecuteSwapBatch(
     pinnedTxRequest(locked.account, {
       id: txId,
       tx: batchTxParams,
-      origin: mainEntry?.origin ?? `Batch: ${functionNames}`,
+      origin: origin ?? `Batch: ${functionNames}`,
       favicon:
-        mainEntry?.favicon ?? originalTransactions[0]?.favicon ?? null,
+        favicon ?? null,
       chainName,
       timestamp: Date.now(),
       trustedInternal: true,
@@ -100,7 +102,7 @@ export async function handleExecuteSwapBatch(
     return { success: false, error: "Wallet reset is in progress" };
   }
 
-  void processSwapTxBankr(
+  const leg = await processSwapTxBankr(
     txId,
     pending,
     apiKey,
@@ -108,6 +110,10 @@ export async function handleExecuteSwapBatch(
     swapMeta,
     bridge,
     effectLease,
+    swapReviewGuard(originalTransactions),
   );
+  if (leg.kind !== "accepted") {
+    return { success: leg.kind !== "failed", error: leg.error, txIds: [txId] };
+  }
   return { success: true, txIds: [txId] };
 }

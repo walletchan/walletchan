@@ -37,7 +37,7 @@ export function AutoConfigureSwap({ bridge }: { bridge: boolean }) {
         sell.click();
         const eth = await waitFor(() =>
           Array.from(document.querySelectorAll("button")).find(
-            (button) => button.textContent?.trim() === "ETH",
+            (button) => button.querySelector('[data-list-item-slot="title"]')?.textContent === "ETH",
           ),
         );
         if (!eth || cancelled) return;
@@ -55,12 +55,17 @@ export function AutoConfigureSwap({ bridge }: { bridge: boolean }) {
 
       const picker = await waitFor(() =>
         Array.from(document.querySelectorAll("h1, h2, h3")).find(
-          (heading) => heading.textContent === "Select asset to receive",
+          (heading) => heading.textContent === "Receive",
         ),
       );
       if (!picker || cancelled) return;
 
       if (bridge) {
+        const network = await waitFor(() =>
+          document.querySelector<HTMLButtonElement>('button[aria-label^="Change network"]') ?? undefined,
+        );
+        if (!network || cancelled) return;
+        network.click();
         const arbitrum = await waitFor(() =>
           Array.from(document.querySelectorAll("button")).find((button) =>
             button.textContent?.toLowerCase().includes("arbitrum"),

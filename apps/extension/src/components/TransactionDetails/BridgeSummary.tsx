@@ -1,3 +1,4 @@
+import { GroupedBridgeSummary } from "./GroupedBridgeSummary";
 import {
   Box,
   Flex,
@@ -243,13 +244,12 @@ export default function BridgeSummary({
 
   const bridge = tx.bridge;
   const sourceChainName = resolvedChain?.name ?? tx.chainName;
-  const destinationChain = getResolvedChainById(
-    bridge.destinationChainId,
-    networksInfo,
-  );
+  const destinationChain = getResolvedChainById(bridge.destinationChainId, networksInfo);
   const destinationExplorer =
     destinationChain?.explorer ||
     getChainConfig(bridge.destinationChainId).explorer;
+  if (bridge.routes?.length) return <GroupedBridgeSummary bridge={bridge} source={explorerBase}
+    destination={destinationExplorer} statuses={BRIDGE_STATUS_LABELS} />;
   const sellSymbol = tx.swapMeta?.sellTokenSymbol;
   const buySymbol = tx.swapMeta?.buyTokenSymbol;
   const sellAmount = pickAssetChangeAmount(

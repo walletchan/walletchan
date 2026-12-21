@@ -607,7 +607,7 @@ export function PreviewScreen({
       return (
         <PreviewShell>
           <TokenTransfer
-            token={previewPortfolioResponse.tokens[1]}
+            accountId={account.accountId} token={previewPortfolioResponse.tokens[1]}
             fromAddress={account.address}
             chainId={8453}
             accountType={account.accountType}

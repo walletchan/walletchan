@@ -39,6 +39,18 @@ export function searchTokens(index: ReturnType<typeof indexTokens>, query: Token
     if (token) page.popular.push(token);
   }
   let matched = 0;
+  // Put quick picks inside the same bounded page, once per contract.
+  // Keep the cached alphabetical index intact for other searches.
+  if (!term) {
+    for (const token of page.popular) {
+      const address = token.address.toLowerCase();
+      if (skipped.has(address)) continue;
+      skipped.add(address);
+      if (matched++ < offset) continue;
+      if (page.rows.length === limit) return { ...page, more: true };
+      page.rows.push(token);
+    }
+  }
   // Exact symbols first, then substring matches in alphabetical order.
   for (const exact of term ? [true, false] : [false]) {
     for (const entry of index.entries) {

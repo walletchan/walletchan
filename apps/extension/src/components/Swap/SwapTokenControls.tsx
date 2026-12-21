@@ -1,23 +1,19 @@
 import type React from "react";
 import {
   HStack,
+  useClipboard,
   Icon,
   IconButton,
   Text,
 } from "@chakra-ui/react";
 import {
   CheckIcon,
-  ChevronDownIcon,
   CopyIcon,
   ExternalLinkIcon,
 } from "@chakra-ui/icons";
-import type { PortfolioToken } from "@/chrome/portfolio/api";
-import ChainIcon from "@/components/ChainIcon";
-import SafeImage from "@/components/SafeImage";
-import { getChainConfig } from "@/constants/chainConfig";
+
 import { useNetworks } from "@/contexts/NetworksContext";
 import { getResolvedChainById } from "@/lib/chains";
-import { TokenSymbolFallback } from "./TokenSymbolFallback";
 
 export function SwapArrowIcon(props: React.ComponentProps<typeof Icon>) {
   return (
@@ -30,142 +26,43 @@ export function SwapArrowIcon(props: React.ComponentProps<typeof Icon>) {
   );
 }
 
-function useSwapChainName(chainId: number): string {
-  const { networksInfo } = useNetworks();
-  return (
-    getResolvedChainById(chainId, networksInfo)?.name ??
-    getChainConfig(chainId).name
-  );
-}
-
-export function SwapChainTrigger({
-  chainId,
-  onClick,
-}: {
-  chainId: number;
-  onClick: () => void;
-}) {
-  const chainName = useSwapChainName(chainId);
-
-  return (
-    <HStack
-      as="button"
-      cursor="pointer"
-      border="1px solid"
-      borderColor="border.default"
-      borderRadius="lg"
-      bg="surface.sunken"
-      px={2}
-      py={1.5}
-      spacing={1}
-      _hover={{ borderColor: "border.focus", bg: "surface.raisedHover" }}
-      onClick={onClick}
-      minW="80px"
-      maxW="full"
-      minH="38px"
-      flex="0 1 auto"
-      textAlign="left"
-    >
-      <ChainIcon chainId={chainId} chainName={chainName} size="18px" withChip />
-      <Text minW={0} flex={1} fontWeight="700" fontSize="xs" noOfLines={1}>
-        {chainName}
-      </Text>
-      <ChevronDownIcon flexShrink={0} color="fg.secondary" />
-    </HStack>
-  );
-}
-
-export function SwapTokenTrigger({
-  token,
-  onClick,
-}: {
-  token: PortfolioToken | null;
-  onClick: () => void;
-}) {
-  return (
-    <HStack
-      as="button"
-      cursor="pointer"
-      border="1px solid"
-      borderColor="border.default"
-      borderRadius="lg"
-      bg="surface.sunken"
-      px={2}
-      py={1.5}
-      spacing={1}
-      _hover={{ borderColor: "border.focus", bg: "surface.raisedHover" }}
-      onClick={onClick}
-      minW="98px"
-      maxW="132px"
-      minH="38px"
-      flexShrink={0}
-      textAlign="left"
-    >
-      {token &&
-        (token.logoUrl ? (
-          <SafeImage
-            src={token.logoUrl}
-            alt={token.symbol}
-            boxSize="22px"
-            borderRadius="full"
-            fallback={<TokenSymbolFallback symbol={token.symbol} size="22px" />}
-          />
-        ) : (
-          <TokenSymbolFallback symbol={token.symbol} size="22px" />
-        ))}
-      <Text
-        minW={0}
-        flex={1}
-        fontWeight="700"
-        fontSize="sm"
-        textTransform="uppercase"
-        noOfLines={1}
-      >
-        {token?.symbol || "Select"}
-      </Text>
-      <ChevronDownIcon flexShrink={0} color="fg.secondary" />
-    </HStack>
-  );
-}
-
 export function TokenAddressRow({
   address,
-  explorer,
-  copied,
-  onCopy,
+  chainId,
 }: {
   address: string;
-  explorer: string;
-  copied: boolean;
-  onCopy: () => void;
+  chainId: number;
 }) {
+  const { networksInfo } = useNetworks();
+  const explorer = getResolvedChainById(chainId, networksInfo)?.explorer;
+  const { hasCopied: copied, onCopy } = useClipboard(address, 2000);
   return (
     <HStack spacing={1}>
-      <Text fontSize="2xs" color="text.tertiary" fontFamily="mono">
-        {address.slice(0, 6)}...{address.slice(-4)}
+      <Text fontSize="xs" color="fg.primary" fontFamily="mono" overflowWrap="anywhere">
+        {address}
       </Text>
       <IconButton
         aria-label="Copy address"
         icon={
-          copied ? <CheckIcon boxSize="10px" /> : <CopyIcon boxSize="10px" />
+          copied ? <CheckIcon boxSize="14px" /> : <CopyIcon boxSize="14px" />
         }
         size="xs"
         variant="ghost"
-        minW="18px"
-        h="18px"
-        color={copied ? "accent.highlight" : "text.tertiary"}
+        minW="28px"
+        h="32px"
+        color={copied ? "accent.highlight" : "fg.secondary"}
         onClick={onCopy}
         _hover={{ color: "accent.secondary", bg: "surface.sunken" }}
       />
       {explorer && (
         <IconButton
           aria-label="View on explorer"
-          icon={<ExternalLinkIcon boxSize="10px" />}
+          icon={<ExternalLinkIcon boxSize="14px" />}
           size="xs"
           variant="ghost"
-          minW="18px"
-          h="18px"
-          color="text.tertiary"
+          minW="28px"
+          h="32px"
+          color="fg.secondary"
           onClick={() =>
             chrome.tabs.create({ url: `${explorer}/token/${address}` })
           }

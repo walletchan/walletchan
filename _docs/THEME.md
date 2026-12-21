@@ -11,9 +11,9 @@ This doc is the day-to-day engineering reference: file layout, public API,
 authoring rules, common patterns, and how to add a new theme.
 
 > **Companion docs**
-> - `_docs/STYLING.md` — full token vocabulary tables (Surface, Foreground,
->   Border, Accent, Status, Chart, Decorators) and the historical Bauhaus
->   design brief.
+> - [Styling API](./STYLING.md) covers tokens and component primitives.
+> - [DESIGN.md](../DESIGN.md) owns current cross-screen design decisions.
+> - [Bauhaus brief](./archive/bauhaus.md) preserves the original styling notes.
 > - `_docs/THEMING_PRD.md` — phased rollout history, architecture decision
 >   record, and the design brief for Midnight. Read this when you want the
 >   *why*; read THEME.md when you want the *what*.

@@ -8,6 +8,8 @@ export interface SwapTxEntry {
   functionName?: string;
   swapMeta?: SwapMeta;
   bridge?: BridgeMeta;
+  /** Transient limit for the reviewed group across all signer paths. Never persisted. */
+  reviewExpiresAt?: number;
 }
 
 export interface SwapAccountLock {

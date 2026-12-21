@@ -8,6 +8,7 @@ import {
 } from "@/chrome/swapApi";
 import type { useThemedToast } from "@/hooks/useThemedToast";
 import type { PreparedSwapTxEntry } from "./swapViewTypes";
+import { reviewedSwapValue } from "./swapValue";
 import { buildSwapBatchPlan } from "./swapBatchPlan";
 import type { PreparedSwapPlan, SwapAccountType } from "./swapViewTypes";
 import { to0xToken } from "./swapViewUtils";
@@ -24,6 +25,7 @@ interface PrepareSameChainSwapOptions {
   accountType: SwapAccountType;
   chainId: number;
   slippageBps: number;
+  deferBatch?: boolean;
   toast: ReturnType<typeof useThemedToast>;
 }
 
@@ -39,6 +41,7 @@ export async function prepareSameChainSwap({
   accountType,
   chainId,
   slippageBps,
+  deferBatch,
   toast,
 }: PrepareSameChainSwapOptions): Promise<PreparedSwapPlan | null> {
   let sellAmountWei: string;
@@ -104,7 +107,16 @@ export async function prepareSameChainSwap({
   }
 
   const transactions: PreparedSwapTxEntry[] = [];
-  const allowanceSpender = indicativeQuote.issues?.allowance?.spender;
+  const firm = firmQuote.data;
+  if (BigInt(firm.sellAmount) !== BigInt(sellAmountWei)) {
+    throw Error("Quote does not match the selected amount");
+  }
+  if (deferBatch && (firm.sellToken.toLowerCase() !== to0xToken(sellToken).toLowerCase() ||
+    firm.buyToken.toLowerCase() !== buyTokenAddress.toLowerCase())) {
+    throw Error("Quote does not match the selected pair");
+  }
+  const issues = deferBatch ? firm.issues : indicativeQuote.issues;
+  const allowanceSpender = issues?.allowance?.spender;
   if (sellToken.contractAddress !== "native" && allowanceSpender) {
     const allowanceResponse = await new Promise<{
       success: boolean;
@@ -142,7 +154,11 @@ export async function prepareSameChainSwap({
     }
   }
 
-  const permit2Approval = indicativeQuote.issues?.permit2Approval;
+  const permit2Approval = issues?.permit2Approval;
+  if (deferBatch && permit2Approval && (!allowanceSpender ||
+      permit2Approval.token.toLowerCase() !== sellToken.contractAddress.toLowerCase())) {
+    throw Error("Check the Permit2 approval for " + sellToken.symbol);
+  }
   if (permit2Approval) {
     const permit2Response = await new Promise<{
       success: boolean;
@@ -191,7 +207,7 @@ export async function prepareSameChainSwap({
       from: fromAddress,
       to: swapTransaction.to,
       data: swapTransaction.data,
-      value: `0x${BigInt(swapTransaction.value).toString(16)}`,
+      value: reviewedSwapValue(swapTransaction.value, sellToken.contractAddress, sellAmountWei, "swap"),
       chainId,
       gas: swapTransaction.gas,
       ...(swapTransaction.gasPrice
@@ -208,7 +224,7 @@ export async function prepareSameChainSwap({
     },
   });
 
-  const { batchTx, delegation } = await buildSwapBatchPlan({
+  const { batchTx, delegation } = deferBatch ? { batchTx: null, delegation: null } : await buildSwapBatchPlan({
     transactions,
     accountType,
     accountId,

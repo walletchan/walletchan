@@ -20,6 +20,10 @@ developer-RPC swap boundary.
 `swapHistoryMetadata.test.ts` keeps approval-first batches titled by their
 final reviewed action while retaining swap/bridge metadata priority.
 
+`swapReview.test.ts` exercises the submission gates with simulated time, RPC,
+signers and history failures. `hardwareSwap.test.ts` covers expiry during both
+device prompts and history writes for Ledger and Trezor.
+
 The mirrored background router tests freeze one transaction-confirm claim for
 immediate/background Bankr and local private-key/seed paths, exact sender-tab
 fallback, account-locked swap arguments, and the internal-operation reset

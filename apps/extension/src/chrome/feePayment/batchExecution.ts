@@ -129,14 +129,20 @@ export async function processUsdcBatchInBackground(input: {
   effectLease?: PendingRequestEffectLease;
   quote?: PreparedFeePaymentQuote;
   historyMeta?: { swapMeta?: SwapMeta; bridge?: BridgeMeta };
-}): Promise<void> {
+  assertCurrent?: () => void;
+}): Promise<{ success: boolean; error?: string }> {
   const { bundleId, pending, signer, functionNames, effectLease, quote, historyMeta } = input;
   const effectGuard = guardPendingRequestEffectLease(effectLease);
+  let submitted = false;
   try {
     const sender = signer.account.address as Address;
     if (!quote || quote.chainId !== pending.chainId) {
       throw new Error("A current fee-token quote is required");
     }
+    const assertFresh = () => {
+      input.assertCurrent?.();
+      if (Date.now() >= quote.expiresAt) throw Error("Fee-token quote expired. Review again.");
+    };
     const token = quote.token;
     const calls = callsFromBatch(pending);
     const displayName = functionNames?.length
@@ -167,6 +173,7 @@ export async function processUsdcBatchInBackground(input: {
 
     const context = await getFeePaymentChainContext(pending.chainId, sender);
     assertFeePaymentQuoteChainState(quote, context);
+    assertFresh();
     let eip7702Auth;
     if (context.needsAuthorization) {
       if (!signer.privateKey || context.eoaNonce === null) {
@@ -217,6 +224,7 @@ export async function processUsdcBatchInBackground(input: {
     );
     if (!authorization.authorized) throw new Error(authorization.error);
 
+    assertFresh();
     effectGuard.beginEffect();
     const signature = await signPreparedUserOperation(
       signer,
@@ -246,6 +254,7 @@ export async function processUsdcBatchInBackground(input: {
           const live = await enforcePendingRequestAuthorizationAtConfirmation("batchTransaction", pending);
           if (!live.authorized) throw new Error(live.error);
           assertSignatureHistorySession(signatureHistory);
+          assertFresh();
           effectGuard.beginEffect();
         } catch (error) {
           await discardSignatureHistory(signatureHistory.id).catch(() => {});
@@ -253,6 +262,7 @@ export async function processUsdcBatchInBackground(input: {
         }
       },
     });
+    submitted = true;
     if (!submission.outcomeUnknown) effectGuard.settleEffect();
     await updateBundleStatus(bundleId, { status: BUNDLE_STATUS.PENDING, atomic: true });
     await updateTxInHistory(bundleId, {
@@ -273,12 +283,12 @@ export async function processUsdcBatchInBackground(input: {
     }).catch((error) =>
       console.warn("[fee-payment] batch receipt polling paused", error),
     );
+    return { success: true, error: submission.outcomeUnknown ? "Submission unconfirmed. Check Activity." : undefined };
   } catch (error) {
-    await handleBatchFailure(
-      bundleId,
-      pending,
-      error instanceof Error ? error.message : "Token gas payment failed",
-    );
+    if (submitted) return { success: true, error: "Submitted, but history update failed. Check Activity." };
+    const message = error instanceof Error ? error.message : "Token gas payment failed";
+    await handleBatchFailure(bundleId, pending, message);
+    return { success: false, error: message };
   } finally {
     effectGuard.releaseIfSafe();
     processingBundleIds.delete(bundleId);

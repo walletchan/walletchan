@@ -8,6 +8,7 @@ import {
   tryRestoreSession,
 } from "../../sessionCache";
 import type { Account } from "../../types";
+import { swapReviewGuard } from "./review";
 import type { SwapAccountLock, SwapTxEntry } from "./types";
 
 export async function resolveLockedSwapAccount(
@@ -32,6 +33,11 @@ export function validateLockedSwapTransactions(
   fromAddress: string,
   expectedChainId?: number,
 ): { ok: true } | { ok: false; error: string } {
+  try {
+    swapReviewGuard(transactions)();
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Invalid quote expiry" };
+  }
   const lockedFrom = fromAddress.toLowerCase();
   for (const entry of transactions) {
     if (entry.tx.from.toLowerCase() !== lockedFrom) {

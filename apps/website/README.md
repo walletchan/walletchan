@@ -38,8 +38,7 @@ Output is generated in `.next/`.
 ## Design System
 
 The website uses WalletChan's Warm Midnight direction, defined in
-[DESIGN.md](../../DESIGN.md) and
-[WARM_MIDNIGHT.md](../../_docs/WARM_MIDNIGHT.md). Key characteristics:
+[DESIGN.md](../../DESIGN.md).
 
 - **Colors**: Near-black graphite surfaces, off-white text, financial blue, and
   restrained WalletChan amber
@@ -52,10 +51,9 @@ Shared design tokens are imported from `@walletchan/shared`.
 
 ## Deployment
 
-The website is deployed to Vercel. Push to `master` to trigger automatic deployment.
+The website is deployed to Vercel. Merging a PR into `master` triggers automatic deployment.
 
 ## Full Specification
 
 See [WEBSITE.md](../../_docs/WEBSITE.md) for the information-architecture
-reference. Its preserved Bauhaus wireframes are historical; current visual
-decisions come from `DESIGN.md` and `_docs/WARM_MIDNIGHT.md`.
+reference. The preserved Bauhaus wireframes are historical.

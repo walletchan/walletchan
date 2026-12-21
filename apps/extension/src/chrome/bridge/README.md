@@ -44,3 +44,8 @@ function identities.
   status progression or terminal cleanup.
 - Source lists still honor visible/custom/account-restricted chains and 0x
   same-chain support; destination lists remain Socket EVM-only.
+
+Grouped Socket orders keep one pending source hash. `groupedRoutes.ts`
+refreshes each unfinished quote from the source history record and writes one
+combined checkpoint. Individual receipts, refunds and terminal codes stay on
+their own route. No single destination receipt represents the entire batch.

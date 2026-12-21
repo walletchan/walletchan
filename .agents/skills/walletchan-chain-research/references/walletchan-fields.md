@@ -156,7 +156,7 @@ environment variables, logs, committed fixtures, or shell command arguments.
 
 ## Documentation
 
-Update `_docs/IMPLEMENTATION.md` when built-in chain support changes.
+Update `_docs/implementation/chains.md` when built-in chain support changes.
 Update `_docs/SWAP.md` when swap chain counts or allowlists change.
 Update `_docs/GAS_ABSTRACTION.md` when the fee-token matrix changes.
 Update `_docs/ADD_CHAIN.md` only if the chain-add process itself changes.

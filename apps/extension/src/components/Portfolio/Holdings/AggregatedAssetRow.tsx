@@ -1,17 +1,17 @@
 import { useState } from "react";
-import { Box, Collapse, Flex, HStack, Image, Text } from "@chakra-ui/react";
+import { Box, Collapse, Flex, Image, Text } from "@chakra-ui/react";
 import { ChevronDownIcon } from "@chakra-ui/icons";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
+import ChainIcon from "@/components/ChainIcon";
 import {
   ListItemContent,
-  ListItemDescription,
   ListItemMedia,
-  ListItemMeta,
   ListItemTitle,
 } from "@/components/ui";
 import { playInteractionSound } from "@/sounds/soundManager";
 import { getPortfolioTokenBalance } from "./transforms";
 import type { AssetRowPresentationProps } from "./types";
+import { HoldingValue } from "./HoldingValue";
 import { TokenRow } from "./TokenRow";
 
 interface AggregatedAssetRowProps extends AssetRowPresentationProps {
@@ -40,6 +40,10 @@ export function AggregatedAssetRow({
   const totalValueUsd = tokens.reduce((sum, token) => sum + token.valueUsd, 0);
   const logoUrl = tokens.find((token) => token.logoUrl)?.logoUrl;
   const sortedTokens = [...tokens].sort((a, b) => b.valueUsd - a.valueUsd);
+  const chainIds = [...new Set(sortedTokens.map((token) => token.chainId))];
+  const previewChainIds = chainIds.slice(0, 3);
+  const remainingChains = chainIds.length - previewChainIds.length;
+  const chainCount = `${chainIds.length} ${chainIds.length === 1 ? "chain" : "chains"}`;
 
   return (
     <Box
@@ -51,9 +55,10 @@ export function AggregatedAssetRow({
       <Flex
         as="button"
         type="button"
-        role="group"
+        data-group=""
         aria-expanded={isExpanded}
         aria-label={`${isExpanded ? "Collapse" : "Expand"} ${symbol} balances across chains`}
+        aria-description={chainCount}
         w="full"
         minH="56px"
         px={4}
@@ -100,45 +105,74 @@ export function AggregatedAssetRow({
           </Flex>
         </ListItemMedia>
         <ListItemContent>
-          <HStack spacing={1.5}>
-            <ListItemTitle fontSize="sm">{symbol}</ListItemTitle>
-            <Text as="span" fontSize="2xs" color="fg.muted" whiteSpace="nowrap">
-              {tokens.length} networks
+          <Flex align="center" gap={1}>
+            <ListItemTitle>{symbol}</ListItemTitle>
+            <ChevronDownIcon
+              boxSize="16px"
+              color="fg.secondary"
+              opacity={isExpanded ? 1 : 0}
+              _groupHover={{ opacity: 1 }}
+              transform={isExpanded ? "rotate(180deg)" : undefined}
+              transitionProperty="opacity, transform"
+              transitionDuration="fast"
+            />
+          </Flex>
+          <Flex align="center" gap={2} h="16px" sx={{ containerType: "inline-size" }}>
+            <Text as="span" fontSize="xs" color="fg.secondary" whiteSpace="nowrap">
+              {chainCount}
             </Text>
-            <Flex boxSize="18px" flexShrink={0} align="center" justify="center">
-              <ChevronDownIcon
-                boxSize="18px"
-                color="fg.secondary"
-                opacity={isExpanded ? 1 : 0}
-                transform={isExpanded ? "rotate(180deg)" : "rotate(0deg)"}
-                transitionProperty="opacity, transform"
-                transitionDuration="fast"
-                _groupHover={{ opacity: 1 }}
-                _groupFocusVisible={{ opacity: 1 }}
-              />
-            </Flex>
-          </HStack>
-          <ListItemDescription fontSize="xs" noOfLines={1}>
-            {hideValue
-              ? "••••"
-              : totalBalance.toLocaleString("en-US", {
-                  maximumFractionDigits: 8,
-                })}
-          </ListItemDescription>
+            {!isExpanded && (
+              <Flex
+                aria-hidden
+                align="center"
+                flexShrink={0}
+                sx={{ "@container (max-width: 108px)": { display: "none" } }}
+              >
+                {previewChainIds.map((chainId, index) => (
+                  <Box
+                    key={chainId}
+                    position="relative"
+                    ml={index ? "-5px" : 0}
+                    borderRadius="full"
+                    borderWidth="1px"
+                    borderColor="surface.raised"
+                    bg="surface.raised"
+                    sx={{
+                      maskImage: remainingChains > 0 && index === previewChainIds.length - 1
+                        ? "radial-gradient(circle at calc(100% + 4px) center, transparent 7.5px, black 8px)"
+                        : undefined,
+                    }}
+                    _groupHover={{
+                      borderColor: "surface.raisedHover",
+                      bg: "surface.raisedHover",
+                    }}
+                  >
+                    <ChainIcon chainId={chainId} size="14px" withChip />
+                  </Box>
+                ))}
+                {remainingChains > 0 && (
+                  <Text
+                    as="span"
+                    ml="-2px"
+                    color="fg.secondary"
+                    fontSize="11px"
+                    fontWeight={500}
+                    lineHeight="1"
+                  >
+                    +{remainingChains}
+                  </Text>
+                )}
+              </Flex>
+            )}
+          </Flex>
         </ListItemContent>
-        <ListItemMeta flex="0 0 auto" minW="76px">
-          <Text
-            as="span"
-            display="block"
-            color="fg.primary"
-            fontSize="sm"
-            fontWeight={600}
-            sx={{ fontVariantNumeric: "tabular-nums" }}
-            noOfLines={1}
-          >
-            {formatUsd(totalValueUsd)}
-          </Text>
-        </ListItemMeta>
+        <HoldingValue
+          value={formatUsd(totalValueUsd)}
+          amount={hideValue ? null : totalBalance.toLocaleString("en-US", {
+            maximumFractionDigits: 8,
+          })}
+          symbol={symbol}
+        />
       </Flex>
       <Collapse in={isExpanded} animateOpacity>
         {isExpanded && (

@@ -22,10 +22,10 @@ Before acting:
 1. Read the repository `AGENTS.md`.
 2. Read `apps/docs/README.md`.
 3. Read [references/docs-site-sync.md](references/docs-site-sync.md) completely.
-4. Read `_docs/IMPLEMENTATION.md` when extension logic, message flow, background
-   handlers, storage, authentication, signing, or crypto changed.
-5. Read `DESIGN.md`, `_docs/WARM_MIDNIGHT.md`, and `_docs/STYLING.md` when a
-   changed feature affects visible UI or docs-site presentation.
+4. Use `_docs/IMPLEMENTATION.md` to locate the relevant sections for behavior,
+   handlers, storage, authentication, signing or crypto changes.
+5. Check visible changes against the actual screen and `DESIGN.md`. For
+   extension UI edits follow `.agents/skills/walletchan-ui/SKILL.md`.
 
 Current code and tests are the authority. Changelogs, old docs, commit messages,
 README files, the Chrome listing, and website copy are discovery sources that
