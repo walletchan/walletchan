@@ -22,7 +22,10 @@ export function groupHistoryMetadata(transactions: SwapTxEntry[]) {
     ? { ...main.bridge, requestHash: undefined, routeName: undefined, routes }
     : main?.bridge;
   const swapMeta = swaps.length > 1
-    ? { ...swaps[0], sellTokenSymbol: swaps.length + " tokens", sellTokenLogo: null }
+    ? {
+        ...swaps[0], sellTokenSymbol: swaps.length + " tokens", sellTokenLogo: null,
+        ...(!bridge && { sellTokenSymbols: swaps.map(swap => swap.sellTokenSymbol) }),
+      }
     : swaps[0];
   const send = transactions.length > 1 && transactions.every((entry) => entry.origin.startsWith("Send "));
   const origin = send ? "Send " + transactions.length + " tokens"

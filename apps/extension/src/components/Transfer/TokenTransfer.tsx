@@ -1,21 +1,15 @@
 import { isDirectSigningAccountType } from "@/chrome/accounts/accountTypePolicy";
 import { MultiTokenFlow } from "../MultiToken/lazy";
 import { RecipientChainNotice } from "./RecipientChainNotice";
-import { Button, VStack } from "@chakra-ui/react";
-import { WarningTwoIcon } from "@chakra-ui/icons";
-import { memo, useCallback, useMemo, useState } from "react";
+import { VStack } from "@chakra-ui/react";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
-import { FromAccountDisplay } from "@/components/FromAccountDisplay";
-import {
-  AppHeader,
-  AppScreen,
-  ScreenBody,
-  StickyActionBar,
-} from "@/components/ui";
+import { SendFooter } from "./SendFooter";
+import { AppHeader, AppScreen, ScreenBody } from "@/components/ui";
 import { useNetworks } from "@/contexts/NetworksContext";
-import { getChainEnvironmentLabel } from "@/lib/chainIcons";
 import { getResolvedChainById, getVisibleChains } from "@/lib/chains";
-import { AmountSection } from "./AmountSection";
+import { SendOptionsMenu } from "./SendOptionsMenu";
 import { CalldataSection } from "./CalldataSection";
 import { DeploymentBanner } from "./DeploymentBanner";
 import { NetworkPicker } from "./NetworkPicker";
@@ -46,6 +40,7 @@ function TokenTransfer({
   const { networksInfo } = useNetworks();
   const [isNetworkPickerOpen, setIsNetworkPickerOpen] = useState(false);
   const [multiple, setMultiple] = useState(false);
+  const dataInput = useRef<HTMLTextAreaElement>(null);
   const catalog = useTransferCatalog({
     initialToken,
     initialChainId: chainId,
@@ -114,13 +109,6 @@ function TokenTransfer({
       eligibleChainIds,
     ],
   );
-  const chainEnvironmentLabel = getChainEnvironmentLabel(
-    catalog.selectedChainId,
-    chainName,
-  );
-  const triggerChainLabel = chainEnvironmentLabel
-    ? chainName.replace(/\s+testnet$/i, "").trim() || chainName
-    : chainName;
   const explorerUrl =
     getResolvedChainById(catalog.selectedChainId, networksInfo)?.explorer ?? "";
 
@@ -149,7 +137,7 @@ function TokenTransfer({
   const isBusy = submission.isSubmitting || sponsored.isCheckingStatus;
 
   const recipientGatesPass = preparation.isContractDeployment
-    ? true
+    ? preparation.canDeploy && preparation.hasNativeCalldata
     : recipientState.isValid &&
       !recipientState.isResolving &&
       !recipientState.isCheckingRecipientKind &&
@@ -168,11 +156,6 @@ function TokenTransfer({
   );
 
   const decodeCalldataDisabledReason = (() => {
-    if (!preparation.hasNativeCalldata) {
-      return preparation.hexDataIsEmpty
-        ? "Add calldata to decode."
-        : "Fix calldata hex first.";
-    }
     if (!recipientState.recipient.trim()) {
       return "Enter a recipient to decode against.";
     }
@@ -238,6 +221,7 @@ function TokenTransfer({
   const recipientField = (
     <VStack align="stretch" spacing={0}>
       <RecipientSection
+        chooserPlacement="field"
         recipientState={recipientState} deferContractCheck={multiple && !!multiSigner}
         explorerUrl={explorerUrl}
         hasPoisoningWarning={Boolean(recipientSafety.match) && recipientState.isValid && !recipientState.isResolving}
@@ -257,13 +241,23 @@ function TokenTransfer({
     && recipientState.resolvedAddress && (recipientSafety.status !== "ready" || recipientSafety.match) ? (
       <RecipientSafetyNotice safety={recipientSafety} address={recipientState.resolvedAddress} />
     ) : undefined;
+  const footer = {
+    notice: recipientNotice,
+    warnRecipient: !preparation.isContractDeployment && !!recipientSafety.match && !recipientSafety.canProceed,
+    onCancel: onBack,
+  };
   if (multiple && multiSigner) {
     return <MultiTokenFlow key={accountId} mode="send" signer={multiSigner}
       holdings={catalog.allTokens} initialToken={catalog.selectedToken} initialAmount={preparation.tokenAmount}
-      field={recipientField} picker={recipientPicker} notice={recipientNotice}
+      field={recipientField} picker={recipientPicker} footer={footer}
       address={recipientState.isValid && !recipientState.isResolving && recipientState.matchesNetwork &&
         recipientSafety.canProceed ? recipientState.resolvedAddress : null}
       expectedChainId={recipientState.expectedChainId} onBack={() => setMultiple(false)}
+      onSingle={({ token, amount }, percent) => {
+        catalog.selectToken(token);
+        preparation.resetForSelection(amount, percent);
+        setMultiple(false);
+      }}
       onDone={() => onTransferInitiated(true)} />;
   }
   if (recipientPicker) return recipientPicker;
@@ -272,22 +266,32 @@ function TokenTransfer({
       <AppHeader
         title="Send"
         onBack={onBack}
-        trailing={
-          fromAddress ? <FromAccountDisplay chainId={catalog.selectedChainId} address={fromAddress} /> : undefined
-        }
+        trailing={preparation.isNativeToken && (
+          <SendOptionsMenu
+            mode={preparation.calldataMode}
+            canDeploy={preparation.canDeploy}
+            isDisabled={isBusy}
+            onSelect={(mode) => {
+              // Focus before the menu closes so it won't return focus to the trigger
+              // or interrupt a subsequent edit in the amount field.
+              flushSync(() => preparation.setCalldataMode(mode));
+              dataInput.current?.focus();
+            }}
+          />
+        )}
       />
-      <ScreenBody pt={4} pb={4}>
-        <VStack spacing={5} align="stretch">
+      <ScreenBody pt={3} pb={3}>
+        <VStack spacing={4} align="stretch">
+          {preparation.isContractDeployment ? <DeploymentBanner /> : recipientField}
           <SponsorshipEligibilityNotice
             accountType={accountType}
             sponsored={sponsored}
           />
           <TokenSelectionSection
+            preparation={preparation}
             onAddTokens={multiSigner && !isBusy ? () => setMultiple(true) : undefined}
             selectedChainId={catalog.selectedChainId}
             chainName={chainName}
-            triggerChainLabel={triggerChainLabel}
-            chainEnvironmentLabel={chainEnvironmentLabel}
             token={catalog.selectedToken}
             holdings={catalog.holdings}
             holdingsLoading={catalog.holdingsLoading}
@@ -302,14 +306,10 @@ function TokenTransfer({
             onSelectCustomToken={handleCustomTokenSelect}
           />
 
-          {preparation.isContractDeployment ? (
-            <DeploymentBanner />
-          ) : (
-            recipientField
-          )}
-          <AmountSection token={catalog.selectedToken} preparation={preparation} />
-          {preparation.isNativeToken && (
+          {preparation.isNativeToken && preparation.calldataMode && (
             <CalldataSection
+              inputRef={dataInput}
+              isDisabled={isBusy}
               preparation={preparation}
               decodeDisabledReason={decodeCalldataDisabledReason}
               fromAddress={fromAddress}
@@ -327,28 +327,14 @@ function TokenTransfer({
         </VStack>
       </ScreenBody>
 
-      <StickyActionBar
-        notice={recipientNotice}
-        secondaryAction={(
-          <Button variant="secondary" onClick={onBack} isDisabled={isBusy}>
-            Cancel
-          </Button>
-        )}
-        primaryAction={(
-          <Button
-            variant="brand"
-            onClick={() => submission.submit(canSubmit)}
-            isLoading={isBusy}
-            isDisabled={!canSubmit}
-            leftIcon={!preparation.isContractDeployment && recipientSafety.match && !recipientSafety.canProceed
-              ? <WarningTwoIcon aria-hidden="true" /> : undefined}
-            fontSize={sponsored.isSponsoredFlow ? "sm" : undefined}
-          >
-            {sponsored.isSponsoredFlow
-              ? "Sign gas-free transfer"
-              : "Review send"}
-          </Button>
-        )}
+      <SendFooter
+        {...footer}
+        fromAddress={fromAddress}
+        chainId={catalog.selectedChainId}
+        canSubmit={canSubmit}
+        isBusy={isBusy}
+        onSubmit={() => submission.submit(canSubmit)}
+        intent={sponsored.isSponsoredFlow ? "sponsored" : preparation.isContractDeployment ? "deploy" : "send"}
       />
     </AppScreen>
   );

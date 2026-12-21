@@ -920,10 +920,12 @@ function MultiTxGasEstimateDisplay({
     return {
       amount: formatEthCompact(totalCostWei, sym),
       fiat: formatWeiToUsd(totalCostWei, nativePriceUsd) || null,
+      estimatedUsd: !loading && validEstimates.length === toEstimate.length && nativePriceUsd && nativePriceUsd > 0
+        ? Number(BigInt(totalCostWei)) / 1e18 * nativePriceUsd : null,
       balance: formatEthCompact(seed.accountBalance || "0", sym),
       insufficient: anyInsufficient,
     };
-  }, [anyInsufficient, firstEstimate, nativePriceUsd, sym, totalCostWei]);
+  }, [anyInsufficient, firstEstimate, loading, nativePriceUsd, sym, totalCostWei, validEstimates.length, toEstimate.length]);
 
   useEffect(() => {
     onFeeSummaryChange?.(feeSummary);

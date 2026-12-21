@@ -28,6 +28,7 @@ here and should stay organized by one user-facing responsibility per file.
 | `StatusHeader.tsx` | Render the requesting identity plus color-independent chain and terminal/pending status; privacy transactions use the shared Shield mark and Activity label, and pending Shield status exposes the shared compliance-time explanation | Opens the requesting site and transaction explorer |
 | `PrivacyShieldLifecycleSummary.tsx` | Render the same durable Shield state used by Activity, plus net Shielded ETH, the receipt-timed compliance indicator and elapsed value, and locally bundled Privacy Pools attribution | Elapsed value delegates its renderer-only timer to the Shield compliance component |
 | `PrivacyShieldPendingAction.tsx` | Render the centered pending-only `Cancel Shielding and Withdraw?` navigation action | Invokes the host's existing Unshield-screen callback only; the host carries the selected operation and net amount |
+| `GroupedBridgeSummary.tsx` | Show each delivery and link refunds to the source explorer and deliveries to the destination explorer | Explorer navigation |
 | `BridgeSummary.tsx` | Render source and destination bridge legs, status, amounts, and explorer actions | Explorer navigation |
 | `TransactionImpact.tsx` | Render source/destination asset changes in the shared request-review direction hierarchy | None |
 | `ClearSigningSummary.tsx` | Render ERC-7715 revoke, ERC-7821 batch, EIP-7702 delegation, and clear-signed summaries | Copy/explorer actions delegated to shared components |

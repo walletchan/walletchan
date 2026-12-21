@@ -734,7 +734,11 @@ references, so no migration is required. Unmarked incomplete Bunker records stay
 protected as authoritative data; owned incomplete setup may use normal rollback.
 Already committed accounts survive cancellation or later network failures.
 
-### Multi-token bridge history (next release)
+### Multi-token swap and bridge history (next release)
+
+Grouped same-chain swaps optionally retain the reviewed input symbols in
+`swapMeta.sellTokenSymbols` for the Activity subtitle. Older records with only
+the count still display the output token and source network.
 
 IndexedDB transaction history optionally includes `bridge.routes[]` for
 multiple Socket orders sharing one source hash. Each row carries its quote ID

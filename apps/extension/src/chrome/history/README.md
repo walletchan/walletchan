@@ -4,8 +4,8 @@ Transaction history is public display state, but its ordering, durable status,
 and post-confirm enrichment feed recovery and user-visible transaction truth.
 Review this domain in dependency order:
 
-1. `types.ts`, `clearSignedTypes.ts`, `privacyTypes.ts`,
-   `forceInclusionTypes.ts`, and `queryTypes.ts` — the public history,
+1. `types.ts`, `swapTypes.ts`, `clearSignedTypes.ts`, `privacyTypes.ts`,
+   `forceInclusionTypes.ts`, and `queryTypes.ts` — the public history, swap, bridge,
    clear-signing, privacy lifecycle, force-inclusion recovery, and paging
    shapes. `types.ts` re-exports the focused metadata shapes so existing
    consumers retain the same import surface.

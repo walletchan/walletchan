@@ -44,3 +44,27 @@ export function selectPortfolioTokensForInteraction(
 
   return ranked.slice(0, boundedLimit);
 }
+
+/** Carry only recent unit prices into current rows. RPC still owns every balance. */
+export function fillMissingHoldingPrices(
+  tokens: PortfolioToken[],
+  snapshot: { tokens: readonly PortfolioToken[]; timestamp: number } | null,
+  now = Date.now(),
+): PortfolioToken[] {
+  if (!snapshot) return tokens;
+  const age = now - snapshot.timestamp;
+  if (!(age >= 0 && age < 60_000)) return tokens;
+  const prices = new Map<string, number>();
+  for (const token of snapshot.tokens) {
+    if (Number.isFinite(token.priceUsd) && token.priceUsd > 0) {
+      prices.set(tokenKey(token), token.priceUsd);
+    }
+  }
+  return tokens.map((token) => {
+    if (token.priceUsd > 0) return token;
+    const priceUsd = prices.get(tokenKey(token));
+    if (!priceUsd) return token;
+    const valueUsd = Number(token.balance) * priceUsd;
+    return { ...token, priceUsd, valueUsd: Number.isFinite(valueUsd) && valueUsd > 0 ? valueUsd : 0 };
+  });
+}

@@ -67,6 +67,15 @@ export function to0xToken(token: PortfolioToken): string {
     : token.contractAddress;
 }
 
+/** Picker tokens use "native" while the receive field uses the 0x sentinel. */
+export function matchesSwapAsset(
+  token: PortfolioToken | null,
+  chainId: number,
+  address: string,
+): boolean {
+  return token?.chainId === chainId && to0xToken(token).toLowerCase() === address.toLowerCase();
+}
+
 export function buildFlippedSellToken(args: {
   buyTokenAddress: string;
   buyTokenInfo: { symbol: string; name: string; decimals: number } | null;
@@ -78,11 +87,7 @@ export function buildFlippedSellToken(args: {
   const address = args.buyTokenAddress.trim();
   if (!args.buyTokenInfo || !address) return null;
   const isNative = address.toLowerCase() === NATIVE_TOKEN_ADDRESS.toLowerCase();
-  const held = args.holdings.find(
-    (token) => token.chainId === args.buyChainId &&
-      (token.contractAddress.toLowerCase() === address.toLowerCase() ||
-        (isNative && token.contractAddress === "native")),
-  );
+  const held = args.holdings.find((token) => matchesSwapAsset(token, args.buyChainId, address));
   return held ?? {
     symbol: args.buyTokenInfo.symbol,
     name: args.buyTokenInfo.name,

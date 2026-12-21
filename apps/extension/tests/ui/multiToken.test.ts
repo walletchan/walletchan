@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { amountIssue, assetKey, balanceSlider, groupByNetwork, impact, isFunded, portion, sharesSymbol, totalOutput, units } from "../../src/components/MultiToken/model";
+import { amountIssue, assetKey, balanceSlider, createInputAsset, groupByNetwork, impact, isFunded, portion, sharesSymbol, totalGasUsd, totalOutput, units } from "../../src/components/MultiToken/model";
 import type { PortfolioToken } from "../../src/chrome/portfolio/api";
 
 const token: PortfolioToken = {
@@ -8,6 +8,14 @@ const token: PortfolioToken = {
   symbol: "USDC", decimals: 6, balance: "9007199254740993.000001",
   balanceFormatted: "9P", valueUsd: 0, priceUsd: 1,
 };
+
+test("preselected pay tokens use picker portions only when no amount was entered", () => {
+  const eth = { ...token, contractAddress: "native", decimals: 18, balance: "1" };
+  assert.equal(createInputAsset(token).amount, token.balance);
+  assert.equal(createInputAsset(eth).amount, "0.95");
+  assert.equal(createInputAsset(eth, "0.123456789012345678").amount, "0.123456789012345678");
+  assert.equal(createInputAsset(token, "").amount, "");
+});
 
 test("decimal entry never rounds into a transfer or loses a base unit", () => {
   assert.equal(portion(token, 100), token.balance);
@@ -38,6 +46,7 @@ test("percentage sliders round-trip exact portions, including low precision bala
   const whole = balanceSlider({ token: { ...token, decimals: 0, balance: "3" }, amount: "1" });
   assert.equal(whole.max, 3);
   assert.equal(whole.label, "33%");
+  assert.equal(whole.discretePercent?.(2), 67);
   assert.equal(whole.amountAt(2), "2");
   assert.equal(balanceSlider({ token, amount: "0.000001" }).label, "<1%");
   assert.equal(balanceSlider({ token, amount: "9007199254740993" }).label, ">99%");
@@ -57,6 +66,15 @@ test("network grouping preserves review order, including tokens sharing a symbol
   assert.deepEqual([...groups.keys()], [8453, 1]);
   assert.deepEqual(groups.get(8453), [rows[0], rows[2]]);
   assert.deepEqual(groups.get(1), [rows[1]]);
+});
+
+test("gas summary adds unrounded USD costs only when every network is priced", () => {
+  assert.equal(totalGasUsd([0.004, 0.004]), 0.008);
+  assert.equal(totalGasUsd([0, 0]), 0);
+  for (const missing of [null, undefined, NaN, Infinity, -1]) {
+    assert.equal(totalGasUsd([0.1, missing]), null);
+  }
+  assert.equal(totalGasUsd([]), null);
 });
 
 test("output aggregation stays exact and a small high-loss order remains detectable", () => {

@@ -55,6 +55,7 @@ function harnessPlugin(): Plugin {
     "@/chrome/portfolio/snapshotStorage": `export async function recordSnapshot() { return false; }`,
     "./cache": `export const holdingsCacheKey = (address, key) => address + '|' + key;
       export const readCachedHoldingsSnapshot = () => window.snapshot;
+      export const rememberHoldingsSnapshot = (_, snapshot) => { window.pickerSnapshot = snapshot; };
       export async function clearHoldingsCaches() {}
       export const schedulePortfolioBackgroundTask = task => { void task(); };
       export const writeHoldingsSnapshot = (_, snapshot) => { window.saved = snapshot; };`,
@@ -123,6 +124,9 @@ test("cached RPC-only balances survive reopening, revalidation and failed reads 
     await page.goto(`http://127.0.0.1:${address.port}/cached-rpc-refresh`);
     await page.waitForFunction(() => typeof (window as any).finishRpc === "function").catch(error => { assert.deepEqual(errors, []); throw error; });
     assert.deepEqual(errors, []);
+    assert.deepEqual(await page.evaluate(() =>
+      (window as any).pickerSnapshot.tokens.map((token: { balance: string }) => token.balance).sort()),
+    ["0.25", "2"], "pickers see the first Home snapshot while RPC is still pending");
     assert.equal(await page.locator("#balances").textContent(), '["0.25","2"]');
     assert.ok((await page.evaluate(() => (window as any).renders)).every(
       (balances: string[]) => balances.length === 2,

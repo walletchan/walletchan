@@ -19,6 +19,9 @@ test("approval plus bridge stays a single route, grouped bridge keeps every orde
   const approve = { tx: a.tx, origin: "Approve", favicon: null };
   assert.deepEqual(groupHistoryMetadata([approve, a]).bridge, a.bridge);
   const grouped = groupHistoryMetadata([approve, a, approve, b]);
+  const swap = groupHistoryMetadata([approve, { ...a, bridge: undefined }, approve, { ...b, bridge: undefined }]);
+  assert.deepEqual(swap.swapMeta.sellTokenSymbols, ["AAA", "BBB"]);
+  assert.equal(grouped.swapMeta.sellTokenSymbols, undefined);
   assert.equal(grouped.origin, "Bridge 2 tokens → Base");
   assert.equal(grouped.swapMeta.sellTokenSymbol, "2 tokens");
   assert.equal(grouped.bridge?.requestHash, undefined);

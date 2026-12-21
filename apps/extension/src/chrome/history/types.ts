@@ -3,14 +3,16 @@ import type {
   Erc7715PermissionRevokeMeta,
   TransactionReplacementMeta,
 } from "../requests/pendingTxStorage";
+import type { BridgeMeta, SwapMeta } from "./swapTypes";
 import type { ForceInclusionMeta } from "./forceInclusionTypes";
-export type { ForceInclusionMeta } from "./forceInclusionTypes";
 import type { ClearSignedMeta } from "./clearSignedTypes";
 import type {
   PrivacyRagequitHistoryMeta,
   PrivacyShieldHistoryMeta,
   PrivacyUnshieldHistoryMeta,
 } from "./privacyTypes";
+export type { BridgeMeta, SwapMeta } from "./swapTypes";
+export type { ForceInclusionMeta } from "./forceInclusionTypes";
 export type { ClearSignedMeta } from "./clearSignedTypes";
 export type {
   PrivacyRagequitHistoryMeta,
@@ -19,12 +21,7 @@ export type {
 } from "./privacyTypes";
 
 export type TxStatus = "processing" | "pending" | "success" | "failed" | "dropped";
-export interface SwapMeta {
-  sellTokenSymbol: string;
-  sellTokenLogo: string | null;
-  buyTokenSymbol: string;
-  buyTokenLogo: string | null;
-}
+
 export interface TransferMeta {
   recipient: string;
   amount: string;
@@ -83,32 +80,6 @@ export interface AssetChangeRecord {
   nativeDelta?: string;
   erc20Transfers: AssetTransferRecord[];
   nftTransfers?: NftTransferRecord[];
-}
-
-/** Source-chain bridge metadata with an optional settled destination leg. */
-export interface BridgeMeta {
-  /** Only present for several independent Socket orders sharing a source hash. */
-  routes?: Array<{
-    requestHash: string;
-    symbol: string;
-    routeName?: string;
-    bungeeStatusCode?: number;
-    destinationTxHash?: string;
-    refundTxHash?: string;
-  }>;
-  /** Socket quote ID retained under its released field name. */
-  requestHash?: string;
-  sourceChainId: number;
-  sourceTxHash?: string;
-  destinationChainId: number;
-  destinationChainName: string;
-  /** Filled only after bridge settlement discovers the destination leg. */
-  destinationTxHash?: string;
-  bungeeStatusCode?: number;
-  routeName?: string;
-  /** Defaults to the source sender when absent. */
-  receiverAddress?: string;
-  refundTxHash?: string;
 }
 
 export interface TxCallOrigin {

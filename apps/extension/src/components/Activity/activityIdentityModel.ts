@@ -1,4 +1,5 @@
 import type { AddressContact } from "@/chrome/contactBook/repository";
+import type { CompletedTransaction } from "@/chrome/txHistoryStorage";
 import type { Account } from "@/chrome/types";
 
 function nonEmpty(value: string | null | undefined): string | null {
@@ -35,4 +36,24 @@ export function getLiveActivityAddressLabel(
 
 export function formatActivityAddress(address: string): string {
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
+}
+
+export function isGroupedSwap(tx: CompletedTransaction): boolean {
+  // Older compact records retained the count in place of the sell symbol.
+  return (tx.bridge?.routes?.length ?? 0) > 1 || (tx.swapMeta?.sellTokenSymbols?.length ?? 0) > 1 ||
+    /^\d+ tokens$/.test(tx.swapMeta?.sellTokenSymbol ?? "");
+}
+
+/** The wallet records the intended trade even when the router decodes as an allowance call. */
+export function getActivitySwapIdentity({ bridge, swapMeta, origin }: CompletedTransaction) {
+  const symbols = bridge?.routes?.map(route => route.symbol) ?? swapMeta?.sellTokenSymbols;
+  const inputs = symbols?.join(", ");
+  const sell = symbols && symbols.length > 1 ? symbols.length + " tokens" : swapMeta?.sellTokenSymbol;
+  if (bridge) {
+    if (!sell && origin.startsWith("Bridge ") && origin.includes(" → ")) return { intent: origin, inputs };
+    const action = sell ? "Bridge " + sell : "Bridge";
+    const intent = bridge.destinationChainName ? action + " → " + bridge.destinationChainName : action;
+    return { intent, inputs };
+  }
+  return swapMeta ? { intent: `Swap ${sell} → ${swapMeta.buyTokenSymbol}`, inputs } : null;
 }

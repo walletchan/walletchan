@@ -22,8 +22,7 @@ export function DeploymentBanner() {
           color="text.tertiary"
           lineHeight="short"
         >
-          No recipient. The hex data below is sent as the deployment bytecode.
-          Use the gear in the Hex Data section to switch back to a normal send.
+          This creates a contract without a recipient. Any amount you enter goes to the new contract.
         </Text>
       </VStack>
     </Box>

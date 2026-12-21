@@ -1,14 +1,15 @@
+import { balanceSliderPosition } from "../shared/balanceSlider";
 import { useMemo, useState } from "react";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
 
 export function useSwapAmount(sellToken: PortfolioToken | null, initialAmount = "") {
   const [sellAmount, setSellAmount] = useState(initialAmount);
   const [isUsdMode, setIsUsdMode] = useState(false);
-  const [sliderValue, setSliderValue] = useState(0);
   const [isMaxMode, setIsMaxMode] = useState(false);
 
   const hasPrice = sellToken ? sellToken.priceUsd > 0 : false;
   const sellBalance = sellToken ? parseFloat(sellToken.balance) : 0;
+  const [sliderValue, setSliderValue] = useState(() => balanceSliderPosition(parseFloat(initialAmount), sellBalance));
   const sellTokenAmount = useMemo(() => {
     if (!sellAmount) return "";
     const amount = parseFloat(sellAmount);
@@ -56,9 +57,7 @@ export function useSwapAmount(sellToken: PortfolioToken | null, initialAmount = 
       isUsdMode && hasPrice && sellToken
         ? amount / sellToken.priceUsd
         : amount;
-    setSliderValue(
-      Math.min(100, Math.round((tokenValue / sellBalance) * 100)),
-    );
+    setSliderValue(balanceSliderPosition(tokenValue, sellBalance));
   };
 
   const toggleMode = () => {

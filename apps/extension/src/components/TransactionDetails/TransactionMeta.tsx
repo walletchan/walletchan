@@ -172,8 +172,6 @@ export default function TransactionMeta({
           ml="auto"
           px={3.5}
           py={2}
-          bg="surface.raised"
-          borderRadius="full"
           role="group"
           aria-label={`Signing account ${tx.tx.from}`}
         >

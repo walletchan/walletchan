@@ -5,6 +5,16 @@ import { SWAP_SUPPORTED_CHAIN_IDS } from "@/constants/chainRegistry";
 
 const EMPTY: TokenPage = { rows: [], popular: [], more: false };
 
+/** Lead unfiltered catalogs with familiar symbols, after wallet holdings. */
+export const POPULAR_PER_CHAIN: Record<number, string[]> = {
+  1: ["ETH", "USDC", "USDT", "WBTC", "WETH"],
+  42161: ["ETH", "USDC", "USDT", "WETH"],
+  8453: ["ETH", "WCHAN", "USDC", "USDT", "WBTC"],
+  56: ["BNB", "USDC", "USDT", "WBTC", "WETH"],
+  137: ["POL", "USDC", "WETH"],
+  130: ["ETH", "USDC", "WBTC", "WETH"],
+};
+
 interface PageOptions {
   open: boolean;
   chainId: number;

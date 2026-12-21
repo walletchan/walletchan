@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Button, HStack, Text, VStack } from "@chakra-ui/react";
+import { Box, Button, Center, HStack, Text, VStack } from "@chakra-ui/react";
+import { ArrowDownIcon } from "@chakra-ui/icons";
 import { formatUnits } from "viem";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
 import { AppHeader, AppScreen, ScreenBody, StickyActionBar } from "@/components/ui";
@@ -13,25 +14,27 @@ import SlippageSettings from "../Swap/SlippageSettings";
 import { SwapPriceImpactNotice } from "../Swap/SwapPriceImpactNotice";
 import { useImpactAcknowledgement } from "../Swap/useSwapPriceImpactDecision";
 import type { useBuyTokenData } from "../Swap/useBuyTokenData";
+import { SendFooter, type SendFooterContext } from "../Transfer/SendFooter";
 import { AmountList } from "./AmountList";
 import { AssetPicker } from "./AssetPicker";
 import { ReviewScreen } from "./ReviewScreen";
 import { prepare, type Review, type Signer } from "./prepare";
 import { usePrices } from "./usePrices";
-import { amountIssue, assetKey, impact, isFunded, totalOutput, type InputAsset, type Output } from "./model";
+import { amountIssue, assetKey, balanceSlider, createInputAsset, impact, isFunded, totalOutput, type InputAsset, type Output } from "./model";
 
 type Props = {
   signer: Signer;
   holdings: PortfolioToken[];
   initialToken: PortfolioToken | null;
-  initialAmount: string;
+  initialAmount?: string;
+  onSingle: (item: InputAsset, percent: number) => void;
   onBack: () => void;
   onDone: () => void;
 } & ({
   mode: "send";
   field: ReactNode;
   picker: ReactNode;
-  notice: ReactNode;
+  footer: SendFooterContext;
   address: string | null;
   expectedChainId: number | null;
 } | {
@@ -55,11 +58,18 @@ export default function MultiTokenFlow(props: Props) {
   if (initialToken && chains.has(initialToken.chainId) && isFunded(initialToken)) {
     assets.set(assetKey(initialToken), initialToken);
   }
-  const [items, setItems] = useState<InputAsset[]>(() =>
-    initialToken && initialAmount && assets.has(assetKey(initialToken))
-      ? [{ token: initialToken, amount: initialAmount }] : []);
+  const [items, setItems] = useState<InputAsset[]>([]);
   const [selecting, setSelecting] = useState(true);
-  const [hasSelection, setHasSelection] = useState(false);
+  const [filterChainId, setFilterChainId] = useState<number | null>(null);
+  const hasSelection = items.length > 0;
+  const updateItems = (next: InputAsset[]) => {
+    if (next.length === 1) {
+      props.onSingle(next[0], balanceSlider(next[0]).percent);
+      return;
+    }
+    setItems(next);
+    setSelecting(false);
+  };
   const [panel, setPanel] = useState<"tokens" | "chains" | null>(null);
   const [busy, setBusy] = useState(false);
   const [review, setReview] = useState<Review | null>(null);
@@ -82,7 +92,7 @@ export default function MultiTokenFlow(props: Props) {
     items.some(({ token }) => token.chainId !== props.expectedChainId);
   const allowed = !mismatch && items.every(({ token }) => chains.has(token.chainId));
   const ready = !busy && allowed && items.length >= 2 && items.every((item) => !amountIssue(item)) &&
-    (swap ? quoted && !decision.blocked : !!recipient);
+    (swap ? !!quoted && !decision.blocked : !!recipient);
   const stage = async () => {
     if (!ready) return;
     setBusy(true);
@@ -97,9 +107,15 @@ export default function MultiTokenFlow(props: Props) {
   if (review) return <ReviewScreen review={review} network={network} onBack={() => setReview(null)}
     onDone={onDone} allowed={allowed && review.recipient === recipient && review.signer.accountId === signer.accountId &&
       review.signer.fromAddress === fromAddress && review.signer.accountType === accountType} />;
-  if (selecting) return <AssetPicker holdings={[...assets.values()]} selected={items} network={network}
-    onBack={hasSelection ? () => setSelecting(false) : onBack}
-    onApply={(next) => { setItems(next); setSelecting(false); setHasSelection(true); }} />;
+  if (selecting) {
+    const initial = !hasSelection && initialToken && (props.mode === "swap" || initialAmount)
+      ? assets.get(assetKey(initialToken)) : undefined;
+    return <AssetPicker holdings={[...assets.values()]} network={network}
+      filterChainId={filterChainId} onFilterChainChange={setFilterChainId}
+      selected={initial ? [createInputAsset(initial, initialAmount)] : items}
+      onBack={hasSelection ? () => setSelecting(false) : onBack}
+      onApply={updateItems} />;
+  }
   if (props.mode === "send" && props.picker) return props.picker;
   if (panel && swap) return <BridgeChainTokenModal isOpen mode="buy" initialPanel={panel} accountType={accountType}
     initialChainId={swap.chainId} selectedTokenAddress={swap.buy.buyTokenAddress} selectedTokenChainId={swap.chainId}
@@ -110,23 +126,35 @@ export default function MultiTokenFlow(props: Props) {
   return (
     <AppScreen>
       <AppHeader title={swap ? "Swap tokens" : "Send tokens"} onBack={onBack} isBackDisabled={busy}
-        trailing={<FromAccountDisplay chainId={items[0]?.token.chainId} address={fromAddress} />} />
+        trailing={swap && <FromAccountDisplay chainId={items[0]?.token.chainId} address={fromAddress} />} />
       <ScreenBody pt={3} pb={4}>
         <VStack align="stretch" spacing={3} {...(busy ? { inert: "" } : {})}>
-          <AmountList items={items} network={network} setItems={setItems} edit={() => setSelecting(true)}
-            results={results} output={output} selling={!!swap} />
-          {props.mode === "send" ? <>
+          {props.mode === "send" && <>
             {props.field}
-            <Text color={mismatch ? "status.error.emphasis" : "fg.secondary"} fontSize="xs">
-              {mismatch ? "This recipient specifies a different network. Check the address or selected tokens." :
-                "Each token stays on its own network. Verify the address on every network."}
-            </Text>
-          </> : <>
-            <BuyTokenCard buyTokenInfo={props.buy.buyTokenInfo} buyTokenAddress={props.buy.buyTokenAddress}
-              buyTokenLogoURI={props.buy.buyTokenLogoURI} buyChainId={props.chainId}
-              unifiedBuyAmount={total} quoteLoading={loading} hasQuote={!!quoted} priceImpact={null}
-              outputUsd={output && total ? Number(formatUnits(BigInt(total), output.info.decimals)) * output.price : 0}
-              onOpenChainPicker={() => setPanel("chains")} onOpenTokenPicker={() => setPanel("tokens")} />
+            {mismatch && <Text color="status.error.emphasis" fontSize="xs" role="alert">
+              This recipient specifies a different network. Check the address or selected tokens.
+            </Text>}
+            {!mismatch && new Set(items.map(item => item.token.chainId)).size > 1 &&
+              <HStack spacing={1.5} color="fg.secondary" fontSize="xs">
+                <Text as="span" aria-hidden="true" fontSize="sm" lineHeight="1">ⓘ</Text>
+                <Text>Check that the address works on each chain.</Text>
+              </HStack>}
+          </>}
+          <AmountList items={items} network={network} setItems={updateItems} edit={() => setSelecting(true)}
+            results={results} output={output} selling={!!swap} />
+          {props.mode === "swap" && <>
+            <Box>
+              <Center mx="auto" mt="-22px" mb={1} position="relative"
+                borderWidth="3px" borderColor="surface.base" boxSize="32px" rounded="lg"
+                bg="accent.highlight" color="accentFg.highlight">
+                <ArrowDownIcon boxSize={4} aria-hidden />
+              </Center>
+              <BuyTokenCard buyTokenInfo={props.buy.buyTokenInfo}
+                buyTokenLogoURI={props.buy.buyTokenLogoURI} buyChainId={props.chainId}
+                unifiedBuyAmount={total} quoteLoading={loading} hasQuote={!!quoted} priceImpact={null}
+                outputUsd={output && total ? Number(formatUnits(BigInt(total), output.info.decimals)) * output.price : 0}
+                onOpenChainPicker={() => setPanel("chains")} onOpenTokenPicker={() => setPanel("tokens")} />
+            </Box>
             <HStack justify={failed ? "space-between" : "flex-end"}>
               {failed && <Button variant="ghost" size="sm" onClick={retry}>Retry quotes</Button>}
               <SlippageSettings slippageBps={props.slippage} onSlippageChange={props.setSlippage} />
@@ -134,11 +162,28 @@ export default function MultiTokenFlow(props: Props) {
           </>}
         </VStack>
       </ScreenBody>
-      <StickyActionBar notice={props.mode === "send" ? props.notice :
-        <SwapPriceImpactNotice priceImpact={worst} decision={decision} isSubmitting={busy} />}
-        primaryAction={<Button variant="brand" isDisabled={items.length >= 2 && !ready} onClick={items.length < 2 ? () => setSelecting(true) : stage} isLoading={busy} loadingText="Preparing…">
-          {items.length < 2 ? "Add more tokens" : loading ? "Finding routes…" : swap ? "Review swap" : "Review send"}
-        </Button>} />
+      {props.mode === "send" ? (
+        <SendFooter
+          {...props.footer}
+          fromAddress={fromAddress}
+          chainId={items[0].token.chainId}
+          canSubmit={ready}
+          isBusy={busy}
+          onSubmit={stage}
+          loadingText="Preparing…"
+        />
+      ) : (
+        <StickyActionBar
+          notice={decision.requiresAcknowledgement && (
+            <SwapPriceImpactNotice priceImpact={worst} decision={decision} isSubmitting={busy} />
+          )}
+          primaryAction={(
+            <Button variant="brand" isDisabled={!ready} onClick={stage} isLoading={busy} loadingText="Preparing…">
+              {loading ? "Finding routes…" : "Review swap"}
+            </Button>
+          )}
+        />
+      )}
     </AppScreen>
   );
 }

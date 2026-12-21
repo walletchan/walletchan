@@ -6,11 +6,12 @@ const readSwapSource = (file: string) =>
   readFile(new URL(`../../src/components/Swap/${file}`, import.meta.url), "utf8");
 
 test("Swap uses a compact amber wallet-sized intent form", async () => {
-  const [form, sell, buy, controls, confirmation, multiGas] = await Promise.all([
+  const [form, sell, buy, controls, fields, confirmation, multiGas] = await Promise.all([
     readSwapSource("SwapFormScreen.tsx"),
     readSwapSource("SellTokenCard.tsx"),
     readSwapSource("BuyTokenCard.tsx"),
-    readSwapSource("SwapTokenControls.tsx"),
+    readSwapSource("../shared/AssetSelector.tsx"),
+    readSwapSource("../shared/AmountControls.tsx"),
     readSwapSource("SwapConfirmation.tsx"),
     readFile(
       new URL("../../src/components/MultiTxGasEstimateDisplay.tsx", import.meta.url),
@@ -29,32 +30,32 @@ test("Swap uses a compact amber wallet-sized intent form", async () => {
   assert.match(form, /@media \(prefers-reduced-motion: reduce\)/u);
   assert.doesNotMatch(form, /_hover=\{\{[\s\S]*?transform: "translateY\(-1px\)"/u);
   assert.match(form, /title="Swap"/u);
-  assert.match(sell, /<SliderFilledTrack bg="accent\.highlight" \/>/u);
-  assert.match(sell, /boxSize: "18px"[\s\S]*?borderRadius: "5px"/u);
-  assert.match(sell, /boxSize="24px"/u);
-  assert.match(sell, /px=\{3\}[\s\S]*?pt=\{3\}[\s\S]*?pb=\{5\}/u);
-  assert.match(sell, /<SwapChainTrigger[\s\S]*?<SwapTokenTrigger[\s\S]*?<InputGroup isolation="isolate">/u);
-  assert.match(sell, />\s*You pay\s*</u);
-  assert.match(sell, /modeSwitchLabel[\s\S]*?onClick=\{onToggleMode\}[\s\S]*?MAX[\s\S]*?Balance/u);
-  assert.match(sell, /Balance[\s\S]*?\{" · "\}[\s\S]*?formatUsd/u);
+  assert.match(fields, /<SliderFilledTrack bg="accent\.highlight" \/>/u);
+  assert.match(fields, /boxSize: "16px"[\s\S]*?borderRadius: "md"/u);
+  assert.match(fields, /boxSize="24px"/u);
+  assert.match(sell, />\s*You pay\s*<\/Text>\s*<AddTokensButton label="Swap multiple"/u);
+  assert.match(sell, /<AssetSelector[\s\S]*?<AmountEntry[\s\S]*?sliderLabel="Percentage of balance to swap"[\s\S]*?<\/AssetSelector>/u);
+  assert.match(fields, /<AdaptiveAmountInput[\s\S]*?<BalanceSlider[\s\S]*?<AdaptiveBalance/u);
+  assert.match(fields, /<AdaptiveAmountInput[\s\S]*?inputMode="decimal"[\s\S]*?onClick=\{onToggleMode\}[\s\S]*?MAX/u);
   assert.doesNotMatch(sell, /rightIcon=\{<SwapArrowIcon/u);
-  assert.match(buy, /<SwapChainTrigger[\s\S]*?<SwapTokenTrigger[\s\S]*?<InputGroup position="relative">/u);
   assert.match(buy, />\s*You receive\s*</u);
-  assert.match(buy, /px=\{3\}[\s\S]*?pt=\{5\}[\s\S]*?pb=\{3\}/u);
-  assert.match(buy, /readOnly[\s\S]*?color="fg\.primary"[\s\S]*?_readOnly=\{\{ color: "fg\.primary" \}\}/u);
-  assert.match(buy, /<InputRightElement[\s\S]*?formatUsd\(outputUsd\)/u);
+  assert.match(buy, /<AdaptiveAmountInput[\s\S]*?isReadOnly/u);
+  assert.match(fields, /containerType: "inline-size"[\s\S]*?_readOnly=\{\{ color: "fg\.primary"/u);
+  assert.match(buy, /hasQuote && outputUsd > 0[\s\S]*?formatUsd\(outputUsd\)/u);
   assert.match(buy, /quoteLoading && !unifiedBuyAmount[\s\S]*?left="50%"[\s\S]*?transform="translate\(-50%, -50%\)"/u);
   assert.match(form, /_disabled=\{\{[\s\S]*?bg: "surface\.raised"[\s\S]*?_hover:/u);
   assert.match(form, /onClick=\{props\.onFlip\}[\s\S]*?isDisabled=\{props\.isSubmitting\}/u);
   assert.doesNotMatch(form, /isDisabled=\{!props\.buyTokenInfo\}/u);
   assert.match(controls, /getResolvedChainById\(chainId, networksInfo\)/u);
-  assert.match(controls, /export function SwapChainTrigger/u);
-  assert.match(controls, /minW="80px"[\s\S]*?maxW="full"[\s\S]*?flex="0 1 auto"/u);
+  for (const side of [sell, buy]) {
+    assert.match(side, /<AssetSelector[\s\S]*?onOpenChainPicker=\{onOpenChainPicker\}/u);
+    assert.match(side, /onOpenTokenPicker=\{onOpenTokenPicker\}/u);
+  }
+  assert.match(controls, /onClick=\{onOpenTokenPicker\}[\s\S]*?onClick=\{onOpenChainPicker\}/u);
+  assert.match(controls, /token\?\.symbol \|\| "Select token"/u);
+  assert.match(controls, /Change network, currently \$\{networkLabel\}/u);
+  assert.match(controls, /getChainEnvironmentLabel\(chainId, chainName\)/u);
   assert.doesNotMatch(controls, /maxW="110px"/u);
-  assert.match(controls, /export function SwapTokenTrigger/u);
-  assert.match(controls, /token\?\.symbol \|\| "Select"/u);
-  assert.match(sell, /<HStack minW=\{0\} flex="1 1 auto" spacing=\{1\}>/u);
-  assert.match(buy, /<HStack minW=\{0\} flex="1 1 auto" spacing=\{1\}>/u);
   assert.match(
     confirmation,
     /<AppHeader[\s\S]*?title=\{titleLabel\}[\s\S]*?onBack=\{onCancel\}[\s\S]*?isBackDisabled=\{isSubmitting\}/u,
@@ -66,16 +67,21 @@ test("Swap uses a compact amber wallet-sized intent form", async () => {
   assert.match(await readSwapSource("SwapConfirmationActions.tsx"), /<Button[\s\S]*?variant="brand"[\s\S]*?\{titleLabel\}/u);
   assert.match(await readSwapSource("SwapConfirmationActions.tsx"), /<StickyActionBar/u);
   assert.match(await readSwapSource("SwapConfirmationActions.tsx"), /<SwapDecisionSummary/u);
-  assert.match(confirmation, /const \[transactionsExpanded, setTransactionsExpanded\] = useState\(false\)/u);
-  assert.match(confirmation, /in=\{transactionsExpanded\}[\s\S]*?unmountOnExit=\{false\}[\s\S]*?\{transactionDetails\}[\s\S]*?transactions\.map/u);
+  const disclosure = await readSwapSource("TransactionsDisclosure.tsx");
+  assert.match(disclosure, /const \[transactionsExpanded, setTransactionsExpanded\] = useState\(false\)/u);
+  assert.match(disclosure, /unmountOnExit = false/u);
+  assert.match(disclosure, /in=\{transactionsExpanded\}[\s\S]*?unmountOnExit=\{unmountOnExit\}[\s\S]*?\{children\}/u);
+  assert.match(confirmation, /<TransactionsDisclosure isBatched=\{isBatched\}>[\s\S]*?\{transactionDetails\}[\s\S]*?transactions\.map/u);
   assert.match(
-    confirmation,
+    disclosure,
     /aria-controls="swap-transactions"[\s\S]*?<Collapse[\s\S]*?id="swap-transactions"[\s\S]*?in=\{transactionsExpanded\}/u,
   );
   assert.match(
     confirmation,
-    /px=\{embedded \? 0 : 3\}[\s\S]*?pt=\{embedded \? 0 : "clamp\(24px, min\(12vh, 24vw\), 96px\)"\}[\s\S]*?pb=\{3\}/u,
+    /display=\{embedded \? "block" : "flex"\}[\s\S]*?flexDirection="column"[\s\S]*?overflowY=\{embedded \? "visible" : "auto"\}[\s\S]*?<VStack[^>]*my="auto" flexShrink=\{0\}/u,
+    "Center the overview in the available scroll area without shrinking its contents",
   );
+  assert.doesNotMatch(confirmation, /pt=\{[^}]*\d+vh/u);
   assert.doesNotMatch(confirmation, />\s*ATOMIC\s*</u);
   assert.doesNotMatch(confirmation, />\s*SEQUENTIAL\s*</u);
   assert.match(
@@ -157,23 +163,14 @@ test("Swap separates the shared searchable network browser from token discovery"
   assert.match(picker, /panel === "chains"/u);
   assert.match(picker, /<NetworkSelectorScreen/u);
   assert.match(picker, /isFunded: fundedChainIds\.has\(chain\.chainId\)/u);
-  assert.doesNotMatch(picker, />\s*Popular on \{currentChainName\}\s*</u);
-  assert.match(picker, /aria-label=\{`Popular tokens on \$\{currentChainName\}`\}/u);
-  assert.match(
-    picker,
-    /label="Search tokens"[\s\S]*?labelTrailing=\{[\s\S]*?chainId=\{currentChainId\}[\s\S]*?\{currentChainName\}/u,
-  );
-  assert.match(picker, /Your tokens on \$\{currentChainName\}/u);
-  assert.match(
-    picker,
-    /label=\{`Tokens on \$\{currentChainName\}`\}[\s\S]*?_notFirst=\{\{ mt: 3 \}\}/u,
-  );
+  const results = await readSwapSource("TokenPickerContent.tsx");
   assert.match(picker, /chainTotals\.get\(chain\.chainId\)/u);
-  assert.match(picker, /h="32px"[\s\S]*?<TokenLogo[\s\S]*?size="16px"/u);
-  assert.match(
-    picker,
-    /borderColor=\{isSelected \? "border\.focus"[\s\S]*?color=\{isSelected \? "accent\.secondary"/u,
-  );
+  assert.match(picker, /<TokenPickerContent[\s\S]*?chainId=\{currentChainId\}/u);
+  assert.doesNotMatch(results, /FullScreenPickerScopes|Your tokens on |Tokens on /u);
+  assert.match(results, /<FullScreenPickerSearch[\s\S]*?hideLabel/u);
+  assert.match(results, /label="Your tokens"[\s\S]*?"More tokens"/u);
+  assert.match(results, /aria-pressed=\{selected\}[\s\S]*?selected && <CheckIcon/u);
+  assert.match(results, /<TokenPageControls/u);
   assert.match(view, /panel: "chains"/u);
   assert.match(view, /panel: "tokens"/u);
 });
@@ -185,9 +182,11 @@ test("Swap initializes a generic entry from the cached top portfolio token", asy
     readSwapSource("swapViewUtils.ts"),
   ]);
 
-  assert.match(data, /selectPortfolioTokensForInteraction\(/u);
+  const picker = await readSwapSource("../Portfolio/Holdings/pickerHoldings.ts");
+  assert.match(data, /loadPickerHoldings\(/u);
+  assert.match(picker, /selectPortfolioTokensForInteraction\(/u);
   assert.match(data, /setHoldingsAllChains\(interactiveTokens\)/u);
-  assert.match(data, /enrich: false/u);
+  assert.match(picker, /enrich: false/u);
   assert.match(view, /pickDefaultSwapSellToken\([\s\S]*?holdingsAllChains,[\s\S]*?selectableChainIds/u);
   assert.match(view, /setSellChainId\(cachedTopToken\.chainId\)/u);
   assert.match(view, /setBuyChainId\(cachedTopToken\.chainId\)/u);

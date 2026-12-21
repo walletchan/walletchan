@@ -1,7 +1,8 @@
 # Multi-token Send and Swap
 
-- AddTokensButton opens MultiTokenFlow only for a pinned direct signer. Single-token forms keep their state.
-- AssetPicker selects funded holdings by network and contract. AssetRow shows the network. AmountList pairs each decimal input with an independent AmountSlider. Both controls use the same exact token amount. The model owns validation and grouping.
+- AddTokensButton opens MultiTokenFlow only for a pinned direct signer. Back restores the original form. Reducing a selection to one token returns to that form with the remaining network, token and exact amount.
+- AssetPicker starts on all networks with the funded pay token preselected for Swap. Filtering preserves selections across networks. AssetRow shows the network. AmountList pairs each decimal input with an independent AmountSlider. Both controls use the same exact token amount. The model owns validation and grouping.
 - usePrices debounces indicative requests and rejects out-of-date results. Every selected input must have a route. The largest individual price impact drives acknowledgement at both stages.
 - prepare builds standard transfer calls or refreshes firm quotes, then resolves batching once per network. No signing happens here.
-- GroupReview checks the recipient on each source network, presents the exact calls, delegation setup and native gas editor. ReviewScreen submits each reviewed group in order using the existing trusted Swap boundary. Dismissal never resumes or replays a plan. Check Activity for accepted work.
+- ReviewOverview shows exact debits and the shared recipient or estimated output. GroupReview checks each network’s recipient and delegation. Approvals appear in the expanded calls. SwapCallSummary pairs each trade with its quoted amounts.
+- GroupGas uses the Swap decision footer for one source network. For multiple networks each group has a native gas editor and the footer totals available estimates. ReviewScreen submits each group in order through the trusted Swap boundary. Dismissal never resumes or replays a plan. Check Activity for accepted work.

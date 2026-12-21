@@ -10,7 +10,7 @@ import {
   groupActivityByDate,
   isShieldActivityTransaction,
 } from "../../src/components/Activity/activityModel";
-import { buildActivityAddressLabels } from "../../src/components/Activity/activityIdentityModel";
+import { buildActivityAddressLabels, isGroupedSwap } from "../../src/components/Activity/activityIdentityModel";
 import { isTransactionVisibleInActivityScope } from "../../src/components/Activity/activityScopeModel";
 
 const transaction = (
@@ -471,4 +471,35 @@ test("existing Bunker recovery history displays owner rotation with wallet ident
     safeBunkerMeta: { kind: "recovery", calls: [] } });
   assert.deepEqual(getActivityPresentation(tx), { originHostname: null, intent: "Owner rotation",
     context: "WalletChan", value: null, compactValue: null });
+});
+
+const pair = { sellTokenSymbol: "ETH", sellTokenLogo: null, buyTokenSymbol: "USDC", buyTokenLogo: null };
+const router = { kind: "erc7730", intent: "Run with token allowance", contractName: "AllowanceHolder" } as const;
+const arbToBase = { sourceChainId: 42161, destinationChainId: 8453, destinationChainName: "Base" };
+
+test("the bridge intent survives a router descriptor without changing standalone clear signing", () => {
+  const tx = transaction({ origin: "Bridge ETH → Base", chainId: 42161, chainName: "Arbitrum",
+    bridge: arbToBase, swapMeta: pair, functionName: "runWithTokenAllowance", clearSignedMeta: router });
+  assert.deepEqual(getActivityPresentation(tx), { intent: "Bridge ETH → Base", context: "Arbitrum",
+    originHostname: null, value: null, compactValue: null });
+  assert.equal(isGroupedSwap(tx), false);
+  assert.equal(getActivityPresentation({ ...tx, swapMeta: undefined }).intent, "Bridge ETH → Base");
+  assert.equal(getActivityPresentation(transaction({ clearSignedMeta: router })).intent, router.intent);
+  assert.equal(getActivityPresentation(transaction({ swapMeta: pair, clearSignedMeta: router })).intent, "Swap ETH → USDC");
+});
+
+test("grouped Activity uses the output mark and preserves input identity when available", () => {
+  const swapMeta = { ...pair, sellTokenSymbol: "2 tokens" };
+  const legacy = transaction({ origin: "Swap 2 tokens → USDC", swapMeta, functionName: "Batch: approve, swap" });
+  assert.equal(isGroupedSwap(legacy), true);
+  assert.equal(getActivityPresentation(legacy).context, "Base");
+  const swap = { ...legacy, swapMeta: { ...swapMeta, sellTokenSymbols: ["USDT", "AERO"] } };
+  assert.equal(getActivityPresentation(swap).intent, "Swap 2 tokens → USDC");
+  assert.equal(getActivityPresentation(swap).context, "USDT, AERO");
+  const routes = ["ETH", "USDT"].map(symbol => ({ symbol, requestHash: symbol }));
+  const bridge = transaction({ origin: "Bridge 2 tokens → Base", chainId: 42161, chainName: "Arbitrum",
+    swapMeta, bridge: { ...arbToBase, routes }, clearSignedMeta: router });
+  assert.equal(isGroupedSwap(bridge), true);
+  assert.equal(getActivityPresentation(bridge).intent, "Bridge 2 tokens → Base");
+  assert.equal(getActivityPresentation(bridge).context, "ETH, USDT");
 });

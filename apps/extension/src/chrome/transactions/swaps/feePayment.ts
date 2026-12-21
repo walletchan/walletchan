@@ -11,7 +11,7 @@ import {
   resolveLockedSwapAccount,
   validateLockedSwapTransactions,
 } from "./accountPolicy";
-import { selectSwapHistoryEntry } from "./historyMetadata";
+import { groupHistoryMetadata } from "./historyMetadata";
 import type {
   SwapAccountLock,
   SwapExecutionResult,
@@ -72,7 +72,7 @@ export async function handleExecuteSwapWithFeeToken(
     };
   }
 
-  const mainEntry = selectSwapHistoryEntry(args.originalTransactions);
+  const { origin, favicon, swapMeta, bridge } = groupHistoryMetadata(args.originalTransactions);
   const bundleId = crypto.randomUUID();
   let pending = pinnedBatchTxRequest(account, {
     id: bundleId,
@@ -86,8 +86,8 @@ export async function handleExecuteSwapWithFeeToken(
         value: `0x${call.value.toString(16)}` as `0x${string}`,
       })),
     },
-    origin: mainEntry?.origin ?? "swap",
-    favicon: mainEntry?.favicon ?? null,
+    origin: origin ?? "swap",
+    favicon: favicon ?? null,
     chainName: args.chainName,
     chainId: args.chainId,
     timestamp: Date.now(),
@@ -115,8 +115,6 @@ export async function handleExecuteSwapWithFeeToken(
   const functionNames = args.originalTransactions
     .map((entry) => entry.functionName || entry.origin)
     .filter(Boolean) as string[];
-  const swapMeta = args.originalTransactions.find((entry) => entry.swapMeta)?.swapMeta;
-  const bridge = args.originalTransactions.find((entry) => entry.bridge)?.bridge;
   processingBundleIds.add(bundleId);
   void processUsdcBatchInBackground({
     bundleId,

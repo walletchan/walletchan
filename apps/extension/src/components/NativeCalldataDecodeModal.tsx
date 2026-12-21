@@ -63,13 +63,6 @@ export function NativeCalldataDecodeModal({
         />
         <ScreenBody>
           <VStack spacing={4} align="stretch">
-            <Box>
-              <Text fontSize="sm" color="fg.secondary" lineHeight="1.5">
-                Review how WalletChan understands the contract interaction.
-                Raw calldata remains available in advanced details.
-              </Text>
-            </Box>
-
             <Box py={3} borderBottom="1px solid" borderColor="border.subtle">
               <HStack spacing={3} justify="space-between" minW={0} align="center">
                 <Text fontSize="xs" color="fg.secondary">Recipient</Text>

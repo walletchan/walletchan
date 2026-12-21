@@ -35,3 +35,20 @@ test("DAI beyond the old cap is searchable without returning the whole catalog",
   assert.deepEqual((await search(8453, query)).rows, []);
   await assert.rejects(search(8453, { ...query, limit: 61 }));
 });
+
+test("popular choices share the page limit and retain distinct contracts with matching symbols", async () => {
+  const otherDai = { ...dai, address: "0x1111111111111111111111111111111111111111" };
+  const alpha = { ...dai, symbol: "AAA", address: "0x2222222222222222222222222222222222222222" };
+  const search = createTokenSearch(async () => [alpha, dai, otherDai]);
+  const browse = { ...query, popular: ["DAI", "DAI"], limit: 1 };
+  const first = await search(1, browse);
+  assert.deepEqual(first.rows, [dai]);
+  assert.equal(first.more, true);
+  assert.deepEqual((await search(1, { ...browse, offset: 1 })).rows, [alpha]);
+  const last = await search(1, { ...browse, offset: 2 });
+  assert.deepEqual(last.rows, [otherDai]);
+  assert.equal(last.more, false);
+  assert.deepEqual((await search(1, { ...browse, exclude: [dai.address], limit: 60 })).rows, [alpha, otherDai]);
+  assert.deepEqual((await search(1, { ...browse, term: "aaa" })).rows, [alpha]);
+  assert.deepEqual((await search(1, query)).rows, [alpha, dai, otherDai]);
+});

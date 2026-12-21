@@ -1,88 +1,142 @@
 import { useEffect, useRef, useState } from "react";
-import { Box, Button, HStack, Input, Text, VStack } from "@chakra-ui/react";
+import { Box, Button, Center, Icon, Text } from "@chakra-ui/react";
 import { CheckIcon } from "@chakra-ui/icons";
-import { AppHeader, AppScreen, ScreenBody, StickyActionBar } from "@/components/ui";
+import { AppHeader, AppScreen, FullScreenPickerGroup, FullScreenPickerScopes,
+  FullScreenPickerSearch, ListItem, ScreenBody, StickyActionBar } from "@/components/ui";
 import { formatUsd } from "@/lib/currencyFormatUtils";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
-import { assetKey, MAX_INPUTS, maxPortion, portion, sharesSymbol, type InputAsset } from "./model";
+import { getChainTotals } from "../Portfolio/Holdings/transforms";
+import { NetworkSelectorScreen } from "../shared/NetworkSelector";
+import { TokenPickerNetworkButton } from "../shared/TokenPickerNetworkButton";
+import { assetKey, createInputAsset, MAX_INPUTS, sharesSymbol, type InputAsset } from "./model";
 import { AssetRow } from "./AssetRow";
 
 interface Props {
   holdings: PortfolioToken[];
   selected: InputAsset[];
   network: (id: number) => string;
+  filterChainId: number | null;
+  onFilterChainChange: (chainId: number | null) => void;
   onBack: () => void;
   onApply: (items: InputAsset[]) => void;
 }
 
-export function AssetPicker({ holdings, selected, network, onBack, onApply }: Props) {
+export function AssetPicker({ holdings, selected, network, filterChainId, onFilterChainChange, onBack, onApply }: Props) {
   const searchRef = useRef<HTMLInputElement>(null);
-  useEffect(() => { searchRef.current?.focus(); }, []);
-  const [draft, setDraft] = useState(selected);
+  const [choosingNetwork, setChoosingNetwork] = useState(false);
+  useEffect(() => { searchRef.current?.focus(); }, [choosingNetwork]);
+  // A pay balance can arrive after opening. Only follow it until the first user edit.
+  const [editedDraft, setEditedDraft] = useState<InputAsset[] | null>(null);
+  const draft = editedDraft ?? selected;
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(60);
   const [small, setSmall] = useState(false);
   const [picked, setPicked] = useState(false);
+  const changeNetwork = (chainId: number | null) => {
+    onFilterChainChange(chainId);
+    setLimit(60);
+    setChoosingNetwork(false);
+  };
+  if (choosingNetwork) {
+    const totals = getChainTotals(holdings, []);
+    return <NetworkSelectorScreen title="Filter by network" includeAllNetworks
+      allNetworksDescription="Show tokens from every network"
+      networks={Array.from(totals, ([chainId, balanceUsd]) => ({
+        chainId, name: network(chainId), balanceUsd, isFunded: true,
+      }))}
+      selectedChainId={filterChainId} onSelect={changeNetwork} onBack={() => setChoosingNetwork(false)} />;
+  }
   const keys = new Set(draft.map(({ token }) => assetKey(token)));
-  const filtered = holdings.filter((token) =>
+  const query = search.trim().toLowerCase();
+  const matches = holdings.filter((token) =>
     (!small || (token.valueUsd > 0 && token.valueUsd < 10)) &&
     (!picked || keys.has(assetKey(token))) &&
     [token.symbol, token.name, token.contractAddress, network(token.chainId)]
-      .some((text) => text.toLowerCase().includes(search.trim().toLowerCase())));
+      .some((text) => text.toLowerCase().includes(query)));
+  const filtered = filterChainId === null ? matches : matches.filter(token => token.chainId === filterChainId);
   const toggle = (token: PortfolioToken) => {
     const key = assetKey(token);
-    if (keys.has(key)) setDraft(draft.filter((item) => assetKey(item.token) !== key));
-    else if (draft.length < MAX_INPUTS) {
-      const amount = portion(token, maxPortion(token));
-      setDraft([...draft, { token, amount }]);
-    }
+    if (keys.has(key)) setEditedDraft(draft.filter((item) => assetKey(item.token) !== key));
+    else if (draft.length < MAX_INPUTS) setEditedDraft([...draft, createInputAsset(token)]);
   };
+  const atLimit = draft.length >= MAX_INPUTS;
+  const editing = selected.length >= 2;
   return (
-    <AppScreen>
-      <AppHeader title="Select tokens" onBack={onBack} />
-      <ScreenBody pt={3} pb={4}>
-        <VStack align="stretch" spacing={2}>
-          <Input ref={searchRef} type="search" aria-label="Search holdings" placeholder="Token, network or contract"
-            value={search} onChange={(event) => { setSearch(event.target.value); setLimit(60); }} />
-          <HStack>
-            <Button size="xs" minH="32px" variant={small ? "secondary" : "ghost"}
-              aria-pressed={small} onClick={() => setSmall(!small)}>Under $10</Button>
-            <Button size="xs" minH="32px" variant={picked ? "secondary" : "ghost"}
-              aria-pressed={picked} onClick={() => setPicked(!picked)}>Selected ({draft.length})</Button>
-            <Text ml="auto" color="fg.secondary" fontSize="xs">Up to {MAX_INPUTS}</Text>
-          </HStack>
-          <Box>
-            {filtered.slice(0, limit).map((token) => {
+    <AppScreen maxW="480px" mx="auto" onKeyDown={event => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      if (search) setSearch("");
+      else onBack();
+    }}>
+      <AppHeader title="Select tokens" onBack={onBack}
+        trailing={<Text fontSize="xs" color="fg.secondary" pr={2} aria-live="polite">
+          {draft.length} of {MAX_INPUTS} selected
+        </Text>} />
+      <Box px={4} pt={3} pb={2}>
+        <FullScreenPickerSearch ref={searchRef} label="Search holdings" placeholder="Token, network or contract"
+          value={search} onChange={event => { setSearch(event.target.value); setLimit(60); }}
+          labelTrailing={<TokenPickerNetworkButton chainId={filterChainId}
+            chainName={filterChainId === null ? "All networks" : network(filterChainId)}
+            onClick={() => setChoosingNetwork(true)} />} />
+        <FullScreenPickerScopes aria-label="Filter holdings">
+          <Icon aria-hidden="true" boxSize={4} color="fg.secondary" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round">
+            <path d="M3 4h18v2l-7 8v5l-4 2v-7L3 6z" />
+          </Icon>
+          {[
+            { label: "All", active: !small && !picked, toggle: () => { setSmall(false); setPicked(false); } },
+            { label: "Under $10", active: small, toggle: () => setSmall(!small) },
+            { label: "Selected", active: picked, toggle: () => setPicked(!picked) },
+          ].map(({ label, active, toggle }) => (
+            <Button key={label} size="xs" h="28px" minH="28px" px={2.5} variant="secondary" aria-pressed={active}
+              borderWidth="1px" borderColor={active ? "border.focus" : "border.default"}
+              color={active ? "accent.secondary" : "fg.primary"}
+              onClick={() => { toggle(); setLimit(60); }}>{label}</Button>
+          ))}
+        </FullScreenPickerScopes>
+      </Box>
+      <ScreenBody pt={1} pb={4}>
+        {filtered.length ? (
+          <FullScreenPickerGroup label={search ? "Search results" : "Your tokens"}>
+            {filtered.slice(0, limit).map(token => {
               const key = assetKey(token);
               const checked = keys.has(key);
-              const duplicate = holdings.some((other) => sharesSymbol(token, other));
+              const duplicate = holdings.some(other => sharesSymbol(token, other));
               return (
-                <Button key={key} variant="unstyled" display="flex" w="full" h="auto" px={2} py={2.5}
-                  gap={3} aria-pressed={checked} onClick={() => toggle(token)}
-                  bg={checked ? "surface.raised" : "transparent"} _hover={{ bg: "surface.raisedHover" }}
-                  isDisabled={!checked && draft.length >= MAX_INPUTS}>
+                <ListItem key={key} interactive aria-pressed={checked} density="compact" py={2.5}
+                  onClick={() => toggle(token)} isDisabled={!checked && atLimit} opacity={!checked && atLimit ? 0.55 : 1}>
                   <AssetRow token={token} network={network(token.chainId)} showContract={duplicate} />
-                  <Box textAlign="right" maxW="40%" sx={{ fontVariantNumeric: "tabular-nums" }}>
-                    <Text fontSize="sm" isTruncated>{token.valueUsd > 0 ? formatUsd(token.valueUsd) : "—"}</Text>
-                    <Text fontSize="xs" fontWeight="500" color="fg.secondary" isTruncated>{token.balanceFormatted}</Text>
+                  <Box textAlign="right" maxW="38%" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                    <Text fontSize="sm" fontWeight="600" isTruncated>{token.balanceFormatted}</Text>
+                    {token.valueUsd > 0 && <Text fontSize="xs" color="fg.secondary" isTruncated>{formatUsd(token.valueUsd)}</Text>}
                   </Box>
-                  <Box display="grid" placeItems="center" boxSize="20px" flexShrink={0} borderRadius="md"
-                    border="1px solid" borderColor={checked ? "accent.highlight" : "border.strong"}
-                    bg={checked ? "accent.highlight" : "transparent"}>
-                    {checked && <CheckIcon color="accentFg.highlight" boxSize={3} />}
-                  </Box>
-                </Button>
+                  <Center boxSize="20px" flexShrink={0} borderRadius="sm" borderWidth="1px"
+                    borderColor={checked ? "accent.secondary" : "border.strong"}
+                    bg={checked ? "accent.secondary" : "transparent"}>
+                    {checked && <CheckIcon color="accentFg.secondary" boxSize={3} />}
+                  </Center>
+                </ListItem>
               );
             })}
-            {!filtered.length && <Text textAlign="center" py={8} fontSize="sm" color="fg.secondary">
-              {holdings.length ? "No matching tokens" : "No available balances yet"}
-            </Text>}
-            {filtered.length > limit && <Button variant="ghost" w="full" onClick={() => setLimit(limit + 60)}>Show more</Button>}
+          </FullScreenPickerGroup>
+        ) : (
+          <Box textAlign="center" py={8} fontSize="sm" color="fg.secondary">
+            <Text>{holdings.length ? "No matching tokens" : "No available balances yet"}</Text>
+            {matches.length > 0 ? <Button variant="ghost" mt={2} size="sm" color="accent.secondary"
+              onClick={() => changeNetwork(null)}>Show all networks</Button> :
+            (picked || small || search) && <Button variant="ghost" mt={2} size="sm" color="accent.secondary"
+              onClick={() => { setSearch(""); setSmall(false); setPicked(false); changeNetwork(null); searchRef.current?.focus(); }}>
+              Clear filters
+            </Button>}
           </Box>
-        </VStack>
+        )}
+        {filtered.length > limit && <Button variant="ghost" w="full" onClick={() => setLimit(limit + 60)}>Show more</Button>}
       </ScreenBody>
-      <StickyActionBar primaryAction={<Button variant="brand" w="full" isDisabled={draft.length < 2}
-        onClick={() => onApply(draft)}>{draft.length < 2 ? "Select at least 2 tokens" : "Continue with " + draft.length + " tokens"}</Button>} />
+      <StickyActionBar primaryAction={<Button variant="brand" w="full" isDisabled={draft.length < (editing ? 1 : 2)}
+        onClick={() => onApply(draft)}>
+        {draft.length >= 2 ? "Continue with " + draft.length + " tokens" :
+          !editing ? "Select at least 2 tokens" : draft.length ? "Continue with 1 token" : "Select a token"}
+      </Button>} />
     </AppScreen>
   );
 }

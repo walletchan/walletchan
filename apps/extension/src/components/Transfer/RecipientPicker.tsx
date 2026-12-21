@@ -107,6 +107,7 @@ export function RecipientPicker({
             const ensAvatar = getAccountEnsAvatar(account);
             const displayName = getAccountDisplayName(account);
             const addressLabel = truncateAddress(account.address);
+            const hasName = displayName.toLowerCase() !== addressLabel.toLowerCase();
             const isSelected =
               recipient.toLowerCase() === account.address.toLowerCase();
             const isRevealTarget =
@@ -127,12 +128,14 @@ export function RecipientPicker({
                   />
                 </ListItemMedia>
                 <ListItemContent>
-                  <ListItemTitle>{displayName}</ListItemTitle>
+                  {hasName && <ListItemTitle>{displayName}</ListItemTitle>}
                   <HStack justify="space-between" spacing={2} minW={0}>
-                    {displayName.toLowerCase() !== addressLabel.toLowerCase() && (
+                    {hasName ? (
                       <ListItemDescription fontFamily="mono" minW={0} noOfLines={1}>
                         {addressLabel}
                       </ListItemDescription>
+                    ) : (
+                      <ListItemTitle>{addressLabel}</ListItemTitle>
                     )}
                     <ListItemMeta
                       ml="auto"

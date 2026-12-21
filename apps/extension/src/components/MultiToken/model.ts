@@ -1,6 +1,7 @@
 import { formatUnits, isAddress, parseUnits, zeroAddress } from "viem";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
 import type { SwapQuoteResponse, TokenInfo } from "@/chrome/swapApi";
+import { balanceSliderLabel } from "../shared/balanceSlider";
 import type { PreparedSwapPlan } from "../Swap/swapViewTypes";
 
 export const MAX_INPUTS = 10;
@@ -14,7 +15,7 @@ export type Output = {
   slippageBps: number;
 };
 export type Price = { buyAmount: string; indicative?: SwapQuoteResponse };
-export type Leg = InputAsset & { quote?: SwapQuoteResponse };
+export type Leg = InputAsset & { quote?: SwapQuoteResponse; transactions: PreparedSwapPlan["transactions"] };
 export type Group = Omit<PreparedSwapPlan, "quote"> & {
   chainId: number;
   chainName: string;
@@ -52,6 +53,10 @@ export function portion(token: PortfolioToken, percent: number) {
   return formatUnits(units(token.balance, token.decimals) * BigInt(percent) / 100n, token.decimals);
 }
 
+export function createInputAsset(token: PortfolioToken, amount = portion(token, maxPortion(token))): InputAsset {
+  return { token, amount };
+}
+
 /** Use one base unit per step for small, indivisible balances. Never convert a large balance to Number. */
 export function balanceSlider({ token, amount }: InputAsset) {
   const balance = units(token.balance, token.decimals);
@@ -61,17 +66,17 @@ export function balanceSlider({ token, amount }: InputAsset) {
   const rounded = balance ? (value * 100n + balance / 2n) / balance : 0n;
   // portion floors to base units. Recover the original step if rounding down lost it.
   const step = !discrete && balance * (rounded + 1n) / 100n === value ? rounded + 1n : rounded;
-  const percent = Number(step);
-  const nearZero = percent === 0 && value > 0n;
-  const nearFull = percent === 100 && value < balance;
+  const nearZero = step === 0n && value > 0n;
+  const nearFull = step === 100n && value < balance;
   // Keep Home and End reachable for manually entered amounts near either endpoint.
-  const position = discrete ? Number(value) : nearZero ? 0.1 : nearFull ? 99.9 : percent;
+  const percent = nearZero ? 0.1 : nearFull ? 99.9 : Number(step);
+  const position = discrete ? Number(value) : percent;
   const limit = discrete ? Number(balance * BigInt(maxPortion(token)) / 100n) : maxPortion(token);
   return {
     position,
-    label: nearZero ? "<1%" : nearFull ? ">99%" : percent + "%",
+    label: balanceSliderLabel(percent),
     percent,
-    discrete,
+    discretePercent: discrete && balance > 0n ? (step: number) => Math.round(step * 100 / Number(balance)) : undefined,
     // A manually entered native amount can exceed the slider's gas reserve.
     max: Math.max(limit, position),
     amountAt: (step: number) => discrete
@@ -107,4 +112,14 @@ export function impact(item: InputAsset, buyAmount: string, output: Output) {
 
 export function totalOutput(prices: Price[]) {
   return prices.reduce((sum, price) => sum + BigInt(price.buyAmount), 0n).toString();
+}
+
+/** Only aggregate like units. Never present a partial sum as the total. */
+export function totalGasUsd(costs: (number | null | undefined)[]) {
+  let total = 0;
+  for (const cost of costs) {
+    if (cost == null || !Number.isFinite(cost) || cost < 0) return null;
+    total += cost;
+  }
+  return costs.length && Number.isFinite(total) ? total : null;
 }

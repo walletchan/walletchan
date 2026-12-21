@@ -1,11 +1,10 @@
+import { balanceSliderPosition } from "../../shared/balanceSlider";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
-import {
-  snapBalanceSliderValue,
-  useSliderValueSound,
-} from "@/sounds/useSliderValueSound";
 import { formatTokenAmount } from "../formatting";
 import { useNativeMaxAmount } from "./useNativeMaxAmount";
+
+export type CalldataMode = "data" | "deployment";
 
 interface UseTransferPreparationOptions {
   accountType?: string;
@@ -22,16 +21,16 @@ export function useTransferPreparation({
   recipient,
   resolvedAddress,
 }: UseTransferPreparationOptions) {
-  const sliderSound = useSliderValueSound();
   const [amount, setAmount] = useState("");
   const [isUsdMode, setIsUsdMode] = useState(false);
   const [sliderValue, setSliderValue] = useState(0);
   const [isMaxSelected, setIsMaxSelected] = useState(false);
   const [hexData, setHexData] = useState("");
-  const [isHexDataExpanded, setIsHexDataExpanded] = useState(false);
-  const [isContractDeployment, setIsContractDeployment] = useState(false);
+  const [calldataMode, setCalldataMode] = useState<CalldataMode | null>(null);
 
   const isNativeToken = token?.contractAddress === "native";
+  const canDeploy = isNativeToken && accountType !== "safe" && accountType !== "safeBunker" && !recipient.trim();
+  const isContractDeployment = calldataMode === "deployment";
   const trimmedHexData = hexData.trim();
   const hexDataIsEmpty =
     trimmedHexData === "" || trimmedHexData === "0x" || trimmedHexData === "0X";
@@ -52,15 +51,11 @@ export function useTransferPreparation({
   const effectiveMaxAmount = accountType === "safeBunker" ? token?.balance : isNativeToken ? nativeMaxAmount : token?.balance;
   const isMaxAmountReady = Boolean(token && effectiveMaxAmount !== null);
 
-  useEffect(() => {
-    if (isContractDeployment && !hasNativeCalldata) {
-      setIsContractDeployment(false);
-    }
-  }, [hasNativeCalldata, isContractDeployment]);
+  const removeCalldata = () => {
+    setHexData("");
+    setCalldataMode(null);
+  };
 
-  const canShowDeployToggle =
-    accountType !== "safeBunker" && Boolean(isNativeToken) &&
-    (isContractDeployment || !recipient.trim());
   const hasPrice = token ? token.priceUsd > 0 : false;
   const balanceNum = token ? parseFloat(token.balance) : 0;
 
@@ -138,9 +133,7 @@ export function useTransferPreparation({
     }
     const tokenValue =
       isUsdMode && hasPrice ? numericValue / token.priceUsd : numericValue;
-    setSliderValue(
-      Math.min(100, Math.round((tokenValue / balanceNum) * 100)),
-    );
+    setSliderValue(balanceSliderPosition(tokenValue, balanceNum));
   };
 
   const updateAmount = (value: string) => {
@@ -174,10 +167,7 @@ export function useTransferPreparation({
   };
 
   const handleSliderChange = (value: number) => {
-    const snapped = snapBalanceSliderValue(value);
-    if (snapped === 100 && !isMaxAmountReady) return;
-    if (!sliderSound.onValueChange(snapped)) return;
-    if (setAmountFromSlider(snapped)) setSliderValue(snapped);
+    if (setAmountFromSlider(value)) setSliderValue(value);
   };
 
   useEffect(() => {
@@ -191,13 +181,12 @@ export function useTransferPreparation({
     setAmountFromSlider,
   ]);
 
-  const resetForSelection = () => {
-    setAmount("");
+  const resetForSelection = (nextAmount = "", percent = 0) => {
+    setAmount(nextAmount);
     setIsUsdMode(false);
-    setSliderValue(0);
+    setSliderValue(percent);
     setIsMaxSelected(false);
-    setHexData("");
-    setIsHexDataExpanded(false);
+    removeCalldata();
   };
 
   return {
@@ -206,9 +195,6 @@ export function useTransferPreparation({
     isUsdMode,
     sliderValue,
     handleSliderChange,
-    handleSliderChangeStart: () => sliderSound.onChangeStart(sliderValue),
-    handleSliderChangeEnd: (value: number) =>
-      sliderSound.onChangeEnd(snapBalanceSliderValue(value)),
     setMaxAmount,
     isMaxAmountReady,
     isMaxSelected,
@@ -219,16 +205,15 @@ export function useTransferPreparation({
     isAmountValid,
     hexData,
     setHexData,
-    isHexDataExpanded,
-    setIsHexDataExpanded,
+    calldataMode,
+    setCalldataMode,
+    removeCalldata,
     trimmedHexData,
-    hexDataIsEmpty,
     isHexDataValid,
     hasNativeCalldata,
     isNativeToken: Boolean(isNativeToken),
     isContractDeployment,
-    setIsContractDeployment,
-    canShowDeployToggle,
+    canDeploy,
     resetForSelection,
   };
 }

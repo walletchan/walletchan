@@ -23,17 +23,18 @@ import {
   ListItemContent,
   ListItemDescription,
   ListItemMedia,
-  ListItemMeta,
   ListItemTitle,
   ActionSheet,
   type ActionSheetChoice,
 } from "@/components/ui";
+import { HoldingValue } from "./Portfolio/Holdings/HoldingValue";
 import { CopyButton } from "@/components/CopyButton";
 import MiddleTruncatedAddress from "@/components/MiddleTruncatedAddress";
 import { isNativePortfolioToken } from "@/components/tokenHoldingsUtils";
 import { getChainConfig } from "@/constants/chainConfig";
 import { getChainEnvironmentLabel } from "@/lib/chainIcons";
 import { getResolvedChainById } from "@/lib/chains";
+import { formatWithCommas } from "@/lib/convertUtils";
 import type { NetworksInfo } from "@/types";
 import { playInteractionSound } from "@/sounds/soundManager";
 
@@ -208,71 +209,7 @@ export function PortfolioTokenRow({
     else if (choiceId === "edit") onEditToken(token);
   };
 
-  const rowContent = displayMode === "chainBreakdown" ? (
-    <>
-      <TokenIdentity
-        token={token}
-        chainName={chainName}
-        resolveLogo={resolveLogo}
-      />
-      <ListItemContent>
-        <ListItemTitle fontSize="sm" noOfLines={1}>{chainName}</ListItemTitle>
-        <ListItemDescription fontSize="xs" noOfLines={1}>
-          {hideValue ? "••••" : `${token.balanceFormatted} ${token.symbol}`}
-        </ListItemDescription>
-      </ListItemContent>
-      <ListItemMeta flex="0 0 auto" minW="76px">
-        <Text
-          as="span"
-          display="block"
-          color="fg.primary"
-          fontSize="sm"
-          fontWeight={600}
-          sx={{ fontVariantNumeric: "tabular-nums" }}
-          noOfLines={1}
-        >
-          {formatUsd(token.valueUsd)}
-        </Text>
-      </ListItemMeta>
-    </>
-  ) : (
-    <>
-      <TokenIdentity
-        token={token}
-        chainName={chainName}
-        resolveLogo={resolveLogo}
-      />
-      <ListItemContent>
-        <ListItemTitle fontSize="sm" noOfLines={1}>{token.symbol}</ListItemTitle>
-        <ListItemDescription fontSize="xs" noOfLines={1}>
-          {hideValue ? "••••" : token.balanceFormatted}
-          {isTestnet ? ` · ${resolvedChain?.name}` : ""}
-        </ListItemDescription>
-      </ListItemContent>
-      <ListItemMeta flex="0 0 auto" minW="76px">
-        <Text
-          as="span"
-          display="block"
-          color="fg.primary"
-          fontSize="sm"
-          fontWeight={600}
-          sx={{ fontVariantNumeric: "tabular-nums" }}
-          noOfLines={1}
-        >
-          {formatUsd(token.valueUsd)}
-        </Text>
-        {!hideValue && token.priceUsd > 0 && (
-          <Text as="span" display="block" fontSize="xs" noOfLines={1}>
-            ${token.priceUsd < 0.01
-              ? "<0.01"
-              : token.priceUsd.toLocaleString("en-US", {
-                  maximumFractionDigits: 2,
-                })}
-          </Text>
-        )}
-      </ListItemMeta>
-    </>
-  );
+  const isChainBreakdown = displayMode === "chainBreakdown";
 
   const tokenTitle = (
     <HStack spacing={2} minW={0}>
@@ -412,12 +349,36 @@ export function PortfolioTokenRow({
         interactive
         as="button"
         type="button"
-        density="default"
-        aria-label={`Open actions for ${token.symbol}`}
+        density={isChainBreakdown ? "compact" : "default"}
+        {...(isChainBreakdown && { pl: 8, pr: 4, gap: 2.5, _hover: { bg: "surface.raised" } })}
+        aria-label={`Open actions for ${token.symbol}${isChainBreakdown ? ` on ${chainName}` : ""}`}
         onClick={() => setIsActionsOpen(true)}
         onMouseEnter={() => void playInteractionSound("portfolioTokenHover")}
       >
-        {rowContent}
+        {isChainBreakdown ? (
+          <ListItemMedia>
+            <ChainIcon chainId={token.chainId} chainName={chainName} size="20px" withChip />
+          </ListItemMedia>
+        ) : (
+          <TokenIdentity token={token} chainName={chainName} resolveLogo={resolveLogo} />
+        )}
+        <ListItemContent>
+          {isChainBreakdown ? (
+            <Text as="span" fontSize="sm" fontWeight={500} isTruncated title={chainName}>
+              {chainName}
+            </Text>
+          ) : (
+            <ListItemTitle noOfLines={1}>{token.symbol}</ListItemTitle>
+          )}
+          {!isChainBreakdown && isTestnet && (
+            <ListItemDescription noOfLines={1}>{chainName}</ListItemDescription>
+          )}
+        </ListItemContent>
+        <HoldingValue
+          value={formatUsd(token.valueUsd)}
+          amount={hideValue ? null : formatWithCommas(token.balanceFormatted)}
+          symbol={token.symbol}
+        />
       </ListItem>
 
       <ActionSheet
