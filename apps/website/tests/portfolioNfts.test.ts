@@ -7,6 +7,7 @@ const address = "0x" + "ab".repeat(20);
 const contract = "0x" + "ef".repeat(20);
 const tokenId = maxUint256.toString();
 const endpoint = "https://walletchan.eth.sh/api/portfolio/nfts?address=";
+const alchemy = "https://api.g.alchemy.com/data/v1/alchemy-test/assets/nfts/by-address";
 const zerion = "https://api.zerion.io/v1/wallets/" + address + "/nft-positions/";
 const cdn = "https://nft2-cdn.alchemy.com/base-mainnet/preview";
 const position = {
@@ -41,10 +42,15 @@ async function withProviders(mock: typeof fetch, run: () => Promise<void>) {
   }
 }
 
-test("NFT pages preserve exact holdings, cached previews and provider scope", async () => {
+test("Alchemy rate limits fall back to Zerion and continuations stay on Zerion", async () => {
+  let alchemyCalls = 0;
   let calls = 0;
   await withProviders(
     async (input, init) => {
+      if (String(input) === alchemy) {
+        alchemyCalls++;
+        return new Response(null, { status: 429 });
+      }
       const url = new URL(String(input));
       assert.equal(url.origin + url.pathname, zerion);
       assert.equal(init?.cache, "no-store");
@@ -78,24 +84,19 @@ test("NFT pages preserve exact holdings, cached previews and provider scope", as
       const last = await (await get(first.nextCursor)).json();
       assert.deepEqual(last.items, []);
       assert.equal(last.nextCursor, undefined);
+      assert.equal(alchemyCalls, 1);
       assert.equal(calls, 2);
     },
   );
 });
 
-test("rate limiting falls back to Alchemy, preserves partial results and paginates there", async () => {
-  let primary = 0;
+test("Alchemy is first and keeps partial results and pagination without querying Zerion", async () => {
+  const requests: string[] = [];
   const keys: string[] = [];
   await withProviders(
     async (url, init) => {
-      if (String(url).startsWith(zerion)) {
-        primary++;
-        return new Response(null, { status: 429 });
-      }
-      assert.equal(
-        String(url),
-        "https://api.g.alchemy.com/data/v1/alchemy-test/assets/nfts/by-address",
-      );
+      requests.push(String(url));
+      assert.equal(String(url), alchemy);
       const body = JSON.parse(String(init?.body));
       assert.equal(body.addresses[0].address, address);
       assert.ok(body.addresses[0].networks.includes("base-mainnet"));
@@ -138,8 +139,26 @@ test("rate limiting falls back to Alchemy, preserves partial results and paginat
         },
       ]);
       assert.equal((await get(first.nextCursor)).status, 200);
-      assert.equal(primary, 1);
+      assert.deepEqual(requests, [alchemy, alchemy]);
       assert.deepEqual(keys, ["two"]);
+    },
+  );
+});
+
+test("valid empty Alchemy holdings end discovery, but a missing key uses Zerion", async () => {
+  const requests: string[] = [];
+  await withProviders(
+    async (url) => {
+      requests.push(String(url));
+      return Response.json(String(url) === alchemy ? { data: { ownedNfts: [] } } : { data: [] });
+    },
+    async () => {
+      assert.equal((await (await get()).json()).source, "alchemy");
+      assert.deepEqual(requests, [alchemy]);
+      delete process.env.ALCHEMY_API_KEY;
+      assert.equal((await (await get()).json()).source, "zerion");
+      assert.equal(requests.length, 2);
+      assert.ok(requests[1].startsWith(zerion));
     },
   );
 });

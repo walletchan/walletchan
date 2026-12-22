@@ -21,8 +21,8 @@ export async function GET(request: Request) {
 
   // Never splice a different provider's first page into an existing traversal.
   const providers = [
-    { source: "zerion", fetch: zerion, apiKey: process.env.ZERION_API_KEY },
     { source: "alchemy", fetch: alchemy, apiKey: process.env.ALCHEMY_API_KEY },
+    { source: "zerion", fetch: zerion, apiKey: process.env.ZERION_API_KEY },
   ];
   let attempted = false;
   for (const candidate of providers) {
