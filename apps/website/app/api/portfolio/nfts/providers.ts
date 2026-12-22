@@ -37,11 +37,12 @@ function page<T>(
   partial = false,
 ) {
   if (!Array.isArray(rows) || rows.length > PAGE_SIZE) throw Error("Invalid NFT page");
+  // A complete page may contain only unsupported standards. Filtering rows
+  // does not mean a network failed or that the next page was lost.
   const items = rows.map(normalize).filter((item) => item !== undefined);
-  if (rows.length && !items.length && !next) throw Error("No readable NFT holdings");
   if (next != null && next !== "" && (!validKey(next) || key === next))
     throw Error("Invalid continuation");
-  return { items, incomplete: partial || items.length < rows.length, next: next || undefined };
+  return { items, incomplete: partial, next: next || undefined };
 }
 
 export async function zerion(owner: string, apiKey: string, signal: AbortSignal, key?: string) {

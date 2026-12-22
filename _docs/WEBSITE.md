@@ -665,8 +665,9 @@ server redirect so link-preview crawlers can read the WalletChan social card.
 `GET /api/portfolio/nfts?address=<owner>` returns up to 50 ERC-721 and ERC-1155
 holdings across networks per page. The response includes `address`, `source`,
 `items`, `incomplete` and an optional `nextCursor`. Pass that value as the
-URL-encoded `cursor` with the same address to continue. A page can have more
-results even when some records were omitted. Keep token IDs and balances as
+URL-encoded `cursor` with the same address to continue. `incomplete` indicates
+a partial provider response. Filtering unsupported standards can leave a
+complete page empty. Keep token IDs and balances as
 decimal strings. Names, spam flags and cached image previews are advisory.
 
 The first page uses Alchemy and falls back to Zerion if Alchemy is unavailable.
