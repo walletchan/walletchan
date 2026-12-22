@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
-import { root, revision, families, select } from "./ui-references.mjs";
+import { root, revision, families, journeys, select } from "./ui-references.mjs";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -10,8 +10,9 @@ const { values, positionals } = parseArgs({
     matrix: { type: "boolean" }, capture: { type: "boolean" }, help: { type: "boolean" },
   }
 });
-const usage = `pnpm ui:review [family | id] [--matrix | --capture | --candidate image.png] [--before old.png]
+const usage = `pnpm ui:review [family | id | journey] [--matrix | --capture | --candidate image.png] [--before old.png]
 Families — ${families.join(", ")}
+Offline journeys — ${journeys.map(item => item.id).join(", ")} (use --matrix)
 Use one ID for a supplied image pair. --capture builds offline preview fixtures.
 --matrix compares current sizes and themes for one family or ID, including single and multiple Send/Swap.
 Output stays in _temp/ui-review. No reference files are written.`;
@@ -22,6 +23,8 @@ if (positionals.length > 1 || (values.capture && values.candidate) ||
     (values.matrix && (!key || values.candidate || values.before || values.capture)) ||
     (values.before && !values.candidate && !values.capture) ||
     ((values.before || values.candidate) && items.length !== 1)) throw Error(usage);
+
+if (items[0]?.driver && !values.matrix) throw Error(usage);
 
 const out = join(root, "_temp/ui-review");
 mkdirSync(out, { recursive: true });
@@ -42,13 +45,13 @@ function figure(file, label) {
 const sections = items.map(({ id, family, image, source, why, route, scenario, action }) => {
   const shots = captures.get(id) || [];
   const candidate = values.candidate || shots[0]?.file;
-  const archive = figure(image, "Archived example");
-  console.log(id, image);
+  const archive = image ? figure(image, "Archived example") : "";
+  console.log(id, why, image ?? "");
   for (const shot of shots) console.log(shot.file);
   const comparison = values.matrix
     ? `<div class="row">${shots.map(({ file, state, theme, frame }) =>
         figure(file, [state, theme, frame].filter(Boolean).join(" · "))).join("")}</div>
-      <details><summary>Archived example</summary>${archive}</details>`
+      ${archive ? `<details><summary>Archived example</summary>${archive}</details>` : ""}`
     : `<div class="row" ${values.before ? "data-diff" : ""}>${archive}
       ${values.before ? figure(values.before, "Before") : ""}
       ${candidate ? figure(candidate, values.candidate ? "Candidate" : "Current") : ""}</div>`;

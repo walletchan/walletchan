@@ -53,9 +53,9 @@ break the moment a theme decided red wasn't the right CTA color.
 ### Accent (action colors — INTENT-named)
 | Token | Purpose |
 |---|---|
-| `accent.primary` | Main CTA — primary actions (Bauhaus = red, Midnight = financial blue) |
+| `accent.primary` | Ordinary actions and selection (Bauhaus = red, Midnight = blue) |
 | `accent.secondary` | Secondary actions, links (Bauhaus = blue, Midnight = light blue) |
-| `accent.highlight` | Attention, callouts (Bauhaus = yellow, Midnight = amber) |
+| `accent.highlight` | Attention and callouts. For guided steps, saves, review and confirmation use `variant="brand"` (amber in Midnight). The `highlight` button variant is blue in Midnight. |
 | `accentFg.primary` / `secondary` / `highlight` | Contrast text colors paired with each accent |
 
 ### Status

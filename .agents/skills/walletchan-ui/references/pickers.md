@@ -5,8 +5,7 @@ Follow [TokenPickerContent](../../../../apps/extension/src/components/Swap/Token
 [BridgeChainTokenPickerScreen](../../../../apps/extension/src/components/Swap/BridgeChainTokenPickerScreen.tsx)
 inside [FullScreenPicker](../../../../apps/extension/src/components/ui/FullScreenPicker.tsx).
 
-- Keep search and scope together. Avoid repeating the active chain in every
-  heading or giving shortcuts, filters and selection equal emphasis.
+- Keep search and scope together. Show the active filter once.
 - Align identity left, balances and selection right. Center unnamed contacts
   with the avatar. Keep same-symbol assets distinguishable by network and
   contract. Preserve grouping, keyboard navigation and bounded rendering.
@@ -17,7 +16,33 @@ inside [FullScreenPicker](../../../../apps/extension/src/components/ui/FullScree
   filters. Show how to finish or undo. Restore query, focus and position
   after nested selection, Escape or Back.
 
-Open directly from a cold portfolio, then after a refresh. Compare marks,
-balances and fiat values for the same account, chain and contract in Home,
-Send and Swap. Try address paste, slow or empty results, missing artwork,
-disabled rows and a selected row near the bottom.
+Compare the same holdings across Home, Send and Swap cold and refreshed.
+Try address paste, missing art, disabled rows and selection near the end.
+
+## Accounts and payers
+
+- Reuse [AccountSwitcher](../../../../apps/extension/src/components/AccountSwitcher.tsx) and
+  [AccountPickerRow](../../../../apps/extension/src/components/AccountPickerRow.tsx).
+  In compact rows fit Compromised beside the name or wallet type within
+  two lines. Trim long ENS first. Keep the short address, check and actions
+  usable. Compare flagged and plain rows in Home and the task picker.
+- Use [DecisionAccountSelector](../../../../apps/extension/src/components/RequestConfirmation/DecisionAccountSelector.tsx)
+  in `Rescue/PayerPicker`. Right-align avatar, short identity and chevron.
+  Allow repeated changes after autofill. When the payer differs from the
+  saved default, center “Use as default” just below the selector, no divider.
+  Right-align native balances in a single-chain request menu. Omit them in
+  the multichain Rescue picker.
+
+## Choose assets
+
+In `RescueHeader` put refresh beside the title and settings at far right.
+In `Rescue/Inventory` align the network filter above search on the right.
+Below search, put + Add on the left opposite bulk selection or Hide spam.
+Show a skeleton on first NFT load. Handle empty, partial and retry states.
+Preserve valid selections across refresh.
+
+- Reuse [TokenContractPopover](../../../../apps/extension/src/components/shared/TokenContractPopover.tsx)
+  on the mark or symbol through selection and review. Verify copy and
+  correct-chain links without toggling the row. Try a 78-digit NFT ID.
+  Keep contracts in the popover. Show NFT art, name, chain mark and
+  shortened ID with full ID accessible. Protect quantity and checkbox.

@@ -20,3 +20,21 @@ input, Max with gas reserve, typing then dragging and keyboard endpoints.
 Change one row and verify only its amount and dependent totals change.
 Remove all but one and check the remaining asset, amount, recipient or
 destination and ability to continue. Test Back and a refreshing quote.
+
+## Recipient field and forwarding
+
+Use Send’s `RecipientIdentity` above the input, right-aligned opposite
+the label. Keep avatar, name or short address, copy and explorer menu.
+Adjust the parent for long names. Test paste, contacts and a chain switch.
+
+In [ForwardClaim](../../../../apps/extension/src/components/Rescue/ForwardClaim.tsx) place one borderless raised group below
+Estimated changes. Put Edit or Reset on its own line at top right when
+available. The amber “Forward received tokens to” checkbox takes the label
+slot opposite the pill. Input immediately below, then a short consequence.
+Check detected amounts, manual edits, NFTs and forwarding off.
+
+For remembered recipients autofill by source. Put the passive Last used
+pill inside the input just left of the address book. Hide it on change.
+Preserve edits and clearing through late responses. Check switching source,
+cancel, save, Back and starting over. Empty or whitespace input stays
+invalid even with a preference checked.

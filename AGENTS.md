@@ -6,37 +6,41 @@ the domain reputation service and shared packages. Run commands at the root.
 
 ## Start at the change
 
-Check the working tree and preserve existing work. Trace the affected entry
-point, its closest working equivalent, and tests. For a reported anomaly,
-follow the value from its source through persistence to display. Read only
-matching guidance below. Follow additional routes when the scope crosses a
-boundary.
+Check the working tree and preserve existing work. Trace the entry point,
+closest working equivalent and tests. For anomalies follow the value from
+source through persistence to display. Read the guides for each affected area.
 
 | Task | Required context |
 | --- | --- |
-| Extension UI, including a new screen or review | [UI skill](.agents/skills/walletchan-ui/SKILL.md), [DESIGN.md](DESIGN.md) and one matching surface reference. See the workflow below. |
+| Extension UI, including a new screen or review | [UI skill](.agents/skills/walletchan-ui/SKILL.md), [DESIGN.md](DESIGN.md) and the matching surface guides. See the workflow below. |
 | Adding, moving or splitting renderer components, hooks, models or folders | [Component map](apps/extension/src/components/README.md), [UI architecture](_docs/EXTENSION_UI_ARCHITECTURE.md) and [renderer rules](_docs/AGENT_REFERENCE.md#extension-ui-domain-folder-contract). |
 | Wallet behavior, messages, background, storage or crypto | Use the [implementation map](_docs/IMPLEMENTATION.md) to read the affected sections. For new or moved worker logic, read the [Chrome map](apps/extension/src/chrome/README.md), [security architecture](_docs/SECURITY_ARCHITECTURE.md) and [domain rules](_docs/AGENT_REFERENCE.md#extension-domain-folder-contract). |
 | New signer or account type | Follow the [account-type checklist](_docs/implementation/overview.md#account-type-extension-checklist) and run `tests/accounts/accountTypePolicy.test.ts` plus the signer matrix below. |
 | New or updated chain | [Chain research skill](.agents/skills/walletchan-chain-research/SKILL.md) and [chain registry](_docs/ADD_CHAIN.md). |
 | Theme tokens or shared recipes | [Styling API](_docs/STYLING.md) and [theme engineering](_docs/THEME.md). |
-| Website or public docs | [Website](_docs/WEBSITE.md) or [docs app](apps/docs/README.md). For presentation use [DESIGN.md](DESIGN.md) and the equivalent live page. For wagmi, pages or routing use [website rules](_docs/AGENT_REFERENCE.md#website-pages-with-wagmirainbowkit-hooks). |
+| Public docs | Read the [writing skill](.agents/skills/walletchan-docs/SKILL.md) before drafting or editing. See [docs app](apps/docs/README.md). |
+| Website | [Website](_docs/WEBSITE.md), [DESIGN.md](DESIGN.md) and equivalent live page. For wagmi, pages or routing see [website rules](_docs/AGENT_REFERENCE.md#website-pages-with-wagmirainbowkit-hooks). |
 | Build, development, Firefox or Railway | [Development](_docs/DEVELOPMENT.md), [commands](_docs/AGENT_REFERENCE.md#commands) and the relevant [Firefox](_docs/FIREFOX.md) or [Railway](_docs/RAILWAY.md) guide. |
 | Version, migration or release | [Publishing](_docs/PUBLISHING.md). Generate fresh store artifacts via `pnpm zip:cws` after every extension version bump. |
+| Learn from a session or chat feedback | [Run walletchan-retro](.agents/skills/walletchan-retro/SKILL.md). |
 
 ## Extension UI workflow
 
-1. Follow the linked UI skill even if discovery is unavailable. Start with
-   `pnpm ui:context <family>`. Add `--focus` once shared guidance is loaded.
-2. Trace the working screen and every variant of the changed interaction.
-   Put shared behavior and layout in their common owner. Preserve signer,
-   recipient, warnings, keyboard, Back and scroll behavior across transitions.
-3. Use `pnpm ui:review` as directed by the skill. Inspect fresh renders of
-   the ordinary and changed paths together, exercise the transition and fix
-   visible regressions before handoff. Report coverage and gaps.
+1. Follow the UI skill even without skill discovery. Start with
+   `pnpm ui:context <family>`. Use `--focus` for additional surfaces.
+2. Map multi-screen work before editing. Trace shared callers, tabs, errors,
+   exits and downstream results. Keep the same acceptance cases through
+   delegation and handoff. Prefer the existing component and data path.
+3. Run `pnpm ui:review` per the skill. Inspect the actual changed path beside
+   its working equivalent. Verify fixes across affected callers. For new
+   transaction behavior include Activity, Details and reopen. Report gaps.
 
 ## Wallet safety
 
+- Preserve non-custodial choice. Justify any new block, hidden option or
+  consent step with a user requirement, protocol constraint or wallet safety
+  invariant. For advisory risks show a contextual warning. Preserve existing
+  authorization, validation and required consent.
 - For changes touching transactions, signatures or authentication, test **all
   five signing wallet types** across their distinct paths. Cover private key,
   seed phrase, Ledger, Trezor and Bankr API. Ledger and Trezor require real
@@ -60,9 +64,9 @@ boundary.
   and [storage rules](_docs/AGENT_REFERENCE.md#storageencryption-changes).
   Audit every reader and writer across silent upgrades. Implement required
   idempotent migrations in the owning lifecycle module and document versions.
-- For gas or fees audit [all four confirmation surfaces](_docs/TX_CONFIRMATION.md)
-  across single, batch, cross-dapp batch and swap/bridge. Check `isNonAtomic`,
-  `onGasEstimates`, `onValidityChange` and overrides applied at signing.
+- For gas or fees audit [every confirmation surface](_docs/TX_CONFIRMATION.md).
+  Check `isNonAtomic`, `onGasEstimates` and `onValidityChange` where used.
+  Verify that signing applies the reviewed overrides.
 - Own fixed extension links, services, gateways and RPC/explorer defaults in
   `apps/extension/src/constants/externalUrls.ts`. Follow the [exceptions](_docs/implementation/services.md).
   Run `pnpm --filter @walletchan/extension exec tsx --test tests/network/externalUrls.test.ts`

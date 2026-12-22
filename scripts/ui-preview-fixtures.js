@@ -60,7 +60,8 @@ async function start() {
     }
     return send(message, callback);
   };
-  await import("/src/preview/index.tsx");
+  if (location.pathname === "/preview/rescue") await import("/scripts/rescue-fixture.jsx");
+  else await import("/src/preview/index.tsx");
 }
 
 void start();

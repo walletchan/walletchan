@@ -1,11 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { directory, examples, families, read, root, skill } from "./ui-references.mjs";
+import { directory, examples, families, journeys, read, root, skill } from "./ui-references.mjs";
 
 // Limit the shared instructions and one screen family. Technical domains load on demand.
 const budgets = {
   "AGENTS.md": [180, 14],
   "DESIGN.md": [220, 16],
+  ".agents/skills/walletchan-docs/SKILL.md": [100, 6],
+  ".agents/skills/walletchan-retro/SKILL.md": [100, 6],
   "_docs/IMPLEMENTATION.md": [250, 22],
   "_docs/SECURITY.md": [240, 20],
   "_docs/STYLING.md": [220, 16],
@@ -93,9 +95,17 @@ for (const {id, image, source, family, route, scenario, why} of examples) {
 for (const name of readdirSync(join(root, directory)).filter(name => name.endsWith(".png")))
   check(ids.has(name.slice(0, -4)), "Orphaned reference — " + name);
 
+for (const { id, family, source, driver, route, scenario, why } of journeys) {
+  check(/^[a-z0-9-]+$/.test(id) && !ids.has(id) && !families.includes(id), "Invalid or duplicate journey — " + id);
+  ids.add(id);
+  check(families.includes(family) && existsSync(source) && route && scenario && why &&
+    existsSync(join(root, "apps/extension/scripts", driver)), "Incomplete UI journey — " + id);
+  check(read(guides + "/" + family + ".md").includes("ui:review " + id + " --matrix"), "Unrouted journey — " + id);
+}
+
 if (errors.length) {
   console.error(errors.join("\n"));
   process.exitCode = 1;
 } else {
-  console.log(`Checked ${files.length} guides, ${families.length} UI families and ${examples.length} references. Largest UI reading set: ${largest}/${maxContext} bytes.`);
+  console.log(`Checked ${files.length} guides, ${families.length} UI families, ${examples.length} references and ${journeys.length} offline ${journeys.length === 1 ? "journey" : "journeys"}. Largest UI reading set: ${largest}/${maxContext} bytes.`);
 }

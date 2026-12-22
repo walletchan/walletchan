@@ -16,3 +16,23 @@ or [Appearance](../../../../_docs/design/references/appearance.png). Follow [Set
 Test search to destination to Back, keyboard focus, the longest current value,
 cancelled changes and a failed save. Reopen the preference after saving to
 verify the displayed value agrees with the persisted setting.
+
+## RPC list and drawer
+
+Use [RescueRpcSettings](../../../../apps/extension/src/components/Rescue/RescueRpcSettings.tsx) for both the gear and the fee row.
+The gear opens the network list. The fee pill opens that network directly
+in the same bottom drawer. Keep the parent review and its edits mounted.
+
+- Left, `ChainIcon` with registered background (check MegaETH), then chain
+  name over the effective submission host. Right, route and chevron.
+  A private route shows a green lock and provider name. Public RPC uses
+  quiet text in the list and an open lock in the clickable fee pill.
+- In `NetworkEndpoints` use the real provider mark when available. Omit
+  missing icons and their space. Keep provider and hostname legible.
+- On networks offering both routes, use Private Mempool and Custom RPC
+  tabs. Show the private endpoint. Keep staged choices distinct from the
+  active route. A wallet read RPC alone never opts into public submission.
+
+Test cancel, save, a later read change and reopening both screens. Confirm
+the review reflects the effective route and refreshes affected fees.
+Escape from the endpoint menu, then drawer. Check focus after each close.
