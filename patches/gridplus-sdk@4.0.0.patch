@@ -1,5 +1,5 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index a78eb62001f784924eabc712b1e4234b5ee53c23..34e9c93196ac8840a3660e14bc41e82d7a4d4ebc 100644
+index a78eb62001f784924eabc712b1e4234b5ee53c23..2ff85e14dce85a8a098eeb87dd8fff74f9a8f40b 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
 @@ -1602,15 +1602,41 @@ function selectDefFrom4byteABI(abiData, selector) {
@@ -60,7 +60,27 @@ index a78eb62001f784924eabc712b1e4234b5ee53c23..34e9c93196ac8840a3660e14bc41e82d
  var buildEthereumMsgRequest = function(input) {
    if (!input.payload || !input.protocol || !input.signerPath)
      throw new Error(
-@@ -3967,7 +3994,8 @@ var { msgSizes } = ProtocolConstants;
+@@ -3426,7 +3453,8 @@ function buildPersonalSignRequest(req, input) {
+   let displayHex = false;
+   if (typeof input.payload === "string") {
+     if (input.payload.slice(0, 2) === "0x") {
+-      payload = ensureHexBuffer(input.payload);
++      // personal_sign hashes the exact message length, including a lone zero byte.
++      payload = input.payload === "0x00" ? Buffer.from([0]) : ensureHexBuffer(input.payload);
+       displayHex = false === ASCII_REGEX.test(Buffer.from(input.payload.slice(2), "hex").toString());
+     } else {
+       if (false === isAsciiStr(input.payload))
+@@ -3631,7 +3659,8 @@ function parseEIP712Msg(msg, typeName, types, forJSParser = false) {
+ }
+ function parseEIP712Item(data, type, forJSParser = false) {
+   if (type === "bytes") {
+-    data = ensureHexBuffer(data);
++    // EIP-712 bytes distinguish a single zero byte from an empty value.
++    data = data === "0x00" ? Buffer.from([0]) : ensureHexBuffer(data);
+     if (forJSParser) {
+       data = `0x${data.toString("hex")}`;
+     }
+@@ -3967,7 +3996,8 @@ var { msgSizes } = ProtocolConstants;
  var { secure: szs } = msgSizes;
  async function connectSecureRequest({
    url,
@@ -70,7 +90,7 @@ index a78eb62001f784924eabc712b1e4234b5ee53c23..34e9c93196ac8840a3660e14bc41e82d
  }) {
    const payloadData = serializeSecureRequestConnectPayloadData({
      pubkey
-@@ -3978,7 +4006,7 @@ async function connectSecureRequest({
+@@ -3978,7 +4008,7 @@ async function connectSecureRequest({
      1 /* connect */,
      payloadData
    );
@@ -79,7 +99,7 @@ index a78eb62001f784924eabc712b1e4234b5ee53c23..34e9c93196ac8840a3660e14bc41e82d
    if (resp.length !== szs.payload.response.connect - 1) {
      throw new Error("Wrong Lattice response message size.");
    }
-@@ -4216,7 +4244,8 @@ async function connect({
+@@ -4216,7 +4246,8 @@ async function connect({
    const url = `${baseUrl}/${deviceId}`;
    const respPayloadData = await connectSecureRequest({
      url,
@@ -89,7 +109,7 @@ index a78eb62001f784924eabc712b1e4234b5ee53c23..34e9c93196ac8840a3660e14bc41e82d
    });
    const { isPaired, fwVersion, activeWallets, ephemeralPub } = await decodeConnectResponse(respPayloadData, key);
    client.mutate({
-@@ -5079,7 +5108,7 @@ var Client = class {
+@@ -5079,7 +5110,7 @@ var Client = class {
      this.isPaired = false;
      this.activeWallets = DEFAULT_ACTIVE_WALLETS;
      this.timeout = timeout || 6e4;
@@ -99,7 +119,7 @@ index a78eb62001f784924eabc712b1e4234b5ee53c23..34e9c93196ac8840a3660e14bc41e82d
      this.privKey = privKey || randomBytes(32);
      this.key = getP256KeyPair(this.privKey);
 diff --git a/dist/index.mjs b/dist/index.mjs
-index 793949dd1f22aec3542aa667b267b02c7c670cb8..d24c5b92ba118eebd4ad66b80775013d88278189 100644
+index 793949dd1f22aec3542aa667b267b02c7c670cb8..43374937d78f566b9fcc1e2e905791ed829dde1c 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
 @@ -1528,15 +1528,41 @@ function selectDefFrom4byteABI(abiData, selector) {
@@ -161,7 +181,27 @@ index 793949dd1f22aec3542aa667b267b02c7c670cb8..d24c5b92ba118eebd4ad66b80775013d
  var buildEthereumMsgRequest = function(input) {
    if (!input.payload || !input.protocol || !input.signerPath)
      throw new Error(
-@@ -3899,7 +3927,8 @@ var { msgSizes } = ProtocolConstants;
+@@ -3358,7 +3386,8 @@ function buildPersonalSignRequest(req, input) {
+   let displayHex = false;
+   if (typeof input.payload === "string") {
+     if (input.payload.slice(0, 2) === "0x") {
+-      payload = ensureHexBuffer(input.payload);
++      // personal_sign hashes the exact message length, including a lone zero byte.
++      payload = input.payload === "0x00" ? Buffer.from([0]) : ensureHexBuffer(input.payload);
+       displayHex = false === ASCII_REGEX.test(Buffer.from(input.payload.slice(2), "hex").toString());
+     } else {
+       if (false === isAsciiStr(input.payload))
+@@ -3563,7 +3592,8 @@ function parseEIP712Msg(msg, typeName, types, forJSParser = false) {
+ }
+ function parseEIP712Item(data, type, forJSParser = false) {
+   if (type === "bytes") {
+-    data = ensureHexBuffer(data);
++    // EIP-712 bytes distinguish a single zero byte from an empty value.
++    data = data === "0x00" ? Buffer.from([0]) : ensureHexBuffer(data);
+     if (forJSParser) {
+       data = `0x${data.toString("hex")}`;
+     }
+@@ -3899,7 +3929,8 @@ var { msgSizes } = ProtocolConstants;
  var { secure: szs } = msgSizes;
  async function connectSecureRequest({
    url,
@@ -171,7 +211,7 @@ index 793949dd1f22aec3542aa667b267b02c7c670cb8..d24c5b92ba118eebd4ad66b80775013d
  }) {
    const payloadData = serializeSecureRequestConnectPayloadData({
      pubkey
-@@ -3910,7 +3939,7 @@ async function connectSecureRequest({
+@@ -3910,7 +3941,7 @@ async function connectSecureRequest({
      1 /* connect */,
      payloadData
    );
@@ -180,7 +220,7 @@ index 793949dd1f22aec3542aa667b267b02c7c670cb8..d24c5b92ba118eebd4ad66b80775013d
    if (resp.length !== szs.payload.response.connect - 1) {
      throw new Error("Wrong Lattice response message size.");
    }
-@@ -4148,7 +4177,8 @@ async function connect({
+@@ -4148,7 +4179,8 @@ async function connect({
    const url = `${baseUrl}/${deviceId}`;
    const respPayloadData = await connectSecureRequest({
      url,
@@ -190,7 +230,7 @@ index 793949dd1f22aec3542aa667b267b02c7c670cb8..d24c5b92ba118eebd4ad66b80775013d
    });
    const { isPaired, fwVersion, activeWallets, ephemeralPub } = await decodeConnectResponse(respPayloadData, key);
    client.mutate({
-@@ -5011,7 +5041,7 @@ var Client = class {
+@@ -5011,7 +5043,7 @@ var Client = class {
      this.isPaired = false;
      this.activeWallets = DEFAULT_ACTIVE_WALLETS;
      this.timeout = timeout || 6e4;

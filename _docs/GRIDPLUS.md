@@ -176,6 +176,9 @@ enabled build and verify removal onchain. Retain encrypted pairing records.
 
 `gridplus-sdk@4.0.0` is pinned. Its checked-in pnpm patch:
 
+- preserves a single zero byte (`0x00`) in `personal_sign` messages and EIP-712
+  dynamic `bytes` fields for both device display and digest calculation. The
+  shared integer and transaction encoders are unchanged.
 - registers the actual bundled BigNumber constructor with CBOR so browser
   identifier renaming cannot change numeric typed-data fields;
 - honors `retryCount: 0` and propagates the configured connect timeout;
