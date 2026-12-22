@@ -1,0 +1,167 @@
+---
+title: How to rescue funds from a compromised wallet
+description: Move ETH, tokens and NFTs from a hacked Ethereum wallet without sending it gas. Use a separate gas payer in WalletChan and check DeFi positions across networks.
+searchPriority: 10
+outline: 2
+---
+
+# How to rescue funds from a compromised wallet
+
+If your private key leaked but you can still sign, **Rescue funds** lets you
+move tokens and NFTs while a second wallet pays the gas.
+
+**Stop sending ETH to the compromised address.** A sweeper bot can take it
+immediately. Recovery isn’t guaranteed. Anyone with the key can move funds
+first, and WalletChan cannot reverse a completed transfer.
+
+<div className="rescue-start">
+<div>
+
+## Before you start
+
+[Install WalletChan](/getting-started/install) on a trusted device.
+[Create a fresh wallet](/getting-started/create-or-import) with a new seed
+phrase and back it up offline. Retire all accounts on a leaked phrase.
+
+Fund the fresh wallet for gas on each network. ETH on Ethereum and ETH on
+Base are separate balances.
+
+Unlock with your master password. Open **More → Rescue funds** and select
+**Get started**.
+
+</div>
+  <a className="rescue-shot" href="/images/rescue/intro.png">
+    <img src="/images/rescue/intro.png" width="984" height="1150" alt="Rescue funds shows the old wallet signing, a gas payer paying the fee and a fresh wallet receiving the assets." />
+  </a>
+</div>
+
+## 1. Choose the wallets
+
+- Under **Rescue from**, select the exposed account. To import it, choose
+  **Import private key**. If an account is already selected, open the picker
+  and select **+**. Enter the key only in the official extension, never on
+  a website or in a support chat.
+- In **Send assets to**, choose the fresh address. Verify it against the
+  receiving wallet even if WalletChan fills in the last address you used.
+- For **Gas payer**, use the fresh wallet or choose another funded local
+  account. Clear **Use as default** to keep your previous payer preference.
+
+<a className="rescue-shot" href="/images/rescue/accounts.png">
+  <img src="/images/rescue/accounts.png" loading="lazy" width="1144" height="1180" alt="Choose your accounts with Fresh wallet selected as both recipient and gas payer." />
+</a>
+
+Select **Scan assets**. This marks the source as **Compromised** in
+WalletChan and remembers the recipient for that account. Importing a key
+here saves it in your encrypted vault and marks it immediately. Scanning
+shares the public address with the portfolio service.
+
+## 2. Select tokens and NFTs
+
+Select up to ten assets per network. Rescue moves the **full balance** of
+each selected asset on that network.
+
+- **Tokens** includes native coins such as ETH and ERC-20 tokens such as
+  USDC. Use **Add token** if a known contract is missing.
+- **NFTs** checks for ERC-721 and ERC-1155 holdings. **Hide spam** starts
+  on. Use **Add NFT** with the correct network, contract and token ID if
+  the scan misses one.
+- **DeFi** lists positions that may need a separate
+  [withdrawal through the dapp](#rescue-defi-positions-and-rewards).
+
+<a className="rescue-shot" href="/images/rescue/tokens.png">
+  <img src="/images/rescue/tokens.png" loading="lazy" width="1144" height="1360" alt="Three selected balances across two networks, USDC and ETH on Base plus ETH on Ethereum." />
+</a>
+
+In this example, three selections produce two transactions. Both Base assets
+travel together. Select **Review rescue** to check balances and estimate fees.
+
+## 3. Review fees and sign
+
+Compare the full recipient address with your fresh wallet. Check the amounts,
+gas payer and submission route for **each network**.
+
+- **Flashbots** on Ethereum and **48 Club** on BNB Chain are private by
+  default. If private submission fails, WalletChan won't switch to a public
+  route automatically.
+- **Public RPC** means bots may see the transaction before it lands.
+  Select the route beside the network to see available options. Saving
+  **Custom RPC** there switches submission to that endpoint.
+
+<a className="rescue-shot" href="/images/rescue/review.png">
+  <img src="/images/rescue/review.png" loading="lazy" width="1144" height="1804" alt="Review rescue groups ETH and USDC by network and shows Flashbots for Ethereum and Public RPC for Base, each with its own fee." />
+</a>
+
+If the payer is short on gas, change **Gas payer** in the footer or remove
+that network with the trash icon. Select a fee to adjust it. Use **Refresh**
+if the review expires.
+
+Select **Sign and rescue** to approve all displayed networks at once.
+The old account signs a one-time authorization for each batch and the payer
+submits it. One network can succeed while another fails.
+
+## 4. Verify what arrived
+
+On **Rescue status**, wait for **Assets received** and check the balances
+in the receiving wallet. **Awaiting inclusion** means the transaction is
+still pending. If you close the tab, open the old account’s
+[Activity](/wallet/activity) to check each transaction before retrying.
+
+Update any saved payout or withdrawal addresses. Retire the exposed wallet.
+
+## Rescue DeFi positions and rewards
+
+You may still have deposits or rewards even if your token balance is zero.
+Open **Choose assets → DeFi** to check for positions like these.
+
+<a className="rescue-shot" href="/images/rescue/positions.png">
+  <img src="/images/rescue/positions.png" loading="lazy" width="1144" height="1316" alt="The DeFi tab shows a USDC deposit on Aave V3 and an ETH and USDC liquidity position on Uniswap V4." />
+</a>
+
+Verify the dapp’s domain. Connect the flagged account and start the
+withdrawal or claim. If the dapp lets you choose a recipient, use the
+fresh wallet directly.
+
+### Forward received tokens
+
+If the dapp sends assets back to the old address, check **Estimated changes**
+in the transaction request. WalletChan selects **Forward received tokens to**
+when it detects eligible incoming assets. Verify the recipient and amount
+before signing, even if the address shows **Last used**.
+
+<a className="rescue-shot" href="/images/rescue/forward-received-tokens.png">
+  <img src="/images/rescue/forward-received-tokens.png" loading="lazy" width="960" height="700" alt="Estimated changes on Base shows 148.62 USDC incoming with Forward received tokens to checked and Fresh wallet selected." />
+</a>
+
+The example forwards 148.62 USDC in the same transaction as the claim.
+The amount is fixed. If less arrives, the transaction can revert. Any extra
+stays in the exposed account. Use **Edit** to adjust the amount when available.
+
+Return to **Choose assets** and select the refresh icon beside the title
+to check for remaining balances.
+
+## Common questions
+
+### Which accounts and networks work?
+
+The source and gas payer must be different local private-key or seed-phrase
+accounts. Ledger, Trezor, view-only, Safe, Safe Bunker and Bankr accounts
+cannot act as either signer here. A Safe can receive assets. Check that the
+recipient contract exists on every selected network and accepts those assets.
+
+Rescue works on enabled, built-in networks where WalletChan supports
+[EIP-7702 delegation](/smart-accounts/delegation) and can verify the
+required contracts. A balance can appear even when rescue is unavailable.
+
+### Can Rescue replace a malicious delegation?
+
+On a supported network, Rescue can replace an existing EIP-7702 delegation.
+The new delegation can [persist even if the transaction
+fails](https://eips.ethereum.org/EIPS/eip-7702#behavior). Anyone with
+the key can change it again.
+
+### Does marking an account as compromised protect it?
+
+The flag changes how WalletChan sends transactions. It cannot stop someone
+else from using the key. You can still sign messages, including dapp sign-ins.
+If you marked the wrong account, open its settings and choose
+**Remove compromised flag**.

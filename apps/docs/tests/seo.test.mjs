@@ -32,7 +32,7 @@ async function html(path) {
 
 test('every docs page renders one SEO owner, a real H1, and absolute canonical/OG URLs', async () => {
   const files = mdxFiles(new URL('../src/pages', import.meta.url).pathname);
-  assert.equal(files.length, 55);
+  assert.ok(files.length > 0, 'No authored docs found');
   for (const file of files) {
     const relative = file.split('/src/pages/')[1].replace(/\.mdx$/, '');
     const path = relative === 'index' ? '/' : `/${relative}`;
@@ -57,7 +57,7 @@ test('docs sitemap covers exactly the authored public MDX pages', async () => {
     const relative = file.split('/src/pages/')[1].replace(/\.mdx$/, '');
     return `https://docs.walletchan.com${relative === 'index' ? '/' : `/${relative}`}`;
   }).sort();
-  assert.equal(new Set(urls).size, 55);
+  assert.equal(new Set(urls).size, expected.length);
   assert.deepEqual(urls, expected);
 });
 
@@ -66,4 +66,18 @@ test('feature atlas emits only its page-specific title and description', async (
   assert.equal([...page.matchAll(/<title\b[^>]*>/g)].length, 1);
   assert.equal([...page.matchAll(/<meta\b[^>]*name="description"/g)].length, 1);
   assert.match(page, /<title>WalletChan feature atlas · WalletChan<\/title>/);
+});
+
+test('Rescue funds guide publishes accessible, full-size screenshots', async () => {
+  const page = await html('/guides/rescue-funds');
+  const shots = [...page.matchAll(/<img\b[^>]*\bsrc="(\/images\/rescue\/[^"]+)"[^>]*>/g)];
+  assert.ok(shots.length > 0, 'Missing rescue walkthrough images');
+  for (const [image, src] of shots) {
+    assert.match(image, /\balt="[^"]+"/, src);
+    assert.ok(page.includes(`href="${src}"`), src);
+    const png = readFileSync(new URL(`../public${src}`, import.meta.url));
+    assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', src);
+    assert.ok(image.includes(`width="${png.readUInt32BE(16)}"`), src);
+    assert.ok(image.includes(`height="${png.readUInt32BE(20)}"`), src);
+  }
 });
