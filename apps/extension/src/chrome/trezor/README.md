@@ -23,6 +23,8 @@ hardware offscreen document.
 - `storage.ts` owns exact public codecs and atomic account/device imports.
 - `accountHandlers.ts` owns trusted-UI setup; `signing.ts` independently verifies
   exact signed bytes/digests and recovered signers before final authorization.
+  Single force inclusion reuses prepared transaction signing with a fresh
+  operation ID per prompt. The shared adapter owns the parent broadcast.
 
 Suite Web uses an externally connectable channel with the pinned
 `@trezor/connect-common` patch. Replies require the current top-level official

@@ -21,7 +21,7 @@ test("Trezor capabilities are exhaustive and match the released support boundary
     erc7715: false,
     feeTokenExecution: false,
     sponsoredTransfer: false,
-    forceInclusion: false,
+    forceInclusion: true,
     directSwap: true,
     safeOwner: true,
     safeNativeExecution: true,

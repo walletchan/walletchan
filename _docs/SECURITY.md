@@ -134,9 +134,9 @@ When reviewing or making changes to extension code, verify the following:
 
 Trezor is explicitly classified as a direct signing EOA by
 `accounts/accountTypePolicy.ts`, so external V3/V4 verifier protection includes
-its stored addresses. It has no force-inclusion transport; Ledger retains its
-separately authorized raw force-inclusion path. Both hardware accounts preserve
-the exact device/path binding at signature release.
+its stored addresses. Ledger, Trezor and GridPlus share a transaction-only
+signer for single force inclusion. Preserve device and path binding at signature
+release and recheck the GridPlus wallet UID and pairing generation.
 
 ### If you modified the Trezor transport:
 

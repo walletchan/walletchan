@@ -177,12 +177,12 @@ async function handleConfirmHardwareTransaction(
     );
   }
   if (forceInclusion) {
-    if (provider !== "ledger") return fail("Force inclusion is not supported for this hardware account");
+    if (feePaymentToken === "token") return fail("Force inclusion requires native gas payment");
     const { isForceInclusionSupportedForAccount } = await import("@/constants/chainRegistry");
     if (!isForceInclusionSupportedForAccount(pending.tx.chainId, pinned.account.type)) {
       return fail("Chain does not support force inclusion for this account");
     }
-    if (pending.replacement || pending.privacyShieldMeta || pending.privacyRagequitMeta || pending.privacyUnshieldMeta) {
+    if (pending.delegation7702Meta || pending.replacement || pending.privacyShieldMeta || pending.privacyRagequitMeta || pending.privacyUnshieldMeta) {
       return fail("Force inclusion is unavailable for this transaction");
     }
   }
@@ -246,9 +246,9 @@ async function handleConfirmHardwareTransaction(
   const effectLease = beginPendingRequestEffectLease("transaction", txId);
   if (!effectLease) return fail("Wallet reset is in progress");
 
-  if (forceInclusion && pinned.account.type === "ledger") {
-    const { processLedgerForceInclusion } = await import("./forceInclusion");
-    return processLedgerForceInclusion({ txId, pending, account: pinned.account, gasOverrides, effectLease });
+  if (forceInclusion) {
+    const { processHardwareForceInclusion } = await import("./forceInclusion");
+    return processHardwareForceInclusion({ txId, pending, account: pinned.account, gasOverrides, effectLease });
   }
 
   if (feePaymentQuote && pinned.account.type === "gridplus") {

@@ -47,9 +47,9 @@ pinned signer remains protected independently. Safe, Safe Bunker and impersonato
 records are not direct signers; imported-Safe owner signatures remain available.
 
 Trezor participates in this shared direct-signer policy and external EIP-712
-verifier protection. Its core force-inclusion capabilities remain disabled.
+verifier protection.
 `hardware/accountCapabilities.ts` owns the broader per-feature support matrix;
-Ledger retains single force inclusion and Bankr retains atomic approval cleanup.
+Ledger, GridPlus and Trezor support single force inclusion. Bankr retains atomic approval cleanup.
 Direct in-extension swaps and bridges use ordered individual hardware approvals
 and broadcasts for Ledger and Trezor. They never enter the batching paths.
 

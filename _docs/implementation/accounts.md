@@ -121,7 +121,7 @@ simultaneously:
   decision controls during the hardware prompt. Device approval
   is bounded to ten minutes while the separate device-discovery deadline
   remains eight seconds.
-- **Force inclusion:** Ledger uses the shared single OP Stack and Arbitrum
+- **Force inclusion:** Ledger, GridPlus and Trezor use the shared single OP Stack and Arbitrum
   processors through a transaction-only raw signer. Arbitrum needs a child
   transaction approval followed by the parent Inbox approval; its later
   `forceInclusion` action uses the same hardware adapter. Device interaction

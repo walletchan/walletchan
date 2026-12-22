@@ -328,7 +328,8 @@ data signing; external raw ERC-7710 signatures remain blocked. Master-only
 permission/privacy policies are unchanged. Token-gas authorizations use the
 current EOA nonce (bundler sender); self-sent type-4 transactions use nonce + 1.
 Post-device source/session checks precede UserOperation submission and sponsored
-relay submission. Force inclusion and raw eth_sign remain disabled.
+relay submission. Single force inclusion reuses the same transaction signing
+and decoder checks. Batch force inclusion and raw eth_sign remain disabled.
 Cryptographic, synthetic-device and disposable-EVM tests do not establish real
 Lattice1/SafeCard display acceptance.
 

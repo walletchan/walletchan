@@ -21,7 +21,7 @@ test("Chromium GridPlus builds join PK/seed shared 7702 execution, with shared e
       assert.equal(policy.isEoa7702ExecutionAccount({ type }), type === "privateKey" || type === "seedPhrase" || (type === "gridplus" && enabled));
     }
     for (const feature of ["eip7702", "erc5792Batch", "crossDappBatch", "erc7715", "feeTokenExecution", "sponsoredTransfer", "directSwap", "privacyPoolsSingleTransaction", "privacyPoolsMultiExit", "approvalCleanupMutation"]) assert.equal(policy.hasAccountTypeCapability("gridplus", feature), enabled);
-    assert.equal(policy.hasAccountTypeCapability("gridplus", "forceInclusion"), false);
+    assert.equal(policy.hasAccountTypeCapability("gridplus", "forceInclusion"), enabled);
   }
 });
 

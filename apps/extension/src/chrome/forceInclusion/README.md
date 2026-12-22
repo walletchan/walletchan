@@ -64,8 +64,10 @@ owns bounded pending/latest RPC lookup. `splitBatchSequencer.ts` and
 `broadcastPolicy.ts` remain
 small independent units. Historical root modules are intentionally absent.
 
-`rawSigner.ts` owns the exhaustive account-to-raw-signer dispatch and Ledger
-transaction-only adapter. Single local processors accept either an already
+`rawSigner.ts` owns the exhaustive account-to-raw-signer dispatch and the shared
+transaction-only adapter for Ledger, GridPlus and Trezor. Each GridPlus and
+Trezor prompt has a fresh operation ID. GridPlus pins the pairing generation
+and wallet UID across approvals and rechecks the original self-call policy. Single local processors accept either an already
 authorized key or this adapter. Optional hardware lifecycle callbacks defer
 pending removal/history until parent approval and return to progress once the
 parent hash is tracked. Initial raw parent hashes are persisted before sending.

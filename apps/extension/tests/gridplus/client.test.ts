@@ -26,8 +26,9 @@ async function harness() {
     "./codecs": { decodeGridPlusAccount, gridPlusWalletUid },
     "./operation": { gridPlusOperations: createGridPlusOperationRunner() },
     "./repository": { gridPlusSigningEpoch: () => { if (!state.unlocked) throw new Error("locked"); return "epoch"; },
+      readGridPlusPairings: async () => ({ [account.deviceId]: { generation: state.generation } }),
       readGridPlusCredential: async () => ({ credential: { relayUrl: "http://localhost:8080", privateKey: "01".repeat(32), deviceId: "SD0001", generation: "generation-1" } }),
-      assertGridPlusCredentialCurrent: async () => { if (!state.unlocked || state.generation !== "generation-1") throw new Error("revoked"); } },
+      assertGridPlusCredentialCurrent: async (id: string, generation: string, epoch: string) => { if (!state.unlocked || id !== account.deviceId || epoch !== "epoch" || state.generation !== generation) throw new Error("revoked"); } },
     "./errors": errors,
     "./sdk": { gridPlusSdk: { create: (_key: string, relayUrl?: string) => { state.relayUrl = relayUrl; return sdk; } } },
   };
@@ -37,7 +38,7 @@ async function harness() {
   runInNewContext(`(function(require,module,exports) { ${code}\n})`)((name: string) => {
     assert.ok(mocks[name], `unexpected authority dependency ${name}`); return mocks[name];
   }, module, module.exports);
-  return { state, run: (work: (client: unknown, guard: () => Promise<void>, beginEffect: () => void) => Promise<unknown>, requires7702 = false) => module.exports.withGridPlusClient({ opId: "operation-1", account, requires7702 }, work) };
+  return { state, capturePairing: module.exports.captureGridPlusPairingGuard, run: (work: (client: unknown, guard: () => Promise<void>, beginEffect: () => void) => Promise<unknown>, requires7702 = false) => module.exports.withGridPlusClient({ opId: "operation-1", account, requires7702 }, work) };
 }
 
 test("disabled/locked/unpaired/wrong-wallet GridPlus clients never reach signing", async () => {
@@ -113,4 +114,17 @@ test("only an unpaired connection offers recovery, not a different SafeCard", as
   state.connected = true;
   state.uid = "cd".repeat(32);
   await assert.rejects(run(unexpected), /original SafeCard/);
+});
+
+test("force inclusion pins the same pairing across prompts and permits a fresh retry", async () => {
+  const { state, capturePairing } = await harness();
+  await assert.rejects(capturePairing("missing"));
+  const check = await capturePairing(account.deviceId);
+  await check();
+  state.generation = "generation-2";
+  await assert.rejects(check(), /revoked/);
+  const retry = await capturePairing(account.deviceId);
+  await retry();
+  state.unlocked = false;
+  await assert.rejects(retry(), /revoked/);
 });

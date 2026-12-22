@@ -1,5 +1,5 @@
 import { isGridPlus7702Disabled } from "../gridplus/executionPolicy";
-import { GRIDPLUS_BUILD_ENABLED } from "../../app/buildFeatures";
+import { GRIDPLUS_BUILD_ENABLED, TREZOR_BUILD_ENABLED } from "../../app/buildFeatures";
 import type { Account, AccountType } from "../types";
 
 // Optional build-time withdrawals. Keep explicit delegation revocation available.
@@ -154,7 +154,7 @@ export const ACCOUNT_TYPE_CAPABILITIES = {
     erc7715: enabled("erc7715"),
     feeTokenExecution: enabled("feeTokenExecution"),
     sponsoredTransfer: enabled("sponsoredTransfer"),
-    forceInclusion: false,
+    forceInclusion: GRIDPLUS_BUILD_ENABLED,
     directSwap: enabled("directSwap"),
     safeOwner: true,
     safeNativeExecution: true,
@@ -177,7 +177,7 @@ export const ACCOUNT_TYPE_CAPABILITIES = {
     erc7715: false,
     feeTokenExecution: false,
     sponsoredTransfer: false,
-    forceInclusion: false,
+    forceInclusion: TREZOR_BUILD_ENABLED,
     directSwap: true,
     safeOwner: true,
     safeNativeExecution: true,

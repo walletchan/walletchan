@@ -50,13 +50,13 @@ See [implementation](./IMPLEMENTATION.md#trezor-architecture),
 Supported: legacy/EIP-1559 transactions, custom EVM networks, personal messages,
 validated EIP-712, custom nonce/replacement transactions, WalletConnect's
 reduced method set, Safe owner approvals/native-gas execution and single
-Privacy Pools transactions. Built-in swaps and bridges use the existing Trezor
+Privacy Pools transactions. Single force inclusion uses one parent approval on OP Stack and separate child and parent approvals on Arbitrum. Built-in swaps and bridges use the existing Trezor
 transaction signer with one device approval and broadcast per reviewed call;
 rejection or uncertain submission stops the remaining calls.
 
 Rejected by capability/background policy: raw `eth_sign`, EIP-2930-only
 transactions, ERC-5792/cross-dapp batching, EIP-7702, ERC-7715, token-funded fees,
-sponsored transfers, force inclusion,
+sponsored transfers, batch force inclusion,
 Privacy Pools multi-exit and approval-cleanup mutations. A new SDK capability
 does not automatically enable a WalletChan feature. Trezor on-device
 clear-signing metadata/descriptors remain future work.

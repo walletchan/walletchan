@@ -540,10 +540,10 @@ These must always hold true. Violations indicate a security bug.
     and the strict on-chain deadline, and matches the saved preimage against the
     canonical L1 receipt before signing `SequencerInbox.forceInclusion`.
 
-    Ledger single force inclusion reuses these protocol processors through the
+    Single hardware force inclusion reuses these protocol processors through the
     exhaustive raw-signer factory table. The capability table requires an
     explicit transport and batch decision for every account type; enabling a
-    new raw signer without a factory fails compilation. The Ledger device signs
+    new raw signer without a factory fails compilation. Ledger, Trezor and GridPlus sign
     child/parent transactions outside the wallet-secret lock, with epoch/live
     session, exact account/address/device/path and cancellation checks before
     and after each device prompt. Final authorization and publication run under

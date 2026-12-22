@@ -7,7 +7,7 @@ import { getAccountById } from "../accountStorage";
 import { getCachedVaultKey, resolvePasswordType } from "../sessionCache";
 import { decodeGridPlusAccount, gridPlusWalletUid } from "./codecs";
 import { gridPlusOperations } from "./operation";
-import { assertGridPlusCredentialCurrent, gridPlusSigningEpoch, readGridPlusCredential } from "./repository";
+import { readGridPlusPairings, assertGridPlusCredentialCurrent, gridPlusSigningEpoch, readGridPlusCredential } from "./repository";
 import { gridPlusSdk, type GridPlusClient } from "./sdk";
 import type { GridPlusAccount } from "./types";
 
@@ -19,6 +19,14 @@ export async function ensureGridPlusSigningSession(password = "") {
     if (!result.success) throw new Error("Wallet must be unlocked.");
   }
   gridPlusSigningEpoch();
+}
+
+/** Pin the pairing across both approvals and the final parent broadcast. */
+export async function captureGridPlusPairingGuard(pairingId: string) {
+  const epoch = gridPlusSigningEpoch();
+  const record = (await readGridPlusPairings())[pairingId];
+  if (!record) throw new Error(GRIDPLUS_DISCONNECTED);
+  return () => assertGridPlusCredentialCurrent(pairingId, record.generation, epoch);
 }
 
 export async function withGridPlusClient<T>(input: { opId: string; account: GridPlusAccount; releasesTransaction?: boolean; requires7702?: boolean; expectedEpoch?: string },

@@ -74,16 +74,11 @@ export async function signAndBroadcastGridPlusTransaction(input: {
     }
   }
   if (input.tx.type === "eip7702" && !authorizations) throw new Error("Missing EIP-7702 authorization.");
-  const resolved = await getStoredResolvedChainById(input.tx.chainId);
-  const rpc = resolved?.rpcUrl || RPC_URLS[input.tx.chainId];
-  if (!rpc) throw new Error("No RPC configured for this chain.");
-  const chain = VIEM_CHAINS[input.tx.chainId] || buildCustomViemChain(input.tx.chainId,
-    resolved?.name || `Chain ${input.tx.chainId}`, rpc, resolved?.nativeCurrency, resolved?.explorer || undefined);
-  const client = createWalletClient({ chain, transport: http(rpc, { timeout: 30_000 }) });
+  const client = await gridPlusWalletClient(input.tx.chainId);
   const tx = input.gasOverrides ? { ...input.tx, gas: input.gasOverrides.gasLimit,
     maxFeePerGas: input.gasOverrides.maxFeePerGas, maxPriorityFeePerGas: input.gasOverrides.maxPriorityFeePerGas, gasPrice: undefined } : input.tx;
   const prepared = await client.prepareTransactionRequest({
-    account: getAddress(input.account.address), chain,
+    account: getAddress(input.account.address), chain: client.chain,
     to: tx.to ? getAddress(tx.to) : undefined, data: (tx.data || "0x") as Hex,
     value: BigInt(tx.value || "0"), nonce: tx.nonce,
     ...(authorizations ? { type: "eip7702", authorizationList: authorizations } : {}),
@@ -95,10 +90,58 @@ export async function signAndBroadcastGridPlusTransaction(input: {
   delete transaction.account; delete transaction.chain; delete transaction.from;
   if (transaction.type !== "legacy" && transaction.type !== "eip1559" && transaction.type !== "eip7702") throw new Error("Unsupported GridPlus transaction type.");
   const serializable = transaction as TransactionSerializable;
+  return signGridPlusEnvelope({
+    ...input, requires7702: input.requires7702 || gridPlusTransactionRequires7702(input.tx),
+    releasesTransaction: true,
+  }, serializable, client, async (serializedTransaction, guard, beginEffect) => {
+    const commit = await input.beforeBroadcast?.({ serializedTransaction, transactionHash: keccak256(serializedTransaction) });
+    await guard();
+    commit?.();
+    beginEffect();
+    const broadcast = await broadcastSerializedTransaction(client as never, serializedTransaction, { chainId: input.tx.chainId, supportsSyncSend: false });
+    return { ...broadcast, signedGasLimit: serializable.gas };
+  });
+}
+
+async function gridPlusWalletClient(chainId: number) {
+  const resolved = await getStoredResolvedChainById(chainId);
+  const rpc = resolved?.rpcUrl || RPC_URLS[chainId];
+  if (!rpc) throw new Error("No RPC configured for this chain.");
+  const chain = VIEM_CHAINS[chainId] || buildCustomViemChain(chainId,
+    resolved?.name || `Chain ${chainId}`, rpc, resolved?.nativeCurrency, resolved?.explorer || undefined);
+  return createWalletClient({ chain, transport: http(rpc, { timeout: 30_000 }) });
+}
+
+/** Exact, chain-bound child or parent transaction. Only the force-inclusion owner broadcasts. */
+export async function signPreparedGridPlusTransaction(input: {
+  opId: string; account: GridPlusAccount; transaction: TransactionSerializable; signal?: AbortSignal;
+}): Promise<Hex> {
+  const tx = input.transaction;
+  if ((tx.type !== "legacy" && tx.type !== "eip1559") || tx.authorizationList) {
+    throw new Error("Unsupported GridPlus force-inclusion transaction.");
+  }
+  if (!tx.chainId || !Number.isSafeInteger(tx.chainId) || tx.chainId < 1 || tx.nonce === undefined) {
+    throw new Error("GridPlus requires a chain ID and nonce.");
+  }
+  const requires7702 = gridPlusTransactionRequires7702({
+    from: input.account.address, to: tx.to, data: tx.data,
+  });
+  const client = await gridPlusWalletClient(tx.chainId);
+  input.signal?.throwIfAborted();
+  return signGridPlusEnvelope({ ...input, requires7702 }, tx, client, async signed => signed);
+}
+
+async function signGridPlusEnvelope<T>(
+  input: { account: GridPlusAccount; opId: string; expectedEpoch?: string; requires7702: boolean; releasesTransaction?: boolean },
+  serializable: TransactionSerializable,
+  client: Awaited<ReturnType<typeof gridPlusWalletClient>>,
+  finish: (signed: Hex, guard: () => Promise<void>, beginEffect: () => void) => Promise<T>,
+): Promise<T> {
+  const { chainId, nonce, authorizationList: authorizations } = serializable;
+  if (!chainId || nonce === undefined) throw new Error("GridPlus requires a chain ID and nonce.");
   const payload = serializeTransaction(serializable);
   assertGridPlusDecoderFits((payload.length - 2) / 2);
-  const requires7702 = input.requires7702 || gridPlusTransactionRequires7702(input.tx);
-  return withGridPlusClient({ ...input, requires7702, releasesTransaction: true }, async (device, guard, beginEffect) => {
+  return withGridPlusClient(input, async (device, guard, beginEffect) => {
     if (authorizations) assertGridPlus7702Firmware(device.getFwVersion());
     const firmware = device.getFwVersion();
     const envelope = {
@@ -108,8 +151,8 @@ export async function signAndBroadcastGridPlusTransaction(input: {
     };
     const review = !serializable.to || (serializable.data && serializable.data !== "0x")
       ? await reviewDeviceCall({
-          chainId: input.tx.chainId, from: input.account.address, to: serializable.to ? getAddress(serializable.to) as Hex : null,
-          value: String(serializable.value ?? 0n), data: serializable.data ?? "0x", nonce: tx.nonce,
+          chainId, from: input.account.address, to: serializable.to ? getAddress(serializable.to) as Hex : null,
+          value: String(serializable.value ?? 0n), data: serializable.data ?? "0x", nonce,
           delegate: authorizations?.[0]?.address,
         }, firmware.major > 0 || firmware.minor >= 16, guard, undefined,
         async ({ abi, nested }) => {
@@ -128,14 +171,9 @@ export async function signAndBroadcastGridPlusTransaction(input: {
     await guard();
     if (review) await review.recheck();
     const liveNonce = await getTransactionCount(client, { address: getAddress(input.account.address), blockTag: "pending" });
-    if (BigInt(liveNonce) > BigInt(tx.nonce)) throw new Error("Transaction nonce changed during device approval. Review and try again.");
+    if (BigInt(liveNonce) > BigInt(nonce)) throw new Error("Transaction nonce changed during device approval. Review and try again.");
     await guard();
-    const commit = await input.beforeBroadcast?.({ serializedTransaction, transactionHash: keccak256(serializedTransaction) });
-    await guard();
-    commit?.();
-    beginEffect();
-    const broadcast = await broadcastSerializedTransaction(client as never, serializedTransaction, { chainId: input.tx.chainId, supportsSyncSend: false });
-    return { ...broadcast, signedGasLimit: serializable.gas };
+    return finish(serializedTransaction, guard, beginEffect);
   });
 }
 

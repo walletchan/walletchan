@@ -18,7 +18,7 @@ Chromium builds include GridPlus by default. Firefox excludes the signing transp
 
 `offscreen/gridplusClient.ts` is the sole runtime SDK import. Its listener verifies the exact background sender. No SDK material reaches UI/provider messages. The pinned SDK patch bounds relay responses/deadlines, rejects redirects and honors zero retries. The SDK can prehash oversized EIP-712 requests on supported firmware. For reachable multidimensional arrays, offscreen checks the EIP-712 preimage against the original digest and selects generic Keccak signing before any prompt. The background still verifies the original digest and signer. Build transforms retain CSP-safe dependency behavior without dynamic code generation.
 
-Safe approval/execution reuses these primitives. Chromium builds also route Privacy Pools, built-in swaps/bridges, staking, cleanup, token gas, sponsorship and ERC-7715 through existing coordinators and guarded internal typed-data signing. Raw eth_sign and force inclusion stay disabled; manual acceptance is documented in `_docs/GRIDPLUS.md`. Tests: `tests/gridplus/README.md`.
+Safe approval/execution reuses these primitives. Chromium builds also route Privacy Pools, built-in swaps/bridges, staking, cleanup, token gas, sponsorship and ERC-7715 through existing coordinators and guarded internal typed-data signing. `signPreparedGridPlusTransaction` reuses device review and signature verification without sending the child transaction. Raw eth_sign and batch force inclusion stay disabled; manual acceptance is documented in `_docs/GRIDPLUS.md`. Tests: `tests/gridplus/README.md`.
 
 `onboarding.ts` consumes an empty-wallet stage once, initializes the normal vault
 through the marker lifecycle, then reuses the master-only importer. Stage custody

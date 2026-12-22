@@ -88,7 +88,11 @@ GridPlus dapp batches check connectivity before asynchronous handoff.
   Lattice signer. Fee-token authorization uses the current EOA nonce because the
   bundler sends the outer transaction. Master-only permission/privacy policies,
   quote binding, device payload limits and final request/session checks remain.
-  Raw `eth_sign` and force inclusion remain unsupported. These feature paths
+  Single force inclusion uses the transaction decoder and recovered-signer checks
+  for the OP Stack parent deposit or the Arbitrum child and parent approvals.
+  The signed child is embedded in the Inbox call. Only the parent is broadcast.
+  A change of pairing generation, wallet UID or path invalidates the operation.
+  Raw `eth_sign` and batch force inclusion remain unsupported. These feature paths
   still require manual emulator and real-device acceptance.
 
 These are implementation boundaries, not claims that every transaction, Safe,

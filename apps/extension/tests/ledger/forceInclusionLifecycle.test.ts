@@ -17,7 +17,7 @@ async function until(predicate: () => boolean) {
   }
 }
 
-test("Ledger force inclusion commits only after the parent approval on OP Stack and Nitro", async (t) => {
+test("Hardware force inclusion commits only after the parent approval on OP Stack and Nitro", async (t) => {
   const local = privateKeyToAccount(`0x${"11".repeat(32)}`);
   const account = { id: "ledger", type: "ledger", address: local.address, deviceId: "device", hdPath: "path" };
   const hash = `0x${"ab".repeat(32)}`;
@@ -27,7 +27,7 @@ test("Ledger force inclusion commits only after the parent approval on OP Stack 
   const makeSigner = () => ({
     account: local,
     assertAvailable: async () => { if (!state.authorized) throw Error("Authorization revoked"); },
-    signChild: async () => { state.events.push("child-sign"); return "0x04aa"; },
+    signChild: async () => { state.events.push("child-sign"); if (state.rejectChild) throw Error("Child rejected"); return "0x04aa"; },
     broadcast: async (_client: unknown, request: any, options: any) => {
       state.parent = request; state.events.push("parent-prompt"); await state.gate.promise;
       if (state.reject) throw Error("Device rejected");
@@ -50,7 +50,7 @@ test("Ledger force inclusion commits only after the parent approval on OP Stack 
     plugins: [{ name: "fi-lifecycle-boundaries", enforce: "pre",
       resolveId(source, importer) {
         const file = importer?.split("?", 1)[0] ?? "";
-        if (file.endsWith("/forceInclusion/singleLocal.ts") && source === "viem") return "\0fi-viem";
+        if (file.endsWith("/forceInclusion/singleLocal.ts") && source === "./singleGasEstimation") return "\0fi-gas";
         if (file.endsWith("/arbitrumForceInclusion/single.ts") && source === "./preparation") return "\0fi-preparation";
         if (!/\/(forceInclusion|arbitrumForceInclusion|ledger)\//.test(file)) return null;
         return ({
@@ -65,7 +65,7 @@ test("Ledger force inclusion commits only after the parent approval on OP Stack 
       },
       load(id) {
         const s = "const s = globalThis.__fiLifecycle;";
-        if (id === "\0fi-viem") return `export { createWalletClient } from 'viem'; export const createPublicClient = () => ({ estimateGas: async () => 21000n });`;
+        if (id === "\0fi-gas") return "export const estimateSingleL2Gas = async () => 21000n;";
         if (id === "\0fi-signer") return s + "export const createRawForceInclusionSigner = async () => s.signer; export const localForceInclusionSigner = () => { throw Error('Unexpected key'); };";
         if (id === "\0fi-account") return s + "export const getAccountById = async () => s.account;";
         if (id === "\0fi-pending") return s + "export const removePendingTxRequest = async () => { s.pending = false; s.events.push('remove'); };";
@@ -91,15 +91,27 @@ test("Ledger force inclusion commits only after the parent approval on OP Stack 
     }],
   });
   try {
-    const { processLedgerForceInclusion } = await server.ssrLoadModule("/src/chrome/ledger/forceInclusion.ts");
-    for (const chainId of [8453, 4663, 46630]) for (const scenario of ["success", "reject", "revoked", "revoked-during-history", "uncertain", "storage-error"]) {
-      await t.test(`${chainId}: ${scenario}`, async () => {
+    const { processHardwareForceInclusion } = await server.ssrLoadModule("/src/chrome/ledger/forceInclusion.ts");
+    for (const provider of ["ledger", "gridplus", "trezor"])
+    for (const chainId of [8453, 42161, 4663, 46630]) for (const scenario of [...(chainId === 8453 ? [] : ["reject-child"]), "success", "reject", "revoked", "revoked-during-history", "uncertain", "storage-error"]) {
+      await t.test(`${provider} ${chainId}: ${scenario}`, async () => {
+        account.type = provider;
+        state.rejectChild = scenario === "reject-child";
         state.history = []; state.events = []; state.pending = true; state.gate = deferred();
         state.revocationEpoch = 0; state.revokeDuringHistory = scenario === "revoked-during-history";
         state.authorized = true; state.reject = scenario === "reject"; state.uncertain = scenario === "uncertain";
         state.failAfterSend = scenario === "storage-error"; state.signer = makeSigner();
         const pending = { id: "tx", tx: { chainId, from: account.address, to: account.address, data: "0x", value: "0x0" }, timestamp: 1, chainName: "chain", accountId: account.id };
-        const resultPromise = processLedgerForceInclusion({ txId: "tx", pending, account, effectLease: { release: () => state.events.push("release") } });
+        const resultPromise = processHardwareForceInclusion({ txId: "tx", pending, account, effectLease: { release: () => state.events.push("release") } });
+        if (state.rejectChild) {
+          assert.equal((await resultPromise).success, false);
+          assert.equal(state.events.includes("parent-prompt"), false);
+          assert.equal(state.events.includes("send"), false);
+          assert.equal(state.pending, true);
+          assert.equal(state.history.length, 0);
+          assert.equal(state.active.size, 0);
+          return;
+        }
         await until(() => state.events.includes("parent-prompt"));
         assert.equal(state.pending, true); assert.equal(state.history.length, 0);
         assert.equal(state.events.includes("child-sign"), chainId !== 8453);
@@ -116,7 +128,7 @@ test("Ledger force inclusion commits only after the parent approval on OP Stack 
           assert.equal(state.history[0].status, "failed");
         } else {
           assert.equal(result.success, true); assert.equal(state.pending, false);
-          assert.equal(state.history[0].accountType, "ledger");
+          assert.equal(state.history[0].accountType, provider);
           assert.equal(state.history[0].forceInclusionMeta.l1ChainId, chainId === 46630 ? 11155111 : 1);
           assert.equal(state.history[0].forceInclusionMeta.l1TxHash, hash);
           assert.equal(state.parent.value, 0n);

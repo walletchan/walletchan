@@ -23,7 +23,7 @@ transport/signing policy or supported device/app behavior changes.
 Ledger-backed Safe owner approval and native-gas execution were added after
 that run and still require their first real-device QA pass.
 
-Force-inclusion tests cover real signature recovery through a mocked device,
+Force-inclusion tests cover Ledger, GridPlus and Trezor signature recovery through mocked devices,
 master/agent sessions, lock/epoch/device/path/cancellation invalidation, OP Stack
-and Robinhood parent-approval ordering, safe retries, uncertain sends and
+and Arbitrum (including Robinhood) parent-approval ordering, safe retries, uncertain sends and
 post-send storage failure. These tests do not replace real-device QA.

@@ -50,10 +50,14 @@ test("adding Robinhood preserves existing routes and excludes unknown chains", (
   assert.equal(isForceInclusionSupportedForAccount(46631, "privateKey"), false);
 });
 
-test("Ledger force inclusion is single-only on OP Stack and Nitro", () => {
+test("Hardware force inclusion is single-only on OP Stack and Nitro", () => {
   for (const id of [8453, 84532, 42161, 4663, 46630]) {
-    assert.equal(isForceInclusionSupportedForAccount(id, "ledger"), true);
-    assert.equal(isForceInclusionSupportedForAccount(id, "ledger", "batch"), false);
+    for (const type of ["ledger", "trezor"] as const) {
+      assert.equal(isForceInclusionSupportedForAccount(id, type), true);
+      assert.equal(isForceInclusionSupportedForAccount(id, type, "batch"), false);
+    }
+    // Unconfigured runtimes have no GridPlus offscreen signer.
+    assert.equal(isForceInclusionSupportedForAccount(id, "gridplus"), false);
   }
   assert.equal(isForceInclusionSupportedForAccount(8453, "privateKey", "batch"), true);
   assert.equal(isForceInclusionSupportedForAccount(8453, "bankr", "batch"), true);
