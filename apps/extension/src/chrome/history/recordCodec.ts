@@ -1,3 +1,4 @@
+import { tokenDisplayHints } from "./tokenDisplayHints";
 import type { AssetChangeLeg } from "./queryTypes";
 import { getRecordedSendRecipient } from "./sendRecipient";
 import type {
@@ -92,6 +93,14 @@ export function compactHistoryTransaction(transaction: CompletedTransaction): {
     ...transferRows(cloned.id, "source", cloned.assetChanges),
     ...transferRows(cloned.id, "destination", cloned.destAssetChanges),
   ];
+  // List queries omit receipt transfers. Preserve symbols for manually added tokens.
+  if (cloned.assetChanges && cloned.sponsoredMeta?.forwarding) {
+    for (const asset of cloned.sponsoredMeta.forwarding.assets) {
+      if (asset.kind !== "erc20") continue;
+      const hint = cloned.assetChanges.erc20Transfers.find(t => t.token.toLowerCase() === asset.token.toLowerCase());
+      Object.assign(asset, tokenDisplayHints(hint));
+    }
+  }
   cloned.assetChanges = compactAssetHeader(cloned.assetChanges);
   cloned.destAssetChanges = compactAssetHeader(cloned.destAssetChanges);
   const stored = {

@@ -1,3 +1,4 @@
+import { SEND_ICON_LIMIT, SEND_TOKEN_LIMIT } from "../../history/sendTokens";
 import type { SwapTxEntry } from "./types";
 
 /** Prefer specialized metadata, then the final intent after setup/approval calls. */
@@ -32,5 +33,10 @@ export function groupHistoryMetadata(transactions: SwapTxEntry[]) {
     : bridge && routes.length > 1 ? "Bridge " + routes.length + " tokens → " + bridge.destinationChainName
     : swaps.length > 1 ? "Swap " + swaps.length + " tokens → " + swaps[0].buyTokenSymbol
     : main?.origin;
-  return { bridge, swapMeta, origin, favicon: send || swaps.length > 1 ? null : main?.favicon };
+  const sendTokens = send ? transactions.slice(0, SEND_TOKEN_LIMIT).map(({ origin, favicon, tx }, index) => ({
+    symbol: origin.slice(5).trim().slice(0, 32),
+    logoUrl: index < SEND_ICON_LIMIT && favicon && favicon.length <= 2048 ? favicon : undefined,
+    native: !tx.data || tx.data === "0x",
+  })) : undefined;
+  return { bridge, swapMeta, sendTokens, origin, favicon: send || swaps.length > 1 ? null : main?.favicon };
 }

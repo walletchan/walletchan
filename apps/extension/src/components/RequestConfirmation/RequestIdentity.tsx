@@ -7,6 +7,7 @@ import { useDappOriginFormatter } from "@/hooks/useDappOriginDisplay";
 import { useIconChipFg } from "@/theme";
 
 interface RequestIdentityProps {
+  compact?: boolean;
   origin: string;
   originHostname: string | null;
   favicon?: string | null;
@@ -16,10 +17,12 @@ interface RequestIdentityProps {
   onOpenOrigin?: () => void;
   labelOverride?: string;
   identityIcon?: ReactNode;
+  identityArtwork?: ReactNode;
 }
 
 /** Shared requesting-app identity used by transaction and batch decisions. */
 export function RequestIdentity({
+  compact = false,
   origin,
   originHostname,
   favicon,
@@ -29,6 +32,7 @@ export function RequestIdentity({
   onOpenOrigin,
   labelOverride,
   identityIcon,
+  identityArtwork,
 }: RequestIdentityProps) {
   const formatOrigin = useDappOriginFormatter();
   const iconChipFg = useIconChipFg();
@@ -55,10 +59,13 @@ export function RequestIdentity({
       w="full"
       minW={0}
       spacing={2}
-      py={2}
+      flexDirection={compact ? "row" : "column"}
+      justify="center"
+      py={compact ? 0 : 2}
     >
-      <Box
-        boxSize="36px"
+      {identityArtwork ?? <Box
+        boxSize={compact ? "28px" : "36px"}
+        flexShrink={0}
         borderRadius="md"
         bg={isInternalWalletChan && !identityIcon ? "transparent" : iconChipBg}
         borderWidth={isInternalWalletChan && !identityIcon ? 0 : "1px"}
@@ -78,7 +85,7 @@ export function RequestIdentity({
             src={displayFavicon || undefined}
             fallbackSrc={displayFaviconFallback}
             alt=""
-            boxSize="22px"
+            boxSize={compact ? "18px" : "22px"}
             fallback={
               <Text fontSize="xs" fontWeight="700" color={iconChipFg}>
                 {displayInitials}
@@ -90,7 +97,7 @@ export function RequestIdentity({
             {displayInitials}
           </Text>
         )}
-      </Box>
+      </Box>}
 
       {onOpenOrigin ? (
         <HStack
@@ -138,6 +145,7 @@ export function RequestIdentity({
           fontSize="sm"
           fontWeight="700"
           textAlign="center"
+          minW={0}
           maxW="full"
           noOfLines={1}
         >

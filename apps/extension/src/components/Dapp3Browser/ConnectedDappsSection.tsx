@@ -115,11 +115,11 @@ export default function ConnectedDappsSection({
                 iconSrc={
                   displayOrigin.faviconSrc ||
                   dapp.favicon ||
-                  browserFaviconForHostname(dapp.hostname, 64)
+                  browserFaviconForHostname(dapp.hostname)
                 }
                 iconFallbackSrc={
                   displayOrigin.faviconFallbackSrc ||
-                  browserFaviconForHostname(dapp.hostname, 64)
+                  browserFaviconForHostname(dapp.hostname)
                 }
                 label={displayOrigin.label}
                 title={displayOrigin.label}
@@ -143,7 +143,7 @@ export default function ConnectedDappsSection({
                             ...bookmarkForConnectedDapp(dapp),
                             favicon:
                               dapp.favicon ||
-                              browserFaviconForHostname(dapp.hostname, 64),
+                              browserFaviconForHostname(dapp.hostname),
                           }),
                     ),
                 }}

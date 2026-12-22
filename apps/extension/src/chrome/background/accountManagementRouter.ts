@@ -1,5 +1,7 @@
 /** Trusted-UI transport for account creation, migration, seed groups, and removal. */
 
+import { assertRescueWindowClosed } from "../rescue/policy";
+
 export const BACKGROUND_ACCOUNT_MANAGEMENT_MESSAGE_TYPES = [
   "migrateFromLegacy",
   "addBankrAccount",
@@ -219,10 +221,9 @@ async function addPrivateKeyAccount(
   }
   const operationAuthEpoch = dependencies.getAuthCeremonyEpoch();
   return dependencies.handleAddPrivateKeyAccount(
-    message.privateKey,
-    password,
-    message.displayName,
+    message.privateKey, password, message.displayName,
     operationAuthEpoch,
+    ...(message.compromised === true ? [true] : []),
   );
 }
 
@@ -248,12 +249,9 @@ async function removeAccount(
         validateRemoval: async () => {
           const account = await dependencies.getAccountById(message.accountId);
           if (!account) throw new Error("Account not found");
+          assertRescueWindowClosed(account);
           removedAddress = account.address;
-          if (
-            await dependencies.hasUnresolvedSponsoredTransferIntent(
-              account.address,
-            )
-          ) {
+          if (await dependencies.hasUnresolvedSponsoredTransferIntent(account.address)) {
             throw new Error(
               "Check the pending sponsored transfer before removing this account",
             );

@@ -14,7 +14,7 @@ interface FromAccountDisplayProps {
   chainId?: number;
 }
 
-export function FromAccountDisplay({ address, chainId: _chainId = 1 }: FromAccountDisplayProps) {
+export function FromAccountDisplay({ address }: FromAccountDisplayProps) {
   const [fromAccount, setFromAccount] = useState<Account | null>(null);
   const addresses = useMemo(() => [address], [address]);
   const { identities } = useEnsIdentities(addresses);
@@ -82,7 +82,7 @@ export function FromAccountDisplay({ address, chainId: _chainId = 1 }: FromAccou
         />
       )}
       <VStack align="start" spacing={0} minW={0}>
-        <Text fontSize="xs" color="text.primary" fontWeight="700" noOfLines={1}>
+        <Text fontSize="xs" color="text.primary" fontWeight="700" maxW="full" isTruncated>
           {displayName}
         </Text>
         {hasResolvedName && (
@@ -90,7 +90,8 @@ export function FromAccountDisplay({ address, chainId: _chainId = 1 }: FromAccou
             fontSize="2xs"
             color="text.tertiary"
             fontFamily="mono"
-            noOfLines={1}
+            maxW="full"
+            isTruncated
           >
             {truncateAddress(address)}
           </Text>
@@ -98,6 +99,7 @@ export function FromAccountDisplay({ address, chainId: _chainId = 1 }: FromAccou
         {!contact && fromAccount?.displayName && ens?.name && (
           <Box
             bg="gray.600"
+            maxW="full"
             px={1}
             py={0}
             borderRadius="sm"
@@ -110,7 +112,7 @@ export function FromAccountDisplay({ address, chainId: _chainId = 1 }: FromAccou
               color="white"
               fontWeight="800"
               letterSpacing="wide"
-              noOfLines={1}
+              isTruncated
             >
               {ens.name}
             </Text>

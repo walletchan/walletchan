@@ -1,3 +1,5 @@
+import { SponsoredConfirmationScreen } from "../Rescue/SponsoredCalls";
+import { requestTarget } from "@/chrome/rescue/sponsoredTypes";
 import { memo, useEffect, useMemo, useState } from "react";
 import { getChainConfig } from "@/constants/chainConfig";
 import { FORCE_INCLUSION_CHAINS, isForceInclusionSupportedForAccount } from "@/constants/chainRegistry";
@@ -5,14 +7,8 @@ import { useNetworks } from "@/contexts/NetworksContext";
 import { useBatchPlan } from "@/hooks/useBatchPlan";
 import { useDappOriginFormatter } from "@/hooks/useDappOriginDisplay";
 import { getResolvedChainById } from "@/lib/chains";
-import {
-  isDarkThemeId,
-  useIconChipBg,
-  useStripTokens,
-  useTheme,
-} from "@/theme";
+import { isDarkThemeId, useIconChipBg, useStripTokens, useTheme } from "@/theme";
 import { omitOuterValueForEip7702 } from "@/chrome/batchTxHandlers";
-import { ConfirmationScreen } from "@/components/ui";
 import { ViewOnlySigningNotice } from "@/components/shared/ViewOnlySigningNotice";
 import { CopyButton } from "@/components/CopyButton";
 import type { FeePaymentQuoteSummary } from "@/components/FeePaymentSelector";
@@ -47,7 +43,7 @@ import { createBatchApprovalCleanup } from "./approvalCleanupAdapter";
 import { allowsBatchFeePaymentSelection } from "./feePaymentPolicy";
 function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) {
   const {
-    batchRequest, currentIndex, totalCount, isInSidePanel, accountType,
+    batchRequest, currentIndex, totalCount, isInSidePanel, accountType, rescueAccount,
     accountAddress, onBack, onConfirmed, onRejected, onRejectAll,
     onBeforeReject, onNavigate, onRemoveCall, onEditCallData, originPerCall,
     identityIcon, titleOverride, customConfirmHandler, customRejectHandler, crossDappBatch,
@@ -75,7 +71,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
   const batchPlan = useBatchPlan({ accountId: batchRequest.accountId ?? null,
     accountType: accountType ?? null, chainId });
   const isLocalSigningAccount = accountType === "privateKey" || accountType === "seedPhrase";
-  const isAtomic7702 = batchPlan.strategy === "atomic-7702";
+  const isAtomic7702 = !!rescueAccount || batchPlan.strategy === "atomic-7702";
   const isNonAtomic = isLocalSigningAccount && !isAtomic7702;
   const resolvedChainName = resolvedChain?.name ?? chainName;
   const originHostname = formatOrigin(origin).hostname ?? getOriginHostname(origin);
@@ -167,7 +163,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
     }
     return null;
   }, [crossDappBatch, fromAddress, chainId]);
-  const showAddToBatch = !isPrivacyRagequitBatch && !isIntakeValidating && canBatchAccount && !customConfirmHandler && !!onAddedToBatch
+  const showAddToBatch = !rescueAccount && !isPrivacyRagequitBatch && !isIntakeValidating && canBatchAccount && !customConfirmHandler && !!onAddedToBatch
     && !isNonAtomic && !hasDeploymentCall && !isValueMalformed && !encodingError;
   const approvalCleanupRequestBlockedReason = isPrivacyRagequitBatch
     ? "Public exit calls cannot be changed."
@@ -232,15 +228,14 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
                   ? "Waiting for a bounded fee-token quote"
                 : null;
   const rejectAction = (
-    <RejectAction
-      submitting={actions.state === "submitting"}
+    <RejectAction submitting={actions.state === "submitting"}
       rejecting={actions.isRejecting}
       onReject={actions.handleReject}
     />
   );
   return (
     <>
-      <ConfirmationScreen
+      <SponsoredConfirmationScreen
         title={screenTitle}
         onBack={onBack}
         bg={pageBgColor ?? "surface.base"}
@@ -260,7 +255,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
             onRejectAll={onRejectAll}
           />
         ) : undefined}
-        outcome={<RequestIdentity
+        outcome={<RequestIdentity compact={!!rescueAccount && !batchRequest.trustedInternal}
           origin={origin}
           originHostname={originHostname}
           favicon={favicon}
@@ -309,7 +304,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
             malformedValueInfo={malformedValueInfo}
             encodingError={encodingError}
           />}
-          smartAccountSetup={batchPlan.needsAuthorization && batchPlan.delegate ? (
+          smartAccountSetup={!rescueAccount && batchPlan.needsAuthorization && batchPlan.delegate ? (
             <SmartAccountSetupBanner
               delegate={batchPlan.delegate}
               onchainDelegate={batchPlan.onchainDelegate}
@@ -323,14 +318,13 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
           onOpenSplit={review.splitModal.onOpen}
         />}
         advancedDetails={
-          <AdvancedDetails
-            fromAddress={fromAddress}
+          <AdvancedDetails fromAddress={fromAddress}
             chainId={chainId}
             isNonAtomic={isNonAtomic}
             isAtomic7702={isAtomic7702}
             outerEncodedBatch={outerEncodedBatch}
             forceInclusion={review.forceInclusion}
-            forceInclusionInfo={forceInclusionInfo}
+            forceInclusionInfo={rescueAccount ? null : forceInclusionInfo}
             showAddToBatch={showAddToBatch}
             addToBatchDisabledReason={addToBatchDisabledReason}
             isAddingToBatch={actions.isAddingToBatch}
@@ -341,7 +335,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
             feePaymentQuote={feePaymentQuote}
           />
         }
-        actionSummary={<BatchDecisionSummary
+        actionSummary={!rescueAccount && <BatchDecisionSummary
           calls={calls}
           fromAddress={fromAddress}
           chainId={chainId}
@@ -354,7 +348,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
           eip7702Delegate={isAtomic7702 && batchPlan.delegate && batchPlan.needsAuthorization
             ? batchPlan.delegate : undefined}
           forceInclusion={review.forceInclusion}
-          forceInclusionInfo={forceInclusionInfo}
+          forceInclusionInfo={rescueAccount ? null : forceInclusionInfo}
           onGasEstimates={review.setCachedGasEstimates}
           onGasValidityChange={review.setGasValid}
           onAnyFailedChange={review.setAnyTxMayRevert}
@@ -373,6 +367,12 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
               ? <ViewOnlySigningNotice message={`Batch transactions are not supported with ${accountType === "ledger" ? "Ledger yet" : "Trezor"}.`} />
               : undefined
         }
+        sponsorship={rescueAccount && {
+          source: rescueAccount, chainId: chainId, target: requestTarget(batchRequest), onSubmitted: onConfirmed,
+          allowForward: !batchRequest.trustedInternal, simulationReverted: review.simulationReverted,
+          disabled: actions.state !== "ready" || actions.isRejecting || isIntakeValidating ||
+            isValueMalformed || isCalldataMalformed || !!encodingError || hasDeploymentCall,
+        }}
         confirmAction={canConfirmBatch ? <ConfirmAction
           customConfirm={!!customConfirmHandler}
           confirmDisabledReason={confirmDisabledReason}
@@ -385,8 +385,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
         /> : rejectAction}
         rejectAction={canConfirmBatch ? rejectAction : undefined}
       />
-      <SplitBatchModal
-        isOpen={review.splitModal.isOpen}
+      <SplitBatchModal isOpen={review.splitModal.isOpen}
         callCount={calls.length}
         splitting={actions.splitting}
         signingBlocked={isCalldataMalformed || isValueMalformed || !!encodingError}

@@ -1,7 +1,7 @@
 import { isDirectSigningAccountType } from "@/chrome/accounts/accountTypePolicy";
 import { MultiTokenFlow } from "../MultiToken/lazy";
 import { RecipientChainNotice } from "./RecipientChainNotice";
-import { VStack } from "@chakra-ui/react";
+import { Text, VStack } from "@chakra-ui/react";
 import { memo, useCallback, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
@@ -13,7 +13,7 @@ import { SendOptionsMenu } from "./SendOptionsMenu";
 import { CalldataSection } from "./CalldataSection";
 import { DeploymentBanner } from "./DeploymentBanner";
 import { NetworkPicker } from "./NetworkPicker";
-import { RecipientPicker } from "./RecipientPicker";
+import { TransferRecipientPicker } from "./RecipientPicker";
 import { EnsRecipientHistoryNotice } from "./EnsRecipientHistoryNotice";
 import { RecipientSection } from "./RecipientSection";
 import { RecipientSafetyNotice } from "./RecipientSafetyNotice";
@@ -53,7 +53,9 @@ function TokenTransfer({
     chainId: catalog.selectedChainId,
     allowInteroperableNames: true,
   });
+  const compromised = accounts.some(a => a.id === accountId && a.compromised);
   const preparation = useTransferPreparation({
+    compromised,
     accountType,
     token: catalog.selectedToken,
     fromAddress,
@@ -113,7 +115,7 @@ function TokenTransfer({
     getResolvedChainById(catalog.selectedChainId, networksInfo)?.explorer ?? "";
 
   const sponsored = useSponsoredTransfer({
-    token: catalog.selectedToken,
+    token: compromised ? null : catalog.selectedToken,
     fromAddress,
     accountType,
     onTransferInitiated,
@@ -198,21 +200,7 @@ function TokenTransfer({
   }
 
   const recipientPicker = recipientState.isRecipientPickerOpen ? (
-    <RecipientPicker
-      accounts={recipientState.filteredRecipientAccounts}
-      contacts={recipientState.filteredRecipientContacts}
-      allContacts={recipientState.allAddressContacts}
-      recipient={recipientState.recipient}
-      search={recipientState.recipientSearch}
-      onSearchChange={recipientState.setRecipientSearch}
-      getAccountDisplayName={recipientState.getAccountDisplayName}
-      getAccountEnsAvatar={recipientState.getAccountEnsAvatar}
-      onSelect={recipientState.selectRecipientAccount}
-      onSelectAddress={recipientState.selectRecipientAddress}
-      onRemoveContact={recipientState.removeContact}
-      onReorderContacts={recipientState.reorderContacts}
-      onBack={recipientState.closeRecipientPicker}
-    />
+    <TransferRecipientPicker recipientState={recipientState} />
   ) : null;
 
   const multiSigner = accountId && isDirectSigningAccountType(accountType) &&
@@ -226,6 +214,12 @@ function TokenTransfer({
         explorerUrl={explorerUrl}
         hasPoisoningWarning={Boolean(recipientSafety.match) && recipientState.isValid && !recipientState.isResolving}
       />
+      {recipientState.isValid && !recipientState.isResolving && accounts.some((a) =>
+        a.compromised && a.address.toLowerCase() === recipientState.resolvedAddress?.toLowerCase()) && (
+        <Text role="alert" mt={1} fontSize="sm" color="status.error.emphasis">
+          Compromised recipient. Funds sent here can be stolen.
+        </Text>
+      )}
       {recipientState.networkMismatch && recipientState.expectedChainId !== null && (
         <RecipientChainNotice expectedChainId={recipientState.expectedChainId}
           networksInfo={networksInfo} selectableChainIds={eligibleChainIds} isDisabled={isBusy}
@@ -248,6 +242,7 @@ function TokenTransfer({
   };
   if (multiple && multiSigner) {
     return <MultiTokenFlow key={accountId} mode="send" signer={multiSigner}
+      rescueAccount={accounts.find(a => a.id === accountId && a.compromised)}
       holdings={catalog.allTokens} initialToken={catalog.selectedToken} initialAmount={preparation.tokenAmount}
       field={recipientField} picker={recipientPicker} footer={footer}
       address={recipientState.isValid && !recipientState.isResolving && recipientState.matchesNetwork &&

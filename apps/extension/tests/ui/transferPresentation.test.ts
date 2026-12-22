@@ -157,7 +157,7 @@ test("Deployment requires a supported account, no recipient and valid nonempty b
   ].map(readTransferSource));
 
   assert.match(menu, /canDeploy && \([\s\S]*?Deploy contract/u);
-  assert.match(preparation, /canDeploy = isNativeToken && accountType !== "safe" && accountType !== "safeBunker" && !recipient\.trim\(\)/u);
+  assert.match(preparation, /canDeploy = !compromised && isNativeToken && accountType !== "safe" && accountType !== "safeBunker" && !recipient\.trim\(\)/u);
   assert.match(screen, /recipientGatesPass = preparation\.isContractDeployment\s*\? preparation\.canDeploy && preparation\.hasNativeCalldata/u);
   assert.match(screen, /preparation\.isContractDeployment \? "deploy" : "send"/u);
   assert.match(await readTransferSource("SendFooter.tsx"), /intent === "deploy" \? "Review deployment"/u);

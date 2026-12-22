@@ -1,3 +1,4 @@
+import { rescueOnly } from "@/chrome/rescue/policy";
 import { getStoredResolvedChainById } from "@/lib/chains";
 import { getAccountById } from "../../accountStorage";
 import { handleUnlockWallet } from "../../authHandlers";
@@ -18,6 +19,7 @@ export async function resolveLockedSwapAccount(
     return { ok: false, error: "Prepared swap is missing its account lock" };
   }
   const account = await getAccountById(lock.accountId);
+  if (account?.compromised) return { ok: false, error: rescueOnly };
   if (!account) return { ok: false, error: "Account no longer exists" };
   if (account.address.toLowerCase() !== lock.fromAddress.toLowerCase()) {
     return {

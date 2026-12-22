@@ -7,7 +7,7 @@ import { formatTokenAmountFromBase } from "@/lib/tokenFormatUtils";
 
 type Balances = Record<string, string | null>;
 /** Display-only, chain-bound native balances; RPC failures are never shown as zero. */
-export function usePayerBalances(accounts: readonly Account[], chainId: number): Balances {
+export function usePayerBalances(accounts: readonly Account[], chainId?: number): Balances {
   const [snapshot, setSnapshot] = useState<{ chainId: number; balances: Balances }>({ chainId: 0, balances: {} });
   useEffect(() => {
     if (!chainId || !accounts.length) return;

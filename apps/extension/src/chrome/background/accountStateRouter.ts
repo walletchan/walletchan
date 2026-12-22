@@ -121,7 +121,16 @@ export function createBackgroundAccountStateMessageRouter(
           typeof sender.tab?.id === "number"
             ? dependencies.resolveBrowserTabAccount(sender.tab.id)
             : dependencies.getActiveAccount();
-        accountPromise.then(sendResponse);
+        accountPromise.then(account => {
+          if (!account || dependencies.isTrustedWalletUiSender(sender)) return sendResponse(account);
+          const publicAccount = { ...account };
+          delete publicAccount.compromised;
+          delete publicAccount.rescueLastRecipient;
+          delete publicAccount.rescuePayerId;
+          delete publicAccount.rescuePayers;
+          delete publicAccount.rescueWindows;
+          sendResponse(publicAccount);
+        });
         return HANDLED_ASYNC;
       }
 

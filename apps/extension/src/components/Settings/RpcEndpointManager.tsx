@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   Box,
   Button,
@@ -31,6 +31,9 @@ import {
 } from "./rpcEndpointModel";
 
 type RpcEndpointManagerProps = {
+  label?: string;
+  menuContainerRef?: RefObject<HTMLElement | null>;
+  children?: ReactNode;
   currentUrl: string;
   endpoints: SavedRpcEndpoint[];
   selectedUrl: string;
@@ -46,6 +49,9 @@ type EditorState =
   | { mode: "edit"; endpoint: SavedRpcEndpoint };
 
 export function RpcEndpointManager({
+  label = "RPC endpoints",
+  menuContainerRef,
+  children,
   currentUrl,
   endpoints,
   selectedUrl,
@@ -60,6 +66,14 @@ export function RpcEndpointManager({
     useState<SavedRpcEndpoint | null>(null);
   const restoreSelectFocus = useRef(false);
   const selectRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  // Chakra can set the active index while the portalled list is still hidden.
+  // Finish that focus handoff only if focus is still on the list itself.
+  const focusActiveEndpoint = () => {
+    const menu = menuRef.current;
+    if (menu && menu.ownerDocument.activeElement === menu)
+      menu.querySelector<HTMLElement>('[role="menuitem"][tabindex="0"]')?.focus();
+  };
   const prefersReducedMotion = useReducedMotion();
   const selectedEndpoint =
     endpoints.find(({ url }) => url === selectedUrl) ?? { url: selectedUrl };
@@ -80,7 +94,7 @@ export function RpcEndpointManager({
   };
 
   const canAddEndpoint = endpoints.length < MAX_SAVED_RPC_URLS;
-  const canRemoveEndpoint = endpoints.length > 1;
+  const canRemoveEndpoint = Boolean(selectedUrl) && endpoints.length > 1;
 
   const confirmRemoveEndpoint = () => {
     if (!endpointToRemove) return;
@@ -107,7 +121,7 @@ export function RpcEndpointManager({
         fontSize="sm"
         fontWeight="500"
       >
-        RPC endpoints
+        {label}
       </FormLabel>
 
       <AnimatePresence initial={false} mode="wait">
@@ -151,7 +165,7 @@ export function RpcEndpointManager({
               gutter={6}
               matchWidth
               isLazy
-              autoSelect={false}
+              autoSelect={!!menuContainerRef}
             >
               <MenuButton
                 id="rpc-endpoint-select"
@@ -171,31 +185,37 @@ export function RpcEndpointManager({
                 _expanded={{ bg: "surface.sunken", borderColor: "border.focus" }}
               >
                 <Flex as="span" align="center" gap={2.5} minW={0}>
-                  <RpcEndpointFavicon rpcUrl={selectedEndpoint.url} />
-                  <Box as="span" flex={1} minW={0}>
-                    <Text
-                      as="span"
-                      display="block"
-                      color="fg.primary"
-                      fontSize="sm"
-                      fontWeight="600"
-                      isTruncated
-                    >
-                      {getRpcEndpointName(selectedEndpoint)}
-                    </Text>
-                    <Text
-                      as="span"
-                      display="block"
-                      mt={0.5}
-                      color="fg.muted"
-                      fontFamily="mono"
-                      fontSize="xs"
-                      isTruncated
-                      sx={{ overflowWrap: "normal" }}
-                    >
-                      {getRpcUrlLabel(selectedEndpoint.url)}
-                    </Text>
-                  </Box>
+                  {!selectedUrl ? (
+                    <Text as="span" flex={1} fontSize="sm" color="fg.secondary">Choose RPC endpoint</Text>
+                  ) : (
+                    <>
+                      <RpcEndpointFavicon rpcUrl={selectedEndpoint.url} />
+                      <Box as="span" flex={1} minW={0}>
+                        <Text
+                          as="span"
+                          display="block"
+                          color="fg.primary"
+                          fontSize="sm"
+                          fontWeight="600"
+                          isTruncated
+                        >
+                          {getRpcEndpointName(selectedEndpoint)}
+                        </Text>
+                        <Text
+                          as="span"
+                          display="block"
+                          mt={0.5}
+                          color="fg.muted"
+                          fontFamily="mono"
+                          fontSize="xs"
+                          isTruncated
+                          sx={{ overflowWrap: "normal" }}
+                        >
+                          {getRpcUrlLabel(selectedEndpoint.url)}
+                        </Text>
+                      </Box>
+                    </>
+                  )}
                   <ChevronDownIcon
                     aria-hidden="true"
                     boxSize={5}
@@ -204,8 +224,13 @@ export function RpcEndpointManager({
                   />
                 </Flex>
               </MenuButton>
-              <Portal>
-                <MenuList maxW="calc(100vw - 32px)" maxH="320px" overflowY="auto" py={1}>
+              <Portal containerRef={menuContainerRef}>
+                <MenuList
+                  ref={menuRef}
+                  // Chakra chains this list callback after its own animation handler.
+                  {...(menuContainerRef && { onAnimationComplete: focusActiveEndpoint })}
+                  maxW="calc(100vw - 32px)" maxH="320px" overflowY="auto" py={1}
+                >
                   {endpoints.map((endpoint) => {
                     const isSelected = endpoint.url === selectedUrl;
                     return (
@@ -272,7 +297,7 @@ export function RpcEndpointManager({
                               >
                                 {getRpcUrlLabel(endpoint.url)}
                               </Text>
-                              {isSelected && (
+                              {isSelected && currentUrl === selectedUrl && (
                                 <Text
                                   mt={0.5}
                                   color="accent.secondary"
@@ -336,15 +361,17 @@ export function RpcEndpointManager({
                 </MenuList>
               </Portal>
             </Menu>
-            <Text
-              mt={1}
-              px={1}
-              color="accent.secondary"
-              fontSize="xs"
-              fontWeight="500"
-            >
-              Currently in use
-            </Text>
+            {children ?? (
+              <Text
+                mt={1}
+                px={1}
+                color="accent.secondary"
+                fontSize="xs"
+                fontWeight="500"
+              >
+                Currently in use
+              </Text>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

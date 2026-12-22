@@ -1,35 +1,43 @@
 # Confirmation and review
 
-Start with [the swap](../../../../_docs/design/references/swap-review.png) and [its layout](../../../../apps/extension/src/components/Swap/SwapConfirmation.tsx)
-for a wallet-initiated exchange. For a dapp or several calls, inspect
-[the batch](../../../../_docs/design/references/batch-swap.png) and [its impact section](../../../../apps/extension/src/components/BatchConfirmation/FinancialImpact.tsx).
-An internal action needs no invented dapp banner or queue.
+Use [Swap](../../../../_docs/design/references/swap-review.png) and [SwapConfirmation](../../../../apps/extension/src/components/Swap/SwapConfirmation.tsx)
+for internal actions. Use [Batch](../../../../_docs/design/references/batch-swap.png) and [FinancialImpact](../../../../apps/extension/src/components/BatchConfirmation/FinancialImpact.tsx)
+for dapp calls. Keep dapp banners and queues specific to external requests.
 
-## Compose a decision
+- Show what leaves and arrives, recipient, asset marks, network, amounts
+  and fiat. Distinguish estimates from minimums. Put controls that change
+  the outcome beside it. Place [forwarding](forms.md) below receipts.
+  Avoid a second transfer summary. Keep allowances, risks and consent
+  visible. Use `CallsReview` for calls and disclosure for raw data.
+- For [signatures](../../../../_docs/design/references/signature.png) lead with origin, authority and message.
+- Pin the decision area. Use `variant="brand"` to review and confirm. Compare [fees](../../../../_docs/design/references/tx-fees.png) and [approval](../../../../_docs/design/references/tx-approval.png).
+  Start with `SwapDecisionSummary`, `BatchDecisionSummary` or the request
+  equivalent. Audit [all surfaces](../../../../_docs/TX_CONFIRMATION.md).
 
-- Pair each asset mark, network and amount with its fiat value. Show what
-  leaves and arrives together. Identify the recipient for sends. Distinguish
-  estimates from minimums. Reuse token and address controls.
-- Keep allowances and meaningful risk visible. Use [CallsReview](../../../../apps/extension/src/components/BatchConfirmation/CallsReview.tsx)
-  for call details. Keep raw data behind disclosure.
-- Group signer, fee choice, gas and actions in [SwapDecisionSummary](../../../../apps/extension/src/components/Swap/SwapDecisionSummary.tsx),
-  [BatchDecisionSummary](../../../../apps/extension/src/components/BatchConfirmation/BatchDecisionSummary.tsx) or the corresponding request summary.
-  Preserve validation and consent. Compare [fee payment](../../../../_docs/design/references/tx-fees.png) and [approval](../../../../_docs/design/references/tx-approval.png).
-- For [a signature](../../../../_docs/design/references/signature.png), lead with origin, authority and message.
+## Sponsored review
 
-## Vary assets and source networks independently
+In `Rescue/GuidedReview` group From and Recipient at the top. Each
+network gets a heading with errors beside the name (details on hover or
+focus), removal at far right, assets below and any route warning inline.
 
-Inspect [ReviewScreen](../../../../apps/extension/src/components/MultiToken/ReviewScreen.tsx). Compare one input, several on
-one source chain and several across chains. Align outgoing values and show
-the shared result once. Removing extra inputs should leave a familiar review.
+Share [GuidedFeeSummary](../../../../apps/extension/src/components/Rescue/Route.tsx) with requests. Keep [payer](pickers.md) above
+`NetworkFee` in the footer. Pair chain mark and name with the [RPC pill](settings.md) on the
+left. On the right show fiat, muted native cost, tier and chevron opening
+`GasFeePopover` with `CustomGasEditor`. Primary action bottom right.
+Skip duplicate submission rows, payer steps and separate fee pages.
 
-- One source uses [TransactionsDisclosure](../../../../apps/extension/src/components/Swap/TransactionsDisclosure.tsx) and the standard fee footer,
-  including eligible fee tokens. Expand and collapse. Count approvals in
-  the execution plan without repeating call labels outside it.
-- Across chains retain per-network fee edits, independent outcomes and
-  partial failure information. Never sum raw gas in different currencies.
+## Verify decisions under change
 
-Check the first viewport above the actual footer at short and tall heights.
-Exercise contract consent, unavailable fees, a changed quote, device rejection
-and Back where applicable. Keep required risks reachable and stale plans
-blocked. See the [confirmation audit](../../../../_docs/TX_CONFIRMATION.md).
+- In [multi-token review](../../../../apps/extension/src/components/MultiToken/ReviewScreen.tsx) vary assets and
+  networks independently. Check one → many → one, single-chain fee tokens,
+  `TransactionsDisclosure`, per-network edits and partial success. Distinguish
+  user decisions from the number of transactions. Never sum unlike gas units.
+- Open review while estimates load. Keep signing disabled on stale or invalid
+  data. Show each affected network, known cause and remedy. Try two failures,
+  change payer, retry an expired quote and remove one failed group. Check
+  surviving choices and request counts. Ignore late responses, refresh only
+  affected estimates and revalidate at signing.
+- At short and tall heights check the first viewport above the actual footer.
+  Test Back, changed consent, device rejection and [history](activity.md).
+  `pnpm ui:review rescue --matrix` covers the guided tab. Use [runtime QA](../../../../apps/extension/tests/rescue/README.md)
+  for sponsored requests and submission.

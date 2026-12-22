@@ -1,3 +1,4 @@
+import { rescueOnly } from "@/chrome/rescue/policy";
 import { signMessageViaApi } from "../bankr/signing";
 import type { Account } from "../types";
 import type { Hex, PackedUserOperationV07 } from "./pimlicoTypes";
@@ -43,6 +44,7 @@ export async function signPreparedUserOperation(
   ) {
     throw new Error("UserOperation account no longer matches the reviewed account");
   }
+  if (signer.account.compromised) throw new Error(rescueOnly);
   if (signer.privateKey) {
     return signMetaMaskUserOperation(
       signer.privateKey,

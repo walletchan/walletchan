@@ -11,7 +11,7 @@ export interface AddressContactIdentity {
   secondaryIsAddress: boolean;
 }
 
-export function useAddressContactIdentities(contacts: AddressContact[], _chainId = 1, demand: EnsIdentityDemand = {}) {
+export function useAddressContactIdentities(contacts: AddressContact[], _chainId?: number, demand: EnsIdentityDemand = {}) {
   const addresses = useMemo(
     () => contacts.map((contact) => contact.address),
     [contacts],

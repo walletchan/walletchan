@@ -1,8 +1,8 @@
-import { Badge, Checkbox, FormControl, FormLabel, Skeleton, Text, VStack, HStack } from "@chakra-ui/react";
+import { Badge, Checkbox, FormControl, FormLabel, Text, VStack, HStack } from "@chakra-ui/react";
 import { useEffect, useMemo, useState } from "react";
 import type { Account } from "@/chrome/types";
-import { DecisionAccountSelector } from "@/components/RequestConfirmation/DecisionAccountSelector";
-import { usePayerBalances } from "./usePayerBalances";
+import { DecisionAccountSelector, PayerBalance } from "@/components/RequestConfirmation/DecisionAccountSelector";
+import { usePayerBalances } from "@/hooks/usePayerBalances";
 import { isSafeExecutorAccount } from "@/chrome/safe/accountTypePolicy";
 
 export function PayerFields({ value, onChange, remember, onRemember, disabled, compact = false, defaultAccountId, onAccountChange, deployment = false, chainId, bunkerAccount }: {
@@ -11,7 +11,7 @@ export function PayerFields({ value, onChange, remember, onRemember, disabled, c
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
   useEffect(() => { let active = true;
-    void chrome.runtime.sendMessage({ type: "getAccounts" }).then((a: Account[]) => { if (active) setAccounts(a.filter(isSafeExecutorAccount)); });
+    void chrome.runtime.sendMessage({ type: "getAccounts" }).then((a: Account[]) => { if (active) setAccounts(a.filter(account => !account.compromised && isSafeExecutorAccount(account))); });
     return () => { active = false; };
   }, []);
   const payerOptions = useMemo(() => bunkerAccount && !deployment ? [bunkerAccount, ...accounts] : accounts, [accounts, bunkerAccount, deployment]);
@@ -23,9 +23,7 @@ export function PayerFields({ value, onChange, remember, onRemember, disabled, c
     onSelect={select} label={deployment ? "Choose account" : "Choose gas payer"} disabled={disabled}
     renderBadge={account => account.id === bunkerAccount?.id
       ? <Badge variant="warning" borderRadius="full" textTransform="none" flexShrink={0}>This Bunker</Badge>
-      : balances[account.id] === undefined
-      ? <Skeleton w="64px" h="12px" flexShrink={0} aria-label="Loading balance" />
-      : <Text fontSize="xs" color="fg.secondary" whiteSpace="nowrap" flexShrink={0} textAlign="right" sx={{ fontVariantNumeric: "tabular-nums" }} title={balances[account.id] === null ? "Balance unavailable" : undefined}>{balances[account.id] ?? "—"}</Text>} />;
+      : <PayerBalance balance={balances[account.id]} />} />;
   return <VStack align="stretch" spacing={compact ? 0 : 2}>
     {compact ? <HStack justify="space-between" minW={0}><Text fontSize="xs" fontWeight="600" color="fg.secondary" flexShrink={deployment ? 1 : 0} minW={0}>{deployment ? "Pay for deployment using" : "Gas payer"}</Text><VStack align="stretch" minW={0} maxW="230px">{picker}</VStack></HStack> : <FormControl><FormLabel as="p">{deployment ? "Pay for deployment using" : "Gas payer"}</FormLabel>{picker}</FormControl>}
     {!payerOptions.length && <Text color="fg.secondary" fontSize="sm">Add a private-key, seed-phrase, Ledger or Trezor account to pay gas.</Text>}

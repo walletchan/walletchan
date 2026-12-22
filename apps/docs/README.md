@@ -40,6 +40,9 @@ Vocs detects Vercel automatically. No adapter setting is required.
 
 ## Content rules
 
+Before writing or editing public copy, read the
+[WalletChan Docs writing skill](../../.agents/skills/walletchan-docs/SKILL.md).
+
 1. Use current code and tests as the availability source of truth.
 2. Treat `CHANGELOG.md`, package changelogs and [DESIGN.md](../../DESIGN.md)
    as discovery sources. Verify every old claim

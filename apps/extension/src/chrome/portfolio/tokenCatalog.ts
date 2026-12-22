@@ -1,6 +1,6 @@
 import { fetchPortfolio, type PortfolioToken } from "./api";
 import { applyWchanPriceFallback } from "./wchanPrice";
-import { getCustomTokens } from "../customTokenStorage";
+import { getCustomTokens, type CustomToken } from "../customTokenStorage";
 import { getHiddenPortfolioTokenKeys, getPortfolioTokenKey } from "./hiddenTokens";
 import { getRecentReceivedTokens } from "./recentTokens";
 import { getStoredNetworksInfo, getVisibleChains } from "@/lib/chains";
@@ -26,6 +26,22 @@ export type {
   LoadPortfolioTokenCatalogOptions,
   PortfolioTokenCatalog,
 } from "./catalogTypes";
+
+/** Render local metadata immediately while the RPC balance is pending. */
+export function customTokenPlaceholder(ct: CustomToken): PortfolioToken {
+  return {
+    symbol: ct.symbol,
+    name: ct.name,
+    contractAddress: ct.contractAddress,
+    chainId: ct.chainId,
+    decimals: ct.decimals,
+    balance: "0",
+    balanceFormatted: "0",
+    priceUsd: 0,
+    valueUsd: 0,
+    logoUrl: undefined,
+  };
+}
 
 /**
  * Shared portfolio token catalog used by Holdings, Send, and Swap.
@@ -67,6 +83,7 @@ export async function loadPortfolioTokenCatalog(
       getHiddenPortfolioTokenKeys(),
     ]);
 
+  const excludedKeys = options.includeHidden ? new Set<string>() : hiddenTokenKeys;
   const apiUnavailable = !portfolioResult.ok;
   if (apiUnavailable && options.signal?.aborted) throw portfolioResult.err;
   if (apiUnavailable) {
@@ -109,18 +126,7 @@ export async function loadPortfolioTokenCatalog(
           getPortfolioTokenKey(ct.chainId, ct.contractAddress),
         ),
     )
-    .map((ct) => ({
-      symbol: ct.symbol,
-      name: ct.name,
-      contractAddress: ct.contractAddress,
-      chainId: ct.chainId,
-      decimals: ct.decimals,
-      balance: "0",
-      balanceFormatted: "0",
-      priceUsd: 0,
-      valueUsd: 0,
-      logoUrl: undefined,
-    }));
+    .map(customTokenPlaceholder);
 
   // Tokens the user just received in a recently-confirmed tx but the
   // upstream portfolio API hasn't re-indexed yet. Stubbed with whatever
@@ -226,7 +232,7 @@ export async function loadPortfolioTokenCatalog(
   if (!enrich) {
     const { visibleTokens, allTokenKeys } = finalizePortfolioTokens(
       [...mergedTokens, ...missingNativeTokens],
-      hiddenTokenKeys,
+      excludedKeys,
       networksInfo,
     );
     const totalValueUsd =
@@ -334,7 +340,7 @@ export async function loadPortfolioTokenCatalog(
 
   const { visibleTokens, allTokenKeys } = finalizePortfolioTokens(
     tokensWithErc20Prices,
-    hiddenTokenKeys,
+    excludedKeys,
     networksInfo,
   );
 

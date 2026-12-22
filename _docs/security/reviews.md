@@ -129,3 +129,84 @@ after signing and before submission. Never reuse a submitted nonce to recover
 from a history failure. Stop on a known revert or uncertain outcome and
 release only unused reservations. Source transactions and destination
 settlement remain distinct. See STORAGE.md for grouped bridge metadata.
+
+### Sponsored rescue
+
+Rescue routes are wallet-UI-only and require current master authority.
+The compromised flag changes transaction routing. Message signing retains
+the usual SIWE, EIP-712, pinned signer, origin and release checks. A flag
+change alone does not invalidate a pending message. Safe owner signatures
+retain their own approval checks. Signing a message can authorize another
+party to act later. Rescue cannot control how that party submits a transaction.
+ERC-7715 grants retain the standard permission review and live delegation
+check. A grantee can exercise the approved permission independently of
+WalletChan. For a sponsored revocation the worker reconstructs the exact
+disableDelegation call from the active grant and checks it against the
+wallet-authored request before signing and dispatch. Arbitrary manager
+calls remain blocked.
+
+Guided review accepts asset identities, account IDs, network, relay and
+recipient. The worker constructs every transfer. Editing gas in a guided
+or sponsored review replaces the single-use ID and recomputes the fee
+ceiling from validated fields. The worker preserves the original expiry,
+identities, submission route, nonces, assets and any pinned call plan.
+Insufficient funds or fees below the reviewed base plus priority block
+confirmation. Sponsored review accepts a fingerprint of a stored
+transaction or batch, or a wallet-authored swap/bridge plan.
+Pending requests must still match the original origin, provider
+authorization, caller and account. A confirmation claims the same
+request ID as ordinary approval and rejection. Any added claim transfer
+is explicit in the review. Swaps are matched to bounded, worker-pinned
+quotes. Multi-token Send must match exact reconstructed transfer calls.
+
+The worker verifies chain ID, deployment runtime hashes, fresh state,
+account roles, destination code, balances, nonces and fee ceiling. The payer
+must be an EOA. Either account can have an EIP-7702 delegation. The worker
+checks its format without vetting the delegate. Other recipient code requires
+explicit contract consent on the single-use review. Bridge reviews use the
+receiving network for this decision and recheck its recipient code at signing
+and dispatch. Changes to reviewed code require a fresh review. Flag changes
+and auth epoch changes also invalidate the review.
+The worker checks authority before signing, simulation and transmission.
+It reserves the payer and request before dispatch. A stop before dispatch
+restores the previous reservation and preferences if that reservation is
+still current. Once dispatch starts, a timeout leaves the guard in place.
+A fresh EIP-7702 authorization and an exact, expiring single-use grant
+allow the payer to submit one batch through MetaMask's DelegationManager.
+The worker alone creates the zero-value call to the source's `execute(batch)`.
+`ExactExecutionEnforcer` binds its target, value and full calldata.
+The inner calls still reject dapp-supplied self-calls.
+Installing code can survive a revert. The key remains compromised.
+
+A balance increase is enforced for guided transfers, direct transfers,
+appended claims, multi-token sends and same-chain swap minima. It depends
+on honest token behavior. Arbitrary dapp calls and bridge deliveries have
+no general onchain postcondition. A stale authorization can be skipped.
+A successful receipt alone cannot prove an arbitrary protocol outcome.
+Contracts see the gas payer as transaction origin. Use a dedicated payer
+with limited funds and no valuable approvals. WalletChan warns when the
+payer or recipient belongs to the source’s seed group. It cannot infer
+the derivation of separately imported private keys.
+
+On private routes the configured RPC sees reads and unsigned previews. Flashbots
+receives the complete signed envelope even during simulation. A fresh
+identity authenticates relay requests. Ethereum and Sepolia request four
+blocks and hash-only hints without additional builders.
+BNB Chain uses 48 Club for validation and an unmerged private bundle
+limited to 80 blocks. Its simulation receives the signed authorization
+and grant. Filtered logs and state changes can reach searchers. See the
+[network policy](../../apps/extension/src/chrome/rescue/README.md).
+
+Other eligible networks use the configured RPC after an explicit public
+route review. The RPC receives the signed authorization and payer-bound
+grant in eth_call, then the signed transaction in eth_sendRawTransaction.
+Public transactions have no relay block limit. The grant expires but
+the transaction can still be included and consume gas. OP Stack networks
+can charge L1 data fees in addition to the reviewed execution fee.
+
+A failed private route never switches to public. There is no automatic
+replay. A transport error after
+dispatch leaves inclusion uncertain. Check the saved hash, canonical
+receipt and recipient balances. Neither the read RPC nor the private
+relay is trustless. Builder inclusion and physical device QA require
+separate verification before release.

@@ -8,7 +8,7 @@ import type { NetworkEntry } from "@/types";
 import { withStorageLock } from "../storageLock";
 import { cleanChainName, cleanNetworkEntry } from "./customNetworkValidation";
 import { removeNetworkRpcUrls } from "./rpcHistoryRepository";
-import { reconcileNetworkRpcEndpoints } from "./networkRpcMutation";
+import { builtInRpcUpdate, reconcileNetworkRpcEndpoints } from "./networkRpcMutation";
 import {
   failure,
   findChainNameById,
@@ -131,12 +131,14 @@ export async function addNetworkIfMissing({
 export async function updateNetworkEntry({
   chainName,
   nextChainName,
+  rescueSubmission,
   entry,
   rpcEndpoints,
   rpcUrls,
 }: {
   chainName: unknown;
   nextChainName: unknown;
+  rescueSubmission?: unknown;
   entry: unknown;
   rpcEndpoints?: unknown;
   /** Released compatibility input for older Settings pages. */
@@ -185,15 +187,7 @@ export async function updateNetworkEntry({
             isCustom: true,
             hidden: current.hidden,
           }
-        : {
-            chainId: current.chainId,
-            rpcUrl: cleanedEntry.rpcUrl,
-            // RPC-only updates must retain the user's explorer override.
-            explorer: Object.prototype.hasOwnProperty.call(entry, "explorer")
-              ? cleanedEntry.explorer
-              : current.explorer,
-            hidden: current.hidden,
-          };
+        : builtInRpcUpdate(current, cleanedEntry, entry, rescueSubmission);
 
       const nextNetworksInfo = { ...networksInfo };
       if (savedName !== currentName) {

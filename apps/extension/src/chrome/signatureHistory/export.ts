@@ -145,9 +145,9 @@ export async function exportActivity(filter: SignatureHistoryFilter) {
       accountId,
       accountType,
       ownerAddress,
-      version: _version,
       ...signature
     } = entry;
+    delete (signature as Partial<typeof signature>).version;
     const account = (accounts[accountId] ??= {
       address: ownerAddress,
       type: accountType,

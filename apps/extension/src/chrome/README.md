@@ -55,3 +55,5 @@ tranches into explicit domains. Each domain must have its own
 below the audit-size budget. A move must not change storage keys, serialized
 records, message names, or public function identity unless an explicit
 migration is designed.
+
+- [rescue/](rescue/README.md) owns sponsored asset recovery, private relays and public RPC submission.

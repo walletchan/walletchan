@@ -18,8 +18,9 @@ import type { Review } from "./prepare";
 
 export type RecipientStatus = "checking" | "consent" | "ready";
 
-export function GroupReview({ group, review, fees, busy, onRecipientChange }: {
+export function GroupReview({ group, review, fees, busy, sponsored, onRecipientChange }: {
   group: Group;
+  sponsored?: boolean;
   fees?: GroupFees;
   review: Review;
   busy: boolean;
@@ -48,7 +49,7 @@ export function GroupReview({ group, review, fees, busy, onRecipientChange }: {
   const routes = [...new Set(transactions.flatMap(entry => entry.bridge?.routeName ?? []))];
   const details = (
     <>
-      {recipient && chain?.explorer && (
+      {!sponsored && recipient && chain?.explorer && (
         <Link href={chain.explorer.replace(/\/$/, "") + "/address/" + recipient} isExternal
           display="inline-block" mb={2} px={2} color="accent.secondary" fontSize="sm">
           View recipient on {chainName} <ExternalLinkIcon />
@@ -68,7 +69,7 @@ export function GroupReview({ group, review, fees, busy, onRecipientChange }: {
   return (
     <VStack align="stretch" spacing={1}>
       {review.groups.length === 1 ? (
-        <TransactionsDisclosure isBatched={!!batchTx || tokenPaid} unmountOnExit autoScrollOnOpen>
+        <TransactionsDisclosure isBatched={!!batchTx || tokenPaid || !!sponsored} unmountOnExit autoScrollOnOpen>
           {details}
         </TransactionsDisclosure>
       ) : (

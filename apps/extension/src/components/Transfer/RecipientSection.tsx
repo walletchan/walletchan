@@ -9,7 +9,7 @@ import {
   Text,
   VStack,
 } from "@chakra-ui/react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type Ref } from "react";
 import { truncateAddress } from "@/lib/addressUtils";
 import { ContractRecipientNotice } from "./ContractRecipientNotice";
 import { isResolvableName } from "@/lib/ensUtils";
@@ -29,6 +29,10 @@ interface RecipientSectionProps {
   explorerUrl: string;
   label?: string;
   chooserLabel?: string;
+  lastRecipient?: string;
+  chooserRef?: Ref<HTMLButtonElement>;
+  inputRef?: Ref<HTMLInputElement>;
+  compact?: boolean;
   chooserPlacement?: "inline" | "field";
   hasPoisoningWarning?: boolean;
 }
@@ -38,6 +42,10 @@ export function RecipientSection({
   explorerUrl,
   label = "Recipient",
   chooserLabel = "Contacts",
+  lastRecipient,
+  chooserRef,
+  inputRef,
+  compact = false,
   chooserPlacement = "inline",
   hasPoisoningWarning = false,
 }: RecipientSectionProps) {
@@ -48,11 +56,9 @@ export function RecipientSection({
     recipient,
     setRecipient,
     isResolving,
-    isLoadingExtras,
     isValid,
     networkMismatch,
     resolvedAddress,
-    resolvedName,
     error,
     otherAccounts,
     recipientContacts,
@@ -66,6 +72,8 @@ export function RecipientSection({
   const [editing, setEditing] = useState(false);
   const isNameInput = recipientState.isXns || isResolvableName(recipient);
   const isSend = chooserPlacement === "field";
+  const showLast = isSend && lastRecipient && recipient.toLowerCase() === lastRecipient.toLowerCase();
+  const fieldEnd = showLast ? "136px" : "52px";
   const destination = recipient && isValid && !isResolving && !networkMismatch ? resolvedAddress : null;
   const displayAddress = isSend && !editing && destination && recipient.toLowerCase() === destination.toLowerCase()
     ? getAddress(destination)
@@ -73,6 +81,7 @@ export function RecipientSection({
   const inputAvatar = isNameInput && isValid && recipientState.avatar ? recipientState.cachedRecipientAvatar : null;
   const hasRecipientChoices = otherAccounts.length + recipientContacts.length > 0;
   const showSuggestions = isSuggestionsOpen && suggestions.length > 0;
+  const showError = !!recipient && !showSuggestions && !isResolving && !isValid && !networkMismatch;
 
   useEffect(() => setActiveSuggestion(0), [recipient, suggestions.length]);
   useEffect(() => {
@@ -84,49 +93,30 @@ export function RecipientSection({
 
   return (
     <Box>
-      <HStack justify="space-between" align="center" minH={isSend ? "34px" : undefined} mb={1}>
-        <HStack spacing={1} flexShrink={0}>
-          <Text as="label" htmlFor="send-recipient" fontSize="sm" fontWeight="600" color="fg.secondary">
-            {label}
-          </Text>
-          {!isSend && hasRecipientChoices && (
-            <Button
-              size="sm"
-              variant="ghost"
-              color="accent.secondary"
-              h="32px"
-              flexShrink={0}
-              px={2}
-              rightIcon={<ChevronRightIcon />}
-              onClick={openRecipientPicker}
-            >
-              {chooserLabel}
-            </Button>
-          )}
-        </HStack>
-        {recipient && (isResolving || isLoadingExtras) && (
-          <HStack spacing={1.5} flexShrink={0} role="status">
-            <LoadingDots />
-            {isResolving && (
-              <Text fontSize="xs" color="text.tertiary" fontWeight="700">
-                Resolving...
-              </Text>
+      {!compact && (
+        <HStack justify="space-between" align="center" minH={isSend ? "34px" : undefined} mb={1}>
+          <HStack spacing={1} flexShrink={0}>
+            <Text as="label" htmlFor="send-recipient" fontSize="sm" fontWeight="600" color="fg.secondary">
+              {label}
+            </Text>
+            {!isSend && hasRecipientChoices && (
+              <Button
+                size="sm"
+                variant="ghost"
+                color="accent.secondary"
+                h="32px"
+                flexShrink={0}
+                px={2}
+                rightIcon={<ChevronRightIcon />}
+                onClick={openRecipientPicker}
+              >
+                {chooserLabel}
+              </Button>
             )}
           </HStack>
-        )}
-        {destination && (
-          <LabeledAddressPopover
-            chainId={recipientState.chainId}
-            address={destination}
-            addressOnly={isNameInput}
-            showFallbackAvatar={isSend}
-            contextLabel="recipient address"
-            explorer={explorerUrl}
-            label={!isNameInput && resolvedName ? resolvedName : truncateAddress(destination)}
-            maxW="180px"
-          />
-        )}
-      </HStack>
+          <RecipientIdentity recipientState={recipientState} explorerUrl={explorerUrl} chooserPlacement={chooserPlacement} />
+        </HStack>
+      )}
       <Box position="relative">
         {inputAvatar && (
           <Image
@@ -144,10 +134,11 @@ export function RecipientSection({
           />
         )}
         <Input
+          ref={inputRef}
           pl={inputAvatar ? "48px" : isSend ? 3 : undefined}
-          pr={isSend ? "52px" : undefined}
-          h={isSend ? "52px" : undefined}
-          bg={isSend ? "surface.raised" : undefined}
+          pr={isSend ? fieldEnd : undefined}
+          h={compact ? "44px" : isSend ? "52px" : undefined}
+          bg={compact ? "surface.sunken" : isSend ? "surface.raised" : undefined}
           color={displayAddress ? "transparent" : "fg.primary"}
           title={displayAddress}
           id="send-recipient"
@@ -195,7 +186,7 @@ export function RecipientSection({
             _focusVisible: { bg: "status.warning.tint", borderColor: "status.warning.emphasis",
               boxShadow: "0 0 0 1px var(--chakra-colors-status-warning-emphasis)" },
           } : undefined}
-          isInvalid={Boolean(recipient) && !isResolving && !isValid && !networkMismatch}
+          isInvalid={showError}
           role="combobox"
           aria-label="Recipient address, name service, wallet, or contact"
           aria-autocomplete="list"
@@ -208,7 +199,7 @@ export function RecipientSection({
             aria-hidden="true"
             pointerEvents="none"
             position="absolute"
-            inset="0 52px 0 13px"
+            inset={`0 ${fieldEnd} 0 13px`}
             display="flex"
             alignItems="center"
           >
@@ -217,7 +208,24 @@ export function RecipientSection({
         )}
         {isSend && (
           <Box position="absolute" right={1.5} insetY={0} display="flex" alignItems="center" zIndex={2}>
+            {showLast && (
+              <Text
+                as="span"
+                rounded="full"
+                bg="surface.raisedHover"
+                color="accent.secondary"
+                px={3.5}
+                lineHeight="32px"
+                fontSize="xs"
+                fontWeight="600"
+                whiteSpace="nowrap"
+                pointerEvents="none"
+              >
+                Last used
+              </Text>
+            )}
             <IconButton
+              ref={chooserRef}
               aria-label={chooserLabel}
               title={chooserLabel}
               icon={<BookUserIcon />}
@@ -301,7 +309,7 @@ export function RecipientSection({
           </VStack>
         )}
       </Box>
-      {recipient && !isResolving && !isValid && !networkMismatch && (
+      {showError && (
         <Text fontSize="xs" color="chart.negative" fontWeight="700" mt={1}>
           {error || "Invalid address or name"}
         </Text>
@@ -313,5 +321,38 @@ export function RecipientSection({
         />
       )}
     </Box>
+  );
+}
+
+export function RecipientIdentity({ recipientState, explorerUrl, chooserPlacement }:
+  Pick<RecipientSectionProps, "recipientState" | "explorerUrl" | "chooserPlacement">) {
+  const { recipient, isValid, isResolving, networkMismatch, resolvedAddress, isLoadingExtras, resolvedName } = recipientState;
+  const destination = recipient && isValid && !isResolving && !networkMismatch ? resolvedAddress : null;
+  const isNameInput = recipientState.isXns || isResolvableName(recipient);
+  return (
+    <>
+      {recipient && (isResolving || isLoadingExtras) && (
+        <HStack spacing={1.5} flexShrink={0} role="status">
+          <LoadingDots />
+          {isResolving && (
+            <Text fontSize="xs" color="text.tertiary" fontWeight="700">
+              Resolving...
+            </Text>
+          )}
+        </HStack>
+      )}
+      {destination && (
+        <LabeledAddressPopover
+          chainId={recipientState.chainId}
+          address={destination}
+          addressOnly={isNameInput}
+          showFallbackAvatar={chooserPlacement === "field"}
+          contextLabel="recipient address"
+          explorer={explorerUrl}
+          label={!isNameInput && resolvedName ? resolvedName : truncateAddress(destination)}
+          maxW="180px"
+        />
+      )}
+    </>
   );
 }

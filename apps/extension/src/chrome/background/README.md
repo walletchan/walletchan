@@ -115,3 +115,5 @@ ordinary transaction history.
 `activityMessageTypes.ts` owns the effect-free Activity/history/receipt message
 audience list used by `messageAccessPolicy.ts`; it grants only trusted wallet UI
 access and adds no provider messages.
+
+- `rescueRouter.ts` gates flag changes, review, confirmation and status behind wallet UI and live master authority. Each operation holds a reset barrier until it settles.

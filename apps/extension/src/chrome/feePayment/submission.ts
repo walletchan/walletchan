@@ -1,3 +1,5 @@
+import { WALLET_SECRET_OPERATION_LOCK_KEY, withStorageLock } from "../storageLock";
+import { requireOrdinarySigner } from "../rescue/ordinarySigner";
 import { getUserOperationHash } from "viem/account-abstraction";
 
 import { ENTRY_POINT_V07 } from "./constants";
@@ -78,16 +80,25 @@ function isDefiniteRejection(error: unknown): boolean {
   return error instanceof PimlicoRpcError && error.definitive;
 }
 
-/**
- * Persist the deterministic hash before broadcast. A definite JSON-RPC/4xx
- * rejection removes it; a lost or 5xx response remains recoverable by hash.
- */
-export async function submitUserOperationRecoverably(input: {
+type Submission = {
   client: PimlicoClient;
   record: Omit<PendingUserOperation, "userOperationHash" | "createdAt">;
   userOperation: PackedUserOperationV07;
   beforeBroadcast?: () => void | Promise<void>;
-}): Promise<RecoverableSubmissionResult> {
+};
+
+/**
+ * Persist the deterministic hash before broadcast. A definite JSON-RPC/4xx
+ * rejection removes it; a lost or 5xx response remains recoverable by hash.
+ */
+export async function submitUserOperationRecoverably(input: Submission): Promise<RecoverableSubmissionResult> {
+  // Only an attached 7702 authorization consumes the EOA transaction nonce.
+  if (input.userOperation.eip7702Auth)
+    return withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, () => submit(input, input.record.chainId));
+  return submit(input);
+}
+
+async function submit(input: Submission, nonceChainId?: number): Promise<RecoverableSubmissionResult> {
   const userOperationHash = getPackedUserOperationHash(
     input.userOperation,
     input.record.chainId,
@@ -99,6 +110,7 @@ export async function submitUserOperationRecoverably(input: {
   });
 
   try {
+    await requireOrdinarySigner(input.userOperation.sender, nonceChainId);
     await input.beforeBroadcast?.();
   } catch (error) {
     await removePendingUserOperation(input.record.txId);

@@ -1,3 +1,5 @@
+import { closeSidePanelForWindow } from "../lib/sidePanelControls";
+
 export type ExtensionSurface =
   | "action-popup"
   | "popup-window"
@@ -109,4 +111,32 @@ export function bootstrapExtensionSurfaceClass(): void {
   if (getCurrentExtensionViewKind() === "sidepanel") {
     applyExtensionSurfaceClass("sidepanel");
   }
+}
+
+/** Read the live route even in listeners registered before the user entered Rescue. */
+export function isRescueTab(): boolean {
+  return window.location.hash === "#rescue";
+}
+
+/** Only dismiss the launching surface once its replacement exists. */
+export async function openWalletTab(
+  path: "index.html" | "index.html#rescue",
+  source: ExtensionSurface | undefined,
+): Promise<void> {
+  const url = chrome.runtime.getURL(path);
+  if (source === "fullscreen-tab") {
+    window.location.replace(url);
+    return;
+  }
+  // A detached wallet window cannot host a regular browser tab.
+  const windowId = source === "popup-window"
+    ? (await chrome.windows.getLastFocused({ windowTypes: ["normal"] }).catch(() => null))?.id
+    : undefined;
+  if (source === "popup-window" && windowId === undefined) {
+    await chrome.windows.create({ type: "normal", url, focused: true });
+  } else {
+    const tab = await chrome.tabs.create({ url, active: true, windowId });
+    if (source === "sidepanel" && await closeSidePanelForWindow(tab.windowId)) return;
+  }
+  if (source) window.close();
 }

@@ -157,6 +157,16 @@ deadline plus a caller-sized streaming byte cap. Signed sponsored-transfer
 authorizations and Bankr API keys therefore cannot follow a backend redirect
 to another origin.
 
+Rescue requests multichain NFT holdings from WalletChan only when the
+NFTs tab opens. WalletChan receives the IP address and exposed account
+address and queries Alchemy with Zerion as fallback. The recipient and
+payer are never included. Refresh restarts the lookup. Each further page
+requires a user action. The renderer accepts up to twenty pages of fifty
+items with a 15-second and 256 KiB limit per page. Only bounded cursors
+are sent to the fixed API. Cached NFT thumbnails use the shared SafeImage
+worker pipeline. The image CDN sees requests for previews, and no original
+metadata URLs are fetched. Suggestions never authorize execution.
+
 The separate domain-reputation backend also publishes public, versioned
 `/v1/snapshots/phishing` and `/v1/snapshots/directory` downloads. Only shared
 public list data and source freshness are exposed; service credentials remain

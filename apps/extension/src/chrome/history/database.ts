@@ -1,3 +1,4 @@
+import { isBatchSend, receiptSendTokens, SEND_TOKEN_LIMIT } from "./sendTokens";
 import { upgradeSignatureHistorySchema } from "../signatureHistory/schema";
 import type { AssetTransferRecord, CompletedTransaction, NftTransferRecord } from "./types";
 import type { TxHistoryCursor, TxHistoryPage } from "./queryTypes";
@@ -365,6 +366,18 @@ export async function queryHistoryPage(options: {
     delete (compact as Partial<StoredTransaction>).sizeBytes;
     return compact;
   });
+  // Older Send rows lack token hints. Read only a bounded source prefix for
+  // those visible batches, without hydrating every transfer on the page.
+  const missing = items.filter(tx => !tx.sendTokens && tx.assetChanges && isBatchSend(tx));
+  if (missing.length) {
+    const index = database.transaction(TRANSFERS_STORE).objectStore(TRANSFERS_STORE).index("byTx");
+    await Promise.all(missing.map(async tx => {
+      const range = IDBKeyRange.bound([tx.id, "source", 0], [tx.id, "source", SEND_TOKEN_LIMIT - 1]);
+      const rows: StoredTransfer[] = await requestResult(index.getAll(range));
+      tx.sendTokens = receiptSendTokens(tx, rows.flatMap(row =>
+        row.kind === "erc20" ? [row.record as AssetTransferRecord] : []));
+    }));
+  }
   const last = items.at(-1);
   return {
     items,

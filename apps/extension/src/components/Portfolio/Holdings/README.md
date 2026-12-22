@@ -15,7 +15,7 @@ changing its public `TokenHoldings` contract.
 | `progressiveRefreshModel.ts` | Pure one-attempt-per-refresh selection for visible balance RPC reads. |
 | `useHoldingsState.ts` | Local state, verified-balance refs, and snapshot application. |
 | `usePortfolioLoader.ts` | Catalog paint, detached RPC refresh, enrichment, and snapshot recording. |
-| `useHoldingsLifecycle.ts` | Address/network hydration and transaction-history refresh effects. |
+| `useHoldingsLifecycle.ts` | Address and network hydration, transaction history and cross-tab custom token refresh. |
 | `useProgressiveHoldingsRows.ts` | Bounded render-window state for assets and positions. |
 | `useProgressiveBalanceRefresh.ts` | On-demand RPC verification for the currently rendered token page. |
 | `useVisibleHoldingLogos.ts` | Restricts raster image caching to rendered rows. |
@@ -28,7 +28,7 @@ changing its public `TokenHoldings` contract.
 | `ShieldedEthRow.tsx` | Permanent zero-USD Shielded ETH row and Shield/Unshield/activity action sheet. |
 | `LowValueAssetsSection.tsx` | Collapsible low-value asset group. |
 | `ProgressiveListSentinel.tsx` | Intersection-driven and keyboard-accessible page advance. |
-| `HoldingsList.tsx` | Loading, empty, asset, and DeFi list composition. |
+| `HoldingsList.tsx` | Home asset sections and the shared holdings table for Home and Rescue, including position rows, empty states and pagination. |
 | `HoldingsModals.tsx` | Edit and hide modal composition. |
 
 Dependency direction is `TokenHoldings` -> hooks/view -> pure transforms/cache.

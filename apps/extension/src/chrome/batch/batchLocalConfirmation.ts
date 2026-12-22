@@ -1,3 +1,4 @@
+import { rescueOnly } from "@/chrome/rescue/policy";
 /** Local signer credential restoration and batch execution path selection. */
 import { getAccountById } from "../accountStorage";
 import { resolveActiveDelegate } from "../../utils/delegationResolution";
@@ -70,6 +71,7 @@ export async function confirmLocalBatchWithExecutors(
     return { success: false, error: "Pending request is no longer valid" };
   }
   const account = await getAccountById(pending.accountId);
+  if (account?.compromised) { processingBundleIds.delete(bundleId); return { success: false, error: rescueOnly }; }
   if (!account) {
     processingBundleIds.delete(bundleId);
     return { success: false, error: "Account no longer exists" };

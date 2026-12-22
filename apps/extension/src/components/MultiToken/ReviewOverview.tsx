@@ -1,13 +1,11 @@
 import { ArrowDownIcon } from "@chakra-ui/icons";
 import { Box, Center, HStack, Text } from "@chakra-ui/react";
-import { formatUnits, getAddress } from "viem";
+import { formatUnits } from "viem";
 import { NATIVE_TOKEN_ADDRESS } from "@/chrome/swapApi";
-import { CopyButton } from "@/components/CopyButton";
-import { AddressContactAvatar } from "@/components/shared/AddressContactAvatar";
+import { ReviewRecipient, ReviewMinimum } from "../Swap/ReviewDestination";
 import { AddressActionsPopover } from "@/components/shared/LabeledAddressPopover";
 import { ListSurface } from "@/components/ui";
 import { useNetworks } from "@/contexts/NetworksContext";
-import { useAddressContact } from "@/hooks/useAddressContacts";
 import { getResolvedChainById } from "@/lib/chains";
 import { formatUsd } from "@/lib/currencyFormatUtils";
 import { AssetRow, type RowToken } from "./AssetRow";
@@ -40,26 +38,8 @@ function AmountRow({ token, network, amount, price, receiving }: {
   );
 }
 
-function Recipient({ address }: { address: string }) {
-  const { contact } = useAddressContact(address);
-  const checksum = getAddress(address);
-  return (
-    <HStack px={3} py={3} spacing={2.5} borderTopWidth="1px" borderColor="border.subtle">
-      <AddressContactAvatar address={checksum} avatar={null} size={30} />
-      <Box minW={0} flex={1}>
-        <Text fontSize="xs" fontWeight="600" color="fg.secondary" overflowWrap="anywhere">
-          Recipient{contact?.label && " · " + contact.label}
-        </Text>
-        <Text fontSize="sm" fontFamily="mono" overflowWrap="anywhere" lineHeight="shorter">
-          {checksum.slice(0, 22)}<wbr />{checksum.slice(22)}
-        </Text>
-      </Box>
-      <CopyButton value={checksum} label="Copy recipient address" />
-    </HStack>
-  );
-}
-
-export function ReviewOverview({ review, network }: {
+export function ReviewOverview({ review, network, recipientChainId }: {
+  recipientChainId?: number;
   review: Review;
   network: (id: number) => string;
 }) {
@@ -113,13 +93,10 @@ export function ReviewOverview({ review, network }: {
             contractAddress: output.address.toLowerCase() === NATIVE_TOKEN_ADDRESS.toLowerCase() ? "native" : output.address }}
             network={network(output.chainId)} price={output.price} receiving
             amount={formatUnits(BigInt(totalOutput(quotes)), output.info.decimals)} />
-          <HStack px={3} py={2.5} justify="space-between" borderTopWidth="1px" borderColor="border.subtle"
-            fontSize="xs" color="fg.secondary" overflowWrap="anywhere">
-            <Text>Minimum if all routes settle</Text>
-            <Text textAlign="right" fontWeight="600">{minimum ? exactAmount(minimum) + " " + output.info.symbol : "Unavailable"}</Text>
-          </HStack>
+          <ReviewMinimum label="Minimum if all routes settle"
+            amount={minimum ? exactAmount(minimum) + " " + output.info.symbol : "Unavailable"} />
         </>}
-        {recipient && <Recipient address={recipient} />}
+        {recipient && <ReviewRecipient address={recipient} chainId={recipientChainId} />}
       </ListSurface>
     </Box>
   );

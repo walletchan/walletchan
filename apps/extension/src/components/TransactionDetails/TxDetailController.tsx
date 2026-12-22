@@ -12,12 +12,15 @@ import { useCachedAvatarMap } from "@/hooks/useCachedAvatarSrc";
 import {
   isPrivacyShieldLifecycleState,
 } from "@/lib/privacyShieldLifecycle";
+import { getBatchSendIdentity } from "@/components/Activity/activityIdentityModel";
 import { getHistoryCalls } from "./historyCallModel";
 import { getEthShLabels } from "@/lib/ethShLabelsCache";
 import TxDetailView, {
   type TxDetailPresentation,
 } from "@/components/TxDetailView";
 import { ScreenSection } from "@/components/ui";
+import RescueSummary from "./RescueSummary";
+import { rescueDetails } from "./rescueTransfers";
 import AdvancedDetails from "./AdvancedDetails";
 import BridgeSummary from "./BridgeSummary";
 import ClearSigningSummary from "./ClearSigningSummary";
@@ -73,7 +76,7 @@ export function TxDetailController({
       ],
     ),
   );
-  const calldata = useResolvedCalldata(isOpen, tx);
+  const calldata = useResolvedCalldata(isOpen && !tx.rescueMeta, tx);
   const detailTx = useMemo(
     () => ({ ...tx, tx: { ...tx.tx, data: calldata.data } }),
     [calldata.data, tx],
@@ -111,9 +114,7 @@ export function TxDetailController({
   // When the modal already has a hero summary that answers "what did this
   // tx do?", the raw From/To/Value/Calldata rows are power-user details so
   // we default them collapsed. Hero sources, in priority order:
-  //   - clear-signed snapshot (Approved/Transferred/Native-send/ERC-7730)
-  //   - ERC-7715 permission revoke snapshot (DelegationManager disable tx)
-  //   - batch calls (decoded ERC-7821 self-call from atomic-7702 / Bankr)
+  //   - clear-signed, permission revoke or batch call summary
   //   - delegation7702 (Set / Revoke smart-account tx — target lives in the
   //     authorization list, not in calldata, so the raw FROM/TO/data view
   //     would otherwise look like a no-op self-call)
@@ -122,7 +123,7 @@ export function TxDetailController({
   // Bridge / swap txs are virtually always wallet-initiated, so this is
   // also the place to honor "collapse for wallet-initiated swap txs".
   const hasHero =
-    !!clearSignedMeta ||
+    !!tx.sponsoredMeta?.forwarding || !!clearSignedMeta ||
     hasErc7715Revoke ||
     hasBatchCalls ||
     hasDelegation ||
@@ -131,9 +132,7 @@ export function TxDetailController({
     !!privacyShieldMeta;
   const [errorExpanded, setErrorExpanded] = useState(false);
   const semanticFunctionName = tx.safeDeploymentMeta ? "Deploy Safe Bunker" : tx.safeExecutionMeta ? `Execute Safe Tx #${tx.safeExecutionMeta.nonce}` : tx.safeBunkerMeta?.kind === "recovery" ? "Owner rotation" : tx.functionName;
-  const [decodedFunctionName, setDecodedFunctionName] = useState<string | undefined>(
-    semanticFunctionName,
-  );
+  const [decodedFunctionName, setDecodedFunctionName] = useState(semanticFunctionName);
   useEffect(() => {
     setDecodedFunctionName(semanticFunctionName);
   }, [semanticFunctionName, tx.id]);
@@ -142,13 +141,14 @@ export function TxDetailController({
   }, [tx.safeDeploymentMeta, tx.safeExecutionMeta, tx.safeBunkerMeta?.kind]);
   const [isRebroadcasting, setIsRebroadcasting] = useState(false);
   const {
-    sourceAssetChanges,
+    sourceAssetChanges: observedChanges,
     destinationAssetChanges,
     formatTokenAmountUsd,
     formatWeiUsd,
     feeTokenMetadata,
     feeTokenUsd,
   } = useAssetChangeData({ isOpen, tx });
+  const { changes: sourceAssetChanges, summary } = rescueDetails(tx, observedChanges);
   const feeLogoMap = useCachedAvatarMap(
     useMemo(() => [feeTokenMetadata?.logoUrl], [feeTokenMetadata?.logoUrl]),
   );
@@ -156,7 +156,7 @@ export function TxDetailController({
   const replacementActions = usePendingReplacementActions(tx.id);
   const canReplace = canPrepareTransactionReplacement(tx);
 
-  const canRebroadcast =
+  const canRebroadcast = !tx.rescueMeta && !tx.sponsoredMeta &&
     (tx.status === "failed" || tx.status === "dropped") &&
     !!tx.error &&
     tx.error.toLowerCase().includes("dropped from the mempool") &&
@@ -249,7 +249,8 @@ export function TxDetailController({
     clearSignedMeta || hasErc7715Revoke || hasBatchCalls || hasDelegation,
   );
   const hasSwapSummary = Boolean(tx.swapMeta && !tx.bridge && !hasBatchCalls);
-  const hasGenericSummary = !hasStructuredSummary && !hasSwapSummary;
+  const hasGenericSummary = !tx.rescueMeta && !hasStructuredSummary && !hasSwapSummary;
+  const send = getBatchSendIdentity(tx, nativeSym);
   const genericAction = !detailTx.tx.to
     ? "Deploy contract"
     : (detailTx.tx.data && detailTx.tx.data !== "0x") || tx.calldataSelector
@@ -318,8 +319,9 @@ export function TxDetailController({
           </ScreenSection>
         )}
 
+        {summary && <RescueSummary meta={summary} chainId={tx.chainId} explorer={explorerBase} />}
         {hasBalanceChanges && (
-          <ScreenSection title="Balance changes">
+          <ScreenSection title={tx.sponsoredMeta?.forwarding && tx.status === "success" ? "Other transfers" : "Balance changes"}>
             <TransactionImpact
               tx={tx}
               networksInfo={networksInfo}
@@ -347,7 +349,7 @@ export function TxDetailController({
               />
             ) : (
               <DecodedFunctionSummary
-                functionName={decodedFunctionName || genericAction}
+                functionName={send?.action || decodedFunctionName || genericAction}
                 contractAddress={tx.tx.to ?? undefined}
                 chainId={tx.chainId}
                 value={tx.tx.value}
@@ -368,7 +370,7 @@ export function TxDetailController({
           formatWeiUsd={formatWeiUsd}
         />
 
-        <AdvancedDetails
+        {!tx.rescueMeta && <AdvancedDetails
           tx={detailTx}
           resolveLogo={resolveLogo}
           nativeSym={nativeSym}
@@ -389,7 +391,7 @@ export function TxDetailController({
           calldataLoading={calldata.loading}
           calldataError={calldata.error}
           onRetryCalldata={calldata.retry}
-        />
+        />}
       </VStack>
     </TxDetailView>
   );

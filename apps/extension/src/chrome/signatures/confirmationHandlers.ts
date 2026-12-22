@@ -33,7 +33,7 @@ import { decryptAllKeys } from "../vaultCrypto";
 export async function handleConfirmSignatureRequest(
   sigId: string,
   password: string,
-  tabId?: number,
+  _tabId?: number,
   allowUnsafeSiwe = false,
 ): Promise<SignatureResult> {
   const preflight = await prepareSignatureConfirmation(sigId, allowUnsafeSiwe);

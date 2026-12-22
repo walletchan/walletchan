@@ -56,7 +56,7 @@ const ArrowDownIcon = (props: React.ComponentProps<typeof Icon>) => (
 );
 
 function SwapConfirmation({
-  requestId, embedded = false, transactionDetails,
+  requestId, embedded = false, transactionDetails, destinationDetails,
   transactions,
   sellToken,
   sellAmount,
@@ -229,15 +229,11 @@ function SwapConfirmation({
     >
       {/* Auto margins share spare space and collapse when the review needs to scroll. */}
       <VStack spacing={2} align="stretch" my="auto" flexShrink={0}>
-        <Text
-          as="h2"
-          px={1}
-          fontSize="sm"
-          fontWeight="700"
-          color="text.secondary"
-        >
-          {overviewLabel}
-        </Text>
+        {!destinationDetails && (
+          <Text as="h2" px={1} fontSize="sm" fontWeight="700" color="text.secondary">
+            {overviewLabel}
+          </Text>
+        )}
 
         {/* Swap summary card */}
         <Box
@@ -290,7 +286,7 @@ function SwapConfirmation({
           </HStack>
 
           {/* Tighten only the divider as the body shrinks from 320px to 280px. */}
-          <Box position="relative" h={embedded ? "40px" : "clamp(20px, 50cqh - 120px, 40px)"}>
+          <Box position="relative" h={destinationDetails ? "24px" : embedded ? "40px" : "clamp(20px, 50cqh - 120px, 40px)"}>
             {/* Horizontal line through center */}
             <Box
               position="absolute"
@@ -462,6 +458,7 @@ function SwapConfirmation({
               </VStack>
             </HStack>
           )}
+          {destinationDetails}
         </Box>
 
         {/* EIP-7702 smart-account setup / replacement banner — shown only when

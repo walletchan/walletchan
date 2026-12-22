@@ -10,7 +10,7 @@ import { setProviderInstance } from "./providerRegistry";
  * provider so its bound methods retain the top-level content-script transport.
  * Never forward cross-origin postMessages or relax background sender checks.
  */
-export function useSameOriginTopProvider(): boolean {
+export function adoptSameOriginTopProvider(): boolean {
   let top: Window;
   try {
     if (!window.top || window.top === window) return false;

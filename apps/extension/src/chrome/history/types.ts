@@ -22,6 +22,22 @@ export type {
 
 export type TxStatus = "processing" | "pending" | "success" | "failed" | "dropped";
 
+export interface RescueHistoryMeta {
+  payer: string;
+  recipient: string;
+  assets: (import("../rescue/envelope").Holding & { symbol?: string; decimals?: number })[];
+}
+
+/** Original dapp intent stays on the source account. The outer transaction belongs to the payer. */
+export interface SponsoredHistoryMeta {
+  payer: string;
+  requestDataHash: string;
+  forwarding?: Pick<RescueHistoryMeta, "recipient" | "assets">;
+}
+
+/** Grouped Send symbols in selection order, with logos for the first three assets. */
+export type SendToken = { symbol?: string; logoUrl?: string; native?: boolean };
+
 export interface TransferMeta {
   recipient: string;
   amount: string;
@@ -134,6 +150,9 @@ export interface CompletedTransaction {
   gasData?: GasData;
   swapMeta?: SwapMeta;
   transferMeta?: TransferMeta;
+  sendTokens?: SendToken[];
+  rescueMeta?: RescueHistoryMeta;
+  sponsoredMeta?: SponsoredHistoryMeta;
   clearSignedMeta?: ClearSignedMeta;
   /** One origin per decoded ERC-7821 call in a cross-dapp batch. */
   batchCallOrigins?: TxCallOrigin[];

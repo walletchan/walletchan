@@ -16,12 +16,30 @@ for a list. Match [the swap receipt](../../../../_docs/design/references/swap-re
   cross-chain legs. Keep explorer controls bound to the correct transaction
   and network. Technical metadata follows the asset changes.
 
-Follow one persisted record from submission to row to receipt and reopen.
-Compare a single swap with several inputs and a bridge with several orders.
-Use the intended action and asset marks in both places. Router method names,
-counts and missing dapp metadata must not displace a known result.
+## Batch and sponsored history
 
-Check partial settlement, pending updates and long symbols. For holdings
-compare grouped, expanded and individual rows. Distinguish holding value
-from unit price. Verify units, alignment and hover or keyboard affordances
-with both sparse and crowded data.
+Check the writer and both readers. One record per submitted transaction
+under the intended account, even with another payer. Reconcile pending
+and observed results. Reopen cold after partial submission.
+
+Reuse [SendTokenStack](../../../../apps/extension/src/components/Activity/SendTokenStack.tsx) in Activity and Details. Overlap up to three
+logos, keeping the network badge clear. Lead with the action and list
+symbols underneath. Avoid raw method lists. Show forwarding in the same
+entry. Check mixed tokens and NFTs, recipient and actual fee attribution.
+Compare single and multi-input swaps and bridges with several orders.
+
+In `Rescue/Result` align chain left and status with icon right. Center a
+pending relay deadline between them, moving it below on narrow screens.
+Keep the hash, copy and explorer together underneath.
+
+## Holdings and positions
+
+Compare expanded and individual rows. Separate holding value from unit
+price. Check long symbols, aligned units and keyboard access.
+
+For positions reuse Home’s [HoldingsTable](../../../../apps/extension/src/components/Portfolio/Holdings/HoldingsList.tsx)
+with its logo cache and paging. Keep the app mark with chain badge, dapp
+link, underlying token marks and $0 rewards. In Rescue align the withdrawal
+hint opposite the network filter above the list. Test refresh
+after an external change and on failure. Keep valid filters and selections.
+Verify custom assets added from either view appear in the other.

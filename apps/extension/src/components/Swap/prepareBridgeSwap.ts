@@ -31,6 +31,7 @@ interface PrepareBridgeSwapOptions {
   resolvedBuyChainName: string;
   slippageBps: number;
   deferBatch?: boolean;
+  rescueRecipient?: string;
   toast: ReturnType<typeof useThemedToast>;
 }
 
@@ -48,6 +49,7 @@ export async function prepareBridgeSwap({
   resolvedBuyChainName,
   slippageBps,
   deferBatch,
+  rescueRecipient,
   toast,
 }: PrepareBridgeSwapOptions): Promise<PreparedSwapPlan | null> {
   let sellAmountWei: string;
@@ -86,14 +88,15 @@ export async function prepareBridgeSwap({
 
   const freshQuote = await new Promise<{
     success: boolean;
-    data?: BungeeQuoteResponse;
+    data?: BungeeQuoteResponse & { rescueOutput?: PreparedSwapTxEntry["rescueOutput"]; reviewExpiresAt?: number };
     error?: string;
   }>((resolve) => {
     chrome.runtime.sendMessage(
       {
         type: "fetchBridgeQuote",
         userAddress: fromAddress,
-        receiverAddress: fromAddress,
+        receiverAddress: rescueRecipient ?? fromAddress,
+        ...(rescueRecipient && { rescue: true }),
         originChainId: sellChainId,
         destinationChainId: buyChainId,
         inputToken:
@@ -212,12 +215,13 @@ export async function prepareBridgeSwap({
     origin: `Bridge ${sellToken.symbol.toUpperCase()} → ${resolvedBuyChainName}`,
     favicon: sellToken.logoUrl || null,
     swapMeta,
+    ...(rescueRecipient && { rescueOutput: freshQuote.data?.rescueOutput }),
     bridge: {
       sourceChainId: sellChainId,
       destinationChainId: buyChainId,
       destinationChainName: resolvedBuyChainName,
       routeName: route.routeDetails?.name,
-      receiverAddress: fromAddress,
+      receiverAddress: rescueRecipient ?? fromAddress,
       requestHash: route.quoteId,
     },
   });
@@ -247,7 +251,11 @@ export async function prepareBridgeSwap({
   } as SwapQuoteResponse;
 
   const expiry = route.quoteExpiry ?? route.expiresAt ?? freshQuote.data?.result?.quoteExpiry;
-  const expiresAt = expiry && expiry < 1e12 ? expiry * 1000 : expiry;
+  const expiresAt = rescueRecipient ? freshQuote.data?.reviewExpiresAt : expiry && expiry < 1e12 ? expiry * 1000 : expiry;
+  if (rescueRecipient) {
+    if (!expiresAt || !freshQuote.data?.rescueOutput) throw Error("Refresh the receiver quote.");
+    for (const entry of transactions) entry.reviewExpiresAt = expiresAt;
+  }
   if (expiresAt !== undefined && (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now())) {
     throw Error("Bridge quote expired. Refresh the route.");
   }

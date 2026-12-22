@@ -37,6 +37,7 @@ interface MoreActionsViewProps {
   onBack: () => void;
   onWalletConnect: () => void;
   onStake: () => void;
+  onRescue: () => void;
   fromAddress: string;
   walletConnectSessionCount?: number;
 }
@@ -67,6 +68,14 @@ const StakeIcon = () => (
   >
     <path d="M12 3v12m0 0l-4-4m4 4l4-4" />
     <path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+  </Icon>
+);
+
+const RescueIcon = () => (
+  <Icon viewBox="0 0 24 24" boxSize={5} fill="none" stroke="currentColor" strokeWidth="2.4">
+    <circle cx="12" cy="12" r="10" />
+    <circle cx="12" cy="12" r="4" />
+    <path d="M5 5l4 4m6 6 4 4M5 19l4-4m6-6 4-4" />
   </Icon>
 );
 
@@ -160,6 +169,7 @@ export default function MoreActionsView({
   onBack,
   onWalletConnect,
   onStake,
+  onRescue,
   fromAddress,
   walletConnectSessionCount = 0,
 }: MoreActionsViewProps) {
@@ -230,6 +240,15 @@ export default function MoreActionsView({
           },
         ]
       : []),
+    {
+      title: "Rescue funds",
+      detail: "For compromised wallets",
+      icon: <RescueIcon />,
+      iconBg: "accent.highlight",
+      iconColor: "accentFg.highlight",
+      external: false,
+      onClick: onRescue,
+    },
     {
       title: "Revoke approvals",
       detail: "revoke.cash",

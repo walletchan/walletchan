@@ -88,6 +88,30 @@ hours in addition to normal read-time TTL checks.
 | `pkVault`       | `{ version: 1, entries: [{ id, keystore }] }`                  | Encrypted private keys. `id` matches account ID. Keystore is AES-256-GCM encrypted with vault key (`salt === ""`) or password (`salt !== ""`). `vault/recordCodec.ts` accepts only this released version, at most 10,000 entries, IDs of 1–512 characters, 12-byte IVs, bounded ciphertext, and either an empty or 16-byte salt. Structurally valid duplicate IDs remain read-compatible, but every mutation/save/migration preparation rejects them with zero writes. Migration to vault-key encryption happens on first master unlock (v1.3.0+); there is no key/schema migration here. `vault/repository.ts` owns IO and root `vaultCrypto.ts` remains a compatibility facade. | v1.0.0     |
 | `mnemonicVault` | V1: `{ version: 1, entries: [{ id, keystore: { ciphertext, iv, salt } }] }`; V2: `{ version: 2, keyId, revision, masterWrappedKey, keyCheck?, entries: [{ id, keystore: { version: 2, scheme: "mnemonic-key", ciphertext, iv } }] }` | Encrypted seed phrases keyed by seed-group ID. V1 password-encrypted entries remain readable and are left unchanged for password-only users; the short-lived transitional V1 `salt === ""` shared-vault format is read-only compatible. V2 entries use a dedicated mnemonic key with per-group AES-GCM AAD. `keyCheck` is an authenticated fixed marker written by current V2 setup so independently wrapped keys can be matched even while `entries` is empty; it is optional only to read early pre-release V2 records. Passkey setup atomically converts V1 to V2 (even when empty), stores the master wrapper with the vault, and stores the independent passkey wrapper in `passkeyUnlock`. | v1.0.0; V2 next |
 
+#### Rescue metadata (next release)
+
+Local private-key and seed accounts can have optional `compromised: true`,
+`rescueLastRecipient` (resolved address shared by Rescue and claim forwarding, saved on Scan assets or confirmed forwarding after simulation),
+`rescuePayerId` (one default across networks) and `rescueWindows` (one
+submission guard per chain). Each guard stores the payer address and expiry,
+plus the request ID for a sponsored request that needs duplicate protection.
+These local fields can link accounts and are excluded from provider responses.
+The vault format is unchanged.
+
+Activity owns the persisted transaction history, with one guided rescue entry
+per submitted network. The worker keeps recipient balance snapshots in memory
+for live verification.
+
+Earlier builds used `rescuePayers`. When `rescuePayerId` is missing, a single distinct
+legacy payer is used. Conflicting choices require a new selection. Saving a
+new default clears the legacy map.
+
+Import can mark a key before it becomes selectable. Conversion to a seed account
+preserves the restrictions. Removing the flag clears the last recipient, payer preference
+and guards after all submission windows close. Removing the source account also
+waits for those windows to protect the payer nonce. Account deletion and wallet
+reset remove the metadata with the account. Older builds ignore the flag.
+
 ### Onboarding Initialization
 
 | Key | Shape | Description | Introduced |
@@ -235,6 +259,22 @@ Database `walletchan-history` version 4 is the authoritative transaction-history
 | `signatureState` | Recording start timestamp and cumulative retention prune count. | Explicit clear preserves state; wallet reset clears it. |
 | `assetTransfers` | One ERC-20 or NFT transfer per row keyed by transaction/leg/index. NFT rows contain only contract, token ID, standard, amount, direction, and counterparty. | Removed atomically with the owning transaction. |
 
+Grouped sends may store `sendTokens` on the transaction header with up to ten
+symbols and native asset flags in send order. Only the first three entries
+retain logo URLs. These hints are display-only.
+
+Guided rescues add an optional `rescueMeta` to each submitted chain's transaction.
+The owner is the compromised account. The snapshot holds the payer, recipient,
+and up to ten reviewed assets with standard, contract, token ID, base-unit amount
+and optional ERC-20 symbol and decimals. It excludes RPC endpoints, signatures,
+delegation data and NFT display metadata. Existing rows need no migration.
+
+Sponsored requests store `sponsoredMeta` on the original transaction. This
+includes the gas payer and a digest of the original request calldata. When
+the user forwards received assets, it also includes the recipient and up
+to ten reviewed assets in the same format as guided rescues. There is no
+additional transfer row, signed envelope or separate forwarding history.
+
 Activity uses the owner/chain/created indexes in 30-row cursor pages. Full
 calldata and NFT display metadata are fetched on demand from configured RPCs.
 Manual reset, onboarding rollback/residue cleanup, and account removal clear
@@ -251,7 +291,7 @@ Syncs across Chrome profiles (if signed in). Persists across restarts.
 | `address`         | `string` (`0x...`)                              | Legacy compatibility and new-tab default mirror. Provider/account authorization uses the sender-bound `tabAccounts` entry instead. | v0.1.0     |
 | `displayAddress`  | `string`                                        | Display-friendly compatibility/default mirror for `address`; not authoritative for established tabs. | v0.1.0     |
 | `chainName`       | `string` (e.g. `"Base"`)                        | Shared saved chain context used to initialize already-connected injected providers (unconnected pages use mainnet) and as a fallback by other flows; not a wallet-wide selected network. Live injected chain state is per tab/document.                    | v0.1.0     |
-| `networksInfo`    | `Record<string, { chainId, rpcUrl, hidden?, isCustom?, explorer?, nativeCurrency? }>` | Supported network runtime config. `rpcUrl` is the sole active endpoint read by runtime consumers. The onboarding welcome screen can configure the Ethereum entry through the same repository before adding accounts; fresh initialization preserves it without new keys or migration. Built-ins are normalized from `chainRegistry`; this key also stores hidden flags and user-added custom chains. `network/networkRepository.ts` owns the exact storage shape and `network/networkMutations.ts` owns service-worker writes; `NetworksContext` mirrors storage changes and bootstraps missing defaults through `ensureNetworksInfo`. Exact saved copies of the retired Ethereum Sepolia default `https://sepolia.drpc.org`, Base default `https://base.drpc.org`, or Tempo default `https://rpc.presto.tempo.xyz` (including its trailing-slash form) resolve to the current registry RPC; `ensureNetworksInfo` persists that normalization idempotently. Distinct custom RPCs, hidden flags, and saved history remain intact. | v0.1.0 |
+| `networksInfo`    | `Record<string, { chainId, rpcUrl, hidden?, isCustom?, explorer?, nativeCurrency?, rescueUseRpc?: true }>` | Supported network runtime config. On Ethereum, Sepolia and BNB Chain, only an explicit Custom RPC save in Rescue sets `rescueUseRpc` for the active URL. Changing the URL elsewhere or saving Private Mempool clears it. Missing flags keep the private relay. `rpcUrl` is the sole active endpoint read by runtime consumers. The onboarding welcome screen can configure the Ethereum entry through the same repository before adding accounts; fresh initialization preserves it without new keys or migration. Built-ins are normalized from `chainRegistry`; this key also stores hidden flags and user-added custom chains. `network/networkRepository.ts` owns the exact storage shape and `network/networkMutations.ts` owns service-worker writes; `NetworksContext` mirrors storage changes and bootstraps missing defaults through `ensureNetworksInfo`. Exact saved copies of the retired Ethereum Sepolia default `https://sepolia.drpc.org`, Base default `https://base.drpc.org`, or Tempo default `https://rpc.presto.tempo.xyz` (including its trailing-slash form) resolve to the current registry RPC; `ensureNetworksInfo` persists that normalization idempotently. Distinct custom RPCs, hidden flags, and saved history remain intact. | v0.1.0 |
 | `activeAccountId` | `string` (UUID)                                 | Shared fallback for tabs without a connected dapp and compatibility paths without tab context. Activating or selecting an account in a connected dapp tab updates it to that scoped account without changing other dapp-tab overrides. | v1.0.0     |
 | `tabAccounts`     | `Record<number, string>` (tabId → accountId)    | Legacy read-only migration source. Current tab selections live in local storage; no current writer may grow this sync item. Retained for one release cycle and cleared by explicit tab clear, onboarding cleanup or wallet reset. | v1.0.0     |
 

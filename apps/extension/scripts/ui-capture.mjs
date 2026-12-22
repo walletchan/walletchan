@@ -2,7 +2,7 @@ import { mkdtemp, rm, stat } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
-import { checkSendFooter } from "./ui-form-checks.mjs";
+import { checkBrandAction, checkSendFooter } from "./ui-form-checks.mjs";
 import { build } from "vite";
 import { read, root } from "../../../scripts/ui-references.mjs";
 
@@ -48,6 +48,11 @@ async function inspect(page, item, output) {
     await expect(icon.first()).toBeVisible();
   }
   await page.screenshot({ path: output, animations: "disabled" });
+  const action = {
+    send: "Review send", swap: "Review swap", "swap-review": "Confirm Swap",
+    "batch-swap": "Confirm", "tx-approval": "Confirm", "tx-fees": "Confirm", signature: "Sign",
+  }[item.id];
+  if (action) await checkBrandAction(page.getByRole("button", { name: action, exact: true }));
   if (problems.length) throw Error(problems.join("\n"));
 }
 
@@ -100,7 +105,7 @@ async function snapshot(browser, dist, item, run, profile, matrix) {
   page.setDefaultTimeout(10000);
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", message => {
-    if (message.text().startsWith("[PreviewChrome] Unknown")) errors.push(message.text());
+    if (/^\[PreviewChrome\] Unknown|Blocked aria-hidden/i.test(message.text())) errors.push(message.text());
   });
   try {
     await page.clock.setFixedTime(new Date("2026-07-09T12:05:00Z"));
@@ -135,7 +140,10 @@ async function snapshot(browser, dist, item, run, profile, matrix) {
       if (paired && item.id === "send") await checkSendFooter(page);
       images.push({ file, state, theme, frame });
     }
-    if (paired) await reviewForm(page, item.id, save);
+    if (item.driver) {
+      const { review } = await import("./" + item.driver);
+      await review(page, save);
+    } else if (paired) await reviewForm(page, item.id, save);
     else await save("");
     if (errors.length) throw Error(errors.join("\n"));
     return images;
@@ -156,7 +164,12 @@ export async function capture(items, out, matrix = false) {
     const run = await mkdtemp(join(out, "capture-"));
     for (const item of items) {
       const images = [];
-      for (const profile of matrix ? profiles : [popup]) {
+      const frames = item.driver ? [
+        { ...popup, width: 320, height: 568, frame: "fullscreen" },
+        { ...popup, width: 1024, height: 840, frame: "fullscreen" },
+        { ...popup, theme: "bauhaus", frame: "fullscreen" },
+      ] : matrix ? profiles : [popup];
+      for (const profile of frames) {
         if (item.route === "onboarding" && profile.theme !== "midnight") continue;
         images.push(...await snapshot(browser, dist, item, run, profile, matrix));
       }

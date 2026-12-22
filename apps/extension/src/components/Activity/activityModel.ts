@@ -8,6 +8,7 @@ import {
 import {
   formatActivityAddress,
   getActivitySwapIdentity,
+  getBatchSendIdentity,
   getLiveActivityAddressLabel,
 } from "./activityIdentityModel";
 import {
@@ -16,6 +17,7 @@ import {
   type PrivacyShieldActivityState,
 } from "@/lib/privacyShieldLifecycle";
 import { getPrivacyTransactionIdentity } from "@/lib/privacyTransactionIdentity";
+import { rescuePresentation } from "./rescuePresentation";
 import { formatEther } from "viem";
 
 export interface ActivityDateGroup<T extends { createdAt: number } = CompletedTransaction> {
@@ -320,6 +322,7 @@ export function getActivityPresentation(
   addressLabels?: ReadonlyMap<string, string>,
   originDisplayHostname?: string | null,
 ): ActivityPresentation {
+  if (tx.rescueMeta?.assets.length) return rescuePresentation(tx, tx.rescueMeta);
   if (tx.safeDeploymentMeta || tx.safeBunkerMeta?.kind === "recovery") {
     return { originHostname: null, intent: tx.safeDeploymentMeta ? "Deploy Safe Bunker" : "Owner rotation", context: "WalletChan", value: null, compactValue: null };
   }
@@ -344,12 +347,13 @@ export function getActivityPresentation(
       compactValue: null,
     };
   }
-  const swap = !privacyIdentity && getActivitySwapIdentity(tx);
-  if (swap) {
+  const identity = !privacyIdentity && (getActivitySwapIdentity(tx) ??
+    getBatchSendIdentity(tx, VIEM_CHAINS[tx.chainId]?.nativeCurrency.symbol));
+  if (identity) {
     return {
       originHostname,
-      intent: swap.intent,
-      context: swap.inputs || originHostname || tx.chainName,
+      intent: identity.intent,
+      context: identity.inputs || originHostname || tx.chainName,
       value: null,
       compactValue: null,
     };

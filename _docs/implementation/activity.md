@@ -39,10 +39,17 @@ Completed transactions (confirmed or failed) are stored persistently and display
 
 **See**: `src/chrome/history/types.ts` for the released `CompletedTransaction` interface and `TxStatus` type; `src/chrome/txHistoryStorage.ts` remains the compatibility import path. Each entry tracks the transaction params, origin, chain, status (processing/success/failed), timestamps, and result (txHash or error).
 
+Grouped Send entries share a stack of up to three token logos across Activity and
+transaction details. The Activity subtitle and summary list token symbols
+in send order. Older entries use available
+local receipt data, with a coin icon when token information is missing.
+
 Additional fields populated after transaction submission:
 
 - `accountType` — `"bankr" | "privateKey" | "seedPhrase"` — which account type submitted the tx
 - `functionName` — Human-readable function name extracted from decoded calldata (see Function Name Resolution below)
+- `rescueMeta` — one guided Rescue funds row per dispatched chain and hash under the source account. The payer covers gas. Receipt polling reconciles pending or uncertain submissions. Details show observed balance changes and keep any remaining selections separate. Sponsored dapp and swap requests retain their own Activity entries.
+- `sponsoredMeta` — the payer and original calldata digest on a sponsored transaction. Explicit forwarding adds the reviewed assets and recipient to the same row. Activity shows the forwarding status and token symbols. Transaction details groups matching outflows under Forwarded tokens and keeps other transfers visible. A failed or dropped request shows Not forwarded.
 - `batchCallOrigins` — optional `{ origin, favicon }[]` captured for cross-dapp batch history entries. It aligns one-to-one with the encoded ERC-7821 calls so TxDetailModal can render each contributing dapp in the decoded call list; old entries fall back to the batch-level `origin/favicon`.
 - `privacyRagequitMeta` — optional public `{version: 1}` classification marker
   for a Privacy Pools public exit. It carries no operation ID, commitment,

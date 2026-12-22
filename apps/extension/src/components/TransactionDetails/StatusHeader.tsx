@@ -4,8 +4,10 @@ import {
   TimeIcon,
   WarningIcon,
 } from "@chakra-ui/icons";
-import { Button, HStack, Spinner, Text, VStack } from "@chakra-ui/react";
+import { Button, HStack, Image, Spinner, Text, VStack } from "@chakra-ui/react";
 import type { CompletedTransaction } from "@/chrome/txHistoryStorage";
+import { isBatchSend } from "@/chrome/history/sendTokens";
+import { SendTokenStack } from "@/components/Activity/SendTokenStack";
 import { isGroupedSwap } from "@/components/Activity/activityIdentityModel";
 import ChainIcon from "@/components/ChainIcon";
 import TokenLogo from "@/components/TokenLogo";
@@ -193,9 +195,10 @@ export default function StatusHeader({
         iconChipBg={iconChipBg}
         isInternalWalletChan={isInternalWalletChan}
         originInitials={initials}
-        labelOverride={isOwnerRotation ? "Owner rotation" : privacyIdentity?.label}
+        labelOverride={tx.rescueMeta ? "Rescue funds" : isOwnerRotation ? "Owner rotation" : privacyIdentity?.label}
+        identityArtwork={isBatchSend(tx) ? <SendTokenStack tx={tx} detail /> : undefined}
         identityIcon={
-          privacyIdentity ? (
+          tx.rescueMeta ? <Image src="/mascot/rescue-lifebuoy.svg" alt="" boxSize="26px" /> : privacyIdentity ? (
             <PrivacyShieldIcon boxSize="24px" color="accent.highlight" />
           ) : groupedSwap ? (
             <TokenLogo

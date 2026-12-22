@@ -16,6 +16,7 @@ feature-local hooks below. Keep it free of RPC/storage implementations.
   and slippage settings.
 - `SwapTokenControls.tsx` contains address actions and the direction icon.
 - `SwapConfirmation.tsx` reviews staged same-chain and bridge actions.
+- `ReviewDestination.tsx` shares exact minimum and recipient rows with multi-token reviews.
 - `TransactionsDisclosure.tsx` groups calls for Swap and single-network multi-token reviews.
 - `SwapDecisionSummary.tsx` keeps the pinned signer, shared fee-token selector,
   and native multi-call gas editor in the non-scrolling confirmation footer.
@@ -127,3 +128,9 @@ The optional MultiToken screen shares the buy controller, slippage preference,
 price-impact acknowledgement, preparation and execution adapters. It defers
 batch planning until all firm calls for a network are ready. See
 `../MultiToken/README.md` for selection, gas and submission boundaries.
+
+- useRescueRecipient.tsx adds a recipient to compromised swap and bridge forms.
+  ReviewDestination.tsx checks the destination. RescueSwap.tsx retains firm
+  price-impact consent and uses the shared rescue payer footer.
+  Both preparation helpers request the alternate recipient and carry the
+  worker quote pin for the sponsored transaction.

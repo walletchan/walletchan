@@ -15,14 +15,37 @@ stay in `_temp/ui-review/`. Without flags the gallery shows archived examples.
 | `pnpm ui:review send --capture` | Current 360×600 Midnight fixture. Save the printed PNG path and add `--before <path>` after editing for a pixel comparison. |
 | `pnpm ui:review forms --matrix` | Single and multiple editors with the same starting values. Check identity, amount controls, available space and pinned actions. |
 | `pnpm ui:review swap-review --matrix` | The same decision at different heights. Check how much of the outcome fits above signer and fees. |
+| `pnpm ui:review rescue --matrix` | Guided full tab with synthetic accounts, all asset tabs, two fee failures, retry, an RPC menu inside a drawer, removing one chain and Back. |
 
-`--matrix` takes one ID or family. It captures Midnight at 320×568, 360×600
+For archived IDs and families, `--matrix` captures Midnight at 320×568, 360×600
 and 420×760 (sidepanel), plus Bauhaus at 360×600 where supported. For Send
 and Swap it uses a funded second chain, adds an asset through the picker and
 removes it again. It checks preselection, amount retention, review readiness
 and Send recipient and footer placement. It stops before submission.
-Other IDs exercise the named fixture only. Use the interactive preview for
-other transitions, account types, unusual data and expanded or scrolled states.
+Other archived IDs exercise the named fixture only. The form and confirmation
+checks verify the visible decision button against the active theme’s brand
+color. A blocked `aria-hidden` warning fails the run.
+
+The Rescue journey mounts the real component at 320×568 and 1024×840 in
+Midnight and 360×600 in Bauhaus. It checks disabled actions, retained
+selections, keyboard focus and recovery using mock data. It stops before
+signing. If local Chrome stalls during teardown, retry with
+`PLAYWRIGHT_CHANNEL=chromium pnpm ui:review rescue --matrix` using the
+installed Playwright Chromium. Use [built extension checks](../apps/extension/tests/rescue/README.md)
+for launchers, external requests, submission, Activity and Details.
+
+### Adding an interaction without an archived screenshot
+
+1. Register a journey in [ui-references](../scripts/ui-references.mjs)
+   under the closest family. Keep [approved references](design/references/README.md) separate.
+2. Mount production components through [offline fixtures](../scripts/ui-preview-fixtures.js).
+   Reuse the preview providers. Mock data at the transport boundary, block
+   submission and never load a real wallet. See [the full-tab fixture](../apps/extension/scripts/rescue-fixture.jsx).
+3. Exercise the transition in a [Playwright driver](../apps/extension/scripts/rescue-qa.mjs).
+   Assert the expected behavior and call `save(state)` at each distinct
+   visual decision. Verify recovery and what remains after Back. Inspect
+   the PNGs beside the working equivalent at matching dimensions. Keep
+   state names unique, static and free of wallet data.
 
 ## Run
 

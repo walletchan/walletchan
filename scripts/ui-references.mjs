@@ -17,8 +17,18 @@ export const examples = Object.entries(manifest.examples).flatMap(([family, rows
   }))
 );
 
+// Live journeys have no approved archive. Keep them out of the reference gallery.
+export const journeys = [{
+  id: "rescue", family: "confirmations", route: "rescue", scenario: "default",
+  source: resolve(root, "apps/extension/src/components/Rescue/RescueFunds.tsx"),
+  why: "Full tab → accounts → asset tabs → two failed networks → retry → remove one → Back. Stops before signing.",
+  driver: "rescue-qa.mjs",
+}];
+
 export function select(key) {
+  const journey = journeys.find(item => key === item.id);
+  if (journey) return [journey];
   const items = examples.filter(item => !key || key === item.family || key === item.id);
-  if (!items.length) throw Error("Choose a reference ID or family — " + families.join(", "));
+  if (!items.length) throw Error("Choose a reference ID, family or journey — " + [...families, ...journeys.map(item => item.id)].join(", "));
   return items;
 }

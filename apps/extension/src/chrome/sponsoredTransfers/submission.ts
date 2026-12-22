@@ -35,6 +35,7 @@ export async function submitSponsoredTransfer(
   const latestAccount = await getAccountById(account.id);
   if (
     !latestAccount ||
+    latestAccount.compromised ||
     latestAccount.type !== account.type ||
     latestAccount.address.toLowerCase() !== account.address.toLowerCase()
   ) {
@@ -48,6 +49,7 @@ export async function submitSponsoredTransfer(
     const current = await getAccountById(account.id);
     if (
       !current ||
+      current.compromised ||
       current.type !== account.type ||
       current.address.toLowerCase() !== account.address.toLowerCase()
     ) {

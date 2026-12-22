@@ -122,6 +122,7 @@ export function createBackgroundSettingsMessageRouter(
           .updateNetworkEntry({
             chainName: message.chainName,
             nextChainName: message.nextChainName,
+            ...(message.rescueSubmission !== undefined ? { rescueSubmission: message.rescueSubmission } : {}),
             entry: message.entry,
             ...(message.rpcEndpoints !== undefined
               ? { rpcEndpoints: message.rpcEndpoints }

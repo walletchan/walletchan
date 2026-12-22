@@ -27,7 +27,8 @@ existing direct and lazy imports retain the same default-export contract.
   visible but disabled and ranks verified deployments first. The token picker's compact network pill opens
   that same searchable selector as a nested screen; choosing a network updates
   Send and returns directly to token discovery. `RecipientPicker.tsx` owns recipient-only
-  search/rendering. Wallet rows use the canonical `AccountAvatar`, with Safe
+  search/rendering. Its TransferRecipientPicker adapter connects Send and Rescue
+  to the same selection, search and contact controls. Wallet rows use the canonical `AccountAvatar`, with Safe
   accounts pinned to the official Safe mark just like the selected-recipient
   identity chip. The Contacts group mounts shared `AddressContactList`, so
   Send and More expose the same identity row, edit/delete dialogs, and sortable

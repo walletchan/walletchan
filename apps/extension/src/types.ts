@@ -1,6 +1,8 @@
 export interface NetworkEntry {
   chainId: number;
   rpcUrl: string;
+  /** Explicit Rescue drawer opt-in, valid only for this exact RPC. */
+  rescueUseRpc?: true;
   /**
    * Runtime overrides only. Built-in chain identity still comes from
    * CHAIN_REGISTRY; use `lib/chains.ts` to merge registry + storage instead of

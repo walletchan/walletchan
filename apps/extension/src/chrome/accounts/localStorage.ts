@@ -36,6 +36,7 @@ export async function addPrivateKeyAccount(
   displayName?: string,
   accountId = crypto.randomUUID(),
   expectedAuthEpoch?: string,
+  compromised = false,
 ): Promise<PrivateKeyAccount> {
   const newAccount = await withStorageLock(ACCOUNTS_LOCK_KEY, async () => {
     const accounts = await getAccounts();
@@ -45,6 +46,7 @@ export async function addPrivateKeyAccount(
     const account: PrivateKeyAccount = {
       id: accountId,
       type: "privateKey",
+      ...(compromised && { compromised: true }),
       address: normalizedAddress,
       displayName,
       createdAt: Date.now(),
@@ -54,6 +56,7 @@ export async function addPrivateKeyAccount(
     await saveAccounts(accounts);
     return account;
   });
+  if (compromised) return newAccount;
   await setActiveAccountId(newAccount.id, expectedAuthEpoch).catch((error) => {
     console.warn("[accountStorage] Failed to select newly added account:", error);
   });

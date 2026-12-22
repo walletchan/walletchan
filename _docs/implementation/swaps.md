@@ -130,3 +130,23 @@ SwapView (flow-owned sellChainId and buyChainId; selector does not update dapp c
 | Browser notification | `bridge/statusNotification.ts` maps terminal copy and stores the **destination** explorer URL under `notification-<id>` before using the shared Chrome notification effect |
 
 The bridge poller uses the same in-memory model as `txReceiptPoller` (no `chrome.alarms`). Tradeoff: destination updates only progress while the SW is alive. The resume hook covers SW death — the next popup-open eventually catches the terminal state and fires the notification.
+
+### Compromised account routing
+
+The single and multi-token forms require a separate receiver. Indicative
+pricing uses the existing route. Review requests a fresh firm 0x quote
+with `recipient` or a manual Socket quote with `receiverAddress`. These
+providers learn the source and destination addresses. A worker-only cache
+binds the exact transaction, at most one bounded approval per input,
+minimum, network, receiver and deadline for up to 90 seconds. Permit2
+permissions, alternative order signatures, missing minima, missing manual
+bridge calldata and expired pins require a fresh compatible route.
+
+Each source network requires an independent payer review. The transaction
+uses the reviewed private relay or public RPC. The worker enforces the sum of same-chain
+output minima per token. The destination RPC checks for existing receiver
+code on a bridge. The receiver must be present in the pinned calldata,
+but this is a consistency check. Socket and the underlying bridge remain
+trusted to deliver the quoted output. No source-chain assertion can
+verify destination delivery. Refunds may return to the exposed account.
+Activity tracks the source hash and the original Socket quote IDs.

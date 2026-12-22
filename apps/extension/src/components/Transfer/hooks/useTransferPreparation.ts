@@ -8,6 +8,7 @@ export type CalldataMode = "data" | "deployment";
 
 interface UseTransferPreparationOptions {
   accountType?: string;
+  compromised?: boolean;
   token: PortfolioToken | null;
   fromAddress: string;
   recipient: string;
@@ -16,6 +17,7 @@ interface UseTransferPreparationOptions {
 
 export function useTransferPreparation({
   accountType,
+  compromised,
   token,
   fromAddress,
   recipient,
@@ -29,7 +31,7 @@ export function useTransferPreparation({
   const [calldataMode, setCalldataMode] = useState<CalldataMode | null>(null);
 
   const isNativeToken = token?.contractAddress === "native";
-  const canDeploy = isNativeToken && accountType !== "safe" && accountType !== "safeBunker" && !recipient.trim();
+  const canDeploy = !compromised && isNativeToken && accountType !== "safe" && accountType !== "safeBunker" && !recipient.trim();
   const isContractDeployment = calldataMode === "deployment";
   const trimmedHexData = hexData.trim();
   const hexDataIsEmpty =
@@ -42,13 +44,13 @@ export function useTransferPreparation({
     Boolean(isNativeToken) && !hexDataIsEmpty && isHexDataValid;
 
   const nativeMaxAmount = useNativeMaxAmount({
-    token: accountType === "safeBunker" ? null : token,
+    token: compromised || accountType === "safeBunker" ? null : token,
     fromAddress,
     resolvedAddress,
     data: hasNativeCalldata ? trimmedHexData : "0x",
     isContractDeployment,
   });
-  const effectiveMaxAmount = accountType === "safeBunker" ? token?.balance : isNativeToken ? nativeMaxAmount : token?.balance;
+  const effectiveMaxAmount = compromised || accountType === "safeBunker" ? token?.balance : isNativeToken ? nativeMaxAmount : token?.balance;
   const isMaxAmountReady = Boolean(token && effectiveMaxAmount !== null);
 
   const removeCalldata = () => {

@@ -22,10 +22,7 @@ export interface Atomic7702ExecutionDependencies {
   trackCompletion: (bundleId: string, txHash: string, pending: PendingBatchTxRequest) => Promise<void>;
 }
 
-export interface AtomicBatchHistoryMeta {
-  swapMeta?: import("../txHistoryStorage").SwapMeta;
-  bridge?: import("../txHistoryStorage").BridgeMeta;
-}
+export type AtomicBatchHistoryMeta = Pick<CompletedTransaction, "swapMeta" | "bridge" | "sendTokens">;
 
 export interface AtomicBatchReview {
   onchainDelegate: string | null;
@@ -108,6 +105,7 @@ export async function processAtomic7702LocalBatch(
       functionName: displayName,
       accountId: pending.accountId,
       privacyRagequitMeta: pending.privacyRagequitMeta ? { version: 1 } : undefined,
+      sendTokens: historyMeta?.sendTokens,
       swapMeta: historyMeta?.swapMeta,
       bridge: historyMeta?.bridge,
     };

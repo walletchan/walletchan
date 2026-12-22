@@ -632,7 +632,7 @@ export function PreviewScreen({
         <PreviewShell>
           <MoreActionsView
             onBack={noop}
-            onWalletConnect={noop} onStake={noop}
+            onWalletConnect={noop} onStake={noop} onRescue={noop}
             fromAddress={account.address}
             walletConnectSessionCount={1}
           />

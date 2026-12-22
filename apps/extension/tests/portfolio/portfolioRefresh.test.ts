@@ -4,7 +4,7 @@ import { fetchPortfolio } from "../../src/chrome/portfolio/api";
 
 test("explicit refresh bypasses the HTTP cache and requests fresh server balances", async () => {
   const originalFetch = globalThis.fetch;
-  const calls: Array<{ url: string; cache?: RequestCache }> = [];
+  const calls: Array<{ url: string; cache?: RequestInit["cache"] }> = [];
   globalThis.fetch = (async (input, init) => {
     calls.push({ url: String(input), cache: init?.cache });
     return Response.json({ tokens: [], defiPositions: [], totalValueUsd: 0 });

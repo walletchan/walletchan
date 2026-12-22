@@ -1,28 +1,24 @@
 # WalletChan design
 
-A person opening WalletChan in a 360px popup should be able to answer three
-questions at a glance. What am I doing? What will change? What can I do next?
-Keep the common path short. Give experienced users a way to inspect the exact
-details before they commit.
-
-Warm Midnight is the default look for fresh extension installs, the website
-and public docs. The extension also supports Bauhaus. Preserve existing theme
-preferences and fallback behavior. Both themes share a hierarchy and controls.
+At 360px the user should see what they are doing, what will change and
+the next action. Keep exact details inspectable. Warm Midnight is the
+default for fresh installs, website and docs. Preserve existing preferences
+and fallbacks. The extension’s Bauhaus theme shares the same hierarchy.
 
 ## Start with a familiar screen
 
-Use the [WalletChan UI skill](.agents/skills/walletchan-ui/SKILL.md). Start
-with the current working screen. Its ordinary action should stay just as easy
-to find when a new option exists.
+Follow the [UI skill](.agents/skills/walletchan-ui/SKILL.md). Match the live
+wallet’s controls, density and behavior. A new execution path can often use
+the same screen. Add a step only for a distinct decision.
 
-- Group controls with what they change. Keep a value beside its label or
-  unit. Align repeated values so the eye can compare them without tracing
-  arrows or decoding badges.
-- Give each fact one home per decision. Remove redundant headings, borders
-  and helper copy. Keep necessary instructions direct and risks explicit.
-- Keep secondary actions quiet and recognizable with generous hit targets.
-  Their placement should make scope clear, especially when an action removes
-  a whole item or clears one field. Preserve input and position on return.
+- Show the outcome once. Cut headings, cards and copy that repeat it.
+  Prefer a label and value to a paragraph. Keep risks beside the affected
+  choice, with an actionable next step. Put optional mechanics in details.
+- Keep controls beside what they affect. Align values and units. A badge
+  belongs beside the identity, without inflating one row. A passive status
+  should never require a click to apply the value it describes.
+- Keep secondary actions quiet. Make the scope of remove and clear obvious.
+  Preserve inputs and position on return.
 
 ## Screen composition
 
@@ -38,37 +34,34 @@ from `@/components/ui`. Keep the screen responsible for wiring them together.
 | Choose | Small contextual choices use a popover. Use `ActionSheet` for 2–6 immediate actions and `FullScreenPicker` for long or searchable choices. |
 | Inspect | Use `InlineDisclosure autoScrollOnOpen` for detail below the fold. Expansion reveals the content, collapse keeps the scroll position. Reserve dialogs for blocking decisions. |
 
-Use one column with 16px side gutters. Align identity on the left and
-comparable amounts on the right. Center a lone label with its mark when
-metadata is absent. Give extra width to editable values. Let vertical space
-around a centered result shrink before pushing the result below the fold.
-Use 4–8px within a text group, 12–16px within a section and 24px between
-sections. Match the density of the nearest production view.
+Use one column, 16px gutters, identity left and amounts right. Center a
+lone label with its mark. Allow 4–8px within a text group, 12–16px within
+a section and 24px between sections. Give spare width to editable values.
+In full tabs keep nested pages and footers on the same bounded column.
+Pin actions at the viewport bottom even with little content. On short
+screens shrink decorative space first and let the body scroll.
 
-A raised surface can separate a result or a list from its surroundings.
-Inside it, use spacing and hairlines. Avoid nested cards, repeated badges,
-decorative panels and shadows on resting elements. Use 8px control radii,
-12px surfaces and 16px floating dialogs. Reserve full rounding for avatars,
-marks, statuses and filters. Keep overlay content opaque.
+Prefer proximity and hairlines within a raised surface. Avoid nested cards,
+repeated badges and resting shadows. Use 8px control radii, 12px surfaces
+and 16px floating dialogs. Reserve full rounding for avatars, marks, statuses
+and filters. Keep overlays opaque.
 
 ## Trust and financial data
 
-- Start reviews with the outcome. Expose the recipient, relevant network,
-  amount, signer, fees and meaningful risks before approval. Use the existing
-  pinned signer, fee controls and warning components. Keep raw data and
-  optional diagnostics in advanced detail. Never hide required consent there.
-- When several assets or networks share one destination, show the destination
-  once. Align asset rows, group fees and risks by network, and distinguish
-  separate approvals, partial completion and destination settlement. Keep
-  single-item review as the visual baseline.
+- Lead with the outcome, recipient, network and amount. Pin signer, fees
+  and approval. Keep risks and required consent visible before approval.
+  Put raw data and diagnostics in advanced detail.
+- Show a shared destination once. Group fees and risks by network. Separate
+  approvals, partial success and destination settlement. Preserve the
+  single-item layout when only one remains.
 - Preserve token identity and precision. Use tabular values and existing
   amount formatters. Keep the sign, unit and network visible. Let users
   inspect exact values when abbreviated. Pair changes with text or a sign.
 - Use saved contact labels before account names or public labels. Every
   displayed `0x` address gets copy and correct-chain explorer access. Use the
   shared `AddressValue` pattern. Middle-truncate compact identifiers and show
-  complete checksummed values where users must compare them. Home's chainless
-  account identity defaults to Etherscan with other explorers available.
+  complete checksummed values where users must compare them. In Home’s explorer list,
+  lead with the connected chain or default to Ethereum.
 - Use `CopyButton` or its inline Copy → Check feedback for two seconds in
   `accent.highlight`. Never obscure nearby controls with a copy toast.
 - Reuse cached token, network, dapp and avatar images. Preserve genuine brand
@@ -98,11 +91,13 @@ light text, subtle dividers and restrained accent color. Follow the existing
 [recipes](apps/extension/src/theme/recipes/). Use intent tokens in components.
 Keep palette literals and theme-specific decisions in the theme implementation.
 
-- **Blue** marks ordinary interactions, focus, links and selection.
-- **Amber** marks the `brand` commitment. Use it for Unlock, saved changes,
-  recovery-material commitments and final transaction or batch confirmation.
-  Use the `commitment` checkbox variant for durable capabilities, developer
-  RPC consent and recovery-account selection. Keep ordinary choices blue.
+- **Amber** in Midnight means `variant="brand"` on the main action throughout
+  a guided flow, including entry, review, confirmation and completion. Also
+  use it for Unlock and saved changes. Both `primary` and `highlight` buttons
+  are blue in Midnight. Check the disabled state too.
+- Use `commitment` checkboxes for durable permissions, developer RPC consent,
+  recovery defaults and forwarding. Keep ordinary selection, focus, links
+  and secondary entry points blue in Midnight.
 - Use semantic gain, loss, warning and error colors with text or icons. Use
   `status.*.emphasis` on neutral backgrounds and `status.*.fg` on paired
   status backgrounds. Use a strongly red action only for destructive consent.

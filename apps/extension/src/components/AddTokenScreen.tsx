@@ -3,7 +3,6 @@ import {
   Box,
   Button,
   FormControl,
-  FormHelperText,
   FormLabel,
   HStack,
   IconButton,
@@ -86,7 +85,7 @@ export default function AddTokenScreen({
   onSubmit,
 }: AddTokenScreenProps) {
   return (
-    <AppScreen stickyActionClearance={4}>
+    <AppScreen maxW="480px" mx="auto" stickyActionClearance={4}>
       <AppHeader title="Add token" onBack={onBack} headingRef={headingRef} />
 
       <ScreenBody pt={4}>
@@ -94,7 +93,6 @@ export default function AddTokenScreen({
           <VStack align="stretch" spacing={6}>
             <ScreenSection
               title="Token contract"
-              description="Choose the network, then paste the token's contract address."
               headingProps={{ fontSize: "lg" }}
             >
               <VStack align="stretch" spacing={4}>
@@ -139,10 +137,6 @@ export default function AddTokenScreen({
                     autoCorrect="off"
                     spellCheck={false}
                   />
-                  <FormHelperText>
-                    WalletChan reads the token name, symbol, and decimals from
-                    the contract.
-                  </FormHelperText>
                 </FormControl>
 
                 {loading && (
@@ -212,7 +206,6 @@ export default function AddTokenScreen({
             {fetched && !isDuplicate && (
               <ScreenSection
                 title="Token details"
-                description="You can correct the display details before adding the token."
                 headingProps={{ fontSize: "lg" }}
               >
                 <VStack align="stretch" spacing={4}>

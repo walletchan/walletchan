@@ -44,6 +44,8 @@ interface LocalShipArgs {
 export async function shipCrossDappBatchLocal(
   args: LocalShipArgs,
 ): Promise<CrossDappBatchShipResult> {
+  if ((await getAccountById(args.accountId))?.compromised)
+    return { kind: "error", error: "Use More → Rescue funds for a compromised account." };
   const privateKey = await resolveLocalKey(args);
   if (!privateKey.ok) return { kind: "error", error: privateKey.error };
 

@@ -24,7 +24,6 @@ export function useScreenEntered(): boolean {
   return useContext(ScreenEnteredContext);
 }
 export type { AppView } from "./screenTransitionModel";
-// eslint-disable-next-line react-refresh/only-export-components
 export { SCREEN_META } from "./screenTransitionModel";
 interface Snapshot {
   view: AppView;

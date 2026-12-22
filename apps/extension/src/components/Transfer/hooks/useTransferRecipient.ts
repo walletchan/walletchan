@@ -12,6 +12,8 @@ import { buildRecipientSuggestions } from "../model/recipientSuggestions";
 
 interface UseTransferRecipientOptions {
   accounts?: Account[];
+  deferContractCheck?: boolean;
+  excludedAccountAddresses?: ReadonlySet<string>;
   fromAddress: string;
   chainId: number;
   initialRecipient?: string;
@@ -20,6 +22,8 @@ interface UseTransferRecipientOptions {
 
 export function useTransferRecipient({
   accounts,
+  deferContractCheck = false,
+  excludedAccountAddresses,
   fromAddress,
   chainId,
   initialRecipient = "",
@@ -47,9 +51,10 @@ export function useTransferRecipient({
     () =>
       (accounts || []).filter(
         (account) =>
-          account.address.toLowerCase() !== fromAddress.toLowerCase(),
+          account.address.toLowerCase() !== fromAddress.toLowerCase() &&
+          !excludedAccountAddresses?.has(account.address.toLowerCase()),
       ),
-    [accounts, fromAddress],
+    [accounts, excludedAccountAddresses, fromAddress],
   );
   const otherAccountAddresses = useMemo(
     () => otherAccounts.map((account) => account.address),
@@ -129,7 +134,7 @@ export function useTransferRecipient({
     : remoteResolver;
   const cachedRecipientAvatar = useCachedAvatarSrc(resolver.avatar);
   const recipientKind = useRecipientAddressKind(
-    resolver.isValid && !resolver.isResolving
+    !deferContractCheck && resolver.isValid && !resolver.isResolving
       ? resolver.resolvedAddress
       : null,
     chainId,

@@ -1,12 +1,18 @@
 import { WarningTwoIcon } from "@chakra-ui/icons";
 import { Box, Checkbox, HStack, Text, VStack } from "@chakra-ui/react";
 import { useTheme } from "@/theme";
-import type { TransferRecipient } from "./hooks/useTransferRecipient";
 
 export function ContractRecipientNotice({
   acknowledgeContract,
   setAcknowledgeContract,
-}: Pick<TransferRecipient, "acknowledgeContract" | "setAcknowledgeContract">) {
+  description = "Only continue if this contract accepts direct token transfers. Otherwise, your tokens may be permanently stuck.",
+  acknowledgement = "I understand the risk and want to continue",
+}: {
+  acknowledgeContract: boolean;
+  setAcknowledgeContract: (checked: boolean) => void;
+  description?: string;
+  acknowledgement?: string;
+}) {
   const { tokens } = useTheme();
   return (
     <Box
@@ -51,8 +57,7 @@ export function ContractRecipientNotice({
               color="fg.secondary"
               lineHeight="base"
             >
-              Only continue if this contract accepts direct token transfers.
-              Otherwise, your tokens may be permanently stuck.
+              {description}
             </Text>
           </Box>
         </HStack>
@@ -102,7 +107,7 @@ export function ContractRecipientNotice({
             },
           }}
         >
-          I understand the risk and want to continue
+          {acknowledgement}
         </Checkbox>
       </VStack>
     </Box>

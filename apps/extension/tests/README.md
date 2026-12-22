@@ -34,3 +34,5 @@ script in the same change.
 Architecture tests belong beside the domain whose dependency direction and
 size budgets they enforce. Frozen historical records remain in `fixtures/`,
 and reusable Chrome-storage harnesses remain in `helpers/`.
+
+- [rescue/](rescue/README.md) covers sponsored asset recovery and relay policy.

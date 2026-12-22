@@ -1,3 +1,4 @@
+import { BUNGEE_NATIVE_TOKEN } from "@walletchan/shared/bungee";
 import { isAddress, zeroAddress } from "viem";
 import { isDirectSigningAccountType, type DirectSigningAccountType } from "@/chrome/accounts/accountTypePolicy";
 import { fetchOnchainBalances } from "@/chrome/portfolio/onchainBalances";
@@ -20,8 +21,9 @@ export type Review = {
 };
 
 export async function prepare({
-  items, output, recipient, prices, signer, network, toast,
+  items, output, recipient, prices, signer, network, toast, rescue,
 }: {
+  rescue?: boolean;
   items: InputAsset[];
   output: Output | null;
   recipient: string | null;
@@ -34,7 +36,7 @@ export async function prepare({
   if (items.length < 2 || items.length > MAX_INPUTS ||
       new Set(items.map(({ token }) => assetKey(token))).size !== items.length ||
       items.some((item) => !isFunded(item.token) || amountIssue(item))) throw Error("Check token amounts");
-  if (!output && (!recipient || !isAddress(recipient, { strict: false }) || recipient === zeroAddress)) {
+  if ((!output || rescue) && (!recipient || !isAddress(recipient, { strict: false }) || recipient === zeroAddress)) {
     throw Error("Check recipient address");
   }
   if (!output) {
@@ -57,12 +59,17 @@ export async function prepare({
       const parts = buildTransferTx({ ...token, to: recipient!, amount });
       const entry: PreparedSwapTxEntry = {
         tx: { ...parts, chainId, from: signer.fromAddress },
+        ...(rescue && { rescueOutput: {
+          recipient: recipient!, chainId, minimum: units(amount, token.decimals).toString(),
+          token: token.contractAddress === "native" ? BUNGEE_NATIVE_TOKEN : token.contractAddress,
+        } }),
         origin: "Send " + symbol, favicon: token.logoUrl ?? null,
         functionName: token.contractAddress === "native" ? undefined : "transfer",
       };
       return { ...item, transactions: [entry] };
     }
     const options = {
+      ...(rescue && { rescueRecipient: recipient! }),
       ...signer, sellToken: token, sellTokenAmount: amount, buyTokenInfo: output.info,
       buyTokenAddress: output.address, buyTokenLogoURI: output.logo,
       slippageBps: output.slippageBps, deferBatch: true, toast,
@@ -86,7 +93,7 @@ export async function prepare({
     if (new Set(ids).size !== ids.length) throw Error("Duplicate bridge route. Refresh quotes.");
     // Hardware accounts may wait for receipts between prompts within this group.
     if (output) for (const entry of transactions) entry.reviewExpiresAt = expiresAt;
-    const batch = await buildSwapBatchPlan({ transactions, chainId, ...signer });
+    const batch = rescue ? { batchTx: null, delegation: null } : await buildSwapBatchPlan({ transactions, chainId, ...signer });
     return { ...batch, chainId, chainName: network(chainId), transactions, legs };
   }));
   return { groups, recipient, output, signer, expiresAt };
