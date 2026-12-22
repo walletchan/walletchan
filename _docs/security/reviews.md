@@ -247,7 +247,9 @@ review after a failed decoded attempt. Outer ABI decoding does not
 attest contract safety, parameter-name authenticity or nested-call coverage.
 Transaction digest fallback is blocked, including native transfers/deployments.
 No SDK automatic ABI/4byte network fetching or new persisted state is enabled.
-Typed data cannot silently fall back to digest-only signing. One device operation
+For EIP-712 requests beyond device limits, the SDK can send only the digest.
+The device then cannot display the original fields. WalletChan still verifies
+the signature against the full typed data and selected account. One device operation
 runs at a time; cancellation/lock prevents late release while retaining the slot
 until upstream settles. After the final broadcast authority gate, cancellation
 cannot misreport an already-started submission as an unsubmitted device request.

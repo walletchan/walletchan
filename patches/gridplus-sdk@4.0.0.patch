@@ -60,15 +60,7 @@ index a78eb62001f784924eabc712b1e4234b5ee53c23..34e9c93196ac8840a3660e14bc41e82d
  var buildEthereumMsgRequest = function(input) {
    if (!input.payload || !input.protocol || !input.signerPath)
      throw new Error(
-@@ -3523,6 +3550,7 @@ function buildEIP712Request(req, input) {
-       shouldPrehash = true;
-     }
-   });
-+  if (shouldPrehash) throw new Error("Typed data exceeds on-device display limits");
-   if (fwConst.ethMsgPreHashAllowed && shouldPrehash) {
-     req.payload.writeUInt16LE(payload.length, off);
-     off += 2;
-@@ -3967,7 +3995,8 @@ var { msgSizes } = ProtocolConstants;
+@@ -3967,7 +3994,8 @@ var { msgSizes } = ProtocolConstants;
  var { secure: szs } = msgSizes;
  async function connectSecureRequest({
    url,
@@ -78,7 +70,7 @@ index a78eb62001f784924eabc712b1e4234b5ee53c23..34e9c93196ac8840a3660e14bc41e82d
  }) {
    const payloadData = serializeSecureRequestConnectPayloadData({
      pubkey
-@@ -3978,7 +4007,7 @@ async function connectSecureRequest({
+@@ -3978,7 +4006,7 @@ async function connectSecureRequest({
      1 /* connect */,
      payloadData
    );
@@ -87,7 +79,7 @@ index a78eb62001f784924eabc712b1e4234b5ee53c23..34e9c93196ac8840a3660e14bc41e82d
    if (resp.length !== szs.payload.response.connect - 1) {
      throw new Error("Wrong Lattice response message size.");
    }
-@@ -4216,7 +4245,8 @@ async function connect({
+@@ -4216,7 +4244,8 @@ async function connect({
    const url = `${baseUrl}/${deviceId}`;
    const respPayloadData = await connectSecureRequest({
      url,
@@ -97,7 +89,7 @@ index a78eb62001f784924eabc712b1e4234b5ee53c23..34e9c93196ac8840a3660e14bc41e82d
    });
    const { isPaired, fwVersion, activeWallets, ephemeralPub } = await decodeConnectResponse(respPayloadData, key);
    client.mutate({
-@@ -5079,7 +5109,7 @@ var Client = class {
+@@ -5079,7 +5108,7 @@ var Client = class {
      this.isPaired = false;
      this.activeWallets = DEFAULT_ACTIVE_WALLETS;
      this.timeout = timeout || 6e4;
@@ -169,15 +161,7 @@ index 793949dd1f22aec3542aa667b267b02c7c670cb8..d24c5b92ba118eebd4ad66b80775013d
  var buildEthereumMsgRequest = function(input) {
    if (!input.payload || !input.protocol || !input.signerPath)
      throw new Error(
-@@ -3455,6 +3483,7 @@ function buildEIP712Request(req, input) {
-       shouldPrehash = true;
-     }
-   });
-+  if (shouldPrehash) throw new Error("Typed data exceeds on-device display limits");
-   if (fwConst.ethMsgPreHashAllowed && shouldPrehash) {
-     req.payload.writeUInt16LE(payload.length, off);
-     off += 2;
-@@ -3899,7 +3928,8 @@ var { msgSizes } = ProtocolConstants;
+@@ -3899,7 +3927,8 @@ var { msgSizes } = ProtocolConstants;
  var { secure: szs } = msgSizes;
  async function connectSecureRequest({
    url,
@@ -187,7 +171,7 @@ index 793949dd1f22aec3542aa667b267b02c7c670cb8..d24c5b92ba118eebd4ad66b80775013d
  }) {
    const payloadData = serializeSecureRequestConnectPayloadData({
      pubkey
-@@ -3910,7 +3940,7 @@ async function connectSecureRequest({
+@@ -3910,7 +3939,7 @@ async function connectSecureRequest({
      1 /* connect */,
      payloadData
    );
@@ -196,7 +180,7 @@ index 793949dd1f22aec3542aa667b267b02c7c670cb8..d24c5b92ba118eebd4ad66b80775013d
    if (resp.length !== szs.payload.response.connect - 1) {
      throw new Error("Wrong Lattice response message size.");
    }
-@@ -4148,7 +4178,8 @@ async function connect({
+@@ -4148,7 +4177,8 @@ async function connect({
    const url = `${baseUrl}/${deviceId}`;
    const respPayloadData = await connectSecureRequest({
      url,
@@ -206,7 +190,7 @@ index 793949dd1f22aec3542aa667b267b02c7c670cb8..d24c5b92ba118eebd4ad66b80775013d
    });
    const { isPaired, fwVersion, activeWallets, ephemeralPub } = await decodeConnectResponse(respPayloadData, key);
    client.mutate({
-@@ -5011,7 +5042,7 @@ var Client = class {
+@@ -5011,7 +5041,7 @@ var Client = class {
      this.isPaired = false;
      this.activeWallets = DEFAULT_ACTIVE_WALLETS;
      this.timeout = timeout || 6e4;

@@ -36,8 +36,10 @@ cancellation cannot undo it or discard its result.
   legacy Ethereum derivation, scan and multi-import. Reconnecting an existing
   device reuses its encrypted pairing credential. Wallet/SafeCard identity is
   pinned per account. Last-account removal and wallet reset clean up credentials.
-- `personal_sign` uses exact raw bytes. Validated EIP-712 V3/V4 uses full typed
-  data. Returned signatures must recover the selected account address.
+- `personal_sign` uses exact raw bytes. WalletChan passes full EIP-712 V3/V4
+  data to the SDK. On supported firmware the SDK sends only the digest when
+  payload size or field count exceeds device limits. WalletChan verifies each
+  signature against the original message and selected account.
 - Contract transactions resolve an ABI through WalletChan's bounded Sourcify
   owner, require one selector match and canonical calldata round-trip, and attach
   the SDK's RLP decoder to the exact serialized transaction. Compilation occurs
@@ -170,8 +172,7 @@ enabled build and verify removal onchain. Retain encrypted pairing records.
 - honors `retryCount: 0` and propagates the configured connect timeout;
 - forbids relay redirects, ambient credentials and referrers;
 - bounds response length to 1 MiB, including streamed bodies, with the abort
-  deadline covering the body read;
-- rejects typed-data prehash fallback instead of asking for digest-only approval.
+  deadline covering the body read.
 
 Build transforms replace lodash dynamic global discovery with `globalThis`,
 limit dependency full-lodash memoize imports to that same function, and use the
