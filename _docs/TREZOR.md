@@ -36,7 +36,7 @@ Firefox does not expose or bundle the Trezor transport.
   and approval path, message size and outbound tab URL. That listener grants no
   WalletChan UI/provider authority. Suite Desktop uses its official loopback
   connection. Suite owns its own release and privacy behavior.
-- Ledger alone uses the authenticated hardware offscreen document. Firefox
+- Ledger and GridPlus share the authenticated hardware offscreen document. Firefox
   resolves Trezor authority modules to a fail-closed stub and packaging rejects
   transport leakage. Existing artifact cleanup and forbidden-marker guards
   deliberately prevent stale transport files from entering a release.
@@ -119,7 +119,7 @@ expected/actual result and display limitations for each applicable case:
 | WalletConnect | Session approval, transaction/personal/EIP-712, unsupported methods omitted, disconnect and durable result replay. |
 | Safe | Owner approval, wrong owner/hidden wallet, threshold-ready native-gas execution and token-gas rejection. |
 | Privacy Pools | Shield, receiver-paid Unshield, single public exit, multi-exit rejection and intent mutation during approval. |
-| Cross-wallet regression | Private key, seed phrase, Ledger, Trezor and Bankr signing/auth; master/agent policy, view-only rejection and linked Safe-owner authority. |
+| Cross-wallet regression | Private key, seed phrase, Ledger, Trezor, GridPlus and Bankr signing/auth; master/agent policy, view-only rejection and linked Safe-owner authority. |
 | Distribution | Chrome/Firefox manifests and bundles, fixed budgets, dependency/license/patch review, no emulator hooks or remote extension code, fresh store archives/hashes and accurate privacy disclosures. |
 
 Physical-device acceptance remains required: at least one Model One and a

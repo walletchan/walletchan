@@ -128,7 +128,7 @@ When reviewing or making changes to extension code, verify the following:
 - [ ] Do account mutations remain master-only while agent sessions can sign but cannot reveal/add/remove?
 - [ ] Does first-account onboarding defer Ledger persistence until after master credential initialization and retain the rollback marker through the write?
 - [ ] Do Firefox builds omit the `offscreen` permission and offscreen JavaScript target?
-- [ ] Were normal Bankr, private-key, seed-phrase, Ledger, Trezor, and
+- [ ] Were normal Bankr, private-key, seed-phrase, Ledger, Trezor, GridPlus, and
       view-only paths regression-tested at the appropriate automated/device
       boundary?
 

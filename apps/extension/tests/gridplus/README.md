@@ -13,8 +13,8 @@ The security runner discovers this directory automatically.
 large nonces, changed chain/delegate/nonce, signature recovery, firmware refusal,
 exact type-4 signing and post-device stale-nonce/session rejection.
 `scripts/gridplus-7702-runtime-qa.ts` runs synthetic-device Set/Revoke and exact
-batched self-call acceptance against a disposable Anvil chain. Its calldata-hash
-delegate does not execute inner calls. Real-device acceptance remains separate.
+batched self-call acceptance against a disposable Anvil chain. Its test delegate executes
+native transfers and token calls, then checks rollback on a failing batch. Real-device acceptance remains separate.
 
 `preferences.test.ts` covers legacy record compatibility, malformed flags, account-wide persistence, isolation from every other signer, exact pending-batch rejection, claim conflicts, write failures, all-chain capability omission and injected/WalletConnect batch rejection. `client.test.ts` also checks disabled execution, ordinary-signing preservation, approval races and the final synchronous release guard.
 

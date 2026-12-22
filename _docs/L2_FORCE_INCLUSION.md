@@ -333,7 +333,7 @@ the missing balance is for gas or transaction value.
 
 ## Batch Transaction Support
 
-Force inclusion works with ERC-5792 batch transactions (`wallet_sendCalls`). The gear icon appears in `BatchTransactionConfirmation.tsx` when the chain supports force inclusion and the active account isn't an Impersonator.
+Force inclusion works with ERC-5792 batch transactions (`wallet_sendCalls`). The gear icon appears in `BatchTransactionConfirmation.tsx` when the chain supports force inclusion and the account passes the batch capability check. Ledger, Trezor and GridPlus support single deposits only.
 
 Non-atomic batches with many dependent calls (e.g. `approve → swap`) are the highest-stakes case: each call becomes its own L1 deposit, and the L2 `_gasLimit` baked into each portal call directly drives the L1 burn cost. This section explains how we get those values right.
 

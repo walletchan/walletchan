@@ -2,7 +2,7 @@
 
 This Chromium-only domain owns public account metadata, the Connect 10
 background adapter, master-gated setup handlers, and exact signer verification.
-Durable request authorization is shared with Ledger. Ledger alone uses the
+Durable request authorization is shared with Ledger. Ledger and GridPlus share the
 hardware offscreen document.
 
 - `connectSdk.ts` is the sole runtime SDK import, exact-pinned at 10.0.1.

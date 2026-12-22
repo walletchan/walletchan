@@ -3,7 +3,7 @@
 This domain owns only lifecycle coordination for the single Chromium hardware
 offscreen document.
 
-- `offscreenManager.ts` serializes document creation, counts concurrent Ledger and experimental GridPlus
+- `offscreenManager.ts` serializes document creation, counts concurrent Ledger and GridPlus
   requests, prevents one request from closing the document while another is
   active, and closes it after the shared idle deadline.
 - Provider-specific SDK calls, account policy, storage, signing, and error

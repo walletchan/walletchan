@@ -67,6 +67,6 @@ callers should import. This folder contains the independently auditable layers.
 
 Tests live in `tests/session/`.
 
-Session teardown also synchronously clears experimental GridPlus staged pairing
+Session teardown also synchronously clears GridPlus staged pairing
 state and invalidates its pending device operation through the dependency-free
 `gridplus/transientState.ts` owner. No SDK or storage dependency is introduced.

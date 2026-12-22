@@ -41,7 +41,8 @@ GridPlus dapp batches check connectivity before asynchronous handoff.
 
 ## Implemented scope and limits
 
-- Existing-wallet Add Account: device ID, direct pairing code, standard/account/
+- Existing-wallet Add Account: case-sensitive six-character device ID,
+  6–8 character alphanumeric pairing code, standard/account/
   legacy Ethereum derivation, scan and multi-import. Reconnecting an existing
   device on the same relay reuses its encrypted pairing credential. Wallet/SafeCard identity is
   pinned per account. Last-account removal and wallet reset clean up credentials.
@@ -70,12 +71,13 @@ GridPlus dapp batches check connectivity before asynchronous handoff.
   Verify the physical display
   before relying on these formats. ABI names provide no assurance of safety.
 - Legacy and EIP-1559 transactions use existing preparation/native gas controls;
-  signed bytes are reconstructed locally and recovered before broadcast. Safe
+  signed bytes are reconstructed locally and recovered before broadcast. A
+  legacy EIP-155 `v` must match the reviewed chain ID. Safe
   owner approvals and native-gas execution dispatch through the same primitives.
 - Initial onboarding pairs and collects addresses before the password step; the
   pairing credential stays in background memory until the normal vault exists.
-  A dedicated pairing-repair screen is not exposed. Re-pairing can be initiated from Add Account with the same device ID. If the
-  pairing key is irrecoverable, remove its accounts and pair/import again.
+  For a forgotten pairing, use [Reconnect](#reconnect-an-existing-account)
+  in the pending review. Recovery requires the saved pairing key.
 - EIP-7702 explicit Set/Revoke, ERC-5792 batches (single, atomic and sequential),
   and cross-dapp atomic batching use the shared EOA execution signer in Chromium
   builds. Creating an authorization or signing a type-4 envelope requires live
@@ -129,10 +131,11 @@ service; no simulator dependency or external checkout is part of this repository
 # Default Chromium build using the production GridPlus relay
 pnpm build:extension
 
-# Disposable local simulator only (HTTP port 9003)
-VITE_GRIDPLUS_SIMULATOR=true pnpm build:extension
+# Test the normal build using Advanced → Relay URL on a disposable simulator
+pnpm --filter @walletchan/extension exec tsx scripts/gridplus-runtime-qa.ts --custom-relay
 
-# Test actual setup and signing UI against the running simulator
+# Alternatively, make loopback the default for the remaining simulator commands
+VITE_GRIDPLUS_SIMULATOR=true pnpm build:extension
 pnpm --filter @walletchan/extension exec tsx scripts/gridplus-runtime-qa.ts
 
 # Fresh onboarding, followed by signature acceptance
@@ -162,6 +165,10 @@ then keep `/requests` open to approve signing. Device ID is `SD0001`; the defaul
 index-zero Ethereum address is `0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266`.
 Repeated fresh profiles consume the simulator's ten pairing slots; restart its
 process when the pairing limit is reached. This is a publicly known test seed. Never fund it with real assets.
+
+For a normal build, append `--custom-relay` to each `gridplus-runtime-qa.ts`
+invocation. Add `--reconnect` only on a disposable simulator.
+That test clears its saved pairings.
 
 The simulator build flag selects a fixed loopback relay URL in `externalUrls.ts`.
 It is independent of Vite development mode so an optimized test build can be
@@ -239,7 +246,18 @@ schemes, native/ERC-20/deployment transactions, replacement flows, custom chains
 WalletConnect, Safe owner approval/execution and all existing signer regressions.
 Simulator coverage does not substitute for physical device behavior.
 
-## EIP-7702 and batching (experimental)
+### Simulator version and results
+
+Upstream `gridplus-user-env` at `f8bc9e4` passed pairing, personal signing and
+a native transfer. Its EIP-712 response failed after approval. The successful
+typed-data and batching runs used a local simulator that preserves the ETH_MSG
+protocol on approval and reports firmware 0.18.9. Those runs covered reconnect,
+Permit2, Safe and nested-array signatures. On Anvil, the test delegate executed
+native and token calls with verified balance changes, followed by revocation.
+Wallet cancellation, device rejection and a stale nonce each prevented submission.
+These checks used a local relay. Hosted relay and physical display QA remain open.
+
+## EIP-7702 and batching
 
 `chrome/eoaExecution/` supplies a narrow local-key/GridPlus signer adapter and
 shared atomic authorization preparation. Existing batch and cross-dapp owners
@@ -256,6 +274,12 @@ wallet-session epoch; device/card/path/pairing checks run for each operation.
 Old/unknown firmware, altered tuples, wrong signatures, oversized payloads,
 stale transaction nonces and changed installed delegation block submission.
 There is no fallback to personal-sign, EIP-712 or digest-only authorization.
+
+The first setup review shows the 7702 delegate and a separate option to disable
+EIP-7702 and reject the batch. This preference applies to the GridPlus account
+across chains. A fresh `wallet_getCapabilities` omits batching and
+`wallet_sendCalls` is rejected before queuing. Normal signing and explicit
+revocation remain available.
 
 A first setup/repair batch requires authorization approval followed by outer
 transaction approval. An already-delegated batch requires only the transaction

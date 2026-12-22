@@ -21,12 +21,13 @@ Signature support differs by account type:
 | Seed Phrase  | ✅ Full support (sign locally with viem)    |
 | Ledger       | ✅ Personal sign + supported EIP-712        |
 | Trezor       | ✅ Personal sign + supported EIP-712        |
+| GridPlus     | ✅ Personal sign + EIP-712 on Chromium      |
 | Impersonator | ❌ Disabled (view-only)                     |
 | Safe         | ❌ EOA-style message signing is unsupported |
 | Bankr API    | ✅ Via `/wallet/sign` API                   |
 
 When dapps request signatures, the extension displays the request details.
-Private Key and Seed Phrase accounts sign locally with viem, Ledger and Trezor
+Private Key and Seed Phrase accounts sign locally with viem, Ledger, Trezor and GridPlus
 accounts sign supported requests on-device, and impersonator and Safe accounts
 can only reject. Optional Bankr accounts sign through the `/wallet/sign` API
 endpoint.
@@ -36,7 +37,6 @@ endpoint.
 | Method                 | Description                      |
 | ---------------------- | -------------------------------- |
 | `personal_sign`        | Sign a plain text message        |
-| `eth_sign`             | Sign arbitrary data (deprecated) |
 | `eth_signTypedData`    | Sign typed data (EIP-712)        |
 | `eth_signTypedData_v3` | Sign typed data v3               |
 | `eth_signTypedData_v4` | Sign typed data v4               |
@@ -246,7 +246,7 @@ the overall package, prover artifact/worker, memory, runtime and concurrency
 budgets are unchanged.
 
 The SDK-shaped Hyperliquid fixture verifies V3/V4 object/JSON requests and unchanged
-viem/ethers digests; all five signer types are covered through confirmation/release
+viem/ethers digests; the original five signers (local key, seed, Bankr, Ledger and Trezor) are covered through confirmation/release
 with mocked signer I/O and both master and agent factors. Generic regressions
 require different child schemas to hash differently even with empty arrays, and
 agree with ethers plus the clear-signing type encoding. Prefix aliases cannot

@@ -193,7 +193,7 @@ trusted `confirmSignatureRequest` route.
   No transient identifiers reach renderer or storage. Discovery retains the
   session only between its calls; terminal methods request release. Suite owns the
   transport/session lifecycle. `offscreenBridge.ts`
-  is an export-only compatibility facade; offscreen signing is Ledger-only.
+  is an export-only compatibility facade; Ledger and GridPlus use offscreen signing.
 - **Exact transaction signing:** legacy and EIP-1559 requests use the durable
   Ledger hardware lifecycle with a Trezor-specific signer. EIP-2930-only,
   force-inclusion, EIP-7702, fee-token, and sponsored routes reject before
@@ -219,9 +219,9 @@ trusted `confirmSignatureRequest` route.
   agent sessions; add/remove remains master-only and secret reveal remains
   agent-blocked. Trezor supports replacement transactions, the reduced
   WalletConnect transaction/personal/EIP-712 method set, Safe owner approval,
-  native-gas Safe execution, and single-transaction Privacy Pools paths. Safe
+  native-gas Safe execution, single force inclusion and single-transaction Privacy Pools paths. Safe
   token gas, ERC-5792/cross-dapp batches, ERC-7715,
-  multi-exit, force inclusion, sponsored transfer, and approval-cleanup
+  multi-exit, batch force inclusion, sponsored transfer, and approval-cleanup
   mutation are centrally capability-gated and background-rejected.
 - **Firefox release boundary:** the Trezor tile and route are compile-time
   absent; no Trezor setup chunk is produced. Authority-bearing background
@@ -337,6 +337,12 @@ When a dApp initiates a transaction:
 
 For detailed implementation of private key accounts, see [PK_ACCOUNTS.md](../PK_ACCOUNTS.md).
 
+### Private account messages
+
+`lib/privateAccountMessage.ts` sends onboarding credentials, key, seed and Bankr imports,
+seed previews and GridPlus pairing codes directly to the background using
+a one-use ticket. See the [transport checks](../security/reviews.md#account-setup-and-import-messages).
+
 ### GridPlus initial onboarding (Chromium builds)
 
 `gridPlusOnboardingBegin` is restricted to a live top-level onboarding document
@@ -356,7 +362,7 @@ Chromium builds reuse the background Terser formatter for
 property names. The offscreen CSP check and package size limits still apply.
 Firefox skips the offscreen build.
 
-### GridPlus on-device contract decoding (experimental)
+### GridPlus on-device contract decoding
 
 Legacy, EIP-1559 and type-4 signing use `gridplus/deviceReview.ts` inside
 the serialized operation. Public ABI metadata comes from bounded Sourcify
@@ -375,7 +381,7 @@ limits are 1,024 decoder bytes and 3,019 total bytes including an eight-byte
 decoder header when attached. No automatic SDK lookup or weaker retry.
 See [GridPlus](../GRIDPLUS.md) for supported layouts and build controls.
 
-### GridPlus EIP-7702 and shared EOA execution (experimental)
+### GridPlus EIP-7702 and shared EOA execution
 
 A Chromium build can withdraw features with `VITE_GRIDPLUS_DISABLE`. Privacy
 Pools routing uses the shared single-transaction capability for Shield,
@@ -396,8 +402,7 @@ a final onchain check before a device-signed self-call is broadcast.
 Only Chromium builds grant GridPlus eip7702/erc5792Batch/crossDappBatch.
 UI planning, provider capabilities, intake and execution share the capability
 owner. Cross-dapp edits are blocked during signing and the final authorization
-checks the stored batch snapshot. No new provider/message method or secret
-storage shape exists. The existing crossDappBatch.accountType additionally accepts
+checks the stored batch snapshot. Batch signing adds no public RPC method or new secret storage format. The existing crossDappBatch.accountType additionally accepts
 GridPlus; previous records remain unchanged. Chromium builds reuse the shared
 executor for direct swaps/bridges, staking and approval cleanup, plus Privacy
 Pools single and multi-exit requests. The adapter also dispatches internal typed
@@ -405,9 +410,10 @@ data for token-gas UserOperations, sponsored transfers and master-only ERC-7715
 grants. Token-gas authorization retains the bundler's current-nonce semantics;
 all four confirmation surfaces and Safe execution share this signer. Device
 session and request authorization are checked again after device approval and
-before submission. Force inclusion and raw eth_sign remain disabled. See
+before submission. Single force inclusion uses the hardware transaction signer.
+Batch force inclusion and raw `eth_sign` remain disabled. See
 GRIDPLUS.md for acceptance limits and recovery.
 
-### Gridplus account-wide EIP-7702 opt-out
+### GridPlus account-wide EIP-7702 opt-out
 
-`GridPlusAccount.eip7702Disabled?: boolean` defaults to enabled when absent. Trusted wallet UI sends `gridPlusSet7702Enabled` with the exact account ID and a boolean `enabled`; background requires an unlocked, unchanged session and serializes the metadata update with account/secret workflows. An optional `bundleId` is accepted only when disabling and must identify a pending batch pinned to that Gridplus account. The first-action rejection claim covers persistence and normal batch rejection. Provider capabilities re-read the connected Gridplus account and omit batching when disabled; `wallet_sendCalls` returns atomic-not-supported before queuing. Shared execution eligibility blocks delegation setup, atomic batches/swaps and permission grants; token-paid gas offers native payment only. Device guards re-read the preference and use an in-memory revision at final release/broadcast, including disable/re-enable races; the resolved fee signer retains that revision through bundler submission. Ordinary signing and empty zero-address delegation revocation remain available. Existing delegation/grants are not revoked by the local setting.
+`GridPlusAccount.eip7702Disabled?: boolean` defaults to enabled when absent. Trusted wallet UI sends `gridPlusSet7702Enabled` with the exact account ID and a boolean `enabled`; background requires an unlocked, unchanged session and serializes the metadata update with account/secret workflows. An optional `bundleId` is accepted only when disabling and must identify a pending batch pinned to that GridPlus account. The first-action rejection claim covers persistence and normal batch rejection. Provider capabilities re-read the connected GridPlus account and omit batching when disabled; `wallet_sendCalls` returns atomic-not-supported before queuing. Shared execution eligibility blocks delegation setup, atomic batches/swaps and permission grants; token-paid gas offers native payment only. Device guards re-read the preference and use an in-memory revision at final release/broadcast, including disable/re-enable races; the resolved fee signer retains that revision through bundler submission. Ordinary signing and empty zero-address delegation revocation remain available. Existing delegation/grants are not revoked by the local setting.

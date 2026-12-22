@@ -42,9 +42,9 @@ source through persistence to display. Read the guides for each affected area.
   invariant. For advisory risks show a contextual warning. Preserve existing
   authorization, validation and required consent.
 - For changes touching transactions, signatures or authentication, test **all
-  five signing wallet types** across their distinct paths. Cover private key,
-  seed phrase, Ledger, Trezor and Bankr API. Ledger and Trezor require real
-  devices in addition to automated no-device tests. Mark device QA pending
+  six signing wallet types**. Cover private key, seed phrase, Bankr API,
+  Ledger, Trezor and GridPlus. Test hardware with both automated tests and
+  real devices. Mark device QA pending
   until performed. Test Safe proposals and eligible linked owners separately.
   [Safe Bunker](_docs/security/bunker.md#phrase-and-authority) operations require
   live master authority. Agent sessions cannot execute them.

@@ -20,6 +20,6 @@ Review order:
 `../bootstrap.ts` invokes only route construction, pipeline construction, and
 lifecycle registration. `../../background.ts` invokes only that bootstrap.
 
-`hardwareRoutes.ts` composes trusted Ledger, Trezor and experimental GridPlus setup
+`hardwareRoutes.ts` composes trusted Ledger, Trezor and GridPlus setup
 routes and shared hardware transaction handlers. Account/secret confirmation
 composition retains the existing request resolution lifecycle.

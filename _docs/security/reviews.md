@@ -211,6 +211,18 @@ receipt and recipient balances. Neither the read RPC nor the private
 relay is trustless. Builder inclusion and physical device QA require
 separate verification before release.
 
+## Account setup and import messages
+
+For the routes in `lib/privateAccountMessage.ts`, only an empty handshake goes
+through runtime messaging. The background issues a single-use ticket valid for
+ten seconds and retains the trusted UI sender for normal route authorization.
+The UI sends the ticket and payload directly to the active Chromium worker or
+Firefox background page and receives the reply over a transferred MessagePort.
+Failure must never fall back to broadcasting credentials. This covers onboarding
+credentials, private-key, seed and Bankr imports, seed previews, GridPlus pairing,
+reconnect and onboarding completion. The GridPlus onboarding stage has its own
+document binding and lifetime. See `scripts/private-account-runtime-qa.ts`.
+
 ## GridPlus Chromium boundary
 
 See [GRIDPLUS.md](../GRIDPLUS.md). Existing-wallet pairing/import requires a coherent live master
@@ -268,11 +280,14 @@ until upstream settles. After the final broadcast authority gate, cancellation
 cannot misreport an already-started submission as an unsubmitted device request.
 
 SDK 4.0.0 is pinned and patched: zero retries, connect deadlines, bounded body
-streaming, no redirects/ambient credentials, and no typed-data hash fallback.
+streaming, no redirects or ambient credentials, and exact single-zero-byte
+handling for personal messages and EIP-712 dynamic bytes. Reachable nested
+arrays use generic signing of the verified 66-byte EIP-712 preimage before
+any prompt. A device rejection never triggers a second signing mode.
 Build-time dependency transforms remove dynamic global discovery/ASN.1 constructor
-generation while retaining existing CSP guards. Production relay destinations are
-fixed in `externalUrls.ts`; the loopback simulator requires a separate build flag
-and store packaging rejects that flag. Chromium builds include the production signer by default. Firefox omits SDK
+generation while retaining existing CSP guards. Normal builds allow an explicit custom relay,
+including loopback. `VITE_GRIDPLUS_SIMULATOR=true` changes the default to loopback.
+Store packaging rejects that flag. Chromium builds include the production signer by default. Firefox omits SDK
 authority; feature detection does not grant advanced account capabilities.
 
 Simulator acceptance and cryptographic regressions do not replace Lattice1 and
@@ -292,7 +307,7 @@ uses existing rollback, including `gridplusPairings`; complete wallets are never
 wiped by delayed rollback. Ordinary UI/provider messages cannot invoke this
 onboarding exception.
 
-### GridPlus EIP-7702 authority (experimental)
+### GridPlus EIP-7702 authority
 
 The internal EOA execution adapter does not grant request authority. Existing
 local/seed and device callers retain pending-request claims, live origin/topic
@@ -337,6 +352,6 @@ GridPlus callers return a synchronous source-epoch commit after asynchronous
 pre-broadcast preparation. The signer executes it after its final device/credential
 check and before beginning the effect, closing revocation during that last await.
 
-### Gridplus EIP-7702 preference boundary
+### GridPlus EIP-7702 preference boundary
 
-`gridPlusSet7702Enabled` is wallet-UI-only and requires a live unlocked session; no provider/content-script audience may change it. `accounts[*].eip7702Disabled` is optional non-secret metadata for Gridplus only. Writes own the account storage and workflow locks, recheck the auth epoch, and preserve unrelated accounts. Disable-and-reject additionally owns the pending batch rejection claim and verifies its pinned account before writing. Capabilities/intake and execution eligibility check the opt-out; device release/broadcast guards discard approvals after preference changes. Per-account in-memory revisions cover changes during async guards, including disabling then enabling. New approvals are also blocked while the preference write is pending; finishing or failing that write invalidates approvals captured during the transition. Token-gas submission retains its resolved signer revision; permission publication shares the workflow lock and checks the current opt-out. Existing onchain authorization is unchanged, so disabling is a local execution policy, not cryptographic revocation. Normal messages/transfers and zero-address delegation revocation remain possible.
+`gridPlusSet7702Enabled` is wallet-UI-only and requires a live unlocked session; no provider/content-script audience may change it. `accounts[*].eip7702Disabled` is optional non-secret metadata for GridPlus only. Writes own the account storage and workflow locks, recheck the auth epoch, and preserve unrelated accounts. Disable-and-reject additionally owns the pending batch rejection claim and verifies its pinned account before writing. Capabilities/intake and execution eligibility check the opt-out; device release/broadcast guards discard approvals after preference changes. Per-account in-memory revisions cover changes during async guards, including disabling then enabling. New approvals are also blocked while the preference write is pending; finishing or failing that write invalidates approvals captured during the transition. Token-gas submission retains its resolved signer revision; permission publication shares the workflow lock and checks the current opt-out. Existing onchain authorization is unchanged, so disabling is a local execution policy, not cryptographic revocation. Normal messages/transfers and zero-address delegation revocation remain possible.

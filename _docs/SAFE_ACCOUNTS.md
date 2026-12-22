@@ -934,7 +934,7 @@ replayed without a background recheck.
 
 Every signing and execution flow must cover:
 
-| Scenario | PK owner | Seed owner | Ledger owner | Trezor owner | View-only | Bankr owner |
+| Scenario | PK owner | Seed owner | Ledger owner | Trezor or GridPlus owner (test each) | View-only | Bankr owner |
 | --- | --- | --- | --- | --- | --- | --- |
 | Discover Safe by owner | Yes | Yes | Yes | Yes | Optional lookup only | Yes |
 | Import and link | Yes | Yes | Yes | Yes | Observe only | Yes |
@@ -957,7 +957,7 @@ wrong cached password/API key/private key can never approve for another owner.
 - EOA owners, unsupported contract owner, and nested Safe owner;
 - no modules, canonical module, unknown module, guard, and custom fallback;
 - normal single call, canonical MultiSend, and arbitrary delegatecall;
-- nonce zero, queued future-nonce approval across all five signing wallet
+- nonce zero, queued future-nonce approval across all six signing wallet
   types, execution gating until that nonce becomes current, two proposals at
   one nonce, and stale nonce;
 - service proposal whose fields/hash/signatures are malformed;
