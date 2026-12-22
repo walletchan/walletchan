@@ -1,8 +1,6 @@
 # WalletChan
 
-This pnpm workspace contains a self-custodial EVM browser wallet in
-`apps/extension`, a website in `apps/website`, public docs in `apps/docs`,
-the domain reputation service and shared packages. Run commands at the root.
+Run pnpm at the workspace root. The extension lives in `apps/extension`.
 
 ## Start at the change
 
@@ -36,6 +34,8 @@ source through persistence to display. Read the guides for each affected area.
    transaction behavior include Activity, Details and reopen. Report gaps.
 
 ## Wallet safety
+
+- Block production WalletChan API traffic in tests, including workers. Fail on unexpected calls. Use fixtures unless live testing is explicitly requested.
 
 - Preserve non-custodial choice. Justify any new block, hidden option or
   consent step with a user requirement, protocol constraint or wallet safety
