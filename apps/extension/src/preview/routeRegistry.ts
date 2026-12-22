@@ -122,6 +122,7 @@ export const PREVIEW_ROUTE_REGISTRY: Record<
       "networks",
       "network-add",
       "network-edit",
+      "ethereum-rpc",
       "appearance",
       "change-password",
       "auto-lock",

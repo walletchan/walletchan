@@ -191,7 +191,9 @@ export function normalizeNetworksInfo(
     if (storedKey) consumedKeys.add(storedKey);
 
     const explorer = sanitizeCustomExplorerUrl(stored?.explorer)?.replace(/\/+$/, "");
-    const rpcUrl = resolveBuiltInRpcUrl(chain, stored?.rpcUrl);
+    // An explicit selection after migration can pin even the old default.
+    const rpcOnly = chain.chainId === 1 && stored?.rpcOnly === true;
+    const rpcUrl = rpcOnly && stored?.rpcUrl ? stored.rpcUrl : resolveBuiltInRpcUrl(chain, stored?.rpcUrl);
     const rescueUseRpc =
       PRIVATE_RESCUE_ROUTES[chain.chainId] &&
       stored?.rescueUseRpc === true &&
@@ -200,6 +202,7 @@ export function normalizeNetworksInfo(
     normalized[chain.name] = {
       chainId: chain.chainId,
       rpcUrl,
+      ...(rpcOnly ? { rpcOnly: true } : {}),
       ...(rescueUseRpc ? { rescueUseRpc: true } : {}),
       ...(explorer && explorer !== chain.explorer ? { explorer } : {}),
       // A stored entry represents an existing user choice. Only apply the

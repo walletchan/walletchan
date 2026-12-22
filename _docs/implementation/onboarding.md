@@ -109,8 +109,8 @@ visibility and other network preferences.
 
 The selection uses the released `networksInfo` / saved-RPC repository rather
 than an onboarding-only copy. It survives page reload, fresh initialization,
-completion and ordinary wallet startup. Existing users retain their current
-RPCs; there is no new storage key, schema or migration. The initial active
+completion and ordinary wallet startup. Ethereum offers the same PublicNode read fallback switch as Edit Network.
+Other URLs use only the entered endpoint. The initial active
 network selection retains the existing account-flow policy; choosing an
 Ethereum RPC changes Ethereum requests, not the defaults of other chains.
 

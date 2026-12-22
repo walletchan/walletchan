@@ -1,6 +1,8 @@
 export interface NetworkEntry {
   chainId: number;
   rpcUrl: string;
+  /** Ethereum reads must use only the selected endpoint. */
+  rpcOnly?: true;
   /** Explicit Rescue drawer opt-in, valid only for this exact RPC. */
   rescueUseRpc?: true;
   /**

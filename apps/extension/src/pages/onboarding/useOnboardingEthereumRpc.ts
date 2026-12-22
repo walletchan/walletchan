@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ETHEREUM_PRIMARY_RPC } from "@/constants/externalUrls";
 import { normalizeRpcUrl } from "@/lib/chains";
 import type { NetworksInfo } from "@/types";
 import { assertSecureRpcConfigurationUrl, probeRpcChainId } from "@/chrome/network/rpcClient";
@@ -6,6 +7,7 @@ import { assertSecureRpcConfigurationUrl, probeRpcChainId } from "@/chrome/netwo
 /** Uses the same network repository as Settings, before account data exists. */
 export function useOnboardingEthereumRpc(onSaved: () => void) {
   const [rpcUrl, setRpcUrl] = useState("");
+  const [fallback, setFallback] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -19,6 +21,7 @@ export function useOnboardingEthereumRpc(onSaved: () => void) {
       const ethereum = Object.values((result?.networksInfo ?? {}) as NetworksInfo).find((entry) => entry.chainId === 1);
       if (!result?.success || !ethereum) throw new Error("Could not load Ethereum network settings. Go back and try again.");
       setRpcUrl(ethereum.rpcUrl);
+      setFallback(ethereum.rpcUrl === ETHEREUM_PRIMARY_RPC && !ethereum.rpcOnly);
     }).catch(() => {
       if (mounted.current) setError("Could not load Ethereum network settings. Go back and try again.");
     }).finally(() => { if (mounted.current) setIsLoading(false); });
@@ -47,7 +50,7 @@ export function useOnboardingEthereumRpc(onSaved: () => void) {
       const [chainName] = ethereum;
       const result = await chrome.runtime.sendMessage({
         type: "updateNetwork", chainName, nextChainName: chainName,
-        entry: { chainId: 1, rpcUrl: normalized },
+        entry: { chainId: 1, rpcUrl: normalized, rpcOnly: normalized !== ETHEREUM_PRIMARY_RPC || !fallback },
       });
       if (!mounted.current) return;
       if (!result?.success) throw new Error("Network settings unavailable");
@@ -60,5 +63,5 @@ export function useOnboardingEthereumRpc(onSaved: () => void) {
     }
   };
 
-  return { rpcUrl, setRpcUrl: (value: string) => { setRpcUrl(value); setError(null); }, isLoading, isSaving, error, save };
+  return { fallback, setFallback, rpcUrl, setRpcUrl: (value: string) => { setRpcUrl(value); setError(null); }, isLoading, isSaving, error, save };
 }

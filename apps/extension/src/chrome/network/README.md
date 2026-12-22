@@ -3,7 +3,10 @@
 - `boundedHttp.ts` owns shared response deadlines, byte ceilings, redirect
   rejection, and credential/referrer-free HTTP consumption.
 - `rpcClient.ts` owns configured-RPC URL/SSRF policy, bounded viem transport,
-  direct JSON-RPC envelopes, concurrency, and probe limits.
+  direct JSON-RPC envelopes and probe limits.
+- `rpcScheduler.ts` queues bounded requests by priority and paces Ethereum public hosts.
+- `walletRpcReads.ts` shares pending reads and restricts Ethereum failover to approved wallet methods.
+  A review height may join its matching in-flight latest header. No result persists.
 - `safeRpcForwarding.ts` owns the exact provider/WalletConnect read-method
   allowlist and configured-endpoint forwarding boundary.
 - `proxyResolver.ts` performs bounded configured-RPC proxy-slot discovery.

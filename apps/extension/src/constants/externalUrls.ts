@@ -223,12 +223,14 @@ export const BASE_RECONCILIATION_RPCS = [
 ] as const;
 
 // Retired shipped defaults recognized only for exact legacy-default upgrades.
+export const ETHEREUM_PRIMARY_RPC = "https://ethereum-rpc.publicnode.com";
+export const ETHEREUM_BACKUP_RPC = "https://eth.drpc.org";
 export const RETIRED_SEPOLIA_RPC_URL = "https://sepolia.drpc.org";
 export const RETIRED_TEMPO_RPC_URL = "https://rpc.presto.tempo.xyz";
 
 // Built-in chain endpoints; chainRegistry.ts owns capabilities and metadata.
 export const BUILT_IN_CHAIN_URLS = {
-  1: { rpc: "https://eth.drpc.org", explorer: ETHERSCAN_URL },
+  1: { rpc: ETHEREUM_PRIMARY_RPC, explorer: ETHERSCAN_URL },
   42161: { rpc: "https://arb1.arbitrum.io/rpc", explorer: "https://arbiscan.io" },
   43114: { rpc: "https://api.avax.network/ext/bc/C/rpc", explorer: "https://snowtrace.io" },
   8453: { rpc: BASE_RECONCILIATION_RPCS[0], explorer: BASESCAN_URL },

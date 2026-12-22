@@ -1,5 +1,6 @@
 # Swap domain tests
 
+- `reviewMetadata.test.ts` checks catalog batching, direct reads and fallback behavior.
 - `architecture.test.ts` pins every runtime facade export to its focused
   implementation, enforces one-way dependencies, and ratchets module sizes.
 - `behavior.test.ts` pins quote query/egress behavior, exact error text,

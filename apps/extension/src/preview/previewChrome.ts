@@ -1037,11 +1037,11 @@ export function createPreviewChrome(
         if (shouldHoldRuntimeResponse(message)) {
           return new Promise<never>(() => {});
         }
-        const response = responseForPreviewMessage(
-          environment,
-          message,
-          logger,
-        );
+        const response = responseForPreviewMessage(environment, message, logger);
+        if (message.type === "updateNetwork" && message.entry?.chainId === 1) {
+          const networks = environment.storage.sync.networksInfo as typeof DEFAULT_NETWORKS;
+          void previewChrome.storage.sync.set({ networksInfo: { ...networks, Ethereum: { ...networks.Ethereum, ...message.entry } } });
+        }
         if (callback) schedule(() => callback(response));
         if (
           response &&

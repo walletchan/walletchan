@@ -15,6 +15,7 @@
   chain-ID controls.
 - `useEditChainRpcEndpoints.ts` composes endpoint history and built-in RPC
   persistence into the select/add/edit/remove actions consumed by Edit Chain.
+- `EthereumRpcFallback.tsx` shares the read fallback switch with onboarding.
 - `RpcEndpointManager.tsx` composes the named saved-RPC dropdown, selected status,
   per-row edit actions, confirmed removal, and add/edit transition; it has no
   storage or network effects.

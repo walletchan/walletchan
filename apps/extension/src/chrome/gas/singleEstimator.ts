@@ -1,6 +1,7 @@
 import type { Address, StateOverride } from "viem";
 import { getNativeCurrencySymbol } from "@/constants/chainRegistry";
 import { convertLegacyGasPriceToEip1559 } from "../gasFeeNormalization";
+import { RpcEndpointError, rpcFailureReason } from "../network/rpcDiagnostics";
 import { estimateFees } from "./feeEstimator";
 import { fetchNativePrice, getGasClient } from "./client";
 import {
@@ -91,9 +92,10 @@ export async function estimateGas(
   const [delegateCode, fees, balance, nativePriceUsd] = await Promise.all([
     delegateCodePromise,
     estimateFees(client, tx.chainId).catch(() => null),
-    client.getBalance({ address: from }).catch(() => 0n),
+    client.getBalance({ address: from }),
     fetchNativePrice(tx.chainId),
   ]);
+  if (!fees && !dappMaxFee && !dappGasPrice) throw new RpcEndpointError("unavailable");
   const stateOverride: StateOverride | undefined = delegateCode
     ? [{ address: from, code: delegateCode }]
     : undefined;
@@ -113,6 +115,8 @@ export async function estimateGas(
       gasLimit =
         bufferPct === 0 ? gas : (gas * BigInt(100 + bufferPct)) / 100n;
     } catch (error: any) {
+      const reason = rpcFailureReason(error);
+      if (reason && reason !== "unsupported") throw new RpcEndpointError(reason);
       estimationFailed = true;
       const fullMessage = error.message || "Gas estimation failed";
       estimationError = error.shortMessage || fullMessage;

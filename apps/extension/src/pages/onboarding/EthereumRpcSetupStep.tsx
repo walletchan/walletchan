@@ -1,9 +1,12 @@
 import { Button, FormControl, FormErrorMessage, FormLabel, Input, Text, VStack } from "@chakra-ui/react";
 import { OnboardingCanvas, OnboardingFooter, OnboardingHeader } from "./OnboardingShell";
+import { EthereumRpcFallback } from "@/components/Settings/EthereumRpcFallback";
+import { ETHEREUM_PRIMARY_RPC } from "@/constants/externalUrls";
+import { normalizeRpcUrl } from "@/lib/chains";
 import { useOnboardingEthereumRpc } from "./useOnboardingEthereumRpc";
 
 export function EthereumRpcSetupStep({ onBack }: { onBack: () => void }) {
-  const { rpcUrl, setRpcUrl, isLoading, isSaving, error, save } = useOnboardingEthereumRpc(onBack);
+  const { fallback, setFallback, rpcUrl, setRpcUrl, isLoading, isSaving, error, save } = useOnboardingEthereumRpc(onBack);
   return (
     <OnboardingCanvas
       header={<OnboardingHeader onBack={isSaving ? undefined : onBack} />}
@@ -27,6 +30,9 @@ export function EthereumRpcSetupStep({ onBack }: { onBack: () => void }) {
             placeholder={isLoading ? "Loading settings…" : "Enter RPC URL"} autoComplete="off" autoCapitalize="none" spellCheck={false} />
           <FormErrorMessage>{error}</FormErrorMessage>
         </FormControl>
+        {normalizeRpcUrl(rpcUrl) === ETHEREUM_PRIMARY_RPC && (
+          <EthereumRpcFallback enabled={fallback} disabled={isLoading || isSaving} onChange={setFallback} />
+        )}
       </VStack>
     </OnboardingCanvas>
   );

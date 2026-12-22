@@ -10,6 +10,7 @@ import { chromium, type BrowserContext, type Page } from "@playwright/test";
 import { createPublicClient, http, type Address } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { completeQaOnboarding } from "./extension-onboarding-qa-support";
+import { ETHEREUM_BACKUP_RPC, ETHEREUM_PRIMARY_RPC } from "../src/constants/externalUrls";
 import { RPC_URLS, VIEM_CHAINS } from "../src/constants/chainRegistry";
 
 const app = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -22,7 +23,7 @@ const profiles: string[] = [];
 const contexts: BrowserContext[] = [];
 const captures: Array<{ wallet: string; phase: string; method: string; params: unknown[]; path: string }> = [];
 let wallet = "", phase = "startup";
-const defaults = new Set([RPC_URLS[1], ...VIEM_CHAINS[1].rpcUrls.default.http].map((url) => new URL(url).host));
+const defaults = new Set([ETHEREUM_BACKUP_RPC, RPC_URLS[1], ...VIEM_CHAINS[1].rpcUrls.default.http].map((url) => new URL(url).host));
 const defaultAttempts: string[] = [];
 const reservation = createServer();
 await new Promise<void>((resolve) => reservation.listen(0, "127.0.0.1", resolve));
@@ -100,6 +101,12 @@ try {
     const input = page.getByLabel("RPC URL", { exact: true });
     await input.waitFor();
     await waitFor(async () => !!await input.inputValue(), "RPC settings load");
+    assert.equal(await input.inputValue(), ETHEREUM_PRIMARY_RPC);
+    const fallback = page.getByLabel("Automatic RPC fallback", { exact: true });
+    assert.equal(await fallback.isChecked(), true);
+    await fallback.focus();
+    await page.keyboard.press("Space");
+    assert.equal(await fallback.isChecked(), false);
     assert.equal(captures.filter((item) => item.wallet === wallet).length, 0, "opening settings must not probe the default RPC");
     if (wallet === "privateKey") {
       phase = "invalid";
@@ -126,6 +133,7 @@ try {
     await page.setViewportSize({ width: 360, height: 780 });
     await page.screenshot({ path: path.join(output, `${wallet}-rpc-narrow.png`), fullPage: true });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    assert.equal(await fallback.count(), 0);
     await input.press("Enter");
     await page.getByRole("button", { name: "Create new wallet", exact: true }).waitFor();
     assert.equal((await activeRpc(page))?.rpcUrl, rpcUrl);
@@ -166,6 +174,36 @@ try {
     await page.reload();
     assert.equal((await activeRpc(page))?.rpcUrl, rpcUrl, "wallet reload preserves the RPC");
     assert.deepEqual(defaultAttempts, [], "no attempts to contact a built-in Ethereum provider");
+    if (wallet === "privateKey") {
+      // Exercise real background transport and storage without contacting either public host.
+      phase = "fallback";
+      await worker.evaluate(({ primary, backup, local }) => {
+        const original = self.fetch.bind(self);
+        self.fetch = async (input, options) => {
+          const origin = new URL(input instanceof Request ? input.url : String(input)).origin;
+          if (origin === primary) return new Response("busy", { status: 429, headers: { "Retry-After": "30" } });
+          if (origin === backup) return original(local + "/backup", options);
+          return original(input, options);
+        };
+      }, { primary: ETHEREUM_PRIMARY_RPC, backup: ETHEREUM_BACKUP_RPC, local: origin });
+      const select = (rpcOnly: boolean) => page.evaluate(({ rpcUrl, rpcOnly }) => chrome.runtime.sendMessage({
+        type: "updateNetwork", chainName: "Ethereum", nextChainName: "Ethereum",
+        entry: { chainId: 1, rpcUrl, rpcOnly },
+      }), { rpcUrl: ETHEREUM_PRIMARY_RPC, rpcOnly });
+      const estimate = () => page.evaluate(({ from, to }) => chrome.runtime.sendMessage({
+        type: "estimateGas", tx: { from, to, value: "0x0", chainId: 1 }, accountAddress: from,
+      }), { from: account.address, to: token });
+      assert.equal((await select(false)).success, true);
+      const reviewed = await estimate();
+      assert.ok(BigInt(reviewed.gasLimit) > 0n && !reviewed.estimationFailed);
+      const backupCount = () => captures.filter(item => item.path === "/backup").length;
+      const before = backupCount();
+      assert.ok(captures.some(item => item.path === "/backup" && item.method === "eth_estimateGas"));
+      assert.equal((await select(true)).success, true);
+      assert.match((await estimate()).error, /rate limiting|unavailable/i);
+      assert.equal(backupCount(), before, "cached client must respect the opt-out");
+      assert.deepEqual(defaultAttempts, []);
+    }
     await context.close();
     contexts.splice(contexts.indexOf(context), 1);
   }

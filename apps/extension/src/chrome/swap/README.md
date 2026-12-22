@@ -15,6 +15,7 @@ Focused ownership:
 - `erc20.ts` owns balance/allowance reads and standard approval calldata.
 - `permit2.ts` owns canonical Permit2 allowance reads and approval calldata.
 - `tokenInfo.ts` owns native/onchain metadata resolution and its 30-day cache.
+  Only address-pinned fee tokens use Multicall3 for metadata.
 - `tokenListCodec.ts` validates and caps token catalogs at 10,000 entries;
   `tokenListPolicy.ts` is the pure pinned-token merge rule; `tokenList.ts` owns
   the upstream 24-hour list cache.

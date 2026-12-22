@@ -93,6 +93,7 @@ export async function approveDappNetworkRequest({
         ...networksInfo,
         [existingName]: {
           ...current,
+          ...(current.chainId === 1 && current.rpcUrl !== requestedEntry.rpcUrl ? { rpcOnly: true } : {}),
           rescueUseRpc: current.rpcUrl === requestedEntry.rpcUrl ? current.rescueUseRpc : undefined,
           rpcUrl: requestedEntry.rpcUrl,
           hidden: undefined,

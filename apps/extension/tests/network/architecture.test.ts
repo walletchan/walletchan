@@ -91,7 +91,8 @@ test("network source freezes egress and storage security constants", async () =>
   const rpc = await source("network/rpcClient.ts");
   assert.match(rpc, /MAX_RPC_REQUEST_BYTES = 1_000_000/);
   assert.match(rpc, /MAX_RPC_RESPONSE_BYTES = 8_000_000/);
-  assert.match(rpc, /MAX_CONCURRENT_RPC_REQUESTS = 24/);
+  assert.match(await source("network/rpcScheduler.ts"), /MAX_CONCURRENT_RPC_REQUESTS = 24/);
+  assert.match(rpc, /scheduledRpcFetch/);
   assert.match(rpc, /RPC transport target changed unexpectedly/);
 
   const forwarding = await source("network/safeRpcForwarding.ts");

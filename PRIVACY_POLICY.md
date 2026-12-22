@@ -43,6 +43,7 @@ metadata such as your IP address, subject to their own policies.
 | Feature/service | Information used | Purpose |
 | --- | --- | --- |
 | Configured blockchain RPCs | Addresses, chain queries, contract calls and signed transaction submissions | Read balances/state, estimate or simulate and submit transactions |
+| Optional Ethereum RPC fallback | Addresses and unsigned transaction data for balance checks, gas estimates and simulations | When PublicNode cannot serve a read, WalletChan can retry through dRPC. Disable this in Ethereum network settings or choose a custom RPC. |
 | WalletChan APIs and upstream portfolio, price, token and contract-data services | Addresses, chains, token contracts and requested public metadata | Portfolio, prices, labels, calldata and clear-signing information |
 | Swap, bridge and gas services, including Pimlico | Route/quote parameters, accounts and transaction or UserOperation details required for the request | Quotes, fee-token payment, simulation, submission and status |
 | Safe configuration/transaction services | Public Safe addresses, configuration, proposals and owner confirmations | Discover and manage imported Safe accounts |

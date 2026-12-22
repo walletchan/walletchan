@@ -158,3 +158,17 @@ test("background delegates gas/simulation routes before unknown handling", async
     assert.doesNotMatch(source, new RegExp(`case ["']${messageType}["']`));
   }
 });
+
+test("failed single and batch estimates resolve with a retryable error without remote text or invented balances", async () => {
+  const dependencies = createDependencies([]);
+  const unavailable = async () => { throw Object.assign(new Error("private endpoint details"), { status: 429 }); };
+  const route = createBackgroundGasSimulationMessageRouter({
+    ...dependencies, estimateGas: unavailable, estimateBatchGasSequential: unavailable,
+  });
+  for (const type of ["estimateGas", "estimateBatchGasSequential"]) {
+    const result = await new Promise<any>(resolve => route({ type }, resolve));
+    assert.deepEqual(Object.keys(result), ["error"]);
+    assert.match(result.error, /rate limiting/i);
+    assert.doesNotMatch(result.error, /private endpoint/);
+  }
+});

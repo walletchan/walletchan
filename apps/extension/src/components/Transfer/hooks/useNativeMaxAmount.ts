@@ -46,7 +46,7 @@ export function useNativeMaxAmount({
       { type: "estimateGas", tx, accountAddress: fromAddress },
       (estimate: GasEstimate | undefined) => {
         if (cancelled) return;
-        if (chrome.runtime.lastError || !estimate) {
+        if (chrome.runtime.lastError || !estimate?.gasLimit) {
           setMaxAmount(null);
           return;
         }

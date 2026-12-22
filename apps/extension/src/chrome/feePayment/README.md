@@ -17,6 +17,7 @@ Implemented modules:
 - `paymaster.ts` computes the token bound and exact approval.
 - `prepareUserOperation.ts` assembles the final unsigned provider envelope.
 - `chainState.ts` owns delegation, nonce, balance, and allowance reads.
+  It batches catalog balances only for review and retains unknown balances on RPC failure.
 - `capabilities.ts` gates pinned single/ERC-5792/cross-dapp/Safe-execution
   requests and account types.
 - `crossDappRequest.ts` resolves the active assembled batch and projects its

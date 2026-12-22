@@ -372,7 +372,7 @@ function MultiTxGasEstimateDisplay({
                 accountAddress: item.tx.from,
               },
               (result: GasEstimate) => {
-                if (chrome.runtime.lastError) {
+                if (chrome.runtime.lastError || !result?.gasLimit) {
                   resolve(null);
                   return;
                 }
@@ -401,7 +401,7 @@ function MultiTxGasEstimateDisplay({
             chainId: transactions[0]?.tx.chainId,
           },
           (results: GasEstimate[]) => {
-            if (chrome.runtime.lastError || !results) {
+            if (chrome.runtime.lastError || !Array.isArray(results)) {
               resolve(null);
               return;
             }
@@ -456,8 +456,8 @@ function MultiTxGasEstimateDisplay({
         },
         (results: GasEstimate[]) => {
           if (cancelled) return;
-          if (chrome.runtime.lastError || !results) {
-            setError("Gas estimate unavailable");
+          if (chrome.runtime.lastError || !Array.isArray(results)) {
+            setError((results as { error?: string })?.error || "Gas estimate unavailable");
             setLoading(false);
             return;
           }
@@ -518,20 +518,13 @@ function MultiTxGasEstimateDisplay({
       // the real broadcast lands fine. Independently, some Base RPCs honour
       // stateOverride on eth_call but not on eth_estimateGas — so the
       // needsAuthorization=true wrapped-estimate path is also flaky on a
-      // subset of providers. To stay honest — and avoid false-positive "may
-      // revert" banners on batches that work onchain — we fire a per-call
-      // sequential estimate in parallel (eth_simulateV1 → bytecode injection
-      // → per-call with state persistence) and splice the summed gas in if
-      // the wrapped estimate failed. The asset sim already relies on the
-      // same estimateBatchGasSequential machinery, so this matches its
-      // verdict. Gated on PK/SP + batchedTx + multi-call so it fires for
-      // both atomic-7702 sub-cases (already-delegated and needs-auth) without
-      // catching Bankr-atomic (accountType === "bankr") or non-atomic
-      // (batchedTx undefined) paths.
+      // subset of providers. Measure inner calls only after the wrapper
+      // fails. Running both up front duplicates balance, fee and simulation
+      // requests on every successful review.
       const wantsAtomic7702Fallback =
         isLocalSigningAccount && !!batchedTx && transactions.length > 1;
 
-      const fallbackPromise: Promise<GasEstimate[] | null> =
+      const estimateInnerCalls = (): Promise<GasEstimate[] | null> =>
         wantsAtomic7702Fallback
           ? new Promise((resolve) => {
               chrome.runtime.sendMessage(
@@ -546,7 +539,7 @@ function MultiTxGasEstimateDisplay({
                   chainId: transactions[0]?.tx.chainId,
                 },
                 (results: GasEstimate[]) => {
-                  if (chrome.runtime.lastError || !results) {
+                  if (chrome.runtime.lastError || !Array.isArray(results)) {
                     resolve(null);
                     return;
                   }
@@ -556,6 +549,7 @@ function MultiTxGasEstimateDisplay({
             })
           : Promise.resolve(null);
 
+      let rpcError: string | undefined;
       const promises = toEstimate.map(
         (item) =>
           new Promise<GasEstimate | null>((resolve) => {
@@ -576,8 +570,9 @@ function MultiTxGasEstimateDisplay({
                   ? { eip7702Delegate, eip7702AuthCount: 1 }
                   : {}),
               },
-              (result: GasEstimate) => {
-                if (chrome.runtime.lastError) {
+              (result: GasEstimate & { error?: string }) => {
+                if (chrome.runtime.lastError || !result?.gasLimit) {
+                  rpcError = result?.error;
                   resolve(null);
                   return;
                 }
@@ -587,12 +582,18 @@ function MultiTxGasEstimateDisplay({
           }),
       );
 
-      Promise.all([Promise.all(promises), fallbackPromise]).then(
-        ([results, fallbackResults]) => {
+      Promise.all(promises).then(
+        async (results) => {
           if (cancelled) return;
-
+          if (isLocalSigningAccount && results.some(result => !result)) {
+            setError(rpcError || "Gas estimate unavailable");
+            setLoading(false);
+            return;
+          }
           let finalResults = results;
           const wrapped = results[0];
+          const fallbackResults = wrapped?.estimationFailed ? await estimateInnerCalls() : null;
+          if (cancelled) return;
           if (
             wantsAtomic7702Fallback &&
             results.length === 1 &&

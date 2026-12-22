@@ -140,14 +140,9 @@ export interface ChainEntry {
   isBankrSupported: boolean;
   /** Whether 0x Swap API supports this chain */
   isSwapSupported: boolean;
-  /**
-   * Whether this chain supports EIP-7702 (Pectra activation live). When true,
-   * PK/SP accounts can authorize a smart-contract delegate (the MM
-   * EIP7702StatelessDeleGator by default) and execute atomic batches as a
-   * single tx. When false, PK/SP batches fall back to auto-sequential.
-   * Custom chains can opt in by configuring a delegate in Account Settings,
-   * regardless of this flag.
-   */
+  /** Native type-4 support. Only a verified false excludes delegation probes. */
+  supportsSetCodeTransactions?: boolean;
+  /** WalletChan can authorize its default delegate on this chain. */
   isEip7702Supported?: boolean;
   /** CoinGecko token ID for native token price lookups (undefined = no price) */
   coingeckoTokenId?: string;
@@ -238,6 +233,7 @@ export const MAINNET_CHAIN_REGISTRY: readonly ChainEntry[] = [
     isOpStack: false,
     isBankrSupported: false,
     isSwapSupported: true,
+    supportsSetCodeTransactions: false,
     isEip7702Supported: false,
     coingeckoTokenId: "avalanche-2",
     coingeckoPlatformId: "avalanche",
@@ -386,6 +382,7 @@ export const MAINNET_CHAIN_REGISTRY: readonly ChainEntry[] = [
     isOpStack: false,
     isBankrSupported: false,
     isSwapSupported: true,
+    supportsSetCodeTransactions: false,
     isEip7702Supported: false,
     coingeckoTokenId: "hyperliquid",
     coingeckoPlatformId: "hyperevm",
@@ -555,7 +552,8 @@ export const MAINNET_CHAIN_REGISTRY: readonly ChainEntry[] = [
     isOpStack: false,
     isBankrSupported: false,
     isSwapSupported: true,
-    isEip7702Supported: false,
+    // Verified type-4 execution and the v1.3 delegate independently of MetaMask's list.
+    isEip7702Supported: true,
     coingeckoTokenId: "plasma",
     coingeckoPlatformId: "plasma",
     geckoTerminalNetworkId: "plasma",
@@ -699,6 +697,7 @@ export const MAINNET_CHAIN_REGISTRY: readonly ChainEntry[] = [
     isOpStack: true,
     isBankrSupported: false,
     isSwapSupported: true,
+    supportsSetCodeTransactions: true,
     isEip7702Supported: false,
     coingeckoTokenId: "ethereum",
     coingeckoPlatformId: "world-chain",
@@ -719,6 +718,7 @@ export const MAINNET_CHAIN_REGISTRY: readonly ChainEntry[] = [
     isOpStack: false,
     isBankrSupported: false,
     isSwapSupported: false,
+    supportsSetCodeTransactions: false,
     isEip7702Supported: false,
     coingeckoTokenId: "ethereum",
     coingeckoPlatformId: "zksync",
@@ -791,6 +791,7 @@ export const TESTNET_CHAIN_REGISTRY: readonly ChainEntry[] = NATIVE_TESTNET_SPEC
       isBankrSupported: false,
       isSwapSupported: false,
       isEip7702Supported: testnet.isEip7702Supported ?? false,
+      supportsSetCodeTransactions: undefined,
       supportsFlashblocks: undefined,
       supportsSyncSend: undefined,
       coingeckoPlatformId: undefined,
@@ -851,6 +852,12 @@ for (const c of CHAIN_REGISTRY) {
 
 export const ALLOWED_CHAIN_IDS = new Set(CHAIN_REGISTRY.map((c) => c.chainId));
 
+// An unverified network may still have a compatible onchain delegation.
+// This filter is only for EOA capability discovery, never batch intake.
+export const EIP7702_DISCOVERY_CHAIN_IDS = new Set(
+  CHAIN_REGISTRY.filter(chain => chain.supportsSetCodeTransactions !== false).map(chain => chain.chainId)
+);
+
 export const BANKR_SUPPORTED_CHAIN_IDS = new Set(
   CHAIN_REGISTRY.filter((c) => c.isBankrSupported).map((c) => c.chainId)
 );
@@ -902,8 +909,8 @@ export const EIP7702_SUPPORTED_CHAIN_IDS = new Set(
 /**
  * MetaMask EIP7702StatelessDeleGator v1.3 — the default delegate WalletChan
  * authorizes for PK/SP accounts. CREATE2-deployed at the same address on
- * every chain via the canonical factory; verified on every WalletChan
- * built-in chain. Non-upgradeable, no admin, no owner. Audited by Cyfrin
+ * supported chains. A deployment alone does not establish native type-4
+ * transaction support. Non-upgradeable, no admin, no owner. Audited by Cyfrin
  * (Apr 2025). Source: https://github.com/MetaMask/delegation-framework.
  *
  * Implements ERC-7821 `execute(bytes32 mode, bytes executionData)`, which is

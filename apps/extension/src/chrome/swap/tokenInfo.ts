@@ -5,6 +5,9 @@ import {
   NATIVE_TOKEN_ADDRESS,
   TOKEN_METADATA_CACHE_TTL_MS,
 } from "./constants";
+import { getPimlicoFeeToken } from "../feePayment/tokens";
+import { rpcFailureReason } from "../network/rpcDiagnostics";
+import { MULTICALL3_ADDRESS } from "../simulation/constants";
 import { createSwapPublicClient } from "./rpcClient";
 import type { TokenInfo } from "./types";
 
@@ -79,23 +82,30 @@ async function fetchTokenInfoOnchain(
   const client = await createSwapPublicClient(chainId);
   if (!client) return null;
 
+  const address = tokenAddress as Address;
+  const contracts = [
+    { address, abi: erc20Abi, functionName: "name" },
+    { address, abi: erc20Abi, functionName: "symbol" },
+    { address, abi: erc20Abi, functionName: "decimals" },
+  ] as const;
+  // Limit the changed msg.sender to known tokens. Unknown contracts keep
+  // their independent calls and cannot influence each other's metadata.
+  if (getPimlicoFeeToken(chainId, address)) {
+    try {
+      const [name, symbol, decimals] = await client.multicall({
+        contracts, multicallAddress: MULTICALL3_ADDRESS, allowFailure: false,
+      });
+      return { name, symbol, decimals };
+    } catch (error) {
+      // A fork may lack Multicall3. Don't fan out after a transport failure.
+      if (rpcFailureReason(error)) return null;
+    }
+  }
   try {
     const [name, symbol, decimals] = await Promise.all([
-      client.readContract({
-        address: tokenAddress as Address,
-        abi: erc20Abi,
-        functionName: "name",
-      }),
-      client.readContract({
-        address: tokenAddress as Address,
-        abi: erc20Abi,
-        functionName: "symbol",
-      }),
-      client.readContract({
-        address: tokenAddress as Address,
-        abi: erc20Abi,
-        functionName: "decimals",
-      }),
+      client.readContract(contracts[0]),
+      client.readContract(contracts[1]),
+      client.readContract(contracts[2]),
     ]);
     return { name, symbol, decimals };
   } catch {

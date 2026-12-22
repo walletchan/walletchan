@@ -271,12 +271,14 @@ export async function resolveActiveDelegate(params: {
   accountAddress: Address;
   chainId: number;
   rpcUrl: string;
+  /** Capability discovery only needs the live resolution, never the display mirror. */
+  includeCustomDelegate?: boolean;
 }): Promise<DelegateResolution> {
   const { accountId, accountAddress, chainId, rpcUrl } = params;
 
   const [onchainRead, customDelegate] = await Promise.all([
     readOnchainDelegate(rpcUrl, chainId, accountAddress),
-    getCustomDelegate(accountId, chainId),
+    params.includeCustomDelegate === false ? null : getCustomDelegate(accountId, chainId),
   ]);
 
   if (!onchainRead.ok) {

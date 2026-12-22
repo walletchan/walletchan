@@ -113,6 +113,31 @@ test("capabilities re-read a stale connected Gridplus snapshot and omit support 
   }
 });
 
+test("enabled GridPlus advertises default deployments locally only on intake chains", async () => {
+  let probes = 0;
+  const module = await load("batch/batchCapabilities", {
+    "../gridplus/executionPolicy": policy,
+    "../accounts/repository": { getAccountById: async () => account },
+    "../hardware/accountCapabilities": {
+      getAccountTypeCapabilities: () => ({ erc5792Batch: true }),
+      supportsEoa7702Execution: () => true,
+    },
+    "../../constants/chainRegistry": { EIP7702_DISCOVERY_CHAIN_IDS: new Set([1]) },
+    "../../lib/chains": {
+      getStoredNetworksInfo: async () => ({}),
+      getResolvedChains: () => [1, 12345].map(chainId => ({ chainId, rpcUrl: "https://rpc.example" })),
+    },
+    "../../utils/delegationResolution": {
+      hasDefaultDelegateForChain: () => true,
+      resolveActiveDelegate: async () => { probes++; return { delegate: null }; },
+    },
+  }, true);
+  const result = await module.handleWalletGetCapabilities(account.address, undefined, account);
+  assert.deepEqual(Object.keys(result), ["0x1"]);
+  assert.equal(result["0x1"].atomic.status, "supported");
+  assert.equal(probes, 0);
+});
+
 test("injected and WalletConnect sendCalls fail before queueing or device work when disabled", async () => {
   const results: any[] = [];
   const module = await load("batch/batchRequestIntake", {

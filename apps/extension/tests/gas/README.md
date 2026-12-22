@@ -1,5 +1,6 @@
 # Gas estimation tests
 
+- `rpcReview.test.ts` exercises disabled confirmation, Retry and recovery in single and batch previews.
 - `architecture.test.ts` freezes all three compatibility-facade identities,
   one-way dependencies, and per-module audit budgets.
 - `policy.test.ts` freezes EIP-7702 gas overhead, fee-history percentiles and

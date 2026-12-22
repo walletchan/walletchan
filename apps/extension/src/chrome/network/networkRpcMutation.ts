@@ -1,9 +1,6 @@
 import type { NetworkEntry } from "@/types";
 import { cleanSavedRpcEndpoints } from "./customNetworkValidation";
-import {
-  getNetworkRpcEndpoints,
-  moveNetworkRpcEndpoints,
-} from "./rpcHistoryRepository";
+import { getNetworkRpcEndpoints, moveNetworkRpcEndpoints } from "./rpcHistoryRepository";
 
 export async function reconcileNetworkRpcEndpoints(args: {
   current: NetworkEntry;
@@ -49,8 +46,11 @@ export function builtInRpcUpdate(
   // to a different RPC. Only keep it for the exact same endpoint.
   const useRpc = rescueSubmission === "rpc" ||
     (rescueSubmission === undefined && current.rescueUseRpc && current.rpcUrl === cleaned.rpcUrl);
+  const preference = (input as NetworkEntry)?.rpcOnly;
+  const rpcOnly = typeof preference === "boolean" ? preference : current.rpcOnly || current.rpcUrl !== cleaned.rpcUrl;
   return {
     chainId: current.chainId,
+    ...(current.chainId === 1 && rpcOnly ? { rpcOnly: true } : {}),
     rpcUrl: cleaned.rpcUrl,
     ...(useRpc ? { rescueUseRpc: true } : {}),
     explorer: Object.prototype.hasOwnProperty.call(input, "explorer") ? cleaned.explorer : current.explorer,

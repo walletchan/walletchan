@@ -16,8 +16,10 @@ description: Research and verify EVM chain metadata, WalletChan feature support,
    - `_docs/7702.md` when EIP-7702 support is relevant
    - `_docs/GAS_ABSTRACTION.md` for every built-in EVM chain addition, because
      token-paid gas support is an explicit per-chain capability
-2. Verify current facts from primary/live sources. Chain support, API support,
-   and contract deployments are unstable; do not rely on memory.
+2. Before live research, apply the [recorded EIP-7702 exclusions](../../../_docs/7702.md#mainnets-excluded-from-eip-7702-checks).
+   Skip routine 7702 rechecks for Avalanche C-Chain (43114), ZKsync Era (324)
+   and HyperEVM (999). Revisit only on explicit request or new evidence of
+   native type-4 activation. Verify other facts from primary/live sources.
 3. Run the helper when network access is available:
    ```bash
    node .agents/skills/walletchan-chain-research/scripts/research_chain.mjs \
