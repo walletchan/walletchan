@@ -32,7 +32,7 @@ test("low Ethereum fees are accepted, replaced, and mined on a local EVM", {
     let ready = false;
     for (let i = 0; i < 100; i++) {
       if (spawnError) throw spawnError;
-      try { await client.getChainId(); ready = true; break; } catch {}
+      try { await client.getChainId(); ready = true; break; } catch { /* Wait for the local node to start. */ }
       await new Promise(resolve => setTimeout(resolve, 50));
     }
     assert.ok(ready, "local node started");

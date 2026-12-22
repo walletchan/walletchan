@@ -14,29 +14,34 @@ feature-local hooks below. Keep it free of RPC/storage implementations.
 - `BuyTokenCard.tsx` owns the read-only quoted output presentation.
 - `SwapQuoteSection.tsx` renders quote details, bridge recovery, ETA, warnings,
   and slippage settings.
-- `SwapTokenControls.tsx` contains the shared token trigger, address actions,
-  and direction icon.
+- `SwapTokenControls.tsx` contains address actions and the direction icon.
 - `SwapConfirmation.tsx` reviews staged same-chain and bridge actions.
+- `ReviewDestination.tsx` shares exact minimum and recipient rows with multi-token reviews.
+- `TransactionsDisclosure.tsx` groups calls for Swap and single-network multi-token reviews.
 - `SwapDecisionSummary.tsx` keeps the pinned signer, shared fee-token selector,
   and native multi-call gas editor in the non-scrolling confirmation footer.
 - Picker modules (`BridgeChainToken*`, `TokenPicker*`, and `TokenSelector`) own
-  token/chain discovery and selection presentation. The bridge picker uses one
-  token/address search, balance-prioritized network chips, compact popular-token
-  shortcuts, then wallet holdings and the remaining catalog.
+  token and network selection. `TokenPickerContent` puts holdings first and
+  integrates popular choices into the catalog. Only contract identity, never
+  a shared symbol, can remove a duplicate.
+- `useTokenPage` and `TokenPageControls` share a 60-row page across local
+  results and background search. Send browses the catalog directly. Swap
+  and Bridge supplement Bungee results only during search.
 
-Send and Swap/Bridge token discovery share the compact `on <network> v`
-network button. It opens the shared searchable network selector as a nested
-screen; selection updates the owning Send, sell, or receive chain and returns
+Send and Swap share the network switcher in the picker header. It opens a
+searchable nested screen. Selection updates the owning Send, sell, or receive chain and returns
 to the refreshed token list without committing a token choice.
+In the single swap form, both pickers show the full list. Selecting the other
+field's asset on the same chain moves it to the edited field and clears the
+previous field, amount and quote. The flip button still exchanges both sides.
 For Safe accounts, both sell and receive browsers keep undeployed networks
 visible but disabled, rank verified deployments first, and constrain the
 generic cached-token default to that verified set.
 
-The compact wallet form gives each amount field a full row, keeps its fiat
-conversion inside that field, and separates network and token into compact
-header pills above the amount. Network pills open a searchable vertical browser
-with funded networks ordered by portfolio value, followed by Ethereum and then
-the remaining unfunded networks alphabetically; token pills open holdings and
+Both cards use Send's shared asset selector above the amount and conversion.
+The pay card puts the compact slider between the amount and balance. The network button opens
+a searchable list ordered by portfolio value, followed by Ethereum and then
+the remaining unfunded networks alphabetically. The token button opens holdings and
 catalog discovery for the selected network. The network browser is the shared
 wallet selector also used by Send and homepage portfolio filtering. A
 generic Swap entry starts from the highest-value funded token in the cached
@@ -81,6 +86,7 @@ message, RPC, or storage effects except the existing explorer/copy actions in
 
 - `prepareSameChainSwap.ts` obtains a firm quote and stages allowance, Permit2,
   and swap calls.
+- `swapValue.ts` checks each firm native debit before calls are grouped.
 - `prepareBridgeSwap.ts` refreshes the expiring Bungee route and stages approval
   and bridge calls.
 - `swapBatchPlan.ts` preserves the Bankr atomic, private-key/seed EIP-7702, and
@@ -117,3 +123,14 @@ existing SwapConfirmation/price-impact components. It also owns the one-shot
 resume trigger after normal form readiness. Durable context contains inputs,
 never acknowledgement state. Inline and restored Refresh use the same pinned
 account navigation and ordinary firm-quote preparation after unsigned rejection.
+
+The optional MultiToken screen shares the buy controller, slippage preference,
+price-impact acknowledgement, preparation and execution adapters. It defers
+batch planning until all firm calls for a network are ready. See
+`../MultiToken/README.md` for selection, gas and submission boundaries.
+
+- useRescueRecipient.tsx adds a recipient to compromised swap and bridge forms.
+  ReviewDestination.tsx checks the destination. RescueSwap.tsx retains firm
+  price-impact consent and uses the shared rescue payer footer.
+  Both preparation helpers request the alternate recipient and carry the
+  worker quote pin for the sponsored transaction.

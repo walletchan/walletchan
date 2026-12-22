@@ -1,11 +1,18 @@
 # Account Picker
 
 `AccountPickerScreen.tsx` owns the shared searchable, reorderable account list
-used by the public-home account switcher and Settings → Accounts. Its explicit
-`select` mode delegates row activation to account switching; `manage` mode
-delegates the same row activation to account settings and never changes the
-active account. The parent owns navigation, add-account routing, and refreshed
-account state.
+used by the public-home account switcher and Settings → Accounts.
+In Rescue, the filtered list only selects a source. After selection, the
+header’s + imports a private key. Rescue hides the add-account row and
+disables reordering. The selection-only picker uses two lines with centered
+actions. Named accounts keep the address visible when an ENS name truncates.
+The wallet type stays searchable and accessible at narrow widths. The home and Settings pickers also use the two-line layout for compromised
+accounts. The badge shares the name or wallet-type line, with reorderable
+rows placing actions on the opposite line to keep the address visible.
+
+In `select` mode, choosing a row selects an account. In `manage` mode it
+opens account settings and keeps the active account unchanged. The parent
+owns navigation, add-account routing and refreshed account state.
 
 The home switcher portals through FullScreenPickerLayer. That layer uses native
 inert for the covered app, without aria-hidden on its still-focused trigger.

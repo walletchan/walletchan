@@ -1,6 +1,7 @@
 import { isHardwareAccountType } from "@/chrome/hardware/accountCapabilities";
+import { SponsoredConfirmationScreen } from "../Rescue/SponsoredCalls";
+import { requestTarget } from "@/chrome/rescue/sponsoredTypes";
 import { memo, useEffect, useState } from "react";
-import { ConfirmationScreen } from "@/components/ui";
 import { getChainConfig } from "@/constants/chainConfig";
 import { useNetworks } from "@/contexts/NetworksContext";
 import { getResolvedChainById } from "@/lib/chains";
@@ -29,7 +30,7 @@ import { createTransactionApprovalCleanup } from "./approvalCleanupAdapter";
 import { useImpersonatedTransactionCapability } from "./useImpersonatedTransactionCapability";
 
 function TransactionConfirmation({
-  txRequest,
+  txRequest, rescueAccount,
   currentIndex,
   totalCount,
   isInSidePanel,
@@ -78,7 +79,7 @@ function TransactionConfirmation({
     resolvedChain?.nativeCurrency.symbol,
   );
   const review = useTransactionReviewState(txRequest, accountType);
-  const transactionNonce = useTransactionNonce(txRequest.id, accountType);
+  const transactionNonce = useTransactionNonce(txRequest.id, rescueAccount ? undefined : accountType);
   useEffect(() => {
     if (review.forceInclusion || replacement) {
       setFeePaymentToken("native");
@@ -216,7 +217,7 @@ function TransactionConfirmation({
   );
 
   return (
-    <ConfirmationScreen
+    <SponsoredConfirmationScreen
       title={screenTitle}
       onBack={onBack}
       trailing={
@@ -255,7 +256,7 @@ function TransactionConfirmation({
       outcome={
         isPrivacyShield ? (
           <PrivacyShieldTransactionOutcome txRequest={txRequest} />
-        ) : <TransactionOutcome
+        ) : <TransactionOutcome compact={!!rescueAccount && !txRequest.trustedInternal}
           txRequest={txRequest}
           iconChipBg={iconChipBg}
           isInternalWalletChan={metadata.isInternalWalletChan}
@@ -320,19 +321,19 @@ function TransactionConfirmation({
           clearSigningMatched={review.clearSigningMatched}
           parsedApproval={review.parsedApproval}
           isErc7715PermissionRevoke={isErc7715PermissionRevoke}
-          canBatchAccount={batch.canBatchAccount}
+          canBatchAccount={!rescueAccount && batch.canBatchAccount}
           addToBatchDisabledReason={batch.addToBatchDisabledReason}
           isAddingToBatch={actions.isAddingToBatch}
           batchedCount={batch.batchedCount}
           forceInclusion={review.forceInclusion}
-          forceInclusionInfo={review.forceInclusionInfo}
+          forceInclusionInfo={rescueAccount ? null : review.forceInclusionInfo}
           onFunctionName={setDecodedFunctionName}
           onAddToBatch={actions.handleAddToBatch}
           onForceInclusionChange={review.setForceInclusion}
           isReadOnly={actions.state === "submitting" || actions.isRejecting || actions.isRetrying}
           feePaymentToken={feePaymentToken}
           feePaymentQuote={feePaymentQuote}
-          showTransactionNonce={usesEditableNonce}
+          showTransactionNonce={!rescueAccount && usesEditableNonce}
           transactionNonce={transactionNonce.value}
           transactionNonceLoading={transactionNonce.loading}
           transactionNonceError={transactionNonce.error}
@@ -341,15 +342,14 @@ function TransactionConfirmation({
           onTransactionNonceRetry={transactionNonce.retry}
         />
       }
-      actionSummary={
-        <TransactionDecisionSummary
+      actionSummary={!rescueAccount && <TransactionDecisionSummary
           key={actions.retryRevision}
           onGasLoadingChange={review.setGasLoading}
           txRequest={txRequest}
           accountType={accountType}
           gasEstimateKey={review.gasEstimateKey}
           forceInclusion={review.forceInclusion}
-          forceInclusionInfo={review.forceInclusionInfo}
+          forceInclusionInfo={rescueAccount ? null : review.forceInclusionInfo}
           destinationChainName={resolvedChainName}
           isValueMalformed={review.isValueMalformed}
           lockNativeFeePayment={!!replacement}
@@ -366,6 +366,13 @@ function TransactionConfirmation({
       actionNotice={(actions.error || review.simulationUnavailable || accountType === "impersonator" || isLedgerWaiting) ?
         <TransactionActionNotice actions={actions} accountType={accountType} simulationUnavailable={review.simulationUnavailable}
           canSendImpersonatedTransaction={canSendImpersonatedTransaction} hardwareWaiting={isLedgerWaiting} /> : undefined}
+      sponsorship={rescueAccount && {
+        source: rescueAccount, chainId: tx.chainId, target: requestTarget(txRequest), onSubmitted: onConfirmed,
+        allowForward: !txRequest.trustedInternal, simulationReverted: review.simulationReverted,
+        functionName: decodedFunctionName,
+        disabled: review.isValueMalformed || review.isCalldataMalformed || !review.splitState.ready ||
+          actions.isRejecting || actions.isRetrying || review.simulationLoading || actions.state !== "ready",
+      }}
       confirmAction={<TransactionPrimaryAction actions={actions} accountType={accountType}
         canSendImpersonatedTransaction={canSendImpersonatedTransaction} rejectButton={rejectButton}
         disabledReason={confirmDisabledReason} simulationReverted={review.simulationReverted}

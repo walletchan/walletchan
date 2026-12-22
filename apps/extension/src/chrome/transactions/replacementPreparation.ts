@@ -57,6 +57,8 @@ function replacementEligibilityError(
   }
   if (tx.replacedByTxId) return "A newer replacement already exists";
   if (
+    tx.rescueMeta ||
+    tx.sponsoredMeta ||
     tx.forceInclusionMeta ||
     tx.userOperationHash ||
     tx.feePaymentToken ||
@@ -65,6 +67,7 @@ function replacementEligibilityError(
     return "This transaction submission type cannot be replaced";
   }
   if (!account) return "The transaction account is no longer available";
+  if (account.compromised) return "Sponsored rescues cannot be replaced. Check the original hash in Rescue funds.";
   if (!getAccountTypeCapabilities(account.type).transactionReplacement) {
     return "Speed Up and Cancel require a local or hardware account";
   }

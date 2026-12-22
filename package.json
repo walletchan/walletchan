@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "ui:context": "node scripts/ui-context.mjs",
+    "ui:review": "node scripts/ui-review.mjs",
+    "check:guidance": "node scripts/check-guidance.mjs",
     "dev:extension": "pnpm --filter @walletchan/extension dev",
     "dev-sepolia:extension": "pnpm --filter @walletchan/extension dev:sepolia",
     "dev:extension-preview": "pnpm --filter @walletchan/extension dev:preview",

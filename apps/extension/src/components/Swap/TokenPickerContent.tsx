@@ -1,23 +1,17 @@
-import type { RefObject } from "react";
-import {
-  Box,
-  Button,
-  Flex,
-  HStack,
-  Image,
-  Spinner,
-  Text,
-  VStack,
-} from "@chakra-ui/react";
 import { CheckIcon } from "@chakra-ui/icons";
+import {
+  Box, Popover, PopoverBody, PopoverContent, PopoverTrigger, Portal, Text,
+} from "@chakra-ui/react";
+import type { RefObject } from "react";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
-import type { TokenListEntry } from "@/chrome/swapApi";
-import { TokenSymbolFallback } from "@/components/Swap/TokenSymbolFallback";
+import { KNOWN_TOKEN_LOGOS } from "@/chrome/tokens/tokenLogoConstants";
+import { WALLETCHAN_ICON_URL } from "@/constants/externalUrls";
+import SafeImage from "@/components/SafeImage";
+import { TokenPickerNetworkButton } from "@/components/shared/TokenPickerNetworkButton";
 import {
   FullScreenPicker,
   FullScreenPickerEmpty,
   FullScreenPickerGroup,
-  FullScreenPickerScopes,
   FullScreenPickerSearch,
   ListItem,
   ListItemContent,
@@ -25,333 +19,209 @@ import {
   ListItemMedia,
   ListItemMeta,
   ListItemTitle,
+  SkeletonRow,
 } from "@/components/ui";
 import { truncateAddress } from "@/lib/addressUtils";
 import { formatUsd } from "@/lib/currencyFormatUtils";
 import { formatTokenBalance } from "@/lib/tokenFormatUtils";
-import { TokenPickerNetworkButton } from "@/components/shared/TokenPickerNetworkButton";
+import { TokenPageControls, type TokenNavigation } from "./TokenPageControls";
+import { TokenAddressRow } from "./SwapTokenControls";
+import { TokenSymbolFallback } from "./TokenSymbolFallback";
 
 interface TokenPickerContentProps {
+  title: string;
+  backLabel?: string;
+  onBack: () => void;
+  chainId: number;
+  chainName: string;
+  onOpenNetworkPicker?: () => void;
   inputRef: RefObject<HTMLInputElement>;
   search: string;
   onSearchChange: (value: string) => void;
-  onBack: () => void;
-  popularTokens: PortfolioToken[];
-  visibleHoldings: PortfolioToken[];
-  visibleRest: TokenListEntry[];
-  remainingTokenCount: number;
-  onShowMore: () => void;
-  onSelectHolding: (token: PortfolioToken) => void;
-  onSelectListEntry: (token: TokenListEntry) => void;
-  onSelectPortfolio: (token: PortfolioToken) => void;
-  isSelectedAddress: (address: string) => boolean;
+  holdings: readonly PortfolioToken[];
+  catalog: readonly PortfolioToken[];
+  navigation: TokenNavigation;
+  loading: boolean;
+  noNetworks?: boolean;
+  customToken?: PortfolioToken | null;
+  customLoading?: boolean;
+  customError?: string | null;
+  onSelectCustomToken?: () => void;
+  isSelectedToken: (token: PortfolioToken) => boolean;
   resolveLogo: (url: string | undefined) => string | undefined;
-  customTokenLoading?: boolean;
-  customTokenError?: string | null;
-  resolvedCustomToken?: PortfolioToken | null;
-  onSelectResolvedCustomToken?: () => void;
-  isAddressSearch: boolean;
-  isLoadingHoldings: boolean;
-  hasResults: boolean;
-  chainId?: number;
-  chainName?: string;
-  onOpenNetworkPicker?: () => void;
+  onSelectToken: (token: PortfolioToken) => void;
 }
 
-const NATIVE_TOKEN_ADDRESS = "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE";
-
-function TokenAvatar({
-  symbol,
-  logoUrl,
-  resolveLogo,
-  size = "32px",
-}: {
-  symbol: string;
-  logoUrl?: string;
-  resolveLogo: (url: string | undefined) => string | undefined;
-  size?: string;
-}) {
-  return logoUrl ? (
-    <Image
-      src={resolveLogo(logoUrl)}
-      alt=""
-      boxSize={size}
-      borderRadius="full"
-      fallback={<TokenSymbolFallback symbol={symbol} size={size} />}
-    />
-  ) : (
-    <TokenSymbolFallback symbol={symbol} size={size} />
+function ContractAddress({ token }: { token: PortfolioToken }) {
+  const address = token.contractAddress;
+  return (
+    <Popover trigger="hover" openDelay={300} closeDelay={200} isLazy placement="bottom-end" gutter={6} preventOverflow>
+      <PopoverTrigger>
+        <Text as="span" fontFamily="mono" fontSize="xs" _hover={{ color: "accent.secondary" }}>
+          {truncateAddress(address)}
+        </Text>
+      </PopoverTrigger>
+      <Portal>
+        <PopoverContent
+          w="280px"
+          maxW="calc(100vw - 32px)"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <PopoverBody p={2}>
+            <TokenAddressRow address={address} chainId={token.chainId} />
+          </PopoverBody>
+        </PopoverContent>
+      </Portal>
+    </Popover>
   );
 }
 
-function PortfolioRow({
-  token,
-  isSelected,
-  onSelect,
-  resolveLogo,
+function TokenRow({
+  token, showBalance, selected, resolveLogo, onSelect,
 }: {
   token: PortfolioToken;
-  isSelected: boolean;
+  showBalance: boolean;
+  selected: boolean;
+  resolveLogo: TokenPickerContentProps["resolveLogo"];
   onSelect: () => void;
-  resolveLogo: (url: string | undefined) => string | undefined;
 }) {
+  const native = token.contractAddress === "native";
+  const address = native ? null : <ContractAddress token={token} />;
+  const packagedLogo = token.chainId === 8453 &&
+    KNOWN_TOKEN_LOGOS[token.contractAddress.toLowerCase()] === WALLETCHAN_ICON_URL
+    ? "/walletchan-icon.png"
+    : undefined;
+  const fallback = (
+    <TokenSymbolFallback symbol={token.symbol} size="30px" nativeChainId={native ? token.chainId : undefined} />
+  );
+
   return (
-    <ListItem interactive isSelected={isSelected} onClick={onSelect}>
+    <ListItem interactive density="compact" aria-pressed={selected} onClick={onSelect} py={2.5}>
       <ListItemMedia>
-        <TokenAvatar
-          symbol={token.symbol}
-          logoUrl={token.logoUrl}
-          resolveLogo={resolveLogo}
-        />
+        {token.logoUrl || packagedLogo ? (
+          <SafeImage
+            src={packagedLogo ?? resolveLogo(token.logoUrl)}
+            alt=""
+            boxSize="30px"
+            borderRadius="full"
+            fallback={fallback}
+          />
+        ) : fallback}
       </ListItemMedia>
       <ListItemContent>
-        <ListItemTitle>{token.symbol}</ListItemTitle>
-        <ListItemDescription fontFamily={token.contractAddress === "native" ? undefined : "mono"}>
-          {token.contractAddress === "native"
-            ? token.name
-            : truncateAddress(token.contractAddress)}
+        <ListItemTitle>
+          {token.symbol || "Unknown token"}
+          {selected && <CheckIcon ml={2} boxSize={3} color="accent.secondary" aria-hidden />}
+        </ListItemTitle>
+        <ListItemDescription>
+          {showBalance && address ? address : token.name || token.symbol}
         </ListItemDescription>
       </ListItemContent>
-      <VStack flexShrink={0} spacing={0} align="end">
-        <ListItemMeta color="fg.primary">
-          {formatTokenBalance(token.balance)}
+      {showBalance ? (
+        <ListItemMeta maxW="47%" title={token.balance + " " + token.symbol}>
+          <Text as="span" display="block" color="fg.primary">
+            {formatTokenBalance(token.balance)}
+          </Text>
+          {token.valueUsd > 0 && (
+            <Text as="span" display="block" fontSize="xs">{formatUsd(token.valueUsd)}</Text>
+          )}
         </ListItemMeta>
-        {token.valueUsd > 0 && (
-          <ListItemMeta fontSize="xs">{formatUsd(token.valueUsd)}</ListItemMeta>
-        )}
-      </VStack>
-      {isSelected && <CheckIcon boxSize={4} color="accent.secondary" />}
+      ) : address && (
+        <ListItemMeta flexShrink={0}>
+          {address}
+        </ListItemMeta>
+      )}
     </ListItem>
   );
 }
 
 export function TokenPickerContent({
-  inputRef,
-  search,
-  onSearchChange,
-  onBack,
-  popularTokens,
-  visibleHoldings,
-  visibleRest,
-  remainingTokenCount,
-  onShowMore,
-  onSelectHolding,
-  onSelectListEntry,
-  onSelectPortfolio,
-  isSelectedAddress,
-  resolveLogo,
-  customTokenLoading,
-  customTokenError,
-  resolvedCustomToken,
-  onSelectResolvedCustomToken,
-  isAddressSearch,
-  isLoadingHoldings,
-  hasResults,
-  chainId,
-  chainName,
-  onOpenNetworkPicker,
+  title, backLabel, onBack, chainId, chainName, onOpenNetworkPicker,
+  inputRef, search, onSearchChange, holdings, catalog, navigation, loading,
+  noNetworks, customToken, customLoading, customError, onSelectCustomToken,
+  isSelectedToken, resolveLogo, onSelectToken,
 }: TokenPickerContentProps) {
-  const searchTerm = search.trim();
+  const term = search.trim().toLowerCase();
+  const knownAddress = holdings.some((token) => token.contractAddress.toLowerCase() === term);
+  const showLookup = /^0x[a-f0-9]{40}$/.test(term) && !knownAddress;
+  const resolved = showLookup && customToken?.chainId === chainId &&
+    customToken.contractAddress.toLowerCase() === term ? customToken : null;
+  const results = resolved ? catalog.filter((token) => token.contractAddress.toLowerCase() !== term) : catalog;
+  const showCustom = showLookup && Boolean(customLoading || customError || resolved);
+  const renderToken = (token: PortfolioToken, showBalance: boolean, onSelect?: () => void) => (
+    <TokenRow
+      key={token.chainId + ":" + token.contractAddress}
+      token={token}
+      showBalance={showBalance}
+      selected={isSelectedToken(token)}
+      resolveLogo={resolveLogo}
+      onSelect={onSelect ?? (() => onSelectToken(token))}
+    />
+  );
 
   return (
     <FullScreenPicker
-      title="Choose token"
+      title={title}
       onBack={onBack}
+      backLabel={backLabel}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          onBack();
+        }
+      }}
+      trailing={onOpenNetworkPicker && (
+        <TokenPickerNetworkButton inHeader chainId={chainId} chainName={chainName} onClick={onOpenNetworkPicker} />
+      )}
       controls={
-        <>
-          <FullScreenPickerSearch
-            ref={inputRef}
-            label="Search tokens"
-            labelTrailing={
-              chainId !== undefined && chainName && onOpenNetworkPicker ? (
-                <TokenPickerNetworkButton
-                  chainId={chainId}
-                  chainName={chainName}
-                  onClick={onOpenNetworkPicker}
-                />
-              ) : undefined
-            }
-            placeholder="Name, symbol, or token address"
-            value={search}
-            onChange={(event) => onSearchChange(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.preventDefault();
-                onBack();
-                return;
-              }
-              event.stopPropagation();
-            }}
-          />
-          {popularTokens.length > 0 && (
-            <FullScreenPickerScopes aria-label="Popular tokens">
-              {popularTokens.map((token) => {
-                const address =
-                  token.contractAddress === "native"
-                    ? NATIVE_TOKEN_ADDRESS
-                    : token.contractAddress;
-                const isSelected = isSelectedAddress(address);
-                return (
-                  <Button
-                    key={address}
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    h="36px"
-                    flexShrink={0}
-                    px={2.5}
-                    borderWidth="1px"
-                    borderColor={isSelected ? "accent.secondary" : "border.default"}
-                    bg={isSelected ? "surface.raisedHover" : "surface.raised"}
-                    leftIcon={
-                      <TokenAvatar
-                        symbol={token.symbol}
-                        logoUrl={token.logoUrl}
-                        resolveLogo={resolveLogo}
-                        size="20px"
-                      />
-                    }
-                    onClick={() => onSelectPortfolio(token)}
-                  >
-                    <HStack spacing={1.5}>
-                      <Text as="span" fontSize="sm" fontWeight="600">
-                        {token.symbol}
-                      </Text>
-                      {token.valueUsd > 0 && (
-                        <Text as="span" fontSize="xs" fontWeight="400" color="fg.secondary">
-                          {formatUsd(token.valueUsd)}
-                        </Text>
-                      )}
-                    </HStack>
-                  </Button>
-                );
-              })}
-            </FullScreenPickerScopes>
-          )}
-        </>
+        <FullScreenPickerSearch
+          ref={inputRef}
+          label="Search tokens by name, symbol or address"
+          hideLabel
+          placeholder="Search token or address"
+          value={search}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") event.stopPropagation();
+          }}
+          onChange={(event) => onSearchChange(event.target.value)}
+        />
       }
     >
-      {customTokenLoading && isAddressSearch && (
+      {showCustom && (
         <FullScreenPickerGroup label="Token address">
-          <ListItem>
-            <ListItemMedia><Spinner size="sm" color="accent.secondary" /></ListItemMedia>
-            <ListItemContent>
-              <ListItemTitle>Finding token</ListItemTitle>
-              <ListItemDescription>Reading token details on this network</ListItemDescription>
-            </ListItemContent>
-          </ListItem>
+          {customLoading ? <SkeletonRow /> : resolved ? (
+            renderToken(resolved, true, onSelectCustomToken)
+          ) : (
+            <Box as="li" role="alert" px={4} py={3} color="status.error.fg">
+              <Text fontSize="sm">{customError}</Text>
+            </Box>
+          )}
         </FullScreenPickerGroup>
       )}
-
-      {customTokenError && !customTokenLoading && isAddressSearch && (
-        <FullScreenPickerGroup label="Token address">
-          <ListItem>
-            <ListItemContent>
-              <ListItemTitle color="chart.negative">Token not found</ListItemTitle>
-              <ListItemDescription>{customTokenError}</ListItemDescription>
-            </ListItemContent>
-          </ListItem>
-        </FullScreenPickerGroup>
-      )}
-
-      {resolvedCustomToken &&
-        !customTokenLoading &&
-        onSelectResolvedCustomToken &&
-        isAddressSearch && (
-          <FullScreenPickerGroup label="Token found">
-            <PortfolioRow
-              token={resolvedCustomToken}
-              isSelected={isSelectedAddress(resolvedCustomToken.contractAddress)}
-              onSelect={onSelectResolvedCustomToken}
-              resolveLogo={resolveLogo}
-            />
-          </FullScreenPickerGroup>
-        )}
-
-      {visibleHoldings.length > 0 && (
+      {holdings.length > 0 && (
         <FullScreenPickerGroup label="Your tokens">
-          {visibleHoldings.map((token) => {
-            const address =
-              token.contractAddress === "native"
-                ? NATIVE_TOKEN_ADDRESS
-                : token.contractAddress;
-            return (
-              <PortfolioRow
-                key={`held-${token.contractAddress}`}
-                token={token}
-                isSelected={isSelectedAddress(address)}
-                onSelect={() => onSelectHolding(token)}
-                resolveLogo={resolveLogo}
-              />
-            );
-          })}
+          {holdings.map((token) => renderToken(token, true))}
         </FullScreenPickerGroup>
       )}
-
-      {visibleRest.length > 0 && (
-        <FullScreenPickerGroup label="All tokens">
-          {visibleRest.map((token) => {
-            const isSelected = isSelectedAddress(token.address);
-            return (
-              <ListItem
-                key={token.address}
-                interactive
-                isSelected={isSelected}
-                onClick={() => onSelectListEntry(token)}
-              >
-                <ListItemMedia>
-                  <TokenAvatar
-                    symbol={token.symbol}
-                    logoUrl={token.logoURI}
-                    resolveLogo={resolveLogo}
-                  />
-                </ListItemMedia>
-                <ListItemContent>
-                  <ListItemTitle>{token.symbol}</ListItemTitle>
-                  <ListItemDescription>{token.name}</ListItemDescription>
-                </ListItemContent>
-                <ListItemMeta fontFamily="mono">
-                  {truncateAddress(token.address)}
-                </ListItemMeta>
-                {isSelected && <CheckIcon boxSize={4} color="accent.secondary" />}
-              </ListItem>
-            );
-          })}
+      {(results.length > 0 || (loading && !showCustom)) && (
+        <FullScreenPickerGroup
+          label={holdings.length ? "More tokens" : term ? "Search results" : "Tokens"}
+          _notFirst={{ mt: 4 }}
+        >
+          {results.length ? results.map((token) => renderToken(token, false)) :
+            Array.from({ length: 4 }, (_, index) => <SkeletonRow key={index} />)}
         </FullScreenPickerGroup>
       )}
-
-      {remainingTokenCount > 0 && (
-        <Flex mt={3} justify="center">
-          <Button type="button" variant="ghost" size="sm" onClick={onShowMore}>
-            Show more tokens
-          </Button>
-        </Flex>
+      <TokenPageControls {...navigation} />
+      {!loading && !showCustom && !holdings.length && !results.length && (
+        <FullScreenPickerEmpty
+          title={noNetworks ? "No networks available" : term ? "No matching tokens" : "No tokens available"}
+          description={noNetworks ? "No supported bridge networks are available for this account."
+            : term ? "Try another name, symbol, address, or network."
+            : `No selectable tokens were found on ${chainName}.`}
+        />
       )}
-
-      {!hasResults && isLoadingHoldings && !searchTerm && (
-        <Box py={8} role="status">
-          <VStack spacing={3}>
-            <Spinner size="sm" color="accent.secondary" />
-            <Text color="fg.secondary" fontSize="sm">Loading balances…</Text>
-          </VStack>
-        </Box>
-      )}
-
-      {!hasResults &&
-        !isLoadingHoldings &&
-        !customTokenLoading &&
-        !resolvedCustomToken &&
-        !customTokenError && (
-          <FullScreenPickerEmpty
-            mt={6}
-            title={searchTerm ? "No tokens found" : "No tokens yet"}
-            description={
-              searchTerm
-                ? `No token matches “${searchTerm}”. Try a symbol or paste a contract address.`
-                : `No tokens${chainName ? ` were found on ${chainName}` : " were found on this network"}.`
-            }
-          />
-        )}
     </FullScreenPicker>
   );
 }

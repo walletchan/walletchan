@@ -15,7 +15,7 @@ import {
   type PendingRequestEffectLease,
 } from "../requests/pendingRequestResolution";
 import { addTxToHistory, updateTxInHistory } from "../txHistoryStorage";
-import type { BridgeMeta, SwapMeta } from "../txHistoryStorage";
+import type { AtomicBatchHistoryMeta } from "../batch/batchAtomic7702Execution";
 import { writeResultToStorage } from "../transactions/runtime";
 import { signFeePaymentEip7702Authorization } from "./authorization";
 import {
@@ -129,15 +129,21 @@ export async function processUsdcBatchInBackground(input: {
   functionNames?: string[];
   effectLease?: PendingRequestEffectLease;
   quote?: PreparedFeePaymentQuote;
-  historyMeta?: { swapMeta?: SwapMeta; bridge?: BridgeMeta };
-}): Promise<void> {
+  historyMeta?: AtomicBatchHistoryMeta;
+  assertCurrent?: () => void;
+}): Promise<{ success: boolean; error?: string }> {
   const { bundleId, pending, signer, functionNames, effectLease, quote, historyMeta } = input;
   const effectGuard = guardPendingRequestEffectLease(effectLease);
+  let submitted = false;
   try {
     const sender = signer.account.address as Address;
     if (!quote || quote.chainId !== pending.chainId) {
       throw new Error("A current fee-token quote is required");
     }
+    const assertFresh = () => {
+      input.assertCurrent?.();
+      if (Date.now() >= quote.expiresAt) throw Error("Fee-token quote expired. Review again.");
+    };
     const token = quote.token;
     const calls = callsFromBatch(pending);
     const displayName = functionNames?.length
@@ -162,12 +168,14 @@ export async function processUsdcBatchInBackground(input: {
       accountId: pending.accountId,
       functionName: displayName,
       erc20FeePayment: { token: token.address.toLowerCase() },
+      sendTokens: historyMeta?.sendTokens,
       swapMeta: historyMeta?.swapMeta,
       bridge: historyMeta?.bridge,
     });
 
     const context = await getFeePaymentChainContext(pending.chainId, sender);
     assertFeePaymentQuoteChainState(quote, context);
+    assertFresh();
     let eip7702Auth;
     if (context.needsAuthorization) {
       if ((!signer.privateKey && !signer.eoaSigner) || context.eoaNonce === null) {
@@ -219,6 +227,7 @@ export async function processUsdcBatchInBackground(input: {
     if (!authorization.authorized) throw new Error(authorization.error);
 
     const sourceSnapshot = await capturePendingRequestAuthorizationCommitSnapshot(pending);
+    assertFresh();
     effectGuard.beginEffect();
     const signature = await signPreparedUserOperation(
       signer,
@@ -252,6 +261,7 @@ export async function processUsdcBatchInBackground(input: {
               if (!sourceSnapshot.isCurrent()) throw new Error("Request authorization changed during signing");
               assertFeePaymentSignerCurrent(signer);
               assertSignatureHistorySession(signatureHistory);
+              assertFresh();
               effectGuard.beginEffect();
             } catch (error) {
               void discardSignatureHistory(signatureHistory.id).catch(() => {});
@@ -264,6 +274,7 @@ export async function processUsdcBatchInBackground(input: {
         }
       },
     });
+    submitted = true;
     if (!submission.outcomeUnknown) effectGuard.settleEffect();
     await updateBundleStatus(bundleId, { status: BUNDLE_STATUS.PENDING, atomic: true });
     await updateTxInHistory(bundleId, {
@@ -284,12 +295,12 @@ export async function processUsdcBatchInBackground(input: {
     }).catch((error) =>
       console.warn("[fee-payment] batch receipt polling paused", error),
     );
+    return { success: true, error: submission.outcomeUnknown ? "Submission unconfirmed. Check Activity." : undefined };
   } catch (error) {
-    await handleBatchFailure(
-      bundleId,
-      pending,
-      error instanceof Error ? error.message : "Token gas payment failed",
-    );
+    if (submitted) return { success: true, error: "Submitted, but history update failed. Check Activity." };
+    const message = error instanceof Error ? error.message : "Token gas payment failed";
+    await handleBatchFailure(bundleId, pending, message);
+    return { success: false, error: message };
   } finally {
     effectGuard.releaseIfSafe();
     processingBundleIds.delete(bundleId);

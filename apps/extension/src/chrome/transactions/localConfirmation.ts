@@ -1,3 +1,4 @@
+import { rescueOnly } from "@/chrome/rescue/policy";
 import { captureEip7702DelegationAuthorization } from "../delegatedAuthorityPolicy";
 import {
   processLocalTransactionInBackground,
@@ -53,6 +54,7 @@ export async function handleConfirmTransactionAsyncPK(
     return { success: false, error: pinned.error };
   }
   const account = pinned.account;
+  if (account.compromised) { processingTxIds.delete(txId); return { success: false, error: rescueOnly }; }
   if (account.type !== "privateKey" && account.type !== "seedPhrase") {
     processingTxIds.delete(txId);
     return { success: false, error: "Account does not support local signing" };

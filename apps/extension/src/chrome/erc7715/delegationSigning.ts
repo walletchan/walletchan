@@ -3,7 +3,6 @@ import { bytesToHex } from "../cryptoUtils";
 import {
   ERC7710_DELEGATION_MANAGER,
   ERC7710_ROOT_AUTHORITY,
-  type Erc7715MappedCaveat,
 } from "./caveatDefinitions";
 import type {
   Address,
@@ -118,7 +117,7 @@ export function buildErc7710DelegationTypedData({
   chainId: number;
   delegator: Address;
   delegate: Address;
-  caveats: Erc7715MappedCaveat[];
+  caveats: Erc7710Delegation["caveats"];
   salt: Hex;
 }): Erc7710DelegationTypedData {
   return {
@@ -150,7 +149,7 @@ export function buildSignedErc7710Delegation({
   signature,
 }: {
   typedData: Erc7710DelegationTypedData;
-  caveats: Erc7715MappedCaveat[];
+  caveats: Erc7710Delegation["caveats"];
   salt: Hex;
   signature: Hex;
 }): Erc7710Delegation {

@@ -1,5 +1,6 @@
 import { createEoaFeePaymentSigner } from "../feePayment/signing";
 import { resolveEoaExecutionSigner, type EoaSigningMaterial } from "../eoaExecution/signer";
+import { rescueOnly } from "@/chrome/rescue/policy";
 import { isEoa7702ExecutionAccount } from "../hardware/accountCapabilities";
 /** Local signer credential restoration and batch execution path selection. */
 import { getAccountById } from "../accountStorage";
@@ -34,9 +35,7 @@ export async function confirmLocalBatchWithExecutors(
   feePaymentToken?: "native" | "token",
   feePaymentQuoteId?: string,
 ): Promise<{ success: boolean; error?: string }> {
-  if (processingBundleIds.has(bundleId)) {
-    return { success: false, error: "Bundle already being processed" };
-  }
+  if (processingBundleIds.has(bundleId)) return { success: false, error: "Bundle already being processed" };
 
   const pending = await getPendingBatchTxRequestById(bundleId);
   if (!pending) return { success: false, error: "Batch request not found" };
@@ -73,6 +72,7 @@ export async function confirmLocalBatchWithExecutors(
     return { success: false, error: "Pending request is no longer valid" };
   }
   const account = await getAccountById(pending.accountId);
+  if (account?.compromised) { processingBundleIds.delete(bundleId); return { success: false, error: rescueOnly }; }
   if (!account) {
     processingBundleIds.delete(bundleId);
     return { success: false, error: "Account no longer exists" };

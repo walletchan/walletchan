@@ -14,6 +14,7 @@ export interface TransactionConfirmationProps {
   currentIndex: number;
   totalCount: number;
   isInSidePanel: boolean;
+  rescueAccount?: import("@/chrome/types").Account;
   accountType?: TransactionAccountType;
   onBack: () => void;
   onConfirmed: () => void;

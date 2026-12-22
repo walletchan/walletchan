@@ -7,6 +7,7 @@ import {
 import { PortfolioToken } from "./api";
 import { getPortfolioTokenKey } from "./hiddenTokens";
 import { getStoredResolvedChainById } from "@/lib/chains";
+import { rpcFailureReason } from "../network/rpcDiagnostics";
 import { secureHttpTransport } from "../network/rpcClient";
 import { chainHasNativeToken } from "@/constants/chainRegistry";
 import type { RpcHealthReport } from "@/types";
@@ -167,6 +168,10 @@ export async function fetchOnchainBalances(
                 getPortfolioTokenKey(chainId, chunk[j].token.contractAddress),
               );
             } else {
+              if (rpcFailureReason(result.error) === "rateLimit") {
+                rpcIssueChainIds.add(chainId);
+                return;
+              }
               if (!(await getClient(chainId))) return;
               const succeeded = await fetchSingleBalanceDirectly(
                 client,
@@ -186,6 +191,11 @@ export async function fetchOnchainBalances(
             }
           }));
         } catch (err) {
+          // A rate-limited Multicall must not fan out into one retry per asset.
+          if (rpcFailureReason(err) === "rateLimit") {
+            rpcIssueChainIds.add(chainId);
+            return;
+          }
           if (!(await getClient(chainId))) return;
           const results = await fetchChunkBalancesIndividually(
             client,

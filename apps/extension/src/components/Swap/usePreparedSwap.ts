@@ -18,6 +18,7 @@ import type {
 } from "./swapViewTypes";
 
 interface UsePreparedSwapOptions {
+  rescueRecipient?: string;
   sellToken: PortfolioToken | null;
   buyTokenInfo: TokenInfo | null;
   buyTokenAddress: string;
@@ -105,6 +106,7 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
     setIsSubmitting(true);
     try {
       const common = {
+        ...(options.rescueRecipient && { rescueRecipient: options.rescueRecipient, deferBatch: true }),
         sellToken,
         buyTokenInfo,
         buyTokenAddress: options.buyTokenAddress,
@@ -179,7 +181,7 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
   ) => {
     if (submittingRef.current || !preparedTransactions?.length || !preparedRequestId ||
       activeRequestRef.current !== preparedRequestId || impactBlockedRef.current) return;
-    if (options.accountType === "safeBunker") return; // Bunker confirmation owns signing and submission.
+    if (options.rescueRecipient || preparedTransactions.some(entry => entry.rescueOutput) || options.accountType === "safeBunker") return; // These reviews own signing and submission.
     submittingRef.current = true;
     setIsSubmitting(true);
     try {

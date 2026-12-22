@@ -44,6 +44,7 @@ export async function fetchSwapQuote(
     sellAmount: params.sellAmount,
     taker: params.taker,
   });
+  if (params.recipient) qs.set("recipient", params.recipient);
   if (params.slippageBps !== undefined) {
     qs.set("slippageBps", params.slippageBps.toString());
   }

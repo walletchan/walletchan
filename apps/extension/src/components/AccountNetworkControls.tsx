@@ -20,6 +20,7 @@ import {
 } from "@chakra-ui/icons";
 import type { Account } from "@/chrome/types";
 import AccountSwitcher from "@/components/AccountSwitcher";
+import { orderAccountExplorerChains } from "@/components/accountExplorerUtils";
 import ChainIcon from "@/components/ChainIcon";
 import { FullScreenPickerLayer } from "@/components/FullScreenPickerLayer";
 import {
@@ -41,6 +42,7 @@ interface AccountNetworkControlsProps {
   activeAccount: Account | null;
   selectedChain: ResolvedChain | undefined;
   visibleChains: ResolvedChain[];
+  preferredExplorerChainId?: number;
   selectableChainIds?: ReadonlySet<number>;
   onAccountSelect: (account: Account) => void;
   onAddAccount: () => void;
@@ -59,6 +61,7 @@ function AccountNetworkControls({
   activeAccount,
   selectedChain,
   visibleChains,
+  preferredExplorerChainId,
   selectableChainIds,
   onAccountSelect,
   onAddAccount,
@@ -176,7 +179,7 @@ function AccountNetworkControls({
           <AccountSwitcher
             accounts={accounts}
             activeAccount={activeAccount}
-            explorerChains={visibleChains}
+            explorerChains={orderAccountExplorerChains(visibleChains, preferredExplorerChainId)}
             onAccountSelect={onAccountSelect}
             onAddAccount={onAddAccount}
             onAccountSettings={onAccountSettings}

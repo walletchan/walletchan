@@ -25,10 +25,13 @@ here and should stay organized by one user-facing responsibility per file.
 | `PendingTransactionActions.tsx` | Render the paired Cancel and Speed Up actions for an eligible pending row | Callback-driven only |
 | `transactionReplacementModel.ts` | Pure renderer eligibility hint for pending replacement actions | None |
 | `usePendingReplacementActions.ts` | Prepare one background-authored replacement review and surface bounded errors | Trusted runtime message |
-| `StatusHeader.tsx` | Render the requesting identity plus color-independent chain and terminal/pending status; privacy transactions use the shared Shield mark and Activity label, and pending Shield status exposes the shared compliance-time explanation | Opens the requesting site and transaction explorer |
+| `StatusHeader.tsx` | Render the requesting identity plus color-independent chain and terminal/pending status. Grouped sends reuse Activity’s `SendTokenStack` above the title. Privacy transactions use the shared Shield mark and Activity label, and pending Shield status exposes the shared compliance-time explanation | Opens the requesting site and transaction explorer |
 | `PrivacyShieldLifecycleSummary.tsx` | Render the same durable Shield state used by Activity, plus net Shielded ETH, the receipt-timed compliance indicator and elapsed value, and locally bundled Privacy Pools attribution | Elapsed value delegates its renderer-only timer to the Shield compliance component |
 | `PrivacyShieldPendingAction.tsx` | Render the centered pending-only `Cancel Shielding and Withdraw?` navigation action | Invokes the host's existing Unshield-screen callback only; the host carries the selected operation and net amount |
+| `GroupedBridgeSummary.tsx` | Show each delivery and link refunds to the source explorer and deliveries to the destination explorer | Explorer navigation |
 | `BridgeSummary.tsx` | Render source and destination bridge legs, status, amounts, and explorer actions | Explorer navigation |
+| `RescueSummary.tsx` | Show recipient and gas payer, plus forwarded tokens or guided assets missing from the receipt. | Shared address and asset popovers. |
+| `rescueTransfers.ts` | Group each matching forwarded outflow once. Preserve incoming transfers and unrelated sends, including transfers of the same token. | Pure model. |
 | `TransactionImpact.tsx` | Render source/destination asset changes in the shared request-review direction hierarchy | None |
 | `ClearSigningSummary.tsx` | Render ERC-7715 revoke, ERC-7821 batch, EIP-7702 delegation, and clear-signed summaries | Copy/explorer actions delegated to shared components |
 | `SwapSummary.tsx` | Render same-chain swaps as a compact action/from/to receipt ledger when bridge context is absent | None |

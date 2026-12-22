@@ -79,6 +79,10 @@ function VerifyContent() {
     if (!address) return;
     setIsLoadingBalance(true);
     try {
+      if (!WCHAN_VAULT_INDEXER_API_URL) {
+        setBalance(0n);
+        return;
+      }
       const res = await fetch(
         `${WCHAN_VAULT_INDEXER_API_URL}/balances/${address.toLowerCase()}`
       );

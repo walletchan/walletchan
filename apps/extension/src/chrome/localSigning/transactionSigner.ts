@@ -1,3 +1,4 @@
+import { requireOrdinarySigner } from "../rescue/ordinarySigner";
 /** Local transaction and EIP-7702 authorization signing. */
 
 import type { SignedAuthorization } from "viem";
@@ -30,6 +31,7 @@ export async function signAndBroadcastTransaction(
     rpcUrl,
     customChainMeta,
   );
+  await requireOrdinarySigner(account.address, tx.chainId);
   const txParams: Parameters<typeof client.sendTransaction>[0] = {
     account,
     to: tx.to ? (tx.to as `0x${string}`) : undefined,
@@ -56,7 +58,10 @@ export async function signAndBroadcastTransaction(
   return prepareSignAndBroadcastTransaction(client, txParams as any, {
     chainId: tx.chainId,
     supportsSyncSend: !!chainEntry?.supportsSyncSend && !isEip7702Tx,
-    beforeBroadcast,
+    beforeBroadcast: async prepared => {
+      await requireOrdinarySigner(account.address, tx.chainId);
+      await beforeBroadcast?.(prepared);
+    },
   });
 }
 
@@ -82,6 +87,7 @@ export async function signEip7702Authorization(
     params.customChainMeta,
   );
   const account = privateKeyToAccount(privateKey);
+  await requireOrdinarySigner(account.address, params.chainId);
   const authorization: {
     account: typeof account;
     contractAddress: `0x${string}`;

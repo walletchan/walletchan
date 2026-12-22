@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { formatUnits } from "viem";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
 import { fetchOnchainBalances } from "@/chrome/portfolio/onchainBalances";
-import { loadPortfolioTokenCatalog } from "@/chrome/portfolio/tokenCatalog";
-import { selectPortfolioTokensForInteraction } from "@/chrome/portfolio/consumerPolicy";
+import { loadPickerHoldings } from "@/components/Portfolio/Holdings/pickerHoldings";
+import { useHoldingsChainKey } from "@/components/Portfolio/Holdings/useHoldingsChainKey";
 import { secureHttpTransport } from "@/chrome/network/rpcClient";
 import { getStoredRpcUrl } from "@/lib/chains";
 
@@ -29,6 +29,7 @@ export function useSellTokenData({
   const [sellToken, setSellToken] = useState<PortfolioToken | null>(
     initialSellToken ?? null,
   );
+  const chainReloadKey = useHoldingsChainKey();
   const initialSellTokenRef = useRef(initialSellToken);
   const verifiedZeroBalancesRef = useRef<Set<string>>(new Set());
   const resolvedSellPriceRef = useRef<Set<string>>(new Set());
@@ -38,25 +39,10 @@ export function useSellTokenData({
     let cancelled = false;
     (async () => {
       try {
-        const catalog = await loadPortfolioTokenCatalog(fromAddress, {
-          enrich: false,
-        });
-        if (cancelled) return;
-
-        const priorityKeys = new Set([
-          ...catalog.customTokenKeys,
-          ...catalog.recentReceivedTokenKeys,
-        ]);
-        const pinnedInitialSellToken = initialSellTokenRef.current;
-        if (pinnedInitialSellToken) {
-          priorityKeys.add(
-            `${pinnedInitialSellToken.chainId}-${pinnedInitialSellToken.contractAddress.toLowerCase()}`,
-          );
-        }
-        const interactiveTokens = selectPortfolioTokensForInteraction(
-          catalog.tokens,
-          priorityKeys,
+        const interactiveTokens = await loadPickerHoldings(
+          fromAddress, chainReloadKey, initialSellTokenRef.current,
         );
+        if (cancelled) return;
 
         setHoldingsAllChains(interactiveTokens);
         setSellToken((current) => {
@@ -101,7 +87,7 @@ export function useSellTokenData({
     return () => {
       cancelled = true;
     };
-  }, [fromAddress, chainId, isSwapSupported]);
+  }, [fromAddress, chainId, isSwapSupported, chainReloadKey]);
 
   useEffect(() => {
     if (!sellToken || !fromAddress || parseFloat(sellToken.balance) > 0) return;

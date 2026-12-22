@@ -15,9 +15,10 @@ Focused ownership:
 - `erc20.ts` owns balance/allowance reads and standard approval calldata.
 - `permit2.ts` owns canonical Permit2 allowance reads and approval calldata.
 - `tokenInfo.ts` owns native/onchain metadata resolution and its 30-day cache.
-- `tokenListCodec.ts` validates and caps token catalogs at 2,000 entries;
+- `tokenListCodec.ts` validates and caps token catalogs at 10,000 entries;
   `tokenListPolicy.ts` is the pure pinned-token merge rule; `tokenList.ts` owns
   the upstream 24-hour list cache.
+- `tokenSearch.ts` indexes one chain and pages popular and alphabetical results together.
 - `tokenLogo.ts` owns the per-address logo-result cache. Positive results retain
   the 30-day TTL; misses use a six-hour TTL and fall back through the
   WalletChan API to a verified MetaMask token-icon asset.

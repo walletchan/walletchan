@@ -18,16 +18,20 @@ interface TokenContractPopoverProps {
   explorer?: string;
   symbol: string;
   children: ReactNode;
+  details?: ReactNode;
   triggerColor?: BoxProps["color"];
+  onTriggerClick?: () => void;
 }
 
-/** Compact hover/focus disclosure for an ERC-20 symbol and its contract tools. */
+/** Compact hover/focus disclosure for a token and its contract tools. */
 export function TokenContractPopover({
   address,
   explorer,
   symbol,
   children,
+  details,
   triggerColor = "fg.secondary",
+  onTriggerClick,
 }: TokenContractPopoverProps) {
   const [copied, setCopied] = useState(false);
   const copiedResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -73,6 +77,9 @@ export function TokenContractPopover({
           type="button"
           aria-label={`Show ${symbol} token contract`}
           display="inline-flex"
+          minW={0}
+          maxW="full"
+          onClick={onTriggerClick}
           alignItems="center"
           color={triggerColor}
           borderRadius="sm"
@@ -90,13 +97,14 @@ export function TokenContractPopover({
       </PopoverTrigger>
       <Portal>
         <PopoverContent
-          w="max-content"
+          w={details ? "264px" : "max-content"}
           maxW="calc(100vw - 24px)"
           _focus={{ outline: "none" }}
         >
           <PopoverBody p={1.5}>
             <HStack spacing={1} whiteSpace="nowrap">
               <Text
+                flex={details ? 1 : undefined}
                 px={1.5}
                 fontSize="xs"
                 fontFamily="mono"
@@ -139,6 +147,7 @@ export function TokenContractPopover({
                 />
               )}
             </HStack>
+            {details}
           </PopoverBody>
         </PopoverContent>
       </Portal>

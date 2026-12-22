@@ -178,3 +178,33 @@ test("final commit executes directly before submission", async () => {
   });
   assert.deepEqual(order, ["prepare", "commit", "send"]);
 });
+
+test("a pending private payer can use an EntryPoint nonce but cannot release a 7702 authorization", async () => {
+  const values = installChromeStorage();
+  const recordOnMainnet = { ...record(), chainId: 1 };
+  values.accounts = [{
+    address: operation.paymaster,
+    rescueWindows: { 1: { payer: operation.sender, expires: Math.floor(Date.now() / 1000) + 60 } },
+  }];
+  let sent = 0;
+  const client = {
+    sendUserOperation: async () => {
+      sent++;
+      return getPackedUserOperationHash(operation, 1);
+    },
+  } as PimlicoClient;
+  await assert.rejects(submitUserOperationRecoverably({
+    client,
+    record: recordOnMainnet,
+    userOperation: {
+      ...operation,
+      eip7702Auth: {
+        address: operation.paymaster!, chainId: "0x1", nonce: "0x0", r: "0x1", s: "0x1", yParity: "0x0",
+      },
+    },
+  }), /rescue pending/);
+  assert.deepEqual(values.pendingUserOperations, []);
+  assert.equal(sent, 0);
+  await submitUserOperationRecoverably({ client, record: recordOnMainnet, userOperation: operation });
+  assert.equal(sent, 1);
+});

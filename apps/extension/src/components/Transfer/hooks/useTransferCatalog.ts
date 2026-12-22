@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
 import { fetchOnchainBalances } from "@/chrome/portfolio/onchainBalances";
-import { loadPortfolioTokenCatalog } from "@/chrome/portfolio/tokenCatalog";
-import { selectPortfolioTokensForInteraction } from "@/chrome/portfolio/consumerPolicy";
+import { loadPickerHoldings } from "@/components/Portfolio/Holdings/pickerHoldings";
+import { useHoldingsChainKey } from "@/components/Portfolio/Holdings/useHoldingsChainKey";
 import { secureHttpTransport } from "@/chrome/network/rpcClient";
 import { chainHasNativeToken } from "@/constants/chainRegistry";
-import { NATIVE_TOKEN_ADDRESS, type TokenListEntry } from "@/chrome/swapApi";
-import { SWAP_SUPPORTED_CHAIN_IDS } from "@/constants/chainRegistry";
+import { NATIVE_TOKEN_ADDRESS } from "@/chrome/swapApi";
 import {
   getNativeAssetMeta,
   getStoredRpcUrl,
@@ -33,14 +32,12 @@ export function useTransferCatalog({
     initialToken || null,
   );
   const [allTokens, setAllTokens] = useState<PortfolioToken[]>([]);
-  const [tokenList, setTokenList] = useState<TokenListEntry[]>([]);
-  const [tokenListChainId, setTokenListChainId] = useState<number | null>(null);
-  const [isTokenSelectorOpen, setIsTokenSelectorOpen] = useState(false);
   const [holdingsLoading, setHoldingsLoading] = useState(false);
   const [resolvedCustomToken, setResolvedCustomToken] =
     useState<PortfolioToken | null>(null);
   const [customTokenError, setCustomTokenError] = useState<string | null>(null);
   const [customTokenLoading, setCustomTokenLoading] = useState(false);
+  const chainReloadKey = useHoldingsChainKey();
   const initialTokenRef = useRef(initialToken);
 
   useEffect(() => {
@@ -48,25 +45,10 @@ export function useTransferCatalog({
     setHoldingsLoading(true);
     void (async () => {
       try {
-        const catalog = await loadPortfolioTokenCatalog(fromAddress, {
-          enrich: false,
-        });
-        if (cancelled) return;
-
-        const priorityKeys = new Set([
-          ...catalog.customTokenKeys,
-          ...catalog.recentReceivedTokenKeys,
-        ]);
-        const pinnedInitialToken = initialTokenRef.current;
-        if (pinnedInitialToken) {
-          priorityKeys.add(
-            `${pinnedInitialToken.chainId}-${pinnedInitialToken.contractAddress.toLowerCase()}`,
-          );
-        }
-        const interactiveTokens = selectPortfolioTokensForInteraction(
-          catalog.tokens,
-          priorityKeys,
+        const interactiveTokens = await loadPickerHoldings(
+          fromAddress, chainReloadKey, initialTokenRef.current,
         );
+        if (cancelled) return;
         let tokens = interactiveTokens;
         try {
           const onchain = await fetchOnchainBalances(fromAddress, interactiveTokens, {
@@ -98,7 +80,7 @@ export function useTransferCatalog({
     return () => {
       cancelled = true;
     };
-  }, [fromAddress]);
+  }, [fromAddress, chainReloadKey]);
 
   const holdings = useMemo(
     () => allTokens.filter((token) => token.chainId === selectedChainId),
@@ -123,34 +105,6 @@ export function useTransferCatalog({
       ),
     [allTokens],
   );
-
-  useEffect(() => {
-    if (!isTokenSelectorOpen) return;
-    if (!SWAP_SUPPORTED_CHAIN_IDS.has(selectedChainId)) {
-      setTokenList([]);
-      setTokenListChainId(null);
-      return;
-    }
-    if (tokenListChainId === selectedChainId) return;
-
-    let cancelled = false;
-    chrome.runtime.sendMessage(
-      { type: "fetchSwapTokenList", chainId: selectedChainId },
-      (response) => {
-        if (cancelled) return;
-        if (response?.success && Array.isArray(response.data)) {
-          setTokenList(response.data);
-          setTokenListChainId(selectedChainId);
-        } else {
-          setTokenList([]);
-          setTokenListChainId(null);
-        }
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [isTokenSelectorOpen, selectedChainId, tokenListChainId]);
 
   const verifiedZeroBalancesRef = useRef<Set<string>>(new Set());
   useEffect(() => {
@@ -259,8 +213,6 @@ export function useTransferCatalog({
 
   const changeChain = (chainId: number) => {
     setSelectedChainId(chainId);
-    setTokenList([]);
-    setTokenListChainId(null);
     const tokensOnChain = allTokens.filter((token) => token.chainId === chainId);
     setSelectedToken(tokensOnChain[0] || null);
   };
@@ -345,14 +297,15 @@ export function useTransferCatalog({
   return {
     selectedChainId,
     selectedToken,
-    holdings,
+    holdings, allTokens,
     chainBalances,
     fundedChainIds,
     holdingsLoading,
-    tokenList,
-    setIsTokenSelectorOpen,
     changeChain,
-    selectToken: setSelectedToken,
+    selectToken: (token: PortfolioToken) => {
+      setSelectedChainId(token.chainId);
+      setSelectedToken(token);
+    },
     resolveCustomAddress,
     selectCustomToken,
     resolvedCustomToken,

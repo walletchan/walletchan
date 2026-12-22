@@ -8,7 +8,7 @@ import type { BunkerAccountView } from "@/chrome/safeBunker/types";
 import { preloadBunkerRequest } from "@/app/bunkerRequestPreload";
 import type { AppView } from "@/components/ScreenTransition";
 
-export function useBunkerNavigation({ unlocked, accounts, view, setView, onSelectAccount, onActivity }: { unlocked: boolean; accounts: Account[]; view?: AppView; setView: (view: AppView) => void; onSelectAccount: (account: Account) => Promise<void>; onActivity: () => void }) {
+export function useBunkerNavigation({ suspendRequests = false, unlocked, accounts, view, setView, onSelectAccount, onActivity }: { suspendRequests?: boolean; unlocked: boolean; accounts: Account[]; view?: AppView; setView: (view: AppView) => void; onSelectAccount: (account: Account) => Promise<void>; onActivity: () => void }) {
   const [bunkerSwapResume, setSwapResume] = useState<(BunkerSwapResume & { accountId: string }) | null>(null);
   useEffect(() => { if (!unlocked || view !== undefined && view !== "swap") setSwapResume(null); }, [unlocked, view]);
   const [pendingBunkerRequests, setPendingBunkerRequests] = useState<PendingBunkerRequest[]>([]);
@@ -17,7 +17,7 @@ export function useBunkerNavigation({ unlocked, accounts, view, setView, onSelec
   const [initialView, setInitialView] = useState<BunkerAccountView | null>(null);
   const [initialError, setInitialError] = useState("");
   const opening = useRef(0), liveAccounts = useRef(accounts); liveAccounts.current = accounts;
-  const liveUnlock = useRef(unlocked); liveUnlock.current = unlocked;
+  const liveUnlock = useRef(unlocked); liveUnlock.current = unlocked && !suspendRequests;
   const pending = useRef<string | null>(null), checked = useRef(false);
   const open = useCallback(async (next: Account | null, nextRequestId: string | null = "__pending__") => {
     if (next?.type !== "safeBunker") return;
@@ -57,6 +57,7 @@ export function useBunkerNavigation({ unlocked, accounts, view, setView, onSelec
     return () => { active = false; chrome.storage.onChanged.removeListener(changed); };
   }, [refreshPending]);
   useEffect(() => {
+    if (suspendRequests) return;
     const listener = (message: { type?: string; requestId?: string }) => {
       if (message.type !== "newSafeBunkerRequest" || !message.requestId) return;
       pending.current = message.requestId;
@@ -73,7 +74,7 @@ export function useBunkerNavigation({ unlocked, accounts, view, setView, onSelec
         : { type: "getPendingSafeBunkerAccount" }).then((r) => { pending.current = null; open(r.account, requested ?? "__pending__"); }).catch(() => {});
     }
     return () => chrome.runtime.onMessage.removeListener(listener);
-  }, [unlocked, accounts.length, open, setView]);
+  }, [suspendRequests, unlocked, accounts.length, open, setView]);
   const handleBunkerSubmitted = (next: Account) => {
     const revision = ++opening.current; pending.current = null;
     const finish = () => {

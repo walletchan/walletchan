@@ -170,3 +170,38 @@ body {
     transform: none;
   }
 }
+
+.rescue-shot {
+  display: block;
+  width: min(100%, 30rem);
+  margin: 1.5rem auto;
+  border: 1px solid var(--vocs-border-color-primary);
+  border-radius: 14px;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+.rescue-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0;
+}
+
+.rescue-start {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1.5rem;
+  align-items: center;
+  margin-block: 2rem;
+}
+
+.rescue-start .rescue-shot {
+  margin-block: 0;
+  max-width: 23rem;
+}
+
+.rescue-start > div {
+  display: grid;
+  gap: 0.875rem;
+}

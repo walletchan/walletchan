@@ -1,3 +1,4 @@
+import { requireOrdinarySigner } from "../rescue/ordinarySigner";
 import { createWalletClient } from "viem";
 import { prepareSignAndBroadcastTransaction } from "../localSigner";
 import { secureHttpTransport } from "../network/rpcClient";
@@ -70,6 +71,7 @@ export async function broadcastLocalForceInclusionBatch(args: {
             ) {
               throw new Error("Pending request account is no longer available");
             }
+            await requireOrdinarySigner(prepared.viemAccount.address, prepared.l1Chain.id);
             const finalAuthorization =
               await enforcePendingRequestAuthorizationAtConfirmation(
                 "batchTransaction",

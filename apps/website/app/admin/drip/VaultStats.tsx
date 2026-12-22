@@ -13,8 +13,7 @@ import {
 import { RefreshCw } from "lucide-react";
 import { formatUnits } from "viem";
 
-const INDEXER_URL =
-  process.env.NEXT_PUBLIC_WCHAN_VAULT_INDEXER_API_URL || "";
+import { WCHAN_VAULT_INDEXER_API_URL as INDEXER_URL } from "../../constants";
 const INDEXER_CHAIN_ID = Number(
   process.env.NEXT_PUBLIC_WCHAN_VAULT_INDEXER_CHAIN_ID || "0"
 );

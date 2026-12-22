@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useState } from "react";
 import type {
   ApprovalChange,
   AssetChange,
@@ -16,6 +16,9 @@ import {
   shouldRetryMetadata,
 } from "./assetChangesModel";
 import type { AssetChangesDisplayProps } from "./types";
+
+/** Share only this panel's preview with a surrounding form. Null invalidates a prior result. */
+export const SimulationObserver = createContext<((result: SimulationResult | null) => void) | null>(null);
 
 const MAX_RETRIES = 3;
 const RETRY_DELAY = 2_500;
@@ -291,6 +294,11 @@ export function useAssetChangesSimulation({
     result?.simulationFailed,
     txRequest.id,
   ]);
+
+  const observe = useContext(SimulationObserver);
+  useLayoutEffect(() => {
+    observe?.(simulationLoading ? null : result);
+  }, [observe, simulationLoading, result]);
 
   return { loading: simulationLoading, result };
 }

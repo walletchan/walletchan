@@ -1,6 +1,8 @@
 import { ensureGridPlusSigningSession } from "../gridplus/client";
 import { signAndBroadcastGridPlusTransaction } from "../gridplus/signing";
 import { createPublicClient, getAddress, toHex } from "viem";
+import { requireOrdinaryRetrySigner } from "../rescue/ordinarySigner";
+import { WALLET_SECRET_OPERATION_LOCK_KEY, withStorageLock } from "../storageLock";
 import { getAccountById } from "../accountStorage";
 import { getLocalPrivateKeyForAccount } from "../accounts/localKeyResolver";
 import { getAuthCeremonyEpoch, isCurrentAuthCeremonyEpoch } from "../authTransition";
@@ -404,15 +406,17 @@ export async function reconcileSafeExecution(id: string): Promise<SafeProposalRe
   }
   if (
     proposal.state === "ambiguous" &&
+    proposal.transactionHash &&
     proposal.serializedExecution &&
     proposal.executionPreparedAt &&
     Date.now() - proposal.executionPreparedAt >= 15_000
   ) {
     // Re-send the exact signed bytes. This is transaction-idempotent and can
     // recover a worker termination between durable preparation and RPC send.
-    const broadcast = await broadcastSerializedTransaction(client as any, proposal.serializedExecution, {
-      chainId: proposal.chainId,
-      supportsSyncSend: false,
+    const { serializedExecution: raw, transactionHash: hash, chainId, executor } = proposal;
+    const broadcast = await withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {
+      await requireOrdinaryRetrySigner(raw, hash, chainId, executor?.address);
+      return broadcastSerializedTransaction(client as any, raw, { chainId, supportsSyncSend: false });
     });
     return updateSafeProposal(id, (record) => {
       if (

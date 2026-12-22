@@ -5,16 +5,18 @@ import {
   PopoverContent,
   PopoverTrigger,
   Portal,
+  Text,
   usePrefersReducedMotion,
 } from "@chakra-ui/react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { GasEstimateTiers } from "@/chrome/gasEstimation";
 import type { GasTierSelection } from "@/lib/gasTiers";
-import GasTierPicker from "../GasTierPicker";
+import GasTierPicker, { type FeeEstimate } from "../GasTierPicker";
 import { GasFeeTrigger } from "./GasFeeTrigger";
 
 interface GasFeePopoverProps {
   expanded: boolean;
+  inlineNetwork?: string;
   fiatFee: string | null;
   nativeFee: string;
   tier?: GasTierSelection;
@@ -32,6 +34,8 @@ interface GasFeePopoverProps {
   onTierChange: (tier: GasTierSelection) => void;
   customBadge?: string;
   isDisabled?: boolean;
+  feeNote?: string;
+  estimate?: FeeEstimate;
 }
 
 const transition = {
@@ -42,6 +46,7 @@ const transition = {
 /** Anchored two-step fee chooser: tiers first, custom parameters second. */
 export function GasFeePopover({
   expanded,
+  inlineNetwork,
   fiatFee,
   nativeFee,
   tier,
@@ -59,6 +64,8 @@ export function GasFeePopover({
   onTierChange,
   customBadge,
   isDisabled = false,
+  feeNote,
+  estimate,
 }: GasFeePopoverProps) {
   const prefersReducedMotion = usePrefersReducedMotion();
   const motionTransition = prefersReducedMotion
@@ -68,6 +75,7 @@ export function GasFeePopover({
   return (
     <Popover
       isOpen={!isDisabled && expanded}
+      isLazy={!!inlineNetwork}
       onClose={onClose}
       placement="top-end"
       gutter={8}
@@ -76,6 +84,7 @@ export function GasFeePopover({
       <PopoverTrigger>
         <GasFeeTrigger
           expanded={expanded}
+          inlineNetwork={inlineNetwork}
           fiatFee={fiatFee}
           nativeFee={nativeFee}
           tier={tier}
@@ -85,6 +94,7 @@ export function GasFeePopover({
       </PopoverTrigger>
       <Portal>
         <PopoverContent
+          aria-hidden={!expanded || isDisabled}
           w={customEditorOpen ? "280px" : "292px"}
           maxW="calc(100vw - 32px)"
           maxH="calc(100vh - 96px)"
@@ -118,9 +128,11 @@ export function GasFeePopover({
                     }
                     transition={motionTransition}
                   >
+                    {feeNote && <Text px={2} py={1} fontSize="xs" color="fg.secondary">{feeNote}</Text>}
                     <GasTierPicker
                       tiers={tiers}
                       gasLimit={gasLimit}
+                      estimate={estimate}
                       nativePriceUsd={nativePriceUsd}
                       nativeCurrencySymbol={nativeCurrencySymbol}
                       selected={selectedTier}

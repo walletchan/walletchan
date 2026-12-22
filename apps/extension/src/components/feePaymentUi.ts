@@ -19,6 +19,8 @@ export const formatUsdc = (baseUnits: string) =>
 export interface NativeFeePaymentSummary {
   amount: string;
   fiat: string | null;
+  /** Unrounded display cost when all calls are priced. Never used for signing. */
+  estimatedUsd?: number | null;
   balance: string;
   insufficient: boolean;
 }

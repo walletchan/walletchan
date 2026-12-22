@@ -124,6 +124,7 @@ const compactGeneratedBackground = (): Plugin => ({
 });
 
 export default defineConfig(({ mode }) => {
+  const gridPlusEnabled = !isFirefox && process.env.VITE_GRIDPLUS_ENABLED === "true";
   const extensionEnv = loadEnv(mode, __dirname, "");
   const websiteEnv = loadEnv(
     mode,
@@ -190,7 +191,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     plugins: [
-      gridPlusReleaseBoundary(__dirname, !isFirefox && process.env.VITE_GRIDPLUS_ENABLED === "true"),
+      gridPlusReleaseBoundary(__dirname, gridPlusEnabled),
       gridPlusCspCompatibility(),
       tsconfigPaths(),
       nodePolyfills({
@@ -201,7 +202,7 @@ export default defineConfig(({ mode }) => {
           process: true,
         },
       }),
-      ...(mode === "production" ? [compactExecutable("background")] : []),
+      ...(mode === "production" ? [compactExecutable("background", gridPlusEnabled)] : []),
       privacySdkServiceWorkerBoundary(),
       trezorServiceWorkerBoundary(),
       firefoxTrezorBoundary(),

@@ -114,6 +114,13 @@ enabled.
 This repository is a pnpm monorepo containing the browser extension,
 [website](apps/website/), docs site, and domain reputation service.
 
+For agent work, start with [AGENTS.md](AGENTS.md). From a parent workspace,
+run `pnpm --dir path/to/walletchan ui:context confirmations` to load the
+extension review guidance and locate the example screenshots and components.
+At the root, `pnpm ui:context` lists screen families. Switch surfaces with
+`pnpm ui:context forms --focus` and [compare current screens](_docs/EXTENSION_PREVIEW.md#compare-with-an-existing-screen)
+with `pnpm ui:review forms --matrix`.
+
 ### Prerequisites
 
 - Node.js (see [`.nvmrc`](.nvmrc))

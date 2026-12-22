@@ -64,12 +64,6 @@ const PREFERRED_BY_CHAIN: Record<string, Record<string, PreferredToken>> = {
     "0x4200000000000000000000000000000000000006": { priority: 10 },  // WETH
     "0x79a02482a880bce3f13e09da970dc34db4cd24d1": { priority: 20 },  // USDC.e
   },
-  // Abstract
-  "2741": {
-    [NATIVE]: { priority: 10 },
-    "0x3439153eb7af838ad19d56e1571fbd09333c2809": { priority: 10 },  // WETH
-    "0x84a71ccd554cc1b02749b35d22f684cc8ec987e1": { priority: 20 },  // USDC.e
-  },
   // Mantle
   "5000": {
     [NATIVE]: { priority: 10 },                                       // MNT

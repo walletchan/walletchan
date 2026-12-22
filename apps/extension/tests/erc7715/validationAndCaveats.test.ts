@@ -7,9 +7,12 @@ import {
   validateErc7715PermissionRequestPayload,
 } from "../../src/chrome/erc7715/registry";
 import {
+  assertRequestExecutionPermissionsEligible,
   getPermissionExpirySeconds,
   parseHexChainId,
 } from "../../src/chrome/erc7715/preflight";
+import { EIP_7702_DEFAULT_DELEGATE } from "../../src/constants/chainRegistry";
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 
 const TOKEN = "0x0000000000000000000000000000000000000001";
 const nowSeconds = Math.floor(Date.now() / 1000);
@@ -33,6 +36,45 @@ function request(
     ...(rules === undefined ? {} : { rules }),
   };
 }
+
+test("compromised local signers use the same permission preflight and delegation checks", async (t) => {
+  t.after(createChromeStorageHarness().restore);
+  let code = "0xef0100" + EIP_7702_DEFAULT_DELEGATE.slice(2);
+  t.mock.method(globalThis, "fetch", async (_url: unknown, init: RequestInit) => {
+    const { id, method } = JSON.parse(String(init.body));
+    assert.ok(method === "eth_getCode" || method === "eth_call");
+    const result = method === "eth_getCode" ? code : "0x" + "0".repeat(64);
+    return Response.json({ jsonrpc: "2.0", id, result });
+  });
+  const grant = request("native-token-allowance", {
+    allowanceAmount: "0x1",
+    startTime,
+  });
+  const base = { id: "account-1", address: grant.from, createdAt: Date.now() };
+  for (const account of [
+    { ...base, type: "privateKey" },
+    { ...base, type: "seedPhrase", seedGroupId: "seed-1", derivationIndex: 0 },
+  ] as const) {
+    const regular = await assertRequestExecutionPermissionsEligible(
+      [grant],
+      account,
+    );
+    const marked = await assertRequestExecutionPermissionsEligible([grant], {
+      ...account,
+      compromised: true,
+    });
+    assert.deepEqual(marked.requests, regular.requests);
+  }
+  code = "0xef0100" + TOKEN.slice(2);
+  await assert.rejects(
+    assertRequestExecutionPermissionsEligible([grant], {
+      ...base,
+      type: "privateKey",
+      compromised: true,
+    }),
+    /not delegated to WalletChan's default/,
+  );
+});
 
 test("permission validation accepts each bounded permission vocabulary member", () => {
   const cases = [

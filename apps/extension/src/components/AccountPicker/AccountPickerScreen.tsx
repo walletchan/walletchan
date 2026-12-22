@@ -34,6 +34,8 @@ export interface AccountPickerScreenProps {
   onAccountSettings?: (account: Account) => void;
   onSelectAll?: () => void;
   onAddAccount?: () => void;
+  addAccountLabel?: string;
+  selectionOnly?: boolean;
   onAccountsReordered?: (accounts: Account[]) => void;
   mode?: "select" | "manage";
 }
@@ -48,6 +50,8 @@ export default function AccountPickerScreen({
   onSelectAll,
   onAccountSettings,
   onAddAccount,
+  addAccountLabel = "Add account",
+  selectionOnly = false,
   onAccountsReordered,
   mode = "select",
 }: AccountPickerScreenProps) {
@@ -145,6 +149,7 @@ export default function AccountPickerScreen({
           if (isActive) activeAccountRowRef.current = node;
         }}
         account={account}
+        compact={selectionOnly || account.compromised}
         displayName={getDisplayName(account)}
         ensAvatar={getEnsAvatar(account)}
         secondaryIdentity={getSecondaryIdentity(account)}
@@ -191,7 +196,8 @@ export default function AccountPickerScreen({
       onBack={onBack}
       trailing={onAddAccount && (
         <IconButton
-          aria-label="Add account"
+          aria-label={addAccountLabel}
+          title={addAccountLabel}
           icon={<AddIcon boxSize={4} />}
           variant="ghost"
           minW="44px"
@@ -221,7 +227,7 @@ export default function AccountPickerScreen({
       )}
       {filteredAccounts.length > 0 ? (
         <>
-          {!onSelectAll && !normalizedQuery && accounts.length > 1 ? (
+          {!selectionOnly && !onSelectAll && !normalizedQuery && accounts.length > 1 ? (
             <SortableAccountPickerRows
               accounts={accounts}
               label={null}
@@ -248,7 +254,7 @@ export default function AccountPickerScreen({
         />
       )}
 
-      {onAddAccount && <FullScreenPickerGroup label={null}>
+      {onAddAccount && !selectionOnly && <FullScreenPickerGroup label={null}>
         <ListItem interactive onClick={onAddAccount}>
           <ListItemMedia>
             <Flex
@@ -263,7 +269,7 @@ export default function AccountPickerScreen({
             </Flex>
           </ListItemMedia>
           <ListItemContent>
-            <ListItemTitle>Add account</ListItemTitle>
+            <ListItemTitle>{addAccountLabel}</ListItemTitle>
           </ListItemContent>
         </ListItem>
       </FullScreenPickerGroup>}

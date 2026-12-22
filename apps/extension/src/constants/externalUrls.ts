@@ -34,7 +34,21 @@ export const WALLETCHAN_API_BASE =
   import.meta.env?.MODE === "development"
     ? WALLETCHAN_API_BASE_DEV
     : WALLETCHAN_API_BASE_PROD;
+export const FLASHBOTS_RESCUE_RELAY = "https://relay.flashbots.net";
+export const FLASHBOTS_SEPOLIA_RESCUE_RELAY = "https://relay-sepolia.flashbots.net";
+export const BNB_RESCUE_SIMULATION_RPC = "https://rpc.48.club";
+export const BNB_RESCUE_BUILDER = "https://puissant-builder.48.club";
+export const PRIVATE_RESCUE_ROUTES: Readonly<Partial<Record<number, {
+  relay: "flashbots" | "48club";
+  endpoint: string;
+}>>> = {
+  1: { relay: "flashbots", endpoint: FLASHBOTS_RESCUE_RELAY },
+  11155111: { relay: "flashbots", endpoint: FLASHBOTS_SEPOLIA_RESCUE_RELAY },
+  56: { relay: "48club", endpoint: BNB_RESCUE_BUILDER },
+};
+
 export const WALLETCHAN_PORTFOLIO_API = `${WALLETCHAN_API_BASE}/portfolio`;
+export const WALLETCHAN_NFT_API = `${WALLETCHAN_PORTFOLIO_API}/nfts`;
 export const WALLETCHAN_SWAP_API_BASE = `${WALLETCHAN_API_BASE}/swap`;
 export const WALLETCHAN_BRIDGE_API_BASE = `${WALLETCHAN_API_BASE}/bridge`;
 export const WALLETCHAN_SPONSORED_TRANSFER_API = `${WALLETCHAN_API_BASE}/sponsored-transfer`;
@@ -215,7 +229,6 @@ export const RETIRED_TEMPO_RPC_URL = "https://rpc.presto.tempo.xyz";
 // Built-in chain endpoints; chainRegistry.ts owns capabilities and metadata.
 export const BUILT_IN_CHAIN_URLS = {
   1: { rpc: "https://eth.drpc.org", explorer: ETHERSCAN_URL },
-  2741: { rpc: "https://api.mainnet.abs.xyz", explorer: "https://abscan.org" },
   42161: { rpc: "https://arb1.arbitrum.io/rpc", explorer: "https://arbiscan.io" },
   43114: { rpc: "https://api.avax.network/ext/bc/C/rpc", explorer: "https://snowtrace.io" },
   8453: { rpc: BASE_RECONCILIATION_RPCS[0], explorer: BASESCAN_URL },
@@ -243,7 +256,6 @@ export const BUILT_IN_CHAIN_URLS = {
   324: { rpc: "https://mainnet.era.zksync.io", explorer: "https://explorer.zksync.io" },
   11155111: { rpc: SEPOLIA_FALLBACK_RPC_URL, explorer: SEPOLIA_ETHERSCAN_URL },
   560048: { rpc: "https://rpc.hoodi.ethpandaops.io", explorer: "https://hoodi.etherscan.io" },
-  11124: { rpc: "https://api.testnet.abs.xyz", explorer: "https://sepolia.abscan.org" },
   421614: { rpc: "https://arbitrum-sepolia.drpc.org", explorer: "https://sepolia.arbiscan.io" },
   43113: { rpc: "https://avalanche-fuji.drpc.org", explorer: "https://testnet.snowscan.xyz" },
   84532: { rpc: "https://base-sepolia.drpc.org", explorer: "https://sepolia.basescan.org" },

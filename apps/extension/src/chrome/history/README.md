@@ -4,8 +4,8 @@ Transaction history is public display state, but its ordering, durable status,
 and post-confirm enrichment feed recovery and user-visible transaction truth.
 Review this domain in dependency order:
 
-1. `types.ts`, `clearSignedTypes.ts`, `privacyTypes.ts`,
-   `forceInclusionTypes.ts`, and `queryTypes.ts` — the public history,
+1. `types.ts`, `swapTypes.ts`, `clearSignedTypes.ts`, `privacyTypes.ts`,
+   `forceInclusionTypes.ts`, and `queryTypes.ts` — the public history, swap, bridge,
    clear-signing, privacy lifecycle, force-inclusion recovery, and paging
    shapes. `types.ts` re-exports the focused metadata shapes so existing
    consumers retain the same import surface.
@@ -14,7 +14,8 @@ Review this domain in dependency order:
 3. `assetTransferParser.ts` — pure ERC-20, ERC-721, and ERC-1155 Transfer-log
    recognition and numeric coercion.
 4. `recordCodec.ts` and `database.ts` — durable compaction, IndexedDB stores,
-   legacy import, indexed cursor paging, and retention.
+   legacy import, indexed cursor paging, and retention. `sendTokens.ts` derives
+   missing grouped Send icons from a bounded prefix of saved source transfers.
 5. `repository.ts` — the sole history read/add/update authority and compact
    `txHistoryUpdated` broadcasts.
 6. `maintenance.ts` — stale-processing failure and full/per-address cleanup.
@@ -41,6 +42,19 @@ Review this domain in dependency order:
 The root `txHistoryStorage.ts`, `assetChangesExtractor.ts`, and
 `receiptEnrichment.ts` paths are policy-free compatibility facades. Their
 function export identities remain stable for existing callers.
+
+## Sponsored Activity
+
+One source-account row holds the original request, the outer payer and a digest
+of the original calldata. Explicit forwarding adds the reviewed recipient and
+base-unit assets to that row. `tokenDisplayHints.ts` bounds the optional symbol
+and decimals kept for list queries. The original call and appended transfers
+share a hash. Never add the outer fee back to the source balance or offer
+ordinary replacement actions against the payer's transaction.
+
+`sponsoredCalldata.ts` checks the mined payer, manager, execution target,
+forwarding tail and original request digest before returning the original
+calldata to details. The signed envelope stays out of history.
 
 ## Compatibility invariants
 

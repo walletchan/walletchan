@@ -1,3 +1,4 @@
+import { indexTokens, searchTokens } from "@/chrome/swap/tokenSearch";
 import { previewSignatureHistory } from "./signatureHistoryFixtures";
 import { previewSeedGroups, previewCreateSeedAccount, previewConfirmSeedBackup } from "./previewSeedBackup";
 import { DEFAULT_NETWORKS } from "@/constants/networks";
@@ -634,26 +635,25 @@ export function responseForPreviewMessage(
           decimals: 6,
         },
       };
-    case "fetchSwapTokenList":
-      return {
-        success: true,
-        data: [
-          {
-            address: "0xBa5ED0000e1CA9136a695f0a848012A16008B032",
-            name: "WalletChan",
-            symbol: "WCHAN",
-            decimals: 18,
-            logoURI: previewAssets.brand.walletChan,
-          },
-          {
-            address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
-            name: "USD Coin",
-            symbol: "USDC",
-            decimals: 6,
-            logoURI: previewAssets.tokens.usdc,
-          },
-        ],
-      };
+    case "fetchSwapTokenList": {
+      const tokens = [
+        {
+          address: "0xBa5ED0000e1CA9136a695f0a848012A16008B032",
+          name: "WalletChan",
+          symbol: "WCHAN",
+          decimals: 18,
+          logoURI: previewAssets.brand.walletChan,
+        },
+        {
+          address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          name: "USD Coin",
+          symbol: "USDC",
+          decimals: 6,
+          logoURI: previewAssets.tokens.usdc,
+        },
+      ];
+      return { success: true, data: message.query ? searchTokens(indexTokens(tokens), message.query) : tokens };
+    }
     case "fetchNativePrice":
       return {
         success: true,

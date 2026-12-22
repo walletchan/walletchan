@@ -7,6 +7,9 @@ import SafeImage from "@/components/SafeImage";
 import { INERT_IMAGE_SRC } from "@/hooks/useCachedAvatarSrc";
 import { PrivacyShieldIcon } from "@/components/shared/PrivacyShieldIcon";
 import { SafeIcon } from "@/components/shared/AccountTypeIcons";
+import { isBatchSend } from "@/chrome/history/sendTokens";
+import { SendTokenStack } from "./SendTokenStack";
+import { isGroupedSwap } from "./activityIdentityModel";
 import {
   getInternalSendSymbol,
   isShieldActivityTransaction,
@@ -34,6 +37,7 @@ function ActivityIcon({
   | "originFaviconSrc"
   | "originFaviconFallbackSrc"
 >) {
+  if (tx.rescueMeta) return <Image src="/mascot/rescue-lifebuoy.svg" alt="" boxSize="26px" />;
   const internalSendSymbol = getInternalSendSymbol(tx);
   const fallbackLabel = (internalSendSymbol || tx.origin || "?")
     .slice(0, 3)
@@ -207,7 +211,8 @@ export default function ActivityMedia({
       !!sellSymbol &&
       sellSymbol.toLowerCase() === buySymbol.toLowerCase();
 
-    if (isSameAssetBridge) {
+    const grouped = isGroupedSwap(tx);
+    if (isSameAssetBridge || grouped) {
       return (
         <Box position="relative" flexShrink={0} w="32px" h="32px">
           <Box
@@ -222,8 +227,11 @@ export default function ActivityMedia({
             border="1px solid"
             borderColor="surface.raised"
           >
-            {renderTokenLogo(sellLogo || buyLogo, sellSymbol, "24px")}
+            {grouped
+              ? renderTokenLogo(buyLogo, buySymbol, "24px")
+              : renderTokenLogo(sellLogo || buyLogo, sellSymbol, "24px")}
           </Box>
+          {!tx.bridge && <ChainBadge tx={tx} />}
         </Box>
       );
     }
@@ -269,6 +277,15 @@ export default function ActivityMedia({
         {!tx.bridge && (
           <ChainBadge tx={tx} zIndex={3} />
         )}
+      </Box>
+    );
+  }
+
+  if (isBatchSend(tx)) {
+    return (
+      <Box position="relative" flexShrink={0}>
+        <SendTokenStack tx={tx} />
+        <ChainBadge tx={tx} zIndex={1} />
       </Box>
     );
   }

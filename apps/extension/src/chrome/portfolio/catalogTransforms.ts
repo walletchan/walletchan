@@ -7,6 +7,8 @@ import type { PortfolioToken } from "./api";
 import { getPortfolioTokenKey } from "./hiddenTokens";
 import type { TokenMetadata } from "./catalogTypes";
 
+export { filterRetiredHoldings } from "./retiredHoldings";
+
 export function isTestnetChain(
   chainId: number,
   networksInfo: NetworksInfo,

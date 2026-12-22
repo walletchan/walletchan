@@ -62,6 +62,7 @@ test("history root paths remain policy-free identity-preserving facades", async 
 test("history implementations keep one-way audit boundaries", async () => {
   const names = [
     "history/types.ts",
+    "history/swapTypes.ts",
     "history/clearSignedTypes.ts",
     "history/privacyTypes.ts",
     "history/gasDataPolicy.ts",
@@ -132,6 +133,7 @@ test("history facades and implementations stay audit-sized", async () => {
     "assetChangesExtractor.ts": 15,
     "receiptEnrichment.ts": 20,
     "history/types.ts": 190,
+    "history/swapTypes.ts": 40,
     "history/clearSignedTypes.ts": 30,
     "history/privacyTypes.ts": 30,
     "history/forceInclusionTypes.ts": 30,

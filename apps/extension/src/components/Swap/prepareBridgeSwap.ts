@@ -10,6 +10,7 @@ import type { useThemedToast } from "@/hooks/useThemedToast";
 import { BUNGEE_NATIVE_TOKEN, type BungeeQuoteResponse } from "@walletchan/shared/bungee";
 import type { PreparedSwapTxEntry } from "./swapViewTypes";
 import { getExecutableBridgeRouteSelection } from "./bridgeRouteUtils";
+import { reviewedSwapValue } from "./swapValue";
 import { buildSwapBatchPlan } from "./swapBatchPlan";
 import type {
   PreparedSwapPlan,
@@ -29,6 +30,8 @@ interface PrepareBridgeSwapOptions {
   buyChainId: number;
   resolvedBuyChainName: string;
   slippageBps: number;
+  deferBatch?: boolean;
+  rescueRecipient?: string;
   toast: ReturnType<typeof useThemedToast>;
 }
 
@@ -45,6 +48,8 @@ export async function prepareBridgeSwap({
   buyChainId,
   resolvedBuyChainName,
   slippageBps,
+  deferBatch,
+  rescueRecipient,
   toast,
 }: PrepareBridgeSwapOptions): Promise<PreparedSwapPlan | null> {
   let sellAmountWei: string;
@@ -83,14 +88,15 @@ export async function prepareBridgeSwap({
 
   const freshQuote = await new Promise<{
     success: boolean;
-    data?: BungeeQuoteResponse;
+    data?: BungeeQuoteResponse & { rescueOutput?: PreparedSwapTxEntry["rescueOutput"]; reviewExpiresAt?: number };
     error?: string;
   }>((resolve) => {
     chrome.runtime.sendMessage(
       {
         type: "fetchBridgeQuote",
         userAddress: fromAddress,
-        receiverAddress: fromAddress,
+        receiverAddress: rescueRecipient ?? fromAddress,
+        ...(rescueRecipient && { rescue: true }),
         originChainId: sellChainId,
         destinationChainId: buyChainId,
         inputToken:
@@ -143,6 +149,15 @@ export async function prepareBridgeSwap({
     return null;
   }
 
+  const received = route.output.token;
+  if (deferBatch && (
+    (received?.chainId && received.chainId !== buyChainId) ||
+    (received?.decimals !== undefined && received.decimals !== buyTokenInfo.decimals) ||
+    (received?.address && received.address.toLowerCase() !== buyTokenAddress.toLowerCase()) ||
+    (transactionData.chainId && transactionData.chainId !== sellChainId) ||
+    (approval && (approval.tokenAddress.toLowerCase() !== sellToken.contractAddress.toLowerCase() ||
+      BigInt(approval.amount) > BigInt(sellAmountWei)))
+  )) throw Error("Bridge approval or network does not match " + sellToken.symbol);
   const transactions: PreparedSwapTxEntry[] = [];
   if (approval && sellToken.contractAddress !== "native") {
     const allowanceResponse = await new Promise<{
@@ -194,23 +209,24 @@ export async function prepareBridgeSwap({
       from: fromAddress,
       to: transactionData.to,
       data: transactionData.data,
-      value: `0x${BigInt(transactionData.value || "0").toString(16)}`,
+      value: reviewedSwapValue(transactionData.value ?? "0", sellToken.contractAddress, sellAmountWei, "bridge"),
       chainId: sellChainId,
     },
     origin: `Bridge ${sellToken.symbol.toUpperCase()} → ${resolvedBuyChainName}`,
     favicon: sellToken.logoUrl || null,
     swapMeta,
+    ...(rescueRecipient && { rescueOutput: freshQuote.data?.rescueOutput }),
     bridge: {
       sourceChainId: sellChainId,
       destinationChainId: buyChainId,
       destinationChainName: resolvedBuyChainName,
       routeName: route.routeDetails?.name,
-      receiverAddress: fromAddress,
+      receiverAddress: rescueRecipient ?? fromAddress,
       requestHash: route.quoteId,
     },
   });
 
-  const { batchTx, delegation } = await buildSwapBatchPlan({
+  const { batchTx, delegation } = deferBatch ? { batchTx: null, delegation: null } : await buildSwapBatchPlan({
     transactions,
     accountType,
     accountId,
@@ -227,12 +243,21 @@ export async function prepareBridgeSwap({
     gasPrice: "0",
     totalNetworkFee: "0",
     liquidityAvailable: true,
-    minBuyAmount: route.output.minAmountOut ?? route.output.amount,
+    minBuyAmount: route.output.minAmountOut ?? (deferBatch ? "0" : route.output.amount),
     allowanceTarget: approval?.spenderAddress ?? "",
     issues: {},
     fees: {},
     route: { fills: [] },
   } as SwapQuoteResponse;
 
-  return { transactions, batchTx, delegation, quote };
+  const expiry = route.quoteExpiry ?? route.expiresAt ?? freshQuote.data?.result?.quoteExpiry;
+  const expiresAt = rescueRecipient ? freshQuote.data?.reviewExpiresAt : expiry && expiry < 1e12 ? expiry * 1000 : expiry;
+  if (rescueRecipient) {
+    if (!expiresAt || !freshQuote.data?.rescueOutput) throw Error("Refresh the receiver quote.");
+    for (const entry of transactions) entry.reviewExpiresAt = expiresAt;
+  }
+  if (expiresAt !== undefined && (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now())) {
+    throw Error("Bridge quote expired. Refresh the route.");
+  }
+  return { transactions, batchTx, delegation, quote, expiresAt };
 }

@@ -1,3 +1,4 @@
+import { BookUserIcon } from "./shared/BookUserIcon";
 import { Badge,
   Box,
   Icon,
@@ -36,6 +37,7 @@ interface MoreActionsViewProps {
   onBack: () => void;
   onWalletConnect: () => void;
   onStake: () => void;
+  onRescue: () => void;
   fromAddress: string;
   walletConnectSessionCount?: number;
 }
@@ -69,6 +71,14 @@ const StakeIcon = () => (
   </Icon>
 );
 
+const RescueIcon = () => (
+  <Icon viewBox="0 0 24 24" boxSize={5} fill="none" stroke="currentColor" strokeWidth="2.4">
+    <circle cx="12" cy="12" r="10" />
+    <circle cx="12" cy="12" r="4" />
+    <path d="M5 5l4 4m6 6 4 4M5 19l4-4m6-6 4-4" />
+  </Icon>
+);
+
 const RevokeIcon = () => (
   <Icon
     viewBox="0 0 24 24"
@@ -81,23 +91,6 @@ const RevokeIcon = () => (
   >
     <path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6l7-3z" />
     <path d="M8 12h8" />
-  </Icon>
-);
-
-const BookUserIcon = () => (
-  <Icon
-    viewBox="0 0 24 24"
-    boxSize={5}
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M15 13a3 3 0 1 0-6 0" />
-    <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" />
-    <circle cx="12" cy="8" r="2" />
   </Icon>
 );
 
@@ -176,6 +169,7 @@ export default function MoreActionsView({
   onBack,
   onWalletConnect,
   onStake,
+  onRescue,
   fromAddress,
   walletConnectSessionCount = 0,
 }: MoreActionsViewProps) {
@@ -246,6 +240,15 @@ export default function MoreActionsView({
           },
         ]
       : []),
+    {
+      title: "Rescue funds",
+      detail: "For compromised wallets",
+      icon: <RescueIcon />,
+      iconBg: "accent.highlight",
+      iconColor: "accentFg.highlight",
+      external: false,
+      onClick: onRescue,
+    },
     {
       title: "Revoke approvals",
       detail: "revoke.cash",

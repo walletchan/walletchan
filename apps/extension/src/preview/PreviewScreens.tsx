@@ -607,7 +607,7 @@ export function PreviewScreen({
       return (
         <PreviewShell>
           <TokenTransfer
-            token={previewPortfolioResponse.tokens[1]}
+            accountId={account.accountId} token={previewPortfolioResponse.tokens[1]}
             fromAddress={account.address}
             chainId={8453}
             accountType={account.accountType}
@@ -632,7 +632,7 @@ export function PreviewScreen({
         <PreviewShell>
           <MoreActionsView
             onBack={noop}
-            onWalletConnect={noop} onStake={noop}
+            onWalletConnect={noop} onStake={noop} onRescue={noop}
             fromAddress={account.address}
             walletConnectSessionCount={1}
           />

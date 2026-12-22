@@ -1,18 +1,37 @@
 import { ChevronDownIcon } from "@chakra-ui/icons";
-import { Box, Button, HStack, Menu, MenuButton, MenuItem, MenuList, Portal } from "@chakra-ui/react";
+import { Box, Button, HStack, Menu, MenuButton, MenuItem, MenuList, Portal, Skeleton, Text } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 import { FromAccountDisplay } from "@/components/FromAccountDisplay";
 
 type DecisionAccount = { id: string; address: string };
 
+export function PayerBalance({ balance }: { balance: string | null | undefined }) {
+  if (balance === undefined) {
+    return <Skeleton w="64px" h="12px" flexShrink={0} aria-label="Loading balance" />;
+  }
+  return (
+    <Text
+      fontSize="xs" color="fg.secondary" whiteSpace="nowrap" flexShrink={0}
+      textAlign="right" sx={{ fontVariantNumeric: "tabular-nums" }}
+      title={balance === null ? "Balance unavailable" : undefined}
+    >
+      {balance ?? "—"}
+    </Text>
+  );
+}
+
 /** Shared compact identity and anchored account menu for decision footers. */
-export function DecisionAccountSelector({ accounts, selectedAccount, chainId, onSelect, label, disabled, renderBadge }: {
+export function DecisionAccountSelector({ accounts, selectedAccount, chainId, onSelect, onOpenChange, showSingleAccountMenu, label, disabled, renderBadge, placement = "top-end" }: {
   accounts: readonly DecisionAccount[]; selectedAccount: DecisionAccount | null; chainId: number;
   onSelect: (id: string) => void; label: string; disabled?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  showSingleAccountMenu?: boolean;
+  placement?: "top-end" | "bottom-end";
   renderBadge?: (account: DecisionAccount) => ReactNode;
 }) {
-  if (selectedAccount && accounts.length === 1) return <FromAccountDisplay chainId={chainId} address={selectedAccount.address} />;
-  return <Menu placement="top-end" isLazy autoSelect={false}>
+  if (!showSingleAccountMenu && selectedAccount && accounts.length === 1) return <FromAccountDisplay chainId={chainId} address={selectedAccount.address} />;
+  return <Menu placement={placement} isLazy autoSelect={false}
+    onOpen={() => onOpenChange?.(true)} onClose={() => onOpenChange?.(false)}>
     <MenuButton as={Button} variant="ghost" size="sm" minH="36px" h="auto" maxW="230px" minW={0} px={2}
       rightIcon={<ChevronDownIcon boxSize={4} />} _hover={{ bg: "surface.raisedHover" }} isDisabled={disabled || !accounts.length} aria-label={label}>
       {selectedAccount ? <FromAccountDisplay chainId={chainId} address={selectedAccount.address} /> : "Choose account"}

@@ -1,6 +1,6 @@
 import { HomeBunkerRevertWarning } from "./HomeBunkerRevertWarning";
 import { Box, HStack, Text } from "@chakra-ui/react";
-import { ChevronRightIcon } from "@chakra-ui/icons";
+import { ChevronRightIcon, ExternalLinkIcon, WarningTwoIcon } from "@chakra-ui/icons";
 import type { Account, SafeBunkerAccount, SeedPhraseAccount } from "@/chrome/types";
 import { useSeedBackupState } from "@/components/SeedBackup/useSeedBackupState";
 
@@ -28,8 +28,41 @@ export function HomeBackupReminder({ accounts, onBackup, onBackupGroup }: {
 }
 
 /** Home composes both account reminders; navigation stays in App. */
-export function HomeAccountReminders({ account, onRotate, ...backupProps }: Parameters<typeof HomeBackupReminder>[0] & {
+export function HomeAccountReminders({ account, onRotate, onRescue, isFullscreenTab, ...backupProps }: Parameters<typeof HomeBackupReminder>[0] & {
+  isFullscreenTab: boolean;
+  onRescue: () => void;
   account: Account | null; onRotate: (account: SafeBunkerAccount) => void;
 }) {
-  return <><HomeBunkerRevertWarning account={account} onRotate={onRotate} /><HomeBackupReminder {...backupProps} /></>;
+  return <>
+    {account?.compromised && (
+      <HStack
+        as="button"
+        type="button"
+        w="full"
+        minH="44px"
+        px={3}
+        py={2}
+        spacing={2}
+        bg="status.warning.bg"
+        color="status.warning.fg"
+        borderWidth="1px"
+        borderColor="status.warning.border"
+        borderRadius="lg"
+        fontWeight="600"
+        fontSize="sm"
+        cursor="pointer"
+        _hover={{ opacity: 0.92 }}
+        _active={{ opacity: 0.84 }}
+        _focusVisible={{ outline: "2px solid", outlineColor: "border.focus", outlineOffset: "2px" }}
+        onClick={onRescue}
+      >
+        <WarningTwoIcon aria-hidden="true" />
+        <Text as="span" flex={1} textAlign="start">Compromised</Text>
+        <Text as="span">Rescue funds</Text>
+        {isFullscreenTab ? <ChevronRightIcon aria-hidden="true" /> : <ExternalLinkIcon aria-hidden="true" />}
+      </HStack>
+    )}
+    <HomeBunkerRevertWarning account={account} onRotate={onRotate} />
+    <HomeBackupReminder {...backupProps} />
+  </>;
 }

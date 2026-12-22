@@ -40,9 +40,12 @@ Vocs detects Vercel automatically. No adapter setting is required.
 
 ## Content rules
 
+Before writing or editing public copy, read the
+[WalletChan Docs writing skill](../../.agents/skills/walletchan-docs/SKILL.md).
+
 1. Use current code and tests as the availability source of truth.
-2. Treat `CHANGELOG.md`, package changelogs, `DESIGN.md`, and
-   `_docs/WARM_MIDNIGHT.md` as discovery sources, then verify every old claim
+2. Treat `CHANGELOG.md`, package changelogs and [DESIGN.md](../../DESIGN.md)
+   as discovery sources. Verify every old claim
    against the current implementation and feature gates.
 3. Frame WalletChan as an Ethereum and EVM browser wallet with clear request
    review, multiple custody/signing models, dapp connectivity, asset movement,
@@ -50,7 +53,7 @@ Vocs detects Vercel automatically. No adapter setting is required.
    remote-signing account and Bankr chat as one feature, not the product
    identity.
 4. Every transactional page must cover private key, seed phrase, Ledger,
-   view-only, Safe, and Bankr behavior where relevant.
+   Trezor, view-only, Safe, Safe Bunker and Bankr behavior where relevant.
 5. Do not advertise preview/QA routes, disabled sponsored Base USDC transfer,
    deprecated `eth_sign`/typed-data v1, or removed Private Send.
 6. Give every page a unique title and description, focused headings, and

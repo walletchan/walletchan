@@ -7,7 +7,7 @@
     "dev": "vocs dev",
     "build": "vocs build",
     "preview": "vocs preview",
-    "audit:markdown": "vocs markdown-audit"
+    "audit:markdown": "node scripts/check-writing.mjs && vocs markdown-audit"
   },
   "engines": {
     "node": "^22.15.0 || ^24.0.0 || ^26.0.0"

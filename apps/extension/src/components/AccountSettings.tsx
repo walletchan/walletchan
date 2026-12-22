@@ -1,12 +1,12 @@
 import { supportsEoa7702Execution, hasAccountTypeCapability } from "@/chrome/hardware/accountCapabilities";
+import { local as supportsRescue } from "@/chrome/rescue/policy";
+import { CompromisedSetting } from "./Rescue/CompromisedSetting";
 import { AccountRemovalModal } from "./AccountRemovalModal";
 import { BunkerSettingsScreen } from "./SafeBunker/BunkerSettingsScreen";
 import { etherscanAddressUrl } from "@/constants/externalUrls";
 import { useState, useEffect, useRef, memo } from "react";
 import {
-  Box,
-  VStack,
-  HStack,
+  Box, VStack, HStack,
   Text,
   Input,
   Button,
@@ -757,6 +757,10 @@ function AccountSettings({
     account.type === "privateKey" || account.type === "seedPhrase";
   const removeDisabled = accounts.length <= 1;
   const deleteCopy = getAccountRemovalCopy(account, accounts, deleteStep);
+  const identity = (
+    <AccountSettingsIdentity account={account} resolvedName={ensIdentity.name}
+      resolvedAvatar={ensIdentity.avatar} explorerUrl={etherscanAddressUrl(account.address)} />
+  );
 
   return (
     <>
@@ -769,12 +773,7 @@ function AccountSettings({
               borderBottom="1px solid"
               borderColor="border.subtle"
             >
-              <AccountSettingsIdentity
-                account={account}
-                resolvedName={ensIdentity.name}
-                resolvedAvatar={ensIdentity.avatar}
-                explorerUrl={etherscanAddressUrl(account.address)}
-              />
+              {identity}
             </Box>
 
             <ScreenSection title="Account name">
@@ -869,6 +868,7 @@ function AccountSettings({
               <ScreenSection title="Account capabilities">
                 <ListSurface>
                   {account.type === "gridplus" && <GridPlus7702Setting account={account} onUpdated={onAccountUpdated} />}
+                  {supportsRescue(account) && <CompromisedSetting account={account} identity={identity} updated={async () => { await onAccountUpdated(); onClose(); }} />}
                   <ListItem interactive onClick={() => setView("smartAccount")}>
                     <ListItemMedia>
                       <BrainIcon boxSize={5} />

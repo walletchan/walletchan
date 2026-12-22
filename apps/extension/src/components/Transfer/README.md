@@ -6,17 +6,20 @@ existing direct and lazy imports retain the same default-export contract.
 
 ## Responsibilities
 
-- `TokenTransfer.tsx` composes the screen, pickers, validation gates, and sticky
-  actions. It does not fetch balances or publish transactions directly.
-- `TokenSelectionSection.tsx` renders the chain/token card and adaptive balance.
-- `RecipientSection.tsx` renders address resolution, copy/explorer actions, and
-  the contract-recipient acknowledgement.
+- `TokenTransfer.tsx` composes the screen, pickers and validation gates. It
+  does not fetch balances or publish transactions directly.
+- `SendFooter.tsx` owns the signer, recipient notice and actions for both single
+  and multi-token editors. Cancel exits Send. Back from multiple restores the single draft.
+- `TokenSelectionSection.tsx` follows the recipient with a single You send card
+  for token, network, amount and balance. It owns Send multiple.
+- `RecipientSection.tsx` renders address resolution, the contact picker button
+  and copy/explorer actions. `ContractRecipientNotice.tsx` renders the contract acknowledgement.
 - `RecipientSafetyNotice.tsx` renders Send-only lookalike warnings, complete
   checksummed address comparisons with underlined differences, loading/retry,
   and the explicit full-address acknowledgement. It never substitutes an address.
-- `AmountSection.tsx` renders amount mode, MAX, conversion, and the sound-aware
-  percentage slider.
-- `CalldataSection.tsx` renders native calldata, deployment mode, and decoding.
+- `AmountSection.tsx` uses the shared amount entry, compact slider and balance inside the selector.
+- `SendOptionsMenu.tsx` opens the optional native transaction data or deployment
+  editor. `CalldataSection.tsx` keeps the data visible until removed and offers decoding.
 - `TransferNotices.tsx` renders sponsorship eligibility/status and view-only
   notices.
 - `NetworkPicker.tsx` adapts Send's catalog balances and selection callback to
@@ -24,7 +27,8 @@ existing direct and lazy imports retain the same default-export contract.
   visible but disabled and ranks verified deployments first. The token picker's compact network pill opens
   that same searchable selector as a nested screen; choosing a network updates
   Send and returns directly to token discovery. `RecipientPicker.tsx` owns recipient-only
-  search/rendering. Wallet rows use the canonical `AccountAvatar`, with Safe
+  search/rendering. Its TransferRecipientPicker adapter connects Send and Rescue
+  to the same selection, search and contact controls. Wallet rows use the canonical `AccountAvatar`, with Safe
   accounts pinned to the official Safe mark just like the selected-recipient
   identity chip. The Contacts group mounts shared `AddressContactList`, so
   Send and More expose the same identity row, edit/delete dialogs, and sortable
@@ -35,7 +39,6 @@ existing direct and lazy imports retain the same default-export contract.
   Wallet names span the full content width; wallet-type labels share the address
   line. Both this picker and inline recipient suggestions omit secondary text
   when it duplicates the main label.
-- `AdaptiveBalance.tsx` owns responsive balance measurement and formatting.
 - `formatting.ts` contains pure display formatting/account labels; `types.ts`
   contains the public component contract.
 - `model/sendEntry.ts` keeps Send entry semantics explicit: the homepage
@@ -138,3 +141,8 @@ Neither alters existing submission gates. Tests live in
 `tests/ui/ensRecipientHistory.test.ts`; `scripts/ens-recipient-history-qa.mjs`
 checks the production Send composition with synthetic resolution/history across
 four signer props, both themes, 320px layout, unavailable data and stale responses.
+
+Direct signers can open the lazy MultiToken flow from the balance row. It keeps
+the recipient controller, contact picker, ENS history and lookalike gate here.
+Contract acknowledgement moves to each selected network in GroupReview.
+Calldata and deployment drafts remain on the single-token path.

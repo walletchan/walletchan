@@ -98,12 +98,16 @@ test("inline swap presentation is scoped to its request and cancel returns to sw
 
 test("swap completion selects Activity even when the Assets trigger is ahead", () => {
   const source = readFileSync(new URL("../../src/App.tsx", import.meta.url), "utf8");
-  const navigate = source.match(/const returnToActivity = useCallback\((\(\) => \{[\s\S]*?\}), \[holdingsTabTrigger\]\)/)?.[1];
+  const request = source.match(/const requestActivity = useCallback\(([\s\S]*?\}), \[holdingsTabTrigger\]\)/)?.[1];
+  const navigate = source.match(/const returnToActivity = useCallback\(([\s\S]*?\}), \[requestActivity\]\)/)?.[1];
   const submitted = source.match(/onSwapInitiated=\{(\(\) => \{[\s\S]*?\n\s*\})\}/)?.[1];
-  assert.ok(navigate); assert.ok(submitted);
+  assert.ok(request); assert.ok(navigate); assert.ok(submitted);
   for (const [activity, holdings] of [[0, 9], [4, 4], [12, 3]]) {
     const state = { activity, view: "swap", mode: "private", buy: "USDC" as string | undefined, sell: "ETH" as string | undefined };
-    vm.runInNewContext(`const returnToActivity = ${navigate}; (${submitted})();`, {
+    let reset = 0;
+    const script = ts.transpile(`const requestActivity = ${request}; const returnToActivity = ${navigate}; (${submitted})();`);
+    vm.runInNewContext(script, {
+      setHomeScrollReset: (update: (prior: number) => number) => { reset = update(reset); },
       holdingsTabTrigger: holdings,
       setActivityTabTrigger: (update: (prior: number) => number) => { state.activity = update(state.activity); },
       setView: (value: string) => { state.view = value; },
@@ -111,6 +115,7 @@ test("swap completion selects Activity even when the Assets trigger is ahead", (
       setSwapInitialBuyToken: (value: undefined) => { state.buy = value; },
       setSwapInitialSellToken: (value: undefined) => { state.sell = value; },
     });
+    assert.equal(reset, 1, "swap returns to the top of Activity");
     assert.ok(state.activity > holdings, "Activity must win the Portfolio tab selector");
     assert.equal(state.view, "main"); assert.equal(state.mode, "public");
     assert.equal(state.buy, undefined); assert.equal(state.sell, undefined);

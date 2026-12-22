@@ -22,10 +22,19 @@ export type AccountType =
  */
 export type PasswordType = "master" | "agent";
 
+export type RescueRelay = "flashbots" | "48club" | "public";
+
 export interface BaseAccount {
   id: string;           // UUID
   type: AccountType;
   address: string;      // 0x...
+  compromised?: true;
+  rescuePayerId?: string;
+  rescueLastRecipient?: string;
+  /** Legacy development builds only. New submissions use rescuePayerId on every chain. */
+  rescuePayers?: Record<number, string>;
+  /** Per-chain submission guards. Transaction details live in Activity. */
+  rescueWindows?: Record<number, { payer: string; expires: number; requestId?: string }>;
   displayName?: string; // Optional display name (ENS or custom)
   createdAt: number;    // Timestamp
 }

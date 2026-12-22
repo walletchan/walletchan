@@ -12,6 +12,7 @@ import {
   Spinner,
 } from "@chakra-ui/react";
 import type { ReactNode } from "react";
+import { isBatchSend } from "@/chrome/history/sendTokens";
 import type { CompletedTransaction } from "@/chrome/txHistoryStorage";
 import CalldataDecoder from "@/components/CalldataDecoder";
 import { CopyButton } from "@/components/CopyButton";
@@ -61,7 +62,7 @@ export default function RawTransactionDetails({
       align="stretch"
       divider={<StackDivider borderColor="border.subtle" />}
     >
-      {tx.functionName && (
+      {tx.functionName && !(isBatchSend(tx) && tx.functionName.startsWith("Batch:")) && (
         <DetailRow label="Function">
           <Code
             px={2}

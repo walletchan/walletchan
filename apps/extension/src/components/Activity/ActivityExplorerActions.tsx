@@ -32,7 +32,7 @@ export default function ActivityExplorerActions({
 }: ActivityExplorerActionsProps) {
   if (!explorer.hasViewableTx && !explorer.hasBridgeDestLink) return null;
 
-  const isCrossChain = !!tx.bridge && explorer.hasBridgeDestLink;
+  const isCrossChain = !!tx.bridge && (explorer.hasBridgeDestLink || !!tx.bridge.routes?.length);
   const sourceLabel = isCrossChain
     ? `View on ${tx.chainName || "source chain"} explorer`
     : "View on explorer";

@@ -1,3 +1,4 @@
+import { readTextBounded } from "../../../lib/readTextBounded";
 import { NextRequest, NextResponse } from "next/server";
 import {
   normalizeReputationHostname,
@@ -13,31 +14,6 @@ const REQUEST_TIMEOUT_MS = 4_000;
 const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT = 60;
 const rateLimitState = new Map<string, number[]>();
-
-async function readTextBounded(
-  stream: ReadableStream<Uint8Array> | null,
-  maxBytes: number,
-): Promise<string> {
-  if (!stream) return "";
-  const reader = stream.getReader();
-  const decoder = new TextDecoder();
-  let total = 0;
-  let text = "";
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) return text + decoder.decode();
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel();
-        throw new RangeError("Body is too large");
-      }
-      text += decoder.decode(value, { stream: true });
-    }
-  } finally {
-    reader.releaseLock();
-  }
-}
 
 function jsonError(error: string, status: number) {
   return NextResponse.json(

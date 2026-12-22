@@ -1,26 +1,13 @@
-import {
-  ChevronDownIcon,
-  ChevronRightIcon,
-  Search2Icon,
-  SettingsIcon,
-} from "@chakra-ui/icons";
-import {
-  Box,
-  Button,
-  Collapse,
-  HStack,
-  IconButton,
-  Text,
-  Textarea,
-  Tooltip,
-  useDisclosure,
-} from "@chakra-ui/react";
+import { useEffect, useId, useRef, type Ref } from "react";
+import { CloseIcon } from "@chakra-ui/icons";
+import { Box, Button, HStack, IconButton, Text, Textarea, Tooltip, useDisclosure } from "@chakra-ui/react";
 import { NativeCalldataDecodeModal } from "@/components/NativeCalldataDecodeModal";
-import { ActionSheet } from "@/components/ui";
 import { useTheme } from "@/theme";
 import type { TransferPreparation } from "./hooks/useTransferPreparation";
 
 interface CalldataSectionProps {
+  inputRef: Ref<HTMLTextAreaElement>;
+  isDisabled: boolean;
   preparation: TransferPreparation;
   decodeDisabledReason: string | null;
   fromAddress: string;
@@ -29,6 +16,8 @@ interface CalldataSectionProps {
 }
 
 export function CalldataSection({
+  inputRef,
+  isDisabled,
   preparation,
   decodeDisabledReason,
   fromAddress,
@@ -36,195 +25,128 @@ export function CalldataSection({
   chainId,
 }: CalldataSectionProps) {
   const { tokens } = useTheme();
-  const deployToggle = useDisclosure();
+  const fieldId = useId();
+  const dataPanel = useRef<HTMLDivElement>(null);
   const decodeModal = useDisclosure();
   const {
     hexData,
     setHexData,
-    isHexDataExpanded,
-    setIsHexDataExpanded,
+    removeCalldata,
     trimmedHexData,
-    hexDataIsEmpty,
     isHexDataValid,
     hasNativeCalldata,
     isContractDeployment,
-    setIsContractDeployment,
-    canShowDeployToggle,
   } = preparation;
-  const canOpenDecoder =
-    !isContractDeployment && decodeDisabledReason === null;
+  const byteCount = hasNativeCalldata ? (trimmedHexData.length - 2) / 2 : 0;
+  const canOpenDecoder = hasNativeCalldata && !isContractDeployment && decodeDisabledReason === null;
+  const byteLabel = byteCount === 1 ? "1 byte" : byteCount.toLocaleString("en-US") + " bytes";
+
+  // Pasting data can grow the editor and reveal actions below the caret.
+  useEffect(() => {
+    const panel = dataPanel.current;
+    if (!panel) return;
+    const observer = new ResizeObserver(() => {
+      if (panel.contains(document.activeElement)) panel.scrollIntoView({ block: "nearest" });
+    });
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <>
-      <Box
-        pt={3}
-        borderTop={tokens.borders.thin}
-        borderColor="border.subtle"
-      >
-        <HStack w="full" minH="32px" spacing={1.5} align="center">
-          <HStack
-            as="button"
-            type="button"
-            flex="1"
-            minW={0}
-            spacing={1}
-            align="center"
-            onClick={() => setIsHexDataExpanded(!isHexDataExpanded)}
-            cursor="pointer"
-            aria-expanded={isHexDataExpanded}
-            _hover={{ opacity: 0.8 }}
-            transition="opacity 0.15s"
-          >
-            {isHexDataExpanded ? (
-              <ChevronDownIcon boxSize="14px" color="text.secondary" />
-            ) : (
-              <ChevronRightIcon boxSize="14px" color="text.secondary" />
+      <Box ref={dataPanel} scrollMarginBottom={3}>
+        <HStack minH="32px" justify="space-between" mb={1}>
+          <Text as="label" htmlFor={fieldId} color="fg.secondary" fontSize="sm" fontWeight="600">
+            {isContractDeployment ? "Deployment bytecode" : "Transaction data"}
+          </Text>
+          <HStack spacing={1}>
+            {isContractDeployment && hasNativeCalldata && (
+              <Text fontSize="xs" color="fg.secondary">{byteLabel}</Text>
             )}
-            <Text fontSize="sm" fontWeight="600" color="fg.secondary">
-              Advanced transaction data
-            </Text>
-            <Text fontSize="2xs" fontWeight="500" color="fg.muted">
-              Optional
-            </Text>
-            {!isHexDataExpanded && !hexDataIsEmpty && !isHexDataValid && (
-              <Text
-                ml="auto"
-                fontSize="2xs"
-                fontWeight="600"
-                color="chart.negative"
-              >
-                Invalid
-              </Text>
-            )}
+            <IconButton
+              aria-label={isContractDeployment ? "Cancel deployment" : "Remove transaction data"}
+              title={isContractDeployment ? "Cancel deployment" : "Remove transaction data"}
+              icon={<CloseIcon boxSize="11px" />}
+              variant="ghost"
+              size="sm"
+              mr={-2}
+              color="fg.secondary"
+              isDisabled={isDisabled}
+              onClick={removeCalldata}
+            />
           </HStack>
-          {isHexDataExpanded &&
-            (canShowDeployToggle || !isContractDeployment) &&
-            (canShowDeployToggle ? (
-              isContractDeployment ? (
-                <Button
-                  aria-label="Advanced transaction mode"
-                  size="sm"
-                  variant="ghost"
-                  minH="32px"
-                  px={2}
-                  leftIcon={<SettingsIcon boxSize="14px" />}
-                  color="accent.secondary"
-                  fontSize="xs"
-                  onClick={deployToggle.onOpen}
-                >
-                  Contract deployment
-                </Button>
-              ) : (
-                <IconButton
-                  aria-label="Advanced transaction mode"
-                  icon={<SettingsIcon boxSize="14px" />}
-                  size="sm"
-                  variant="ghost"
-                  minW="32px"
-                  h="32px"
-                  flexShrink={0}
-                  color="text.tertiary"
-                  onClick={deployToggle.onOpen}
-                  _hover={{ bg: "surface.raisedHover", color: "fg.primary" }}
-                />
-              )
-            ) : (
-              <Tooltip
-                label={decodeDisabledReason || "Decode calldata"}
-                fontSize="xs"
-                hasArrow
-                isDisabled={canOpenDecoder}
-              >
-                <Box as="span" display="inline-block" flexShrink={0}>
+        </HStack>
+        <Box
+          bg="surface.raised"
+          border={tokens.borders.thin}
+          borderRadius={tokens.radii.input}
+          borderColor={isHexDataValid ? "border.default" : "chart.negative"}
+          _focusWithin={isHexDataValid ? { borderColor: "border.focus", boxShadow: "focus" } : undefined}
+        >
+          <Textarea
+            id={fieldId}
+            ref={inputRef}
+            aria-label={isContractDeployment ? "Deployment bytecode in hex" : "Transaction data in hex"}
+            isDisabled={isDisabled}
+            onFocus={() => dataPanel.current?.scrollIntoView({ block: "nearest" })}
+            aria-describedby={isHexDataValid ? undefined : fieldId + "-error"}
+            placeholder={isContractDeployment ? "Paste bytecode (0x…)" : "Paste hex data (0x…)"}
+            value={hexData}
+            onChange={(event) => setHexData(event.target.value)}
+            isInvalid={!isHexDataValid}
+            variant="unstyled"
+            display="block"
+            autoComplete="off"
+            spellCheck={false}
+            rows={1}
+            resize="none"
+            minH="50px"
+            maxH="130px"
+            px={3}
+            py="15px"
+            fontFamily="mono"
+            fontSize="sm"
+            lineHeight="20px"
+            color="fg.primary"
+            _placeholder={{ color: "fg.muted", fontFamily: "body" }}
+            sx={{
+              fieldSizing: "content",
+              "@supports not (field-sizing: content)": { minH: hexData.length > 30 ? "90px" : "50px" },
+            }}
+          />
+          {hasNativeCalldata && !isContractDeployment && (
+            <HStack
+              mx={3}
+              minH="40px"
+              justify="space-between"
+              borderTop={tokens.borders.thin}
+              borderColor="border.default"
+            >
+              <Text fontSize="xs" color="fg.secondary">{byteLabel}</Text>
+              <Tooltip label={decodeDisabledReason} fontSize="xs" hasArrow isDisabled={canOpenDecoder}>
+                <Box as="span">
                   <Button
-                    size="xs"
                     variant="ghost"
-                    h="26px"
-                    px={1.5}
-                    leftIcon={<Search2Icon boxSize="12px" />}
-                    iconSpacing={1.5}
+                    size="sm"
+                    px={1}
+                    mr={-1}
+                    fontSize="xs"
                     color="accent.secondary"
-                    fontSize="2xs"
-                    fontWeight="600"
                     isDisabled={!canOpenDecoder}
                     onClick={decodeModal.onOpen}
-                    _hover={{ bg: "surface.raisedHover" }}
                   >
                     Decode
                   </Button>
                 </Box>
               </Tooltip>
-            ))}
-        </HStack>
-        {canShowDeployToggle && (
-          <ActionSheet
-            isOpen={deployToggle.isOpen}
-            onClose={deployToggle.onClose}
-            title="Transaction mode"
-            description="Choose how WalletChan should use the transaction data below."
-            choices={[
-              {
-                id: "transfer",
-                label: "Standard transfer",
-                description:
-                  "Send to the recipient and include the bytes as transaction data.",
-                isSelected: !isContractDeployment,
-              },
-              {
-                id: "deployment",
-                label: "Contract deployment",
-                description: hasNativeCalldata
-                  ? "Treat the bytes as deployment bytecode and omit the recipient."
-                  : "Add valid transaction data to enable contract deployment.",
-                isSelected: isContractDeployment,
-                isDisabled: !hasNativeCalldata,
-              },
-            ]}
-            onSelect={(mode) =>
-              setIsContractDeployment(mode === "deployment")
-            }
-          />
+            </HStack>
+          )}
+        </Box>
+        {!isHexDataValid && (
+          <Text id={fieldId + "-error"} role="alert" fontSize="xs" color="chart.negative" mt={1}>
+            Use 0x followed by pairs of hex digits.
+          </Text>
         )}
-        <Collapse in={isHexDataExpanded} animateOpacity>
-          <Box mt={2}>
-            <Textarea
-              placeholder="0x..."
-              value={hexData}
-              onChange={(event) => setHexData(event.target.value)}
-              fontFamily="mono"
-              fontSize="xs"
-              rows={3}
-              resize="vertical"
-              isInvalid={!isHexDataValid}
-              bg="surface.raised"
-              color="fg.primary"
-              border={tokens.borders.thin}
-              borderColor="border.default"
-              borderRadius={tokens.radii.input}
-              _placeholder={{ color: "fg.muted" }}
-              _hover={{ bg: "surface.raised", borderColor: "border.default" }}
-              _focus={{
-                bg: "surface.raised",
-                borderColor: "border.focus",
-                boxShadow: "focus",
-              }}
-              _invalid={{
-                borderColor: "chart.negative",
-                boxShadow:
-                  "3px 3px 0px 0px var(--chakra-colors-chart-negative)",
-              }}
-            />
-            <Text fontSize="2xs" color="text.tertiary" fontWeight="600" mt={1}>
-              Bytes appended as tx calldata. Leave blank for a plain transfer.
-            </Text>
-            {!isHexDataValid && (
-              <Text fontSize="xs" color="chart.negative" fontWeight="700" mt={1}>
-                Must be a 0x-prefixed hex string with an even number of hex
-                chars.
-              </Text>
-            )}
-          </Box>
-        </Collapse>
       </Box>
       {canOpenDecoder && resolvedAddress && (
         <NativeCalldataDecodeModal

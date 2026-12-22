@@ -93,6 +93,7 @@ export const WALLET_UI_MESSAGE_TYPES = [
   "previewSeedAddresses",
   "deriveSeedAccount",
   "addPrivateKeyAccount",
+  "setCompromised", "reviewRescue", "reviewSponsoredRescue", "confirmRescue", "rescueStatus",
   "ledgerConnect",
   "ledgerScan",
   "ledgerCancel",

@@ -18,7 +18,7 @@ module.exports = {
   },
   overrides: [
     {
-      files: ["tests/**/*.ts", "tests/**/*.tsx"],
+      files: ["tests/**/*.ts", "tests/**/*.tsx", "scripts/**/*.ts"],
       env: { node: true },
     },
   ],

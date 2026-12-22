@@ -5,6 +5,7 @@ import {
   getAccounts,
   removeAccount,
 } from "../accountStorage";
+import { assertRescueWindowClosed } from "../rescue/policy";
 import { deriveAddress } from "../localSigner";
 import {
   assertCurrentMasterAuthorization,
@@ -32,6 +33,7 @@ export async function handleAddPrivateKeyAccount(
   password?: string,
   displayName?: string,
   expectedAuthEpoch?: string,
+  compromised = false,
 ): Promise<{ success: boolean; account?: Account; error?: string }> {
   return withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {
     try {
@@ -69,6 +71,7 @@ export async function handleAddPrivateKeyAccount(
           displayName,
           accountId,
           expectedAuthEpoch,
+          compromised,
         );
       } catch (error) {
         await removeKeyFromVault(accountId).catch(() => undefined);
@@ -111,6 +114,7 @@ export async function handleRemoveAccount(
       if (!account) {
         return { success: false, error: "Account not found" };
       }
+      assertRescueWindowClosed(account);
       await validateRemoval?.();
 
       const allAccounts = await getAccounts();

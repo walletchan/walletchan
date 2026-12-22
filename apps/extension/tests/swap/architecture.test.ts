@@ -87,6 +87,7 @@ test("swap modules remain independently auditable", async () => {
     "swap/tokenListPolicy.ts": 45,
     "swap/tokenListCodec.ts": 45,
     "swap/tokenList.ts": 65,
+    "swap/tokenSearch.ts": 100,
     "swap/tokenLogo.ts": 70,
     "swap/tokenPrice.ts": 40,
   };

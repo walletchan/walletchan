@@ -44,6 +44,36 @@ test("custom network storage rejects unsafe or malformed metadata", async () => 
       "../../src/chrome/network/impersonatedRpcPolicy"
     );
     const { getResolvedChainByName } = await import("../../src/lib/chains");
+    for (const [chainName, chainId] of [["Ethereum", 1], ["BNB Chain", 56]] as const) {
+      const saveRpc = async (rpcUrl: string, rescueSubmission?: "private" | "rpc") => {
+        const result = await updateNetworkEntry({
+          chainName, nextChainName: chainName,
+          entry: { chainId, rpcUrl, rescueUseRpc: true }, // Raw network metadata cannot opt in.
+          rescueSubmission,
+        });
+        assert.equal(result.success, true);
+        return getResolvedChainByName(chainName, result.networksInfo)?.rescueUseRpc;
+      };
+      const primary = "https://primary.example";
+      assert.equal(await saveRpc(primary), undefined);
+      assert.equal(await saveRpc(primary, "rpc"), true);
+      assert.equal(await saveRpc(primary), true);
+      assert.equal(await saveRpc("https://other.example"), undefined);
+      assert.equal(await saveRpc(primary), undefined);
+      assert.equal(await saveRpc(primary, "rpc"), true);
+      assert.equal(await saveRpc(primary, "private"), undefined);
+      assert.equal(await saveRpc(primary, "rpc"), true);
+      const dappChange = await approveDappNetworkRequest({
+        chainName,
+        entry: { chainId, rpcUrl: "https://dapp.example", rescueUseRpc: true },
+        requestChainId: chainId,
+        switchIfSupportedForAccountType: "privateKey",
+        requestOrigin: "https://app.example",
+      });
+      assert.equal(dappChange.success, true);
+      assert.equal(dappChange.networksInfo[chainName].rescueUseRpc, undefined);
+    }
+
     for (const explorer of ["https://custom-explorer.example/", "javascript:alert(1)", ""]) {
       const result = await updateNetworkEntry({
         chainName: "Ethereum", nextChainName: "Ethereum",

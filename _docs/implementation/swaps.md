@@ -1,0 +1,152 @@
+# Swap and bridge requests
+
+### Swap API and token metadata
+
+The Swap/Bridge form places price-impact warnings in the sticky action footer
+above Review swap/bridge, using the shared `WarningAcknowledgementPopover`.
+The existing estimated USD input/output comparison warns above 3% and uses
+critical styling above 10%. Every displayed price-impact warning requires
+the explicit checkbox before review preparation; both the disabled button and
+the UI preparation handler enforce it. `useSwapPriceImpactDecision` resets
+the checkbox/disclosure synchronously for quote, account, token pair, amount,
+price, chain, slippage, loading, or picker changes, including A → B → A.
+This is a renderer review gate, not signing authority. Missing token prices
+still omit price-impact warnings. Confirmation independently reviews the firm
+quote's sell and buy amounts and their USD values; it never reuses indicative
+output valuation or acknowledgement. Every refreshed prepared request resets
+this acknowledgement, including identical quote amounts. The confirmation
+button and preparation hook's final submission handler both enforce the gate;
+refresh, failed refresh, and cancellation invalidate old confirmation callbacks.
+Safe swaps pass this same firm-quote review before creating the proposal, then
+open the existing Safe approval screen for owner signing and execution.
+Ledger and Trezor built-in swaps use sequential hardware transactions.
+View-only accounts require the [explicit developer-RPC exception](./chains.md#runtime-chain-resolution).
+
+Swap eligibility follows the exact chain IDs checked in 0x's **Swap and
+Gasless APIs** table. `chainRegistry.ts` derives `ZEROX_SUPPORTED_CHAIN_IDS`
+from built-in `isSwapSupported` flags, while the website price and quote
+proxies share `api/swap/supportedChains.ts`. The separate 0x Cross-Chain API
+table is not evidence of single-chain Swap API support; accordingly, Blast and
+Mode are built-in networks but are not swap-eligible. Berachain (80094),
+Mantle (5000), Sonic (146), and Scroll (534352) are also excluded from both
+swap allowlists following 0x's September 21, 2026 deprecation. General
+network support remains enabled.
+
+`src/chrome/swapApi.ts` is an implementation-free compatibility facade over
+the focused `chrome/swap/` domain. The split preserves its released exports,
+query construction, error text, response ceilings, RPC fallbacks, storage keys,
+TTLs, pinned-token precedence, and approval calldata. See
+`chrome/swap/README.md` for ownership and effect flow.
+
+Price and firm quote reads use the fixed WalletChan swap proxy through
+`network/boundedHttp.ts`: GET only, redirects rejected, ambient credentials and
+referrers omitted, a 15-second deadline, and a 2 MiB response ceiling. Token
+catalog responses use the same deadline with a 2 MiB ceiling and a strict
+10,000-entry runtime codec before cache or UI release; token-price responses use
+10 seconds and 64 KiB. Invalid JSON and non-object top-level
+responses retain distinct released errors, and remote error/reason strings are
+truncated to 1,000 characters.
+
+ERC-20 and Permit2 balance/allowance reads resolve only the extension's
+configured chain RPC and use `network/rpcClient.ts` with an 8-second timeout and
+no retries. A missing RPC or failed read retains the released zero fallback;
+these helpers never sign or broadcast. Approval builders remain pure: standard
+ERC-20 approval preserves the requested amount, while Permit2 clamps to
+`uint160` and sets the released 30-day expiry.
+
+Token metadata caches remain non-secret and behavior-compatible:
+`tokenInfo:{chainId}:{lowercaseAddress}` and positive
+`tokenLogo:{chainId}:{lowercaseAddress}` results use 30-day TTLs, while logo
+misses use six hours and `swapTokenList:{chainId}` uses 24 hours. Pinned WalletChan
+tokens merge at read time so canonical metadata wins without a cache migration.
+Negative logo records carry a fallback version; older empty records created
+before the deterministic external source are treated as stale immediately.
+When the catalog has no ERC-20 logo, the extension asks the address-aware form
+of `/api/swap/token-list`; the website verifies the deterministic external
+token-icon PNG with a bounded HEAD request before returning its URL. This
+fallback also feeds simulation rows, while NFT imagery stays on its separate
+metadata path. Cache writes are best-effort; stale token lists remain the
+offline fallback.
+
+### Sequential hardware swaps and bridges
+
+`transactions/swaps/hardwareDirect.ts` shares Ledger/Trezor orchestration while
+reusing `signAndBroadcastLedgerTransaction` / `signAndBroadcastTrezorTransaction`.
+`swapBatchPlan.ts` leaves both on the direct path: each approval, Permit2 setup,
+and final swap/bridge call receives a fresh nonce, independent device approval,
+and native-gas broadcast. Existing quote preparation and bridge receipt/status
+tracking are reused. Gas overrides remain per leg; token-paid gas stays disabled.
+
+The trusted-UI route retains the internal-operation reset barrier. Session
+restoration runs once, then every leg and its final broadcast recheck the auth
+epoch, expiry-aware unlocked capability, and exact account/device/path binding.
+History remains absent while awaiting approval and commits before raw broadcast.
+For each non-final call the executor waits up to 60 seconds for a successful
+receipt matching the submitted hash before requesting the next signature.
+An unresolved prerequisite returns to Activity polling without resuming the
+sequence. The last call uses normal asynchronous receipt tracking.
+Device rejection, definitive failure, revert, ambiguous broadcast, or bookkeeping
+failure after submission stops the remaining calls. Partial submissions return
+the submitted history IDs and a visible warning, avoiding an automatic replay.
+Real-device QA for both hardware types remains required before release.
+
+
+## Cross-Chain Bridging
+
+The Swap surface doubles as a Bridge surface when `sellChainId !== buyChainId`. There is no separate Bridge entry point — Bankr/private-key/seed/Ledger/Trezor accounts use the same UI, confirmation screen, and wallet-type routing. Safe accounts use this surface only for same-chain proposals until destination Safe deployment verification is available. See `_docs/BRIDGE.md` → "Extension support" for the full breakdown.
+
+### Architecture
+
+```
+SwapView (flow-owned sellChainId and buyChainId; selector does not update dapp chain)
+  │
+  ├─ same chain → existing 0x swap (fetchSwapPrice / Quote)
+  │
+  └─ different chain → bridge mode
+       1. fetchBridgeQuote → walletchan.eth.sh/api/bridge/quote
+          (server applies sWCHAN-tiered fee; same isPremiumFee surfaced)
+       2. route selection → use manualRoutes[0]; the server adapts Socket V3
+          result.routes[] into this legacy field.
+       3. handlePrepareBridge → re-quote and use approvalData + txData from
+          manualRoutes[0] directly. Socket V3 has no build-tx or submit step.
+       4. SwapTxEntry[]: [approve?, bridge] with bridge meta on the last entry
+          (requestHash stores Socket's quoteId for status polling)
+       5. SwapConfirmation (same screen) renders with bridgeMeta prop —
+          title flips, dest chain badge appears, gas plumbing unchanged.
+       6. Bankr path: encodeBatchCalls → ERC-7821 atomic via executeSwapBatch.
+          PK / Seed path: EIP-7702 atomic via executeSwapAtomicPK when a delegate
+          is available; otherwise sequential via executeSwapDirect.
+```
+
+### Persisting & polling destination status
+
+| Concern | File |
+|---|---|
+| Bridge metadata on `CompletedTransaction` | `apps/extension/src/chrome/txHistoryStorage.ts` (optional `bridge?` field) |
+| In-flight bridges across SW restarts | `apps/extension/src/chrome/requests/pendingBridgeStorage.ts` (`pendingBridges` chrome.storage.local key) |
+| Status polling | Stable `apps/extension/src/chrome/bridgeStatusPoller.ts` facade over `bridge/statusPolling.ts` and `bridge/statusApplication.ts` (5s → 30s exp. backoff, 15-min cap, stored quoteId/requestHash, terminal `BungeeStatusCode` values) |
+| Post-source-tx hook | `txReceiptPoller.applyReceiptToHistory` calls `maybeStartBridgePolling(txId)` on success; the Bankr direct-success path in `transactions/swaps/bankrLeg.ts` does the same |
+| Service-worker restart resilience | `background/composition/lifecycle.ts` injects `resumePendingBridgePollers()` into `background/lifecycle/startupRecovery.ts` |
+| Browser notification | `bridge/statusNotification.ts` maps terminal copy and stores the **destination** explorer URL under `notification-<id>` before using the shared Chrome notification effect |
+
+The bridge poller uses the same in-memory model as `txReceiptPoller` (no `chrome.alarms`). Tradeoff: destination updates only progress while the SW is alive. The resume hook covers SW death — the next popup-open eventually catches the terminal state and fires the notification.
+
+### Compromised account routing
+
+The single and multi-token forms require a separate receiver. Indicative
+pricing uses the existing route. Review requests a fresh firm 0x quote
+with `recipient` or a manual Socket quote with `receiverAddress`. These
+providers learn the source and destination addresses. A worker-only cache
+binds the exact transaction, at most one bounded approval per input,
+minimum, network, receiver and deadline for up to 90 seconds. Permit2
+permissions, alternative order signatures, missing minima, missing manual
+bridge calldata and expired pins require a fresh compatible route.
+
+Each source network requires an independent payer review. The transaction
+uses the reviewed private relay or public RPC. The worker enforces the sum of same-chain
+output minima per token. The destination RPC checks for existing receiver
+code on a bridge. The receiver must be present in the pinned calldata,
+but this is a consistency check. Socket and the underlying bridge remain
+trusted to deliver the quoted output. No source-chain assertion can
+verify destination delivery. Refunds may return to the exposed account.
+Activity tracks the source hash and the original Socket quote IDs.

@@ -3,14 +3,16 @@ import type {
   Erc7715PermissionRevokeMeta,
   TransactionReplacementMeta,
 } from "../requests/pendingTxStorage";
+import type { BridgeMeta, SwapMeta } from "./swapTypes";
 import type { ForceInclusionMeta } from "./forceInclusionTypes";
-export type { ForceInclusionMeta } from "./forceInclusionTypes";
 import type { ClearSignedMeta } from "./clearSignedTypes";
 import type {
   PrivacyRagequitHistoryMeta,
   PrivacyShieldHistoryMeta,
   PrivacyUnshieldHistoryMeta,
 } from "./privacyTypes";
+export type { BridgeMeta, SwapMeta } from "./swapTypes";
+export type { ForceInclusionMeta } from "./forceInclusionTypes";
 export type { ClearSignedMeta } from "./clearSignedTypes";
 export type {
   PrivacyRagequitHistoryMeta,
@@ -19,12 +21,23 @@ export type {
 } from "./privacyTypes";
 
 export type TxStatus = "processing" | "pending" | "success" | "failed" | "dropped";
-export interface SwapMeta {
-  sellTokenSymbol: string;
-  sellTokenLogo: string | null;
-  buyTokenSymbol: string;
-  buyTokenLogo: string | null;
+
+export interface RescueHistoryMeta {
+  payer: string;
+  recipient: string;
+  assets: (import("../rescue/envelope").Holding & { symbol?: string; decimals?: number })[];
 }
+
+/** Original dapp intent stays on the source account. The outer transaction belongs to the payer. */
+export interface SponsoredHistoryMeta {
+  payer: string;
+  requestDataHash: string;
+  forwarding?: Pick<RescueHistoryMeta, "recipient" | "assets">;
+}
+
+/** Grouped Send symbols in selection order, with logos for the first three assets. */
+export type SendToken = { symbol?: string; logoUrl?: string; native?: boolean };
+
 export interface TransferMeta {
   recipient: string;
   amount: string;
@@ -85,23 +98,6 @@ export interface AssetChangeRecord {
   nftTransfers?: NftTransferRecord[];
 }
 
-/** Source-chain bridge metadata with an optional settled destination leg. */
-export interface BridgeMeta {
-  /** Socket quote ID retained under its released field name. */
-  requestHash?: string;
-  sourceChainId: number;
-  sourceTxHash?: string;
-  destinationChainId: number;
-  destinationChainName: string;
-  /** Filled only after bridge settlement discovers the destination leg. */
-  destinationTxHash?: string;
-  bungeeStatusCode?: number;
-  routeName?: string;
-  /** Defaults to the source sender when absent. */
-  receiverAddress?: string;
-  refundTxHash?: string;
-}
-
 export interface TxCallOrigin {
   origin: string;
   favicon: string | null;
@@ -154,6 +150,9 @@ export interface CompletedTransaction {
   gasData?: GasData;
   swapMeta?: SwapMeta;
   transferMeta?: TransferMeta;
+  sendTokens?: SendToken[];
+  rescueMeta?: RescueHistoryMeta;
+  sponsoredMeta?: SponsoredHistoryMeta;
   clearSignedMeta?: ClearSignedMeta;
   /** One origin per decoded ERC-7821 call in a cross-dapp batch. */
   batchCallOrigins?: TxCallOrigin[];

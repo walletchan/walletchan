@@ -3,9 +3,9 @@ import test from "node:test";
 import { runInNewContext } from "node:vm";
 import { compactExecutable } from "../../scripts/build/compactExecutable";
 
-for (const target of ["background", "offscreen"] as const) {
-  test(`${target} compaction preserves guards, strict comparisons and branch ordering`, async () => {
-    const hook = compactExecutable(target).renderChunk;
+for (const [target, shorten] of [["background", false], ["background", true], ["offscreen", true]] as const) {
+  test(`${target} compaction (shorten locals: ${shorten}) preserves guards, strict comparisons and branch ordering`, async () => {
+    const hook = compactExecutable(target, shorten).renderChunk;
     assert.equal(typeof hook, "function");
     const render = hook as (...args: unknown[]) => Promise<{ code: string }>;
     const source = `

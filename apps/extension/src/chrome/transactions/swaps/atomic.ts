@@ -2,6 +2,7 @@ import { isEoa7702ExecutionAccount } from "../../hardware/accountCapabilities";
 import { resolveEoaExecutionSigner } from "../../eoaExecution/signer";
 import { pinnedBatchTxRequest } from "../../requests/pinnedRequest";
 import { beginPendingRequestEffectLease } from "../../requests/pendingRequestResolution";
+import { reviewedBatchCalls, swapReviewGuard } from "./review";
 import { resolveActiveDelegate } from "../../../utils/delegationResolution";
 import {
   resolveLocalSwapPrivateKey,
@@ -9,7 +10,7 @@ import {
   resolveSwapChain,
   validateLockedSwapTransactions,
 } from "./accountPolicy";
-import { selectSwapHistoryEntry } from "./historyMetadata";
+import { groupHistoryMetadata } from "./historyMetadata";
 import type {
   SwapAccountLock,
   SwapExecutionResult,
@@ -18,6 +19,11 @@ import type {
 } from "./types";
 
 interface AtomicSwapArgs {
+  reviewedDelegation: {
+    delegate: string;
+    onchainDelegate: string | null;
+    needsAuth: boolean;
+  };
   originalTransactions: SwapTxEntry[];
   chainId: number;
   chainName: string;
@@ -79,19 +85,16 @@ export async function handleExecuteSwapAtomicPK(
     };
   }
 
-  const calls = originalTransactions.map((transaction) => ({
-    to: (transaction.tx.to ??
-      "0x0000000000000000000000000000000000000000") as `0x${string}`,
-    data: (transaction.tx.data ?? "0x") as `0x${string}`,
-    value: (transaction.tx.value ?? "0x0") as `0x${string}`,
-  }));
-  const swapMeta = originalTransactions.find(
-    (transaction) => transaction.swapMeta,
-  )?.swapMeta;
-  const bridge = originalTransactions.find(
-    (transaction) => transaction.bridge,
-  )?.bridge;
-  const mainEntry = selectSwapHistoryEntry(originalTransactions);
+  const reviewed = args.reviewedDelegation;
+  if (!reviewed || reviewed.delegate?.toLowerCase() !== resolution.delegate.toLowerCase() ||
+      reviewed.needsAuth !== resolution.needsAuthorization ||
+      reviewed.onchainDelegate === undefined ||
+      reviewed.onchainDelegate?.toLowerCase() !== resolution.onchainDelegate?.toLowerCase()) {
+    return { success: false, error: "Smart account delegation changed. Review the transaction again." };
+  }
+
+  const calls = reviewedBatchCalls(originalTransactions);
+  const { origin, favicon, ...historyMeta } = groupHistoryMetadata(originalTransactions);
   const functionNames = originalTransactions
     .map((transaction) => transaction.functionName || transaction.origin)
     .filter(Boolean) as string[];
@@ -105,8 +108,8 @@ export async function handleExecuteSwapAtomicPK(
       from: account.address as `0x${string}`,
       calls,
     },
-    origin: mainEntry?.origin ?? "swap",
-    favicon: mainEntry?.favicon ?? originalTransactions[0]?.favicon ?? null,
+    origin: origin ?? "swap",
+    favicon: favicon ?? null,
     chainName,
     chainId,
     timestamp: Date.now(),
@@ -129,6 +132,9 @@ export async function handleExecuteSwapAtomicPK(
         },
       ]
     : undefined;
+  const assertCurrent = swapReviewGuard(originalTransactions);
+  // Keep this edge lazy to avoid a cycle through the txHandlers facade.
+  const { processBatchTransactionAtomic7702InBackground } = await import("../../batchTxHandlers");
   const effectLease = beginPendingRequestEffectLease(
     "internalOperation",
     bundleId,
@@ -137,12 +143,7 @@ export async function handleExecuteSwapAtomicPK(
     return { success: false, error: "Wallet reset is in progress" };
   }
 
-  // Keep this edge lazy: batchTxHandlers consumes the stable txHandlers
-  // facade, so a static import would create an initialization cycle.
-  const { processBatchTransactionAtomic7702InBackground } = await import(
-    "../../batchTxHandlers"
-  );
-  void processBatchTransactionAtomic7702InBackground(
+  const result = await processBatchTransactionAtomic7702InBackground(
     bundleId,
     pending,
     { id: account.id, address: account.address, type: account.type },
@@ -151,8 +152,9 @@ export async function handleExecuteSwapAtomicPK(
     resolution.needsAuthorization,
     functionNames.length ? functionNames : undefined,
     precomputedGasEstimates,
-    { swapMeta, bridge },
+    historyMeta,
     effectLease,
+    { onchainDelegate: resolution.onchainDelegate, assertCurrent },
   );
-  return { success: true, txIds: [bundleId] };
+  return { ...result, txIds: [bundleId] };
 }

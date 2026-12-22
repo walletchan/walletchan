@@ -88,11 +88,11 @@ test("pending details and replacement exits return to Activity", async () => {
   assert.match(app, /const handleTxConfirmed[\s\S]*?returnToActivity\(\)/);
   assert.match(
     app,
-    /selectedTxRequest\?\.replacement[\s\S]*?preNavigatedRef\.current = true;[\s\S]*?returnToActivity\(\)/,
+    /selectedTxRequest\?\.replacement[\s\S]*?preNavigatedRef\.current = true;[\s\S]*?returnToActivity\("restore"\)/,
   );
-  assert.match(app, /selectedTxRequest\.replacement[\s\S]*?returnToActivity\(\)/);
+  assert.match(app, /selectedTxRequest\.replacement[\s\S]*?returnToActivity\("restore"\)/);
   assert.match(app, /wasUserRejected && !selectedTxRequest\.replacement/);
-  assert.match(app, /if \(shouldReturnToActivity\) returnToActivity\(\)/);
+  assert.match(app, /if \(shouldReturnToActivity\) returnToActivity\("restore"\)/);
   assert.match(portfolio, /activityTabTrigger > holdingsTabTrigger/);
   assert.match(portfolio, /holdingsTabTrigger > activityTabTrigger/);
 });

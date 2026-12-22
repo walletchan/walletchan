@@ -34,6 +34,8 @@ export async function shipCrossDappBatchLocal(
 ): Promise<CrossDappBatchShipResult> {
   const account = await getAccountById(args.accountId);
   if (!account || account.type !== args.accountType || account.address.toLowerCase() !== args.accountAddress.toLowerCase()) return { kind: "error", error: "Pending request account changed" };
+  if (account.compromised)
+    return { kind: "error", error: "Use More → Rescue funds for a compromised account." };
   let signer;
   try { signer = await resolveEoaExecutionSigner(account, args.password, "cross-dapp-batch"); }
   catch (error) { return { kind: "error", error: error instanceof Error ? error.message : "Wallet must be unlocked" }; }

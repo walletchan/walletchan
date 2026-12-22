@@ -75,6 +75,13 @@ export default function ActivityStatus({ tx, model }: ActivityStatusProps) {
       />
     );
   }
+  if (tx.bridge?.routes?.length && tx.status === "success") {
+    const routes = tx.bridge.routes;
+    const delivered = routes.filter((route) => [3, 4].includes(route.bungeeStatusCode ?? 0)).length;
+    return <ActivityStatusLabel label={delivered + "/" + routes.length + " delivered"}
+      tone={model.isBridgePendingDest ? "info" : model.bridgeFulfilled ? "success" : "warning"}
+      isPending={model.isBridgePendingDest} />;
+  }
   if (model.isBridgePendingDest) {
     return <ActivityStatusLabel label="Bridging" tone="info" isPending />;
   }

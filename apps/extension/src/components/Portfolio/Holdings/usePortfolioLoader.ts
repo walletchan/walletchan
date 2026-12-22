@@ -18,6 +18,7 @@ import {
 import {
   clearHoldingsCaches,
   holdingsCacheKey,
+  rememberHoldingsSnapshot,
   schedulePortfolioBackgroundTask,
   writeHoldingsSnapshot,
 } from "./cache";
@@ -158,6 +159,22 @@ export function usePortfolioLoader({
         setLastFetched(fetchedAt);
         const cacheKey = holdingsCacheKey(address, chainReloadKey);
 
+        const initialSnapshot = {
+          tokens: initialDisplayTokens,
+          defiPositions,
+          totalValueUsd: initialTotal,
+          omittedTokenCount: catalog.omittedTokenCount,
+          omittedTokenValueUsd: catalog.omittedTokenValueUsd,
+          omittedTokenValueUsdByChain: catalog.omittedTokenValueUsdByChain,
+          customTokenKeys: catalog.customTokenKeys,
+          allTokenKeys: catalog.allTokenKeys,
+          hiddenTokenKeys: catalog.hiddenTokenKeys,
+          onchainFetchedTokenKeys: new Set(verifiedBalanceKeysRef.current),
+          rpcIssueChainIds: [],
+          apiUnavailable: catalog.apiUnavailable,
+          timestamp: fetchedAt,
+        };
+
         const applyEnrichedCatalog = async (
           baseTokens: typeof mergedTokens,
           fetchedTokenKeys: Set<string>,
@@ -186,18 +203,11 @@ export function usePortfolioLoader({
             setTotalValueUsd(enrichedTotal);
             setLastFetched(enrichedAt);
             writeHoldingsSnapshot(cacheKey, {
+              ...initialSnapshot,
               tokens: enrichedTokens,
-              defiPositions,
               totalValueUsd: enrichedTotal,
-              omittedTokenCount: catalog.omittedTokenCount,
-              omittedTokenValueUsd: catalog.omittedTokenValueUsd,
-              omittedTokenValueUsdByChain: catalog.omittedTokenValueUsdByChain,
-              customTokenKeys: catalog.customTokenKeys,
-              allTokenKeys: catalog.allTokenKeys,
-              hiddenTokenKeys: catalog.hiddenTokenKeys,
               onchainFetchedTokenKeys: fetchedTokenKeys,
               rpcIssueChainIds,
-              apiUnavailable: catalog.apiUnavailable,
               timestamp: enrichedAt,
             });
           } catch {
@@ -233,27 +243,12 @@ export function usePortfolioLoader({
         if (tokensToRefresh.length === 0) {
           setLoading(false);
           setPortfolioBalanceRefreshing(false);
-          const verifiedKeys = new Set(verifiedBalanceKeysRef.current);
-          writeHoldingsSnapshot(cacheKey, {
-            tokens: initialDisplayTokens,
-            defiPositions,
-            totalValueUsd: initialTotal,
-            omittedTokenCount: catalog.omittedTokenCount,
-            omittedTokenValueUsd: catalog.omittedTokenValueUsd,
-            omittedTokenValueUsdByChain: catalog.omittedTokenValueUsdByChain,
-            customTokenKeys: catalog.customTokenKeys,
-            allTokenKeys: catalog.allTokenKeys,
-            hiddenTokenKeys: catalog.hiddenTokenKeys,
-            onchainFetchedTokenKeys: verifiedKeys,
-            rpcIssueChainIds: [],
-            apiUnavailable: catalog.apiUnavailable,
-            timestamp: fetchedAt,
-          });
+          writeHoldingsSnapshot(cacheKey, initialSnapshot);
           recordLoadedSnapshot(initialTotal);
           schedulePortfolioBackgroundTask(() =>
             applyEnrichedCatalog(
               initialDisplayTokens,
-              verifiedKeys,
+              initialSnapshot.onchainFetchedTokenKeys,
               [],
               enrichmentTokenKeys,
             ),
@@ -261,6 +256,8 @@ export function usePortfolioLoader({
           return;
         }
 
+        // Make the first paint available to pickers even if we leave Home before RPC finishes.
+        rememberHoldingsSnapshot(cacheKey, initialSnapshot);
         setPortfolioBalanceRefreshing(true);
         schedulePortfolioBackgroundTask(async () => {
           try {
@@ -295,19 +292,11 @@ export function usePortfolioLoader({
               catalog.omittedTokenValueUsd;
             setTotalValueUsd(total);
             writeHoldingsSnapshot(cacheKey, {
+              ...initialSnapshot,
               tokens: displayTokens,
-              defiPositions,
               totalValueUsd: total,
-              omittedTokenCount: catalog.omittedTokenCount,
-              omittedTokenValueUsd: catalog.omittedTokenValueUsd,
-              omittedTokenValueUsdByChain: catalog.omittedTokenValueUsdByChain,
-              customTokenKeys: catalog.customTokenKeys,
-              allTokenKeys: catalog.allTokenKeys,
-              hiddenTokenKeys: catalog.hiddenTokenKeys,
               onchainFetchedTokenKeys: verifiedKeys,
               rpcIssueChainIds: onchain.rpcHealth.unhealthyChainIds,
-              apiUnavailable: catalog.apiUnavailable,
-              timestamp: fetchedAt,
             });
             recordLoadedSnapshot(total);
             logPortfolioPerformance("initial-balance-refresh-complete", {
@@ -333,19 +322,8 @@ export function usePortfolioLoader({
             const verifiedKeys = new Set(verifiedBalanceKeysRef.current);
             setOnchainFetchedTokenKeys(verifiedKeys);
             writeHoldingsSnapshot(cacheKey, {
-              tokens: initialDisplayTokens,
-              defiPositions,
-              totalValueUsd: initialTotal,
-              omittedTokenCount: catalog.omittedTokenCount,
-              omittedTokenValueUsd: catalog.omittedTokenValueUsd,
-              omittedTokenValueUsdByChain: catalog.omittedTokenValueUsdByChain,
-              customTokenKeys: catalog.customTokenKeys,
-              allTokenKeys: catalog.allTokenKeys,
-              hiddenTokenKeys: catalog.hiddenTokenKeys,
+              ...initialSnapshot,
               onchainFetchedTokenKeys: verifiedKeys,
-              rpcIssueChainIds: [],
-              apiUnavailable: catalog.apiUnavailable,
-              timestamp: fetchedAt,
             });
             recordLoadedSnapshot(initialTotal);
             schedulePortfolioBackgroundTask(() =>

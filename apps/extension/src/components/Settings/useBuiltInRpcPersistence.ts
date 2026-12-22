@@ -5,6 +5,7 @@ import type { SavedRpcEndpoint } from "@/lib/chains";
 export type BuiltInRpcChange = {
   rpcUrl: string;
   endpoints: SavedRpcEndpoint[];
+  rescueSubmission?: "private" | "rpc";
 };
 
 type UseBuiltInRpcPersistenceOptions = {
@@ -69,6 +70,7 @@ export function useBuiltInRpcPersistence({
           chainName,
           nextChainName: chainName,
           rpcEndpoints: change.endpoints,
+          ...(change.rescueSubmission && { rescueSubmission: change.rescueSubmission }),
           entry: {
             chainId,
             rpcUrl: change.rpcUrl,
@@ -106,6 +108,10 @@ export function useBuiltInRpcPersistence({
     isSaving,
     warning,
     requiresConfirmation: pendingChange !== null,
+    clearWarning() {
+      setWarning("");
+      setPendingChange(null);
+    },
     persist,
     forceSave,
   };

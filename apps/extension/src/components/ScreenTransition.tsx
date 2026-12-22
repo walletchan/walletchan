@@ -24,7 +24,6 @@ export function useScreenEntered(): boolean {
   return useContext(ScreenEnteredContext);
 }
 export type { AppView } from "./screenTransitionModel";
-// eslint-disable-next-line react-refresh/only-export-components
 export { SCREEN_META } from "./screenTransitionModel";
 interface Snapshot {
   view: AppView;
@@ -53,11 +52,12 @@ type StackState =
     };
 
 interface ScreenStackProps {
+  homeScrollReset?: number;
   view: AppView;
   children: ReactNode;
 }
 
-export function ScreenStack({ view, children }: ScreenStackProps) {
+export function ScreenStack({ view, children, homeScrollReset = 0 }: ScreenStackProps) {
   const { tokens } = useTheme();
   const prefersReduced = useReducedMotion();
 
@@ -67,6 +67,7 @@ export function ScreenStack({ view, children }: ScreenStackProps) {
     activeKey: 0,
   }));
   const lastViewRef = useRef(view);
+  const appliedHomeReset = useRef(homeScrollReset);
   const keyCounter = useRef(1);
   const completionGateRef = useRef(createScreenAnimationCompletionGate());
   const completionTimerRef = useRef<number | null>(null);
@@ -82,6 +83,14 @@ export function ScreenStack({ view, children }: ScreenStackProps) {
   );
   useEffect(() => {
     const prevView = lastViewRef.current;
+
+    // A submitted transaction opens fresh Activity, even if Home was scrolled
+    // before the request. Discard the offset before async restoration starts.
+    if (view === "main" && appliedHomeReset.current !== homeScrollReset) {
+      appliedHomeReset.current = homeScrollReset;
+      navigationStateRef.current.delete("main");
+      if (prevView === "main") restoreScroll(0);
+    }
 
     // Same view — children may have changed (e.g. re-render). Update whichever
     // snapshot currently holds this view so the new React element is shown.
@@ -212,7 +221,7 @@ export function ScreenStack({ view, children }: ScreenStackProps) {
         },
       };
     });
-  }, [view, children, cancelScrollRestore]);
+  }, [view, children, homeScrollReset, cancelScrollRestore, restoreScroll]);
 
   useLayoutEffect(() => {
     if (state.phase !== "transitioning" || state.above.role !== "exit") return;

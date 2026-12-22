@@ -26,11 +26,14 @@ test("NFT metadata cannot create raw iframe subresource requests", async () => {
 test("token logos show the shared fallback while remote rasterization is pending", async () => {
   const sharedLogo = await component("TokenLogo.tsx");
   const requestLogo = await component("AssetChanges/TokenIcon.tsx");
+  const selector = await component("shared/AssetSelector.tsx");
 
   assert.match(sharedLogo, /import SafeImage from/);
   assert.match(sharedLogo, /<SafeImage[\s\S]*fallback=\{placeholder\}/);
   assert.match(requestLogo, /import TokenLogo from/);
   assert.match(requestLogo, /<TokenLogo/);
+  assert.match(selector, /<TokenLogo[^>]*logoUrl=\{token\.logoUrl\}/);
+  assert.doesNotMatch(selector, /<(?:Image|img)\b/);
 });
 
 test("wallet resets cannot rehydrate identity imagery from DOM localStorage", async () => {
@@ -68,9 +71,8 @@ test("hostile dapp, WalletConnect, permission, and history images use the safe p
       /src=\{originDisplay\?\.faviconSrc \|\| favicon \|\| undefined\}/,
     ],
     ["ChainIcon.tsx", /src=\{meta\.iconSrc\}/],
-    ["Swap/BridgeChainTokenPickerScreen.tsx", /src=\{resolveLogo\(token\.logoUrl\)\}/],
+    ["Swap/TokenPickerContent.tsx", /src=\{packagedLogo \?\? resolveLogo\(token\.logoUrl\)\}/],
     ["Swap/SwapQuoteSection.tsx", /src=\{destNativeInfo\.logoUrl\}/],
-    ["Swap/SwapTokenControls.tsx", /src=\{token\.logoUrl\}/],
   ];
 
   for (const [path, sourcePattern] of cases) {

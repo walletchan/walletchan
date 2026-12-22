@@ -1,3 +1,4 @@
+import { rescueOnly } from "@/chrome/rescue/policy";
 import { gridPlusSigningEpoch } from "../gridplus/repository";
 import { resolveEoaExecutionSigner, type EoaExecutionSigner, type EoaSigningMaterial } from "../eoaExecution/signer";
 import { signMessageViaApi } from "../bankr/signing";
@@ -48,6 +49,7 @@ export async function signPreparedUserOperation(
   ) {
     throw new Error("UserOperation account no longer matches the reviewed account");
   }
+  if (signer.account.compromised) throw new Error(rescueOnly);
   if (signer.eoaSigner) {
     return signer.eoaSigner.signTypedData(getUserOperationTypedData(userOperation, chainId), chainId);
   }

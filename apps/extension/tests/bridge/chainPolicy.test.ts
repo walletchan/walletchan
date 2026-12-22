@@ -57,3 +57,16 @@ test("bridge sources retain configured fallback and Socket sending policy", () =
   const bankr = resolveBridgeSourceChains([], networksInfo as any, "bankr");
   assert.equal(bankr.some((chain) => chain.chainId === CUSTOM_CHAIN_ID), false);
 });
+
+test("cached bridge chains cannot restore retired Abstract routes", () => {
+  const catalog = [
+    { chainId: 2741, name: "Abstract" },
+    { chainId: 11124, name: "Abstract Sepolia" },
+    { chainId: 8453, name: "Base" },
+  ];
+  const fork = { Fork: { chainId: 2741, isCustom: true, rpcUrl: "http://localhost:8545" } };
+  assert.deepEqual(resolveBridgeDestinationChains(catalog).map(c => c.chainId), [8453]);
+  for (const entries of [catalog, []]) {
+    assert.ok(!resolveBridgeSourceChains(entries, fork).some(c => c.chainId === 2741));
+  }
+});

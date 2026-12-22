@@ -1,13 +1,29 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getVisibleChains } from "../../src/lib/chains";
 
 import {
   getAccountDashboardLinks,
   getAccountExplorerUrl,
   getDefaultAccountExplorerUrl,
+  orderAccountExplorerChains,
 } from "../../src/components/accountExplorerUtils";
 
 const address = "0xb06a60000000000000000000000000000000dac2";
+
+test("Home prioritizes the connected chain without changing the default explorer order", () => {
+  const chains = getVisibleChains(undefined);
+  const original = [...chains];
+  for (const id of [8453, 42161]) {
+    const ordered = orderAccountExplorerChains(chains, id);
+    assert.equal(ordered[0].chainId, id);
+    assert.deepEqual(ordered.slice(1), original.filter((chain) => chain.chainId !== id));
+  }
+  assert.deepEqual(orderAccountExplorerChains(chains), original);
+  assert.deepEqual(orderAccountExplorerChains(chains, 999999999), original);
+  const bunker = chains.filter((chain) => chain.chainId === 1);
+  assert.deepEqual(orderAccountExplorerChains(bunker, 8453), bunker);
+});
 
 test("builds the default Etherscan account URL", () => {
   assert.equal(

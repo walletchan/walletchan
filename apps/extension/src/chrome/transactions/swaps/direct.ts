@@ -1,16 +1,13 @@
-import { isEoa7702SupportedAccount as isEoa7702ExecutionAccount } from "../../hardware/accountCapabilities";
+import { getAccountTypeCapabilities, isEoa7702SupportedAccount as isEoa7702ExecutionAccount } from "../../hardware/accountCapabilities";
 import { resolveEoaExecutionSigner } from "../../eoaExecution/signer";
 import { BANKR_SUPPORTED_CHAIN_IDS } from "../../../constants/networks";
 import { bindPendingBankrCredential } from "../../bankr/credentialBinding";
 import { attachClearSignedMetaToHistory } from "../../clearSignedMetaSnapshot";
-import { getNextNonce } from "../../forceInclusion/nonceManager";
+import { swapReviewGuard } from "./review";
+import { getNextNonce, releaseUnusedNonce } from "../../forceInclusion/nonceManager";
 import type { PinnedTxRequest } from "../../requests/pendingTxStorage";
 import { pinnedTxRequest } from "../../requests/pinnedRequest";
-import {
-  addTxToHistory,
-  updateTxInHistory,
-  type SwapMeta,
-} from "../../txHistoryStorage";
+import { addTxToHistory, updateTxInHistory } from "../../txHistoryStorage";
 import type {
   BankrAccount,
   PrivateKeyAccount,
@@ -35,7 +32,6 @@ import type {
   SwapGasOverride,
   SwapTxEntry,
 } from "./types";
-import { getAccountTypeCapabilities } from "../../hardware/accountCapabilities";
 
 /** Execute a reviewed swap sequence against its pinned account and chain. */
 export async function handleExecuteSwapDirect(
@@ -85,12 +81,7 @@ export async function handleExecuteSwapDirect(
     }
     const apiKey = await getUnlockedBankrApiKey();
     if (!apiKey) return { success: false, error: "Wallet must be unlocked" };
-    return executeBankrSwap(
-      transactions,
-      chainName,
-      account,
-      apiKey,
-    );
+    return executeBankrSwap(transactions, chainName, account, apiKey);
   }
 
   if (!getAccountTypeCapabilities(account.type).directSwap) {
@@ -114,6 +105,7 @@ export async function handleExecuteSwapDirect(
   if (!privateKey) return { success: false, error: "Wallet must be unlocked" };
 
   const { rpcUrl, customChainMeta } = await resolveSwapChain(chainId);
+  const assertCurrent = swapReviewGuard(transactions);
   const prepared = await prepareLocalSwap(
     transactions,
     chainName,
@@ -133,26 +125,26 @@ export async function handleExecuteSwapDirect(
       rpcUrl,
       customChainMeta,
       gasEstimates?.[index],
+      assertCurrent,
     );
     if (!result.success) {
-      await failPreparedTail(
-        prepared.slice(index + 1),
-        "Skipped because an earlier swap transaction failed to broadcast",
-      );
+      const submitted = !!result.txHash;
+      releaseUnsent(prepared.slice(submitted ? index + 1 : index));
+      await failPreparedTail(prepared.slice(index + 1), "Skipped because an earlier transaction failed");
       return {
-        success: index > 0,
+        success: index > 0 || submitted,
         txIds: prepared.map(({ txId }) => txId),
-        error: `Transaction ${index + 1}/${prepared.length} failed to broadcast: ${
-          result.error || "Unknown error"
-        }`,
+        error: `Transaction ${index + 1}/${prepared.length}: ${result.error || "Unknown error"}`,
       };
     }
     if (result.broadcastUncertain) {
+      releaseUnsent(prepared.slice(index + 1));
       await failPreparedTail(
         prepared.slice(index + 1),
         "Skipped because the previous transaction's broadcast is still unconfirmed",
       );
-      return { success: true, txIds: prepared.map(({ txId }) => txId) };
+      return { success: true, txIds: prepared.map(({ txId }) => txId),
+        error: "Broadcast unconfirmed. Check Activity before trying again." };
     }
   }
 
@@ -166,6 +158,7 @@ async function executeBankrSwap(
   apiKey: string,
 ): Promise<SwapExecutionResult> {
   const txIds: string[] = [];
+  const assertCurrent = swapReviewGuard(transactions);
   for (const entry of transactions) {
     const txId = crypto.randomUUID();
     txIds.push(txId);
@@ -185,8 +178,9 @@ async function executeBankrSwap(
       pending,
       apiKey,
       entry.functionName,
-      entry.swapMeta,
-      entry.bridge,
+      { swapMeta: entry.swapMeta, bridge: entry.bridge },
+      undefined,
+      assertCurrent,
     );
     if (leg.kind === "accepted") continue;
 
@@ -237,8 +231,6 @@ interface PreparedLocalSwap {
   txId: string;
   pending: PinnedTxRequest;
   nonce: number;
-  functionName?: string;
-  swapMeta?: SwapMeta;
 }
 
 async function prepareLocalSwap(
@@ -251,56 +243,63 @@ async function prepareLocalSwap(
   const prepared: PreparedLocalSwap[] = [];
   const fromAddress = transactions[0].tx.from;
 
-  for (let index = 0; index < transactions.length; index += 1) {
-    const entry = transactions[index];
-    const txId = crypto.randomUUID();
-    const nonce = await getNextNonce(fromAddress, chainId);
-    const pending = pinnedTxRequest(account, {
-      id: txId,
-      tx: entry.tx,
-      origin: entry.origin,
-      favicon: entry.favicon,
-      chainName,
-      timestamp: Date.now(),
-    });
-    const gasOverride = gasEstimates?.[index];
-    const txForHistory = gasOverride
-      ? {
-          ...entry.tx,
-          gas: gasOverride.gasLimit,
-          maxFeePerGas: gasOverride.maxFeePerGas,
-          maxPriorityFeePerGas: gasOverride.maxPriorityFeePerGas,
-          gasPrice: undefined,
-        }
-      : entry.tx;
-    await addTxToHistory({
-      id: txId,
-      status: "processing",
-      tx: txForHistory,
-      origin: entry.origin,
-      favicon: entry.favicon,
-      chainName,
-      chainId,
-      createdAt: pending.timestamp,
-      accountType: account.type,
-      functionName: entry.functionName,
-      swapMeta: entry.swapMeta,
-      bridge: entry.bridge,
-    });
-    attachClearSignedMetaToHistory(
-      txId,
-      { ...entry.tx, to: entry.tx.to ?? undefined },
-      chainId,
-    );
-    prepared.push({
-      txId,
-      pending,
-      nonce,
-      functionName: entry.functionName,
-      swapMeta: entry.swapMeta,
-    });
+  try {
+    for (let index = 0; index < transactions.length; index += 1) {
+      const entry = transactions[index];
+      const txId = crypto.randomUUID();
+      const pending = pinnedTxRequest(account, {
+        id: txId,
+        tx: entry.tx,
+        origin: entry.origin,
+        favicon: entry.favicon,
+        chainName,
+        timestamp: Date.now(),
+      });
+      const nonce = await getNextNonce(fromAddress, chainId);
+      prepared.push({ txId, pending, nonce });
+      const gasOverride = gasEstimates?.[index];
+      const txForHistory = gasOverride
+        ? {
+            ...entry.tx,
+            gas: gasOverride.gasLimit,
+            maxFeePerGas: gasOverride.maxFeePerGas,
+            maxPriorityFeePerGas: gasOverride.maxPriorityFeePerGas,
+            gasPrice: undefined,
+          }
+        : entry.tx;
+      await addTxToHistory({
+        id: txId,
+        status: "processing",
+        tx: txForHistory,
+        origin: entry.origin,
+        favicon: entry.favicon,
+        chainName,
+        chainId,
+        createdAt: pending.timestamp,
+        accountType: account.type,
+        functionName: entry.functionName,
+        swapMeta: entry.swapMeta,
+        bridge: entry.bridge,
+      });
+      attachClearSignedMetaToHistory(
+        txId,
+        { ...entry.tx, to: entry.tx.to ?? undefined },
+        chainId,
+      );
+    }
+  } catch (error) {
+    releaseUnsent(prepared);
+    await failPreparedTail(prepared, "Cancelled because transaction preparation failed");
+    throw error;
   }
   return prepared;
+}
+
+function releaseUnsent(tail: PreparedLocalSwap[]) {
+  for (let i = tail.length - 1; i >= 0; i--) {
+    const { pending, nonce } = tail[i];
+    releaseUnusedNonce(pending.tx.from, pending.tx.chainId, nonce);
+  }
 }
 
 async function failPreparedTail(
@@ -312,6 +311,6 @@ async function failPreparedTail(
       status: "failed",
       error,
       completedAt: Date.now(),
-    });
+    }).catch(() => undefined);
   }
 }

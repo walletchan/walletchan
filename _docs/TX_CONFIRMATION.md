@@ -10,6 +10,8 @@
 | Batch tx confirmation (ERC-5792, dapp-initiated) | `apps/extension/src/components/BatchTransactionConfirmation.tsx` | `MultiTxGasEstimateDisplay.tsx` |
 | Cross-dapp batch confirmation (user-assembled) | `apps/extension/src/components/CrossDappBatchConfirmation.tsx` | `MultiTxGasEstimateDisplay.tsx` (wraps BatchTransactionConfirmation) |
 | **Swap / Bridge confirmation (internal)** | `apps/extension/src/components/Swap/SwapConfirmation.tsx` | `MultiTxGasEstimateDisplay.tsx` |
+| Multi-token Send / Swap | `apps/extension/src/components/MultiToken/GroupGas.tsx` | One source chain uses `SwapDecisionSummary` with eligible fee tokens. Multiple chains use one native `MultiTxGasEstimateDisplay` each. |
+| Guided rescue and sponsored requests | `apps/extension/src/components/Rescue/NetworkFee.tsx` | Shared GasFeePopover and CustomGasEditor per chain. The worker prices the reviewed EIP-7702 envelope and binds overrides to a replacement review ID before confirmation. |
 | **Safe approval / execution** | `apps/extension/src/components/SafeApprovals/SafeProposalConfirmation.tsx` | `GasEstimateDisplay.tsx` (execution and final-owner Sign & Execute) |
 
 **When you change anything about gas params, the tier picker, validity, or override plumbing in ANY of these screens, audit the others.** The swap path in particular is easy to miss — it's its own confirmation UI separate from the dapp-initiated batch flow but uses the same underlying `MultiTxGasEstimateDisplay`.

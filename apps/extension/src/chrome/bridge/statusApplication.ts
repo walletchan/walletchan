@@ -1,3 +1,4 @@
+import { pollGroupedRoutes } from "./groupedRoutes";
 import {
   TERMINAL_STATUS_CODES,
   type BungeeStatusEntry,
@@ -19,6 +20,10 @@ export async function checkAndApplyBridgeStatus(
   const bag = await getPendingBridges();
   const entry = bag[sourceTxHash.toLowerCase()];
   if (!entry) return true;
+  if (!entry.requestHash) {
+    const history = await getTxById(entry.txId);
+    if (history?.bridge?.routes?.length) return pollGroupedRoutes(entry, history.bridge);
+  }
 
   let statusEntry: BungeeStatusEntry | undefined;
   try {

@@ -18,10 +18,12 @@ import {
 import { truncateAddress } from "@/lib/addressUtils";
 import { AddressContactList } from "@/components/shared/AddressContactList";
 import type { AddressContactIdentity } from "@/hooks/useAddressContactIdentities";
+import type { TransferRecipient } from "./hooks/useTransferRecipient";
 import { getAccountTypeLabel } from "./formatting";
 
 interface RecipientPickerProps {
   title?: string;
+  focusSearch?: boolean;
   accounts: Account[];
   contacts: AddressContactIdentity[];
   allContacts: AddressContact[];
@@ -42,6 +44,7 @@ interface RecipientPickerProps {
 
 export function RecipientPicker({
   title = "Contacts",
+  focusSearch,
   accounts,
   contacts,
   allContacts,
@@ -92,6 +95,7 @@ export function RecipientPicker({
       controls={(
         <FullScreenPickerSearch
           label="Search wallets and contacts"
+          autoFocus={focusSearch}
           hideLabel
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}
@@ -107,6 +111,7 @@ export function RecipientPicker({
             const ensAvatar = getAccountEnsAvatar(account);
             const displayName = getAccountDisplayName(account);
             const addressLabel = truncateAddress(account.address);
+            const hasName = displayName.toLowerCase() !== addressLabel.toLowerCase();
             const isSelected =
               recipient.toLowerCase() === account.address.toLowerCase();
             const isRevealTarget =
@@ -127,12 +132,14 @@ export function RecipientPicker({
                   />
                 </ListItemMedia>
                 <ListItemContent>
-                  <ListItemTitle>{displayName}</ListItemTitle>
+                  {hasName && <ListItemTitle>{displayName}</ListItemTitle>}
                   <HStack justify="space-between" spacing={2} minW={0}>
-                    {displayName.toLowerCase() !== addressLabel.toLowerCase() && (
+                    {hasName ? (
                       <ListItemDescription fontFamily="mono" minW={0} noOfLines={1}>
                         {addressLabel}
                       </ListItemDescription>
+                    ) : (
+                      <ListItemTitle>{addressLabel}</ListItemTitle>
                     )}
                     <ListItemMeta
                       ml="auto"
@@ -162,5 +169,30 @@ export function RecipientPicker({
         onReorderContacts={onReorderContacts}
       />
     </FullScreenPicker>
+  );
+}
+
+/** Send and Rescue share the same wallet, contact and search actions. */
+export function TransferRecipientPicker({ recipientState, focusSearch }: {
+  recipientState: TransferRecipient;
+  focusSearch?: boolean;
+}) {
+  return (
+    <RecipientPicker
+      focusSearch={focusSearch}
+      accounts={recipientState.filteredRecipientAccounts}
+      contacts={recipientState.filteredRecipientContacts}
+      allContacts={recipientState.allAddressContacts}
+      recipient={recipientState.recipient}
+      search={recipientState.recipientSearch}
+      onSearchChange={recipientState.setRecipientSearch}
+      getAccountDisplayName={recipientState.getAccountDisplayName}
+      getAccountEnsAvatar={recipientState.getAccountEnsAvatar}
+      onSelect={recipientState.selectRecipientAccount}
+      onSelectAddress={recipientState.selectRecipientAddress}
+      onRemoveContact={recipientState.removeContact}
+      onReorderContacts={recipientState.reorderContacts}
+      onBack={recipientState.closeRecipientPicker}
+    />
   );
 }

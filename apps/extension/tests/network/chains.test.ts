@@ -68,7 +68,7 @@ test("a stored visible choice overrides the registry default", () => {
 });
 
 test("native testnets ship hidden with complete runtime metadata", () => {
-  assert.equal(TESTNET_CHAIN_REGISTRY.length, 27);
+  assert.equal(TESTNET_CHAIN_REGISTRY.length, 26);
 
   for (const testnet of TESTNET_CHAIN_REGISTRY) {
     assert.equal(testnet.isTestnet, true, `${testnet.name} should be a testnet`);
@@ -365,7 +365,7 @@ test("HyperEVM mainnet and testnet share the contrast-safe logo style", () => {
 
 test("swap support matches the API allowlist and 0x deprecations", () => {
   const expected = [
-    1, 10, 56, 130, 137, 143, 480, 999, 2741, 4217, 4663,
+    1, 10, 56, 130, 137, 143, 480, 999, 4217, 4663,
     8453, 9745, 42161, 43114, 57073, 59144, 99901,
   ];
   const registrySwapIds = MAINNET_CHAIN_REGISTRY.filter((chain) => chain.isSwapSupported)

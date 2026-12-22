@@ -1,3 +1,4 @@
+import { requireOrdinarySigner } from "../rescue/ordinarySigner";
 import { keccak256, type Hex, type LocalAccount } from "viem";
 import { privateKeyToAccount, toAccount } from "viem/accounts";
 import type { RawForceInclusionAccount, RawForceInclusionAccountType } from "../accounts/accountTypePolicy";
@@ -23,7 +24,12 @@ export function localForceInclusionSigner(key: Hex): RawForceInclusionSigner {
   return {
     account,
     signChild: (request) => withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, () => account.signTransaction(request)),
-    broadcast: prepareSignAndBroadcastTransaction,
+    broadcast: (client, tx, options) => prepareSignAndBroadcastTransaction(client, tx, {
+      ...options, beforeBroadcast: async prepared => {
+        await requireOrdinarySigner(account.address, options.chainId);
+        await options.beforeBroadcast?.(prepared);
+      },
+    }),
     assertAvailable: async () => {},
   };
 }
@@ -40,6 +46,7 @@ type SignerFactories = {
 async function localFactory(input: { account: Extract<RawForceInclusionAccount, { type: "privateKey" | "seedPhrase" }>; opId: string; signal?: AbortSignal }) {
   const key = await getLocalPrivateKeyForAccount(input.account.id, "");
   if (!key) throw new Error("Unlock wallet to force inclusion");
+  await requireOrdinarySigner(input.account.address);
   const signer = localForceInclusionSigner(key);
   const assertAvailable = bindAuthority(input.account, input.signal);
   return { ...signer, assertAvailable };

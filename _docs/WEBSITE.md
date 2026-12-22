@@ -2,11 +2,10 @@
 
 **Primary domain**: walletchan.com
 **Fallback domain**: walletchan.eth.sh
-**Design System**: Warm Midnight (see `DESIGN.md` and `WARM_MIDNIGHT.md`)
-**Status**: Legacy information-architecture reference. Current positioning and
-visual direction are defined in [`Marketing.md`](./Marketing.md), `DESIGN.md`,
-[`WARM_MIDNIGHT.md`](./WARM_MIDNIGHT.md), and current copy in
-`apps/website/app/`.
+**Design system** — Warm Midnight. Use [DESIGN.md](../DESIGN.md) for visual
+decisions, [Marketing.md](./Marketing.md) for positioning and
+`apps/website/app/` for current copy. This document records the earlier
+information architecture.
 
 > The Bauhaus wireframes and visual notes preserved later in this document are
 > historical. Do not use them as the current website direction. The live
@@ -661,6 +660,22 @@ server redirect so link-preview crawlers can read the WalletChan social card.
 
 ## API Integrations
 
+### NFT holdings
+
+`GET /api/portfolio/nfts?address=<owner>` returns up to 50 ERC-721 and ERC-1155
+holdings across networks per page. The response includes `address`, `source`,
+`items`, `incomplete` and an optional `nextCursor`. Pass that value as the
+URL-encoded `cursor` with the same address to continue. `incomplete` indicates
+a partial provider response. Filtering unsupported standards can leave a
+complete page empty. Keep token IDs and balances as
+decimal strings. Names, spam flags and cached image previews are advisory.
+
+The first page uses Alchemy and falls back to Zerion if Alchemy is unavailable.
+Continuations stay with the provider that issued the cursor. A valid
+empty page ends discovery unless it includes a cursor. The route reuses
+`ALCHEMY_API_KEY` and `ZERION_API_KEY`, disables response caching and never
+fetches metadata links. Normal portfolio refreshes do not request NFTs.
+
 ### Token-list logo fallback
 
 `GET /api/swap/token-list?chainId=<id>` proxies the CoinGecko token catalog.
@@ -810,7 +825,7 @@ website/
 
 ## References
 
-- STYLING.md - Full Bauhaus design system
+- [Historical Bauhaus brief](./archive/bauhaus.md)
 - COINS.md - `/coins` page: real-time coin launches (SSE streaming, indexer API)
 - README.md - Feature list and installation
 - IMPLEMENTATION.md - Technical architecture

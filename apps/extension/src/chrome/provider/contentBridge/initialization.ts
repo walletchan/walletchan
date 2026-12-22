@@ -1,3 +1,4 @@
+import { resolveProviderActiveChainId } from "../chainBoundary";
 import type { NetworksInfo } from "@/types";
 import {
   bridgeState,
@@ -50,13 +51,14 @@ export async function initializeBridgeState() {
     dappAccounts?.success === true &&
     Array.isArray(dappAccounts?.accounts) &&
     typeof dappAccounts.accounts[0] === "string";
-  const storedChain =
-    connected && chainName ? networksInfo?.[chainName] : undefined;
-  const initialChainId = storedChain?.chainId ?? UNCONNECTED_CHAIN_ID;
+  const storedChainId = connected
+    ? resolveProviderActiveChainId(chainName, networksInfo)
+    : null;
+  const initialChainId = storedChainId ?? UNCONNECTED_CHAIN_ID;
   Object.assign(bridgeState, {
     address,
     displayAddress,
-    chainName: storedChain ? chainName : UNCONNECTED_CHAIN_NAME,
+    chainName: storedChainId ? chainName : UNCONNECTED_CHAIN_NAME,
     chainId: initialChainId,
     dappConnected: connected,
     accountId: account?.id || "",

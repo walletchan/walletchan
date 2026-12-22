@@ -1,3 +1,4 @@
+import { rescueOnly } from "@/chrome/rescue/policy";
 import { getStoredResolvedChainById } from "@/lib/chains";
 import { getAccountById } from "../../accountStorage";
 import { handleUnlockWallet } from "../../authHandlers";
@@ -8,6 +9,7 @@ import {
   tryRestoreSession,
 } from "../../sessionCache";
 import type { Account } from "../../types";
+import { swapReviewGuard } from "./review";
 import type { SwapAccountLock, SwapTxEntry } from "./types";
 
 export async function resolveLockedSwapAccount(
@@ -17,6 +19,7 @@ export async function resolveLockedSwapAccount(
     return { ok: false, error: "Prepared swap is missing its account lock" };
   }
   const account = await getAccountById(lock.accountId);
+  if (account?.compromised) return { ok: false, error: rescueOnly };
   if (!account) return { ok: false, error: "Account no longer exists" };
   if (account.address.toLowerCase() !== lock.fromAddress.toLowerCase()) {
     return {
@@ -32,6 +35,11 @@ export function validateLockedSwapTransactions(
   fromAddress: string,
   expectedChainId?: number,
 ): { ok: true } | { ok: false; error: string } {
+  try {
+    swapReviewGuard(transactions)();
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Invalid quote expiry" };
+  }
   const lockedFrom = fromAddress.toLowerCase();
   for (const entry of transactions) {
     if (entry.tx.from.toLowerCase() !== lockedFrom) {

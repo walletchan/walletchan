@@ -7,6 +7,8 @@ import {
 } from "@/lib/tokenAmountFormat";
 import {
   formatActivityAddress,
+  getActivitySwapIdentity,
+  getBatchSendIdentity,
   getLiveActivityAddressLabel,
 } from "./activityIdentityModel";
 import {
@@ -15,6 +17,7 @@ import {
   type PrivacyShieldActivityState,
 } from "@/lib/privacyShieldLifecycle";
 import { getPrivacyTransactionIdentity } from "@/lib/privacyTransactionIdentity";
+import { rescuePresentation } from "./rescuePresentation";
 import { formatEther } from "viem";
 
 export interface ActivityDateGroup<T extends { createdAt: number } = CompletedTransaction> {
@@ -319,6 +322,7 @@ export function getActivityPresentation(
   addressLabels?: ReadonlyMap<string, string>,
   originDisplayHostname?: string | null,
 ): ActivityPresentation {
+  if (tx.rescueMeta?.assets.length) return rescuePresentation(tx, tx.rescueMeta);
   if (tx.safeDeploymentMeta || tx.safeBunkerMeta?.kind === "recovery") {
     return { originHostname: null, intent: tx.safeDeploymentMeta ? "Deploy Safe Bunker" : "Owner rotation", context: "WalletChan", value: null, compactValue: null };
   }
@@ -343,18 +347,16 @@ export function getActivityPresentation(
       compactValue: null,
     };
   }
-  const arrow = " → ";
-  const arrowIndex = tx.origin.indexOf(arrow);
-  let bridgeIntent: string | null = null;
-
-  if (tx.bridge) {
-    if (arrowIndex !== -1) {
-      bridgeIntent = `${tx.origin.slice(0, arrowIndex)} → ${tx.origin.slice(arrowIndex + arrow.length)}`;
-    } else if (tx.swapMeta?.sellTokenSymbol && tx.bridge.destinationChainName) {
-      bridgeIntent = `Bridge ${tx.swapMeta.sellTokenSymbol.toUpperCase()} → ${tx.bridge.destinationChainName}`;
-    } else if (tx.bridge.destinationChainName) {
-      bridgeIntent = `Bridge → ${tx.bridge.destinationChainName}`;
-    }
+  const identity = !privacyIdentity && (getActivitySwapIdentity(tx) ??
+    getBatchSendIdentity(tx, VIEM_CHAINS[tx.chainId]?.nativeCurrency.symbol));
+  if (identity) {
+    return {
+      originHostname,
+      intent: identity.intent,
+      context: identity.inputs || originHostname || tx.chainName,
+      value: null,
+      compactValue: null,
+    };
   }
 
   const intent = privacyIdentity
@@ -362,14 +364,10 @@ export function getActivityPresentation(
     : tx.clearSignedMeta
       ? getClearSignedIntent(tx.clearSignedMeta)
       : tx.transferMeta
-      ? `Send ${tx.transferMeta.symbol}`
-      : bridgeIntent
-        ? bridgeIntent
-        : tx.swapMeta
-          ? `Swap ${tx.swapMeta.sellTokenSymbol} → ${tx.swapMeta.buyTokenSymbol}`
-          : originHostname && tx.functionName
-            ? formatActivityFunctionName(tx.functionName)
-            : tx.origin;
+        ? `Send ${tx.transferMeta.symbol}`
+        : originHostname && tx.functionName
+          ? formatActivityFunctionName(tx.functionName)
+          : tx.origin;
 
   const contextParts: string[] = [];
   const clearSignedContext = tx.clearSignedMeta

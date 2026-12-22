@@ -1,4 +1,6 @@
+import { PRIVATE_RESCUE_ROUTES } from "@/constants/externalUrls";
 import { resolveBuiltInRpcUrl } from "./builtInRpcDefaults";
+import { isRetiredBuiltIn } from "./retiredChains";
 import type { NetworksInfo, NetworkEntry } from "@/types";
 import {
   CHAIN_REGISTRY,
@@ -26,6 +28,7 @@ export interface ResolvedChain {
   name: string;
   chainId: number;
   rpcUrl: string;
+  rescueUseRpc?: true;
   explorer: string;
   hidden: boolean;
   isCustom: boolean;
@@ -188,9 +191,16 @@ export function normalizeNetworksInfo(
     if (storedKey) consumedKeys.add(storedKey);
 
     const explorer = sanitizeCustomExplorerUrl(stored?.explorer)?.replace(/\/+$/, "");
+    const rpcUrl = resolveBuiltInRpcUrl(chain, stored?.rpcUrl);
+    const rescueUseRpc =
+      PRIVATE_RESCUE_ROUTES[chain.chainId] &&
+      stored?.rescueUseRpc === true &&
+      stored.rpcUrl === rpcUrl &&
+      stored.chainId === chain.chainId;
     normalized[chain.name] = {
       chainId: chain.chainId,
-      rpcUrl: resolveBuiltInRpcUrl(chain, stored?.rpcUrl),
+      rpcUrl,
+      ...(rescueUseRpc ? { rescueUseRpc: true } : {}),
       ...(explorer && explorer !== chain.explorer ? { explorer } : {}),
       // A stored entry represents an existing user choice. Only apply the
       // registry default when this built-in chain has never been persisted.
@@ -199,7 +209,7 @@ export function normalizeNetworksInfo(
   }
 
   for (const [name, entry] of Object.entries(networksInfo ?? {})) {
-    if (consumedKeys.has(name)) continue;
+    if (consumedKeys.has(name) || isRetiredBuiltIn(entry)) continue;
     if (CHAIN_BY_ID.has(entry.chainId)) {
       // Built-in chains are always keyed by their registry name so we never end
       // up with two labels for the same chain ID.
@@ -247,6 +257,7 @@ export function getResolvedChains(
         name: resolvedName,
         chainId: entry.chainId,
         rpcUrl: entry.rpcUrl || builtIn?.rpcUrl || "",
+        ...(entry.rescueUseRpc ? { rescueUseRpc: true as const } : {}),
         explorer: entry.explorer ?? builtIn?.explorer ?? "",
         hidden: entry.hidden === true,
         isCustom: entry.isCustom === true || !builtIn,

@@ -23,6 +23,8 @@ export interface PortfolioTokenCatalog {
 }
 
 export interface LoadPortfolioTokenCatalogOptions {
+  /** Recovery needs hidden assets too. Callers must label them and exclude them from bulk selection. */
+  includeHidden?: boolean;
   /** Bypass browser and server balance caches for an explicit refresh. */
   forceRefresh?: boolean;
   /** Cancel stale portfolio egress when the selected account changes. */

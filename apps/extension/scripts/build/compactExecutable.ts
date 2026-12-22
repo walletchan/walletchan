@@ -2,7 +2,7 @@ import { minify } from "terser";
 import type { Plugin } from "vite";
 
 /** Vite skips Terser for ES library output; this is a final executable, not a library. */
-export function compactExecutable(target: "background" | "offscreen"): Plugin {
+export function compactExecutable(target: "background" | "offscreen", shortenLocals = target === "offscreen"): Plugin {
   return {
     name: `compact-${target}-formatting`,
     apply: "build",
@@ -13,9 +13,9 @@ export function compactExecutable(target: "background" | "offscreen"): Plugin {
         module: true,
         // Compact boolean expressions without broader optimization.
         compress: { defaults: false, booleans: true },
-        // Shorten local variables in the SDK-heavy offscreen bundle only.
+        // Opt-in GridPlus bundles can shorten local variables.
         // Property names, class names and function names remain stable.
-        mangle: target === "offscreen",
+        mangle: shortenLocals,
         keep_classnames: true,
         keep_fnames: true,
         format: { comments: "some" },

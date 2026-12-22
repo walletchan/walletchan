@@ -38,3 +38,22 @@ export async function reconcileNetworkRpcEndpoints(args: {
     [...existingRpcEndpoints, { url: current.rpcUrl }],
   );
 }
+
+export function builtInRpcUpdate(
+  current: NetworkEntry,
+  cleaned: NetworkEntry,
+  input: unknown,
+  rescueSubmission: unknown,
+): NetworkEntry {
+  // Ordinary Settings edits cannot opt in or transfer the drawer's consent
+  // to a different RPC. Only keep it for the exact same endpoint.
+  const useRpc = rescueSubmission === "rpc" ||
+    (rescueSubmission === undefined && current.rescueUseRpc && current.rpcUrl === cleaned.rpcUrl);
+  return {
+    chainId: current.chainId,
+    rpcUrl: cleaned.rpcUrl,
+    ...(useRpc ? { rescueUseRpc: true } : {}),
+    explorer: Object.prototype.hasOwnProperty.call(input, "explorer") ? cleaned.explorer : current.explorer,
+    hidden: current.hidden,
+  };
+}

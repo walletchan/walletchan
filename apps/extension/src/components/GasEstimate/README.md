@@ -2,10 +2,11 @@
 
 - `GasFeeTrigger.tsx` owns the compact fee summary shown at the transaction
   decision point. It is presentational and receives already-formatted fee and
-  tier values from `GasEstimateDisplay.tsx`.
+  tier values from `GasEstimateDisplay.tsx`. The inline variant for rescue
+  shows the amounts and tier beside a separate network and RPC control.
 - `GasFeePopover.tsx` owns the standard anchored fee selector shell, its
-  tier/custom transition, and reduced-motion fallback. Single-transaction and
-  multi-transaction confirmations reuse this surface; the batch coordinator
+  tier/custom transition, and reduced-motion fallback. Single and batch
+  confirmations and guided rescue reuse this surface. The batch coordinator
   supplies its call breakdown as fallback content.
 - `CustomGasEditor.tsx` owns the focused gas-parameter fields, the automatic
   Priority/Base-to-Max calculation affordance, the network-determined Base fee

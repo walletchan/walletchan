@@ -3,6 +3,8 @@ import {
   decodeFunctionResult,
   encodeFunctionData,
   type Address,
+  type PublicClient,
+  type Hex,
 } from "viem";
 import { secureHttpTransport } from "../network/rpcClient";
 import { buildIsolatedSimulatorOverride } from "../simulation/simulatorOverride";
@@ -32,6 +34,28 @@ const SIMULATE_BATCH_GAS_ABI = [
   },
 ] as const;
 
+// Shared unsigned measurement. Rescue supplies its pinned, no-retry read
+// client and block, and only invokes this on an explicitly public route.
+export async function measureBatchCalls(
+  client: PublicClient,
+  source: Address,
+  calls: { to: Address; data: Hex; value: bigint }[],
+  blockNumber?: bigint,
+) {
+  const data = encodeFunctionData({
+    abi: SIMULATE_BATCH_GAS_ABI, functionName: "simulateBatchGas", args: [calls],
+  });
+  const result = await client.call({
+    account: source, to: source, data, blockNumber,
+    stateOverride: [buildIsolatedSimulatorOverride(source)],
+  });
+  if (!result.data) return null;
+  const [allSuccess, gasUsedPerCall] = decodeFunctionResult({
+    abi: SIMULATE_BATCH_GAS_ABI, functionName: "simulateBatchGas", data: result.data,
+  });
+  return gasUsedPerCall.length === calls.length ? { allSuccess, gasUsedPerCall } : null;
+}
+
 export async function tryBatchGasInjection(
   calls: BatchGasCall[],
   fromAddress: string,
@@ -51,40 +75,9 @@ export async function tryBatchGasInjection(
         call.value && call.value !== "0x0" ? BigInt(call.value) : 0n,
       data: (call.data && call.data !== "0x" ? call.data : "0x") as `0x${string}`,
     }));
-    const calldata = encodeFunctionData({
-      abi: SIMULATE_BATCH_GAS_ABI,
-      functionName: "simulateBatchGas",
-      args: [encodedCalls],
-    });
-    const result = await client.call({
-      account: fromAddress as Address,
-      to: fromAddress as Address,
-      data: calldata,
-      stateOverride: [
-        buildIsolatedSimulatorOverride(fromAddress as Address),
-      ],
-    });
-    if (!result.data) {
-      console.log(
-        `[batchGas] tier-2 injection: empty response on chain ${chainId}`,
-      );
-      return null;
-    }
-    const decoded = decodeFunctionResult({
-      abi: SIMULATE_BATCH_GAS_ABI,
-      functionName: "simulateBatchGas",
-      data: result.data,
-    });
-    const [allSuccess, gasUsedPerCall] = decoded as unknown as [
-      boolean,
-      readonly bigint[],
-    ];
-    if (gasUsedPerCall.length !== calls.length) {
-      console.log(
-        `[batchGas] tier-2 injection: result length mismatch (${gasUsedPerCall.length} vs ${calls.length})`,
-      );
-      return null;
-    }
+    const result = await measureBatchCalls(client, fromAddress as Address, encodedCalls);
+    if (!result) return null;
+    const { allSuccess, gasUsedPerCall } = result;
     console.log(
       `[batchGas] tier-2 injection ok (allSuccess=${allSuccess}): [${gasUsedPerCall.map(String).join(", ")}]`,
     );

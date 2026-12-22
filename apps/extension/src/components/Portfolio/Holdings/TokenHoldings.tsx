@@ -19,7 +19,7 @@ import {
 } from "@/components/ui";
 import { useNetworks } from "@/contexts/NetworksContext";
 import { formatUsd as formatUsdShared } from "@/lib/currencyFormatUtils";
-import { getVisibleChains } from "@/lib/chains";
+import { useHoldingsChainKey } from "./useHoldingsChainKey";
 import { HoldingsList } from "./HoldingsList";
 import { HoldingsModals } from "./HoldingsModals";
 import type { LoadPortfolioOptions, TokenHoldingsProps } from "./types";
@@ -50,17 +50,7 @@ function TokenHoldings({
 }: TokenHoldingsProps) {
   const { networksInfo } = useNetworks();
   const prefersReducedMotion = usePrefersReducedMotion();
-  const chainReloadKey = useMemo(
-    () =>
-      getVisibleChains(networksInfo)
-        .map(
-          (chain) =>
-            `${chain.chainId}:${chain.name}:${chain.rpcUrl}:${chain.nativeCurrency.symbol}:${chain.hidden}`,
-        )
-        .sort()
-        .join("|"),
-    [networksInfo],
-  );
+  const chainReloadKey = useHoldingsChainKey();
   const [showLowValueTokens, setShowLowValueTokens] = useState(false);
   const lowValueDisclosureRef = useRef<HTMLDivElement | null>(null);
   const state = useHoldingsState({

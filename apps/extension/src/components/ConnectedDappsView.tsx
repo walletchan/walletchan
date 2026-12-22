@@ -160,7 +160,7 @@ export default function ConnectedDappsView({ onBack }: ConnectedDappsViewProps) 
                         src={
                           displayOrigin.faviconSrc ||
                           permission.favicon ||
-                          browserFaviconForHostname(permission.hostname, 64)
+                          browserFaviconForHostname(permission.hostname)
                         }
                         fallbackSrc={displayOrigin.faviconFallbackSrc}
                         label={displayOrigin.label}

@@ -3,13 +3,15 @@ import { Button, HStack, Text } from "@chakra-ui/react";
 import ChainIcon from "@/components/ChainIcon";
 
 interface TokenPickerNetworkButtonProps {
-  chainId: number;
+  inHeader?: boolean;
+  chainId: number | null;
   chainName: string;
   onClick: () => void;
 }
 
 /** Compact network context + nested-picker trigger shared by token pickers. */
 export function TokenPickerNetworkButton({
+  inHeader = false,
   chainId,
   chainName,
   onClick,
@@ -20,10 +22,11 @@ export function TokenPickerNetworkButton({
       variant="unstyled"
       display="flex"
       alignItems="center"
-      h="24px"
+      h={inHeader ? "34px" : "24px"}
       minH="24px"
       minW={0}
-      maxW="220px"
+      title={chainName}
+      maxW={inHeader ? "min(45vw, 210px)" : "min(100%, 220px)"}
       px={2}
       bg="surface.raised"
       border="1px solid"
@@ -38,21 +41,22 @@ export function TokenPickerNetworkButton({
       onClick={onClick}
     >
       <HStack minW={0} spacing={1}>
-        <Text as="span" flexShrink={0} fontSize="2xs" fontWeight="400" color="fg.muted">
-          on
-        </Text>
-        <ChainIcon
-          chainId={chainId}
-          chainName={chainName}
-          size="14px"
-          withChip
-        />
+        {chainId !== null && (
+          <>
+            {!inHeader && (
+              <Text as="span" flexShrink={0} fontSize="2xs" fontWeight="400" color="fg.muted">
+                on
+              </Text>
+            )}
+            <ChainIcon chainId={chainId} chainName={chainName} size={inHeader ? "18px" : "14px"} withChip />
+          </>
+        )}
         <Text
           as="span"
           minW={0}
-          fontSize="xs"
+          fontSize={inHeader ? "sm" : "xs"}
           fontWeight="600"
-          color="fg.secondary"
+          color={inHeader ? "fg.primary" : "fg.secondary"}
           noOfLines={1}
         >
           {chainName}

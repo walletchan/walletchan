@@ -60,6 +60,10 @@ test("nonce preview is read-only and exact reservations never move the cache bac
 
     manager.resetNonce(address, 1);
     assert.equal(await manager.peekNextNonce(address, 1), 5);
+    const concurrent = await Promise.all([manager.getNextNonce(address, 1), manager.getNextNonce(address, 1)]);
+    assert.deepEqual(concurrent.sort(), [5, 6]);
+    manager.releaseUnusedNonce(address, 1, 5);
+    assert.equal(await manager.peekNextNonce(address, 1), 7);
     assert.ok(hooks.calls.every((call) => call[1] === "eth_getTransactionCount"));
   } finally {
     await server?.close();

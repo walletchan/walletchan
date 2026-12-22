@@ -50,6 +50,13 @@ export default defineConfig({
       ],
     },
     {
+      text: "📖 Guides",
+      collapsed: false,
+      items: [
+        { text: "Rescue funds", link: "/guides/rescue-funds" },
+      ],
+    },
+    {
       text: "Use your wallet",
       collapsed: true,
       items: [
@@ -153,7 +160,7 @@ export default defineConfig({
     },
     {
       text: "Help & reference",
-      collapsed: false,
+      collapsed: true,
       items: [
         { text: "Frequently asked questions", link: "/help/faq" },
         { text: "Troubleshooting", link: "/help/troubleshooting" },
@@ -162,6 +169,7 @@ export default defineConfig({
         { text: "Glossary", link: "/reference/glossary" },
       ],
     },
+    { text: "Contact us", link: "/contact" },
   ],
   socials: [
     { icon: "github", link: "https://github.com/walletchan/walletchan" },

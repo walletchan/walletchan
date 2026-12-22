@@ -24,6 +24,7 @@ test("explorer injection mounts a selectable peer inside native Input Data", asy
   assert.match(source, /container\.insertBefore\(host, container\.firstChild\)/);
   assert.match(source, /createTab\(getExplorerSiteName\(page\.pageUrl\)/);
   assert.match(source, /createTab\("WalletChan", "wallet"\)/);
+  assert.match(source, /frame\.allow = "clipboard-write";/);
 });
 
 test("WalletChan is the default responsive view while the explorer remains selectable", async () => {

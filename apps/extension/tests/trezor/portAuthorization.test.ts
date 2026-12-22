@@ -25,13 +25,14 @@ const sender = { tab: { id: 7, url }, origin, url, frameId: 0 };
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 test("installed Suite channel accepts only its current top-level approval tab", async () => {
-  let listener: Function = () => {};
+  type Listener = (message: unknown, sender: unknown, respond: () => void) => void;
+  let listener: Listener = () => {};
   const accepted: unknown[] = [];
   Object.assign(globalThis, {
     chrome: {
       runtime: {
         onMessageExternal: {
-          addListener: (fn: Function) => {
+          addListener: (fn: Listener) => {
             listener = fn;
           },
           removeListener: () => {},
@@ -80,7 +81,7 @@ test("installed Suite channel never appends a request to a navigated approval ta
     chrome: {
       runtime: { id: "walletchan" },
       tabs: {
-        get: (_id: number, callback: Function) => callback({ url: tabUrl }),
+        get: (_id: number, callback: (tab: { url: string }) => void) => callback({ url: tabUrl }),
         update: (...args: unknown[]) => updates.push(args),
       },
     },

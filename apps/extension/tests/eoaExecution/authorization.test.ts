@@ -70,3 +70,17 @@ test("explicit Set and Revoke retain exact outer fields, gas bump and authority 
     assert.equal(result.value, "0x0"); assert.equal(result.to, canonical);
   }
 });
+
+test("a reviewed batch never adds an unreviewed authorization through automatic repair", async () => {
+  const h = await harness();
+  h.state.onchain = null;
+  const input = {
+    signer: h.signer, address: custom, chainId: 8453, txNonce: 7, delegate: canonical,
+    reviewed: true, needsAuthorization: false, rpcUrl: "test",
+  };
+  const setup = await h.atomic.prepareAtomicAuthorization(input);
+  assert.equal(setup.authorizationList, undefined);
+  assert.equal(h.state.calls.length, 0);
+  const approved = await h.atomic.prepareAtomicAuthorization({ ...input, needsAuthorization: true });
+  assert.equal(approved.authorizationList[0].nonce, 8);
+});

@@ -3,7 +3,6 @@ import { authorizePendingBankrSubmit } from "../../bankr/pendingAuthorization";
 import { BankrApiError } from "../../bankr/response";
 import { submitTransactionDirect } from "../../bankr/submission";
 import { attachClearSignedMetaToHistory } from "../../clearSignedMetaSnapshot";
-import { resetNonce } from "../../forceInclusion/nonceManager";
 import type { PinnedTxRequest } from "../../requests/pendingTxStorage";
 import {
   guardPendingRequestEffectLease,
@@ -11,7 +10,7 @@ import {
 } from "../../requests/pendingRequestResolution";
 import { extractAssetChangesWhenReceiptAvailable } from "../../receiptEnrichment";
 import { startReceiptPolling } from "../../forceInclusion/receiptPoller";
-import type { BridgeMeta, SwapMeta } from "../../txHistoryStorage";
+import type { AtomicBatchHistoryMeta } from "../../batch/batchAtomic7702Execution";
 import {
   addTxToHistory,
   updateTxInHistory,
@@ -30,14 +29,15 @@ export async function processSwapTxBankr(
   pending: PinnedTxRequest,
   apiKey: string,
   functionName?: string,
-  swapMeta?: SwapMeta,
-  bridge?: BridgeMeta,
+  { swapMeta, bridge, sendTokens }: AtomicBatchHistoryMeta = {},
   effectLease?: PendingRequestEffectLease,
+  assertCurrent?: () => void,
 ): Promise<BankrSwapLegResult> {
   const abortController = new AbortController();
   activeAbortControllers.set(txId, abortController);
   const effectGuard = guardPendingRequestEffectLease(effectLease);
 
+  let submittedHash: string | undefined;
   try {
     await addTxToHistory({
       id: txId,
@@ -52,6 +52,7 @@ export async function processSwapTxBankr(
       functionName,
       swapMeta,
       bridge,
+      sendTokens,
     });
     attachClearSignedMetaToHistory(
       txId,
@@ -59,6 +60,7 @@ export async function processSwapTxBankr(
       pending.tx.chainId,
     );
 
+    assertCurrent?.();
     const result = await submitTransactionDirect(
       apiKey,
       pending.tx,
@@ -67,11 +69,15 @@ export async function processSwapTxBankr(
         authorizePendingBankrSubmit(
           "transaction",
           pending,
-          effectGuard.beginEffect,
+          () => {
+            assertCurrent?.();
+            effectGuard.beginEffect();
+          },
         ),
     );
     effectGuard.settleEffect();
     const txHash = result.transactionHash;
+    submittedHash = txHash;
 
     if (result.status === "reverted") {
       if (txHash) await updateTxInHistory(txId, { txHash });
@@ -126,16 +132,19 @@ export async function processSwapTxBankr(
   } catch (error) {
     const errorMessage =
       error instanceof Error ? error.message : "Unknown error";
+    if (submittedHash) {
+      startReceiptPolling(txId, submittedHash, pending.tx.chainId);
+      return { kind: "ambiguous", error: "Submitted, but history update failed. Check Activity." };
+    }
     if (error instanceof BankrApiError && error.outcomeUncertain) {
       await updateTxInHistory(txId, {
         status: "pending",
         error: errorMessage,
         broadcastUncertain: true,
-      });
+      }).catch(() => undefined);
       return { kind: "ambiguous", error: errorMessage };
     }
     effectGuard.settleEffect();
-    resetNonce(pending.tx.from, pending.tx.chainId);
     await handleTransactionFailure(txId, pending, errorMessage);
     return { kind: "failed", error: errorMessage };
   } finally {

@@ -13,10 +13,8 @@ import {
   Collapse,
   usePrefersReducedMotion,
 } from "@chakra-ui/react";
-import {
-  ChevronDownIcon,
-  ExternalLinkIcon,
-} from "@chakra-ui/icons";
+import { ChevronDownIcon, ExternalLinkIcon } from "@chakra-ui/icons";
+import { TransactionsDisclosure } from "./TransactionsDisclosure";
 import { getChainConfig } from "@/constants/chainConfig";
 import CalldataDecoder from "@/components/CalldataDecoder";
 import { CalldataDigestDisplay } from "@/components/DigestDisplay";
@@ -59,7 +57,7 @@ const ArrowDownIcon = (props: React.ComponentProps<typeof Icon>) => (
 );
 
 function SwapConfirmation({
-  requestId, embedded = false, transactionDetails,
+  requestId, embedded = false, transactionDetails, destinationDetails,
   transactions,
   sellToken,
   sellAmount,
@@ -110,7 +108,6 @@ function SwapConfirmation({
   const { networksInfo } = useNetworks();
   const isDarkTheme = isDarkThemeId(themeId);
   const [expandedCalls, setExpandedCalls] = useState<Set<number>>(new Set());
-  const [transactionsExpanded, setTransactionsExpanded] = useState(false);
   const [decodedFunctionNames, setDecodedFunctionNames] = useState<Record<number, string>>({});
   const [feePaymentToken, setFeePaymentToken] = useState<"native" | `0x${string}`>("native");
   const [feePaymentQuote, setFeePaymentQuote] = useState<FeePaymentQuoteSummary | null>(null);
@@ -212,12 +209,15 @@ function SwapConfirmation({
     />}
     <Box
       px={embedded ? 0 : 3}
-      pt={embedded ? 0 : "clamp(24px, min(12vh, 24vw), 96px)"}
-      pb={3}
+      pt={embedded ? 0 : 2}
+      pb={embedded ? 3 : 2}
+      display={embedded ? "block" : "flex"}
+      flexDirection="column"
       flex="1"
       minH={0}
       overflowY={embedded ? "visible" : "auto"}
       css={{
+        containerType: embedded ? "normal" : "size",
         "&::-webkit-scrollbar": { width: "4px" },
         "&::-webkit-scrollbar-track": { background: "transparent" },
         "&::-webkit-scrollbar-thumb": {
@@ -226,16 +226,13 @@ function SwapConfirmation({
         },
       }}
     >
-      <VStack spacing={2} align="stretch">
-        <Text
-          as="h2"
-          px={1}
-          fontSize="sm"
-          fontWeight="700"
-          color="text.secondary"
-        >
-          {overviewLabel}
-        </Text>
+      {/* Auto margins share spare space and collapse when the review needs to scroll. */}
+      <VStack spacing={2} align="stretch" my="auto" flexShrink={0}>
+        {!destinationDetails && (
+          <Text as="h2" px={1} fontSize="sm" fontWeight="700" color="text.secondary">
+            {overviewLabel}
+          </Text>
+        )}
 
         {/* Swap summary card */}
         <Box
@@ -287,8 +284,8 @@ function SwapConfirmation({
             )}
           </HStack>
 
-          {/* Arrow divider with centered line */}
-          <Box position="relative" h="28px" my="6px">
+          {/* Tighten only the divider as the body shrinks from 320px to 280px. */}
+          <Box position="relative" h={destinationDetails ? "24px" : embedded ? "40px" : "clamp(20px, 50cqh - 120px, 40px)"}>
             {/* Horizontal line through center */}
             <Box
               position="absolute"
@@ -460,6 +457,7 @@ function SwapConfirmation({
               </VStack>
             </HStack>
           )}
+          {destinationDetails}
         </Box>
 
         {/* EIP-7702 smart-account setup / replacement banner — shown only when
@@ -475,42 +473,7 @@ function SwapConfirmation({
         )}
 
         {/* Transaction list — expandable cards with calldata */}
-        <VStack spacing={1.5} align="stretch">
-          <Button
-            type="button"
-            variant="unstyled"
-            display="flex"
-            w="full"
-            minH="44px"
-            px={1}
-            gap={2}
-            onClick={() => setTransactionsExpanded((expanded) => !expanded)}
-            aria-expanded={transactionsExpanded}
-            aria-controls="swap-transactions"
-            borderRadius="md"
-            fontWeight="inherit"
-            textTransform="none"
-            textAlign="left"
-            _hover={{ bg: "surface.raisedHover" }}
-          >
-            <Text fontSize="xs" fontWeight="600" color="text.secondary" flex={1}>
-              Transactions{isBatched ? " (batched)" : ""}
-            </Text>
-            <ChevronDownIcon
-              boxSize={4}
-              color="text.secondary"
-              transform={transactionsExpanded ? "rotate(180deg)" : "rotate(0deg)"}
-              transition={prefersReducedMotion ? "none" : "transform 150ms cubic-bezier(0.23, 1, 0.32, 1)"}
-              aria-hidden
-            />
-          </Button>
-
-          <Collapse
-            id="swap-transactions"
-            in={transactionsExpanded}
-            unmountOnExit={false}
-            animateOpacity={!prefersReducedMotion}
-          >
+        <TransactionsDisclosure isBatched={isBatched}>
           <VStack spacing={1.5} align="stretch">
           {transactionDetails}
           {transactions.map((entry, i) => {
@@ -675,12 +638,10 @@ function SwapConfirmation({
             );
           })}
           </VStack>
-          </Collapse>
-        </VStack>
+        </TransactionsDisclosure>
 
       </VStack>
     </Box>
-
     {!embedded && accountType !== "safeBunker" && <SwapConfirmationActions
       requestId={requestId} isSubmitting={isSubmitting} onRefreshQuote={onRefreshQuote}
       gasTransactions={gasTransactions} fromAddress={fromAddress} accountId={accountId}

@@ -7,21 +7,12 @@ import { useNetworks } from "@/contexts/NetworksContext";
 import { useCachedAvatarMap } from "@/hooks/useCachedAvatarSrc";
 import { FullScreenPickerLayer } from "@/components/FullScreenPickerLayer";
 import { TokenPickerContent } from "@/components/Swap/TokenPickerContent";
-import { TOKEN_PICKER_PAGE_SIZE } from "@/chrome/portfolio/consumerPolicy";
+import { POPULAR_PER_CHAIN, useTokenPage } from "./useTokenPage";
 import { NetworkSelectorScreen } from "@/components/shared/NetworkSelector";
-import { TokenSelectorTrigger } from "./TokenSelectorTrigger";
+import { AssetSelector } from "@/components/shared/AssetSelector";
 import type { TokenSelectorProps } from "./TokenSelectorTypes";
 const NATIVE_TOKEN_ADDRESS = "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE";
-/** Popular token symbols per chain — same list as BuyTokenSelector so the
- *  buy/sell dropdowns offer parity. */
-const POPULAR_PER_CHAIN: Record<number, string[]> = {
-  1: ["ETH", "USDC", "USDT", "WBTC", "WETH"],
-  42161: ["ETH", "USDC", "USDT", "WETH"],
-  8453: ["ETH", "USDC", "USDT", "WBTC"],
-  56: ["BNB", "USDC", "USDT", "WBTC", "WETH"],
-  137: ["POL", "USDC", "WETH"],
-  130: ["ETH", "USDC", "WBTC", "WETH"],
-};
+
 function entryToPortfolioToken(
   t: TokenListEntry,
   chainId: number,
@@ -42,8 +33,8 @@ function entryToPortfolioToken(
   };
 }
 export default function TokenSelector({
+  children,
   holdings,
-  tokenList,
   selectedToken,
   onSelect,
   excludeAddress,
@@ -54,17 +45,15 @@ export default function TokenSelector({
   customTokenLoading,
   customTokenError,
   chainName,
-  triggerContentAlign = "left",
   isLoadingHoldings = false,
-  onOpenChange,
   networkOptions,
+  onOpenChainPicker,
   onSelectChain,
 }: TokenSelectorProps) {
   const { networksInfo } = useNetworks();
   const [isOpen, setIsOpen] = useState(false);
   const [panel, setPanel] = useState<"tokens" | "chains">("tokens");
   const [search, setSearch] = useState("");
-  const [visibleCount, setVisibleCount] = useState(TOKEN_PICKER_PAGE_SIZE);
   const inputRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const lastSubmittedRef = useRef("");
@@ -74,78 +63,34 @@ export default function TokenSelector({
     setIsOpen(false);
     setPanel("tokens");
     setSearch("");
-    onOpenChange?.(false);
     if (restoreFocus) {
       requestAnimationFrame(() => triggerRef.current?.focus());
     }
-  }, [onOpenChange]);
+  }, []);
   const handleTriggerClick = () => {
     setPanel("tokens");
     setIsOpen(true);
-    onOpenChange?.(true);
   };
   useEffect(() => {
     if (isOpen) {
-      setVisibleCount(TOKEN_PICKER_PAGE_SIZE);
       lastSubmittedRef.current = "";
       const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 50);
       return () => window.clearTimeout(focusTimer);
     }
   }, [isOpen]);
-  useEffect(() => {
-    if (!isOpen || panel !== "tokens") return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeDropdown();
-      }
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [closeDropdown, isOpen, panel]);
-
-  useEffect(() => {
-    setVisibleCount(TOKEN_PICKER_PAGE_SIZE);
-  }, [searchTerm]);
-
   // Auto-resolve when a valid address is typed/pasted
   useEffect(() => {
     const val = search.trim();
-    if (
-      /^0x[a-fA-F0-9]{40}$/.test(val) &&
-      onCustomAddress &&
-      val !== lastSubmittedRef.current
-    ) {
+    if (!/^0x[a-fA-F0-9]{40}$/.test(val)) {
+      lastSubmittedRef.current = "";
+      return;
+    }
+    if (onCustomAddress && val !== lastSubmittedRef.current &&
+      !holdings.some((token) => token.contractAddress.toLowerCase() === val.toLowerCase())) {
       lastSubmittedRef.current = val;
       onCustomAddress(val);
     }
-  }, [search, onCustomAddress]);
-
-  const heldAddresses = useMemo(() => {
-    const set = new Set<string>();
-    for (const h of holdings) {
-      if (h.contractAddress === "native") {
-        set.add(NATIVE_TOKEN_ADDRESS.toLowerCase());
-      } else {
-        set.add(h.contractAddress.toLowerCase());
-      }
-    }
-    return set;
-  }, [holdings]);
-
-  const restTokens = useMemo(
-    () =>
-      tokenList
-        .filter(
-          (t) =>
-            (chainHasNativeToken(chainId) ||
-              t.address.toLowerCase() !== NATIVE_TOKEN_ADDRESS.toLowerCase()) &&
-            !heldAddresses.has(t.address.toLowerCase()) &&
-            t.address.toLowerCase() !== excludeLower,
-        )
-        .sort((a, b) => a.symbol.localeCompare(b.symbol)),
-    [tokenList, heldAddresses, excludeLower, chainId],
-  );
+  }, [search, onCustomAddress, holdings]);
 
   const filteredHoldings = useMemo(() => {
     const base = holdings.filter((h) => {
@@ -164,98 +109,62 @@ export default function TokenSelector({
     );
   }, [holdings, searchTerm, excludeLower]);
 
-  const filteredRest = useMemo(() => {
-    if (!searchTerm) return restTokens;
-    return restTokens.filter(
-      (t) =>
-        t.symbol.toLowerCase().includes(searchTerm) ||
-        t.name.toLowerCase().includes(searchTerm) ||
-        t.address.toLowerCase().includes(searchTerm),
-    );
-  }, [restTokens, searchTerm]);
+  // Keep the native currency available even when a custom network has no catalog.
+  const native = useMemo((): PortfolioToken | null => {
+    if (!chainHasNativeToken(chainId) || excludeLower === NATIVE_TOKEN_ADDRESS.toLowerCase() ||
+      holdings.some((token) => token.contractAddress === "native")) return null;
+    const meta = getNativeAssetMeta(chainId, networksInfo);
+    if (!meta || ![meta.name, meta.symbol, NATIVE_TOKEN_ADDRESS].some(
+      (value) => value.toLowerCase().includes(searchTerm),
+    )) return null;
+    return {
+      ...meta, chainId, contractAddress: "native", balance: "0", balanceFormatted: "0",
+      valueUsd: 0, priceUsd: 0,
+    };
+  }, [chainId, excludeLower, holdings, networksInfo, searchTerm]);
 
-  const visibleRest = useMemo(
-    () => filteredRest.slice(0, visibleCount),
-    [filteredRest, visibleCount],
-  );
+  const exclude = useMemo(() => [
+    ...holdings.map((h) => h.contractAddress.toLowerCase()),
+    NATIVE_TOKEN_ADDRESS.toLowerCase(),
+    ...(excludeLower ? [excludeLower] : []),
+  ], [holdings, excludeLower]);
+  const popular = useMemo(() => {
+    const held = new Set(holdings.map((token) => token.symbol.toUpperCase()));
+    return POPULAR_PER_CHAIN[chainId]?.filter((symbol) => !held.has(symbol));
+  }, [chainId, holdings]);
+  const page = useTokenPage({
+    open: isOpen && panel === "tokens",
+    chainId,
+    term: searchTerm,
+    localCount: filteredHoldings.length + (native ? 1 : 0),
+    exclude,
+    popular,
+  });
+  const visibleRest = useMemo(() => {
+    const rows = page.rows.map((token) => entryToPortfolioToken(token, chainId));
+    if (native && page.offset <= filteredHoldings.length && filteredHoldings.length < page.end) {
+      rows.unshift(native);
+    }
+    return rows;
+  }, [page.rows, page.offset, page.end, filteredHoldings.length, chainId, native]);
   const visibleHoldings = useMemo(
-    () => filteredHoldings.slice(0, visibleCount),
-    [filteredHoldings, visibleCount],
+    () => filteredHoldings.slice(page.offset, page.end),
+    [filteredHoldings, page.offset, page.end],
   );
 
-  // Popular tokens: ordered per-chain list, matched against holdings + token
-  // list, with native token pinned to our canonical icon.
-  const popularTokens = useMemo(() => {
-    if (searchTerm) return [];
-
-    const bySymbol = new Map<string, PortfolioToken>();
-    for (const h of holdings) {
-      const sym = h.symbol.toUpperCase();
-      if (!bySymbol.has(sym)) bySymbol.set(sym, h);
-    }
-    for (const t of tokenList) {
-      const sym = t.symbol.toUpperCase();
-      if (!bySymbol.has(sym)) bySymbol.set(sym, entryToPortfolioToken(t, chainId));
-    }
-
-    // Native token: ensure presence + override its logo via getNativeAssetMeta
-    // (custom-chain-aware; portfolio-API native logos can come back missing).
-    const native = chainHasNativeToken(chainId)
-      ? getNativeAssetMeta(chainId, networksInfo)
-      : null;
-    if (native) {
-      const nativeSym = native.symbol.toUpperCase();
-      const existing = bySymbol.get(nativeSym);
-      bySymbol.set(nativeSym, {
-        contractAddress: existing?.contractAddress ?? "native",
-        name: existing?.name ?? native.name,
-        symbol: existing?.symbol ?? native.symbol,
-        decimals: existing?.decimals ?? native.decimals,
-        balance: existing?.balance ?? "0",
-        balanceFormatted: existing?.balanceFormatted ?? "0",
-        logoUrl: native.logoUrl,
-        valueUsd: existing?.valueUsd ?? 0,
-        priceUsd: existing?.priceUsd ?? 0,
-        chainId: existing?.chainId ?? chainId,
-      });
-    }
-
-    // Curated list for built-in chains; for chains we don't curate (custom
-    // chains, etc.) fall back to showing at least the native token.
-    const symbols =
-      POPULAR_PER_CHAIN[chainId] ?? (native ? [native.symbol.toUpperCase()] : []);
-
-    const result: PortfolioToken[] = [];
-    for (const sym of symbols) {
-      const entry = bySymbol.get(sym);
-      if (!entry) continue;
-      const addr =
-        entry.contractAddress === "native"
-          ? NATIVE_TOKEN_ADDRESS
-          : entry.contractAddress;
-      if (addr.toLowerCase() === excludeLower) continue;
-      result.push(entry);
-    }
-    return result;
-  }, [tokenList, holdings, excludeLower, searchTerm, chainId, networksInfo]);
-
-  // Keep the closed trigger cheap, then warm only currently rendered rows.
+  // The closed selector resolves its own logo. Warm only rendered picker rows.
   const cachedLogoMap = useCachedAvatarMap(
     useMemo(() => {
       const urls: Array<string | null | undefined> = [];
-      if (selectedToken?.logoUrl) urls.push(selectedToken.logoUrl);
       if (!isOpen) return urls;
 
       for (const h of visibleHoldings) urls.push(h.logoUrl);
-      for (const t of popularTokens) urls.push(t.logoUrl);
-      for (const t of visibleRest) urls.push(t.logoURI);
+      for (const t of visibleRest) urls.push(t.logoUrl);
       if (resolvedCustomToken?.logoUrl) urls.push(resolvedCustomToken.logoUrl);
       return urls;
     }, [
-      selectedToken?.logoUrl,
       isOpen,
       visibleHoldings,
-      popularTokens,
       visibleRest,
       resolvedCustomToken?.logoUrl,
     ]),
@@ -263,23 +172,12 @@ export default function TokenSelector({
   const resolveLogo = (url: string | undefined): string | undefined =>
     (url && cachedLogoMap.get(url)) || url;
 
-  const handleSelectHolding = (h: PortfolioToken) => {
+  const handleSelectToken = (h: PortfolioToken) => {
     onSelect(h);
     closeDropdown();
   };
 
-  const handleSelectListEntry = (t: TokenListEntry) => {
-    onSelect(entryToPortfolioToken(t, chainId));
-    closeDropdown();
-  };
-
-  const handleSelectPortfolio = (p: PortfolioToken) => {
-    onSelect(p);
-    closeDropdown();
-  };
-
   const handleOpenNetworkPicker = () => {
-    setSearch("");
     setPanel("chains");
   };
 
@@ -291,29 +189,19 @@ export default function TokenSelector({
     window.setTimeout(() => inputRef.current?.focus(), 30);
   };
 
-  const isSelectedAddr = (addr: string) => {
-    if (!selectedToken) return false;
-    const selAddr =
-      selectedToken.contractAddress === "native"
-        ? NATIVE_TOKEN_ADDRESS
-        : selectedToken.contractAddress;
-    return selAddr.toLowerCase() === addr.toLowerCase();
-  };
-
-  const hasResults =
-    filteredHoldings.length > 0 || filteredRest.length > 0;
-  const isAddressSearch = /^0x[a-fA-F0-9]{40}$/.test(search.trim());
-
   return (
     <>
-      <TokenSelectorTrigger
+      <AssetSelector
+        token={selectedToken}
+        chainId={chainId}
+        chainName={chainName}
         triggerRef={triggerRef}
         isOpen={isOpen}
-        selectedToken={selectedToken}
-        resolveLogo={resolveLogo}
-        contentAlign={triggerContentAlign}
-        onClick={handleTriggerClick}
-      />
+        onOpenTokenPicker={handleTriggerClick}
+        onOpenChainPicker={onOpenChainPicker}
+      >
+        {children}
+      </AssetSelector>
 
       {isOpen && (
         <FullScreenPickerLayer>
@@ -330,29 +218,22 @@ export default function TokenSelector({
             />
           ) : (
             <TokenPickerContent
+              title="Send"
               inputRef={inputRef}
               search={search}
               onSearchChange={setSearch}
               onBack={() => closeDropdown()}
-              popularTokens={popularTokens}
-              visibleHoldings={visibleHoldings}
-              visibleRest={visibleRest}
-              remainingTokenCount={
-                Math.max(0, filteredHoldings.length - visibleHoldings.length) +
-                Math.max(0, filteredRest.length - visibleRest.length)
-              }
-              onShowMore={() =>
-                setVisibleCount((count) => count + TOKEN_PICKER_PAGE_SIZE)
-              }
-              onSelectHolding={handleSelectHolding}
-              onSelectListEntry={handleSelectListEntry}
-              onSelectPortfolio={handleSelectPortfolio}
-              isSelectedAddress={isSelectedAddr}
+              holdings={visibleHoldings}
+              catalog={visibleRest}
+              navigation={page.navigation}
+              onSelectToken={handleSelectToken}
+              isSelectedToken={(token) => selectedToken?.chainId === chainId &&
+                selectedToken.contractAddress.toLowerCase() === token.contractAddress.toLowerCase()}
               resolveLogo={resolveLogo}
-              customTokenLoading={customTokenLoading}
-              customTokenError={customTokenError}
-              resolvedCustomToken={resolvedCustomToken}
-              onSelectResolvedCustomToken={
+              customLoading={customTokenLoading}
+              customError={customTokenError}
+              customToken={resolvedCustomToken}
+              onSelectCustomToken={
                 resolvedCustomToken && onSelectCustomToken
                   ? () => {
                       onSelectCustomToken(resolvedCustomToken);
@@ -360,11 +241,9 @@ export default function TokenSelector({
                     }
                   : undefined
               }
-              isAddressSearch={isAddressSearch}
-              isLoadingHoldings={isLoadingHoldings}
-              hasResults={hasResults}
+              loading={isLoadingHoldings || page.loading}
               chainId={chainId}
-              chainName={chainName}
+              chainName={chainName ?? getNativeAssetMeta(chainId, networksInfo)?.chainName ?? "this network"}
               onOpenNetworkPicker={
                 networkOptions && onSelectChain
                   ? handleOpenNetworkPicker

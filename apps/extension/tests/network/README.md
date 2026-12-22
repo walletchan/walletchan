@@ -4,6 +4,8 @@ This directory audits service-worker and renderer egress boundaries:
 
 - `rpcHttpClient.test.ts` and `safeRpcForwarding.test.ts` cover configured RPC
   target policy, bounded JSON-RPC, redirects, credentials, and concurrency.
+- `retiredChains.test.ts` checks pre-upgrade RPC exclusion, saved network
+  cleanup, selection fallback and preservation of explicit custom networks.
 - `boundedHttp.test.ts` freezes the shared deadline, byte, redirect, credential,
   referrer, and cache defaults.
 - `architecture.test.ts` enforces the network domain, root cleanup, module-size

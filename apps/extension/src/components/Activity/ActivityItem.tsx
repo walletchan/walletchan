@@ -9,6 +9,7 @@ import { isPrivacyShieldCompliancePending } from "@/lib/privacyShieldLifecycle";
 import { useSafeProposalFunctionNames } from "../SafeApprovals/hooks/useSafeProposalFunctionNames";
 import { getSafeRequestAction } from "../SafeApprovals/safeProposalPresentation";
 import ActivityMedia from "./ActivityMedia";
+import { forwardingPresentation } from "./rescuePresentation";
 import ActivityExplorerActions from "./ActivityExplorerActions";
 import ActivityStatus from "./ActivityStatus";
 import { useActivityExplorers } from "./useActivityExplorers";
@@ -50,6 +51,7 @@ export default function ActivityItem({
     presentation.intent = action.intent;
     presentation.context = [action.counterparty, originDisplay?.label ?? presentation.originHostname].filter(Boolean).join(" · ") || tx.chainName;
   }
+  const forwarding = forwardingPresentation(tx);
   const statusModel = getActivityStatusModel(tx);
   const explorer = useActivityExplorers(tx);
   const isOutgoingValue = presentation.value?.startsWith("−") ?? false;
@@ -115,7 +117,7 @@ export default function ActivityItem({
           zIndex: 1,
           boxShadow: "inset 0 0 0 2px var(--chakra-colors-border-focus)",
         }}
-        aria-label={`Open transaction details for ${presentation.intent}`}
+        aria-label={`Open transaction details for ${presentation.intent}` + (forwarding ? `, ${forwarding.label} ${forwarding.full}` : "")}
         onMouseEnter={() =>
           void playInteractionSound("portfolioTokenHover")
         }
@@ -246,6 +248,7 @@ export default function ActivityItem({
               whiteSpace="nowrap"
               overflow="hidden"
               textOverflow="ellipsis"
+              title={tx.sendTokens?.length ? presentation.context : undefined}
             >
               {presentation.context || tx.chainName}
             </Text>
@@ -254,6 +257,12 @@ export default function ActivityItem({
           </HStack>
         )}
 
+        {forwarding && (
+          <HStack gridColumn="1" mt={1} minW={0} spacing={1.5} fontSize="xs" lineHeight="short">
+            <Text color="fg.secondary" flexShrink={0}>{forwarding.label}</Text>
+            <Text color="fg.primary" fontWeight="600" isTruncated title={forwarding.full}>{forwarding.summary}</Text>
+          </HStack>
+        )}
         {compliancePending && shieldState ? (
           <Box gridColumn="1" pt={1}>
             <ShieldComplianceProgress

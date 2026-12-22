@@ -1,10 +1,10 @@
+import type { ReactNode } from "react";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
-import type { TokenListEntry } from "@/chrome/swapApi";
 import type { NetworkSelectorOption } from "@/components/shared/NetworkSelector";
 
 export interface TokenSelectorProps {
+  children?: ReactNode;
   holdings: PortfolioToken[];
-  tokenList: TokenListEntry[];
   selectedToken: PortfolioToken | null;
   onSelect: (token: PortfolioToken) => void;
   excludeAddress?: string;
@@ -15,10 +15,8 @@ export interface TokenSelectorProps {
   customTokenLoading?: boolean;
   customTokenError?: string | null;
   chainName?: string;
-  triggerContentAlign?: "left" | "right";
-  dropdownAlign?: "left" | "right";
   isLoadingHoldings?: boolean;
-  onOpenChange?: (isOpen: boolean) => void;
   networkOptions?: readonly NetworkSelectorOption[];
+  onOpenChainPicker: () => void;
   onSelectChain?: (chainId: number) => void;
 }

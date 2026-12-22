@@ -27,7 +27,7 @@ test("hardware swaps reuse each signer and stop unsent legs safely", async (t) =
     "../../clearSignedMetaSnapshot": "export const attachClearSignedMetaToHistory = async () => {};",
     "../../forceInclusion/nonceManager": `export const getNextNonce = async () => {
       if (s.nonceFailure) throw Error('Nonce RPC failed'); return s.nonce++; };
-      export const resetNonce = () => s.events.push('reset-nonce');`,
+      export const releaseUnusedNonce = (_,chain,nonce) => { s.events.push('release-nonce'); s.nonce = nonce; };`,
     "../../forceInclusion/receiptRpc": `export const fetchReceipt = async (url, txHash) => {
       s.events.push("fetch");
       if (s.fetch) return s.fetch(txHash);
@@ -123,6 +123,25 @@ test("hardware swaps reuse each signer and stop unsent legs safely", async (t) =
           assert.equal(state.polls.length, 0);
         });
       }
+      for (const stage of ["duringSigning", "duringHistory"]) {
+        await t.test(`${provider}: expiry ${stage} stops broadcast and all remaining calls`, async (ctx) => {
+          reset();
+          let now = Date.now();
+          ctx.mock.method(Date, "now", () => now);
+          const calls = entries(true);
+          calls[0].reviewExpiresAt = now + 10_000;
+          calls[1].reviewExpiresAt = now + 1_000;
+          state[stage] = () => { now += 1_000; };
+          const result = await executeHardwareSwap(calls, "base", account, gas);
+          assert.match(result.error, /expired/);
+          assert.equal(state.prompts.length, 1);
+          assert.equal(state.sent.length, 0);
+          assert.equal(state.history.length, stage === "duringHistory" ? 1 : 0);
+          assert.ok(state.history.every((row: any) => row.status === "failed"));
+          assert.ok(state.events.includes("release-nonce"));
+          assert.equal(state.nonce, 8);
+        });
+      }
       await t.test(`${provider}: unconfirmed prerequisites return to Activity without another prompt`, async (ctx) => {
         const now = Date.now();
         let elapsed = 0;
@@ -187,7 +206,7 @@ test("hardware swaps reuse each signer and stop unsent legs safely", async (t) =
           const result = await executeHardwareSwap(entries(true), "base", account, gas);
           assert.equal(result.success, true); assert.ok(result.error);
           assert.equal(state.sent.length, 1); assert.equal(state.prompts.length, 1);
-          assert.ok(!state.events.includes("reset-nonce"));
+          assert.ok(!state.events.includes("release-nonce"));
         });
       }
       await t.test(`${provider}: nonce or history failure never broadcasts`, async () => {

@@ -11,13 +11,15 @@ public `components/TxStatusList.tsx` import remains a policy-free facade.
 | `ActivityDateHeader.tsx` | Shared Warm Midnight date separator for transaction and Safe proposal ledgers. | Presentation only. |
 | `UnshieldActivityItem.tsx` | Renders one Shielded ETH withdrawal inside the normal dated timeline with live account/contact recipient identity and an explorer action once submitted. | Opens the configured explorer link. |
 | `ActivityItem.tsx` | Composes one accessible transaction row and the pending Shield compliance indicator. | Theme selection, click delegation, interaction sound, and the shared renderer-only elapsed-time timer. |
-| `ActivityMedia.tsx` | Renders website, token, chain, paired asset, bridge, and shared Shield identities. Testnet rows place the chain logo at the lower-left and its label beside it at the lower-right. | Safe image and cached-logo paths. |
+| `SendTokenStack.tsx` | Shows up to three overlapping Send logos in Activity and transaction details. Falls back to token initials or an amber coin stack. | Shared `TokenLogo` renderer. |
+| `ActivityMedia.tsx` | Renders website, token, chain, paired asset, bridge, and shared Shield identities. Grouped trades use the output token mark. Testnet rows place the chain logo at the lower-left and its label beside it at the lower-right. | Safe image and cached-logo paths. |
 | `ActivityStatus.tsx` | Renders transaction, Shield lifecycle, force-inclusion, and bridge status language and exports the shared compact semantic status label. | Presentation only. |
 | `ActivityExplorerActions.tsx` | Renders first-line source/L1/destination explorer controls. | Presentation only; delegates effects to the explorer hook. |
 | `useActivityExplorers.ts` | Resolves exact source, L1, and destination explorer URLs. | Network context and `chrome.tabs.create`. |
+| `rescuePresentation.ts` | Summarizes guided rescues and adds a status-aware forwarding line to the original dapp row. | Pure display model. |
 | `activityModel.ts` | Pure generic date grouping, formatting, status, and row-label helpers; privacy row titles consume the shared privacy-transaction identity. | No React, Chakra, storage, or network dependencies. |
 | `activityScopeModel.ts` | Applies signer-owned Public visibility and privacy-ledger Private visibility without duplicating receiver-paid Unshield history. | No effects. |
-| `activityIdentityModel.ts` | Merges current wallet names and contact labels by address, with contacts taking precedence. | Pure model; no effects. |
+| `activityIdentityModel.ts` | Resolves grouped Send symbols, swap and bridge labels ahead of router calls. Merges wallet names and contact labels by address, with contacts taking precedence. | Pure model; no effects. |
 
 Wallet-authored cancellation rows use the WalletChan mark and the single
 “Cancel Transaction” label. Because that label has no secondary context, its

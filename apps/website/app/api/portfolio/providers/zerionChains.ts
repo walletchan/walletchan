@@ -50,6 +50,7 @@ let chainCache:
 
 export async function fetchZerionChainIds(
   apiKey: string,
+  signal?: AbortSignal,
 ): Promise<Map<string, number>> {
   const now = Date.now();
   if (chainCache && now - chainCache.fetchedAt < CHAIN_CACHE_TTL_MS) {
@@ -63,7 +64,7 @@ export async function fetchZerionChainIds(
   try {
     let url: string | null = `${ZERION_API_BASE}/chains/`;
     for (let page = 0; url && page < MAX_CHAIN_PAGES; page += 1) {
-      const data = await fetchZerionJson<ZerionChainsResponse>(url, apiKey, 3600);
+      const data = await fetchZerionJson<ZerionChainsResponse>(url, apiKey, 3600, signal);
       for (const chain of data.data || []) {
         const parsed = parseExternalChainId(chain.attributes?.external_id);
         if (parsed) chainIds.set(chain.id, parsed);
@@ -71,6 +72,7 @@ export async function fetchZerionChainIds(
       url = normalizeZerionNextUrl(data.links?.next);
     }
   } catch (err) {
+    if (signal?.aborted) throw err;
     console.warn("[portfolio:zerion] chain metadata fetch failed:", err);
   }
 

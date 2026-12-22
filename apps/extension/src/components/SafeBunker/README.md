@@ -40,8 +40,8 @@ No Continue setup list, dedicated phrase ceremony or account-name form exists.
   leave approvals and stay in Activity; later execution waits for settlement.
 - BunkerAssetPreview / BunkerRotationReview: Safe-owned user intent and exact public
   rotation metadata using the shared owner card/call rows. No derived-address guesses.
-- PayerFields / usePayerBalances: one deployment/transaction account picker and
-  chain-native balance renderer. Eligibility comes from safe/accountTypePolicy.
+- PayerFields uses the shared `hooks/usePayerBalances` reader and `PayerBalance`
+  display for deployment and transaction menus. Eligibility comes from safe/accountTypePolicy.
   Bounded configured RPC, chain checks and cancellation prevent stale/false-zero
   labels. Default preference uses a square amber checkbox and belongs to one Bunker.
 - BunkerTransactionConfirmation fetches the chain-native USD price through the

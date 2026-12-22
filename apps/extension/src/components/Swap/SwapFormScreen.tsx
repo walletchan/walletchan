@@ -1,4 +1,4 @@
-import { Box, Button, IconButton, VStack } from "@chakra-ui/react";
+import { Box, Button, HStack, IconButton, VStack } from "@chakra-ui/react";
 import { WarningTwoIcon } from "@chakra-ui/icons";
 import { SwapPriceImpactNotice } from "./SwapPriceImpactNotice";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
@@ -22,6 +22,7 @@ import type {
 } from "./swapViewTypes";
 
 interface SwapFormScreenProps {
+  recipientField?: React.ReactNode;
   fromAddress: string;
   accountType: SwapAccountType;
   sellToken: PortfolioToken | null;
@@ -54,6 +55,7 @@ interface SwapFormScreenProps {
   sourceNativePriceUsd?: number;
   isSubmitting: boolean;
   canSwap: boolean;
+  onAddTokens?: () => void;
   onBack: () => void;
   onOpenSellChainPicker: () => void;
   onOpenSellTokenPicker: () => void;
@@ -81,10 +83,11 @@ export function SwapFormScreen(props: SwapFormScreenProps) {
           ) : undefined
         }
       />
-      <ScreenBody pt={3} pb={4}>
-        <VStack spacing={3} align="stretch">
+      <ScreenBody pt={2} pb={4}>
+        <VStack spacing={2} align="stretch">
           <Box position="relative">
             <SellTokenCard
+              onAddTokens={props.onAddTokens}
               sellToken={props.sellToken}
               sellChainId={props.sellChainId}
               sellAmount={props.sellAmount}
@@ -103,17 +106,13 @@ export function SwapFormScreen(props: SwapFormScreenProps) {
               onSliderChange={props.onSliderChange}
             />
 
-            <Box
-              display="flex"
-              justifyContent="center"
-              my={-3}
-              position="relative"
-              zIndex={1}
-            >
+            <HStack spacing={3} my="clamp(0px, (100vh - 568px) / 8, 4px)">
+              <Box flex={1} h="1px" bg="border.subtle" />
               <IconButton
                 aria-label="Swap direction"
                 icon={<SwapArrowIcon boxSize={5} />}
                 size="sm"
+                h="38px"
                 minW="46px"
                 w="46px"
                 bg="accent.highlight"
@@ -149,11 +148,11 @@ export function SwapFormScreen(props: SwapFormScreenProps) {
                 onClick={props.onFlip}
                 isDisabled={props.isSubmitting}
               />
-            </Box>
+              <Box flex={1} h="1px" bg="border.subtle" />
+            </HStack>
 
             <BuyTokenCard
               buyTokenInfo={props.buyTokenInfo}
-              buyTokenAddress={props.buyTokenAddress}
               buyTokenLogoURI={props.buyTokenLogoURI}
               buyChainId={props.buyChainId}
               unifiedBuyAmount={props.unifiedBuyAmount}
@@ -166,6 +165,7 @@ export function SwapFormScreen(props: SwapFormScreenProps) {
             />
           </Box>
 
+          {props.recipientField}
           <SwapQuoteSection
             quote={props.quote}
             bridgeQuote={props.bridgeQuote}

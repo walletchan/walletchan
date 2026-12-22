@@ -39,6 +39,7 @@ export function createBackgroundSwapExecutionMessageRouter(
   sendResponse: (response?: any) => void,
 ) => BackgroundSwapExecutionRouteResult {
   return (message, sendResponse) => {
+    const accountLock = { accountId: message?.accountId, fromAddress: message?.fromAddress };
     switch (message?.type) {
       case "executeSwapDirect":
         dependencies
@@ -47,10 +48,7 @@ export function createBackgroundSwapExecutionMessageRouter(
               message.transactions,
               message.chainName,
               message.gasEstimates,
-              {
-                accountId: message.accountId,
-                fromAddress: message.fromAddress,
-              },
+              accountLock,
             ),
           )
           .then(sendResponse)
@@ -64,10 +62,7 @@ export function createBackgroundSwapExecutionMessageRouter(
               message.transactions,
               message.chainName,
               message.gasEstimates,
-              {
-                accountId: message.accountId,
-                fromAddress: message.fromAddress,
-              },
+              accountLock,
               { allowImpersonator: false },
             ),
           )
@@ -84,10 +79,7 @@ export function createBackgroundSwapExecutionMessageRouter(
               message.originalTransactions,
               message.chainId,
               message.chainName,
-              {
-                accountId: message.accountId,
-                fromAddress: message.fromAddress,
-              },
+              accountLock,
             ),
           )
           .then(sendResponse)
@@ -102,11 +94,9 @@ export function createBackgroundSwapExecutionMessageRouter(
               originalTransactions: message.originalTransactions,
               chainId: message.chainId,
               chainName: message.chainName,
-              accountLock: {
-                accountId: message.accountId,
-                fromAddress: message.fromAddress,
-              },
+              accountLock,
               gasOverrides: message.gasOverrides,
+              reviewedDelegation: message.reviewedDelegation,
             }),
           )
           .then(sendResponse)
@@ -122,10 +112,7 @@ export function createBackgroundSwapExecutionMessageRouter(
               originalTransactions: message.originalTransactions,
               chainId: message.chainId,
               chainName: message.chainName,
-              accountLock: {
-                accountId: message.accountId,
-                fromAddress: message.fromAddress,
-              },
+              accountLock,
             }),
           )
           .then(sendResponse)

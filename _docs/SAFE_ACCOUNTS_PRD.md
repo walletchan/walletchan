@@ -1013,8 +1013,9 @@ execution.
 
 1. Run full extension build, typechecks, security architecture tests, storage
    reset tests, UI tests, and browser QA.
-2. Update `_docs/IMPLEMENTATION.md`, `_docs/SECURITY.md`, `_docs/STORAGE.md`,
-   the relevant domain READMEs, and AGENTS key-file references.
+2. Update [Safe behavior](./implementation/safe.md), the relevant
+   [security rules](./SECURITY.md), [storage schema](./STORAGE.md) and
+   domain READMEs. Keep file inventories in the domain READMEs.
 3. Add internal feature flags for read-only, approval, execution, and provider
    capabilities so rollout can stop at a safe boundary.
 4. Start with internal/allowlisted Safes, then a read-only cohort, then signing,

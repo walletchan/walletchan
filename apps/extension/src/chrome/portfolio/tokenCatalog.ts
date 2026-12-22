@@ -1,6 +1,6 @@
 import { fetchPortfolio, type PortfolioToken } from "./api";
 import { applyWchanPriceFallback } from "./wchanPrice";
-import { getCustomTokens } from "../customTokenStorage";
+import { getCustomTokens, type CustomToken } from "../customTokenStorage";
 import { getHiddenPortfolioTokenKeys, getPortfolioTokenKey } from "./hiddenTokens";
 import { getRecentReceivedTokens } from "./recentTokens";
 import { getStoredNetworksInfo, getVisibleChains } from "@/lib/chains";
@@ -12,6 +12,7 @@ import {
 import {
   applyTokenMetadata,
   applyErc20Prices,
+  filterRetiredHoldings,
   finalizePortfolioTokens,
   isNativeToken,
   isTestnetChain,
@@ -22,10 +23,23 @@ import type {
   TokenMetadata,
 } from "./catalogTypes";
 
-export type {
-  LoadPortfolioTokenCatalogOptions,
-  PortfolioTokenCatalog,
-} from "./catalogTypes";
+export type { LoadPortfolioTokenCatalogOptions, PortfolioTokenCatalog } from "./catalogTypes";
+
+/** Render local metadata immediately while the RPC balance is pending. */
+export function customTokenPlaceholder(ct: CustomToken): PortfolioToken {
+  return {
+    symbol: ct.symbol,
+    name: ct.name,
+    contractAddress: ct.contractAddress,
+    chainId: ct.chainId,
+    decimals: ct.decimals,
+    balance: "0",
+    balanceFormatted: "0",
+    priceUsd: 0,
+    valueUsd: 0,
+    logoUrl: undefined,
+  };
+}
 
 /**
  * Shared portfolio token catalog used by Holdings, Send, and Swap.
@@ -67,6 +81,7 @@ export async function loadPortfolioTokenCatalog(
       getHiddenPortfolioTokenKeys(),
     ]);
 
+  const excludedKeys = options.includeHidden ? new Set<string>() : hiddenTokenKeys;
   const apiUnavailable = !portfolioResult.ok;
   if (apiUnavailable && options.signal?.aborted) throw portfolioResult.err;
   if (apiUnavailable) {
@@ -109,18 +124,7 @@ export async function loadPortfolioTokenCatalog(
           getPortfolioTokenKey(ct.chainId, ct.contractAddress),
         ),
     )
-    .map((ct) => ({
-      symbol: ct.symbol,
-      name: ct.name,
-      contractAddress: ct.contractAddress,
-      chainId: ct.chainId,
-      decimals: ct.decimals,
-      balance: "0",
-      balanceFormatted: "0",
-      priceUsd: 0,
-      valueUsd: 0,
-      logoUrl: undefined,
-    }));
+    .map(customTokenPlaceholder);
 
   // Tokens the user just received in a recently-confirmed tx but the
   // upstream portfolio API hasn't re-indexed yet. Stubbed with whatever
@@ -150,9 +154,14 @@ export async function loadPortfolioTokenCatalog(
       logoUrl: rt.logoUrl,
     }));
 
+  const holdings = filterRetiredHoldings(
+    [...data.tokens, ...customAsPortfolio, ...recentAsPortfolio],
+    data,
+    networksInfo,
+  );
   const metadataRequests = Array.from(
     new Map(
-      [...data.tokens, ...customAsPortfolio, ...recentAsPortfolio]
+      holdings.tokens
         .filter(
           (token) =>
             shouldEnrichToken(token) &&
@@ -173,18 +182,17 @@ export async function loadPortfolioTokenCatalog(
     ? await resolveTokenMetadataBatch(metadataRequests)
     : new Map<string, TokenMetadata>();
 
-  const { tokens: mergedTokens, defiPositions } = await applyWchanPriceFallback([
-    ...data.tokens,
-    ...customAsPortfolio,
-    ...recentAsPortfolio,
-  ].map((token) =>
-    applyTokenMetadata(
-      token,
-      resolvedTokenMetadata.get(
-        `${token.chainId}-${token.contractAddress.toLowerCase()}`,
+  const { tokens: mergedTokens, defiPositions } = await applyWchanPriceFallback(
+    holdings.tokens.map((token) =>
+      applyTokenMetadata(
+        token,
+        resolvedTokenMetadata.get(
+          `${token.chainId}-${token.contractAddress.toLowerCase()}`,
+        ),
       ),
     ),
-  ), data.defiPositions);
+    holdings.defiPositions,
+  );
   const existingNativeChainIds = new Set(
     mergedTokens
       .filter(
@@ -226,21 +234,21 @@ export async function loadPortfolioTokenCatalog(
   if (!enrich) {
     const { visibleTokens, allTokenKeys } = finalizePortfolioTokens(
       [...mergedTokens, ...missingNativeTokens],
-      hiddenTokenKeys,
+      excludedKeys,
       networksInfo,
     );
     const totalValueUsd =
       visibleTokens.reduce((sum, t) => sum + t.valueUsd, 0) +
       defiPositions.reduce((sum, p) => sum + p.valueUsd, 0) +
-      data.omittedTokenValueUsd;
+      holdings.omittedTokenValueUsd;
 
     return {
       tokens: visibleTokens,
       defiPositions,
       totalValueUsd,
       omittedTokenCount: data.omittedTokenCount,
-      omittedTokenValueUsd: data.omittedTokenValueUsd,
-      omittedTokenValueUsdByChain: data.omittedTokenValueUsdByChain,
+      omittedTokenValueUsd: holdings.omittedTokenValueUsd,
+      omittedTokenValueUsdByChain: holdings.omittedTokenValueUsdByChain,
       customTokenKeys,
       recentReceivedTokenKeys,
       allTokenKeys,
@@ -334,22 +342,22 @@ export async function loadPortfolioTokenCatalog(
 
   const { visibleTokens, allTokenKeys } = finalizePortfolioTokens(
     tokensWithErc20Prices,
-    hiddenTokenKeys,
+    excludedKeys,
     networksInfo,
   );
 
   const totalValueUsd =
     visibleTokens.reduce((sum, t) => sum + t.valueUsd, 0) +
     defiPositions.reduce((sum, p) => sum + p.valueUsd, 0) +
-    data.omittedTokenValueUsd;
+    holdings.omittedTokenValueUsd;
 
   return {
     tokens: visibleTokens,
     defiPositions,
     totalValueUsd,
     omittedTokenCount: data.omittedTokenCount,
-    omittedTokenValueUsd: data.omittedTokenValueUsd,
-    omittedTokenValueUsdByChain: data.omittedTokenValueUsdByChain,
+    omittedTokenValueUsd: holdings.omittedTokenValueUsd,
+    omittedTokenValueUsdByChain: holdings.omittedTokenValueUsdByChain,
     customTokenKeys,
     recentReceivedTokenKeys,
     allTokenKeys,

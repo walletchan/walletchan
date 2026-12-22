@@ -21,20 +21,10 @@ import { KNOWN_TOKEN_LOGOS } from "@/chrome/txSimulation";
 import { useCachedAvatarMap } from "@/hooks/useCachedAvatarSrc";
 import { chainHasNativeToken } from "@/constants/chainRegistry";
 import { BridgeChainTokenPickerScreen } from "./BridgeChainTokenPickerScreen";
-import { TOKEN_PICKER_PAGE_SIZE } from "@/chrome/portfolio/consumerPolicy";
+import { POPULAR_PER_CHAIN, useTokenPage } from "./useTokenPage";
 
 const NATIVE_TOKEN_ADDRESS = "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE";
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
-
-/** Popular token symbols per chain — shown as trending chips above the list. */
-const POPULAR_PER_CHAIN: Record<number, string[]> = {
-  1: ["ETH", "USDC", "USDT", "WBTC", "WETH"],
-  42161: ["ETH", "USDC", "USDT", "WETH"],
-  8453: ["ETH", "WCHAN", "USDC", "USDT", "WBTC"],
-  56: ["BNB", "USDC", "USDT", "WBTC", "WETH"],
-  137: ["POL", "USDC", "WETH"],
-  130: ["ETH", "USDC", "WBTC", "WETH"],
-};
 
 /** Adapt a Bungee token (chain-agnostic shape) into the parent's PortfolioToken. */
 function bungeeToPortfolio(t: BungeeToken, chainId: number): PortfolioToken {
@@ -108,25 +98,17 @@ interface BridgeChainTokenModalProps {
   selectableChainIds?: ReadonlySet<number>;
   /** Chain shown selected when the dropdown opens. */
   initialChainId: number;
-  /** Already-selected token on this side, used to highlight + as exclude. */
+  /** Already-selected token on this side, used for highlighting. */
   selectedTokenAddress?: string;
-  /** Chain the selected token belongs to. Required for correct highlight
-   *  attribution when the user navigates to OTHER chains — e.g. native ETH
-   *  shares the same sentinel address on every chain, so without this the
-   *  ETH pill would falsely highlight on every chain in the strip. */
+  /** Native ETH shares an address across chains. Only mark it on the selected chain. */
   selectedTokenChainId?: number;
-  /** Exclude this token from the list (the OTHER side's selection). */
-  excludeAddress?: string;
-  /** Chain for `excludeAddress`; exclusion only applies when it matches the viewed chain. */
-  excludeChainId?: number;
   /** Fires when the user picks a token. Carries the chain they navigated to. */
   onSelect: (chainId: number, token: PortfolioToken) => void;
   /** Updates the owning sell/receive chain while keeping token discovery open. */
   onSelectChain: (chainId: number) => void;
   /** Wallet address — for onchain balance lookup of pasted custom tokens. */
   fromAddress: string;
-  /** Catalog of held tokens across ALL chains. Drives portfolio totals on the
-   *  chain list AND the "Your Tokens" section on the right pane. */
+  /** All holdings for network totals and the selected network’s balances. */
   holdingsAllChains: PortfolioToken[];
   /** Deterministic preview/testing seed; production leaves this empty. */
   initialTokenSearch?: string;
@@ -147,8 +129,6 @@ export default function BridgeChainTokenModal({
   initialChainId,
   selectedTokenAddress,
   selectedTokenChainId,
-  excludeAddress,
-  excludeChainId,
   onSelect,
   onSelectChain,
   fromAddress,
@@ -168,14 +148,9 @@ export default function BridgeChainTokenModal({
   const [tokensChainId, setTokensChainId] = useState<number | null>(null);
   const [tokensLoading, setTokensLoading] = useState(false);
   const [tokenSearch, setTokenSearch] = useState("");
-  const [visibleTokenCount, setVisibleTokenCount] = useState(
-    TOKEN_PICKER_PAGE_SIZE,
-  );
-
   const [resolvedCustom, setResolvedCustom] = useState<ResolvedCustomToken | null>(null);
   const [customLoading, setCustomLoading] = useState(false);
   const [customError, setCustomError] = useState<string | null>(null);
-  const lastResolvedAddrRef = useRef<string>("");
   const wasOpenRef = useRef(false);
 
   const tokenSearchRef = useRef<HTMLInputElement>(null);
@@ -195,18 +170,12 @@ export default function BridgeChainTokenModal({
     setResolvedCustom(null);
     setCustomError(null);
     setCustomLoading(false);
-    setVisibleTokenCount(TOKEN_PICKER_PAGE_SIZE);
-    lastResolvedAddrRef.current = "";
     // Defer focus past the dropdown's mount animation.
     const id = window.setTimeout(() => {
       tokenSearchRef.current?.focus();
     }, 60);
     return () => window.clearTimeout(id);
   }, [isOpen, initialChainId, initialPanel, initialTokenSearch]);
-
-  useEffect(() => {
-    setVisibleTokenCount(TOKEN_PICKER_PAGE_SIZE);
-  }, [currentChainId, tokenSearch]);
 
   // Load chain list once per open + mode flip.
   useEffect(() => {
@@ -236,7 +205,6 @@ export default function BridgeChainTokenModal({
     setTokensLoading(true);
     setResolvedCustom(null);
     setCustomError(null);
-    lastResolvedAddrRef.current = "";
     (async () => {
       try {
         const list = await getCachedBungeeTokens(currentChainId);
@@ -259,9 +227,6 @@ export default function BridgeChainTokenModal({
   const tokensStale = tokensChainId !== currentChainId;
 
   // ---- Portfolio totals by chain (used by both sell + buy sorts) ----
-  // Drives chip ordering: in sell mode it also paints the inline $ total
-  // on each chip; in buy mode it only influences sort priority so chains
-  // the user already holds balances on float to the front.
   const portfolioByChain = useMemo(() => {
     const map = new Map<number, number>();
     for (const h of holdingsAllChains) {
@@ -284,9 +249,6 @@ export default function BridgeChainTokenModal({
     [holdingsAllChains],
   );
 
-  // Full Bungee entry for the selected chain — drives both the section
-  // header label AND the inline logo so all three section headers paint
-  // identical "on <chain>" badges.
   const currentChain = useMemo(
     () => chains.find((c) => c.chainId === currentChainId),
     [chains, currentChainId],
@@ -294,7 +256,7 @@ export default function BridgeChainTokenModal({
 
   // Display name for the selected chain. Bungee's list is authoritative
   // here (covers every chain in the picker, including those missing from
-  // our local CHAIN_REGISTRY — Abstract, Plume, Sonic, etc.). Fall back to
+  // our local CHAIN_REGISTRY). Fall back to
   // getResolvedChainById for registry + user-added custom chains we surface
   // in sell mode, then to a neutral "this chain" so we never paint
   // "Unknown" in a label.
@@ -314,7 +276,7 @@ export default function BridgeChainTokenModal({
     [currentChain, currentChainId, networksInfo],
   );
 
-  // ---- Tokens for the right pane ----
+  // ---- Token results ----
   const holdingsOnChain = useMemo(
     () => holdingsAllChains.filter((h) => h.chainId === currentChainId),
     [holdingsAllChains, currentChainId],
@@ -334,7 +296,7 @@ export default function BridgeChainTokenModal({
   // Guard against the stale-tokens window — when the user just switched
   // chains, the in-memory `tokens` array still holds the previous chain's
   // data. Treat it as empty until `tokensChainId` catches up so derived
-  // sections (popular, "Tokens on X") don't flash old rows.
+  // sections do not flash old rows.
   const tokensAsPortfolio = useMemo(() => {
     if (tokensStale) return [];
     const mapped = tokens.map((t) => bungeeToPortfolio(t, currentChainId));
@@ -356,40 +318,33 @@ export default function BridgeChainTokenModal({
     return [buildNativePortfolioToken(nativeAsset, currentChainId), ...mapped];
   }, [tokens, currentChainId, tokensStale, nativeAsset]);
 
-  const activeExcludeAddress =
-    excludeChainId === undefined || excludeChainId === currentChainId
-      ? excludeAddress
-      : undefined;
-
-  const excludeLower = activeExcludeAddress
-    ? isNativeAddress(activeExcludeAddress) || activeExcludeAddress === "native"
-      ? NATIVE_TOKEN_ADDRESS.toLowerCase()
-      : activeExcludeAddress.toLowerCase()
-    : undefined;
-
-  const restTokens = useMemo(() => {
-    return tokensAsPortfolio
-      .filter((t) => {
-        const a = t.contractAddress === "native"
-          ? NATIVE_TOKEN_ADDRESS.toLowerCase()
-          : t.contractAddress.toLowerCase();
-        return !heldAddressSet.has(a) && a !== excludeLower;
-      })
-      .sort((a, b) => a.symbol.localeCompare(b.symbol));
-  }, [tokensAsPortfolio, heldAddressSet, excludeLower]);
-
   const term = tokenSearch.trim().toLowerCase();
-  const isAddressSearch = /^0x[a-fA-F0-9]{40}$/.test(tokenSearch.trim());
+  const restTokens = useMemo(() => {
+    const symbols = POPULAR_PER_CHAIN[currentChainId] ?? [];
+    const priority = new Map<string, PortfolioToken>();
+    const heldSymbols = new Set(holdingsOnChain.map((token) => token.symbol.toUpperCase()));
+    const seen = new Set(heldAddressSet);
+    const rows: PortfolioToken[] = [];
+    // Skip an already held contract, but never merge different contracts by symbol.
+    for (const token of tokensAsPortfolio) {
+      const native = token.contractAddress === "native";
+      const address = (native ? NATIVE_TOKEN_ADDRESS : token.contractAddress).toLowerCase();
+      if (seen.has(address)) continue;
+      seen.add(address);
+      const symbol = token.symbol.toUpperCase();
+      if (native || (symbols.includes(symbol) && !heldSymbols.has(symbol) && !priority.has(symbol))) {
+        priority.set(native ? "native" : symbol, token);
+      } else {
+        rows.push(token);
+      }
+    }
+    const first = ["native", ...symbols].flatMap((symbol) => priority.get(symbol) ?? []);
+    return first.concat(rows.sort((a, b) => a.symbol.localeCompare(b.symbol)));
+  }, [tokensAsPortfolio, heldAddressSet, holdingsOnChain, currentChainId]);
 
   const filteredHoldings = useMemo(() => {
-    const base = holdingsOnChain.filter((h) => {
-      const a = h.contractAddress === "native"
-        ? NATIVE_TOKEN_ADDRESS.toLowerCase()
-        : h.contractAddress.toLowerCase();
-      return a !== excludeLower;
-    });
     const matched = term
-      ? base.filter(
+      ? holdingsOnChain.filter(
           (h) =>
             h.symbol.toLowerCase().includes(term) ||
             h.name.toLowerCase().includes(term) ||
@@ -398,7 +353,7 @@ export default function BridgeChainTokenModal({
               : h.contractAddress.toLowerCase()
             ).includes(term),
         )
-      : base;
+      : holdingsOnChain;
     // Sort by USD value desc so funded tokens dominate the visible region;
     // ties fall back to balance desc, then symbol asc for stability.
     return [...matched].sort((a, b) => {
@@ -408,7 +363,7 @@ export default function BridgeChainTokenModal({
       if (bb !== ab) return bb - ab;
       return a.symbol.localeCompare(b.symbol);
     });
-  }, [holdingsOnChain, term, excludeLower]);
+  }, [holdingsOnChain, term]);
 
   const filteredRest = useMemo(() => {
     if (!term) return restTokens;
@@ -422,85 +377,39 @@ export default function BridgeChainTokenModal({
         ).includes(term),
     );
   }, [restTokens, term]);
-  const visibleHoldings = useMemo(
-    () => filteredHoldings.slice(0, visibleTokenCount),
-    [filteredHoldings, visibleTokenCount],
-  );
-  const visibleRest = useMemo(
-    () => filteredRest.slice(0, visibleTokenCount),
-    [filteredRest, visibleTokenCount],
-  );
-  const remainingTokenCount =
-    Math.max(0, filteredHoldings.length - visibleHoldings.length) +
-    Math.max(0, filteredRest.length - visibleRest.length);
-
-  // Popular / trending chips — same dataset as the legacy selectors so the
-  // user sees a consistent quick-pick set. Drops the last entry from each
-  // per-chain list (it's the lowest-priority pick) and caps at 4 chips so
-  // the row stays a single line in the narrow popup.
-  const popularTokens = useMemo(() => {
-    if (term) return [];
-    const bySymbol = new Map<string, PortfolioToken>();
-    for (const h of holdingsOnChain) {
-      const sym = h.symbol.toUpperCase();
-      if (!bySymbol.has(sym)) bySymbol.set(sym, h);
-    }
-    for (const t of tokensAsPortfolio) {
-      const sym = (t.symbol || "").toUpperCase();
-      if (sym && !bySymbol.has(sym)) bySymbol.set(sym, t);
-    }
-    // Native token — always present, using Bungee currency metadata first so
-    // user-added custom chains like Plasma still get a usable token row/chip.
-    const native = nativeAsset;
-    if (native) {
-      const nativeSym = native.symbol.toUpperCase();
-      const existing = bySymbol.get(nativeSym);
-      bySymbol.set(nativeSym, {
-        contractAddress: existing?.contractAddress ?? "native",
-        name: existing?.name ?? native.name,
-        symbol: existing?.symbol ?? native.symbol,
-        decimals: existing?.decimals ?? native.decimals,
-        balance: existing?.balance ?? "0",
-        balanceFormatted: existing?.balanceFormatted ?? "0",
-        logoUrl: native.logoUrl,
-        valueUsd: existing?.valueUsd ?? 0,
-        priceUsd: existing?.priceUsd ?? 0,
-        chainId: existing?.chainId ?? currentChainId,
-      });
-    }
-    const fullList = POPULAR_PER_CHAIN[currentChainId];
-    const symbols = fullList
-      ? fullList.slice(0, -1).slice(0, 4)
-      : native
-        ? [native.symbol.toUpperCase()]
-        : [];
-    const out: PortfolioToken[] = [];
-    for (const sym of symbols) {
-      const entry = bySymbol.get(sym);
-      if (!entry) continue;
-      const addr =
-        entry.contractAddress === "native"
-          ? NATIVE_TOKEN_ADDRESS
-          : entry.contractAddress;
-      if (addr.toLowerCase() === excludeLower) continue;
-      out.push(entry);
-    }
-    return out;
-  }, [
-    tokensAsPortfolio,
-    holdingsOnChain,
+  const exclude = useMemo(() => [
+      ...heldAddressSet, ...tokens.map((token) => token.address.toLowerCase()),
+      NATIVE_TOKEN_ADDRESS.toLowerCase(), ZERO_ADDRESS,
+  ], [heldAddressSet, tokens]);
+  const page = useTokenPage({
+    open: isOpen && panel === "tokens" && !tokensStale,
+    chainId: currentChainId,
     term,
-    currentChainId,
-    excludeLower,
-    nativeAsset,
-  ]);
+    searchOnly: true,
+    localCount: filteredHoldings.length + filteredRest.length,
+    exclude,
+  });
+  const visibleHoldings = useMemo(
+    () => filteredHoldings.slice(page.offset, page.end),
+    [filteredHoldings, page.offset, page.end],
+  );
+  const visibleRest = useMemo(() => {
+    const start = Math.max(0, page.offset - filteredHoldings.length);
+    const end = Math.max(0, page.end - filteredHoldings.length);
+    return filteredRest.slice(start, end).concat(
+      page.rows.map((token) => bungeeToPortfolio(token, currentChainId)),
+    );
+  }, [filteredRest, filteredHoldings.length, page.offset, page.end, page.rows, currentChainId]);
 
   // ---- Custom address resolution (paste 0x in token search) ----
   useEffect(() => {
     const val = tokenSearch.trim();
-    if (!/^0x[a-fA-F0-9]{40}$/.test(val)) return;
-    if (val === lastResolvedAddrRef.current) return;
-    lastResolvedAddrRef.current = val;
+    if (!/^0x[a-fA-F0-9]{40}$/.test(val) || heldAddressSet.has(val.toLowerCase())) {
+      setCustomError(null);
+      setCustomLoading(false);
+      setResolvedCustom(null);
+      return;
+    }
 
     let cancelled = false;
     setCustomLoading(true);
@@ -582,17 +491,16 @@ export default function BridgeChainTokenModal({
     return () => {
       cancelled = true;
     };
-  }, [tokenSearch, currentChainId, fromAddress, tokens, nativeAsset]);
+  }, [tokenSearch, currentChainId, fromAddress, tokens, nativeAsset, heldAddressSet]);
 
   // ---- Logo cache (chain icons + token logos) ----
   const tokenLogoUrls = useMemo(() => {
     const urls: Array<string | null | undefined> = [];
     for (const h of visibleHoldings) urls.push(h.logoUrl);
     for (const t of visibleRest) urls.push(t.logoUrl);
-    for (const t of popularTokens) urls.push(t.logoUrl);
     if (resolvedCustom) urls.push(resolvedCustom.token.logoUrl);
     return urls;
-  }, [visibleHoldings, visibleRest, popularTokens, resolvedCustom]);
+  }, [visibleHoldings, visibleRest, resolvedCustom]);
   const logoCache = useCachedAvatarMap(tokenLogoUrls);
   const resolveLogo = (url: string | undefined): string | undefined =>
     (url && logoCache.get(url)) || url;
@@ -625,13 +533,11 @@ export default function BridgeChainTokenModal({
   };
 
   const handleOpenChainPicker = () => {
-    setTokenSearch("");
     setPanel("chains");
   };
 
   const handleBack = () => {
     if (panel === "chains" && initialPanel === "tokens") {
-      setTokenSearch("");
       setPanel("tokens");
       window.setTimeout(() => tokenSearchRef.current?.focus(), 30);
       return;
@@ -667,7 +573,6 @@ export default function BridgeChainTokenModal({
       selectableChainIds={selectableChainIds}
       onSelectChain={handleSelectChain}
       onOpenChainPicker={handleOpenChainPicker}
-      popularTokens={popularTokens}
       customToken={
         resolvedCustom?.chainId === currentChainId
           ? resolvedCustom.token
@@ -675,14 +580,10 @@ export default function BridgeChainTokenModal({
       }
       customLoading={customLoading}
       customError={customError ?? undefined}
-      isAddressSearch={isAddressSearch}
       visibleHoldings={visibleHoldings}
       remainingTokens={visibleRest}
-      remainingTokenCount={remainingTokenCount}
-      onShowMore={() =>
-        setVisibleTokenCount((count) => count + TOKEN_PICKER_PAGE_SIZE)
-      }
-      tokensLoading={tokensLoading}
+      navigation={page.navigation}
+      tokensLoading={tokensLoading || page.loading}
       tokensStale={tokensStale}
       isSelectedToken={isSelectedToken}
       resolveLogo={resolveLogo}

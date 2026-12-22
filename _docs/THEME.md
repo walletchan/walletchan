@@ -11,9 +11,9 @@ This doc is the day-to-day engineering reference: file layout, public API,
 authoring rules, common patterns, and how to add a new theme.
 
 > **Companion docs**
-> - `_docs/STYLING.md` — full token vocabulary tables (Surface, Foreground,
->   Border, Accent, Status, Chart, Decorators) and the historical Bauhaus
->   design brief.
+> - [Styling API](./STYLING.md) covers tokens and component primitives.
+> - [DESIGN.md](../DESIGN.md) owns current cross-screen design decisions.
+> - [Bauhaus brief](./archive/bauhaus.md) preserves the original styling notes.
 > - `_docs/THEMING_PRD.md` — phased rollout history, architecture decision
 >   record, and the design brief for Midnight. Read this when you want the
 >   *why*; read THEME.md when you want the *what*.
@@ -600,8 +600,9 @@ Quick mental model:
   `base → raised → raisedHover → sunken`. `overlay` is the modal scrim.
 - **Foreground** is text hierarchy: `primary → secondary → muted`. `inverse`
   is text that sits on accent fills.
-- **Accent** is intent-named, never color-named: `primary` is the main CTA,
-  `secondary` is supporting actions / links, `highlight` is attention. The
+- **Accent** is intent-named, never color-named: `primary` is for ordinary actions,
+  `secondary` for links, `highlight` for emphasis. Transaction review and
+  confirmation buttons use `brand` (amber in Midnight). The
   parallel `accentFg.*` block is the contrast text color paired with each
   accent (so the factory can build button/badge variants without guessing).
 - **Status** is `{success, warning, error, info}` × `{bg, fg, border, tint?}`.
@@ -625,7 +626,7 @@ the Chakra `components` map are:
 
 | Component | Function | Notes |
 |---|---|---|
-| `Button` | `buildButton(t)` | `primary` / `secondary` / `highlight` / `outline` / `ghost` / `danger` variants; press / hover motion sourced from `t.motion`. |
+| `Button` | `buildButton(t)` | Use `brand` for guided steps, saves and transaction decisions. `primary` and the legacy `highlight` are blue in Midnight. Other variants include `secondary`, `outline`, `ghost`, `danger` and `dangerSolid`. Press and hover use `t.motion`. |
 | `Input` | `buildInput(t)` | Drives focus ring + `_invalid` from theme tokens. Set `isInvalid={…}` instead of overriding `borderColor`. |
 | `Select` | `buildSelect(t)` | |
 | `Badge` | `buildBadge(t)` | Intent variants matching the Button accents. |

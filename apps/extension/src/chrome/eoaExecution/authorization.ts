@@ -7,10 +7,10 @@ import type { EoaExecutionSigner } from "./signer";
 /** Shared self-executed batch setup. Custom delegation is never installed implicitly. */
 export async function prepareAtomicAuthorization(input: {
   signer: EoaExecutionSigner; address: Hex; chainId: number; txNonce: number; delegate: Hex;
-  needsAuthorization: boolean; rpcUrl?: string; customChainMeta?: CustomChainMeta;
+  needsAuthorization: boolean; reviewed?: boolean; rpcUrl?: string; customChainMeta?: CustomChainMeta;
 }): Promise<{ authorizationList?: readonly SignedAuthorization[]; needsAuthorization: boolean }> {
   let needsAuthorization = input.needsAuthorization;
-  if (!needsAuthorization && input.rpcUrl) {
+  if (!input.reviewed && !needsAuthorization && input.rpcUrl) {
     try {
       const onchain = await getOnchainDelegate(input.rpcUrl, input.chainId, input.address);
       needsAuthorization = !onchain || onchain.toLowerCase() !== input.delegate.toLowerCase();

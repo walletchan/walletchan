@@ -1,4 +1,5 @@
 import { resolveEoaExecutionSigner } from "../eoaExecution/signer";
+import { rescueOnly } from "@/chrome/rescue/policy";
 import { signMessageViaApi } from "../bankr/signing";
 import { encryptWithVaultKey } from "../crypto";
 import { signTypedData } from "../localSigner";
@@ -40,6 +41,7 @@ export async function createSponsoredTransferAuthorization(input: {
   amount: string;
 }): Promise<AuthorizationResult> {
   const { account, intent, intentId, amount } = input;
+  if (account.compromised) return { success: false, error: rescueOnly };
   const validAfter = 0n;
   const validBefore = BigInt(Math.floor(Date.now() / 1000) + 600);
   const nonceBytes = new Uint8Array(32);

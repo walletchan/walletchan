@@ -27,9 +27,10 @@ test("forced balance reads bypass provider caches, including paginated positions
         const balanceCalls = calls.filter(({ url }) => !url.includes("/chains/"));
         assert.ok(balanceCalls.length > 0, provider.name);
         if (provider === zerionProvider) assert.equal(balanceCalls.length, 2);
+        const bypassCache = forceRefresh || provider === alchemyProvider;
         for (const { init } of balanceCalls) {
-          assert.equal(init.cache, forceRefresh ? "no-store" : undefined, provider.name);
-          assert.equal(init.next?.revalidate, forceRefresh ? undefined : 60, provider.name);
+          assert.equal(init.cache, bypassCache ? "no-store" : undefined, provider.name);
+          assert.equal(init.next?.revalidate, bypassCache ? undefined : 60, provider.name);
         }
       }
     }

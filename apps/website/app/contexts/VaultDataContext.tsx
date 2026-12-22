@@ -5,7 +5,6 @@ import {
   useContext,
   useState,
   useEffect,
-  useRef,
   useCallback,
   ReactNode,
 } from "react";
@@ -36,7 +35,6 @@ const VaultDataContext = createContext<VaultDataContextType>({
 export function VaultDataProvider({ children }: { children: ReactNode }) {
   const [vaultData, setVaultData] = useState<VaultData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const fetchVaultData = useCallback(async () => {
     try {
@@ -52,12 +50,10 @@ export function VaultDataProvider({ children }: { children: ReactNode }) {
         tvlUsd: data.tvlUsd ?? 0,
         sharePrice: data.sharePrice ?? "0",
       });
-      setIsLoading(false);
     } catch (error) {
       console.error("Failed to fetch vault data:", error);
-      retryTimeoutRef.current = setTimeout(() => {
-        fetchVaultData();
-      }, 3000);
+    } finally {
+      setIsLoading(false);
     }
   }, []);
 
@@ -65,12 +61,7 @@ export function VaultDataProvider({ children }: { children: ReactNode }) {
     fetchVaultData();
     const interval = setInterval(() => fetchVaultData(), POLLING_INTERVAL);
 
-    return () => {
-      clearInterval(interval);
-      if (retryTimeoutRef.current) {
-        clearTimeout(retryTimeoutRef.current);
-      }
-    };
+    return () => clearInterval(interval);
   }, [fetchVaultData]);
 
   return (

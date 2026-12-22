@@ -8,24 +8,27 @@ changing its public `TokenHoldings` contract.
 | `TokenHoldings.tsx` | Composes controller hooks and the holdings presentation. |
 | `types.ts` | Public props and shared domain types. |
 | `cache.ts` | Four-entry renderer LRU, persistent snapshot adapter, and coalesced progressive writes. |
+| `useHoldingsChainKey.ts` | Shared network configuration key for Home, Send and Swap. |
+| `pickerHoldings.ts` | Bounded Send and Swap rows with missing prices filled from the matching Home snapshot. |
 | `transforms.ts` | Pure token enrichment, filtering, aggregation, and totals. |
 | `progressiveRowsModel.ts` | Pure bounded page projection across ordered holdings sections. |
 | `progressiveRefreshModel.ts` | Pure one-attempt-per-refresh selection for visible balance RPC reads. |
 | `useHoldingsState.ts` | Local state, verified-balance refs, and snapshot application. |
 | `usePortfolioLoader.ts` | Catalog paint, detached RPC refresh, enrichment, and snapshot recording. |
-| `useHoldingsLifecycle.ts` | Address/network hydration and transaction-history refresh effects. |
+| `useHoldingsLifecycle.ts` | Address and network hydration, transaction history and cross-tab custom token refresh. |
 | `useProgressiveHoldingsRows.ts` | Bounded render-window state for assets and positions. |
 | `useProgressiveBalanceRefresh.ts` | On-demand RPC verification for the currently rendered token page. |
 | `useVisibleHoldingLogos.ts` | Restricts raster image caching to rendered rows. |
 | `useHoldingsViewModel.ts` | Memoized filters, rows, and totals. |
 | `useTokenManagement.ts` | Edit/hide modal state and hide-token mutation flow. |
+| `HoldingValue.tsx` | Right-aligned USD value and token amount for individual, grouped and expanded rows. |
 | `TokenRow.tsx` | Adapter for a single existing portfolio token row. |
 | `AggregatedAssetRow.tsx` | Expandable cross-network asset summary. |
 | `AssetRow.tsx` | Selects single-token versus aggregate row presentation. |
 | `ShieldedEthRow.tsx` | Permanent zero-USD Shielded ETH row and Shield/Unshield/activity action sheet. |
 | `LowValueAssetsSection.tsx` | Collapsible low-value asset group. |
 | `ProgressiveListSentinel.tsx` | Intersection-driven and keyboard-accessible page advance. |
-| `HoldingsList.tsx` | Loading, empty, asset, and DeFi list composition. |
+| `HoldingsList.tsx` | Home asset sections and the shared holdings table for Home and Rescue, including position rows, empty states and pagination. |
 | `HoldingsModals.tsx` | Edit and hide modal composition. |
 
 Dependency direction is `TokenHoldings` -> hooks/view -> pure transforms/cache.
