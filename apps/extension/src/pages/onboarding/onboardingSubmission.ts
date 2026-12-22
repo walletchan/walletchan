@@ -1,3 +1,4 @@
+import { sendAccountMessage } from "../../lib/privateAccountMessage";
 import type { HardwareWalletAccountSelection } from "@/components/HardwareWallet/types";
 import type { SeedGroup, SafeBunkerAccount } from "@/chrome/types";
 import type { RestoredBunkerSelection } from "./useBunkerOnboardingSelection";
@@ -37,7 +38,7 @@ async function requireSuccess<T extends { success?: boolean; error?: string }>(
   message: Record<string, unknown>,
   fallback: string,
 ): Promise<T> {
-  const response = (await chrome.runtime.sendMessage(message)) as T;
+  const response = await sendAccountMessage<T>(message);
   if (!response?.success) throw new Error(response?.error || fallback);
   return response;
 }

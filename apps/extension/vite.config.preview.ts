@@ -4,6 +4,10 @@ import { sharedConfig } from "./vite.config";
 
 const previewRoutesPlugin: Plugin = {
   name: "walletchan-preview-routes",
+  enforce: "pre",
+  resolveId(id) {
+    if (id.endsWith("/lib/privateAccountMessage")) return path.resolve(__dirname, "src/preview/privateAccountFixture.ts");
+  },
   configureServer(server) {
     server.middlewares.use((req, _res, next) => {
       if (!req.url) {

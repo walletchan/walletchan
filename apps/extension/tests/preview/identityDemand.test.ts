@@ -17,7 +17,11 @@ test("seed picker paints immediately and only discovers all balances on explicit
     server: { host: "127.0.0.1", port: 0 },
     plugins: [{
       name: "seed-demand-fixture",
-      resolveId(id) { if (id === "/seed-fixture.js") return id; },
+      enforce: "pre",
+      resolveId(id) {
+        if (id === "/seed-fixture.js") return id;
+        if (id.endsWith("/lib/privateAccountMessage")) return path.join(root, "src/preview/privateAccountFixture.ts");
+      },
       load(id) {
         if (id !== "/seed-fixture.js") return;
         return `
@@ -28,7 +32,7 @@ test("seed picker paints immediately and only discovers all balances on explicit
           window.calls = []; window.active = 0; window.maxActive = 0; window.identitiesRequested = [];
           const items = Array.from({length: 5}, (_,index) => ({index,address:'0x'+String(index+1).padStart(40,'0'),exists:false}));
           window.chrome = {
-            runtime: {getURL: p => location.origin+'/'+p, onMessage: {addListener(){},removeListener(){}},
+            runtime: {id:"walletchan-preview", getURL: p => location.origin+'/'+p, onMessage: {addListener(){},removeListener(){}},
               sendMessage: (message, callback) => {
                 const result = message.type === 'previewSeedAddresses' ? {success:true,items} : [];
                 if (callback) {queueMicrotask(() => callback(result)); return;}

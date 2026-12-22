@@ -1,10 +1,11 @@
+import { sendAccountMessage } from "../../lib/privateAccountMessage";
 import type { HardwareWalletDevice, HardwareWalletFlowProvider } from "@/components/HardwareWallet/types";
 import type { GridPlusDerivationScheme } from "@/chrome/gridplus/derivation";
 import { GRIDPLUS_HARDWARE_WALLET_BRAND } from "./gridPlusBrand";
 import { GRIDPLUS_DERIVATION_OPTIONS } from "./gridPlusDerivation";
 
 export async function gridPlusMessage(message: Record<string, unknown>) {
-  const response = await chrome.runtime.sendMessage(message);
+  const response = await sendAccountMessage(message);
   if (!response?.success) throw new Error(response?.error || "Could not reach your GridPlus.");
   return response;
 }

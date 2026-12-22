@@ -28,7 +28,8 @@ Review in service-worker execution order:
 7. `identityPorts.ts` — one-account trusted-UI identity subscriptions; shared
    scheduling policy lives in `../../identity/resolutionQueue.ts`.
 8. `trustedUiPorts.ts` — exact-sender wake/keepalive ports.
-9. `../composition/lifecycle.ts` registers the ordered `../messagePipeline.ts` listener.
+9. `privateAccountChannel.ts` binds single-use account requests to trusted runtime senders and replies over the transferred port.
+   `../composition/lifecycle.ts` registers the ordered `../messagePipeline.ts` listener.
 10. `notificationClicks.ts` — explorer navigation, transaction-error popup, and
    notification cleanup.
 

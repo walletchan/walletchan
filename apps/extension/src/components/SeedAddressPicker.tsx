@@ -1,3 +1,4 @@
+import { sendPrivateAccountMessage } from "../lib/privateAccountMessage";
 import { etherscanAddressUrl } from "@/constants/externalUrls";
 import { useState, useEffect, useMemo, useRef, memo } from "react";
 import {
@@ -310,7 +311,7 @@ function SeedAddressPicker({
             count: initialCount,
           };
 
-    chrome.runtime.sendMessage(payload, (response) => {
+    void sendPrivateAccountMessage(payload).catch(() => null).then((response) => {
       if (cancelled) return;
       if (!response?.success || !response.items) {
         setError(response?.error || "Failed to derive addresses");
@@ -352,7 +353,7 @@ function SeedAddressPicker({
             start,
             count: LOAD_MORE_PAGE_SIZE,
           };
-    chrome.runtime.sendMessage(payload, (response) => {
+    void sendPrivateAccountMessage(payload).catch(() => null).then((response) => {
       if (!response?.success || !response.items) {
         setError(response?.error || "Failed to derive more addresses");
         setIsLoadingMore(false);
