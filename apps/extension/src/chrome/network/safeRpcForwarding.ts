@@ -3,6 +3,7 @@
  * extension-selected HTTP endpoint. Wallet/signing, submission, debug/admin,
  * and stateful filter methods must use their dedicated wallet paths or fail.
  */
+import { isRetiredBuiltIn } from "@/lib/retiredChains";
 import { assertRpcEndpointAllowedForOrigin } from "./rpcClient";
 import { allowsImpersonatedTransactions } from "./impersonatedRpcPolicy";
 
@@ -118,11 +119,11 @@ export async function handleSafeRpcRequest(
   // against extension-owned network configuration in the service worker.
   const { networksInfo } = (await chrome.storage.sync.get("networksInfo")) as {
     networksInfo:
-      | Record<string, { chainId?: unknown; rpcUrl?: unknown }>
+      | Record<string, { chainId?: unknown; rpcUrl?: unknown; isCustom?: unknown }>
       | undefined;
   };
   const configuredNetwork = Object.values(networksInfo || {}).find(
-    (network) => network.rpcUrl === rpcUrl,
+    (network) => network.rpcUrl === rpcUrl && !isRetiredBuiltIn(network),
   );
   if (!configuredNetwork) {
     throw new Error("RPC URL not in allowed list");

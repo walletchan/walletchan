@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { filterRetiredHoldings } from "../../src/chrome/portfolio/catalogTransforms";
 import type { PortfolioToken } from "../../src/chrome/portfolio/api";
 import { getPortfolioTokenKey } from "../../src/chrome/portfolio/hiddenTokens";
 import {
@@ -151,6 +152,29 @@ test("explicit token refreshes lead the bounded initial RPC page", () => {
   assert.equal(selected[0], priority);
 });
 
+test("stale Abstract holdings and omitted value stay out of the catalog", () => {
+  const eth = token("1", "1");
+  const retired = { ...eth, chainId: 2741 };
+  const data = {
+    defiPositions: [],
+    omittedTokenValueUsd: 7,
+    omittedTokenValueUsdByChain: { 2741: 5, 1: 2 },
+  };
+  const stale = { ...data, defiPositions: [{
+    protocol: "Example", chainId: 11124, type: "deposit", name: "Position",
+    valueUsd: 10, assets: [], rewardAssets: [],
+  }] };
+  assert.deepEqual(filterRetiredHoldings([retired, eth], stale, {}), {
+    tokens: [eth],
+    defiPositions: [],
+    omittedTokenValueUsd: 2,
+    omittedTokenValueUsdByChain: { 1: 2 },
+  });
+  const custom = { Fork: { chainId: 2741, isCustom: true, rpcUrl: "http://localhost:8545" } };
+  assert.deepEqual(filterRetiredHoldings([retired], data, custom), { ...data, tokens: [retired] });
+  assert.equal(CANONICAL_USDC_BY_CHAIN_ID.has(2741), false);
+});
+
 test("new Zerion-backed ETH mainnets participate in ETH aggregation", () => {
   const ethChainIds = new Set(
     CHAIN_REGISTRY.filter(
@@ -158,7 +182,7 @@ test("new Zerion-backed ETH mainnets participate in ETH aggregation", () => {
     ).map((chain) => chain.chainId),
   );
 
-  for (const chainId of [2741, 81457, 57073, 59144, 34443, 480, 324, 534352]) {
+  for (const chainId of [81457, 57073, 59144, 34443, 480, 324, 534352]) {
     assert.equal(ethChainIds.has(chainId), true, `missing ETH chain ${chainId}`);
   }
 });
@@ -170,7 +194,6 @@ test("canonical USDC aggregation includes verified new-chain contracts", () => {
     [324, "0x1d17cbcf0d6d143135ae902365d2e5e2a16538d4"],
     [480, "0x79a02482a880bce3f13e09da970dc34db4cd24d1"],
     [999, "0xb88339cb7199b77e23db6e890353e22632ba630f"],
-    [2741, "0x84a71ccd554cc1b02749b35d22f684cc8ec987e1"],
     [5000, "0x09bc4e0d864854c6afb6eb9a9cdf58ac190d0df9"],
     [34443, "0xd988097fb8612cc24eec14542bc03424c656005f"],
     [43114, "0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e"],

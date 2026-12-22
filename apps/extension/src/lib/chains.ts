@@ -1,5 +1,6 @@
 import { PRIVATE_RESCUE_ROUTES } from "@/constants/externalUrls";
 import { resolveBuiltInRpcUrl } from "./builtInRpcDefaults";
+import { isRetiredBuiltIn } from "./retiredChains";
 import type { NetworksInfo, NetworkEntry } from "@/types";
 import {
   CHAIN_REGISTRY,
@@ -208,7 +209,7 @@ export function normalizeNetworksInfo(
   }
 
   for (const [name, entry] of Object.entries(networksInfo ?? {})) {
-    if (consumedKeys.has(name)) continue;
+    if (consumedKeys.has(name) || isRetiredBuiltIn(entry)) continue;
     if (CHAIN_BY_ID.has(entry.chainId)) {
       // Built-in chains are always keyed by their registry name so we never end
       // up with two labels for the same chain ID.

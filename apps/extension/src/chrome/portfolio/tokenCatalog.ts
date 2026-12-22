@@ -12,6 +12,7 @@ import {
 import {
   applyTokenMetadata,
   applyErc20Prices,
+  filterRetiredHoldings,
   finalizePortfolioTokens,
   isNativeToken,
   isTestnetChain,
@@ -156,9 +157,14 @@ export async function loadPortfolioTokenCatalog(
       logoUrl: rt.logoUrl,
     }));
 
+  const holdings = filterRetiredHoldings(
+    [...data.tokens, ...customAsPortfolio, ...recentAsPortfolio],
+    data,
+    networksInfo,
+  );
   const metadataRequests = Array.from(
     new Map(
-      [...data.tokens, ...customAsPortfolio, ...recentAsPortfolio]
+      holdings.tokens
         .filter(
           (token) =>
             shouldEnrichToken(token) &&
@@ -179,18 +185,17 @@ export async function loadPortfolioTokenCatalog(
     ? await resolveTokenMetadataBatch(metadataRequests)
     : new Map<string, TokenMetadata>();
 
-  const { tokens: mergedTokens, defiPositions } = await applyWchanPriceFallback([
-    ...data.tokens,
-    ...customAsPortfolio,
-    ...recentAsPortfolio,
-  ].map((token) =>
-    applyTokenMetadata(
-      token,
-      resolvedTokenMetadata.get(
-        `${token.chainId}-${token.contractAddress.toLowerCase()}`,
+  const { tokens: mergedTokens, defiPositions } = await applyWchanPriceFallback(
+    holdings.tokens.map((token) =>
+      applyTokenMetadata(
+        token,
+        resolvedTokenMetadata.get(
+          `${token.chainId}-${token.contractAddress.toLowerCase()}`,
+        ),
       ),
     ),
-  ), data.defiPositions);
+    holdings.defiPositions,
+  );
   const existingNativeChainIds = new Set(
     mergedTokens
       .filter(
@@ -238,15 +243,15 @@ export async function loadPortfolioTokenCatalog(
     const totalValueUsd =
       visibleTokens.reduce((sum, t) => sum + t.valueUsd, 0) +
       defiPositions.reduce((sum, p) => sum + p.valueUsd, 0) +
-      data.omittedTokenValueUsd;
+      holdings.omittedTokenValueUsd;
 
     return {
       tokens: visibleTokens,
       defiPositions,
       totalValueUsd,
       omittedTokenCount: data.omittedTokenCount,
-      omittedTokenValueUsd: data.omittedTokenValueUsd,
-      omittedTokenValueUsdByChain: data.omittedTokenValueUsdByChain,
+      omittedTokenValueUsd: holdings.omittedTokenValueUsd,
+      omittedTokenValueUsdByChain: holdings.omittedTokenValueUsdByChain,
       customTokenKeys,
       recentReceivedTokenKeys,
       allTokenKeys,
@@ -347,15 +352,15 @@ export async function loadPortfolioTokenCatalog(
   const totalValueUsd =
     visibleTokens.reduce((sum, t) => sum + t.valueUsd, 0) +
     defiPositions.reduce((sum, p) => sum + p.valueUsd, 0) +
-    data.omittedTokenValueUsd;
+    holdings.omittedTokenValueUsd;
 
   return {
     tokens: visibleTokens,
     defiPositions,
     totalValueUsd,
     omittedTokenCount: data.omittedTokenCount,
-    omittedTokenValueUsd: data.omittedTokenValueUsd,
-    omittedTokenValueUsdByChain: data.omittedTokenValueUsdByChain,
+    omittedTokenValueUsd: holdings.omittedTokenValueUsd,
+    omittedTokenValueUsdByChain: holdings.omittedTokenValueUsdByChain,
     customTokenKeys,
     recentReceivedTokenKeys,
     allTokenKeys,

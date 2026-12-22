@@ -256,7 +256,7 @@ export default function BridgeChainTokenModal({
 
   // Display name for the selected chain. Bungee's list is authoritative
   // here (covers every chain in the picker, including those missing from
-  // our local CHAIN_REGISTRY — Abstract, Plume, Sonic, etc.). Fall back to
+  // our local CHAIN_REGISTRY). Fall back to
   // getResolvedChainById for registry + user-added custom chains we surface
   // in sell mode, then to a neutral "this chain" so we never paint
   // "Unknown" in a label.

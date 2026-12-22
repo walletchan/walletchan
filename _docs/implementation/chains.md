@@ -7,7 +7,6 @@ The following chains are supported for transaction signing (listed in dropdown o
 | Chain | Chain ID | Default RPC | PK/Seed/Ledger/Impersonator | OP Stack | Bankr API |
 | --- | ---: | --- | :---: | :---: | :---: |
 | Ethereum | 1 | https://eth.drpc.org | ✅ | | ✅ |
-| Abstract | 2741 | https://api.mainnet.abs.xyz | ✅ | | |
 | Arbitrum | 42161 | https://arb1.arbitrum.io/rpc | ✅ | | ✅ |
 | Avalanche | 43114 | https://api.avax.network/ext/bc/C/rpc | ✅ | | |
 | Base | 8453 | https://base.drpc.org | ✅ | ✅ | ✅ |
@@ -33,7 +32,12 @@ The following chains are supported for transaction signing (listed in dropdown o
 | World Chain | 480 | https://worldchain-mainnet.g.alchemy.com/public | ✅ | ✅ | |
 | ZKsync Era | 324 | https://mainnet.era.zksync.io | ✅ | | |
 
-These are configured in `src/constants/chainRegistry.ts` (the single source of truth for built-in chain data) and normalized into `networksInfo` by the service-worker bootstrap if storage is missing.
+The registry in `src/constants/chainRegistry.ts` supplies built-in networks.
+`src/lib/retiredChains.ts` identifies retired IDs. Normalization drops their
+old built-in entries before the custom-network merge. The existing locked
+`ensureNetworksInfo` write persists the cleanup and replaces a retired
+selection with the first visible network. Explicit custom entries survive.
+The bridge excludes retired IDs even when the provider still lists them.
 
 Elysium (Kinetiq) mainnet (`99901`) uses HYPE (18 decimals) and ships hidden;
 its current public testnet (`99801`) ships hidden with the same logo. Official

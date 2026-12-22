@@ -1,5 +1,6 @@
+import { isRetiredBuiltIn } from "@/lib/retiredChains";
 import { DEFAULT_NETWORKS } from "@/constants/networks";
-import { normalizeNetworksInfo } from "@/lib/chains";
+import { getDefaultChainName, normalizeNetworksInfo } from "@/lib/chains";
 import type { NetworksInfo } from "@/types";
 
 export const NETWORKS_INFO_LOCK_KEY = "sync:networksInfo";
@@ -18,12 +19,13 @@ export function normalizeActiveChainName(
 ): string | undefined {
   if (!chainName || normalizedNetworksInfo[chainName]) return chainName;
 
-  const storedChainId = storedNetworksInfo?.[chainName]?.chainId;
-  if (storedChainId === undefined) return chainName;
+  const stored = storedNetworksInfo?.[chainName];
+  if (!stored) return chainName;
+  if (isRetiredBuiltIn(stored)) return getDefaultChainName(normalizedNetworksInfo);
 
   return (
     Object.entries(normalizedNetworksInfo).find(
-      ([, entry]) => entry.chainId === storedChainId,
+      ([, entry]) => entry.chainId === stored.chainId,
     )?.[0] ?? chainName
   );
 }

@@ -1,3 +1,4 @@
+import { RETIRED_CHAIN_IDS } from "@/lib/retiredChains";
 import { CHAIN_REGISTRY, type ChainEntry } from "@/constants/chainRegistry";
 import { getVisibleChains, type ChainAccountType } from "@/lib/chains";
 import type { NetworksInfo } from "@/types";
@@ -49,6 +50,7 @@ export function resolveBridgeSourceChains(
   const bungeeAvailable = bungeeChains.length > 0;
   const result: EnrichedBridgeChain[] = [];
   for (const chain of getVisibleChains(networksInfo, accountType)) {
+    if (RETIRED_CHAIN_IDS.has(chain.chainId)) continue;
     const bungee = bungeeById.get(chain.chainId);
     const canBridgeFrom =
       !bungeeAvailable || (!!bungee && bungee.sendingEnabled !== false);
@@ -75,6 +77,7 @@ export function resolveBridgeDestinationChains(
   const registryById = registryEntriesById();
   const result: EnrichedBridgeChain[] = [];
   for (const chain of bungeeChains) {
+    if (RETIRED_CHAIN_IDS.has(chain.chainId)) continue;
     if (!isEvmBridgeChain(chain) || chain.receivingEnabled === false) continue;
     result.push({ ...chain, registry: registryById.get(chain.chainId) });
   }

@@ -17,7 +17,6 @@ import { type Chain } from "viem";
 import { ACCOUNT_TYPE_CAPABILITIES } from "../chrome/accounts/accountTypePolicy";
 import type { AccountType } from "../chrome/types";
 import {
-  abstract,
   arbitrum,
   avalanche,
   berachain,
@@ -203,26 +202,6 @@ export const MAINNET_CHAIN_REGISTRY: readonly ChainEntry[] = [
     coingeckoPlatformId: "ethereum",
     geckoTerminalNetworkId: "eth",
     viemChain: mainnet,
-  },
-  {
-    chainId: 2741,
-    testnetChainIds: [11124],
-    name: "Abstract",
-    rpcUrl: BUILT_IN_CHAIN_URLS[2741].rpc,
-    explorer: BUILT_IN_CHAIN_URLS[2741].explorer,
-    icon: "/chainIcons/abstract.webp",
-    bg: "rgba(128, 255, 0, 0.15)",
-    border: "rgba(128, 255, 0, 0.4)",
-    text: "#80FF00",
-    nativeCurrency: ETH_CURRENCY,
-    isOpStack: false,
-    isBankrSupported: false,
-    isSwapSupported: true,
-    isEip7702Supported: false,
-    coingeckoTokenId: "ethereum",
-    coingeckoPlatformId: "abstract",
-    geckoTerminalNetworkId: "abstract",
-    viemChain: abstract,
   },
   {
     chainId: 42161,
@@ -769,7 +748,6 @@ interface NativeTestnetSpec {
 const NATIVE_TESTNET_SPECS: readonly NativeTestnetSpec[] = [
   { chainId: 11155111, parentChainId: 1, name: "Ethereum Sepolia", rpcUrl: BUILT_IN_CHAIN_URLS[11155111].rpc, explorer: BUILT_IN_CHAIN_URLS[11155111].explorer, nativeCurrency: ETH_CURRENCY, isEip7702Supported: true },
   { chainId: 560048, parentChainId: 1, name: "Ethereum Hoodi", rpcUrl: BUILT_IN_CHAIN_URLS[560048].rpc, explorer: BUILT_IN_CHAIN_URLS[560048].explorer, nativeCurrency: ETH_CURRENCY, isEip7702Supported: true },
-  { chainId: 11124, parentChainId: 2741, name: "Abstract Sepolia", rpcUrl: BUILT_IN_CHAIN_URLS[11124].rpc, explorer: BUILT_IN_CHAIN_URLS[11124].explorer, nativeCurrency: ETH_CURRENCY },
   { chainId: 421614, parentChainId: 42161, name: "Arbitrum Sepolia", rpcUrl: BUILT_IN_CHAIN_URLS[421614].rpc, explorer: BUILT_IN_CHAIN_URLS[421614].explorer, nativeCurrency: ETH_CURRENCY, isEip7702Supported: true },
   { chainId: 43113, parentChainId: 43114, name: "Avalanche Fuji", rpcUrl: BUILT_IN_CHAIN_URLS[43113].rpc, explorer: BUILT_IN_CHAIN_URLS[43113].explorer, nativeCurrency: { name: "Avalanche", symbol: "AVAX", decimals: 18 } },
   { chainId: 84532, parentChainId: 8453, name: "Base Sepolia", rpcUrl: BUILT_IN_CHAIN_URLS[84532].rpc, explorer: BUILT_IN_CHAIN_URLS[84532].explorer, nativeCurrency: ETH_CURRENCY, isEip7702Supported: true },

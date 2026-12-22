@@ -11,7 +11,6 @@ export const ZEROX_SWAP_SUPPORTED_CHAIN_IDS = new Set([
   "143",    // Monad
   "480",    // World Chain
   "999",    // HyperEVM
-  "2741",   // Abstract
   "4217",   // Tempo
   "4663",   // Robinhood Chain
   "8453",   // Base

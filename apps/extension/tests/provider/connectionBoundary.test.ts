@@ -48,6 +48,7 @@ test("provider bridge exposes account state and network mutation only to connect
     chainName: "Base",
     networksInfo: {
       Base: { chainId: 8453, rpcUrl: "https://base.example" },
+      Abstract: { chainId: 2741, rpcUrl: "https://retired.example" },
       Ethereum: {
         chainId: 1,
         rpcUrl: "https://rpc.example",
@@ -234,6 +235,17 @@ test("provider bridge exposes account state and network mutation only to connect
       assert.equal(initMessage?.msg.chainId, 1);
       assert.equal(initMessage?.msg.address, UNCONNECTED_ADDRESS);
       assert.notEqual(initMessage?.msg.address, ACTUAL_ADDRESS);
+    });
+
+    await t.test("connected sites ignore retired networks before the wallet opens", async () => {
+      syncState.chainName = "Abstract";
+      connected = true;
+      posts.length = 0;
+      await injectedScript.onload.call(injectedScript);
+      const init = posts.find((m) => m.type === "init")?.msg;
+      assert.equal(init.chainId, 1);
+      assert.equal(init.address, ACTUAL_ADDRESS);
+      syncState.chainName = "Base";
     });
 
     await t.test("unconnected initialization does not require a saved chain", async () => {
