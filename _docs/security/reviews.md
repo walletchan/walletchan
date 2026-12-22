@@ -210,3 +210,148 @@ dispatch leaves inclusion uncertain. Check the saved hash, canonical
 receipt and recipient balances. Neither the read RPC nor the private
 relay is trustless. Builder inclusion and physical device QA require
 separate verification before release.
+
+## Account setup and import messages
+
+For the routes in `lib/privateAccountMessage.ts`, only an empty handshake goes
+through runtime messaging. The background issues a single-use ticket valid for
+ten seconds and retains the trusted UI sender for normal route authorization.
+The UI sends the ticket and payload directly to the active Chromium worker or
+Firefox background page and receives the reply over a transferred MessagePort.
+Failure must never fall back to broadcasting credentials. This covers onboarding
+credentials, private-key, seed and Bankr imports, seed previews, GridPlus pairing,
+reconnect and onboarding completion. The GridPlus onboarding stage has its own
+document binding and lifetime. See `scripts/private-account-runtime-qa.ts`.
+
+## GridPlus Chromium boundary
+
+See [GRIDPLUS.md](../GRIDPLUS.md). Existing-wallet pairing/import requires a coherent live master
+session; signing accepts existing master/agent and eligible passkey sessions.
+Encrypted `gridplusPairings` credentials use the general vault key with exact
+purpose/identity/generation binding, never a separate password or plaintext SDK
+state. Reset and final-account removal include pairing cleanup. Master recovery
+checks pairing decryptability and account references.
+
+The optional relay URL belongs to the encrypted credential. Legacy credentials
+use the build default. Reuse requires matching both device ID and endpoint.
+Setup, credential decoding and offscreen validate the URL. Offscreen also
+checks the restored SDK base URL against that pairing on each request.
+Signing never takes a relay override from a dapp or falls back to another host.
+
+The wallet-UI-only `gridPlusReconnect` route requires master authorization.
+It uses the encrypted pairing for the selected account and accepts no device,
+key, relay or derivation overrides. A two-minute, document-bound operation
+checks the session, credential generation, account, wallet UID and derived
+address. Recovery cannot sign, broadcast or alter accounts. The user returns
+to the pending review and must explicitly confirm again.
+
+The background owns auth, request/account/chain pinning, wallet UID, credential
+generation and final release checks. The sole runtime SDK import is in offscreen;
+its service-worker message listener checks the exact background script URL and
+returns secrets only through a transferred MessagePort. Secret-bearing requests
+must never use `runtime.sendMessage`, which broadcasts to UI listeners.
+
+Every returned message, typed-data or transaction signature is recovered against
+the imported address. Transaction bytes are rebuilt locally from reviewed fields.
+Contract decoder metadata comes only from the bounded ABI lookup inside the
+serialized operation. Live authority is rechecked after lookup. Offscreen
+revalidates the selected function against exact transaction calldata, compiles
+an RLP decoder, and rejects oversized payloads/decoders before SDK signing.
+Wallet confirmation covers the request even if the Lattice1 displays raw
+bytes. There is no separate raw-data warning or acknowledgement. Only the
+background can permit a missing decoder. A reported proxy requires a fresh RPC
+match. Decoded metadata is rechecked around the device prompt. Offscreen
+revalidates the entire multicall or Safe CALL tree before signing, limiting
+it to three nested levels and eight inner calls. Plain ERC-7821 self-batches
+must round-trip through the signing encoder before the outer decoder is attached.
+The Lattice1 decoder covers only the outer execute call.
+Unknown modes or noncanonical payloads receive no inferred call list.
+An invalid supplied decoder or oversized decoder still fails closed, even when
+the raw-calldata flag is present; device signing is never retried with weaker
+review after a failed decoded attempt. Outer ABI decoding does not
+attest contract safety, parameter-name authenticity or nested-call coverage.
+Transaction digest fallback is blocked, including native transfers/deployments.
+No SDK automatic ABI/4byte network fetching or new persisted state is enabled.
+For EIP-712 requests beyond device limits, the SDK can send only the digest.
+The device then cannot display the original fields. WalletChan still verifies
+the signature against the full typed data and selected account. One device operation
+runs at a time; cancellation/lock prevents late release while retaining the slot
+until upstream settles. After the final broadcast authority gate, cancellation
+cannot misreport an already-started submission as an unsubmitted device request.
+
+SDK 4.0.0 is pinned and patched: zero retries, connect deadlines, bounded body
+streaming, no redirects or ambient credentials, and exact single-zero-byte
+handling for personal messages and EIP-712 dynamic bytes. Reachable nested
+arrays use generic signing of the verified 66-byte EIP-712 preimage before
+any prompt. A device rejection never triggers a second signing mode.
+Build-time dependency transforms remove dynamic global discovery/ASN.1 constructor
+generation while retaining existing CSP guards. Normal builds allow an explicit custom relay,
+including loopback. `VITE_GRIDPLUS_SIMULATOR=true` changes the default to loopback.
+Store packaging rejects that flag. Chromium builds include the production signer by default. Firefox omits SDK
+authority; feature detection does not grant advanced account capabilities.
+
+Simulator acceptance and cryptographic regressions do not replace Lattice1 and
+SafeCard real-device QA, firmware coverage or dependency review before release.
+
+Initial GridPlus onboarding is a separate empty-wallet authority: only the exact
+onboarding document with a live keepalive lease may stage a pairing in memory.
+Tickets bind document ID, auth epoch and expiry; existing credentials/accounts or
+pairing residue reject this entry point. No pre-password persistence occurs.
+`gridPlusCompleteOnboarding` consumes its ticket, creates the normal master vault
+through the existing marker lifecycle, revalidates document ownership, and hands
+account import back to the master-only importer with device/path re-verification.
+Closing the document revokes both pre-password and finalizing tickets. Auth
+initialization only retains the intentionally consumed ticket in local call scope;
+other global stage state is cleared normally. Failed incomplete initialization
+uses existing rollback, including `gridplusPairings`; complete wallets are never
+wiped by delayed rollback. Ordinary UI/provider messages cannot invoke this
+onboarding exception.
+
+### GridPlus EIP-7702 authority
+
+The internal EOA execution adapter does not grant request authority. Existing
+local/seed and device callers retain pending-request claims, live origin/topic
+authorization, reset barriers, custom-delegate master gates and final effect
+leases. Automatic repair remains canonical-default-only. GridPlus authorization
+and outer transaction approvals pin the same auth epoch; each reconnect retains
+wallet UID, account path/address and pairing-generation checks.
+
+Only the canonical chain-specific 0x05 RLP authorization preimage is accepted.
+The background recovers its signer, reconstructs the tuple and validates exactly
+one selected-account authorization against the outer chain and nonce + 1.
+Offscreen independently rejects malformed/chain-zero preimages, mismatched
+type-4 lists, unsupported firmware and oversized payload/decoder combinations.
+Type-4 encoding retains the existing decoder checks and no-prehash budget.
+No raw digest signer or external authorization-signature release is added.
+
+After device approval, stale transaction nonces and changed installed delegates
+fail before RPC. Cross-dapp UI mutations are refused during signing; final source
+authorization additionally compares the stored batch with the reviewed snapshot.
+Session/device checks and master custom-grant revalidation remain required at
+the release boundary. Broadcast still uses one locally reconstructed signed
+envelope and tracks ambiguous outcomes by its deterministic hash.
+
+Chromium builds can withdraw individual GridPlus capabilities with
+`VITE_GRIDPLUS_DISABLE`. Public recovery batches require single-exit, multi-exit
+and ERC-5792 capabilities at intake and when reloading pending operations.
+Individual Privacy Pools request validators use the shared custody policy.
+The router only admits requests for further authorization.
+Native swap/bridge, staking, cleanup and Privacy Pools
+execution reuse existing request/effect owners. Token-gas UserOperations,
+sponsored transfer authorizations and ERC-7715 grants use guarded internal typed
+data signing; external raw ERC-7710 signatures remain blocked. Master-only
+permission/privacy policies are unchanged. Token-gas authorizations use the
+current EOA nonce (bundler sender); self-sent type-4 transactions use nonce + 1.
+Post-device source/session checks precede UserOperation submission and sponsored
+relay submission. Single force inclusion reuses the same transaction signing
+and decoder checks. Batch force inclusion and raw eth_sign remain disabled.
+Cryptographic, synthetic-device and disposable-EVM tests do not establish real
+Lattice1/SafeCard display acceptance.
+
+GridPlus callers return a synchronous source-epoch commit after asynchronous
+pre-broadcast preparation. The signer executes it after its final device/credential
+check and before beginning the effect, closing revocation during that last await.
+
+### GridPlus EIP-7702 preference boundary
+
+`gridPlusSet7702Enabled` is wallet-UI-only and requires a live unlocked session; no provider/content-script audience may change it. `accounts[*].eip7702Disabled` is optional non-secret metadata for GridPlus only. Writes own the account storage and workflow locks, recheck the auth epoch, and preserve unrelated accounts. Disable-and-reject additionally owns the pending batch rejection claim and verifies its pinned account before writing. Capabilities/intake and execution eligibility check the opt-out; device release/broadcast guards discard approvals after preference changes. Per-account in-memory revisions cover changes during async guards, including disabling then enabling. New approvals are also blocked while the preference write is pending; finishing or failing that write invalidates approvals captured during the transition. Token-gas submission retains its resolved signer revision; permission publication shares the workflow lock and checks the current opt-out. Existing onchain authorization is unchanged, so disabling is a local execution policy, not cryptographic revocation. Normal messages/transfers and zero-address delegation revocation remain possible.

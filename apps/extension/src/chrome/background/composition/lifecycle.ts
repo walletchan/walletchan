@@ -69,6 +69,7 @@ import { registerNotificationClickLifecycle } from "../lifecycle/notificationCli
 import { startRecoveryLifecycle } from "../lifecycle/startupRecovery";
 import { registerStorageAuthLockLifecycle } from "../lifecycle/storageAuthLock";
 import { registerTabAccountLifecycle } from "../lifecycle/tabAccounts";
+import { privateAccountChannel, type BackgroundMessageListener } from "../lifecycle/privateAccountChannel";
 import { registerTrustedUiPortLifecycle } from "../lifecycle/trustedUiPorts";
 import { startSafeSync } from "../../safe/sync";
 import { registerPrivacyAspRefreshLifecycle } from "../lifecycle/privacyAspRefresh";
@@ -76,12 +77,6 @@ import { registerReputationRefreshLifecycle } from "../lifecycle/reputationRefre
 import { registerClearSigningRefresh } from "../lifecycle/clearSigningRefresh";
 import { registryStore } from "../../clearSigning/descriptorClient";
 import { reputationStore } from "../../dapp/reputation/runtime";
-
-export type BackgroundMessageListener = (
-  message: any,
-  sender: chrome.runtime.MessageSender,
-  sendResponse: (response?: any) => void,
-) => boolean;
 
 export function registerBackgroundLifecycle(
   onMessage: BackgroundMessageListener,
@@ -207,7 +202,9 @@ export function registerBackgroundLifecycle(
     log: (message) => console.log(message),
   });
 
-  chrome.runtime.onMessage.addListener(onMessage);
+  const accountChannel = privateAccountChannel(onMessage);
+  globalThis.addEventListener("message", accountChannel.receive);
+  chrome.runtime.onMessage.addListener(accountChannel.runtime);
 
   registerNotificationClickLifecycle({
     notificationClickedEvent: chrome.notifications.onClicked as any,

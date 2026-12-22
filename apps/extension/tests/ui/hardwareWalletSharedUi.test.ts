@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { GRIDPLUS_DERIVATION_OPTIONS } from "../../src/components/GridPlus/gridPlusDerivation";
+import { LEDGER_DERIVATION_OPTIONS } from "../../src/components/Ledger/ledgerDerivation";
+import { TREZOR_DERIVATION_OPTIONS } from "../../src/components/Trezor/trezorDerivation";
 
 const readSource = (path: string) =>
   readFile(new URL(`../../src/components/${path}`, import.meta.url), "utf8");
@@ -57,18 +60,29 @@ test("Ledger presentation delegates to the shared hardware components", async ()
   }
 });
 
-test("Ledger copy and derivation layouts remain provider-owned", async () => {
-  const [devicePanel, derivation, signingStatus] = await Promise.all([
+test("hardware pickers share labels while preserving provider paths, IDs and order", () => {
+  const standard = [
+    { value: "standard", label: "Standard (BIP-44)", path: "m/44'/60'/0'/0/{index}" },
+    { value: "account", label: "Ledger Live", path: "m/44'/60'/{index}'/0/0" },
+    { value: "legacy", label: "Legacy MEW", path: "m/44'/60'/0'/{index}" },
+  ];
+  assert.deepEqual(GRIDPLUS_DERIVATION_OPTIONS, standard);
+  assert.deepEqual(TREZOR_DERIVATION_OPTIONS, standard);
+  assert.deepEqual(LEDGER_DERIVATION_OPTIONS, [
+    { value: "ledgerLive", label: "Ledger Live", path: "m/44'/60'/n'/0/0" },
+    { value: "bip44", label: "Standard (BIP-44)", path: "m/44'/60'/0'/0/n" },
+    { value: "legacyMew", label: "Legacy MEW", path: "m/44'/60'/0'/n" },
+  ]);
+});
+
+test("Ledger device and signing copy remain provider-owned", async () => {
+  const [devicePanel, signingStatus] = await Promise.all([
     readSource("Ledger/LedgerDevicePanel.tsx"),
-    readSource("Ledger/ledgerDerivation.ts"),
     readSource("Ledger/LedgerSigningStatus.tsx"),
   ]);
 
   assert.match(devicePanel, /The Ethereum app is ready\./);
   assert.match(devicePanel, /Chrome will ask for USB access\./);
-  assert.match(derivation, /m\/44'\/60'\/n'\/0\/0/);
-  assert.match(derivation, /m\/44'\/60'\/0'\/0\/n/);
-  assert.match(derivation, /m\/44'\/60'\/0'\/n/);
   assert.match(signingStatus, /Sign the request in your Ledger/);
 });
 
@@ -102,10 +116,9 @@ test("Trezor presentation and setup delegate to the shared hardware components",
     assert.match(source, new RegExp(`<${sharedComponent}`));
   }
 
-  const [flow, adapter, derivation] = await Promise.all([
+  const [flow, adapter] = await Promise.all([
     readSource("Trezor/AddTrezorFlow.tsx"),
     readSource("Trezor/trezorFlowAdapter.ts"),
-    readSource("Trezor/trezorDerivation.ts"),
   ]);
   assert.match(flow, /<AddHardwareWalletFlow/);
   assert.doesNotMatch(flow, /@trezor\/connect/);
@@ -115,7 +128,4 @@ test("Trezor presentation and setup delegate to the shared hardware components",
   assert.match(adapter, /type: "trezorCancel"/);
   assert.match(adapter, /type === "trezorStatus"/);
   assert.doesNotMatch(adapter, /Ethereum app/);
-  assert.match(derivation, /m\/44'\/60'\/\{index\}'\/0\/0/);
-  assert.match(derivation, /m\/44'\/60'\/0'\/0\/\{index\}/);
-  assert.match(derivation, /m\/44'\/60'\/0'\/\{index\}/);
 });

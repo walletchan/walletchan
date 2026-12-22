@@ -1,3 +1,4 @@
+import { sendPrivateAccountMessage } from "../lib/privateAccountMessage";
 import { accountTypeTitles } from "./AddAccount/model/accountTypeTitles";
 import { SafeBunkerDraftScreen } from "./SafeBunker/SafeBunkerDraftScreen";
 import { etherscanAddressUrl } from "@/constants/externalUrls";
@@ -164,7 +165,7 @@ function AddAccount({
 
   const handleAccountTypeSelect = useCallback(
     async (type: AccountType) => {
-      if (type === "ledger" || type === "trezor") {
+      if (type === "ledger" || type === "trezor" || type === "gridplus") {
         await openHardwareSetupTab(type);
         return;
       }
@@ -223,19 +224,14 @@ function AddAccount({
         // The background accepts either a password-backed master session or a
         // biometric master session with the vault key cached. It remains the
         // authority for master-vs-agent access control.
-        const response = await new Promise<{
+        const response = await sendPrivateAccountMessage<{
           success: boolean;
           account?: Account;
           error?: string;
-        }>((resolve) => {
-          chrome.runtime.sendMessage(
-            {
-              type: "addPrivateKeyAccount",
-              privateKey: normalizedKey,
-              displayName: displayName.trim() || undefined,
-            },
-            resolve,
-          );
+        }>({
+          type: "addPrivateKeyAccount",
+          privateKey: normalizedKey,
+          displayName: displayName.trim() || undefined,
         });
 
         if (!response.success || !response.account) {
@@ -324,20 +320,15 @@ function AddAccount({
 
         // The service worker verifies the active master session and encrypts
         // with its cached vault key, including after biometric unlock.
-        const response = await new Promise<{
+        const response = await sendPrivateAccountMessage<{
           success: boolean;
           account?: Account;
           error?: string;
-        }>((resolve) => {
-          chrome.runtime.sendMessage(
-            {
-              type: "addBankrAccount",
-              address: bankrAddress.trim(),
-              displayName: displayName.trim() || undefined,
-              apiKey: bankrApiKey.trim(),
-            },
-            resolve,
-          );
+        }>({
+          type: "addBankrAccount",
+          address: bankrAddress.trim(),
+          displayName: displayName.trim() || undefined,
+          apiKey: bankrApiKey.trim(),
         });
 
         if (!response.success || !response.account) {

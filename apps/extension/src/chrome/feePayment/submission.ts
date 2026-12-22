@@ -84,7 +84,7 @@ type Submission = {
   client: PimlicoClient;
   record: Omit<PendingUserOperation, "userOperationHash" | "createdAt">;
   userOperation: PackedUserOperationV07;
-  beforeBroadcast?: () => void | Promise<void>;
+  beforeBroadcast?: () => void | (() => void) | Promise<void | (() => void)>;
 };
 
 /**
@@ -111,7 +111,8 @@ async function submit(input: Submission, nonceChainId?: number): Promise<Recover
 
   try {
     await requireOrdinarySigner(input.userOperation.sender, nonceChainId);
-    await input.beforeBroadcast?.();
+    const commit = await input.beforeBroadcast?.();
+    commit?.();
   } catch (error) {
     await removePendingUserOperation(input.record.txId);
     throw error;

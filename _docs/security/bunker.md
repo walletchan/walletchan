@@ -286,3 +286,7 @@ completeness additionally requires the source group/mnemonic and matching V2
 binding/journal; unmarked incomplete Bunker records trigger recovery instead of
 being treated as an empty wallet. Final selection must match the imported source
 and chain. Existing wallet types retain their existing onboarding handlers.
+
+GridPlus can execute imported Safe transactions. Bunker additionally checks
+`safeBunker/payerPolicy.ts` because it needs signed bytes before broadcast.
+GridPlus cannot serve as the outer gas payer.

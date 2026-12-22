@@ -11,6 +11,6 @@ test("direct local swap rechecks the exact account at the broadcast boundary", a
     "utf8",
   );
   const implementation = source;
-  assert.match(implementation, /signAndBroadcastTransaction\(/);
+  assert.match(implementation, /eoaExecutionSigner\(privateKey\)\.signAndBroadcast\(/);
   assert.match(implementation, /assertLocalAccountEffectBinding\(account\)/);
 });

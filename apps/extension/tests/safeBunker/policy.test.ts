@@ -93,6 +93,10 @@ test("Bunker capability and payer policies preserve contract-account boundaries"
   assert.ok(!methods.includes("personal_sign"));
   assert.ok(!methods.includes("eth_signTypedData_v4"));
   assert.ok(!methods.includes("wallet_requestExecutionPermissions"));
+  const { isBunkerOuterPayer } = await import("../../src/chrome/safeBunker/payerPolicy");
+  const gridplus = { type: "gridplus" } as import("../../src/chrome/types").Account;
+  assert.equal(isSafeExecutorAccount(gridplus), true);
+  assert.equal(isBunkerOuterPayer(gridplus), false);
   for (const type of ["privateKey", "seedPhrase", "ledger", "trezor", "bankr", "safe", "safeBunker", "impersonator"] as const) {
     assert.equal(isSafeExecutorAccount({ type } as import("../../src/chrome/types").Account),
       ["privateKey", "seedPhrase", "ledger", "trezor"].includes(type), type);

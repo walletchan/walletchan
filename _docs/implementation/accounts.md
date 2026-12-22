@@ -121,7 +121,7 @@ simultaneously:
   decision controls during the hardware prompt. Device approval
   is bounded to ten minutes while the separate device-discovery deadline
   remains eight seconds.
-- **Force inclusion:** Ledger uses the shared single OP Stack and Arbitrum
+- **Force inclusion:** Ledger, GridPlus and Trezor use the shared single OP Stack and Arbitrum
   processors through a transaction-only raw signer. Arbitrum needs a child
   transaction approval followed by the parent Inbox approval; its later
   `forceInclusion` action uses the same hardware adapter. Device interaction
@@ -193,7 +193,7 @@ trusted `confirmSignatureRequest` route.
   No transient identifiers reach renderer or storage. Discovery retains the
   session only between its calls; terminal methods request release. Suite owns the
   transport/session lifecycle. `offscreenBridge.ts`
-  is an export-only compatibility facade; offscreen signing is Ledger-only.
+  is an export-only compatibility facade; Ledger and GridPlus use offscreen signing.
 - **Exact transaction signing:** legacy and EIP-1559 requests use the durable
   Ledger hardware lifecycle with a Trezor-specific signer. EIP-2930-only,
   force-inclusion, EIP-7702, fee-token, and sponsored routes reject before
@@ -219,9 +219,9 @@ trusted `confirmSignatureRequest` route.
   agent sessions; add/remove remains master-only and secret reveal remains
   agent-blocked. Trezor supports replacement transactions, the reduced
   WalletConnect transaction/personal/EIP-712 method set, Safe owner approval,
-  native-gas Safe execution, and single-transaction Privacy Pools paths. Safe
+  native-gas Safe execution, single force inclusion and single-transaction Privacy Pools paths. Safe
   token gas, ERC-5792/cross-dapp batches, ERC-7715,
-  multi-exit, force inclusion, sponsored transfer, and approval-cleanup
+  multi-exit, batch force inclusion, sponsored transfer, and approval-cleanup
   mutation are centrally capability-gated and background-rejected.
 - **Firefox release boundary:** the Trezor tile and route are compile-time
   absent; no Trezor setup chunk is produced. Authority-bearing background
@@ -336,3 +336,84 @@ When a dApp initiates a transaction:
 3. **PK Account**: Transaction signed locally with viem → broadcast to RPC → returns tx hash
 
 For detailed implementation of private key accounts, see [PK_ACCOUNTS.md](../PK_ACCOUNTS.md).
+
+### Private account messages
+
+`lib/privateAccountMessage.ts` sends onboarding credentials, key, seed and Bankr imports,
+seed previews and GridPlus pairing codes directly to the background using
+a one-use ticket. See the [transport checks](../security/reviews.md#account-setup-and-import-messages).
+
+### GridPlus initial onboarding (Chromium builds)
+
+`gridPlusOnboardingBegin` is restricted to a live top-level onboarding document
+and empty wallet. `setupAuthorization.ts` binds memory-only pairing stages to
+document ID, auth epoch and TTL. Pairing/address selection precedes the ordinary
+password step, with no pre-password persistence. `gridPlusCompleteOnboarding`
+consumes the ticket, initializes the normal master vault through the existing
+marker lifecycle, then invokes normal master-only GridPlus import with fresh
+wallet UID/path/address proofs. Failed incomplete setup rolls back. Closing the
+onboarding keepalive port synchronously drops its stage and revokes finalization
+authority. Existing-wallet setup and all signing authorization stay unchanged.
+
+### GridPlus build size
+
+Chromium builds reuse the background Terser formatter for
+`background.js` and `offscreen.js`, shortening local variables while preserving function, class and
+property names. The offscreen CSP check and package size limits still apply.
+Firefox skips the offscreen build.
+
+### GridPlus on-device contract decoding
+
+Legacy, EIP-1559 and type-4 signing use `gridplus/deviceReview.ts` inside
+the serialized operation. Public ABI metadata comes from bounded Sourcify
+requests. A reported proxy implementation must match a fresh configured RPC
+lookup. The selected ABI and nested calls are resolved again before the prompt
+and after approval. The browser ERC-7730 preview is independent. Recursive multicall and Safe
+CALL definitions share a budget of eight inner calls and three levels.
+Canonical ERC-7821 self-batches reuse the history decoder and batch encoder
+to bind every wallet row. The device receives only the outer execute ABI.
+Confirmation proceeds to hardware signing without another extension window.
+Only the background selects the decoder.
+
+Offscreen validates exact canonical calldata, targets and order, compiles
+the SDK RLP decoder before review and repeats validation at signing. The
+limits are 1,024 decoder bytes and 3,019 total bytes including an eight-byte
+decoder header when attached. No automatic SDK lookup or weaker retry.
+See [GridPlus](../GRIDPLUS.md) for supported layouts and build controls.
+
+### GridPlus EIP-7702 and shared EOA execution
+
+A Chromium build can withdraw features with `VITE_GRIDPLUS_DISABLE`. Privacy
+Pools routing uses the shared single-transaction capability for Shield,
+direct Unshield and public exits. Multi-exit selection, preparation and
+submission also require multi-exit and batch capabilities. The account
+opt-out blocks delegated execution. Existing master checks still apply.
+
+
+`chrome/eoaExecution/signer.ts` adapts local key and GridPlus signing below the
+existing batch coordinators. `authorization.ts` is the single atomic-batch
+delegate-recheck/default-repair owner used by ordinary and cross-dapp batching;
+`delegation.ts` prepares explicit Set/Revoke for local and hardware confirmation.
+GridPlus auth and outer approvals use SDK encodings 6 and 7, independent signature
+recovery, one pinned session epoch, live firmware >=0.18.9, unchanged device/card/
+path/pairing checks, and a post-approval nonce check. Existing delegation receives
+a final onchain check before a device-signed self-call is broadcast.
+
+Only Chromium builds grant GridPlus eip7702/erc5792Batch/crossDappBatch.
+UI planning, provider capabilities, intake and execution share the capability
+owner. Cross-dapp edits are blocked during signing and the final authorization
+checks the stored batch snapshot. Batch signing adds no public RPC method or new secret storage format. The existing crossDappBatch.accountType additionally accepts
+GridPlus; previous records remain unchanged. Chromium builds reuse the shared
+executor for direct swaps/bridges, staking and approval cleanup, plus Privacy
+Pools single and multi-exit requests. The adapter also dispatches internal typed
+data for token-gas UserOperations, sponsored transfers and master-only ERC-7715
+grants. Token-gas authorization retains the bundler's current-nonce semantics;
+all four confirmation surfaces and Safe execution share this signer. Device
+session and request authorization are checked again after device approval and
+before submission. Single force inclusion uses the hardware transaction signer.
+Batch force inclusion and raw `eth_sign` remain disabled. See
+GRIDPLUS.md for acceptance limits and recovery.
+
+### GridPlus account-wide EIP-7702 opt-out
+
+`GridPlusAccount.eip7702Disabled?: boolean` defaults to enabled when absent. Trusted wallet UI sends `gridPlusSet7702Enabled` with the exact account ID and a boolean `enabled`; background requires an unlocked, unchanged session and serializes the metadata update with account/secret workflows. An optional `bundleId` is accepted only when disabling and must identify a pending batch pinned to that GridPlus account. The first-action rejection claim covers persistence and normal batch rejection. Provider capabilities re-read the connected GridPlus account and omit batching when disabled; `wallet_sendCalls` returns atomic-not-supported before queuing. Shared execution eligibility blocks delegation setup, atomic batches/swaps and permission grants; token-paid gas offers native payment only. Device guards re-read the preference and use an in-memory revision at final release/broadcast, including disable/re-enable races; the resolved fee signer retains that revision through bundler submission. Ordinary signing and empty zero-address delegation revocation remain available. Existing delegation/grants are not revoked by the local setting.

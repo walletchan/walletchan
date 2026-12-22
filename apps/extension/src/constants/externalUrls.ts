@@ -73,6 +73,13 @@ export const FOURBYTE_DIRECTORY_API_URL =
   "https://www.4byte.directory/api/v1/signatures/";
 export const SOURCIFY_BASE = "https://sourcify.dev/server/v2/contract";
 
+// GridPlus hardware relay. Local simulator is an explicit development build only.
+declare const __WALLETCHAN_GRIDPLUS_SIMULATOR__: boolean;
+export const GRIDPLUS_RELAY_URL =
+  typeof __WALLETCHAN_GRIDPLUS_SIMULATOR__ !== "undefined" && __WALLETCHAN_GRIDPLUS_SIMULATOR__
+    ? "http://127.0.0.1:9003"
+    : "https://signing.gridpl.us";
+
 // Price data
 export const COINGECKO_PRICE_API =
   "https://api.coingecko.com/api/v3/simple/price";

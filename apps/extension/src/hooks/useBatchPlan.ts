@@ -1,3 +1,4 @@
+import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
 /**
  * Resolve the EIP-7702 plan for a PK/SP batch confirmation surface.
  *
@@ -47,112 +48,52 @@ const LOADING: BatchPlan = {
   onchainDelegate: null,
 };
 
-/**
- * The hook fires one background message on mount or when (accountId, chainId,
- * accountType) changes. The result is cached locally; the background
- * resolution itself probes onchain so multiple consecutive calls cost RPC,
- * which is why we only refresh on input change.
- */
+/** Never show a previous account or request's plan while a lookup is pending. */
 export function useBatchPlan(args: {
   accountId: string | null;
   accountType: string | null;
   chainId: number | null;
-}): BatchPlan {
-  const { accountId, accountType, chainId } = args;
-  const [plan, setPlan] = useState<BatchPlan>(LOADING);
-
+  requestId?: string;
+  singleDirect?: boolean;
+}) {
+  const { accountId, accountType, chainId, requestId, singleDirect } = args;
+  const [attempt, setAttempt] = useState(0);
+  const key = JSON.stringify([accountId, accountType, chainId, requestId, singleDirect, attempt]);
+  const [resolved, setResolved] = useState<{ key: string; plan: BatchPlan }>();
   useEffect(() => {
-    if (!accountType || !chainId) {
-      setPlan(LOADING);
-      return;
-    }
-    if (accountType === "bankr") {
-      setPlan({
-        strategy: "atomic-bankr",
-        delegate: null,
-        needsAuthorization: false,
-        source: null,
-        onchainDelegate: null,
-      });
-      return;
-    }
-    if (accountType === "impersonator") {
-      setPlan({
-        strategy: "view-only",
-        delegate: null,
-        needsAuthorization: false,
-        source: null,
-        onchainDelegate: null,
-      });
-      return;
-    }
-    if (
-      (accountType !== "privateKey" && accountType !== "seedPhrase") ||
-      !accountId
-    ) {
-      setPlan({
-        strategy: "auto-sequential",
-        delegate: null,
-        needsAuthorization: false,
-        source: null,
-        onchainDelegate: null,
-      });
-      return;
-    }
+    if (!accountType || !chainId) return;
+    const commit = (plan: BatchPlan) => setResolved({ key, plan });
+    if (accountType === "bankr") return commit({ ...LOADING, strategy: "atomic-bankr" });
+    if (accountType === "impersonator") return commit({ ...LOADING, strategy: "view-only" });
+    const fallback: BatchPlan = { ...LOADING, strategy: "auto-sequential" };
+    if (!supportsEoa7702Execution(accountType) || !accountId || singleDirect) return commit(fallback);
 
     let cancelled = false;
-    setPlan(LOADING);
-    chrome.runtime.sendMessage(
-      { type: "getDelegationStatus", accountId, chainId },
-      (
-        result:
-          | {
-              success: true;
-              delegate: Address | null;
-              source: "onchain" | "default" | "none";
-              needsAuthorization: boolean;
-              onchainDelegate: Address | null;
-            }
-          | { success: false; error: string }
-          | undefined,
-      ) => {
-        if (cancelled) return;
-        if (!result || !result.success) {
-          // Treat unknown / errored as auto-sequential — the confirm handler
-          // would fall back anyway, and we don't want to block the UI.
-          setPlan({
-            strategy: "auto-sequential",
-            delegate: null,
-            needsAuthorization: false,
-            source: null,
-            onchainDelegate: null,
-          });
-          return;
-        }
-        if (result.delegate) {
-          setPlan({
+    function read(retry: boolean) {
+      chrome.runtime.sendMessage(
+        { type: "getDelegationStatus", accountId, chainId },
+        (result?: import("@/chrome/delegation/types").DelegationStatusResponse | { success: false }) => {
+          const failed = chrome.runtime.lastError;
+          if (cancelled) return;
+          if (failed || !result?.success || !result.delegate) {
+            if (retry) return read(false);
+            return commit(fallback);
+          }
+          commit({
             strategy: "atomic-7702",
             delegate: result.delegate,
             needsAuthorization: result.needsAuthorization,
             source: result.source,
             onchainDelegate: result.onchainDelegate,
           });
-        } else {
-          setPlan({
-            strategy: "auto-sequential",
-            delegate: null,
-            needsAuthorization: false,
-            source: result.source,
-            onchainDelegate: result.onchainDelegate,
-          });
-        }
-      },
-    );
+        },
+      );
+    }
+    read(accountType === "gridplus");
+    return () => { cancelled = true; };
+  }, [key, accountId, accountType, chainId, singleDirect]);
 
-    return () => {
-      cancelled = true;
-    };
-  }, [accountId, accountType, chainId]);
-
-  return plan;
+  const plan = resolved?.key === key ? resolved.plan : LOADING;
+  const unavailable = accountType === "gridplus" && !singleDirect && plan.strategy === "auto-sequential";
+  return { ...plan, unavailable, retry: () => setAttempt(n => n + 1) };
 }

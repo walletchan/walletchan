@@ -1,7 +1,7 @@
 import { numberToHex, type SignedAuthorization } from "viem";
 
 import { assertAutomaticEip7702AuthorizationAllowed } from "../delegatedAuthorityPolicy";
-import { signEip7702Authorization } from "../localSigner";
+import { eoaExecutionSigner, type EoaSigningMaterial } from "../eoaExecution/signer";
 import type { CustomChainMeta } from "../localSigning/types";
 import { WALLETCHAN_OFFICIAL_DELEGATE } from "./constants";
 import type { Eip7702Authorization, Hex } from "./pimlicoTypes";
@@ -51,7 +51,7 @@ export function toPimlicoEip7702Authorization(
  * outer transaction sender and does not increment the EOA nonce first.
  */
 export async function signFeePaymentEip7702Authorization(
-  privateKey: Hex,
+  privateKey: EoaSigningMaterial,
   params: {
     chainId: number;
     currentEoaNonce: number;
@@ -63,7 +63,7 @@ export async function signFeePaymentEip7702Authorization(
     throw new Error("EIP-7702 authorization nonce must be a safe integer");
   }
   assertAutomaticEip7702AuthorizationAllowed(WALLETCHAN_OFFICIAL_DELEGATE);
-  const authorization = await signEip7702Authorization(privateKey, {
+  const authorization = await eoaExecutionSigner(privateKey).signAuthorization({
     contractAddress: WALLETCHAN_OFFICIAL_DELEGATE,
     chainId: params.chainId,
     nonce: params.currentEoaNonce,

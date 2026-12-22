@@ -21,7 +21,7 @@ export async function validateExternalSignatureTypedData(
     signature.method !== "eth_signTypedData_v4"
   ) return { valid: true };
 
-  // Match MetaMask's EOA-only protected list. Imported Safes are legitimate
+  // Protect direct signing EOAs. Imported Safes are legitimate
   // verifying contracts for owner signatures, not direct signing accounts.
   // Imported EOAs retain their authority regardless of local delegation settings.
   const accounts = await getAccounts();

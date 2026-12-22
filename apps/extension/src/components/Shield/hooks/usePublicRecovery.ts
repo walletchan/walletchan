@@ -1,3 +1,4 @@
+import { supportsPrivacyMultiExit } from "@/chrome/hardware/accountCapabilities";
 import { useCallback, useState } from "react";
 import type { ShieldSourceAccount } from "../model/shieldQuote";
 import { isPrivacyAuthRequiredResponse } from "../model/shieldQuote";
@@ -57,7 +58,7 @@ export function usePublicRecovery(
       !account ||
       !selectedPreview ||
       selectedPreviews.length > 8 ||
-      ((account.type === "ledger" || account.type === "trezor") &&
+      (!supportsPrivacyMultiExit(account.type) &&
         selectedPreviews.length > 1) ||
       !isPrivacyPoolsMutationAccountType(account.type) ||
       selectedPreviews.some((preview) =>

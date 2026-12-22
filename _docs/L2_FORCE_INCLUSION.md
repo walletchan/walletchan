@@ -32,10 +32,10 @@ Force inclusion is available for OP Stack chains that have a portal contract def
 
 ## Supported Account Types
 
-- **Bankr API** — Deposit tx params are encoded and submitted as an L1 transaction via the Bankr API. **Restricted to L1 chains in `BANKR_SUPPORTED_CHAIN_IDS`** (currently Ethereum mainnet only). Force inclusion of testnets requires PK/Seed or Ledger because Bankr API can't broadcast to Sepolia.
+- **Bankr API** — Deposit tx params are encoded and submitted as an L1 transaction via the Bankr API. **Restricted to L1 chains in `BANKR_SUPPORTED_CHAIN_IDS`** (currently Ethereum mainnet only). Force inclusion of testnets requires PK/Seed or a supported hardware wallet because Bankr API can't broadcast to Sepolia.
 - **Private Key** — Deposit tx is signed locally and broadcast to L1 RPC
 - **Seed Phrase** — Same as Private Key (derived key)
-- **Ledger** — Single deposits use device-approved parent transactions; pending requests remain retryable until approval. Batch deposits remain excluded.
+- **Ledger, GridPlus and Trezor** — Single deposits use device-approved parent transactions; pending requests remain retryable until approval. Batch deposits remain excluded.
 - **Impersonator** — Not supported (cannot sign/submit)
 
 The gear icon visibility is gated by `isForceInclusionSupportedForAccount(l2ChainId, accountType)` in `chainRegistry.ts`, which combines the chain check with the per-account L1-reachability check. The backend confirm handlers (`handleConfirmTransactionAsync`, `handleConfirmBatchTransaction`) re-validate this server-side as defense in depth.
@@ -43,7 +43,12 @@ The gear icon visibility is gated by `isForceInclusionSupportedForAccount(l2Chai
 The exhaustive `ACCOUNT_TYPE_CAPABILITIES` table now declares single transport
 and batch eligibility. Raw-capable types must implement `RAW_FORCE_INCLUSION_SIGNERS`;
 new account types cannot silently inherit a default. Batch UI passes `"batch"`
-to the shared capability gate. See `LEDGER.md` for hardware and manual QA details.
+to the shared capability gate. GridPlus and Trezor require Chromium.
+On OP Stack the device signs the parent deposit. On Arbitrum it signs the
+child transaction first, then the parent Inbox call containing those bytes.
+If the message is still pending after the delay, the separate force action
+requires another parent approval. See `LEDGER.md`, `GRIDPLUS.md` and `TREZOR.md`
+for hardware and manual QA details.
 
 ## Architecture
 
@@ -328,7 +333,7 @@ the missing balance is for gas or transaction value.
 
 ## Batch Transaction Support
 
-Force inclusion works with ERC-5792 batch transactions (`wallet_sendCalls`). The gear icon appears in `BatchTransactionConfirmation.tsx` when the chain supports force inclusion and the active account isn't an Impersonator.
+Force inclusion works with ERC-5792 batch transactions (`wallet_sendCalls`). The gear icon appears in `BatchTransactionConfirmation.tsx` when the chain supports force inclusion and the account passes the batch capability check. Ledger, Trezor and GridPlus support single deposits only.
 
 Non-atomic batches with many dependent calls (e.g. `approve → swap`) are the highest-stakes case: each call becomes its own L1 deposit, and the L2 `_gasLimit` baked into each portal call directly drives the L1 burn cost. This section explains how we get those values right.
 

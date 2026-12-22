@@ -1,10 +1,13 @@
+import { shouldConfirmSimulationFailure } from "@/components/RequestConfirmation/simulationFailure";
 import { Button, Spinner } from "@chakra-ui/react";
 import { SimulationFailureConfirmButton } from "@/components/RequestConfirmation/SimulationFailureConfirmButton";
 
 interface ConfirmActionProps {
   customConfirm: boolean;
   confirmDisabledReason: string | null;
-  simulationFailed: boolean;
+  simulationReverted: boolean;
+  gasEstimateFailed: boolean;
+  authorizingDelegation?: boolean;
   submitting: boolean;
   onConfirm: () => void;
 }
@@ -12,7 +15,9 @@ interface ConfirmActionProps {
 export function ConfirmAction({
   customConfirm,
   confirmDisabledReason,
-  simulationFailed,
+  simulationReverted,
+  gasEstimateFailed,
+  authorizingDelegation,
   submitting,
   onConfirm,
 }: ConfirmActionProps) {
@@ -24,7 +29,8 @@ export function ConfirmAction({
       label={customConfirm ? "Confirm batch" : "Confirm"}
       onConfirm={onConfirm}
       requestKind="batch"
-      simulationFailed={simulationFailed}
+      simulationFailed={shouldConfirmSimulationFailure({ simulationReverted, gasEstimateFailed })}
+      authorizingDelegation={authorizingDelegation}
     />
   );
 }

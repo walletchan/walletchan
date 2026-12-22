@@ -112,6 +112,10 @@ test(
         new URL("./fixtures/SimulationAssets.sol", import.meta.url),
         join(dir, "SimulationAssets.sol"),
       );
+      await cp(
+        new URL("../gridplus/fixtures/Atomic.sol", import.meta.url),
+        join(dir, "Atomic.sol"),
+      );
       execFileSync(
         "forge",
         [
@@ -166,6 +170,52 @@ test(
       const owner: Address = "0x1111111111111111111111111111111111111111";
       const peer: Address = "0x2222222222222222222222222222222222222222";
       const token = fixtures.Fixture1155.address;
+      await t.test("delegated ERC-7821 self-call uses the actual execution verdict", async () => {
+        const { encodeBatchCalls } = await import("../../src/chrome/batch/batchTxEncoding");
+        const sender = "0x8888888888888888888888888888888888888888";
+        const delegate = "0x9999999999999999999999999999999999999999";
+        const atomic = JSON.parse(await readFile(join(dir, "out", "Atomic.sol", "Atomic.json"), "utf8"));
+        await rpc("anvil_setCode", [delegate, atomic.deployedBytecode.object]);
+        await rpc("anvil_setCode", [sender, `0xef0100${delegate.slice(2)}`]);
+        await rpc("anvil_setBalance", [sender, "0x10"]);
+        const { data } = encodeBatchCalls([
+          { to: peer, value: "0x3", data: "0x" },
+          {
+            to: fixtures.Fixture20.address,
+            data: encodeFunctionData({
+              abi: fixtures.Fixture20.abi,
+              functionName: "transfer",
+              args: [peer, 37n],
+            }),
+          },
+        ], sender);
+        const tx = { from: sender, to: sender, data, chainId: 31337 };
+        await client.call({ account: sender, to: sender, data: data as Hex });
+        const preview = await simulateAssetChanges(tx, sender);
+        assert.equal(preview.simulationFailed, false);
+        assert.equal(preview.txSuccess, true);
+        assert.equal(preview.nativeChange?.rawDelta, "-3");
+        assert.equal(preview.tokenChanges[0]?.rawDelta, "-37");
+        // The identical inner transfer succeeds in isolation, but this delegate rejects outer value.
+        const rejected = await simulateAssetChanges({ ...tx, value: "0x1" }, sender);
+        assert.equal(rejected.simulationFailed, false);
+        assert.equal(rejected.txSuccess, false);
+        assert.equal(rejected.nativeChange, null);
+        assert.deepEqual(rejected.tokenChanges, []);
+        assert.deepEqual(rejected.approvalChanges, []);
+
+        // A valid ABI prefix with trailing bytes must not yield a partial preview.
+        const ambiguous = await simulateAssetChanges({ ...tx, data: data + "00" }, sender);
+        assert.equal(ambiguous.simulationFailed, true);
+        assert.equal(ambiguous.txSuccess, true);
+        assert.equal(ambiguous.nativeChange, null);
+
+        await rpc("anvil_setCode", [sender, "0x"]);
+        const inactive = await simulateAssetChanges(tx, sender);
+        assert.equal(inactive.simulationFailed, true);
+        assert.equal(inactive.txSuccess, true);
+        assert.deepEqual(inactive.tokenChanges, []);
+      });
       const mint = JSON.parse(
         await readFile(
           join(dir, "out", "SimulationAssets.sol", "ConstructorMint.json"),

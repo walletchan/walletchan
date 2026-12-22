@@ -400,11 +400,11 @@ These must always hold true. Violations indicate a security bug.
     Agent and impersonator accounts fail before
     relayer quote/proof publication or signing. Sepolia Bankr accounts also
     fail before mutation. Production Bankr, private-key, seed-phrase, Ledger,
-    and Trezor accounts may act only for an exact pinned original depositor.
+    Trezor and GridPlus accounts may act only for an exact pinned original depositor.
     Private-key/seed accounts share one bounded raw-RPC path, Bankr uses its
     separately authorized submission path, and Ledger/Trezor use guarded
-    single-transaction hardware paths. Neither can enter the atomic
-    multi-commitment batch path.
+    single-transaction hardware paths. GridPlus can also sign atomic multi-exit
+    batches when its single-exit, multi-exit and batch capabilities are enabled.
     Local note records are canonicalized by immutable deposit lineage and the
     greatest withdrawal index. Same-index commitment forks fail closed;
     materialization cannot recreate a superseded index-zero note for an already
@@ -540,10 +540,10 @@ These must always hold true. Violations indicate a security bug.
     and the strict on-chain deadline, and matches the saved preimage against the
     canonical L1 receipt before signing `SequencerInbox.forceInclusion`.
 
-    Ledger single force inclusion reuses these protocol processors through the
+    Single hardware force inclusion reuses these protocol processors through the
     exhaustive raw-signer factory table. The capability table requires an
     explicit transport and batch decision for every account type; enabling a
-    new raw signer without a factory fails compilation. The Ledger device signs
+    new raw signer without a factory fails compilation. Ledger, Trezor and GridPlus sign
     child/parent transactions outside the wallet-secret lock, with epoch/live
     session, exact account/address/device/path and cancellation checks before
     and after each device prompt. Final authorization and publication run under

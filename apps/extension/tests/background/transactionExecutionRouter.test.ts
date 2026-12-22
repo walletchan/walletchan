@@ -279,6 +279,8 @@ test("all transaction execution paths share the exact transaction claim", async 
       { gasLimit: "0x5208" },
       false,
       13,
+      "native",
+      undefined,
     ],
     [
       "trezor",
@@ -289,6 +291,8 @@ test("all transaction execution paths share the exact transaction claim", async 
       { gasLimit: "0x5208" },
       false,
       14,
+      "native",
+      undefined,
     ],
     [
       "impersonated",

@@ -349,3 +349,7 @@ account selection, onboarding completion and wallet-opening behavior.
 During Bunker setup, pagehide requests best-effort owner-bound rollback. The
 existing initialization-marker recovery remains the fallback after a crash or
 closed page; committed accounts remain protected by structural completeness.
+
+GridPlus can execute imported Safe transactions. Bunker additionally checks
+`safeBunker/payerPolicy.ts` because it needs signed bytes before broadcast.
+GridPlus cannot serve as the outer gas payer.

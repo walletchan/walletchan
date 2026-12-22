@@ -189,13 +189,13 @@ export function createBackgroundMessagePipeline(
         sender,
         sendResponse,
       );
-    if (accountManagementRoute.handled) {
-      return accountManagementRoute.keepChannelOpen;
-    }
+    if (accountManagementRoute.handled) return accountManagementRoute.keepChannelOpen;
 
     const ledgerRoute = routes.routeBackgroundLedgerMessage(message, sendResponse);
     if (ledgerRoute.handled) return ledgerRoute.keepChannelOpen;
 
+    const gridPlusRoute = routes.routeGridPlusMessage(message, sender, sendResponse);
+    if (gridPlusRoute.handled) return gridPlusRoute.keepChannelOpen;
     const bunkerRoute = routes.routeBackgroundSafeBunkerMessage(message, sender, sendResponse);
     if (bunkerRoute.handled) return bunkerRoute.keepChannelOpen;
     const trezorRoute = routes.routeBackgroundTrezorMessage(message, sendResponse);

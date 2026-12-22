@@ -15,7 +15,7 @@
 WalletChan will add `safe` as a first-class account type for existing Safe
 multisig wallets. A Safe is the selected wallet address shown to dapps and the
 source of assets and calls. Existing WalletChan private-key, seed-phrase,
-Ledger, and Bankr accounts act as linked owner signers. An impersonator account can
+Ledger, Trezor, GridPlus and Bankr accounts act as linked owner signers. An impersonator account can
 help discover or observe a Safe, but can never approve or execute for it.
 
 The first complete release is **Bring your existing Safe**. Users can:
@@ -53,7 +53,7 @@ questions.
 | Initial audience | Users bringing an already deployed Safe. Safe creation is out of scope. |
 | Chain model | One visual account may group the same address across chains, but configuration and authority are stored and verified independently per chain. |
 | Discovery | User-initiated only. The user selects exactly one local signing account per owner lookup, with a privacy disclosure. Manual import is always available. |
-| Signing support | Private-key, seed-phrase, Ledger, and Bankr owners must all pass before signing support ships. Impersonators remain observe-only. |
+| Signing support | Private-key, seed-phrase, Ledger, Trezor, GridPlus and Bankr owners must all pass before signing support ships. Impersonators remain observe-only. |
 | Approval UX | One explicit authorization per owner. No “approve all owners” action. |
 | Service role | Safe Transaction Service coordinates proposals and confirmations; onchain Safe state remains authoritative. |
 | Transaction integrity | Rebuild and hash every proposal locally. Never trust a service-provided hash, decoded call, owner list, or confirmation without verification. |
@@ -65,23 +65,7 @@ questions.
 
 ## 3. Why this product shape
 
-### 3.1 Local wallet UX review
-
-The implementation plan was informed by the repositories in
-`~/blockchain/wallets` at these commits:
-
-| Wallet | Commit | Relevant UX |
-| --- | --- | --- |
-| Ambire | `54db83b1fdb54db345e418cf930cf8edcd9c810a` | Paste a Safe address, probe supported networks as the user types, show deployed-chain icons, warn when modules force view-only behavior, and import into the common account model. |
-| Rabby | `69cd2655d634ee9d8b838015d97df53e11364264` | Paste and scan a Safe across chains, show discovered chains before import, provide a dedicated transaction/message queue, show threshold progress, select one available owner at a time, and support replace/reject/execute actions. |
-
-Files inspected:
-
-- Ambire `SafeImportScreen.tsx`, `controllers/safe/safe.ts`,
-  `libs/account/Safe.ts`, `libs/safe/safe.ts`, and `signAccountOp.ts`.
-- Rabby `ImportGnosisAddress/index.tsx`, `GnosisQueue/`,
-  `GnosisDrawer.tsx`, `eth-gnosis-keyring.ts`, and the Gnosis methods in
-  `background/controller/wallet.ts`.
+### 3.1 Import and approval requirements
 
 WalletChan will adopt:
 
@@ -92,7 +76,7 @@ WalletChan will adopt:
 - explicit selection of the owner adding the next approval; and
 - separate actions for propose, approve, replace, and execute.
 
-WalletChan will improve on the reviewed UX by:
+Additional WalletChan requirements:
 
 - showing owners, threshold, linked WalletChan signers, and security extensions
   before import rather than only listing chains;
@@ -121,7 +105,7 @@ pretending the Safe behaves like an EOA.
 - Make an existing Safe a first-class WalletChan account.
 - Work on the intersection of WalletChan-enabled chains and verified canonical
   Safe deployments; never infer configuration from another chain.
-- Link all matching private-key, seed-phrase, Ledger, and Bankr owner accounts.
+- Link all matching private-key, seed-phrase, Ledger, Trezor, GridPlus and Bankr owner accounts.
 - Preserve WalletChan's clear-signing, simulation, account pinning, session
   restoration, and agent-password boundaries.
 - Coordinate proposals bidirectionally with Safe{Wallet}.
@@ -208,7 +192,7 @@ manual-address path so discovery results remain the only competing content.
 
 `Find by owner account` uses a home-selector-style trigger with a right
 chevron. It opens a dedicated picker containing only private-key, seed-phrase,
-Ledger, and Bankr accounts. Selecting an account immediately begins discovery; there
+Ledger, Trezor, GridPlus and Bankr accounts. Selecting an account immediately begins discovery; there
 is no second confirmation button. The full-screen picker keeps the privacy note
 short: “Sent directly to Safe for this search.”
 
@@ -680,7 +664,7 @@ discovery.ts                manual probing and opt-in owner discovery
 transactionBuilder.ts       calls -> Safe transaction fields and local hash
 multiSend.ts                strict canonical batch encode/decode
 signatureValidation.ts      EOA recovery, owner checks, sorting/packing
-ownerAuthorization.ts       PK/seed/Ledger/Trezor/Bankr signer routing and final rechecks
+ownerAuthorization.ts       PK/seed/Ledger/Trezor/GridPlus/Bankr signer routing and final rechecks
 serviceClient.ts            bounded direct official Safe service client
 serviceValidation.ts        schema, hash, and confirmation validation
 proposalLifecycle.ts        propose/approve/publish/reconcile orchestration
@@ -857,7 +841,7 @@ Any material change invalidates the review.
 | Bankr | Yes | Required before ship | Only if direct execution capability is verified | Exact `/wallet/sign` Safe EIP-712/hash behavior, recovered signer, current credential tag, session restoration |
 
 Ordinary Safe transaction approval may use an agent password only after an
-explicit policy test proves parity for PK, seed, Ledger, and Bankr owner paths. Safe
+explicit policy test proves parity for PK, seed, Ledger, Trezor, GridPlus and Bankr owner paths. Safe
 configuration changes remain master-only when introduced later. Private key
 and seed reveal remain blocked for agent passwords.
 
@@ -948,7 +932,7 @@ contracts and unsupported configurations fail closed.
 1. Add the Safe Add Account tile and two entry paths.
 2. Implement manual chain-prefixed/ordinary address probing with partial
    failure handling.
-3. Implement opt-in owner discovery for PK, seed, Ledger, and Bankr addresses.
+3. Implement opt-in owner discovery for PK, seed, Ledger, Trezor, GridPlus and Bankr addresses.
 4. Auto-link matching signing accounts by normalized address and account ID.
 5. Build the import review, capability badge, security screen, and remove flow.
 6. Cache completed background verification behind bounded, expiring opaque
@@ -995,7 +979,7 @@ fixtures byte-for-byte.
 5. Publish first proposals and later confirmations idempotently.
 6. Add signed-offchain/waiting/ready outcomes and notifications.
 
-Gate: PK, seed, Ledger, and Bankr owners can create and confirm proposals visible in
+Gate: PK, seed, Ledger, Trezor, GridPlus and Bankr owners can create and confirm proposals visible in
 Safe{Wallet}; impersonators and mismatched cached credentials cannot sign.
 
 ### Step 7 — Execution
@@ -1061,10 +1045,11 @@ runs for:
 - private-key owner;
 - seed-phrase owner;
 - Ledger owner with automated no-device coverage plus real-device QA;
-- Trezor owner with automated no-device coverage plus real-device QA; and
+- Trezor owner with automated no-device coverage plus real-device QA;
+- GridPlus owner with automated no-device coverage plus Lattice1/SafeCard QA; and
 - impersonator/view-only negative path.
 
-Also test one Safe linked to all five signing types and prove that each
+Also test one Safe linked to all six signing types and prove that each
 approval requires the intended account's current credential.
 
 ### 15.2 Safe configurations

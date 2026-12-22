@@ -1,3 +1,7 @@
+import { prepareDelegationTransaction } from "../eoaExecution/delegation";
+import { resolveEoaExecutionSigner } from "../eoaExecution/signer";
+import { captureEip7702DelegationAuthorization, assertDelegatedAuthorityMasterAuthorization } from "../delegatedAuthorityPolicy";
+import { cancelGridPlusOperation, ensureGridPlusSigningSession } from "../gridplus/client";
 import { getStoredResolvedChainById } from "@/lib/chains";
 import { getAccountById } from "../accountStorage";
 import { attachClearSignedMetaToHistory } from "../clearSignedMetaSnapshot";
@@ -15,14 +19,14 @@ import {
   guardPendingRequestEffectLease,
   type PendingRequestEffectLease,
 } from "../requests/pendingRequestResolution";
-import { enforcePendingRequestAuthorizationAtConfirmation } from "../requests/pendingRequestLifecycle";
+import { capturePendingRequestAuthorizationCommitSnapshot, enforcePendingRequestAuthorizationAtConfirmation } from "../requests/pendingRequestLifecycle";
 import {
   getPendingTxRequestById,
   removePendingTxRequest,
   type PendingTxRequest,
 } from "../requests/pendingTxStorage";
 import { addTxToHistory, updateTxInHistory } from "../txHistoryStorage";
-import type { LedgerAccount, TrezorAccount } from "../types";
+import type { LedgerAccount, TrezorAccount, GridPlusAccount } from "../types";
 import { lookupFunctionName } from "../transactions/displayMetadata";
 import { handleTransactionFailure } from "../transactions/failure";
 import {
@@ -61,7 +65,7 @@ import { validateTransactionNonceSelection } from "../transactions/noncePolicy";
 import { replacementGasSelectionError } from "@/lib/transactionReplacement";
 
 type ConfirmationResult = { success: boolean; error?: string };
-type HardwareProvider = "ledger" | "trezor";
+type HardwareProvider = "ledger" | "trezor" | "gridplus";
 
 /** Confirms one pinned Ledger transaction and starts device execution. */
 export async function handleConfirmTransactionAsyncLedger(
@@ -72,6 +76,8 @@ export async function handleConfirmTransactionAsyncLedger(
   gasOverrides?: GasOverrides,
   forceInclusion?: boolean,
   nonce?: unknown,
+  feePaymentToken?: "native" | "token",
+  feePaymentQuoteId?: string,
 ): Promise<ConfirmationResult> {
   return handleConfirmHardwareTransaction(
     "ledger",
@@ -82,6 +88,8 @@ export async function handleConfirmTransactionAsyncLedger(
     gasOverrides,
     forceInclusion,
     nonce,
+    feePaymentToken,
+    feePaymentQuoteId,
   );
 }
 
@@ -94,6 +102,8 @@ export async function handleConfirmTransactionAsyncTrezor(
   gasOverrides?: GasOverrides,
   forceInclusion?: boolean,
   nonce?: unknown,
+  feePaymentToken?: "native" | "token",
+  feePaymentQuoteId?: string,
 ): Promise<ConfirmationResult> {
   return handleConfirmHardwareTransaction(
     "trezor",
@@ -104,6 +114,33 @@ export async function handleConfirmTransactionAsyncTrezor(
     gasOverrides,
     forceInclusion,
     nonce,
+    feePaymentToken,
+    feePaymentQuoteId,
+  );
+}
+
+export async function handleConfirmTransactionAsyncGridPlus(
+  txId: string,
+  password: string,
+  _tabId?: number,
+  functionName?: string,
+  gasOverrides?: GasOverrides,
+  forceInclusion?: boolean,
+  nonce?: unknown,
+  feePaymentToken?: "native" | "token",
+  feePaymentQuoteId?: string,
+): Promise<ConfirmationResult> {
+  return handleConfirmHardwareTransaction(
+    "gridplus",
+    txId,
+    password,
+    _tabId,
+    functionName,
+    gasOverrides,
+    forceInclusion,
+    nonce,
+    feePaymentToken,
+    feePaymentQuoteId,
   );
 }
 
@@ -116,6 +153,8 @@ async function handleConfirmHardwareTransaction(
   gasOverrides?: GasOverrides,
   forceInclusion?: boolean,
   nonce?: unknown,
+  feePaymentToken?: "native" | "token",
+  feePaymentQuoteId?: string,
 ): Promise<ConfirmationResult> {
   if (processingTxIds.has(txId)) {
     return { success: false, error: "Transaction already being processed" };
@@ -138,16 +177,16 @@ async function handleConfirmHardwareTransaction(
     );
   }
   if (forceInclusion) {
-    if (provider === "trezor") return fail("Force inclusion is not supported for Trezor accounts");
+    if (feePaymentToken === "token") return fail("Force inclusion requires native gas payment");
     const { isForceInclusionSupportedForAccount } = await import("@/constants/chainRegistry");
     if (!isForceInclusionSupportedForAccount(pending.tx.chainId, pinned.account.type)) {
       return fail("Chain does not support force inclusion for this account");
     }
-    if (pending.replacement || pending.privacyShieldMeta || pending.privacyRagequitMeta || pending.privacyUnshieldMeta) {
+    if (pending.delegation7702Meta || pending.replacement || pending.privacyShieldMeta || pending.privacyRagequitMeta || pending.privacyUnshieldMeta) {
       return fail("Force inclusion is unavailable for this transaction");
     }
   }
-  if (pending.delegation7702Meta) {
+  if (pending.delegation7702Meta && provider !== "gridplus") {
     return fail(
       provider === "ledger"
         ? "EIP-7702 delegation is not supported for Ledger accounts"
@@ -171,18 +210,33 @@ async function handleConfirmHardwareTransaction(
   );
   if (replacementGasError) return fail(replacementGasError);
 
+  let feePaymentQuote;
+  if (feePaymentToken === "token") {
+    if (provider !== "gridplus" || forceInclusion || nonce !== undefined || pending.replacement || pending.delegation7702Meta || pending.privacyShieldMeta || pending.privacyRagequitMeta || pending.privacyUnshieldMeta) return fail("Token gas payment is unavailable for this transaction");
+    try {
+      const { consumeFeePaymentQuote, feePaymentSingleCalls } = await import("../feePayment/quotes");
+      feePaymentQuote = consumeFeePaymentQuote({ quoteId: feePaymentQuoteId ?? "", family: "transaction", requestId: txId, account: pinned.account, calls: feePaymentSingleCalls(pending) });
+    } catch (error) { return fail(error instanceof Error ? error.message : "Invalid fee-token quote"); }
+  }
   const privacyAuthorization = await authorizePrivacyConfirmation(pending);
   if (!privacyAuthorization.ok) return fail(privacyAuthorization.error);
 
   try {
     if (provider === "ledger") {
       await ensureLedgerSigningSession(password);
+    } else if (provider === "gridplus") {
+      await ensureGridPlusSigningSession(password);
     } else {
       await ensureTrezorSigningSession(password);
     }
   } catch (error) {
     return fail(error instanceof Error ? error.message : "Wallet must be unlocked");
   }
+
+  let delegatedAuthorityEpoch: string | undefined;
+  try {
+    if (pending.delegation7702Meta) delegatedAuthorityEpoch = await captureEip7702DelegationAuthorization(pending.delegation7702Meta);
+  } catch (error) { return fail(error instanceof Error ? error.message : "Master unlock required"); }
 
   const authorization = await enforcePendingRequestAuthorizationAtConfirmation(
     "transaction",
@@ -192,11 +246,21 @@ async function handleConfirmHardwareTransaction(
   const effectLease = beginPendingRequestEffectLease("transaction", txId);
   if (!effectLease) return fail("Wallet reset is in progress");
 
-  if (forceInclusion && pinned.account.type === "ledger") {
-    const { processLedgerForceInclusion } = await import("./forceInclusion");
-    return processLedgerForceInclusion({ txId, pending, account: pinned.account, gasOverrides, effectLease });
+  if (forceInclusion) {
+    const { processHardwareForceInclusion } = await import("./forceInclusion");
+    return processHardwareForceInclusion({ txId, pending, account: pinned.account, gasOverrides, effectLease });
   }
 
+  if (feePaymentQuote && pinned.account.type === "gridplus") {
+    try {
+      const { resolveGridPlusFeePaymentSigner } = await import("../feePayment/signing");
+      const signer = await resolveGridPlusFeePaymentSigner(pinned.account, password, txId);
+      await removePendingTxRequest(txId);
+      const { processUsdcTransactionInBackground } = await import("../feePayment/execution");
+      void processUsdcTransactionInBackground({ txId, pending, signer, functionName, effectLease, quote: feePaymentQuote });
+      return { success: true };
+    } catch (error) { effectLease.release(); return fail(error instanceof Error ? error.message : "Token gas payment failed"); }
+  }
   return processLedgerTransaction({
     provider,
     txId,
@@ -206,6 +270,7 @@ async function handleConfirmHardwareTransaction(
     gasOverrides,
     nonce: nonceSelection.nonce,
     effectLease,
+    delegatedAuthorityEpoch,
     privacyShieldAuthorization: privacyAuthorization.shield,
     privacyRagequitAuthorization: privacyAuthorization.ragequit,
     privacyDirectUnshieldAuthorization: privacyAuthorization.directUnshield,
@@ -214,9 +279,10 @@ async function handleConfirmHardwareTransaction(
 
 async function processLedgerTransaction(input: {
   provider: HardwareProvider;
+  delegatedAuthorityEpoch?: string;
   txId: string;
   pending: PendingTxRequest;
-  account: LedgerAccount | TrezorAccount;
+  account: LedgerAccount | TrezorAccount | GridPlusAccount;
   functionName?: string;
   gasOverrides?: GasOverrides;
   nonce?: number;
@@ -239,7 +305,7 @@ async function processLedgerTransaction(input: {
     privacyDirectUnshieldAuthorization,
   } = input;
   const hardwareOperationId =
-    provider === "trezor" ? createTrezorOperationId() : txId;
+    provider !== "ledger" ? createTrezorOperationId() : txId;
   const abortController = new AbortController();
   activeAbortControllers.set(txId, abortController);
   abortController.signal.addEventListener(
@@ -248,7 +314,7 @@ async function processLedgerTransaction(input: {
       void (
         provider === "ledger"
           ? cancelLedgerOperation(txId)
-          : cancelTrezorOperation(hardwareOperationId)
+          : provider === "gridplus" ? cancelGridPlusOperation(hardwareOperationId) : cancelTrezorOperation(hardwareOperationId)
       ).catch(() => undefined),
     { once: true },
   );
@@ -277,18 +343,27 @@ async function processLedgerTransaction(input: {
         : reserveNonce(account.address, pending.tx.chainId, nonceOverride);
     let result;
     try {
+      if (input.delegatedAuthorityEpoch) assertDelegatedAuthorityMasterAuthorization(input.delegatedAuthorityEpoch);
+      const eoaSigner = account.type === "gridplus" ? await resolveEoaExecutionSigner(account, "", hardwareOperationId) : undefined;
+      const preparedTx = eoaSigner
+        ? await prepareDelegationTransaction(eoaSigner,
+            { ...txForHistory, data: pending.tx.data ?? "0x", value: pending.tx.value ?? "0x0", nonce }, pending.delegation7702Meta, resolvedChain?.rpcUrl)
+        : { ...pending.tx, data: pending.tx.data ?? "0x", value: pending.tx.value ?? "0x0", nonce };
+      let gridPlusCommit: (() => void) | undefined;
       const signerInput = {
         opId: hardwareOperationId,
         account,
-        tx: { ...pending.tx, nonce },
-        gasOverrides,
+        tx: preparedTx,
+        gasOverrides: pending.delegation7702Meta ? undefined : gasOverrides,
         beforeBroadcast: async () => {
+          const source = account.type === "gridplus" ? await capturePendingRequestAuthorizationCommitSnapshot(pending) : undefined;
           const latest = await getAccountById(account.id);
           if (
             !latest ||
             latest.type !== account.type ||
             latest.address.toLowerCase() !== account.address.toLowerCase() ||
             latest.deviceId !== account.deviceId ||
+            (account.type === "gridplus" && (latest.type !== "gridplus" || latest.walletUid !== account.walletUid)) ||
             latest.hdPath !== account.hdPath
           ) {
             throw new Error("Pending request account is no longer available");
@@ -323,6 +398,7 @@ async function processLedgerTransaction(input: {
             bundleIndex: pending.bundleIndex,
             replacement: pending.replacement,
             accountId: pending.accountId,
+            erc7715PermissionRevokeMeta: pending.erc7715PermissionRevokeMeta,
             privacyRagequitMeta: pending.privacyRagequitMeta
               ? { version: 1 }
               : undefined,
@@ -352,7 +428,13 @@ async function processLedgerTransaction(input: {
             pending,
             privacyDirectUnshieldAuthorization,
           );
-          effectGuard.beginEffect();
+          const commit = () => {
+            if (source && !source.isCurrent()) throw new Error("Request source authorization changed during signing");
+            if (input.delegatedAuthorityEpoch) assertDelegatedAuthorityMasterAuthorization(input.delegatedAuthorityEpoch);
+            effectGuard.beginEffect();
+          };
+          if (account.type === "gridplus") gridPlusCommit = commit;
+          else commit();
         },
       };
       if (account.type === "ledger") {
@@ -360,6 +442,8 @@ async function processLedgerTransaction(input: {
           ...signerInput,
           account,
         });
+      } else if (account.type === "gridplus") {
+        result = await eoaSigner!.signAndBroadcast(preparedTx, resolvedChain?.rpcUrl, undefined, async () => { await signerInput.beforeBroadcast(); return gridPlusCommit; });
       } else {
         result = await signAndBroadcastTrezorTransaction({
           ...signerInput,

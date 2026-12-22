@@ -1,3 +1,4 @@
+import { supportsPrivacyMultiExit } from "@/chrome/hardware/accountCapabilities";
 import { useState } from "react";
 import { InfoOutlineIcon } from "@chakra-ui/icons";
 import {
@@ -68,10 +69,9 @@ export default function PublicRecoveryReviewScreen({
   const selectedOptions = options.filter((option) =>
     selectedIds.has(option.preview.commitmentId)
   );
-  const hasHardwareOptions = options.some(
+  const hasSingleExitOptions = options.some(
     (option) =>
-      option.preview.accountType === "ledger" ||
-      option.preview.accountType === "trezor",
+      !supportsPrivacyMultiExit(option.preview.accountType),
   );
   const activeGroupKey = groups.find((group) =>
     group.options.some((option) => selectedIds.has(option.preview.commitmentId))
@@ -88,8 +88,7 @@ export default function PublicRecoveryReviewScreen({
     if (activeGroupKey && activeGroupKey !== groupKey) return;
     const group = groups.find((candidate) => candidate.key === groupKey);
     const selectionLimit =
-      group?.options[0]?.preview.accountType === "ledger" ||
-      group?.options[0]?.preview.accountType === "trezor"
+      !supportsPrivacyMultiExit(group?.options[0]?.preview.accountType)
         ? 1
         : 8;
     setSelectedIds((current) => {
@@ -111,8 +110,7 @@ export default function PublicRecoveryReviewScreen({
   ) => {
     if (activeGroupKey && activeGroupKey !== group.key) return;
     if (
-      group.options[0]?.preview.accountType === "ledger" ||
-      group.options[0]?.preview.accountType === "trezor"
+      !supportsPrivacyMultiExit(group.options[0]?.preview.accountType)
     ) return;
     setSelectedIds(checked
       ? new Set(group.options.slice(0, 8).map((option) => option.preview.commitmentId))
@@ -135,8 +133,8 @@ export default function PublicRecoveryReviewScreen({
             </Text>
             <Text mt={0.5} fontSize="xs" color="fg.muted" lineHeight="1.45">
               Select whole deposits from one account.{" "}
-              {hasHardwareOptions
-                ? "Hardware-wallet deposits exit one at a time; other accounts can group up to 8."
+              {hasSingleExitOptions
+                ? "Some accounts require a separate transaction per deposit. Others can group up to 8."
                 : "They’ll exit in one public transaction (up to 8 at a time)."}
             </Text>
           </Box>
@@ -148,10 +146,9 @@ export default function PublicRecoveryReviewScreen({
                 selectedIds.has(option.preview.commitmentId)
               ).length;
               const groupDisabled = activeGroupKey !== null && activeGroupKey !== group.key;
-              const isHardwareGroup =
-                first.preview.accountType === "ledger" ||
-                first.preview.accountType === "trezor";
-              const selectionLimit = isHardwareGroup ? 1 : 8;
+              const singleExitOnly =
+                !supportsPrivacyMultiExit(first.preview.accountType);
+              const selectionLimit = singleExitOnly ? 1 : 8;
               const allSelected =
                 groupSelectedCount === Math.min(group.options.length, selectionLimit);
               return (
@@ -173,7 +170,7 @@ export default function PublicRecoveryReviewScreen({
                         secondaryIdentity={first.secondaryIdentity}
                         size={32}
                       />
-                      {group.options.length > 1 && !isHardwareGroup ? (
+                      {group.options.length > 1 && !singleExitOnly ? (
                         <Checkbox
                           flexShrink={0}
                           variant="commitment"
@@ -190,12 +187,8 @@ export default function PublicRecoveryReviewScreen({
                     </HStack>
                     <Text mt={1.5} fontSize="2xs" color="fg.muted">
                       {group.options.length} {group.options.length === 1 ? "deposit" : "deposits"}
-                      {isHardwareGroup && group.options.length > 1
-                        ? ` · One per ${
-                            first.preview.accountType === "trezor"
-                              ? "Trezor"
-                              : "Ledger"
-                          } transaction`
+                      {singleExitOnly && group.options.length > 1
+                        ? " · One per transaction"
                         : group.options.length > 8
                           ? " · Up to 8 per transaction"
                           : ""}

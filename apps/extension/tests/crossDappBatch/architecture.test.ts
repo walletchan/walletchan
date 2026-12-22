@@ -146,7 +146,7 @@ test("Bankr and local effects retain final account and transport commits", async
   assert.ok(bankrAuthorization > bankrAccount && bankrCommit > bankrAuthorization);
   assert.ok(bankrEffect > bankrCommit);
 
-  const localSign = local.indexOf("signAndBroadcastTransaction(");
+  const localSign = local.indexOf("signer.signAndBroadcast(");
   const localAuthorization = local.indexOf(
     "args.authorizeBeforeEffect()",
     localSign,

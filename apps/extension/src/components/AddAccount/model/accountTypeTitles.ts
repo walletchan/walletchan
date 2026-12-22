@@ -5,6 +5,7 @@ export const accountTypeTitles: Record<AccountType, string> = {
   seedPhrase: "Seed phrase",
   ledger: "Ledger",
   trezor: "Trezor",
+  gridplus: "GridPlus",
   bankr: "Bankr API",
   impersonator: "View-only account",
   safe: "Safe",

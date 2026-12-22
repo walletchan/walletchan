@@ -6,7 +6,7 @@ export type ApprovalCleanupAccountType =
   | "privateKey"
   | "seedPhrase"
   | "ledger"
-  | "trezor"
+  | "trezor" | "gridplus"
   | "impersonator";
 
 export function getApprovalCleanupDisabledReason(input: {

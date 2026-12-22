@@ -14,7 +14,7 @@ export interface DelegationRequestInput {
 }
 
 export function buildDelegationRequest(
-  account: Extract<Account, { type: "privateKey" | "seedPhrase" }>,
+  account: Extract<Account, { type: "privateKey" | "seedPhrase" | "gridplus" }>,
   input: DelegationRequestInput,
 ): PinnedTxRequest {
   const fromAddress = account.address as Address;

@@ -3,6 +3,7 @@ import {
   encodeFunctionData,
   type AccessList,
   type Address,
+  type Hex,
   type PublicClient,
 } from "viem";
 
@@ -20,7 +21,7 @@ export interface BatchSimulationCall {
   value?: string;
 }
 
-export type BatchCandidateDiscovery = "erc7821" | "directCalls";
+export type BatchCandidateDiscovery = "erc7821" | "directCalls" | { selfCallData: Hex };
 
 const ERC7821_BATCH_MODE =
   "0x0100000000007821000100000000000000000000000000000000000000000000" as const;
@@ -99,7 +100,9 @@ async function discoverAccessList(
   }
 
   try {
-    const batch = encodeErc7821Batch(calls);
+    const batch = strategy === "erc7821"
+      ? encodeErc7821Batch(calls)
+      : { data: strategy.selfCallData, value: 0n };
     const result = await client.createAccessList({
       account: from,
       to: from,
@@ -140,7 +143,7 @@ export async function discoverBatchAssetCandidates({
     candidates.push(address);
   };
 
-  if (strategy === "erc7821") {
+  if (strategy !== "directCalls") {
     // Preserve the established ERC-7821 candidate order and behavior.
     for (const entry of accessList) add(entry.address as Address);
     for (const call of calls) add(call.to as Address);

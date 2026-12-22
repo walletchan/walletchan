@@ -14,6 +14,7 @@
 import { BUILT_IN_CHAIN_URLS } from "./externalUrls";
 
 import { type Chain } from "viem";
+import { GRIDPLUS_BUILD_ENABLED, TREZOR_BUILD_ENABLED } from "../app/buildFeatures";
 import { ACCOUNT_TYPE_CAPABILITIES } from "../chrome/accounts/accountTypePolicy";
 import type { AccountType } from "../chrome/types";
 import {
@@ -1214,6 +1215,8 @@ export function isForceInclusionSupportedForAccount(
   mode: "single" | "batch" = "single",
 ): boolean {
   if (!accountType || !Object.prototype.hasOwnProperty.call(ACCOUNT_TYPE_CAPABILITIES, accountType)) return false;
+  if (accountType === "gridplus" && !GRIDPLUS_BUILD_ENABLED) return false;
+  if (accountType === "trezor" && !TREZOR_BUILD_ENABLED) return false;
   const capability = ACCOUNT_TYPE_CAPABILITIES[accountType];
   if (!capability.directSigner || !capability.forceInclusion) return false;
   const info = FORCE_INCLUSION_CHAINS.get(l2ChainId);

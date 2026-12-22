@@ -36,7 +36,7 @@ Firefox does not expose or bundle the Trezor transport.
   and approval path, message size and outbound tab URL. That listener grants no
   WalletChan UI/provider authority. Suite Desktop uses its official loopback
   connection. Suite owns its own release and privacy behavior.
-- Ledger alone uses the authenticated hardware offscreen document. Firefox
+- Ledger and GridPlus share the authenticated hardware offscreen document. Firefox
   resolves Trezor authority modules to a fail-closed stub and packaging rejects
   transport leakage. Existing artifact cleanup and forbidden-marker guards
   deliberately prevent stale transport files from entering a release.
@@ -50,22 +50,21 @@ See [implementation](./IMPLEMENTATION.md#trezor-architecture),
 Supported: legacy/EIP-1559 transactions, custom EVM networks, personal messages,
 validated EIP-712, custom nonce/replacement transactions, WalletConnect's
 reduced method set, Safe owner approvals/native-gas execution and single
-Privacy Pools transactions. Built-in swaps and bridges use the existing Trezor
+Privacy Pools transactions. Single force inclusion uses one parent approval on OP Stack and separate child and parent approvals on Arbitrum. Built-in swaps and bridges use the existing Trezor
 transaction signer with one device approval and broadcast per reviewed call;
 rejection or uncertain submission stops the remaining calls.
 
 Rejected by capability/background policy: raw `eth_sign`, EIP-2930-only
 transactions, ERC-5792/cross-dapp batching, EIP-7702, ERC-7715, token-funded fees,
-sponsored transfers, force inclusion,
+sponsored transfers, batch force inclusion,
 Privacy Pools multi-exit and approval-cleanup mutations. A new SDK capability
 does not automatically enable a WalletChan feature. Trezor on-device
 clear-signing metadata/descriptors remain future work.
 
 ## Local emulator and connection
 
-The separate test environment is at
-`/Users/apoorvlathey/blockchain/wchan/trezor-user-env`. The current local setup
-uses Safe 5 (`T3T1`) Universal firmware `2.12.5-arm` with Bridge `3.2.1`.
+Use a separate `trezor-user-env` checkout outside this repository. The tested
+setup uses Safe 5 (`T3T1`) Universal firmware `2.12.5-arm` with Bridge `3.2.1`.
 
 - Dashboard: http://localhost:9002/
 - Device display: http://localhost:6080/vnc_embed.html
@@ -120,7 +119,7 @@ expected/actual result and display limitations for each applicable case:
 | WalletConnect | Session approval, transaction/personal/EIP-712, unsupported methods omitted, disconnect and durable result replay. |
 | Safe | Owner approval, wrong owner/hidden wallet, threshold-ready native-gas execution and token-gas rejection. |
 | Privacy Pools | Shield, receiver-paid Unshield, single public exit, multi-exit rejection and intent mutation during approval. |
-| Cross-wallet regression | Private key, seed phrase, Ledger, Trezor and Bankr signing/auth; master/agent policy, view-only rejection and linked Safe-owner authority. |
+| Cross-wallet regression | Private key, seed phrase, Ledger, Trezor, GridPlus and Bankr signing/auth; master/agent policy, view-only rejection and linked Safe-owner authority. |
 | Distribution | Chrome/Firefox manifests and bundles, fixed budgets, dependency/license/patch review, no emulator hooks or remote extension code, fresh store archives/hashes and accurate privacy disclosures. |
 
 Physical-device acceptance remains required: at least one Model One and a

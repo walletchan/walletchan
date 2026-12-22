@@ -1,3 +1,4 @@
+import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
 import type { ERC5792Call } from "@/chrome/erc5792Types";
 import { encodeBatchCalls } from "@/chrome/batchTxHandlers";
 import { BANKR_SUPPORTED_CHAIN_IDS } from "@/constants/chainRegistry";
@@ -39,7 +40,7 @@ export async function buildSwapBatchPlan({
   }
 
   if (
-    (accountType === "privateKey" || accountType === "seedPhrase") &&
+    supportsEoa7702Execution(accountType) &&
     accountId
   ) {
     const delegation = await resolveSwapDelegate(accountId, chainId);

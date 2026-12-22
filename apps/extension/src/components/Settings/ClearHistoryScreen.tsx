@@ -54,6 +54,8 @@ function accountTypeLabel(account: Account): string {
       return `Seed · #${account.derivationIndex}`;
     case "ledger":
       return `Ledger · Account ${account.hdIndex + 1}`;
+    case "gridplus":
+      return "Gridplus";
     case "trezor":
       return `Trezor · Account ${account.hdIndex + 1}`;
     case "impersonator":

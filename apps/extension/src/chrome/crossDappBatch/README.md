@@ -65,3 +65,8 @@ complete generated cleanup set at the tail.
 The trusted route derives that set only from short-lived evidence IDs bound to
 the exact active-batch fingerprint; renderer-provided token/spender pairs are
 not mutation authority.
+
+GridPlus uses the existing native-gas EOA path through the shared signing adapter.
+`runtime.ts` also guards UI edits/intake during device waits; final confirmation
+compares the reviewed batch to current storage before authorizing any effect.
+Explicit Set/Revoke requests cannot be converted into plain cross-dapp calls.

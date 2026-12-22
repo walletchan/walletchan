@@ -40,6 +40,8 @@ test("reviewed swaps stop at the irreversible boundary", async (t) => {
     export const getUnlockedBankrApiKey = () => "fixture", bindPendingBankrCredential = p => p;
     export const beginPendingRequestEffectLease = () => ({ release(){} }),
       guardPendingRequestEffectLease = () => ({beginEffect(){}, settleEffect(){}, releaseIfSafe(){}});
+    export const capturePendingRequestAuthorizationCommitSnapshot = () => ({isCurrent: () => true});
+    export const assertFeePaymentSignerCurrent = () => {};
     export const enforcePendingRequestAuthorizationAtConfirmation = () => ({authorized:true});
     export const attachClearSignedMetaToHistory = () => {}, processingBundleIds = new Set(),
       activeAbortControllers = new Map(), assertLocalAccountEffectBinding = () => {};
@@ -91,7 +93,7 @@ test("reviewed swaps stop at the irreversible boundary", async (t) => {
       assertSignatureHistorySession = () => {}, discardSignatureHistory = async () => {s.discarded = true;};
     export const signPreparedUserOperation = () => {s.signs++;s.afterSigning?.();return "fixture";};
     export const submitUserOperationRecoverably = async ({beforeBroadcast}) => {
-      await beforeBroadcast(); s.sent.push("userOp"); throw Error("unexpected submission");
+      const commit = await beforeBroadcast(); commit?.(); s.sent.push("userOp"); throw Error("unexpected submission");
     };
   `;
   const server = await createServer({
@@ -99,7 +101,8 @@ test("reviewed swaps stop at the irreversible boundary", async (t) => {
     optimizeDeps: { noDiscovery: true }, resolve: { alias: { "@": root + "src" } },
     plugins: [{ name: "swap-review-fixture", enforce: "pre",
       resolveId(id, importer) {
-        if (!importer?.match(/\/(swaps\/(direct|localBroadcast|atomic|batch|bankrLeg|feePayment)|batch\/batch(Atomic7702Execution|LocalCoordinator)|feePayment\/batchExecution|forceInclusion\/nonceManager)\.ts$/)) return;
+        if (!importer?.match(/\/(swaps\/(direct|localBroadcast|atomic|batch|bankrLeg|feePayment)|batch\/batch(Atomic7702Execution|LocalCoordinator)|feePayment\/batchExecution|forceInclusion\/nonceManager|eoaExecution\/(signer|authorization))\.ts$/)) return;
+        if (/\/(hardware\/accountCapabilities|eoaExecution\/(signer|authorization))$/.test(id)) return;
         if (id === "../../batchTxHandlers") return root + "src/chrome/batch/batchLocalCoordinator.ts";
         if (/\/(review|localBroadcast|bankrLeg|historyMetadata|nonceManager|transactionNonce|batchAtomic7702Execution|batchTxEncoding|feePayment\/batchExecution)$/.test(id)) return;
         return "\0swap-review-effects";
@@ -181,6 +184,23 @@ test("reviewed swaps stop at the irreversible boundary", async (t) => {
       assert.ok(s.rows.every((row: any) => row.status === "failed"));
     });
   }
+  await t.test("GridPlus rechecks quote expiry after the final device guard", async () => {
+    const plan = reset("gridplus");
+    const { broadcastSwapTxLocal } = await load("localBroadcast");
+    const signer = {
+      async signAndBroadcast(tx: unknown, _rpc: unknown, _meta: unknown, prepare: () => Promise<() => void>) {
+        const commit = await prepare();
+        expire();
+        commit();
+        s.sent.push(tx);
+      },
+    };
+    s.rows.push({ id: "device" });
+    const result = await broadcastSwapTxLocal("device", calls[0], s.account, signer, 8,
+      "mock", undefined, undefined, swapReviewGuard(plan.originalTransactions));
+    assert.match(result.error, /Quotes expired/);
+    assert.equal(s.sent.length, 0);
+  });
   await t.test("rollback does not rewind another pending send", async () => {
     reset();
     nonce.reserveNonce(address, chainId, 8);

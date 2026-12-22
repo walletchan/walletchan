@@ -10,13 +10,14 @@ Focused ownership:
 
 - `types.ts` and `constants.ts` contain response contracts, zero/default
   delegate identities, and the released 50,000 gas limit.
+- `review.ts` checks the reviewed delegation against the current execution plan.
 - `status.ts` resolves the exact onchain/default/custom view; `probe.ts` owns
   explicit ERC-7821 compatibility probes.
 - `requestConstruction.ts` is the pure self-call request factory.
 - `requestQueue.ts` persists before notifying the open wallet UI. Custom Set
   requests hold `WALLET_SECRET_OPERATION_LOCK_KEY` and pass the captured auth
   epoch into pending-request storage for a final master check.
-- `setRequest.ts` owns PK/seed eligibility, target validation, custom master
+- `setRequest.ts` owns shared EOA 7702 eligibility (PK/seed and Chromium GridPlus), target validation, custom master
   capture, submit-time ERC-7821 re-probe, and stale-auth error mapping.
 - `revokeRequest.ts` owns routine agent-capable zero-delegate requests.
 - `authorityPolicy.ts` distinguishes canonical-default automatic repair from

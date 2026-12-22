@@ -1,3 +1,4 @@
+import { BatchDelegationStatus } from "./BatchDelegationStatus";
 import {
   Box,
   Button,
@@ -86,6 +87,7 @@ export default function TransactionError({
                 >
                   {errorShort}
                 </Text>
+                <BatchDelegationStatus key={tx.id} tx={tx} />
               </VStack>
             </HStack>
 

@@ -220,10 +220,9 @@ Preferred v1 approach:
 If PRF is not available, v1 should mark biometric unlock unsupported instead of
 falling back to storing a master-password-equivalent blob.
 
-Rabby's browser-extension implementation stores an encrypted wallet password
-under a WebAuthn-derived key. That is convenient and proven as a UX reference,
-but WalletChan's vault-key system allows a cleaner design that avoids storing
-the master password behind the passkey flow.
+WalletChan wraps the vault key directly instead of storing an encrypted master
+password behind the passkey flow. This keeps password material out of the
+biometric record.
 
 ## Historical V1 Storage Proposal
 
@@ -527,13 +526,6 @@ Browser cases:
 
 ## References
 
-- Rabby biometric unlock reference:
-  - `/Users/apoorvlathey/blockchain/wallets/Rabby/src/ui/utils/biometric.ts`
-  - `/Users/apoorvlathey/blockchain/wallets/Rabby/src/ui/views/Unlock/index.tsx`
-  - `/Users/apoorvlathey/blockchain/wallets/Rabby/src/ui/views/BiometricUnlockSetup/index.tsx`
-- Ambire multi-secret keystore reference:
-  - `/Users/apoorvlathey/blockchain/wallets/ambire-extension/src/ambire-common/src/controllers/keystore/keystore.ts`
-  - `/Users/apoorvlathey/blockchain/wallets/ambire-extension/src/common/contexts/biometricsContext/biometricsContext.tsx`
 - WebAuthn in extensions:
   - `https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Use_the_web_authn_api`
 - Chrome WebAuthn overview:

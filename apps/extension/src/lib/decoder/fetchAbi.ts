@@ -19,10 +19,12 @@ interface SourcifyResponse {
 export async function fetchContractAbi({
   address,
   chainId,
+  strictProxy = false,
 }: {
   address: string;
   chainId: number;
-}): Promise<{ abi: InterfaceAbi; name: string }> {
+  strictProxy?: boolean;
+}): Promise<{ abi: InterfaceAbi; name: string; implementation?: string }> {
   if (!/^0x[0-9a-fA-F]{40}$/.test(address) || !Number.isSafeInteger(chainId) || chainId <= 0) {
     throw new Error("Invalid contract ABI lookup target");
   }
@@ -45,6 +47,10 @@ export async function fetchContractAbi({
 
   const name = parsed.compilation?.name ?? "";
 
+  if (strictProxy && parsed.proxyResolution?.isProxy && parsed.proxyResolution.implementations?.length !== 1) {
+    throw new Error("Ambiguous proxy implementation");
+  }
+
   // If proxy, fetch the implementation's ABI
   if (parsed.proxyResolution?.isProxy && parsed.proxyResolution.implementations?.length) {
     const impl = parsed.proxyResolution.implementations[0];
@@ -63,6 +69,7 @@ export async function fetchContractAbi({
         if (implData.abi && implData.abi.length > 0) {
           return {
             abi: implData.abi,
+            ...(strictProxy ? { implementation: impl.address.toLowerCase() } : {}),
             name: implData.compilation?.name ?? impl.name ?? name,
           };
         }
@@ -72,5 +79,6 @@ export async function fetchContractAbi({
     }
   }
 
+  if (strictProxy && parsed.proxyResolution?.isProxy) throw new Error("Implementation ABI unavailable");
   return { abi: parsed.abi, name };
 }

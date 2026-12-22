@@ -1,3 +1,4 @@
+import { composeHardwareRoutes } from "./hardwareRoutes";
 /** Aggregate every route family around one shared provider/request context. */
 
 import { composeAccountRoutes } from "./accountRoutes";
@@ -16,6 +17,7 @@ export function composeBackgroundRoutes() {
   return {
     ...composeIdentityRoutes(),
     ...composeAccountRoutes(pending),
+    ...composeHardwareRoutes(),
     ...composeProviderRoutes(pending, provider),
     ...composeExecutionRoutes(pending),
     ...composeAdvancedRoutes(pending),

@@ -90,15 +90,20 @@ test("firm approvals stay with each swap or bridge and batch once per source net
   const { fileURLToPath } = await import("node:url");
   const root = fileURLToPath(new URL("../../", import.meta.url));
   const server = await createServer({
+    define: { __WALLETCHAN_FIREFOX_BUILD__: "false" },
     root, configFile: false, server: { middlewareMode: true, hmr: false },
     optimizeDeps: { noDiscovery: true }, resolve: { alias: { "@": root + "src" } },
     plugins: [{
       name: "multi-token-test",
       enforce: "pre",
       resolveId(source) {
+        if (source.endsWith("/chrome/portfolio/onchainBalances")) return "\0balances";
         if (source === "@/chrome/batchTxHandlers") return "\0batch";
       },
       load(id) {
+        if (id === "\0balances") return `export const fetchOnchainBalances = async (_, tokens) => ({
+          tokens, verifiedTokenKeys: new Set(tokens.map(t => t.chainId + "-" + t.contractAddress.toLowerCase())),
+        });`;
         if (id === "\0batch") return 'export { encodeBatchCalls } from "/src/chrome/batch/batchTxEncoding.ts";';
       },
     }],
@@ -129,6 +134,7 @@ test("firm approvals stay with each swap or bridge and batch once per source net
       switch (message.type) {
         case "getDelegationStatus":
           reads.push(message.chainId);
+          if (message.accountId === "grid-off") return ok({ delegate: null, needsAuthorization: false });
           return ok({ delegate: spender, needsAuthorization: true });
         case "getTokenBalanceWei": return ok({ balance: "5000000" });
         case "checkTokenAllowance": return ok({ allowance: "0" });
@@ -163,6 +169,18 @@ test("firm approvals stay with each swap or bridge and batch once per source net
       assert.ok(group.transactions.every((t: any) => t.tx.chainId === group.chainId));
       assert.ok(group.transactions[0].tx.data.startsWith("0x095ea7b3"));
       assert.equal(BigInt("0x" + group.transactions[0].tx.data.slice(-64)), 1250000n);
+    }
+    const { buildSwapBatchPlan } = await server.ssrLoadModule("/src/components/Swap/swapBatchPlan.ts");
+    for (const accountId of ["grid-off", "grid-on"]) {
+      const signer = { fromAddress, accountId, accountType: "gridplus" };
+      const swap = await buildSwapBatchPlan({ ...signer, chainId: 1, transactions: groups[1].transactions });
+      const multiSwap = await prepare({ ...options, signer });
+      const multiSend = await prepare({ ...options, signer, items: [items[0], items[2]], output: null, recipient });
+      assert.equal(multiSend.groups[0].transactions.length, 2);
+      for (const plan of [swap, ...multiSwap.groups, ...multiSend.groups]) {
+        assert.equal(!!plan.batchTx, accountId === "grid-on");
+        assert.equal(!!plan.delegation?.needsAuth, accountId === "grid-on");
+      }
     }
     const previousReads = reads.length;
     const rescueItems = items.map(item => ({ ...item, token: {

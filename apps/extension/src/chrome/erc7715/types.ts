@@ -62,7 +62,7 @@ export interface PendingErc7715PermissionRequest {
   caveats: Erc7715MappedCaveat[];
   accountId: string;
   accountAddress: string;
-  accountType: "privateKey" | "seedPhrase";
+  accountType: "privateKey" | "seedPhrase" | "gridplus";
   tabId?: number;
   frameId?: number;
   senderOrigin?: string;
@@ -80,7 +80,7 @@ export interface Erc7715PermissionGrant {
   status: "active" | "revoked";
   accountId: string;
   accountAddress: string;
-  accountType: "privateKey" | "seedPhrase";
+  accountType: "privateKey" | "seedPhrase" | "gridplus";
   chainId: number;
   chainName: string;
   permissionType: Erc7715SupportedPermissionType;

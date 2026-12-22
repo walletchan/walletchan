@@ -1,3 +1,4 @@
+import { gridPlusOnboardingDocuments, disconnectGridPlusOnboardingDocument } from "../../gridplus/transientState";
 /** Wallet-UI wake, authenticated-surface, and onboarding keepalive ports. */
 import {
   bindTrustedUiKeepalivePort,
@@ -27,6 +28,11 @@ export function registerTrustedUiPortLifecycle(
       return;
     }
     if (port.name === "onboarding-keepalive") {
+      const owner = port.sender?.documentId;
+      if (typeof owner === "string" && new URL(port.sender.url).pathname === "/onboarding.html") {
+        gridPlusOnboardingDocuments.add(owner);
+        port.onDisconnect.addListener(() => disconnectGridPlusOnboardingDocument(owner));
+      }
       port.onMessage.addListener((message: unknown) => {
         if (!exactPortMessage(message, "wallet-worker-keepalive", ["type"])) {
           port.disconnect();

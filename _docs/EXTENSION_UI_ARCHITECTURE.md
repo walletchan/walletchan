@@ -249,7 +249,7 @@ Use the lightest test that protects the moved concern:
   transaction/signature behavior.
 
 Any UI touching transactions, signatures, or authentication must retain Bankr,
-private-key, seed-phrase, Ledger, and Trezor coverage. Ledger and Trezor device
+private-key, seed-phrase, Ledger, Trezor and GridPlus coverage. Device
 waits must use the shared hardware status treatment and lock mutable review
 controls without moving authority into the renderer. View-only behavior must
 remain visibly non-signing where relevant.
@@ -330,3 +330,20 @@ Portfolio owns the Activity view through `SignatureHistory/useActivityView.ts`.
 It places `ActivityViewMenu` beside the existing network filter and passes the
 chosen view into `ActivityHistory`. Leaving Activity resets the view to
 transactions; transaction-ledger state stays mounted behind signature browsing.
+
+### GridPlus setup
+
+GridPlus uses the shared confirmation screen and proceeds directly to
+hardware approval. The signer determines actual decoder coverage after confirmation.
+
+
+`components/GridPlus/` owns device-ID/pairing-code presentation and its trusted
+message adapter. The shared `LatticeSetupGuide` uses only the pairing step
+to illustrate the device menu or a masked code. It never receives form values
+and respects reduced motion. The form hands paired setup to the existing shared hardware address
+picker (`autoConnect` is opt-in), avatar and signing status primitives. SDK state
+and pairing keys stay out of React. Chromium builds include the full-tab setup route by default. See [GRIDPLUS.md](./GRIDPLUS.md).
+
+`pages/onboarding/GridPlusOnboardingStep.tsx` supplies the existing onboarding
+canvas and footer to the shared GridPlus pairing/address UI. Selection remains
+public in the controller; credential ownership and finalization stay background-only.

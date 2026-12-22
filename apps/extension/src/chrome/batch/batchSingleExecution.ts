@@ -1,3 +1,4 @@
+import { eoaExecutionSigner, type EoaSigningMaterial } from "../eoaExecution/signer";
 import { getStoredResolvedChainById } from "../../lib/chains";
 import { updateBundleStatus } from "./bundleStatusStorage";
 import { attachClearSignedMetaToHistory } from "../clearSignedMetaSnapshot";
@@ -7,7 +8,6 @@ import {
   applyReceiptToHistory,
   startReceiptPolling,
 } from "../forceInclusion/receiptPoller";
-import { signAndBroadcastTransaction } from "../localSigner";
 import { enforcePendingRequestAuthorizationAtConfirmation } from "../requests/pendingRequestLifecycle";
 import {
   guardPendingRequestEffectLease,
@@ -26,7 +26,7 @@ export async function processSingleLocalBatch(
   bundleId: string,
   pending: PendingBatchTxRequest,
   account: { id: string; address: string; type: string },
-  privateKey: `0x${string}`,
+  privateKey: EoaSigningMaterial,
   functionNames?: string[],
   precomputedGasEstimates?: import("../gasEstimation").GasEstimate[],
   effectLease?: PendingRequestEffectLease,
@@ -61,7 +61,7 @@ export async function processSingleLocalBatch(
       chainName: pending.chainName,
       chainId,
       createdAt: pending.timestamp,
-      accountType: account.type as "privateKey" | "seedPhrase",
+      accountType: account.type as "privateKey" | "seedPhrase" | "gridplus",
       functionName:
         functionNames?.[0] || `Batch (${pending.params.calls.length} call)`,
     });
@@ -80,8 +80,7 @@ export async function processSingleLocalBatch(
       );
     if (!authorization.authorized) throw new Error(authorization.error);
 
-    const result = await signAndBroadcastTransaction(
-      privateKey,
+    const result = await eoaExecutionSigner(privateKey).signAndBroadcast(
       {
         from: fromAddress,
         to: call.to || "0x0000000000000000000000000000000000000000",

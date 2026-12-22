@@ -9,9 +9,11 @@ compatibility facade so the existing lazy import remains stable.
 | File | Responsibility | Effects |
 | --- | --- | --- |
 | `BatchTransactionConfirmation.tsx` | Composes the screen, derives account/chain execution capabilities, keeps signing/edit/split/move controls unavailable while an early-painted request still has `intakeStatus: "validating"`, and leaves terminal Reject accessible. | None directly. |
+| `accountPolicy.ts` | Derives direct batch confirmation and unsupported-hardware notices from the shared EOA capability policy; internal compositions retain their custom confirmation transport. | None. |
 | `useBatchActions.ts` | Confirmation, rejection, split, and add-to-batch ordering for private-key, seed-phrase, impersonator, Bankr, and cross-dapp flows. | Chrome messages, close timer, confirmation sound. |
 | `useBatchReviewState.ts` | Renderer-only disclosure, simulation, gas, and editable-call state. | None outside React state. |
-| `RequestContext.tsx` | Unified call review, warnings, setup state, and request status. | None. |
+| `RequestContext.tsx` | Unified call review, warnings, and request status. | None. |
+| `BatchSetup.tsx` | Show setup above estimated changes and offer retry when GridPlus cannot verify delegation. | Retry and disable callbacks. |
 | `BatchDecisionSummary.tsx` | Pinned signer, optional L1 route, and the shared native/token batch gas decision controls. | Gas-estimation and fee-quote callbacks. |
 | `feePaymentPolicy.ts` | Pure opt-in policy for ordinary and cross-dapp batch fee selection; privacy and unknown custom transports stay native-only. | None. |
 | `RequestWarnings.tsx` | Simulation, calldata, value, and encoding safety banners. | None. |

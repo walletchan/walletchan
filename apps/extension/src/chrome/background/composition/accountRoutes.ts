@@ -76,23 +76,7 @@ import { createBackgroundSafeAccountMessageRouter } from "../safeAccountRouter";
 import { routeBackgroundSafeProposalMessage } from "../safeProposalRouter";
 import type { PendingResolutionComposition } from "./pendingResolution";
 import { getEnsContenthashLastUpdated } from "../../ensBrowsing/contenthashHistory";
-import {
-  handleAddLedgerAccounts,
-  handleGetLedgerDevices,
-  handleLedgerCancel,
-  handleLedgerConnect,
-  handleLedgerScan,
-} from "../../ledger/accountHandlers";
-import { createBackgroundLedgerMessageRouter } from "../ledgerRouter";
-import {
-  handleAddTrezorAccounts,
-  handleGetTrezorDevices,
-  handleTrezorCancel,
-  handleTrezorConnect,
-  handleTrezorScan,
-} from "../../trezor/accountHandlers";
-import { createBackgroundTrezorMessageRouter } from "../trezorRouter";
-import { handleConfirmLedgerSignatureRequest } from "../../ledger/signatureConfirmation";
+import { handleConfirmGridPlusSignatureRequest, handleConfirmLedgerSignatureRequest } from "../../ledger/signatureConfirmation";
 import { handleConfirmTrezorSignatureRequest } from "../../trezor/signatureConfirmation";
 import { clearTxHistoryForAddresses } from "../../txHistoryStorage";
 import { assertPrivacyAccountRemovalSafe } from "../../privacy/accountSafety";
@@ -170,39 +154,26 @@ export function composeAccountRoutes(pending: PendingResolutionComposition) {
         chrome.runtime.sendMessage(runtimeMessage),
     });
 
-  const routeBackgroundLedgerMessage = createBackgroundLedgerMessageRouter({
-    handleLedgerConnect,
-    handleLedgerScan,
-    handleLedgerCancel,
-    handleAddLedgerAccounts,
-    handleGetLedgerDevices,
-  });
-  const routeBackgroundTrezorMessage = createBackgroundTrezorMessageRouter({
-    handleTrezorConnect,
-    handleTrezorScan,
-    handleTrezorCancel,
-    handleAddTrezorAccounts,
-    handleGetTrezorDevices,
-  });
-
-  const routeBackgroundSecretManagementMessage = createBackgroundSecretManagementMessageRouter({
-    isTrustedWalletUiSender,
-    generateNewMnemonic,
-    handleRevealSeedPhrase,
-    handleRevealPrivateKey,
-    runPendingRequestResolution: pending.runPendingRequestResolution,
-    pendingResolutionConflict: pending.pendingResolutionConflict,
-    getPendingSignatureRequestById,
-    getAccountById,
-    handleConfirmSignatureRequestBankr,
-    handleConfirmSignatureRequest,
-    handleConfirmLedgerSignatureRequest,
-    handleConfirmTrezorSignatureRequest,
-    readLocalStorage: (key) => chrome.storage.local.get(key),
-    writeResultToStorage,
-    handleConfirmErc7715PermissionRequest,
-    handleRejectErc7715PermissionRequest,
-  });
+  const routeBackgroundSecretManagementMessage =
+    createBackgroundSecretManagementMessageRouter({
+      isTrustedWalletUiSender,
+      generateNewMnemonic,
+      handleRevealSeedPhrase,
+      handleRevealPrivateKey,
+      runPendingRequestResolution: pending.runPendingRequestResolution,
+      pendingResolutionConflict: pending.pendingResolutionConflict,
+      getPendingSignatureRequestById,
+      getAccountById,
+      handleConfirmSignatureRequestBankr,
+      handleConfirmSignatureRequest,
+      handleConfirmLedgerSignatureRequest,
+      handleConfirmTrezorSignatureRequest,
+      handleConfirmGridPlusSignatureRequest,
+      readLocalStorage: (key) => chrome.storage.local.get(key),
+      writeResultToStorage,
+      handleConfirmErc7715PermissionRequest,
+      handleRejectErc7715PermissionRequest,
+    });
 
   return {
     routeBackgroundSafeBunkerMessage,
@@ -211,8 +182,6 @@ export function composeAccountRoutes(pending: PendingResolutionComposition) {
     routeBackgroundDappPermissionMessage,
     routeBackgroundWalletConnectSessionMessage,
     routeBackgroundAccountManagementMessage,
-    routeBackgroundLedgerMessage,
-    routeBackgroundTrezorMessage,
     routeBackgroundSecretManagementMessage,
   };
 }

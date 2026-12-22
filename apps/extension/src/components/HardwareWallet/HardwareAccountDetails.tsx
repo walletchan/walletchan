@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { HStack, Text, VStack } from "@chakra-ui/react";
 
-import type { LedgerAccount, TrezorAccount } from "@/chrome/types";
+import type { LedgerAccount, TrezorAccount, GridPlusAccount } from "@/chrome/types";
 import {
   ListItem,
   ListItemContent,
@@ -17,7 +17,7 @@ interface StoredHardwareDevice {
 }
 
 interface HardwareAccountDetailsProps {
-  account: LedgerAccount | TrezorAccount;
+  account: LedgerAccount | TrezorAccount | GridPlusAccount;
 }
 
 export default function HardwareAccountDetails({
@@ -26,6 +26,7 @@ export default function HardwareAccountDetails({
   const [device, setDevice] = useState<StoredHardwareDevice | null>(null);
 
   useEffect(() => {
+    if (account.type === "gridplus") { setDevice({ label: "Gridplus", model: "" }); return; }
     let active = true;
     const messageType =
       account.type === "ledger" ? "getLedgerDevices" : "getTrezorDevices";
@@ -42,7 +43,7 @@ export default function HardwareAccountDetails({
     };
   }, [account.deviceId, account.type]);
 
-  const providerName = account.type === "ledger" ? "Ledger" : "Trezor";
+  const providerName = account.type === "gridplus" ? "Gridplus" : account.type === "ledger" ? "Ledger" : "Trezor";
 
   return (
     <ScreenSection
@@ -52,9 +53,9 @@ export default function HardwareAccountDetails({
         <ListItem>
           <ListItemContent>
             <ListItemTitle>{device?.label || providerName}</ListItemTitle>
-            <ListItemDescription>
+            {account.type !== "gridplus" && <ListItemDescription>
               {device?.model || `${providerName} model unavailable`}
-            </ListItemDescription>
+            </ListItemDescription>}
           </ListItemContent>
         </ListItem>
         <ListItem>

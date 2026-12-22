@@ -1,3 +1,4 @@
+import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
 import { useState, useEffect, useMemo, useCallback, memo } from "react";
 import { Button, Box, VStack, HStack, Text, Input, IconButton, Tooltip } from "@chakra-ui/react";
 import { WarningIcon, ExternalLinkIcon } from "@chakra-ui/icons";
@@ -32,7 +33,6 @@ import {
 } from "@/components/GasEstimate/model/balanceWarnings";
 import type { NativeFeePaymentSummary } from "@/components/feePaymentUi";
 import { ChainLinkIcon, PencilIcon } from "@/components/GasEstimate/BatchGasIcons";
-
 interface TxGasInput {
   tx: {
     from: string;
@@ -48,7 +48,7 @@ interface TxGasInput {
 
 interface MultiTxGasEstimateDisplayProps {
   transactions: TxGasInput[];
-  accountType: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor" | "impersonator" | "safe";
+  accountType: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor" | "gridplus" | "impersonator" | "safe";
   /** If provided, estimate gas for this single batch tx instead of individual txs */
   batchedTx?: TxGasInput;
   /** Use sequential gas estimation (eth_simulateV1 → Tevm fallback) for non-atomic batches */
@@ -272,7 +272,7 @@ function MultiTxGasEstimateDisplay({
   }, []);
 
   const isLocalSigningAccount =
-    accountType === "privateKey" || accountType === "seedPhrase";
+    supportsEoa7702Execution(accountType);
   const requiresGasPassthrough = isLocalSigningAccount && !!onGasEstimates;
   const isEditable =
     isLocalSigningAccount &&

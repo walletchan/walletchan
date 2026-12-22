@@ -23,6 +23,7 @@ const ROUTER_MESSAGE_MANIFESTS = {
   "erc7715PermissionRouter.ts":
     "BACKGROUND_ERC7715_PERMISSION_MESSAGE_TYPES",
   "gasSimulationRouter.ts": "BACKGROUND_GAS_SIMULATION_MESSAGE_TYPES",
+  "gridplusRouter.ts": "BACKGROUND_GRIDPLUS_MESSAGE_TYPES",
   "ledgerRouter.ts": "BACKGROUND_LEDGER_MESSAGE_TYPES",
   "trezorRouter.ts": "BACKGROUND_TREZOR_MESSAGE_TYPES",
   "onboardingRouter.ts": "BACKGROUND_ONBOARDING_MESSAGE_TYPES",
@@ -223,6 +224,7 @@ test("route-family composition is complete, audit-sized, and acyclic", async () 
     "advancedRoutes.ts",
     "dataRoutes.ts",
     "executionRoutes.ts",
+    "hardwareRoutes.ts",
     "identityRoutes.ts",
     "lifecycle.ts",
     "pendingResolution.ts",

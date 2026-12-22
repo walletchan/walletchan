@@ -1,0 +1,27 @@
+.lattice-guide {
+  display: block;
+  width: min(100%, 370px, max(200px, (100dvh - 470px) * 1.1));
+  flex: none;
+  pointer-events: none;
+  user-select: none;
+}
+.lattice-hand { transform: translate(2px, 3px); }
+.lattice-tap { opacity: .7; }
+@media (prefers-reduced-motion: no-preference) {
+  .lattice-hand { animation: lattice-press 3s ease-in-out infinite; }
+  .lattice-tap { animation: lattice-ripple 3s ease-out infinite; }
+  .lattice-code { animation: lattice-highlight 3s ease-in-out infinite; }
+}
+@keyframes lattice-press {
+  0%, 55%, 100% { transform: translate(6px, 7px); }
+  26%, 33% { transform: translate(0, 0); }
+}
+@keyframes lattice-ripple {
+  0%, 25% { transform: scale(.45); opacity: 0; }
+  30% { opacity: 1; }
+  62%, 100% { transform: scale(1.8); opacity: 0; }
+}
+@keyframes lattice-highlight {
+  0%, 85%, 100% { fill: #49351b; }
+  42% { fill: #714b16; stroke-width: 2; }
+}

@@ -4,7 +4,7 @@ Portfolio data is public display state, but its merge, cache, and refresh
 ordering must remain deterministic. Review the implementation in this order:
 
 1. `apiTypes.ts`, `api.ts`, `responsePolicy.ts`, `consumerPolicy.ts`,
-   `catalogTypes.ts`, and `catalogTransforms.ts` — public response types,
+   `catalogTypes.ts`, `retiredHoldings.ts`, and `catalogTransforms.ts` — public response types,
    byte-bounded API transport, runtime response/working-set ceilings, and pure
    catalog shapes/transforms.
 2. `hiddenTokens.ts`, `recentTokens.ts`, `holdingsCache.ts`,

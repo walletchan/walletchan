@@ -463,3 +463,15 @@ Every built-in EVM chain addition runs the Pimlico discovery and live-quote
 gate in `.agents/skills/walletchan-chain-research/SKILL.md`. The extension fee
 catalog and website proxy catalog must change together; the fee-payment token
 test compares their normalized chain/address sets so one-sided updates fail.
+
+### Direct ERC-7821 self-call previews
+
+When the selected sender is also the destination of an `execute(bytes32,bytes)`
+request, installing TxSimulator there would replace the EIP-7702 delegation.
+`simulation/erc7821SelfCall.ts` runs the original call without overrides or
+CCIP reads. An execution revert discards all changes. RPC errors leave the
+simulation unavailable. After success, only a live delegation and canonical
+plain batch with zero outer value qualify for a separate sequential asset
+projection. Access-list discovery uses the original calldata. The projection
+assumes standard batch semantics and cannot establish what arbitrary delegate
+code does. A failed projection cannot change the self-call verdict.

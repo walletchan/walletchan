@@ -1,3 +1,4 @@
+import { isHardwareAccountType } from "@/chrome/hardware/accountCapabilities";
 import { ViewOnlySigningNotice } from "@/components/shared/ViewOnlySigningNotice";
 import { Button, VStack } from "@chakra-ui/react";
 import { useEffect, useMemo, useState } from "react";
@@ -28,10 +29,7 @@ import { createSafeApprovalCleanup } from "./approvalCleanupAdapter";
 import { useSafeProposalReviewRefresh } from "./hooks/useSafeProposalReviewRefresh";
 import { SafeRiskDecision } from "@/components/SafeReview/SafeRiskDecision";
 import { useSafeRiskDecision } from "@/components/SafeReview/useSafeRiskDecision";
-import {
-  SafeProposalRequestDetails,
-  SafeProposalStatusPill,
-} from "./SafeProposalRequestDetails";
+import { SafeProposalRequestDetails, SafeProposalStatusPill } from "./SafeProposalRequestDetails";
 import {
   canRejectSafeProposal,
   getAvailableSafeOwnerAccounts,
@@ -182,7 +180,7 @@ export function SafeProposalConfirmation({
       ? ownerAccounts.find((account) => account.id === ownerAccountId) ?? null
       : selectedOwner;
   const isLedgerWaiting =
-    (selectedAccount?.type === "ledger" || selectedAccount?.type === "trezor") &&
+    (isHardwareAccountType(selectedAccount?.type)) &&
     (operation === "approve" || operation === "execute" || operation === "signAndExecute");
   const actionAccounts = primaryActionKind === "execute"
     ? executors

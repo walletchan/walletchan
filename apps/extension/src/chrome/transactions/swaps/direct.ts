@@ -1,3 +1,5 @@
+import { getAccountTypeCapabilities, isEoa7702SupportedAccount as isEoa7702ExecutionAccount } from "../../hardware/accountCapabilities";
+import { resolveEoaExecutionSigner } from "../../eoaExecution/signer";
 import { BANKR_SUPPORTED_CHAIN_IDS } from "../../../constants/networks";
 import { bindPendingBankrCredential } from "../../bankr/credentialBinding";
 import { attachClearSignedMetaToHistory } from "../../clearSignedMetaSnapshot";
@@ -5,14 +7,12 @@ import { swapReviewGuard } from "./review";
 import { getNextNonce, releaseUnusedNonce } from "../../forceInclusion/nonceManager";
 import type { PinnedTxRequest } from "../../requests/pendingTxStorage";
 import { pinnedTxRequest } from "../../requests/pinnedRequest";
-import {
-  addTxToHistory,
-  updateTxInHistory,
-} from "../../txHistoryStorage";
+import { addTxToHistory, updateTxInHistory } from "../../txHistoryStorage";
 import type {
   BankrAccount,
   PrivateKeyAccount,
   SeedPhraseAccount,
+  GridPlusAccount,
 } from "../../types";
 import { getUnlockedBankrApiKey } from "../bankrSession";
 import { getRpcUrl } from "../rpcConfig";
@@ -32,7 +32,6 @@ import type {
   SwapGasOverride,
   SwapTxEntry,
 } from "./types";
-import { getAccountTypeCapabilities } from "../../hardware/accountCapabilities";
 
 /** Execute a reviewed swap sequence against its pinned account and chain. */
 export async function handleExecuteSwapDirect(
@@ -97,10 +96,12 @@ export async function handleExecuteSwapDirect(
     return executeHardwareSwap(transactions, chainName, account, gasEstimates);
   }
 
-  if (account.type !== "privateKey" && account.type !== "seedPhrase") {
+  if (!isEoa7702ExecutionAccount(account)) {
     return { success: false, error: "Unsupported account type" };
   }
-  const privateKey = await resolveLocalSwapPrivateKey(account);
+  const privateKey = account.type === "gridplus"
+    ? await resolveEoaExecutionSigner(account, "", crypto.randomUUID())
+    : await resolveLocalSwapPrivateKey(account);
   if (!privateKey) return { success: false, error: "Wallet must be unlocked" };
 
   const { rpcUrl, customChainMeta } = await resolveSwapChain(chainId);
@@ -235,7 +236,7 @@ interface PreparedLocalSwap {
 async function prepareLocalSwap(
   transactions: SwapTxEntry[],
   chainName: string,
-  account: PrivateKeyAccount | SeedPhraseAccount,
+  account: PrivateKeyAccount | SeedPhraseAccount | GridPlusAccount,
   chainId: number,
   gasEstimates?: SwapGasOverride[],
 ): Promise<PreparedLocalSwap[]> {

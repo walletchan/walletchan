@@ -20,6 +20,7 @@ export const WALLET_LOCAL_STORAGE_KEYS = [
   "tabAccounts",
   "ledgerDevices",
   "trezorDevices",
+  "gridplusPairings",
   "safeAccounts",
   "safeProposals",
   "safeSyncState",

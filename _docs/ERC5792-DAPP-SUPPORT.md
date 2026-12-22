@@ -2,7 +2,7 @@
 
 A practical guide for **dapp developers** who want to bundle multi-step flows (`approve → swap`, `permit → deposit`, `claim → restake`, `wrap → transfer`, …) into a **single wallet popup** using ERC-5792 + wagmi — while gracefully falling back to the old multi-popup flow for wallets that don't support batching.
 
-This guide is **wallet-agnostic**. It works for WalletChan, but also for any wallet that implements ERC-5792 (Coinbase Smart Wallet, MetaMask 7702, Safe, Rabby, etc.).
+This guide is **wallet-agnostic**. It works for WalletChan and any other wallet that implements ERC-5792.
 
 **Spec**: https://eips.ethereum.org/EIPS/eip-5792
 **Wagmi docs**: https://wagmi.sh/react/api/hooks/useSendCalls
@@ -474,21 +474,15 @@ It's not the right tool for:
 
 ---
 
-## Wallet support landscape
+## Detect support at runtime
 
-As of early 2026, ERC-5792 is supported by:
+Query `wallet_getCapabilities` for the selected account and chain instead of
+maintaining a static wallet support table. Account type, chain, delegation state,
+and wallet version can all affect atomic execution support.
 
-| Wallet | Atomic | Notes |
-|---|---|---|
-| Coinbase Smart Wallet | ✅ | Native (smart account) |
-| MetaMask (with EIP-7702 upgrade) | ✅ | Reports `"ready"` for un-upgraded EOAs |
-| Safe (via SafeApps SDK) | ✅ | Native multisig batching |
-| Rabby | ✅ | Smart account flows |
-| WalletChan — Bankr API accounts | ✅ | ERC-7821 atomic via Bankr API |
-| WalletChan — PK / Seed Phrase accounts | ⚠️ Sequential | Reports `"supported"` but executes as separate sequential txs (EIP-7702 atomic in roadmap) |
-| Legacy EOA wallets without 7702 | ❌ | Use the fallback branch |
-
-The point of capability detection is that **you don't need to keep this table up to date in your code**. Just check `caps?.atomic?.status` and let each wallet self-report.
+Check `caps?.atomic?.status` and use the fallback branch when the requested
+capability is unavailable. See [`ERC5792.md`](./ERC5792.md) for WalletChan's
+account-specific execution policy.
 
 ---
 

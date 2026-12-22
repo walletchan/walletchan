@@ -440,7 +440,7 @@ test("sequential local execution keeps ambiguity and authorization in one bounda
   const source = await readFile(new URL("../../src/chrome/batch/batchSequentialExecution.ts", import.meta.url), "utf8");
   assert.match(source, /isBroadcastOutcomeUncertain/);
   assert.match(source, /guardPendingRequestEffectLease/);
-  assert.match(source, /signAndBroadcastTransaction/);
+  assert.match(source, /eoaExecutionSigner\(privateKey\)\.signAndBroadcast/);
   assert.match(source, /trackCompletion/);
   assert.doesNotMatch(source, /getPrivateKeyFromCache|decryptAllKeys|resolveActiveDelegate/);
 });
@@ -450,10 +450,12 @@ test("atomic EIP-7702 execution keeps authorization and sign-once ordering toget
     new URL("../../src/chrome/batch/batchAtomic7702Execution.ts", import.meta.url),
     "utf8",
   );
-  const guardAt = source.indexOf("assertAutomaticEip7702AuthorizationAllowed(delegate)");
-  const authAt = source.indexOf("const auth = await signEip7702Authorization");
+  const setup = await readFile(new URL("../../src/chrome/eoaExecution/authorization.ts", import.meta.url), "utf8");
+  const guardAt = setup.indexOf("assertAutomaticEip7702AuthorizationAllowed(input.delegate)");
+  const authAt = setup.indexOf("await input.signer.signAuthorization");
+  assert.match(source, /prepareAtomicAuthorization/);
   const revalidateAt = source.lastIndexOf("enforcePendingRequestAuthorizationAtConfirmation");
-  const broadcastAt = source.indexOf("const result = await signAndBroadcastTransaction");
+  const broadcastAt = source.indexOf("const result = await eoaExecutionSigner(privateKey).signAndBroadcast");
   const finalTransportAt = source.indexOf("dependencies.authorizeBeforeBroadcast", broadcastAt);
   assert.ok(guardAt >= 0 && guardAt < authAt);
   assert.ok(revalidateAt >= 0 && revalidateAt < broadcastAt);

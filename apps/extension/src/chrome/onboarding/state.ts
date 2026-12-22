@@ -28,6 +28,7 @@ const AUTHORITATIVE_WALLET_LOCAL_STORAGE_KEYS = [
   "safeBunkerJournalsV2",
   "safeBunkerInboxV1",
   "privacyVault",
+  "gridplusPairings",
   "accounts",
   "seedGroups",
 ] as const;

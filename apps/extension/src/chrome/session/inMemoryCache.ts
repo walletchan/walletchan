@@ -1,10 +1,9 @@
+import { clearGridPlusTransientState } from "../gridplus/transientState";
 /**
  * In-memory authentication capabilities owned by the background worker.
- *
  * This module has no storage, authentication, or transition dependencies. Its
  * callers must supply the already-normalized auto-lock timeout when reading a
- * capability. Expiry is fail-closed and clears every cached capability as one
- * unit so a key, password type, or password cannot outlive its peers.
+ * capability. Expiry clears every cached capability and staged hardware setup.
  */
 
 import type { DecryptedEntry, PasswordType } from "../types";
@@ -31,6 +30,7 @@ let authCacheTimestamp = 0;
 let currentSessionId: string | null = null;
 
 export function clearInMemoryAuthCache(): void {
+  clearGridPlusTransientState();
   cachedPrivacyKey?.keyBytes.fill(0);
   cachedApiKey = null;
   cachedPassword = null;

@@ -36,6 +36,7 @@ export async function getOnboardingInitializationStatus(
     "pkVault",
     "mnemonicVault",
     "privacyVault",
+    "gridplusPairings",
     "accounts",
     "seedGroups",
     "safeBunkerBindingsV2",

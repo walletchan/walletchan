@@ -1,3 +1,4 @@
+import { GridPlusAvatar } from "@/components/GridPlus/GridPlusAvatar";
 import ChainIcon from "@/components/ChainIcon";
 import { Box, Flex, Image } from "@chakra-ui/react";
 import { blo } from "blo";
@@ -61,6 +62,7 @@ export function AccountAvatar({
   if (account.type === "ledger") {
     return <LedgerAvatar size={size} />;
   }
+  if (account.type === "gridplus") return <GridPlusAvatar size={size} />;
   if (account.type === "trezor") {
     return <TrezorAvatar size={size} />;
   }

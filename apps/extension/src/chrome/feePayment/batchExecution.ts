@@ -1,3 +1,4 @@
+import { capturePendingRequestAuthorizationCommitSnapshot } from "../requests/pendingRequestLifecycle";
 import { assertSignatureHistorySession, discardSignatureHistory, prepareSignatureHistory, commitSignatureHistory } from "../signatureHistory/repository";
 import { typedDataHistoryEntry } from "../signatureHistory/model";
 import { getUserOperationTypedData } from "./userOperation";
@@ -25,7 +26,7 @@ import {
 import { PimlicoClient } from "./pimlicoClient";
 import { removePendingUserOperation } from "./pendingOperations";
 import type { Address, Hex } from "./pimlicoTypes";
-import { signPreparedUserOperation, type FeePaymentSigner } from "./signing";
+import { signPreparedUserOperation, assertFeePaymentSignerCurrent, type FeePaymentSigner } from "./signing";
 import { submitUserOperationRecoverably } from "./submission";
 import { encodeMetaMaskDeleGatorCalls } from "./userOperation";
 import type { PreparedFeePaymentQuote } from "./quotes";
@@ -177,10 +178,10 @@ export async function processUsdcBatchInBackground(input: {
     assertFresh();
     let eip7702Auth;
     if (context.needsAuthorization) {
-      if (!signer.privateKey || context.eoaNonce === null) {
+      if ((!signer.privateKey && !signer.eoaSigner) || context.eoaNonce === null) {
         throw new Error("Enable WalletChan's smart account before paying with a token");
       }
-      eip7702Auth = await signFeePaymentEip7702Authorization(signer.privateKey, {
+      eip7702Auth = await signFeePaymentEip7702Authorization(signer.privateKey ?? signer.eoaSigner!, {
         chainId: pending.chainId,
         currentEoaNonce: context.eoaNonce,
         rpcUrl: context.chain.rpcUrl,
@@ -225,6 +226,7 @@ export async function processUsdcBatchInBackground(input: {
     );
     if (!authorization.authorized) throw new Error(authorization.error);
 
+    const sourceSnapshot = await capturePendingRequestAuthorizationCommitSnapshot(pending);
     assertFresh();
     effectGuard.beginEffect();
     const signature = await signPreparedUserOperation(
@@ -254,9 +256,18 @@ export async function processUsdcBatchInBackground(input: {
           if (!current || current.type !== signer.account.type || current.address.toLowerCase() !== sender.toLowerCase()) throw new Error("Signing account changed");
           const live = await enforcePendingRequestAuthorizationAtConfirmation("batchTransaction", pending);
           if (!live.authorized) throw new Error(live.error);
-          assertSignatureHistorySession(signatureHistory);
-          assertFresh();
-          effectGuard.beginEffect();
+          return () => {
+            try {
+              if (!sourceSnapshot.isCurrent()) throw new Error("Request authorization changed during signing");
+              assertFeePaymentSignerCurrent(signer);
+              assertSignatureHistorySession(signatureHistory);
+              assertFresh();
+              effectGuard.beginEffect();
+            } catch (error) {
+              void discardSignatureHistory(signatureHistory.id).catch(() => {});
+              throw error;
+            }
+          };
         } catch (error) {
           await discardSignatureHistory(signatureHistory.id).catch(() => {});
           throw error;

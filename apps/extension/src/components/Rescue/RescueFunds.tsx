@@ -1,3 +1,4 @@
+import { sendPrivateAccountMessage } from "../../lib/privateAccountMessage";
 import { RescueFields } from "./RescueFields";
 import { GuidedFeeSummary } from "./Route";
 import { useRescueRoute } from "./useRescueRoute";
@@ -133,7 +134,7 @@ function RescueFlow({ accounts, onRestart }: { accounts: Account[]; onRestart: (
         if (!parsed.valid || !parsed.normalizedKey) throw Error("Check your private key.");
         if (secret.current) secret.current.value = "";
         setHasKey(false);
-        const response = await chrome.runtime.sendMessage({
+        const response = await sendPrivateAccountMessage({
           type: "addPrivateKeyAccount",
           privateKey: parsed.normalizedKey,
           displayName: "Exposed wallet",

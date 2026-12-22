@@ -1,3 +1,4 @@
+import { gridPlusTransactionRequires7702 } from "../gridplus/executionPolicy";
 import { FORCE_INCLUSION_CHAINS } from "@/constants/chainRegistry";
 import { processArbitrumForceInclusionLocal } from "../arbitrumForceInclusion/single";
 import { processForceInclusionLocal } from "../forceInclusion/singleLocal";
@@ -6,25 +7,25 @@ import type { ForceInclusionGasOverrides } from "../forceInclusion/types";
 import type { PendingRequestEffectLease } from "../requests/pendingRequestResolution";
 import { removePendingTxRequest, type PendingTxRequest } from "../requests/pendingTxStorage";
 import { activeAbortControllers, processingTxIds } from "../transactions/runtime";
-import type { LedgerAccount } from "../types";
-import { cancelLedgerOperation } from "./offscreenBridge";
+import type { LedgerAccount, GridPlusAccount, TrezorAccount } from "../types";
 
 /** Keep device prompts retryable; return to progress as soon as the L1 hash is tracked. */
-export async function processLedgerForceInclusion(input: {
+export async function processHardwareForceInclusion(input: {
   txId: string;
   pending: PendingTxRequest;
-  account: LedgerAccount;
+  account: LedgerAccount | GridPlusAccount | TrezorAccount;
   gasOverrides?: ForceInclusionGasOverrides;
   effectLease: PendingRequestEffectLease;
 }): Promise<{ success: boolean; error?: string }> {
   const { txId, pending, account, gasOverrides, effectLease } = input;
   const abortController = new AbortController();
   activeAbortControllers.set(txId, abortController);
-  abortController.signal.addEventListener("abort", () => {
-    void cancelLedgerOperation(txId).catch(() => undefined);
-  }, { once: true });
   try {
-    const signer = await createRawForceInclusionSigner({ account, opId: txId, signal: abortController.signal });
+    const signer = await createRawForceInclusionSigner({
+      account, opId: txId, signal: abortController.signal,
+      // OP Stack wraps the original call in a parent deposit, hiding self-calls from the device adapter.
+      requires7702: account.type === "gridplus" && gridPlusTransactionRequires7702(pending.tx),
+    });
     const processor = FORCE_INCLUSION_CHAINS.get(pending.tx.chainId)?.protocol === "arbitrum"
       ? processArbitrumForceInclusionLocal : processForceInclusionLocal;
     return await new Promise((resolve) => {

@@ -1,3 +1,4 @@
+import { isEoa7702SupportedAccount as isEoa7702ExecutionAccount } from "../hardware/accountCapabilities";
 /** Build an account-pinned transaction that disables an active ERC-7715 grant. */
 
 import { getStoredResolvedChainById } from "@/lib/chains";
@@ -33,10 +34,10 @@ export async function handleInitiateErc7715PermissionRevoke({
 }> {
   const account = await getAccountById(accountId);
   if (!account) return { success: false, error: "Account not found" };
-  if (account.type !== "privateKey" && account.type !== "seedPhrase") {
+  if (!isEoa7702ExecutionAccount(account)) {
     return {
       success: false,
-      error: "Only private key and seed phrase accounts can revoke permissions",
+      error: "This account cannot revoke delegated permissions",
     };
   }
 

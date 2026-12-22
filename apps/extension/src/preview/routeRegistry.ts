@@ -46,6 +46,14 @@ export const PREVIEW_ROUTE_REGISTRY: Record<
     wallets: ALL_WALLETS,
     fidelity: "production",
   },
+  gridplus: {
+    label: "GridPlus",
+    defaultScenario: "setup",
+    scenarios: ["onboard", "setup", "connection-error", "preference", "signature", "set", "custom", "revoke",
+      "first-batch", "native", "partial", "raw", "deployment"],
+    wallets: ["privateKey"],
+    fidelity: "composed",
+  },
   onboarding: {
     label: "Onboarding",
     defaultScenario: "welcome",

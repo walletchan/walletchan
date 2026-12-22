@@ -1,3 +1,7 @@
+// Simulator artifacts are for local acceptance only, never store/release packaging.
+if (process.env.VITE_GRIDPLUS_SIMULATOR === "true") {
+  throw new Error("Disable the GridPlus simulator build flag before packaging a release.");
+}
 import { readFile } from "node:fs/promises";
 
 const [policy, packageJson] = await Promise.all([

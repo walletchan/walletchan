@@ -1,3 +1,4 @@
+import { sendPrivateAccountMessage } from "../lib/privateAccountMessage";
 import { useEffect, useState, memo } from "react";
 import {
   Box,
@@ -151,20 +152,15 @@ function SeedPhraseSetup({
       }
       if (!(await ensureSeedAccess())) return;
 
-      const response = await new Promise<{
+      const response = await sendPrivateAccountMessage<{
         success: boolean;
         error?: string; account?: Account;
-      }>((resolve) => {
-        chrome.runtime.sendMessage(
-          {
-            type: "addSeedPhraseGroup",
-            mnemonic: generatedMnemonic,
-            indices: [0],
-            name: displayName.trim() || undefined,
-            accountDisplayName: accountDisplayName.trim() || undefined,
-          },
-          resolve,
-        );
+      }>({
+        type: "addSeedPhraseGroup",
+        mnemonic: generatedMnemonic,
+        indices: [0],
+        name: displayName.trim() || undefined,
+        accountDisplayName: accountDisplayName.trim() || undefined,
       });
       if (!response.success || !response.account) {
         throw new Error(response.error || "Failed to save seed phrase");
@@ -228,21 +224,16 @@ function SeedPhraseSetup({
         setIsSubmitting(false);
         return;
       }
-      const response = await new Promise<{
+      const response = await sendPrivateAccountMessage<{
         success: boolean;
         error?: string;
         account?: Account; accounts?: Account[];
-      }>((resolve) => {
-        chrome.runtime.sendMessage(
-          {
-            type: "addSeedPhraseGroup",
-            mnemonic: pickerMnemonic,
-            indices,
-            name: displayName.trim() || undefined,
-            accountDisplayName: accountDisplayName.trim() || undefined,
-          },
-          resolve,
-        );
+      }>({
+        type: "addSeedPhraseGroup",
+        mnemonic: pickerMnemonic,
+        indices,
+        name: displayName.trim() || undefined,
+        accountDisplayName: accountDisplayName.trim() || undefined,
       });
 
       if (!response.success || !response.account) {
@@ -492,8 +483,7 @@ function SeedPhraseSetup({
 
   // Address picker (shown after validating an imported mnemonic).
   // Lets the user select one or more addresses to import — covers wallets that
-  // shifted the user's "first" address to a non-zero BIP44 index, and matches
-  // MetaMask/Rabby's standard import UX.
+  // shifted the user's "first" address to a non-zero BIP44 index.
   if (mode === "pick" && pickerMnemonic) {
     return (
       <SeedAddressPicker

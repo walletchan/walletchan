@@ -57,7 +57,7 @@ test("the later force action dispatches raw signers and revalidates after approv
   };
   try {
     const { submitArbitrumForceInclusion } = await server.ssrLoadModule("/src/chrome/arbitrumForceInclusion/status.ts");
-    for (const type of ["privateKey", "seedPhrase", "ledger"]) await t.test(`${type} uses its raw signer and tracks uncertain force submission`, async () => {
+    for (const type of ["privateKey", "seedPhrase", "ledger", "trezor", "gridplus"]) await t.test(`${type} uses its raw signer and tracks uncertain force submission`, async () => {
       reset(type); const result = await submitArbitrumForceInclusion("tx");
       assert.equal(result.success, true); assert.deepEqual(state.factories, [type]); assert.equal(state.sends, 1);
       assert.equal(state.tx.forceInclusionMeta.forceTransactionHash, forceHash);
@@ -68,8 +68,9 @@ test("the later force action dispatches raw signers and revalidates after approv
       reset(type); assert.equal((await submitArbitrumForceInclusion("tx")).success, false);
       assert.equal(state.factories.length, 0); assert.equal(state.sends, 0);
     });
-    for (const scenario of ["consumed", "reorg", "deadline"]) await t.test(`${scenario} during Ledger approval blocks the force call`, async () => {
-      reset("ledger"); state.duringPrompt = async () => {
+    for (const type of ["ledger", "trezor", "gridplus"])
+    for (const scenario of ["consumed", "reorg", "deadline"]) await t.test(`${scenario} during ${type} approval blocks the force call`, async () => {
+      reset(type); state.duringPrompt = async () => {
         if (scenario === "consumed") state.read = 1n;
         if (scenario === "deadline") state.block = 101n;
         if (scenario === "reorg") state.receipt = { ...receipt, blockHash: `0x${"dd".repeat(32)}` };

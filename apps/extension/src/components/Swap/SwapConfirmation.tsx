@@ -1,3 +1,4 @@
+import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
 import { useMemo, useState, memo } from "react";
 import {
   Box,
@@ -134,9 +135,7 @@ function SwapConfirmation({
     tx: { ...entry.tx, from: fromAddress },
     label: entry.origin,
   })), [fromAddress, transactions]);
-  const isEip7702Batched =
-    isBatched &&
-    (accountType === "privateKey" || accountType === "seedPhrase");
+  const isEip7702Batched = isBatched && supportsEoa7702Execution(accountType);
   const outerBatchedTx =
     batchedTx && isEip7702Batched
       ? omitOuterValueForEip7702(batchedTx)

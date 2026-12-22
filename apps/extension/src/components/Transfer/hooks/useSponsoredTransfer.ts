@@ -1,3 +1,4 @@
+import { isHardwareAccountType } from "@/chrome/hardware/accountCapabilities";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
 import type {
@@ -126,8 +127,7 @@ export function useSponsoredTransfer({
     if (
       !isUsdcOnBase ||
       accountType === "impersonator" ||
-      accountType === "ledger" ||
-      accountType === "trezor" ||
+      isHardwareAccountType(accountType) ||
       accountType === "safe"
     ) return;
     const key = `${fromAddress.toLowerCase()}:8453:usdc`;

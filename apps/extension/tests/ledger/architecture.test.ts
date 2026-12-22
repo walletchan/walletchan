@@ -185,7 +185,7 @@ test("Ledger requests remain reviewable and immutable until hardware approval", 
     ]);
 
   const txSigning = transaction.indexOf("const signerInput =");
-  const txRemoval = transaction.indexOf("await removePendingTxRequest(txId)");
+  const txRemoval = transaction.indexOf("await removePendingTxRequest(txId)", txSigning);
   const signatureSigning = signature.indexOf(
     "signature = await signLedgerSignatureRequest",
   );
@@ -211,7 +211,7 @@ test("Ledger requests remain reviewable and immutable until hardware approval", 
   assert.match(txUi, /<TransactionActionNotice/);
   assert.match(actionNotice, /actions\.state === "error" && !!actions\.error/);
   assert.match(actionNotice, /<RequestRetryNotice/);
-  assert.match(actionNotice, /accountType === "ledger" \|\| accountType === "trezor"/);
+  assert.match(actionNotice, /isHardwareAccountType\(accountType\)/);
   assert.match(actionNotice, /active=\{hardwareWaiting\}/);
   assert.match(signatureUi, /loadingText=\{isLedgerWaiting \? "Waiting"/);
   assert.match(
@@ -238,11 +238,13 @@ test("unsupported Ledger execution modes fail closed", async () => {
     source("src/components/Swap/swapSubmissionModel.ts"),
     source("src/chrome/ledger/transactionExecution.ts"),
   ]);
-  assert.match(batch, /accountType === "ledger" \|\| accountType === "trezor"/);
+  assert.match(batch, /getBatchConfirmationAccountPolicy\(accountType, !!customConfirmHandler\)/);
+  const batchPolicy = await source("src/components/BatchConfirmation/accountPolicy.ts");
+  assert.match(batchPolicy, /isHardwareAccountType\(accountType\) && !canBatchAccount/);
   assert.match(swap, /getSwapSubmissionKind\(/);
   assert.match(swapModel, /hasAccountTypeCapability\(accountType, "directSwap"\)/);
   assert.match(transaction, /isForceInclusionSupportedForAccount/);
-  assert.match(transaction, /processLedgerForceInclusion/);
+  assert.match(transaction, /processHardwareForceInclusion/);
   assert.match(transaction, /EIP-7702 delegation is not supported for Ledger accounts/);
 });
 

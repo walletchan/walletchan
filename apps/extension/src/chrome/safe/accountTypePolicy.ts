@@ -1,7 +1,8 @@
+import { getAccountTypeCapabilities } from "../hardware/accountCapabilities";
 import type { Account, AccountType } from "../types";
 
-export type SafeOwnerSigningPath = "bankr" | "local" | "ledger" | "trezor";
-export type SafeExecutionSigningPath = "local" | "ledger" | "trezor";
+export type SafeOwnerSigningPath = "bankr" | "local" | "ledger" | "trezor" | "gridplus";
+export type SafeExecutionSigningPath = "local" | "ledger" | "trezor" | "gridplus";
 
 interface SafeAccountTypePolicy {
   ownerSigningPath: SafeOwnerSigningPath | null;
@@ -34,6 +35,11 @@ export const SAFE_ACCOUNT_TYPE_POLICY = {
     ownerSigningPath: "ledger",
     executionSigningPath: "ledger",
     feeTokenExecution: false,
+  },
+  gridplus: {
+    ownerSigningPath: "gridplus",
+    executionSigningPath: "gridplus",
+    feeTokenExecution: getAccountTypeCapabilities("gridplus").feeTokenExecution,
   },
   trezor: {
     ownerSigningPath: "trezor",
@@ -71,10 +77,9 @@ export type SafeExecutorAccountType = AccountTypesWith<
   "executionSigningPath",
   SafeExecutionSigningPath
 >;
-export type SafeFeeTokenExecutorAccountType = AccountTypesWith<
-  "feeTokenExecution",
-  true
->;
+export type SafeFeeTokenExecutorAccountType = {
+  [Type in AccountType]: true extends (typeof SAFE_ACCOUNT_TYPE_POLICY)[Type]["feeTokenExecution"] ? Type : never;
+}[AccountType];
 
 export type SafeOwnerAccount = Extract<
   Account,

@@ -3,7 +3,7 @@
 ## Scope and policy
 
 Ethereum mainnet's evidence-backed priority floor changes from 0.05 to
-0.0001 gwei (100,000 wei), following Ambire's small positive-floor approach.
+0.0001 gwei (100,000 wei), retaining a small positive priority-fee floor.
 This is not a fixed recommended fee or an inclusion guarantee. WalletChan
 continues using the configured RPC's last ten block-median rewards, dropping
 zeros and filtering outliers, then selecting p25/p60/p90 across those blocks.

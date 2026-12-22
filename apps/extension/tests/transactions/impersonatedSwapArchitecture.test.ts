@@ -15,7 +15,7 @@ test("direct swap routing keeps all wallet types explicit", async () => {
   assert.match(direct, /!policy\.allowImpersonator[\s\S]*?View-only accounts cannot execute staking transactions/u);
   assert.match(direct, /account\.type === "bankr"/u);
   assert.match(direct, /account\.type === "ledger"[\s\S]*?executeHardwareSwap/u);
-  assert.match(direct, /account\.type !== "privateKey" && account\.type !== "seedPhrase"/u);
+  assert.match(direct, /!isEoa7702ExecutionAccount\(account\)/u);
   assert.match(direct, /Unsupported account type/u);
 });
 

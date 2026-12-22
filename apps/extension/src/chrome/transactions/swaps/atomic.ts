@@ -1,3 +1,7 @@
+import { matchesDelegationReview, type DelegationReview } from "../../delegation/review";
+import { isGridPlus7702Disabled } from "../../gridplus/executionPolicy";
+import { isEoa7702ExecutionAccount } from "../../hardware/accountCapabilities";
+import { resolveEoaExecutionSigner } from "../../eoaExecution/signer";
 import { pinnedBatchTxRequest } from "../../requests/pinnedRequest";
 import { beginPendingRequestEffectLease } from "../../requests/pendingRequestResolution";
 import { reviewedBatchCalls, swapReviewGuard } from "./review";
@@ -17,11 +21,7 @@ import type {
 } from "./types";
 
 interface AtomicSwapArgs {
-  reviewedDelegation: {
-    delegate: string;
-    onchainDelegate: string | null;
-    needsAuth: boolean;
-  };
+  reviewedDelegation: DelegationReview;
   originalTransactions: SwapTxEntry[];
   chainId: number;
   chainName: string;
@@ -53,14 +53,18 @@ export async function handleExecuteSwapAtomicPK(
   );
   if (!validation.ok) return { success: false, error: validation.error };
   const account = locked.account;
-  if (account.type !== "privateKey" && account.type !== "seedPhrase") {
+  if (!isEoa7702ExecutionAccount(account)) {
     return {
       success: false,
-      error: "Atomic-7702 swap requires a PK or Seed Phrase account",
+      error: isGridPlus7702Disabled(account)
+        ? "EIP-7702 is off. Go back to review separate transactions."
+        : "Atomic swap requires an EIP-7702 signing account",
     };
   }
 
-  const privateKey = await resolveLocalSwapPrivateKey(account);
+  const privateKey = account.type === "gridplus"
+    ? await resolveEoaExecutionSigner(account, "", crypto.randomUUID())
+    : await resolveLocalSwapPrivateKey(account);
   if (!privateKey) return { success: false, error: "Wallet must be unlocked" };
   const { rpcUrl } = await resolveSwapChain(chainId);
   if (!rpcUrl) {
@@ -82,10 +86,7 @@ export async function handleExecuteSwapAtomicPK(
   }
 
   const reviewed = args.reviewedDelegation;
-  if (!reviewed || reviewed.delegate?.toLowerCase() !== resolution.delegate.toLowerCase() ||
-      reviewed.needsAuth !== resolution.needsAuthorization ||
-      reviewed.onchainDelegate === undefined ||
-      reviewed.onchainDelegate?.toLowerCase() !== resolution.onchainDelegate?.toLowerCase()) {
+  if (!matchesDelegationReview(reviewed, resolution)) {
     return { success: false, error: "Smart account delegation changed. Review the transaction again." };
   }
 

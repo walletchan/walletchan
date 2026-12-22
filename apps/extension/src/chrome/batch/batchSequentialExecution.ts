@@ -1,8 +1,9 @@
+import { eoaExecutionSigner, type EoaSigningMaterial } from "../eoaExecution/signer";
 /** Sequential PK/seed batch execution state machine. */
 import type { BundleReceipt, ERC5792Call, PendingBatchTxRequest } from "../erc5792Types";
 import { BUNDLE_STATUS } from "../erc5792Types";
 import { getStoredResolvedChainById } from "../../lib/chains";
-import { signAndBroadcastTransaction, isBroadcastOutcomeUncertain } from "../localSigner";
+import { isBroadcastOutcomeUncertain } from "../localSigner";
 import { getNextNonce, resetNonce } from "../forceInclusion/nonceManager";
 import { guardPendingRequestEffectLease, type PendingRequestEffectLease } from "../requests/pendingRequestResolution";
 import { addTxToHistory, updateTxInHistory } from "../txHistoryStorage";
@@ -21,7 +22,7 @@ export async function processSequentialLocalBatch(
   bundleId: string,
   pending: PendingBatchTxRequest,
   account: { id: string; address: string; type: string },
-  privateKey: `0x${string}`,
+  privateKey: EoaSigningMaterial,
   functionNames?: string[],
   precomputedGasEstimates?: import("../gasEstimation").GasEstimate[],
   effectLease?: PendingRequestEffectLease,
@@ -32,7 +33,7 @@ export async function processSequentialLocalBatch(
   const effectGuard = guardPendingRequestEffectLease(effectLease);
 
   let rpcUrl: string | undefined;
-  let customChainMeta: Parameters<typeof signAndBroadcastTransaction>[3];
+  let customChainMeta: import("../localSigning/types").CustomChainMeta | undefined;
   const prepared: Array<{
     txId: string;
     call: ERC5792Call;
@@ -83,7 +84,7 @@ export async function processSequentialLocalBatch(
         chainName: pending.chainName,
         chainId,
         createdAt: pending.timestamp,
-        accountType: account.type as "privateKey" | "seedPhrase",
+        accountType: account.type as "privateKey" | "seedPhrase" | "gridplus",
         functionName: fnName,
       });
 
@@ -168,8 +169,7 @@ export async function processSequentialLocalBatch(
         throw new Error(authorization.error);
       }
 
-      const result = await signAndBroadcastTransaction(
-        privateKey,
+      const result = await eoaExecutionSigner(privateKey).signAndBroadcast(
         txForSigning,
         rpcUrl,
         customChainMeta,

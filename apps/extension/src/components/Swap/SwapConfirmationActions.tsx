@@ -1,3 +1,4 @@
+import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
 import { Button, HStack, Spinner, Text } from "@chakra-ui/react";
 import type { Dispatch, SetStateAction } from "react";
 import { HardwareAccountSigningStatus } from "@/components/HardwareWallet/HardwareAccountSigningStatus";
@@ -48,12 +49,12 @@ export function SwapConfirmationActions({
         onFeePaymentTokenChange={setFeePaymentToken}
         onFeePaymentQuoteChange={setFeePaymentQuote}
         onGasEstimates={
-            !isBatched || eip7702Delegate || accountType === "privateKey" || accountType === "seedPhrase"
+            !isBatched || eip7702Delegate || supportsEoa7702Execution(accountType)
               ? onGasEstimates
               : undefined
           }
         onValidityChange={
-            !isBatched || eip7702Delegate || accountType === "privateKey" || accountType === "seedPhrase"
+            !isBatched || eip7702Delegate || supportsEoa7702Execution(accountType)
               ? onValidityChange
               : undefined
           }

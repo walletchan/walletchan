@@ -1,3 +1,4 @@
+import { installAccountTransport } from "./privateChannelFixture";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { submitOnboardingAccount } from "../../src/pages/onboarding/onboardingSubmission";
@@ -25,6 +26,7 @@ function install(options: { changed?: boolean; missing?: boolean; importError?: 
     storage: { sync: { set: async (value: any) => { writes.push(value); }, get: async () => ({ isArcBrowser: true }) } },
   };
   (globalThis as any).sessionStorage = { removeItem() {} };
+  installAccountTransport();
   return { calls, writes };
 }
 function input(safeSelection: SafeOnboardingSelection | null = selection) {

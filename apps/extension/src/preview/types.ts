@@ -2,6 +2,7 @@ import type { Account } from "@/chrome/types";
 import type { ThemeId } from "@/theme";
 
 export type PreviewRoute =
+  | "gridplus"
   | "home"
   | "onboarding"
   | "unlock"
@@ -46,7 +47,7 @@ export type PreviewWalletType =
 
 export interface PreviewWallet {
   accountId: string;
-  accountType: Exclude<Account["type"], "ledger" | "trezor" | "safe" | "safeBunker">;
+  accountType: Exclude<Account["type"], "ledger" | "trezor" | "gridplus" | "safe" | "safeBunker">;
   address: `0x${string}`;
   displayName: string;
   createdAt: number;

@@ -1,38 +1,26 @@
+import { resolveEoaExecutionSigner } from "../eoaExecution/signer";
+import { prepareAtomicAuthorization, assertAtomicDelegateCurrent } from "../eoaExecution/authorization";
 import { getStoredResolvedChainById } from "../../lib/chains";
 import {
-  getOnchainDelegate,
   resolveActiveDelegate,
 } from "../../utils/delegationResolution";
 import { getAccountById } from "../accountStorage";
-import { handleUnlockWallet } from "../authHandlers";
-import { hasEncryptedApiKey, loadDecryptedApiKey } from "../crypto";
-import { assertAutomaticEip7702AuthorizationAllowed } from "../delegatedAuthorityPolicy";
 import { bumpGasForEip7702Auth, type GasEstimate } from "../gasEstimation";
 import { getNextNonce, resetNonce } from "../forceInclusion/nonceManager";
 import {
   isBroadcastOutcomeUncertain,
-  signAndBroadcastTransaction,
-  signEip7702Authorization,
 } from "../localSigner";
 import {
   beginPendingRequestEffectLease,
   guardPendingRequestEffectLease,
 } from "../requests/pendingRequestResolution";
-import {
-  getCachedVaultKey,
-  getPrivateKeyFromCache,
-  setCachedApiKey,
-  setCachedVault,
-  tryRestoreSession,
-} from "../sessionCache";
-import { decryptAllKeys } from "../vaultCrypto";
 import type { CrossDappBatchAuthorizationResult } from "./lifecycle";
 import type { CrossDappBatchShipResult } from "./types";
 
 interface LocalShipArgs {
   accountId: string;
   accountAddress: `0x${string}`;
-  accountType: "privateKey" | "seedPhrase";
+  accountType: "privateKey" | "seedPhrase" | "gridplus";
   chainId: number;
   encoded: { to: string; data: string; value: string };
   password: string;
@@ -44,10 +32,13 @@ interface LocalShipArgs {
 export async function shipCrossDappBatchLocal(
   args: LocalShipArgs,
 ): Promise<CrossDappBatchShipResult> {
-  if ((await getAccountById(args.accountId))?.compromised)
+  const account = await getAccountById(args.accountId);
+  if (!account || account.type !== args.accountType || account.address.toLowerCase() !== args.accountAddress.toLowerCase()) return { kind: "error", error: "Pending request account changed" };
+  if (account.compromised)
     return { kind: "error", error: "Use More → Rescue funds for a compromised account." };
-  const privateKey = await resolveLocalKey(args);
-  if (!privateKey.ok) return { kind: "error", error: privateKey.error };
+  let signer;
+  try { signer = await resolveEoaExecutionSigner(account, args.password, "cross-dapp-batch"); }
+  catch (error) { return { kind: "error", error: error instanceof Error ? error.message : "Wallet must be unlocked" }; }
 
   const resolved = await getStoredResolvedChainById(args.chainId);
   if (!resolved?.rpcUrl) {
@@ -77,47 +68,9 @@ export async function shipCrossDappBatchLocal(
 
   try {
     const txNonce = await getNextNonce(args.accountAddress, args.chainId);
-    let needsAuthorization = resolution.needsAuthorization;
-    if (!needsAuthorization) {
-      try {
-        const onchain = await getOnchainDelegate(
-          rpcUrl,
-          args.chainId,
-          args.accountAddress,
-        );
-        if (
-          !onchain ||
-          onchain.toLowerCase() !== resolution.delegate.toLowerCase()
-        ) {
-          console.warn(
-            "[cross-dapp-7702] onchain delegate changed between resolve and broadcast — re-authorizing",
-            { expected: resolution.delegate, actual: onchain },
-          );
-          needsAuthorization = true;
-        }
-      } catch (error) {
-        console.warn(
-          "[cross-dapp-7702] onchain delegate re-check failed — re-authorizing defensively",
-          error,
-        );
-        needsAuthorization = true;
-      }
-    }
-
-    let authorizationList:
-      | readonly import("viem").SignedAuthorization[]
-      | undefined;
-    if (needsAuthorization) {
-      assertAutomaticEip7702AuthorizationAllowed(resolution.delegate);
-      const auth = await signEip7702Authorization(privateKey.privateKey, {
-        contractAddress: resolution.delegate,
-        chainId: args.chainId,
-        nonce: txNonce + 1,
-        rpcUrl,
-        customChainMeta,
-      });
-      authorizationList = [auth];
-    }
+    const { needsAuthorization, authorizationList } = await prepareAtomicAuthorization({ signer,
+      address: args.accountAddress, chainId: args.chainId, txNonce, delegate: resolution.delegate,
+      needsAuthorization: resolution.needsAuthorization, rpcUrl, customChainMeta });
 
     const fees = combinedGasPolicy(
       args.chainId,
@@ -142,10 +95,9 @@ export async function shipCrossDappBatchLocal(
     }
     const effectGuard = guardPendingRequestEffectLease(effectLease);
 
-    let result: Awaited<ReturnType<typeof signAndBroadcastTransaction>>;
+    let result: import("../localSigning/types").SignedTransaction;
     try {
-      result = await signAndBroadcastTransaction(
-        privateKey.privateKey,
+      result = await signer.signAndBroadcast(
         {
           from: args.accountAddress,
           to: args.encoded.to,
@@ -163,6 +115,7 @@ export async function shipCrossDappBatchLocal(
         rpcUrl,
         customChainMeta,
         async () => {
+          if (args.accountType === "gridplus" && !authorizationList) await assertAtomicDelegateCurrent(rpcUrl, args.chainId, args.accountAddress, resolution.delegate!);
           const finalAuthorization = await args.authorizeBeforeEffect();
           if (!finalAuthorization.authorized) {
             throw new Error(finalAuthorization.error);
@@ -181,6 +134,10 @@ export async function shipCrossDappBatchLocal(
           ) {
             throw new Error("Pending request account is no longer available");
           }
+          if (args.accountType === "gridplus") return () => {
+            if (!finalAuthorization.commit().authorized) throw new Error("Batch source authorization changed during signing");
+            effectGuard.beginEffect();
+          };
           effectGuard.beginEffect();
         },
       );
@@ -214,37 +171,6 @@ export async function shipCrossDappBatchLocal(
       error: error instanceof Error ? error.message : "Unknown error",
     };
   }
-}
-
-async function resolveLocalKey(
-  args: Pick<LocalShipArgs, "accountId" | "password">,
-): Promise<
-  | { ok: true; privateKey: `0x${string}` }
-  | { ok: false; error: string }
-> {
-  let privateKey = getPrivateKeyFromCache(args.accountId);
-  if (!privateKey && !getCachedVaultKey()) {
-    const restored = await tryRestoreSession(handleUnlockWallet);
-    if (restored) privateKey = getPrivateKeyFromCache(args.accountId);
-  }
-  if (!privateKey) {
-    const cachedVaultKey = getCachedVaultKey();
-    const vault = cachedVaultKey
-      ? await (
-          await import("../authHandlers")
-        ).decryptAllKeysWithVaultKey(cachedVaultKey)
-      : await decryptAllKeys(args.password);
-    if (!vault) return { ok: false, error: "Invalid password" };
-    setCachedVault(vault);
-    if (await hasEncryptedApiKey()) {
-      const apiKey = await loadDecryptedApiKey(args.password);
-      if (apiKey) setCachedApiKey(apiKey, args.password);
-    }
-    privateKey = getPrivateKeyFromCache(args.accountId);
-  }
-  return privateKey
-    ? { ok: true, privateKey }
-    : { ok: false, error: "Private key not found for account" };
 }
 
 function combinedGasPolicy(

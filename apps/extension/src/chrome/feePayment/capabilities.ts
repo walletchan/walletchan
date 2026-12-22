@@ -1,3 +1,5 @@
+import { isGridPlus7702Disabled } from "../gridplus/executionPolicy";
+import { supportsEoa7702Execution } from "../hardware/accountCapabilities";
 import { getStoredResolvedChainById } from "@/lib/chains";
 import {
   hasDefaultDelegateForChain,
@@ -50,6 +52,8 @@ export function evaluateTokenFeePaymentEligibility(input: {
     const accountLabel =
       input.accountType === "ledger"
         ? "Ledger"
+        : input.accountType === "gridplus"
+          ? "GridPlus"
         : input.accountType === "trezor"
           ? "Trezor"
           : null;
@@ -70,7 +74,7 @@ export function evaluateTokenFeePaymentEligibility(input: {
     return { available: false, unavailableReason: "Account uses a different smart-account delegate" };
   }
   if (input.onchainDelegate) return { available: true };
-  if (input.accountType === "privateKey" || input.accountType === "seedPhrase") {
+  if (supportsEoa7702Execution(input.accountType)) {
     return hasDefaultDelegateForChain(input.chainId)
       ? { available: true, oneTimeUpgrade: true }
       : { available: false, unavailableReason: "Smart-account upgrade isn't supported on this chain" };
@@ -119,6 +123,7 @@ async function getOptionsForRequest(input: {
     decimals: native?.decimals ?? 18,
     available: true,
   }];
+  if (isGridPlus7702Disabled(input.account)) return { success: true, options };
   const feeTokens = getPimlicoFeeTokens(input.chainId);
   if (feeTokens.length === 0) return { success: true, options };
 

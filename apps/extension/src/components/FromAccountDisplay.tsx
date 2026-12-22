@@ -1,3 +1,4 @@
+import { GridPlusAvatar } from "@/components/GridPlus/GridPlusAvatar";
 import { useState, useEffect, useMemo } from "react";
 import { HStack, VStack, Text, Box, Image } from "@chakra-ui/react";
 import { blo } from "blo";
@@ -67,6 +68,8 @@ export function FromAccountDisplay({ address }: FromAccountDisplayProps) {
         />
       ) : fromAccount?.type === "ledger" ? (
         <LedgerAvatar size={20} />
+      ) : fromAccount?.type === "gridplus" ? (
+        <GridPlusAvatar size={20} />
       ) : fromAccount?.type === "trezor" ? (
         <TrezorAvatar size={20} />
       ) : (

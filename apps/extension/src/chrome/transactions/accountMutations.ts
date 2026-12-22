@@ -1,3 +1,4 @@
+import { removeGridPlusPairingIfUnused } from "../gridplus/repository";
 import {
   addPrivateKeyAccount as addPKAccountStorage,
   getAccountById,
@@ -149,6 +150,10 @@ export async function handleRemoveAccount(
           account.deviceId,
           expectedAuthEpoch,
         );
+      }
+      if (account.type === "gridplus") {
+        clearNoncesForAddress(account.address);
+        await removeGridPlusPairingIfUnused(account.deviceId, expectedAuthEpoch);
       }
       if (account.type === "trezor") {
         clearNoncesForAddress(account.address);

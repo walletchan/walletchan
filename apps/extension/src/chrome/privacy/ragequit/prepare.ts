@@ -1,3 +1,4 @@
+import { supportsPrivacyMultiExit } from "../../hardware/accountCapabilities";
 import { encodeFunctionData, type Address } from "viem";
 
 import { getAccountById, getAccounts } from "../../accounts/repository";
@@ -560,7 +561,7 @@ export function validatePrivacyRagequitBatchSelections(
     selections.length > MAX_PRIVACY_RAGEQUIT_BATCH_SIZE
   ) throw new PrivacyRagequitPrepareError("invalid-request");
   const [first] = selections;
-  if (first.accountType === "ledger" || first.accountType === "trezor") {
+  if (!supportsPrivacyMultiExit(first.accountType)) {
     throw new PrivacyRagequitPrepareError("invalid-request");
   }
   const commitmentIds = new Set<string>();

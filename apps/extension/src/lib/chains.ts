@@ -19,7 +19,7 @@ export type ChainAccountType =
   | "privateKey"
   | "seedPhrase"
   | "ledger"
-  | "trezor"
+  | "trezor" | "gridplus"
   | "impersonator"
   | "safe"
   | "safeBunker";

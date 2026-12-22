@@ -1,12 +1,10 @@
+import { gridPlusCspCompatibility, gridPlusReleaseBoundary } from "./scripts/gridplus-build-boundary";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import path from "path";
-import { minify as minifyJavaScript } from "terser";
 import { nodePolyfills } from "vite-plugin-node-polyfills";
 import tsconfigPaths from "vite-tsconfig-paths";
-import { sharedConfig, sharedBuildConfig, buildDir } from "./vite.config";
-import { compactBackground } from "./scripts/build/compactBackground";
-
-const isFirefox = process.env.BROWSER === "firefox";
+import { sharedConfig, sharedBuildConfig, buildDir, isFirefox } from "./vite.config";
+import { compactExecutable, compactGeneratedBackground } from "./scripts/build/compactExecutable";
 
 const firefoxTrezorBoundary = (): Plugin => {
   const unavailable = path.resolve(
@@ -106,22 +104,6 @@ const privacySdkServiceWorkerBoundary = (): Plugin => ({
   },
 });
 
-const compactGeneratedBackground = (): Plugin => ({
-  name: "compact-generated-background",
-  enforce: "post",
-  async renderChunk(code, chunk) {
-    if (chunk.fileName !== "background.js") return null;
-    const result = await minifyJavaScript(code, {
-      compress: false,
-      mangle: false,
-      module: !isFirefox,
-      format: { comments: false },
-    });
-    if (!result.code) this.error("Background syntax compaction produced no code");
-    return { code: result.code, map: null };
-  },
-});
-
 export default defineConfig(({ mode }) => {
   const extensionEnv = loadEnv(mode, __dirname, "");
   const websiteEnv = loadEnv(
@@ -157,6 +139,7 @@ export default defineConfig(({ mode }) => {
       ...sharedConfig.resolve,
       alias: {
         ...sharedConfig.resolve.alias,
+
         // WalletKit imports its optional Pay client unconditionally. The
         // upstream Pay browser bundle contains dynamic-code/WebAssembly loaders
         // that violate the extension's strict MV3 CSP. WalletChan does not expose
@@ -188,6 +171,8 @@ export default defineConfig(({ mode }) => {
       },
     },
     plugins: [
+      gridPlusReleaseBoundary(__dirname, !isFirefox),
+      gridPlusCspCompatibility(),
       tsconfigPaths(),
       nodePolyfills({
         exclude: ["console"],
@@ -197,7 +182,7 @@ export default defineConfig(({ mode }) => {
           process: true,
         },
       }),
-      ...(mode === "production" ? [compactBackground()] : []),
+      ...(mode === "production" ? [compactExecutable("background", !isFirefox)] : []),
       privacySdkServiceWorkerBoundary(),
       trezorServiceWorkerBoundary(),
       firefoxTrezorBoundary(),

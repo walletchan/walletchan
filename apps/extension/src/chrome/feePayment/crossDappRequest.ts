@@ -51,7 +51,7 @@ export async function resolveCrossDappFeePaymentRequest(
   requestId: string,
 ): Promise<{
   batch: CrossDappBatch;
-  account: Extract<Account, { type: "bankr" | "privateKey" | "seedPhrase" }>;
+  account: Extract<Account, { type: "bankr" | "privateKey" | "seedPhrase" | "gridplus" }>;
   calls: FeePaymentCall[];
 }> {
   const batch = await getCrossDappBatch();
@@ -67,7 +67,7 @@ export async function resolveCrossDappFeePaymentRequest(
     !account ||
     (account.type !== "bankr" &&
       account.type !== "privateKey" &&
-      account.type !== "seedPhrase") ||
+      account.type !== "seedPhrase" && account.type !== "gridplus") ||
     account.type !== batch.accountType ||
     account.address.toLowerCase() !== batch.fromAddress.toLowerCase()
   ) {

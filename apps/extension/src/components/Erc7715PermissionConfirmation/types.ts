@@ -9,7 +9,7 @@ export interface Erc7715PermissionConfirmationProps {
   currentIndex: number;
   totalCount: number;
   isInSidePanel: boolean;
-  accountType?: "bankr" | "privateKey" | "seedPhrase" | "impersonator";
+  accountType?: "bankr" | "privateKey" | "seedPhrase" | "gridplus" | "impersonator";
   onBack: () => void;
   onConfirmed: () => void;
   onCancelled: () => void;

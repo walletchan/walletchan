@@ -72,7 +72,7 @@ Findings from a comprehensive security audit of the extension's injected scripts
 ### 5. ~~Dapp-Provided Gas Values Not Capped~~
 
 - **Status:** [x] NOT AN ISSUE
-- **Reason:** Non-custodial wallet — users have full control over their transactions. Gas values are shown in the confirmation UI. Imposing limits would be overstepping; consistent with how MetaMask and other wallets handle this.
+- **Reason:** Non-custodial wallet — users have full control over their transactions. Gas values are shown in the confirmation UI. Imposing limits would be overstepping.
 
 ### 6. Batch Transaction `to: undefined` Defaults to Zero Address
 

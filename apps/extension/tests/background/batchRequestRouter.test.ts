@@ -279,6 +279,7 @@ test("trusted batch decisions preserve claim family, action, and handler argumen
     forceInclusion: false,
     feePaymentToken: "token",
     feePaymentQuoteId: "local-quote",
+    reviewedDelegation: { delegate: "0x1234", onchainDelegate: null, needsAuth: true },
   });
   await dispatch(dependencies, {
     type: "splitBatchIntoIndividualTxs",
@@ -329,6 +330,7 @@ test("trusted batch decisions preserve claim family, action, and handler argumen
       false,
       "token",
       "local-quote",
+      { delegate: "0x1234", onchainDelegate: null, needsAuth: true },
     ],
     ["split", "split-bundle", 9],
     ["edit", "edit-bundle", 2, "0xdata"],

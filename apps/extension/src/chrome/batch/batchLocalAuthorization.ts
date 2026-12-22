@@ -1,13 +1,14 @@
 import { getAccountById } from "../accountStorage";
 import type { PendingBatchTxRequest } from "../erc5792Types";
-import { enforcePendingRequestAuthorizationAtConfirmation } from "../requests/pendingRequestLifecycle";
+import { capturePendingRequestAuthorizationCommitSnapshot, enforcePendingRequestAuthorizationAtConfirmation } from "../requests/pendingRequestLifecycle";
 
 /** Final pinned-account and transport gate immediately before local RPC. */
 export async function authorizePendingLocalBatchBroadcast(
   pending: PendingBatchTxRequest,
   expectedAccount: { id: string; address: string; type: string },
   beginEffect: () => void,
-): Promise<void> {
+): Promise<void | (() => void)> {
+  const snapshot = expectedAccount.type === "gridplus" ? await capturePendingRequestAuthorizationCommitSnapshot(pending) : undefined;
   const latestAccount = await getAccountById(expectedAccount.id);
   if (
     !latestAccount ||
@@ -37,5 +38,9 @@ export async function authorizePendingLocalBatchBroadcast(
       await authorizePrivacyRagequitBatchConfirmation(pending);
     await beginPrivacyRagequitBatchSubmission(pending, privacyAuthorization);
   }
+  if (snapshot) return () => {
+    if (!snapshot.isCurrent()) throw new Error("Batch source authorization changed during signing");
+    beginEffect();
+  };
   beginEffect();
 }

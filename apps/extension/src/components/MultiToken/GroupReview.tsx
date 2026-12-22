@@ -1,6 +1,5 @@
 import { useLayoutEffect, useState } from "react";
-import { Box, Checkbox, HStack, Link, Text, VStack } from "@chakra-ui/react";
-import { ExternalLinkIcon } from "@chakra-ui/icons";
+import { Box, Checkbox, HStack, Text, VStack } from "@chakra-ui/react";
 import { formatUnits } from "viem";
 import { WALLETCHAN_OFFICIAL_DELEGATE } from "@/chrome/feePayment/constants";
 import type { GroupFees } from "./GroupGas";
@@ -48,26 +47,20 @@ export function GroupReview({ group, review, fees, busy, sponsored, onRecipientC
   const execution = batchTx ? count + " calls in 1 batch" : count === 1 ? "1 transaction" : count + " transactions";
   const routes = [...new Set(transactions.flatMap(entry => entry.bridge?.routeName ?? []))];
   const details = (
-    <>
-      {!sponsored && recipient && chain?.explorer && (
-        <Link href={chain.explorer.replace(/\/$/, "") + "/address/" + recipient} isExternal
-          display="inline-block" mb={2} px={2} color="accent.secondary" fontSize="sm">
-          View recipient on {chainName} <ExternalLinkIcon />
-        </Link>
-      )}
-      <BatchCallsList
-        chainId={chainId}
-        calls={transactions.map(({ tx }) => ({
-          to: tx.to as `0x${string}`, data: tx.data as `0x${string}`, value: tx.value as `0x${string}`,
-        }))}
-        callSummaries={output ? legs.flatMap(leg => leg.transactions.map(entry =>
-          entry.swapMeta ? <SwapCallSummary leg={leg} output={output} /> : null
-        )) : undefined}
-      />
-    </>
+    <BatchCallsList
+      chainId={chainId}
+      calls={transactions.map(({ tx }) => ({
+        to: tx.to as `0x${string}`, data: tx.data as `0x${string}`, value: tx.value as `0x${string}`,
+      }))}
+      callSummaries={output ? legs.flatMap(leg => leg.transactions.map(entry =>
+        entry.swapMeta ? <SwapCallSummary leg={leg} output={output} /> : null
+      )) : undefined}
+    />
   );
   return (
     <VStack align="stretch" spacing={1}>
+      {delegate && <SmartAccountSetupBanner delegate={delegate} onchainDelegate={delegation?.onchainDelegate ?? null}
+        explorerUrl={chain?.explorer ?? ""} />}
       {review.groups.length === 1 ? (
         <TransactionsDisclosure isBatched={!!batchTx || tokenPaid || !!sponsored} unmountOnExit autoScrollOnOpen>
           {details}
@@ -99,8 +92,6 @@ export function GroupReview({ group, review, fees, busy, sponsored, onRecipientC
           </Checkbox>
         </Box>
       )}
-      {delegate && <SmartAccountSetupBanner delegate={delegate} onchainDelegate={delegation?.onchainDelegate ?? null}
-        explorerUrl={chain?.explorer ?? ""} />}
     </VStack>
   );
 }

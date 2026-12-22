@@ -43,6 +43,7 @@ here and should stay organized by one user-facing responsibility per file.
 | `AdvancedDetails.tsx` | Own the single technical disclosure, scroll its heading into view on user expansion, and compose raw transaction, gas diagnostics, then the signed nonce | Scrolls the existing detail viewport only |
 | `RawTransactionDetails.tsx` | Render function, transfer, addresses, value, calldata, and deploy data inside the advanced owner; publish the existing decoder's resolved function name | Copy/explorer actions delegated to shared components |
 | `GasDetails.tsx` | Render confirmed or estimated gas diagnostics inside the advanced owner | None |
+| `BatchDelegationStatus.tsx` | Explain active or unverified delegation after a reverted GridPlus batch | Read current delegation for the history account and network |
 | `TransactionError.tsx` | Render bounded error detail and the optional rebroadcast action | Copy action; rebroadcast callback is owned by the controller |
 | `AssetChangesCard.tsx` | Order native/ERC-20/NFT outflows before inflows and reuse the request-review NFT row/media boundary | None directly |
 | `Erc20TransferRow.tsx` | Render one summarized ERC-20 counterparty row with shared safe token imagery, symbol fallback, and hover/focus token-symbol contract disclosure | Explorer navigation, token copy delegated to the shared popover |

@@ -1,3 +1,4 @@
+import { validateGridPlusMasterRecovery } from "../gridplus/repository";
 import { assertBunkerDraftIntegrity } from "../safeBunker/integrity";
 import {
   decrypt,
@@ -44,6 +45,8 @@ export async function validateGeneralVaultMasterRecovery(
       loadVault(),
       getAccounts(),
     ]);
+
+    await validateGridPlusMasterRecovery(vaultKey);
 
     if (!Array.isArray(accounts)) {
       return { success: false, error: "Account metadata could not be verified" };

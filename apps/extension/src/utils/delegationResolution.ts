@@ -239,6 +239,7 @@ export type DelegateSource =
   | "none"; // No usable delegate → fall back to auto-sequential
 
 export interface DelegateResolution {
+  onchainReadFailed?: boolean;
   /** The delegate address to use, or null if no 7702 path is available. */
   delegate: Address | null;
   /** Where the delegate came from. */
@@ -280,6 +281,7 @@ export async function resolveActiveDelegate(params: {
 
   if (!onchainRead.ok) {
     return {
+      onchainReadFailed: true,
       delegate: null,
       source: "none",
       needsAuthorization: false,

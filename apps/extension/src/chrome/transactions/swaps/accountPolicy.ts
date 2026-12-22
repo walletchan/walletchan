@@ -1,5 +1,6 @@
 import { rescueOnly } from "@/chrome/rescue/policy";
 import { getStoredResolvedChainById } from "@/lib/chains";
+import { hasAccountTypeCapability } from "../../hardware/accountCapabilities";
 import { getAccountById } from "../../accountStorage";
 import { handleUnlockWallet } from "../../authHandlers";
 import {
@@ -26,6 +27,9 @@ export async function resolveLockedSwapAccount(
       ok: false,
       error: "Prepared swap account does not match the locked from address",
     };
+  }
+  if (account.type === "gridplus" && !hasAccountTypeCapability(account.type, "directSwap")) {
+    return { ok: false, error: "GridPlus swaps and staking are disabled in this build" };
   }
   return { ok: true, account };
 }

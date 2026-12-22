@@ -1,3 +1,5 @@
+import { supportsEoa7702Execution, hasAccountTypeCapability } from "@/chrome/hardware/accountCapabilities";
+import { local as supportsRescue } from "@/chrome/rescue/policy";
 import { CompromisedSetting } from "./Rescue/CompromisedSetting";
 import { AccountRemovalModal } from "./AccountRemovalModal";
 import { BunkerSettingsScreen } from "./SafeBunker/BunkerSettingsScreen";
@@ -38,6 +40,7 @@ import {
   isCacheValid,
 } from "@/lib/ensIdentityCache";
 import AccountSettingsIdentity, { HardwareAccountDetails } from "./AccountSettingsIdentity";
+import GridPlus7702Setting from "./GridPlus/GridPlus7702Setting";
 import DelegatedPermissionsSection from "./DelegatedPermissionsSection";
 import SmartAccountSection from "./SmartAccountSection";
 import RevealPrivateKey from "./RevealPrivateKey";
@@ -801,7 +804,7 @@ function AccountSettings({
                 </HStack>
               </FormControl>
             </ScreenSection>
-            {(account.type === "ledger" || account.type === "trezor") && <HardwareAccountDetails account={account} />}
+            {(account.type === "ledger" || (account.type === "trezor" || account.type === "gridplus")) && <HardwareAccountDetails account={account} />}
             {account.type === "seedPhrase" && (
               <ScreenSection
                 title="Seed group"
@@ -861,10 +864,11 @@ function AccountSettings({
               </ListSurface>
             </ScreenSection>
 
-            {(account.type === "privateKey" || account.type === "seedPhrase") && (
+            {supportsEoa7702Execution(account.type) && (
               <ScreenSection title="Account capabilities">
                 <ListSurface>
-                  <CompromisedSetting account={account} identity={identity} updated={async () => { await onAccountUpdated(); onClose(); }} />
+                  {account.type === "gridplus" && <GridPlus7702Setting account={account} onUpdated={onAccountUpdated} />}
+                  {supportsRescue(account) && <CompromisedSetting account={account} identity={identity} updated={async () => { await onAccountUpdated(); onClose(); }} />}
                   <ListItem interactive onClick={() => setView("smartAccount")}>
                     <ListItemMedia>
                       <BrainIcon boxSize={5} />
@@ -879,7 +883,7 @@ function AccountSettings({
                       <ChevronRightIcon boxSize={5} />
                     </ListItemActions>
                   </ListItem>
-                  <ListItem
+                  {hasAccountTypeCapability(account.type, "erc7715") && <ListItem
                     interactive
                     onClick={() => setView("delegatedPermissions")}
                   >
@@ -895,7 +899,7 @@ function AccountSettings({
                     <ListItemActions>
                       <ChevronRightIcon boxSize={5} />
                     </ListItemActions>
-                  </ListItem>
+                  </ListItem>}
                 </ListSurface>
               </ScreenSection>
             )}

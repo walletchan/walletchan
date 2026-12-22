@@ -23,10 +23,7 @@ import type {
   TokenMetadata,
 } from "./catalogTypes";
 
-export type {
-  LoadPortfolioTokenCatalogOptions,
-  PortfolioTokenCatalog,
-} from "./catalogTypes";
+export type { LoadPortfolioTokenCatalogOptions, PortfolioTokenCatalog } from "./catalogTypes";
 
 /** Render local metadata immediately while the RPC balance is pending. */
 export function customTokenPlaceholder(ct: CustomToken): PortfolioToken {

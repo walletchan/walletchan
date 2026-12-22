@@ -2,7 +2,7 @@
 
 This Chromium-only domain owns public account metadata, the Connect 10
 background adapter, master-gated setup handlers, and exact signer verification.
-Durable request authorization is shared with Ledger. Ledger alone uses the
+Durable request authorization is shared with Ledger. Ledger and GridPlus share the
 hardware offscreen document.
 
 - `connectSdk.ts` is the sole runtime SDK import, exact-pinned at 10.0.1.
@@ -23,6 +23,8 @@ hardware offscreen document.
 - `storage.ts` owns exact public codecs and atomic account/device imports.
 - `accountHandlers.ts` owns trusted-UI setup; `signing.ts` independently verifies
   exact signed bytes/digests and recovered signers before final authorization.
+  Single force inclusion reuses prepared transaction signing with a fresh
+  operation ID per prompt. The shared adapter owns the parent broadcast.
 
 Suite Web uses an externally connectable channel with the pinned
 `@trezor/connect-common` patch. Replies require the current top-level official

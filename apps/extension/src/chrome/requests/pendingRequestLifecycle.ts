@@ -39,7 +39,7 @@ export type PendingRequestLifecycleContext = {
     | "privateKey"
     | "seedPhrase"
     | "ledger"
-    | "trezor"
+    | "trezor" | "gridplus"
     | "impersonator"
     | "safe";
   bankrCredentialTag?: string;

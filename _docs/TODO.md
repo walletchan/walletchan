@@ -39,18 +39,13 @@ should request delegated authority through ERC-7715 permission methods, and
 WalletChan should construct and sign the ERC-7710 delegation internally after
 validating the request.
 
-Reference behavior from MetaMask:
+Required policy:
 
-- MetaMask rejects external `eth_signTypedData_v4` requests when
-  `primaryType === "Delegation"` and `message.delegator` is one of the wallet's
-  internal EOA accounts, unless the request decodes through its recognized Gator
-  / Advanced Permissions flow.
-- MetaMask does not accept arbitrary dapp-defined permission types for extension
-  users. It gates requests against enabled/supported permission types, with the
-  currently documented set including `erc20-token-allowance`,
-  `erc20-token-periodic`, `erc20-token-stream`, `native-token-allowance`,
-  `native-token-periodic`, `native-token-stream`, and
-  `token-approval-revocation`.
+- Reject externally supplied ERC-7710 delegation signatures; construct authority
+  grants only through WalletChan's validated internal ERC-7715 permission flow.
+- Reject arbitrary dapp-defined permission types. Accept only the explicitly
+  enabled and supported permission types after origin, account, chain, and
+  caveat validation.
 
 ### Phase 1: block raw ERC-7710 signatures
 
@@ -63,7 +58,7 @@ Reference behavior from MetaMask:
 - [ ] Enforce full dapp origin context, including embedded iframe origin context
       once M4 is addressed.
 
-#### MetaMask parity backlog
+#### Permission revocation backlog
 
 - [ ] Add pair-scoped Permit2 nonce invalidation support later, likely by
       requiring explicit token/spender fields and deriving exact-calldata or

@@ -4,15 +4,15 @@ import test from "node:test";
 
 test("cross-dapp atomic paths gate every authorization tuple", async () => {
   const source = await readFile(
-    new URL("../../src/chrome/crossDappBatch/local.ts", import.meta.url),
+    new URL("../../src/chrome/eoaExecution/authorization.ts", import.meta.url),
     "utf8",
   );
-  const signAt = source.indexOf("const auth = await signEip7702Authorization");
+  const signAt = source.indexOf("const authorization = await input.signer.signAuthorization");
   const guardAt = source.lastIndexOf(
     "assertAutomaticEip7702AuthorizationAllowed",
     signAt,
   );
-  const branchAt = source.lastIndexOf("if (needsAuthorization)", signAt);
+  const branchAt = source.lastIndexOf("if (!needsAuthorization)", signAt);
   assert.ok(signAt > 0, "cross-dapp path must sign an authorization");
   assert.ok(
     branchAt >= 0 && guardAt > branchAt && guardAt < signAt,

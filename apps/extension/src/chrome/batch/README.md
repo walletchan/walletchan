@@ -13,7 +13,7 @@ Focused boundaries in this directory are:
 - `batchBankrExecution.ts`: pinned Bankr confirmation and path selection.
 - `batchBankrProcessing.ts`: Bankr submission, receipt projection, and
   terminalization after the final authorization boundary.
-- `batchLocalConfirmation.ts`: PK/seed confirmation and path selection.
+- `batchLocalConfirmation.ts`: PK, seed and GridPlus confirmation, path selection and GridPlus delegation review checks.
 - `batchLocalKeyRecovery.ts`: exact-account master/agent/Never key recovery.
 - `batchForceInclusionPolicy.ts`: OP Stack-only local batch eligibility and
   lazy processor selection; Arbitrum remains single-transaction-only.
@@ -48,3 +48,13 @@ Sequential execution assigns nonces and history first, then broadcasts one leg
 at a time. A definite or ambiguous outcome stops the unsent tail. Completion
 tracking owns only the later aggregate bundle status and notification; it never
 re-enters credential or signing paths.
+
+GridPlus batches use the same single/sequential/atomic executors through
+`eoaExecution/signer.ts`. Atomic setup is shared with cross-dapp execution in
+`eoaExecution/authorization.ts`; no GridPlus-specific batch lifecycle exists.
+GridPlus supports token gas and Privacy Pools through their respective
+coordinators when enabled. Batch force inclusion remains unsupported.
+
+Before asynchronous GridPlus handoff, `batchLocalConfirmation.ts` requests a
+pairing check from the EOA signer so a disconnected device leaves the batch
+available for review. The signing operation repeats live identity checks.

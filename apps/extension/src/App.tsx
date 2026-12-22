@@ -41,7 +41,7 @@ import {
   HiddenPortfolioTokensView,
   HideTokensView,
   LedgerSetupScreen,
-  TrezorSetupScreen,
+  TrezorSetupScreen, GridPlusSetupScreen,
   MoreActionsView,
   PendingTxList,
   preloadApprovalRequestScreen,
@@ -2402,7 +2402,7 @@ function App() {
 
   // Hardware setup uses a full tab so provider approval is not popup-constrained.
   if (view === "addAccount" && hardwareSetupProviderRef.current) {
-    const HardwareSetupScreen = hardwareSetupProviderRef.current === "trezor"
+    const HardwareSetupScreen = hardwareSetupProviderRef.current === "gridplus" ? GridPlusSetupScreen : hardwareSetupProviderRef.current === "trezor"
       ? TrezorSetupScreen : LedgerSetupScreen;
     return (
       <Suspense fallback={<LoadingFallback />}>

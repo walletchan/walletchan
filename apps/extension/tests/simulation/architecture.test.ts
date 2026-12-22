@@ -57,6 +57,7 @@ test("focused simulation modules do not depend on coordinator or authority domai
     "simulation/simulatorContract.ts",
     "simulation/simulatorOverride.ts",
     "simulation/erc7715Preview.ts",
+    "simulation/erc7821SelfCall.ts",
     "simulation/singleSimulation.ts",
     "simulation/deploymentSimulation.ts",
     "simulation/creationPreview.ts",

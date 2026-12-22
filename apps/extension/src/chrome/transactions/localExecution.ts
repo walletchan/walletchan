@@ -1,10 +1,9 @@
 import { getStoredResolvedChainById } from "@/lib/chains";
 import { attachClearSignedMetaToHistory } from "../clearSignedMetaSnapshot";
 import { assertDelegatedAuthorityMasterAuthorization } from "../delegatedAuthorityPolicy";
-import { bumpGasForEip7702Auth } from "../gasEstimation";
+import { prepareDelegationTransaction } from "../eoaExecution/delegation";
 import {
   signAndBroadcastTransaction,
-  signEip7702Authorization,
 } from "../localSigner";
 import {
   getNextNonce,
@@ -169,27 +168,7 @@ export async function processLocalTransactionInBackground(
         expectedDelegatedAuthorityAuthEpoch,
       );
     }
-    const bumpedGasHex = `0x${bumpGasForEip7702Auth(
-      pending.tx.chainId,
-      baseTx.gas ? BigInt(baseTx.gas) : 0n,
-      1,
-    ).toString(16)}` as `0x${string}`;
-    const txForSigning = meta
-      ? {
-          ...baseTx,
-          gas: bumpedGasHex,
-          type: "eip7702" as const,
-          authorizationList: [
-            await signEip7702Authorization(privateKey, {
-              contractAddress: meta.targetDelegate,
-              chainId: pending.tx.chainId,
-              nonce: nonce + 1,
-              rpcUrl,
-              customChainMeta,
-            }),
-          ],
-        }
-      : baseTx;
+    const txForSigning = await prepareDelegationTransaction(privateKey, baseTx, meta, rpcUrl, customChainMeta);
 
     const authorization =
       await enforcePendingRequestAuthorizationAtConfirmation(

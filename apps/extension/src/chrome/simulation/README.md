@@ -89,6 +89,9 @@ simulation modules:
   address verification and transient constructor token metadata.
 - `singleSimulation.ts` owns access-list discovery, retry overrides, and the
   single-call `eth_call` execution order.
+- `erc7821SelfCall.ts` checks the original self-call against unmodified
+  account code and storage. Only successful, canonical zero-value plain
+  batches with a live delegate get a separate ordered asset projection.
 - `batchCandidates.ts` owns bounded batch candidate discovery. ERC-7821
   accounts trace their sequential `execute` path; Safe proposals trace the
   underlying calls directly and supplement them with calldata candidates so a

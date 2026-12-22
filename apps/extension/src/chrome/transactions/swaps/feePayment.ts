@@ -1,3 +1,4 @@
+import { resolveGridPlusFeePaymentSigner } from "../../feePayment/signing";
 import { bindPendingBankrCredential } from "../../bankr/credentialBinding";
 import { processingBundleIds } from "../../batch/batchExecutionRuntime";
 import { getUnlockedBankrApiKey } from "../bankrSession";
@@ -47,7 +48,7 @@ export async function handleExecuteSwapWithFeeToken(
   if (
     account.type !== "bankr" &&
     account.type !== "privateKey" &&
-    account.type !== "seedPhrase"
+    account.type !== "seedPhrase" && account.type !== "gridplus"
   ) {
     return { success: false, error: "Account cannot pay swap gas with a token" };
   }
@@ -103,6 +104,8 @@ export async function handleExecuteSwapWithFeeToken(
     const apiKey = await getUnlockedBankrApiKey();
     if (!apiKey) return { success: false, error: "Wallet must be unlocked" };
     signer = { account, apiKey };
+  } else if (account.type === "gridplus") {
+    signer = await resolveGridPlusFeePaymentSigner(account, "", bundleId);
   } else {
     const privateKey = await resolveLocalSwapPrivateKey(account);
     if (!privateKey) return { success: false, error: "Wallet must be unlocked" };

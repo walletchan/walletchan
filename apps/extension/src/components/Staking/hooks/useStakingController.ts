@@ -1,3 +1,4 @@
+import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
 import { buildSafeSwapProposalCalls } from "@/components/Swap/safeSwapProposal";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { encodeBatchCalls } from "@/chrome/batchTxHandlers";
@@ -22,7 +23,7 @@ export function useStakingController(input: {
   const [delegate, setDelegate] = useState<PreparedStakingPlan["delegation"]>(null);
 
   useEffect(() => {
-    if (!input.accountId || (input.accountType !== "privateKey" && input.accountType !== "seedPhrase")) {
+    if (!input.accountId || !supportsEoa7702Execution(input.accountType)) {
       setDelegate(null);
       return;
     }

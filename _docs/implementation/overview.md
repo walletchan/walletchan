@@ -18,6 +18,11 @@ WalletChan account models are classified in
    supported transactions through the Bankr API
 8. **[Safe Bunker](./bunker.md)** - Chain-bound contract accounts that require
    master authorization and rotate the owner during execution
+9. **[GridPlus](../GRIDPLUS.md)** - Chromium builds support Lattice1
+   pairing and signing through the authenticated offscreen document. The
+   encrypted pairing pins an optional self-hosted relay URL. Reconnecting
+   verifies the existing account and returns to review. Firefox
+   builds retain public account metadata without enabling the device transport.
 
 This document describes the core architecture and transaction handling implementation.
 
@@ -42,9 +47,9 @@ pinned signer remains protected independently. Safe, Safe Bunker and impersonato
 records are not direct signers; imported-Safe owner signatures remain available.
 
 Trezor participates in this shared direct-signer policy and external EIP-712
-verifier protection. Its core force-inclusion capabilities remain disabled.
+verifier protection.
 `hardware/accountCapabilities.ts` owns the broader per-feature support matrix;
-Ledger retains single force inclusion and Bankr retains atomic approval cleanup.
+Ledger, GridPlus and Trezor support single force inclusion. Bankr retains atomic approval cleanup.
 Direct in-extension swaps and bridges use ordered individual hardware approvals
 and broadcasts for Ledger and Trezor. They never enter the batching paths.
 

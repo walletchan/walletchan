@@ -18,6 +18,7 @@ const accountTypes: AccountType[] = [
   "privateKey",
   "seedPhrase",
   "ledger",
+  "gridplus",
   "trezor",
   "impersonator",
   "safeBunker",
@@ -50,11 +51,11 @@ test("one exhaustive policy defines every account type's Safe capabilities", () 
   assert.deepEqual(Object.keys(SAFE_ACCOUNT_TYPE_POLICY), accountTypes);
   assert.deepEqual(
     accountTypes.filter(isSafeOwnerAccountType),
-    ["bankr", "privateKey", "seedPhrase", "ledger", "trezor"],
+    ["bankr", "privateKey", "seedPhrase", "ledger", "gridplus", "trezor"],
   );
   assert.deepEqual(
     accountTypes.filter(isSafeExecutorAccountType),
-    ["privateKey", "seedPhrase", "ledger", "trezor"],
+    ["privateKey", "seedPhrase", "ledger", "gridplus", "trezor"],
   );
   assert.deepEqual(
     accountTypes.filter(isSafeFeeTokenExecutorAccountType),
@@ -79,6 +80,9 @@ test("the policy routes existing Safe signers through their central signing path
   assert.equal(getSafeOwnerSigningPath(account("seedPhrase")), "local");
   assert.equal(getSafeOwnerSigningPath(account("ledger")), "ledger");
   assert.equal(getSafeOwnerSigningPath(account("trezor")), "trezor");
+  assert.equal(getSafeOwnerSigningPath(account("gridplus")), "gridplus");
+  assert.equal(getSafeExecutionSigningPath(account("gridplus")), "gridplus");
+  assert.equal(canExecuteSafeWithFeeToken(account("gridplus")), false);
   assert.equal(getSafeOwnerSigningPath(account("impersonator")), null);
   assert.equal(getSafeOwnerSigningPath(account("safe")), null);
 

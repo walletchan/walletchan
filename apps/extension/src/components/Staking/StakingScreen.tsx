@@ -1,3 +1,4 @@
+import { hasAccountTypeCapability, supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
 import { BunkerStakingReview } from "./BunkerStakingReview";
 import { STAKING_CHAIN_ID } from "./constants";
 import { useMemo, useState } from "react";
@@ -49,7 +50,9 @@ export default function StakingScreen(props: StakingScreenProps) {
   });
   const isImpersonator = props.accountType === "impersonator";
   const unavailableBunker = props.accountType === "safeBunker" && props.bunkerAccount?.chainId !== STAKING_CHAIN_ID;
-  const isTrezor = props.accountType === "trezor";
+  const unsupportedHardware = props.accountType === "trezor" ||
+    (props.accountType === "gridplus" && !hasAccountTypeCapability(props.accountType, "directSwap"));
+  const hardwareName = props.accountType === "gridplus" ? "GridPlus" : "Trezor";
 
   if (controller.plan && props.accountType === "safeBunker" && props.bunkerAccount) {
     return <BunkerStakingReview account={props.bunkerAccount} plan={controller.plan} priceUsd={priceUsd}
@@ -97,7 +100,7 @@ export default function StakingScreen(props: StakingScreenProps) {
     parsedAmount <= balance &&
     staking.state &&
     !isImpersonator &&
-    !isTrezor && !unavailableBunker && !controller.submitting,
+    !unsupportedHardware && !unavailableBunker && !controller.submitting,
   );
   const needsApproval = Boolean(
     mode === "stake" &&
@@ -107,7 +110,7 @@ export default function StakingScreen(props: StakingScreenProps) {
   );
   const canBatchApproval = needsApproval && (props.accountType === "safeBunker" ||
     props.accountType === "bankr" ||
-    ((props.accountType === "privateKey" || props.accountType === "seedPhrase") && controller.delegate)
+    (supportsEoa7702Execution(props.accountType) && controller.delegate)
   );
 
   return (
@@ -124,8 +127,8 @@ export default function StakingScreen(props: StakingScreenProps) {
             apy={apy}
             loading={staking.loading}
             claiming={controller.submitting}
-            onClaim={() => !isImpersonator && !isTrezor && !unavailableBunker && controller.prepare("claim", 0n)}
-            claimDisabled={isImpersonator || isTrezor || unavailableBunker}
+            onClaim={() => !isImpersonator && !unsupportedHardware && !unavailableBunker && controller.prepare("claim", 0n)}
+            claimDisabled={isImpersonator || unsupportedHardware || unavailableBunker}
           />
 
           <HStack
@@ -172,7 +175,7 @@ export default function StakingScreen(props: StakingScreenProps) {
             previewAmount={staking.state?.previewAmount ?? null}
             sliderValue={sliderValue}
             insufficient={insufficient}
-            disabled={controller.submitting || isImpersonator || isTrezor || unavailableBunker}
+            disabled={controller.submitting || isImpersonator || unsupportedHardware || unavailableBunker}
             onAmountChange={(value) => {
               setIsMaxMode(false);
               setAmount(value);
@@ -191,8 +194,8 @@ export default function StakingScreen(props: StakingScreenProps) {
                   ? "Approval and staking will be submitted in batch."
                   : props.accountType === "ledger"
                     ? "Approval and staking will be reviewed on your Ledger and broadcast in order."
-                    : props.accountType === "trezor"
-                      ? "Built-in staking is unavailable for Trezor accounts."
+                    : unsupportedHardware
+                      ? `Built-in staking is unavailable for ${hardwareName} accounts.`
                     : "Approval and staking will be broadcast sequentially."}
               </Text>
             </HStack>
@@ -213,10 +216,10 @@ export default function StakingScreen(props: StakingScreenProps) {
               </Text>
             </Box>
           )}
-          {isTrezor && (
+          {unsupportedHardware && (
             <Box px={3} py={2.5} bg="status.info.bg" color="status.info.fg" border="1px solid" borderColor="status.info.border" borderRadius="lg">
               <Text fontSize="xs" fontWeight="600">
-                Built-in staking is not supported for Trezor accounts. Use the staking dapp and approve its normal transaction request.
+                Built-in staking is not supported for {hardwareName} accounts. Use the staking dapp and approve its normal transaction request.
               </Text>
             </Box>
           )}

@@ -1,3 +1,4 @@
+import { supportsEoa7702Execution } from "../../src/chrome/hardware/accountCapabilities";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -29,6 +30,7 @@ function harness(accountType = "safeBunker", bunkerChainId = STAKING_CHAIN_ID) {
       if (name.endsWith("constants")) return { STAKING_CHAIN_ID, STAKING_CHAIN_NAME: "Base" };
       if (name.endsWith("useThemedToast")) return { useThemedToast: () => () => {} };
       if (name.endsWith("batchTxHandlers")) return { encodeBatchCalls: () => ({ to: input.owner, data: "0x", value: "0" }) };
+      if (name === "@/chrome/hardware/accountCapabilities") return { supportsEoa7702Execution };
       throw new Error(name);
     },
   });

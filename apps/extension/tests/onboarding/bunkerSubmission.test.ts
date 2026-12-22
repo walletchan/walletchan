@@ -1,3 +1,4 @@
+import { installAccountTransport } from "./privateChannelFixture";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { submitOnboardingAccount } from "../../src/pages/onboarding/onboardingSubmission";
@@ -17,6 +18,7 @@ function setup(options: { agent?: boolean; saveFailure?: boolean; wrongAccount?:
       return { success: true };
     } }, storage: { sync: { set: async (value: any) => { writes.push(value); }, get: async () => ({ isArcBrowser: true }) } },
   } });
+  installAccountTransport();
   return { messages, writes, input: {
     accountType: "safeBunker" as const, initializationOwnerId: "owner", password: "a long password", apiKey: "", walletAddress: "", bankrDisplayName: "",
     privateKey: "", privateKeyDisplayName: "", viewOnlyAddress: "", viewOnlyDisplayName: "", mnemonic: "test test test test test test test test test test test junk",

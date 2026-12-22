@@ -1,10 +1,19 @@
-import type { AccountType } from "../types";
+import { isGridPlus7702Disabled } from "../gridplus/executionPolicy";
+import { GRIDPLUS_BUILD_ENABLED, TREZOR_BUILD_ENABLED } from "../../app/buildFeatures";
+import type { Account, AccountType } from "../types";
+
+// Optional build-time withdrawals. Keep explicit delegation revocation available.
+declare const __GRIDPLUS_DISABLED_FEATURES__: readonly string[];
+const disabled = new Set<string>(typeof __GRIDPLUS_DISABLED_FEATURES__ === "undefined"
+  ? [] : __GRIDPLUS_DISABLED_FEATURES__);
+const enabled = (feature: keyof AccountTypeCapabilities) => GRIDPLUS_BUILD_ENABLED && !disabled.has(feature);
 
 export type AccountSigningTransport =
   | "bankr"
   | "local"
   | "ledger"
   | "trezor"
+  | "gridplus"
   | "none";
 
 export interface AccountTypeCapabilities {
@@ -133,6 +142,29 @@ export const ACCOUNT_TYPE_CAPABILITIES = {
     customNonce: true,
     agentPasswordSigning: true,
   },
+  gridplus: {
+    signingTransport: "gridplus",
+    customEvmChains: true,
+    personalSign: true,
+    typedDataSign: true,
+    rawEthSign: false,
+    erc5792Batch: enabled("erc5792Batch"),
+    crossDappBatch: enabled("crossDappBatch"),
+    eip7702: GRIDPLUS_BUILD_ENABLED,
+    erc7715: enabled("erc7715"),
+    feeTokenExecution: enabled("feeTokenExecution"),
+    sponsoredTransfer: enabled("sponsoredTransfer"),
+    forceInclusion: GRIDPLUS_BUILD_ENABLED,
+    directSwap: enabled("directSwap"),
+    safeOwner: true,
+    safeNativeExecution: true,
+    privacyPoolsSingleTransaction: enabled("privacyPoolsSingleTransaction"),
+    privacyPoolsMultiExit: enabled("privacyPoolsMultiExit"),
+    approvalCleanupMutation: enabled("approvalCleanupMutation"),
+    transactionReplacement: true,
+    customNonce: true,
+    agentPasswordSigning: true,
+  },
   trezor: {
     signingTransport: "trezor",
     customEvmChains: true,
@@ -145,7 +177,7 @@ export const ACCOUNT_TYPE_CAPABILITIES = {
     erc7715: false,
     feeTokenExecution: false,
     sponsoredTransfer: false,
-    forceInclusion: false,
+    forceInclusion: TREZOR_BUILD_ENABLED,
     directSwap: true,
     safeOwner: true,
     safeNativeExecution: true,
@@ -251,8 +283,30 @@ export function hasAccountTypeCapability(
 }
 
 export function isHardwareAccountType(
-  accountType: AccountType,
-): accountType is "ledger" | "trezor" {
+  accountType: unknown,
+): accountType is "ledger" | "trezor" | "gridplus" {
+  if (!isKnownAccountType(accountType)) return false;
   const transport = ACCOUNT_TYPE_CAPABILITIES[accountType].signingTransport;
-  return transport === "ledger" || transport === "trezor";
+  return transport === "ledger" || transport === "trezor" || transport === "gridplus";
+}
+
+/** EOA execution implemented by the shared local/device executor, excluding remote Bankr. */
+export function supportsEoa7702Execution(type: unknown): type is "privateKey" | "seedPhrase" | "gridplus" {
+  return isKnownAccountType(type) && ACCOUNT_TYPE_CAPABILITIES[type].eip7702 &&
+    (ACCOUNT_TYPE_CAPABILITIES[type].signingTransport === "local" || ACCOUNT_TYPE_CAPABILITIES[type].signingTransport === "gridplus");
+}
+
+export function isEoa7702SupportedAccount(account: Account): account is Extract<Account, { type: "privateKey" | "seedPhrase" | "gridplus" }> {
+  return supportsEoa7702Execution(account.type);
+}
+
+export function isEoa7702ExecutionAccount(account: Account): account is Extract<Account, { type: "privateKey" | "seedPhrase" | "gridplus" }> {
+  return supportsEoa7702Execution(account.type) && !isGridPlus7702Disabled(account);
+}
+
+/** Public recovery uses the ordinary batch coordinator after preparing each deposit. */
+export function supportsPrivacyMultiExit(type: unknown): boolean {
+  return hasAccountTypeCapability(type, "privacyPoolsSingleTransaction") &&
+    hasAccountTypeCapability(type, "privacyPoolsMultiExit") &&
+    hasAccountTypeCapability(type, "erc5792Batch");
 }

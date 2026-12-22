@@ -4,7 +4,8 @@ import { BunkerOnboardingDiscoveryStep } from "./onboarding/BunkerOnboardingDisc
 import { SafeOnboardingStep } from "./onboarding/SafeOnboardingStep";
 import { WelcomeStep } from "./onboarding/WelcomeStep";
 import { AccountTypeStep } from "./onboarding/AccountTypeStep";
-import { TREZOR_BUILD_ENABLED } from "@/app/buildFeatures";
+import { GridPlusOnboardingStep } from "./onboarding/GridPlusOnboardingStep";
+import { GRIDPLUS_BUILD_ENABLED, TREZOR_BUILD_ENABLED } from "@/app/buildFeatures";
 import { BankrSetupStep } from "./onboarding/BankrSetupStep";
 import {
   OnboardingLoading,
@@ -61,7 +62,7 @@ function Onboarding() {
     setCollectedSeedIndices,
     setSeedGroupName,
     setSeedAccountDisplayName,
-    setLedgerSelection, safeSelection, setSafeSelection, setTrezorSelection,
+    setGridPlusSelection, setLedgerSelection, safeSelection, setSafeSelection, setTrezorSelection,
     errors,
     setErrors,
     handleContinue,
@@ -80,6 +81,7 @@ function Onboarding() {
   if (step === "welcome") return <WelcomeStep onCreate={handleCreateNew} onImport={() => setStep("accountType")} onConfigureRpc={() => setStep("ethereumRpc")} />;
   if (step === "accountType") return <AccountTypeStep onChoose={handleChooseExisting} onBack={handleBack} />;
 
+  if (step === "gridplus" && GRIDPLUS_BUILD_ENABLED) return <GridPlusOnboardingStep onBack={handleBack} onProgressStepClick={handleProgressStepClick} onCollect={async (selection) => { setGridPlusSelection(selection); setStep("password"); }} />;
   if (step === "bankrSetup") {
     return (
       <BankrSetupStep

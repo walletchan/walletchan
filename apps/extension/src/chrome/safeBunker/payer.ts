@@ -2,7 +2,7 @@ import { requireOrdinarySigner } from "../rescue/ordinarySigner";
 import { rescueOnly } from "@/chrome/rescue/policy";
 import { getAccountById } from "../accountStorage";
 import { getLocalPrivateKeyForAccount } from "../accounts/localKeyResolver";
-import { isSafeExecutorAccount } from "../safe/accountTypePolicy";
+import { isBunkerOuterPayer } from "./payerPolicy";
 import { ensureTrezorSigningSession } from "../trezor/session";
 import { signPreparedTrezorTransaction } from "../trezor/signing";
 import { createTrezorOperationId } from "../trezor/operationId";
@@ -21,7 +21,7 @@ import type { BunkerAccess } from "./access";
 export async function bunkerPayer(id: string, expected?: string) {
   const account = await getAccountById(id);
   if (account?.compromised) throw new Error(rescueOnly);
-  if (!account || !isSafeExecutorAccount(account) || (expected && account.address.toLowerCase() !== expected)) throw new Error("Choose a private-key, seed-phrase, Ledger or Trezor gas payer");
+  if (!account || !isBunkerOuterPayer(account) || (expected && account.address.toLowerCase() !== expected)) throw new Error("Choose a private-key, seed-phrase, Ledger or Trezor gas payer");
   return account;
 }
 export async function submitBunkerOuter(input: {

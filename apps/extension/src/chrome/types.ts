@@ -9,6 +9,8 @@ export type AccountType =
   | "seedPhrase"
   | "ledger"
   | "trezor"
+  | "gridplus"
+  | "gridplus"
   | "impersonator"
   | "safe"
   | "safeBunker";
@@ -77,6 +79,17 @@ export interface TrezorDevice {
   addedAt: number;
 }
 
+export interface GridPlusAccount extends BaseAccount {
+  type: "gridplus";
+  /** Account-wide opt-out. Missing preserves existing enabled behavior. */
+  eip7702Disabled?: boolean;
+  /** Opaque local pairing ID, distinct from the relay device ID. */
+  deviceId: string;
+  walletUid: string;
+  hdPath: string;
+  hdIndex: number;
+}
+
 export interface ImpersonatorAccount extends BaseAccount {
   type: "impersonator";
 }
@@ -106,6 +119,7 @@ export type Account =
   | SeedPhraseAccount
   | LedgerAccount
   | TrezorAccount
+  | GridPlusAccount
   | ImpersonatorAccount
   | SafeAccount
   | SafeBunkerAccount;

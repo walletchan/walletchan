@@ -108,6 +108,6 @@ test("background, dapp, transaction, and delegated callers use direct account pa
   );
   assert.match(
     delegated,
-    /from ["']\.\.\/accounts\/localKeyResolver["']/,
+    /from ["']\.\.\/eoaExecution\/signer["']/,
   );
 });

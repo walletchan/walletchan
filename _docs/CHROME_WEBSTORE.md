@@ -237,7 +237,7 @@ The extension uses content scripts (`inject.js`) that run on all web pages (`<al
 
 1. Web3 wallets must be available on any website that implements dApp functionality
 2. The script bridges communication between the page's Web3 provider and the extension
-3. This is the standard architecture used by all major Web3 wallets (MetaMask, Coinbase Wallet, Rainbow, etc.)
+3. This architecture enables page-context provider injection while keeping extension APIs isolated.
 
 The content script only:
 

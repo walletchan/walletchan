@@ -1,8 +1,6 @@
 # WalletChan
 
-This pnpm workspace contains a self-custodial EVM browser wallet in
-`apps/extension`, a website in `apps/website`, public docs in `apps/docs`,
-the domain reputation service and shared packages. Run commands at the root.
+Run pnpm at the workspace root. The extension lives in `apps/extension`.
 
 ## Start at the change
 
@@ -37,14 +35,16 @@ source through persistence to display. Read the guides for each affected area.
 
 ## Wallet safety
 
+- Block production WalletChan API traffic in tests, including workers. Fail on unexpected calls. Use fixtures unless live testing is explicitly requested.
+
 - Preserve non-custodial choice. Justify any new block, hidden option or
   consent step with a user requirement, protocol constraint or wallet safety
   invariant. For advisory risks show a contextual warning. Preserve existing
   authorization, validation and required consent.
 - For changes touching transactions, signatures or authentication, test **all
-  five signing wallet types** across their distinct paths. Cover private key,
-  seed phrase, Ledger, Trezor and Bankr API. Ledger and Trezor require real
-  devices in addition to automated no-device tests. Mark device QA pending
+  six signing wallet types**. Cover private key, seed phrase, Bankr API,
+  Ledger, Trezor and GridPlus. Test hardware with both automated tests and
+  real devices. Mark device QA pending
   until performed. Test Safe proposals and eligible linked owners separately.
   [Safe Bunker](_docs/security/bunker.md#phrase-and-authority) operations require
   live master authority. Agent sessions cannot execute them.

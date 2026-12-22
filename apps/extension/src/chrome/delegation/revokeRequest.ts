@@ -1,3 +1,4 @@
+import { isEoa7702SupportedAccount as isEoa7702ExecutionAccount } from "../hardware/accountCapabilities";
 import { getStoredResolvedChainById } from "@/lib/chains";
 import { getAccountById } from "../accountStorage";
 import { ZERO_DELEGATE_ADDRESS } from "./constants";
@@ -28,10 +29,10 @@ export function createInitiateRevokeDelegationHandler(
   ): Promise<DelegationActionResult> {
     const account = await dependencies.getAccountById(accountId);
     if (!account) return { success: false, error: "Account not found" };
-    if (account.type !== "privateKey" && account.type !== "seedPhrase") {
+    if (!isEoa7702ExecutionAccount(account)) {
       return {
         success: false,
-        error: "Only PK and Seed Phrase accounts can revoke delegations",
+        error: "This account cannot revoke delegations",
       };
     }
 

@@ -52,10 +52,11 @@ test("Connect 10 runs only in the background; Ledger retains the offscreen docum
 });
 
 test("store packaging replaces same-version archives and keeps Firefox Trezor-free", async () => {
-  const [packageText, firefoxPackaging, backgroundBuild] = await Promise.all([
+  const [packageText, firefoxPackaging, backgroundBuild, compaction] = await Promise.all([
     source("package.json"),
     source("scripts/swap-manifest.mjs"),
     source("vite.config.background.ts"),
+    source("scripts/build/compactExecutable.ts"),
   ]);
   const scripts = JSON.parse(packageText).scripts as Record<string, string>;
 
@@ -70,9 +71,9 @@ test("store packaging replaces same-version archives and keeps Firefox Trezor-fr
     firefoxPackaging,
     /readdirSync\(vendorDirectory\)\.length === 0/,
   );
-  assert.match(backgroundBuild, /compactGeneratedBackground/);
-  assert.match(backgroundBuild, /compress: false/);
-  assert.match(backgroundBuild, /mangle: false/);
+  assert.match(backgroundBuild, /compactGeneratedBackground\(\)/);
+  assert.match(compaction, /compress: false/);
+  assert.match(compaction, /mangle: false/);
 });
 
 test("Trezor operations retain bounded validation and canonical identity checks", async () => {
@@ -91,7 +92,7 @@ test("Trezor operations retain bounded validation and canonical identity checks"
 });
 
 test("Trezor account setup is master-gated, atomic, reset-aware, and UI-only", async () => {
-  const [types, storage, handlers, router, policy, reset, composition] =
+  const [types, storage, handlers, router, policy, reset] =
     await Promise.all([
       source("src/chrome/types.ts"),
       source("src/chrome/trezor/storage.ts"),
@@ -99,7 +100,6 @@ test("Trezor account setup is master-gated, atomic, reset-aware, and UI-only", a
       source("src/chrome/background/trezorRouter.ts"),
       source("src/chrome/background/messageAccessPolicy.ts"),
       source("src/chrome/storage/resetManifest.ts"),
-      source("src/chrome/background/composition/accountRoutes.ts"),
     ]);
   assert.match(types, /interface TrezorAccount/);
   assert.match(types, /type: "trezor"/);
@@ -133,7 +133,7 @@ test("Trezor account setup is master-gated, atomic, reset-aware, and UI-only", a
     assert.match(policy, new RegExp(`"${type}"`));
   }
   assert.match(reset, /"trezorDevices"/);
-  assert.match(composition, /createBackgroundTrezorMessageRouter/);
+  assert.match(await source("src/chrome/background/composition/hardwareRoutes.ts"), /createBackgroundTrezorMessageRouter/);
 });
 
 test("Trezor setup and identity use shared hardware UI with local official assets", async () => {
@@ -249,10 +249,12 @@ test("Trezor Safe and Privacy paths reuse the exact hardware signer while exclud
   assert.match(safeOwner, /signTrezorTypedDataForAccount/);
   assert.match(safeExecution, /signAndBroadcastTrezorTransaction/);
   assert.match(privacyPolicy, /privacyPoolsSingleTransaction/);
-  assert.match(
-    ragequit,
-    /first\.accountType === "ledger" \|\| first\.accountType === "trezor"/,
-  );
+  assert.match(ragequit, /!supportsPrivacyMultiExit\(first\.accountType\)/);
+  const { supportsPrivacyMultiExit, getAccountTypeCapabilities } = await import("../../src/chrome/hardware/accountCapabilities");
+  for (const type of ["ledger", "trezor"] as const) {
+    assert.equal(getAccountTypeCapabilities(type).privacyPoolsSingleTransaction, true);
+    assert.equal(supportsPrivacyMultiExit(type), false);
+  }
   assert.doesNotMatch(batch, /isTrezorAccount/);
   assert.match(swap, /getAccountTypeCapabilities\(account\.type\)\.directSwap/);
   assert.match(walletConnect, /getAccountTypeCapabilities\(account\.type\)/);

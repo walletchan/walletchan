@@ -1,3 +1,4 @@
+import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
 import { encodeFunctionData, formatUnits, parseUnits } from "viem";
 import type { SwapTxEntry } from "@/chrome/txHandlers";
 import { stakingErc20Abi, wchanVaultAbi } from "@/chrome/staking/abi";
@@ -94,7 +95,7 @@ export function shouldBatchStakingTransactions(input: {
   if (input.transactionCount <= 1) return false;
   if (input.accountType === "bankr") return true;
   return (
-    (input.accountType === "privateKey" || input.accountType === "seedPhrase") &&
+    supportsEoa7702Execution(input.accountType) &&
     input.hasDelegate
   );
 }

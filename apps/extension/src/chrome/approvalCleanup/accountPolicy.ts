@@ -3,12 +3,12 @@ export type ApprovalCleanupEoaAccountType =
   | "privateKey"
   | "seedPhrase"
   | "ledger"
-  | "trezor"
+  | "trezor" | "gridplus"
   | "impersonator";
 
 export function supportsAtomicEoaApprovalCleanup(
   accountType: unknown,
-): accountType is "privateKey" | "seedPhrase" | "bankr" {
+): accountType is "privateKey" | "seedPhrase" | "bankr" | "gridplus" {
   return hasAccountTypeCapability(accountType, "approvalCleanupMutation");
 }
 import { hasAccountTypeCapability } from "../hardware/accountCapabilities";

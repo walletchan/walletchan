@@ -1,3 +1,4 @@
+import { type EoaSigningMaterial } from "../eoaExecution/signer";
 import type { PendingBatchTxRequest } from "../erc5792Types";
 import type { GasEstimate } from "../gasEstimation";
 import type { PendingRequestEffectLease } from "../requests/pendingRequestResolution";
@@ -24,6 +25,7 @@ export async function handleConfirmBatchTransactionPK(
   forceInclusion?: boolean,
   feePaymentToken?: "native" | "token",
   feePaymentQuoteId?: string,
+  reviewedDelegation?: import("../delegation/review").DelegationReview,
 ): Promise<{ success: boolean; error?: string }> {
   return confirmLocalBatchWithExecutors(
     {
@@ -39,6 +41,7 @@ export async function handleConfirmBatchTransactionPK(
     forceInclusion,
     feePaymentToken,
     feePaymentQuoteId,
+    reviewedDelegation,
   );
 }
 
@@ -46,7 +49,7 @@ function processSequentialBatch(
   bundleId: string,
   pending: PendingBatchTxRequest,
   account: { id: string; address: string; type: string },
-  privateKey: `0x${string}`,
+  privateKey: EoaSigningMaterial,
   functionNames?: string[],
   precomputedGasEstimates?: GasEstimate[],
   effectLease?: PendingRequestEffectLease,
@@ -68,7 +71,7 @@ export async function processBatchTransactionAtomic7702InBackground(
   bundleId: string,
   pending: PendingBatchTxRequest,
   account: { id: string; address: string; type: string },
-  privateKey: `0x${string}`,
+  privateKey: EoaSigningMaterial,
   delegate: `0x${string}`,
   needsAuthorization: boolean,
   functionNames?: string[],

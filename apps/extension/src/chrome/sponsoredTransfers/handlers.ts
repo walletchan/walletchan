@@ -1,3 +1,4 @@
+import { getAuthCeremonyEpoch, isCurrentAuthCeremonyEpoch } from "../authTransition";
 import { getActiveAccount } from "../accountStorage";
 import { createSponsoredTransferAuthorization } from "./authorization";
 import {
@@ -42,6 +43,8 @@ export async function handleSponsoredTransfer(message: {
         error: "Sponsored transfers are not supported for this account type",
       };
     }
+    if (!(await ensureSponsoredVaultKey())) return { success: false, error: "Wallet must be unlocked" };
+    const authEpoch = getAuthCeremonyEpoch();
     const intent = validateSponsoredTransferIntent(account.address, {
       fromAddress,
       to,
@@ -113,7 +116,9 @@ export async function handleSponsoredTransfer(message: {
       await saveSponsoredTransferIntent(record);
     }
 
-    return submitSponsoredTransfer(account, record, payload!);
+    return submitSponsoredTransfer(account, record, payload!, () => {
+      if (!isCurrentAuthCeremonyEpoch(authEpoch)) throw new Error("Authentication changed during signing. Review the transfer again.");
+    });
   });
 }
 

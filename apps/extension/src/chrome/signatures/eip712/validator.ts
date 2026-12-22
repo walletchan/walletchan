@@ -10,7 +10,7 @@ import {
   validateEip712ObjectDepth,
   validateEip712TypeDefinitions,
 } from "./schemaValidation";
-import { sanitizeEip712TypedData } from "./sanitization";
+import { InvalidArrayShape, sanitizeEip712TypedData } from "./sanitization";
 import type { EIP712ValidationResult } from "./types";
 import {
   INTERNAL_ACCOUNT_TYPED_DATA_ERROR,
@@ -109,5 +109,10 @@ export function validateEIP712TypedData(
     if (!result.valid) return result;
   }
 
-  return { valid: true, sanitized: sanitizeEip712TypedData(data) };
+  try {
+    return { valid: true, sanitized: sanitizeEip712TypedData(data) };
+  } catch (error) {
+    if (error instanceof InvalidArrayShape) return { valid: false, error: error.message };
+    throw error;
+  }
 }

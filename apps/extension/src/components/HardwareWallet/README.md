@@ -4,6 +4,7 @@ This domain owns provider-configured presentation shared by hardware wallet
 features. It contains no transport, storage, Chrome messaging, account
 authorization, signing, or broadcast policy.
 
+- `derivationLabels.ts` names the shared Ethereum layouts. Providers own scheme IDs, paths, order and defaults.
 - `types.ts` defines the local brand and derivation-option contracts.
 - `AddHardwareWalletFlow.tsx` owns address paging, duplicate state, selection,
   loading, errors, sticky actions, and the provider-operation boundary.
@@ -21,3 +22,8 @@ Provider domains supply local assets, copy, derivation options, and operations.
 Ledger and Chromium Trezor are wired through this shared UI. Trezor's full
 emulator and physical-device release gates remain tracked in
 [the Trezor guide](../../../../../_docs/TREZOR.md); Firefox does not expose the Trezor provider.
+
+GridPlus uses the same address picker and signing status. Its
+`autoConnect` option starts the shared picker after the separate pairing form
+finishes; existing provider flows retain their manual Connect action. See
+[GridPlus](../../../../../_docs/GRIDPLUS.md) for browser support and device checks.

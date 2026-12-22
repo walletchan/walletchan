@@ -69,7 +69,7 @@ test("Ledger pending requests cross the terminal boundary only after device appr
   };
   Object.assign(globalThis, { __walletchanLedgerLifecycle: hooks });
 
-  const reset = (provider: "ledger" | "trezor" = "ledger") => {
+  const reset = (provider: "ledger" | "trezor" | "gridplus" = "ledger") => {
     hooks.account = {
       id: `${provider}-account`,
       type: provider,
@@ -126,6 +126,7 @@ test("Ledger pending requests cross the terminal boundary only after device appr
     server = await createServer({
       root,
       configFile: false,
+      define: { __WALLETCHAN_FIREFOX_BUILD__: "false", __WALLETCHAN_TREZOR_ENABLED__: "true" },
       server: {
         middlewareMode: true,
         hmr: { port: 21_000 + (process.pid % 9_000) },
@@ -162,6 +163,8 @@ test("Ledger pending requests cross the terminal boundary only after device appr
                   "../transactions/runtime": "\0ledger-runtime",
                   "./offscreenBridge": "\0ledger-offscreen",
                   "./session": "\0ledger-session",
+                  "./forceInclusion": "\0hardware-force",
+                  "../gridplus/client": "\0gridplus-session",
                   "./signing": "\0ledger-signing",
                   "../trezor/offscreenBridge": "\0trezor-offscreen",
                   "../trezor/operationId": "\0trezor-operation-id",
@@ -358,6 +361,17 @@ test("Ledger pending requests cross the terminal boundary only after device appr
                   return id;
                 };`;
             }
+            if (id === "\0hardware-force") {
+              return `export const processHardwareForceInclusion = async ({account, txId}) => {
+                const hooks = globalThis.__walletchanLedgerLifecycle;
+                hooks.events.push('force:' + account.type);
+                hooks.processing.delete(txId);
+                return {success: true};
+              };`;
+            }
+            if (id === "\0gridplus-session") {
+              return "export const ensureGridPlusSigningSession = async () => globalThis.__walletchanLedgerLifecycle.events.push('session');";
+            }
             if (id === "\0trezor-session") {
               return "export const ensureTrezorSigningSession = async () => globalThis.__walletchanLedgerLifecycle.events.push('session');";
             }
@@ -415,14 +429,38 @@ test("Ledger pending requests cross the terminal boundary only after device appr
       "/src/chrome/ledger/signatureConfirmation.ts",
     );
 
+    await t.test("single hardware requests route through force inclusion only on supported chains", async () => {
+      const registry = await server!.ssrLoadModule("/src/constants/chainRegistry.ts");
+      for (const [provider, confirm] of [
+        ["ledger", transaction.handleConfirmTransactionAsyncLedger],
+        ["gridplus", transaction.handleConfirmTransactionAsyncGridPlus],
+        ["trezor", transaction.handleConfirmTransactionAsyncTrezor],
+      ] as const) {
+        for (const chainId of [8453, 42161]) {
+          reset(provider);
+          hooks.pendingTx!.tx.chainId = chainId;
+          assert.equal(registry.isForceInclusionSupportedForAccount(chainId, provider, "batch"), false);
+          const result = await confirm("ledger-tx", "", undefined, undefined, undefined, true);
+          assert.equal(result.success, true, provider + ": " + result.error);
+          assert.ok(hooks.events.includes("force:" + provider));
+          assert.ok(hooks.pendingTx);
+        }
+      }
+    });
+
     await t.test("force inclusion rejects unsupported modes before hardware interaction", async () => {
-      for (const field of ["replacement", "privacyShieldMeta", "privacyRagequitMeta", "privacyUnshieldMeta", "delegation7702Meta", "customNonce", "unsupportedChain"]) {
-        reset();
+      for (const [provider, confirm] of [
+        ["ledger", transaction.handleConfirmTransactionAsyncLedger],
+        ["gridplus", transaction.handleConfirmTransactionAsyncGridPlus],
+        ["trezor", transaction.handleConfirmTransactionAsyncTrezor],
+      ] as const)
+      for (const field of ["replacement", "privacyShieldMeta", "privacyRagequitMeta", "privacyUnshieldMeta", "delegation7702Meta", "customNonce", "token", "unsupportedChain"]) {
+        reset(provider);
         hooks.pendingTx!.tx.chainId = field === "unsupportedChain" ? 1 : 4663;
         if (field !== "customNonce" && field !== "unsupportedChain") hooks.pendingTx![field] = {};
-        const result = await transaction.handleConfirmTransactionAsyncLedger(
+        const result = await confirm(
           "ledger-tx", "", undefined, undefined, undefined, true,
-          field === "customNonce" ? 3 : undefined,
+          field === "customNonce" ? 3 : undefined, field === "token" ? "token" : undefined,
         );
         assert.equal(result.success, false, field);
         assert.ok(hooks.pendingTx, field);

@@ -1193,3 +1193,22 @@ test("Shield quote preserves the newline in the below-minimum balance message", 
     error: "Insufficient ETH balance.\nMinimum to shield is 0.001 ETH.",
   });
 });
+
+test("runtimes without a Chromium target decline GridPlus privacy requests before preparation", async () => {
+  const route = createBackgroundPrivacyMessageRouter({});
+  const requestId = "00000000-0000-4000-8000-000000000011";
+  const account = { accountId: "test", accountType: "gridplus", accountAddress: "0x" + "22".repeat(20) };
+  const first = { ...account, commitmentId: "one", sourceOperationId: null, expectedAmountWei: "100" };
+  for (const message of [
+    { ...account, type: "privacyQuoteShield", amount: "1" },
+    { ...account, type: "privacyPrepareShieldReview", amount: "1", grossAmountWei: "10" },
+    { ...account, type: "privacyPrepareShield", amount: "1", grossAmountWei: "10", requestId },
+    { ...account, type: "privacyPrepareDirectUnshield", amountWei: "10", recipient: account.accountAddress, requestId },
+    { ...first, type: "privacyPrepareRagequit", requestId },
+    { type: "privacyPrepareRagequitBatch", requestId, selections: [first, { ...first, commitmentId: "two" }] },
+  ]) {
+    const capture = responseCapture();
+    assert.equal(route(message, capture.sendResponse).keepChannelOpen, false);
+    assert.deepEqual(await capture.response, { success: false, code: "invalid-request", error: "Invalid request" });
+  }
+});

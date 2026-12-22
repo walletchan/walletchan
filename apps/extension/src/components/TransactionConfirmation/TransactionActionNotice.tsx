@@ -1,3 +1,4 @@
+import { isHardwareAccountType } from "@/chrome/hardware/accountCapabilities";
 import { VStack } from "@chakra-ui/react";
 import { RequestRetryNotice } from "@/components/RequestConfirmation/RequestRetryNotice";
 import { ViewOnlySigningNotice } from "@/components/shared/ViewOnlySigningNotice";
@@ -35,7 +36,7 @@ export function TransactionActionNotice({
       {accountType === "impersonator" ? (
         <ViewOnlySigningNotice message={canSendImpersonatedTransaction
           ? "Developer RPC will send this transaction without a signature" : undefined} />
-      ) : accountType === "ledger" || accountType === "trezor" ? (
+      ) : isHardwareAccountType(accountType) ? (
         <HardwareAccountSigningStatus accountType={accountType} active={hardwareWaiting} />
       ) : null}
     </VStack>

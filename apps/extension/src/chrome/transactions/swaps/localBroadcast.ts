@@ -1,7 +1,7 @@
+import { eoaExecutionSigner, type EoaSigningMaterial } from "../../eoaExecution/signer";
 import { assertLocalAccountEffectBinding } from "../../accounts/localEffectBoundary";
 import {
   isBroadcastOutcomeUncertain,
-  signAndBroadcastTransaction,
 } from "../../localSigner";
 import { applyReceiptToHistory, startReceiptPolling } from "../../forceInclusion/receiptPoller";
 import type { PinnedTxRequest } from "../../requests/pendingTxStorage";
@@ -16,7 +16,7 @@ export async function broadcastSwapTxLocal(
   txId: string,
   pending: PinnedTxRequest,
   account: Account,
-  privateKey: `0x${string}`,
+  privateKey: EoaSigningMaterial,
   nonce: number,
   rpcUrl?: string,
   customChainMeta?: {
@@ -56,14 +56,14 @@ export async function broadcastSwapTxLocal(
           nonce,
         };
 
-    const result = await signAndBroadcastTransaction(
-      privateKey,
+    const result = await eoaExecutionSigner(privateKey).signAndBroadcast(
       txForSigning,
       rpcUrl,
       customChainMeta,
       async () => {
         await assertLocalAccountEffectBinding(account);
-        assertCurrent?.();
+        // The device signer awaits its final credential check before committing.
+        return assertCurrent;
       },
     );
     const txHash = result.txHash;

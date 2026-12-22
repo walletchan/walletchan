@@ -79,8 +79,9 @@ hours in addition to normal read-time TTL checks.
 | Key             | Shape                                                          | Description                                                                                                                                                                                                                          | Introduced |
 | --------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
 | `tabAccounts` | `Record<number, string>` | Device-local per-tab account IDs owned by `accounts/tabSelectionRepository.ts`. Migrated by copying the released sync map before first use; a present local map (including empty) always wins. Legacy sync data is read-only and retained for one release cycle. The tab lifecycle removes closed/unscoped entries. Wallet reset/onboarding cleanup removes both areas. No addresses, keys or signing authority are stored here. | next |
-| `accounts`      | `Account[]` — base `{ id, type, address, displayName?, createdAt }`; Ledger/Trezor add `{ deviceId, hdPath, hdIndex }` | All account metadata. Types: `bankr`, `privateKey`, `seedPhrase`, `ledger`, `trezor`, `impersonator`, `safe`. Hardware fields are public address/device-derivation metadata and never include a private key, transport path, PIN, passphrase, or session. Trezor rows pass an exact codec at the account-repository read boundary; malformed or extra secret-like fields fail closed. A `safe` row is non-secret and its verified chain-scoped authority lives in `safeAccounts`. Array order is the user-defined display order used by the wallet account picker and dapp connection selector. These account types are additive and need no migration. | v1.0.0; Ledger/Safe/Trezor next |
+| `accounts`      | `Account[]` — base `{ id, type, address, displayName?, createdAt }`; Ledger/Trezor add `{ deviceId, hdPath, hdIndex }` | All account metadata. Types: `bankr`, `privateKey`, `seedPhrase`, `ledger`, `trezor`, [`gridplus`](#gridplus), `impersonator`, `safe`. Hardware fields are public address/device-derivation metadata and never include a private key, transport path, PIN, passphrase, or session. Trezor rows pass an exact codec at the account-repository read boundary; malformed or extra secret-like fields fail closed. A `safe` row is non-secret and its verified chain-scoped authority lives in `safeAccounts`. Array order is the user-defined display order used by the wallet account picker and dapp connection selector. These account types are additive and need no migration. | v1.0.0; Ledger/Safe/Trezor next |
 | `ledgerDevices` | `Record<deviceId, { label, model, addedAt }>` | Local-only public Ledger display metadata. `deviceId` is the lowercase canonical Ethereum address derived at `m/44'/60'/0'/0/0`, not a transport identifier or secret. Removing the last account for a device removes its entry; reset removes the whole key. Missing on older installs is normal, so no migration is required. | next |
+| `gridplusPairings` | Versioned pairing records | [Encrypted credentials and device metadata](#gridplus) shared by accounts on the same pairing. | next |
 | `trezorDevices` | `Record<deviceId, { label, model, addedAt }>` | Exact-decoded local-only public Trezor display metadata. `deviceId` is the lowercase canonical Ethereum address derived at `m/44'/60'/0'/0/0` inside the selected passphrase wallet, not a transport identifier or proof of authority. Label/model are bounded and control-character-free. Removing the last account for a device removes its entry; onboarding rollback and reset remove the whole key. Missing on older installs is normal, so no migration is required. | next |
 | `safeAccounts` | `{ version: 1, records: SafeAccountRecord[] }` | At most 100 imported Safes. Each record binds one `safe` account ID/address to at most 100 chain-scoped, exact-block snapshots containing canonical singleton/version, owners, detected contract owners, threshold, nonce, modules, guard, fallback handler, service state, display-only capability, and configuration epoch. Decimal integers are strings. Reads are strictly decoded and malformed authority state fails closed. Account and metadata writes share the wallet-secret storage lock so they cannot diverge. | next |
 | `addressContacts` | `{ address: \`0x${string}\`; label: string }[]` | Optional local-only EVM contact book in exact user display order. Addresses are unique case-insensitively, labels are bounded to 64 characters, and absence/malformed entries resolve to an empty sanitized list. Additive; no migration required. | next |
@@ -787,3 +788,53 @@ hash and refund hash. The top-level status reflects the group. Legacy entries
 without routes keep the single-order path. No migration, new storage key or
 schema version is required. The existing `pendingBridges` record omits its
 optional single quote ID for groups. Selection and review drafts are ephemeral.
+
+## GridPlus
+
+`gridplusPairings` is an additive local-storage key, owned by
+`chrome/gridplus/repository.ts`: `{ version: 1, records: Record<pairingId, pairing> }`.
+Each pairing stores the six-character relay device ID, generation, label, timestamp
+and `encryptedCredential` using the existing vault-key AES-GCM envelope (`salt: ""`).
+The encrypted payload binds version, purpose `gridplus-pairing`, pairing ID, device
+ID, generation, the static SDK pairing private key and optional normalized
+`relayUrl`. Omitted URLs use the build default. Existing version 1 credentials
+require no rewrite. Reuse requires matching the device ID and relay.
+Decryption validates all bindings. No SDK session/ephemeral state or plaintext pairing key is persisted.
+
+A missing key means no pairings; malformed or unknown versions fail closed.
+No migration is needed for existing account models. Public GridPlus account records
+add `type: "gridplus"`, opaque pairing ID in `deviceId`, wallet/SafeCard `walletUid`,
+`hdPath` and `hdIndex`; they contain no signing secret. Account import commits
+accounts and encrypted pairing metadata together under the secret mutation locks.
+Master recovery validates every pairing and every referenced pairing ID. Master
+password rotation preserves the general vault key, so no separate re-encryption
+is needed. Agent and eligible passkey sessions can use the key for signing but
+cannot create pairings. Removing the final reference removes its credential;
+reset includes `gridplusPairings`. Firefox still decodes public metadata.
+
+Staged setup is document/epoch-bound for five minutes and cleared synchronously
+on session teardown. SDK state crosses only a targeted service-worker/offscreen
+MessageChannel and is discarded after the operation/setup.
+
+GridPlus initial-onboarding stages are memory-only and write no storage before
+the password step. `gridplusPairings` is authoritative residue for fresh-wallet
+preflight: an orphaned or malformed record must never be silently overwritten.
+The normal onboarding marker and vault formats are unchanged. Finalization uses
+normal vault initialization, encrypted account import and incomplete-wallet
+rollback; the reset manifest already includes the pairing key.
+
+GridPlus 7702/batching adds `"gridplus"` as an accepted value of the existing
+`crossDappBatch.accountType`. No key or required field is added, previous batch
+records stay readable, and no migration or credential rewrite is needed.
+Authorization tuples stay in the execution call stack and signed transaction
+bytes; no reusable raw authorization record is persisted.
+
+GridPlus advanced execution additionally accepts `gridplus` in the existing
+ERC-7715 pending/grant accountType, sponsored-transfer intent accountType and
+Privacy Pools operation/recovery summary accountType fields. Their codecs and
+writers use the same additive account value; existing keys, required fields,
+encryption and previous records are unchanged. No data migration is needed.
+
+### GridPlus EIP-7702 opt-out
+
+Optional `accounts[*].eip7702Disabled?: boolean` is accepted only on GridPlus records. Absent/false means enabled; true disables that account’s 7702 execution on all chains. The exact GridPlus codec preserves booleans and rejects other values. No eager migration, new storage key, ciphertext rewrite or chain-specific record is needed: older records retain existing enabled behavior. Account rename/reorder/import paths preserve existing records. The trusted `gridPlusSet7702Enabled` route updates only the selected record under the shared account/secret locks. Disabling leaves existing delegation and permission grants installed onchain; revoke delegation remains available.
