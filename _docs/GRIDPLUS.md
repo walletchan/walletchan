@@ -45,10 +45,15 @@ GridPlus dapp batches check connectivity before asynchronous handoff.
   legacy Ethereum derivation, scan and multi-import. Reconnecting an existing
   device on the same relay reuses its encrypted pairing credential. Wallet/SafeCard identity is
   pinned per account. Last-account removal and wallet reset clean up credentials.
-- `personal_sign` uses exact raw bytes. WalletChan passes full EIP-712 V3/V4
-  data to the SDK. On supported firmware the SDK sends only the digest when
-  payload size or field count exceeds device limits. WalletChan verifies each
-  signature against the original message and selected account.
+- `personal_sign` uses exact raw bytes. WalletChan normally passes structured
+  EIP-712 data to the SDK. On supported firmware the SDK sends only the digest
+  when payload size or field count exceeds device limits.
+- For multidimensional arrays such as `uint256[][]`, SDK 4.0.0 cannot encode
+  the fields faithfully. Before prompting, WalletChan sends the EIP-712 prefix
+  `0x1901`, domain separator and message hash for generic Keccak signing.
+  The device receives hashes in place of readable fields. Single-dimensional
+  arrays retain structured review. No device error triggers a second attempt.
+  WalletChan verifies each signature against the original message and selected account.
 - Contract transactions resolve an ABI through WalletChan's bounded Sourcify
   owner, require one selector match and canonical calldata round-trip, and attach
   the SDK's RLP decoder to the exact serialized transaction. Compilation occurs

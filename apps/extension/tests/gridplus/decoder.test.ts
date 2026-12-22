@@ -1,18 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Buffer } from "buffer";
+import { offscreenHarness as harness } from "./offscreenHarness";
 import * as viem from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import * as viemUtils from "viem/utils";
 import * as viemActions from "viem/actions";
-import { Calldata } from "gridplus-sdk";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import * as executionPolicy from "../../src/chrome/gridplus/executionPolicy";
 import * as authorization from "../../src/chrome/gridplus/authorization";
 import { reviewDeviceCall } from "../../src/chrome/gridplus/deviceReview";
-import * as relay from "../../src/lib/gridPlusRelay";
 import * as policy from "../../src/chrome/gridplus/decoder";
 
 const abi = viem.parseAbi(["function transfer(address recipient, uint256 amount)"]);
@@ -35,36 +33,6 @@ test("firmware budget includes decoder header and prevents digest fallback", () 
     assert.throws(() => policy.assertGridPlusDecoderFits(...sizes as [number, number]));
   }
 });
-
-async function harness() {
-  const state = { firmware: { major: 0, minor: 15, fix: 0 }, calls: [] as any[] };
-  class Client {
-    getFwVersion() { return state.firmware; }
-    async sign(request: unknown) { state.calls.push(request); return { sig: {} }; }
-    getStateData() { return "{}"; }
-    getActiveWallet() { return { uid: Buffer.alloc(32) }; }
-  }
-  const mocks: Record<string, unknown> = {
-    "./executionPolicy": executionPolicy,
-    buffer: { Buffer }, viem, "../chrome/gridplus/authorization": authorization, "gridplus-sdk": { Client, Calldata },
-    "../chrome/gridplus/decoder": policy,
-    "../lib/gridPlusRelay": relay,
-    "../constants/externalUrls": { GRIDPLUS_RELAY_URL: "test" },
-    "../chrome/gridplus/types": { GRIDPLUS_APP_NAME: "WalletChan" },
-    "../app/buildFeatures": { GRIDPLUS_BUILD_ENABLED: true },
-  };
-  const source = await readFile(new URL("../../src/offscreen/gridplusClient.ts", import.meta.url), "utf8");
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} as any };
-  runInNewContext(`(function(require,module,exports) { ${code}\n})`)((name: string) => {
-    assert.ok(mocks[name], `unexpected dependency ${name}`); return mocks[name];
-  }, module, module.exports);
-  const run = (payload: viem.Hex, decoderAbi?: unknown, allowRawCalldata?: boolean, encodingType = 4, nested?: unknown, method = "sign") => module.exports.handleGridPlusOffscreenMessage({
-    type: "offscreen:gridplus", method, privateKey: "01".repeat(32), timeout: 120000,
-    params: { data: { payload, decoderAbi, nested, allowRawCalldata, encodingType, curveType: 0, hashType: 1, signerPath: [1] } },
-  });
-  return { state, run, dispatch: module.exports.handleGridPlusOffscreenMessage };
-}
 
 test("offscreen rejects a restored SDK session bound to another relay", async () => {
   const h = await harness();

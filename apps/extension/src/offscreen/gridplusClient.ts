@@ -1,13 +1,38 @@
 import { Buffer } from "buffer";
-import { parseTransaction, toHex, toRlp, type Hex } from "viem";
+import { concatHex, hashDomain, hashStruct, hashTypedData, keccak256, parseTransaction, toHex, toRlp, type Hex, type TypedDataDefinition } from "viem";
 import { MAX_NESTED_DEPTH, MAX_INNER_CALLS, type GridPlusNestedDecoder, assertGridPlusDecoderFits, selectGridPlusDecoderAbi, validateNestedDecoder } from "../chrome/gridplus/decoder";
 import { assertGridPlus7702Firmware, validateGridPlusAuthorizationPayload } from "../chrome/gridplus/authorization";
-import { Client, Calldata } from "gridplus-sdk";
+import { Client, Calldata, Constants } from "gridplus-sdk";
 import type { GridPlusSignRequest } from "../chrome/gridplus/sdk";
 import { normalizeGridPlusRelay } from "../lib/gridPlusRelay";
 import { GRIDPLUS_RELAY_URL } from "../constants/externalUrls";
 import { GRIDPLUS_APP_NAME } from "../chrome/gridplus/types";
 import { GRIDPLUS_BUILD_ENABLED } from "../app/buildFeatures";
+
+// SDK 4.0.0 strips every array dimension but only iterates once. Walk just
+// the signed schema so an unrelated type cannot disable structured review.
+function hasNestedArray({ types, primaryType }: TypedDataDefinition): boolean {
+  const reachable = new Set(["EIP712Domain", primaryType]);
+  for (const name of reachable) {
+    for (const { type } of types[name] ?? []) {
+      if (type.includes("][")) return true;
+      const base = type.split("[", 1)[0];
+      if (Object.prototype.hasOwnProperty.call(types, base)) reachable.add(base);
+    }
+  }
+  return false;
+}
+
+function nestedArrayPreimage(typed: TypedDataDefinition): Hex | undefined {
+  if (!hasNestedArray(typed)) return;
+  const { types, primaryType, domain = {}, message } = typed;
+  const digest = hashTypedData(typed);
+  const separator = hashDomain({ domain, types });
+  const body = hashStruct({ data: message, primaryType, types });
+  const preimage = concatHex(["0x1901", separator, body]);
+  if (keccak256(preimage) !== digest) throw new Error("GridPlus typed data digest mismatch.");
+  return preimage;
+}
 
 /** SDK transport only. Sender authorization is enforced before this function. */
 let active = false;
@@ -122,7 +147,15 @@ async function runGridPlusOffscreenMessage(message: Record<string, unknown>) {
         payload = true;
         break;
       }
-      const result = await client.sign({ ...request, data: { ...data, ...(decoder ? { decoder } : {}) } } as Parameters<Client["sign"]>[0]);
+      // Choose the representation before prompting. Never retry a declined or failed request.
+      const preimage = request.currency === "ETH_MSG" && data.protocol === "eip712"
+        ? nestedArrayPreimage(data.payload as TypedDataDefinition) : undefined;
+      const signingRequest = preimage ? { data: {
+        signerPath: data.signerPath, payload: preimage,
+        curveType: Constants.SIGNING.CURVES.SECP256K1, hashType: Constants.SIGNING.HASHES.KECCAK256,
+        encodingType: Constants.SIGNING.ENCODINGS.NONE,
+      } } : { ...request, data: { ...data, ...(decoder ? { decoder } : {}) } };
+      const result = await client.sign(signingRequest as Parameters<Client["sign"]>[0]);
       payload = { sig: result.sig, tx: result.tx, txHash: result.txHash }; break;
     }
     default: throw new Error("Invalid GridPlus bridge operation.");
