@@ -1,3 +1,4 @@
+import { GridPlusDeviceError } from "./errors";
 import { normalizeGridPlusRelay } from "../../lib/gridPlusRelay";
 import { GRIDPLUS_RELAY_URL } from "../../constants/externalUrls";
 import { getAddress } from "viem";
@@ -87,7 +88,7 @@ async function beginSetup(input: Record<string, unknown>, owner: string, onboard
 export async function pairGridPlusSetup(input: Record<string, unknown>, owner: string) {
   const setup = await setupFor(input.deviceId, owner);
   if (typeof input.code !== "string" || !/^[a-zA-Z0-9]{6,8}$/.test(input.code)) {
-    throw new Error("Enter the pairing code displayed on your Gridplus.");
+    throw new GridPlusDeviceError("pairingFailed");
   }
   return gridPlusOperations.run(gridPlusId(input.opId), async (check) => {
     await setup.client.pair(input.code as string);
@@ -107,7 +108,7 @@ export async function scanGridPlusSetup(input: Record<string, unknown>, owner: s
     hdPath: gridPlusPath(input.scheme as GridPlusDerivationScheme, start + index) }));
   return gridPlusOperations.run(gridPlusId(input.opId), async (check) => {
     await setup.client.fetchActiveWallet(); check(); await setupFor(input.deviceId, owner);
-    if (activeGridPlusWallet(setup.client) !== setup.walletUid) throw new Error("The active Gridplus wallet changed.");
+    if (activeGridPlusWallet(setup.client) !== setup.walletUid) throw new GridPlusDeviceError("wrongWallet");
     const addresses = [];
     for (const row of rows) {
       const values = await setup.client.getAddresses({ startPath: gridPlusPathIndices(row.hdPath), n: 1 });
@@ -130,7 +131,7 @@ export async function importGridPlusAccounts(input: Record<string, unknown>, own
     walletUid: setup.walletUid, createdAt: Date.now() }));
   return gridPlusOperations.run(crypto.randomUUID(), async (check) => {
     await setup.client.fetchActiveWallet(); check(); await setupFor(input.deviceId, owner);
-    if (activeGridPlusWallet(setup.client) !== setup.walletUid) throw new Error("The active Gridplus wallet changed.");
+    if (activeGridPlusWallet(setup.client) !== setup.walletUid) throw new GridPlusDeviceError("wrongWallet");
     for (const account of created) {
       const addresses = await setup.client.getAddresses({ startPath: gridPlusPathIndices(account.hdPath), n: 1 });
       check(); await setupFor(input.deviceId, owner);

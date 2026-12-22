@@ -1,3 +1,4 @@
+import * as errors from "../../src/chrome/gridplus/errors";
 import * as recovery from "../../src/lib/gridPlusRecovery";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -27,6 +28,7 @@ async function harness() {
     "./repository": { gridPlusSigningEpoch: () => { if (!state.unlocked) throw new Error("locked"); return "epoch"; },
       readGridPlusCredential: async () => ({ credential: { relayUrl: "http://localhost:8080", privateKey: "01".repeat(32), deviceId: "SD0001", generation: "generation-1" } }),
       assertGridPlusCredentialCurrent: async () => { if (!state.unlocked || state.generation !== "generation-1") throw new Error("revoked"); } },
+    "./errors": errors,
     "./sdk": { gridPlusSdk: { create: (_key: string, relayUrl?: string) => { state.relayUrl = relayUrl; return sdk; } } },
   };
   const text = await readFile(new URL("../../src/chrome/gridplus/client.ts", import.meta.url), "utf8");
@@ -101,4 +103,14 @@ test("signing reconnects using the encrypted pairing relay", async () => {
   const h = await harness();
   await h.run(async () => "verified");
   assert.equal(h.state.relayUrl, "http://localhost:8080");
+});
+
+test("only an unpaired connection offers recovery, not a different SafeCard", async () => {
+  const { state, run } = await harness();
+  const unexpected = async () => assert.fail("unexpected signing");
+  state.connected = false;
+  await assert.rejects(run(unexpected), { message: recovery.GRIDPLUS_DISCONNECTED });
+  state.connected = true;
+  state.uid = "cd".repeat(32);
+  await assert.rejects(run(unexpected), /original SafeCard/);
 });

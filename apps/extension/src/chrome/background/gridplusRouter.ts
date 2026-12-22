@@ -1,3 +1,4 @@
+import { gridPlusDeviceMessage } from "../gridplus/errors";
 import { completeGridPlusOnboarding } from "../gridplus/onboarding";
 import { beginGridPlusSetup, beginGridPlusOnboardingSetup, pairGridPlusSetup, scanGridPlusSetup, importGridPlusAccounts, cancelGridPlusSetup } from "../gridplus/accountHandlers";
 import { GRIDPLUS_BUILD_ENABLED } from "../../app/buildFeatures";
@@ -33,9 +34,9 @@ export function routeGridPlusMessage(message: Record<string, unknown>, sender: c
       case "gridPlusCancel": return cancelGridPlusSetup(message, owner);
     }
   };
-  void action().then((result) => sendResponse({ success: true, ...result })).catch(() => {
+  void action().then((result) => sendResponse({ success: true, ...result })).catch((error) => {
     // SDK errors may contain HTTP bodies. Never reflect them into renderer/logs.
-    sendResponse({ success: false, error: "Gridplus operation failed or expired. Check the device and try again." });
+    sendResponse({ success: false, error: gridPlusDeviceMessage(error) ?? "Gridplus operation failed or expired. Check the device and try again." });
   });
   return { handled: true as const, keepChannelOpen: true };
 }

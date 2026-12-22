@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Client, Constants } from "gridplus-sdk";
+import { gridPlusFailure } from "../../src/chrome/gridplus/errors";
 import { gridPlusSdk } from "../../src/chrome/gridplus/sdk";
 
 const makeClient = () => new Client({ name: "WalletChan", privKey: "01".repeat(32), timeout: 20, retryCount: 0, skipRetryOnWrongWallet: true });
@@ -42,5 +43,54 @@ test("SDK relay deadline covers body streaming after headers arrive", async (t) 
   globalThis.fetch = async (_url, options) => new Response(new ReadableStream({ start(controller) {
     options?.signal?.addEventListener("abort", () => controller.error(new Error("body deadline")), { once: true });
   } }));
-  await assert.rejects(makeClient().connect("SD0001"), /body deadline/);
+  await assert.rejects(makeClient().connect("SD0001"), (error: Error) => {
+    assert.deepEqual(gridPlusFailure(error), { ok: false, code: "timeout" });
+    assert.doesNotMatch(error.message, /body deadline/);
+    return true;
+  });
+});
+
+test("real SDK device responses expose only known failure identifiers", async t => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  for (const [status, code] of [
+    [130, "busy"], [131, "timeout"], [132, "declined"], [133, "pairingFailed"], [134, "pairingDisabled"],
+    [137, "timeout"], [138, "wrongWallet"], [139, "locked"], [135, null], [142, null], [255, null],
+  ] as const) {
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls++;
+      // Lattice response header with a one-byte error payload.
+      return Response.json({ status: 200, message: "0100000000000001" + status.toString(16) + "00000000" });
+    };
+    await assert.rejects(makeClient().connect("SD0001"), (error: Error) => {
+      assert.deepEqual(gridPlusFailure(error), code ? { ok: false, code } : { ok: false });
+      return true;
+    });
+    assert.equal(calls, 1);
+  }
+});
+
+test("network and relay failures cannot inject device messages or expose relay content", async t => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  const text = "Device Locked / pairing-secret / Request declined by user";
+  for (const reply of [
+    async () => { throw new TypeError(text); },
+    async () => new Response(text, { status: 503 }),
+    async () => Response.json({ status: 404, message: text, responseCode: 139 }),
+  ]) {
+    globalThis.fetch = reply;
+    await assert.rejects(makeClient().connect("SD0001"), (error: Error) => {
+      assert.deepEqual(gridPlusFailure(error), { ok: false, code: "offline" });
+      assert.doesNotMatch(error.message, /pairing-secret/);
+      return true;
+    });
+  }
+});
+
+test("SDK signing failures do not log the request or error", async t => {
+  const logs = t.mock.method(console, "error", () => {});
+  await assert.rejects(makeClient().sign({ data: { payload: "0x1234" } } as never));
+  assert.equal(logs.mock.callCount(), 0);
 });

@@ -181,6 +181,8 @@ enabled build and verify removal onchain. Retain encrypted pairing records.
   shared integer and transaction encoders are unchanged.
 - registers the actual bundled BigNumber constructor with CBOR so browser
   identifier renaming cannot change numeric typed-data fields;
+- distinguishes connection failures from deadlines without reporting relay content
+  and removes the SDK's signing error log, which included the signing payload.
 - honors `retryCount: 0` and propagates the configured connect timeout;
 - forbids relay redirects, ambient credentials and referrers;
 - bounds response length to 1 MiB, including streamed bodies, with the abort

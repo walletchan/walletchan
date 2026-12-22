@@ -1,3 +1,4 @@
+import * as errors from "../../src/chrome/gridplus/errors";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -10,12 +11,12 @@ import * as derivation from "../../src/chrome/gridplus/derivation";
 async function harness() {
   const account = { type: "gridplus", id: "account", deviceId: "pairing", hdPath: "m/44'/60'/0'/0/1",
     address: "0x" + "ab".repeat(20), walletUid: "cd".repeat(32) };
-  const state = { master: true, epoch: "1", generation: "1", connected: false, calls: 0,
+  const state = { failure: undefined as Error | undefined, master: true, epoch: "1", generation: "1", connected: false, calls: 0,
     current: { ...account }, uid: account.walletUid, address: account.address };
   const gridPlusRecoveries = new Map();
   const client = {
     connect: async (device: string) => { assert.equal(device, "SD0001"); return state.connected; },
-    pair: async (code: string) => { state.calls++; assert.equal(code, "12345678"); },
+    pair: async (code: string) => { state.calls++; if (state.failure) throw state.failure; assert.equal(code, "12345678"); },
     fetchActiveWallet: async () => {},
     getWalletUid: () => state.uid,
     getAddresses: async ({ startPath, n }: { startPath: number[]; n: number }) => {
@@ -38,6 +39,7 @@ async function harness() {
       },
     },
     "./transientState": { gridPlusRecoveries },
+    "./errors": errors,
     "./sdk": { gridPlusSdk: { create: (key: string, url: string) => {
       assert.equal(key, "test-key"); assert.equal(url, "http://localhost:8080"); return client;
     } } },
@@ -96,5 +98,20 @@ test("wrong pairing code, SafeCard or derived address cannot report success", as
     const result = await run("pair", "document", change === "code" ? { code: "87654321" } : {});
     assert.equal(result.success, false);
     assert.equal(result.reconnected, undefined);
+  }
+});
+
+test("reconnect reports a rejected code once, sanitizes unknown errors and consumes the ticket", async () => {
+  for (const known of [true, false]) {
+    const { run, state, gridPlusRecoveries } = await harness();
+    await run("connect");
+    state.failure = known ? new errors.GridPlusDeviceError("pairingFailed") : new Error("relay-secret");
+    const result = await run("pair");
+    assert.equal(result.success, false);
+    assert.match(result.error, known ? /Check the code/ : /reconnect to get a new code/);
+    assert.doesNotMatch(result.error, /relay-secret/);
+    assert.equal(gridPlusRecoveries.size, 0);
+    await run("pair");
+    assert.equal(state.calls, 1);
   }
 });

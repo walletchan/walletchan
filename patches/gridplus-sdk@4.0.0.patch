@@ -1,8 +1,27 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index a78eb62001f784924eabc712b1e4234b5ee53c23..2ff85e14dce85a8a098eeb87dd8fff74f9a8f40b 100644
+index a78eb62001f784924eabc712b1e4234b5ee53c23..7cae9aaccf66814a9f5f0570673debe1622fc407 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
-@@ -1602,15 +1602,41 @@ function selectDefFrom4byteABI(abiData, selector) {
+@@ -1210,14 +1210,10 @@ var validateFwVersion = (fwVersion) => {
+   return fwVersion;
+ };
+ var validateRequestError = (err) => {
+-  const isTimeout = err.code === "ECONNABORTED" && err.errno === "ETIME";
+-  if (isTimeout) {
+-    throw new Error(
+-      "Timeout waiting for device. Please ensure it is connected to the internet and try again in a minute."
+-    );
+-  }
+-  throw new Error(`Failed to make request to device:
+-${err.message}`);
++  const timeout = err?.name === "AbortError" || (err?.code === "ECONNABORTED" && err?.errno === "ETIME");
++  throw Object.assign(new Error("Lattice relay request failed"), {
++    name: timeout ? "GridPlusRelayTimeout" : "GridPlusRelayUnavailable"
++  });
+ };
+ var validateWallet = (wallet) => {
+   if (!wallet || wallet === null) {
+@@ -1602,15 +1598,43 @@ function selectDefFrom4byteABI(abiData, selector) {
    }
  }
  async function fetchWithTimeout(url, options) {
@@ -48,11 +67,13 @@ index a78eb62001f784924eabc712b1e4234b5ee53c23..2ff85e14dce85a8a098eeb87dd8fff74
 +    let offset = 0;
 +    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
 +    return new Response(bytes, { status: response.status, headers: response.headers });
++  } catch (error) {
++    throw controller.signal.aborted ? controller.signal.reason : error;
 +  } finally { clearTimeout(timer); }
  }
  async function fetchAndCache(url, opts) {
    try {
-@@ -2913,6 +2939,7 @@ var TransactionSchema = import_zod.z.any().refine(
+@@ -2913,6 +2937,7 @@ var TransactionSchema = import_zod.z.any().refine(
  // src/ethereum.ts
  var { ecdsaRecover: ecdsaRecover2 } = import_secp256k12.default;
  (0, import_cbor_bigdecimal.default)(import_cbor.default);
@@ -60,7 +81,7 @@ index a78eb62001f784924eabc712b1e4234b5ee53c23..2ff85e14dce85a8a098eeb87dd8fff74
  var buildEthereumMsgRequest = function(input) {
    if (!input.payload || !input.protocol || !input.signerPath)
      throw new Error(
-@@ -3426,7 +3453,8 @@ function buildPersonalSignRequest(req, input) {
+@@ -3426,7 +3451,8 @@ function buildPersonalSignRequest(req, input) {
    let displayHex = false;
    if (typeof input.payload === "string") {
      if (input.payload.slice(0, 2) === "0x") {
@@ -70,7 +91,7 @@ index a78eb62001f784924eabc712b1e4234b5ee53c23..2ff85e14dce85a8a098eeb87dd8fff74
        displayHex = false === ASCII_REGEX.test(Buffer.from(input.payload.slice(2), "hex").toString());
      } else {
        if (false === isAsciiStr(input.payload))
-@@ -3631,7 +3659,8 @@ function parseEIP712Msg(msg, typeName, types, forJSParser = false) {
+@@ -3631,7 +3657,8 @@ function parseEIP712Msg(msg, typeName, types, forJSParser = false) {
  }
  function parseEIP712Item(data, type, forJSParser = false) {
    if (type === "bytes") {
@@ -80,7 +101,16 @@ index a78eb62001f784924eabc712b1e4234b5ee53c23..2ff85e14dce85a8a098eeb87dd8fff74
      if (forJSParser) {
        data = `0x${data.toString("hex")}`;
      }
-@@ -3967,7 +3996,8 @@ var { msgSizes } = ProtocolConstants;
+@@ -3904,7 +3931,7 @@ var request = async ({
+     if (!body || !body.message) {
+       throw new Error("Invalid response");
+     } else if (body.status !== 200) {
+-      throw new Error(`Error code ${body.status}: ${body.message}`);
++      throw Object.assign(new Error("Lattice relay request failed"), { name: "GridPlusRelayUnavailable" });
+     }
+     const { data, errorMessage, responseCode } = parseLattice1Response(
+       body.message
+@@ -3967,7 +3994,8 @@ var { msgSizes } = ProtocolConstants;
  var { secure: szs } = msgSizes;
  async function connectSecureRequest({
    url,
@@ -90,7 +120,7 @@ index a78eb62001f784924eabc712b1e4234b5ee53c23..2ff85e14dce85a8a098eeb87dd8fff74
  }) {
    const payloadData = serializeSecureRequestConnectPayloadData({
      pubkey
-@@ -3978,7 +4008,7 @@ async function connectSecureRequest({
+@@ -3978,7 +4006,7 @@ async function connectSecureRequest({
      1 /* connect */,
      payloadData
    );
@@ -99,7 +129,7 @@ index a78eb62001f784924eabc712b1e4234b5ee53c23..2ff85e14dce85a8a098eeb87dd8fff74
    if (resp.length !== szs.payload.response.connect - 1) {
      throw new Error("Wrong Lattice response message size.");
    }
-@@ -4216,7 +4246,8 @@ async function connect({
+@@ -4216,7 +4244,8 @@ async function connect({
    const url = `${baseUrl}/${deviceId}`;
    const respPayloadData = await connectSecureRequest({
      url,
@@ -109,7 +139,25 @@ index a78eb62001f784924eabc712b1e4234b5ee53c23..2ff85e14dce85a8a098eeb87dd8fff74
    });
    const { isPaired, fwVersion, activeWallets, ephemeralPub } = await decodeConnectResponse(respPayloadData, key);
    client.mutate({
-@@ -5079,7 +5110,7 @@ var Client = class {
+@@ -4853,16 +4882,7 @@ async function sign({
+     });
+     return decodedResponse;
+   } catch (err) {
+-    console.error("Error signing transaction:", {
+-      message: err.message,
+-      payload: JSON.stringify(
+-        {
+-          data,
+-          currency
+-        },
+-        (_key, value) => typeof value === "bigint" ? value.toString() : value
+-      )
+-    });
++    // Never log relay errors or signing payloads.
+     throw err;
+   }
+ }
+@@ -5079,7 +5099,7 @@ var Client = class {
      this.isPaired = false;
      this.activeWallets = DEFAULT_ACTIVE_WALLETS;
      this.timeout = timeout || 6e4;
@@ -119,10 +167,29 @@ index a78eb62001f784924eabc712b1e4234b5ee53c23..2ff85e14dce85a8a098eeb87dd8fff74
      this.privKey = privKey || randomBytes(32);
      this.key = getP256KeyPair(this.privKey);
 diff --git a/dist/index.mjs b/dist/index.mjs
-index 793949dd1f22aec3542aa667b267b02c7c670cb8..43374937d78f566b9fcc1e2e905791ed829dde1c 100644
+index 793949dd1f22aec3542aa667b267b02c7c670cb8..a3d0c5848744a33da8c2a19b034efa92b32f98b7 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
-@@ -1528,15 +1528,41 @@ function selectDefFrom4byteABI(abiData, selector) {
+@@ -1136,14 +1136,10 @@ var validateFwVersion = (fwVersion) => {
+   return fwVersion;
+ };
+ var validateRequestError = (err) => {
+-  const isTimeout = err.code === "ECONNABORTED" && err.errno === "ETIME";
+-  if (isTimeout) {
+-    throw new Error(
+-      "Timeout waiting for device. Please ensure it is connected to the internet and try again in a minute."
+-    );
+-  }
+-  throw new Error(`Failed to make request to device:
+-${err.message}`);
++  const timeout = err?.name === "AbortError" || (err?.code === "ECONNABORTED" && err?.errno === "ETIME");
++  throw Object.assign(new Error("Lattice relay request failed"), {
++    name: timeout ? "GridPlusRelayTimeout" : "GridPlusRelayUnavailable"
++  });
+ };
+ var validateWallet = (wallet) => {
+   if (!wallet || wallet === null) {
+@@ -1528,15 +1524,43 @@ function selectDefFrom4byteABI(abiData, selector) {
    }
  }
  async function fetchWithTimeout(url, options) {
@@ -168,11 +235,13 @@ index 793949dd1f22aec3542aa667b267b02c7c670cb8..43374937d78f566b9fcc1e2e905791ed
 +    let offset = 0;
 +    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
 +    return new Response(bytes, { status: response.status, headers: response.headers });
++  } catch (error) {
++    throw controller.signal.aborted ? controller.signal.reason : error;
 +  } finally { clearTimeout(timer); }
  }
  async function fetchAndCache(url, opts) {
    try {
-@@ -2845,6 +2871,8 @@ var TransactionSchema = z.any().refine(
+@@ -2845,6 +2869,8 @@ var TransactionSchema = z.any().refine(
  // src/ethereum.ts
  var { ecdsaRecover: ecdsaRecover2 } = secp256k12;
  bdec(cbor);
@@ -181,7 +250,7 @@ index 793949dd1f22aec3542aa667b267b02c7c670cb8..43374937d78f566b9fcc1e2e905791ed
  var buildEthereumMsgRequest = function(input) {
    if (!input.payload || !input.protocol || !input.signerPath)
      throw new Error(
-@@ -3358,7 +3386,8 @@ function buildPersonalSignRequest(req, input) {
+@@ -3358,7 +3384,8 @@ function buildPersonalSignRequest(req, input) {
    let displayHex = false;
    if (typeof input.payload === "string") {
      if (input.payload.slice(0, 2) === "0x") {
@@ -191,7 +260,7 @@ index 793949dd1f22aec3542aa667b267b02c7c670cb8..43374937d78f566b9fcc1e2e905791ed
        displayHex = false === ASCII_REGEX.test(Buffer.from(input.payload.slice(2), "hex").toString());
      } else {
        if (false === isAsciiStr(input.payload))
-@@ -3563,7 +3592,8 @@ function parseEIP712Msg(msg, typeName, types, forJSParser = false) {
+@@ -3563,7 +3590,8 @@ function parseEIP712Msg(msg, typeName, types, forJSParser = false) {
  }
  function parseEIP712Item(data, type, forJSParser = false) {
    if (type === "bytes") {
@@ -201,7 +270,16 @@ index 793949dd1f22aec3542aa667b267b02c7c670cb8..43374937d78f566b9fcc1e2e905791ed
      if (forJSParser) {
        data = `0x${data.toString("hex")}`;
      }
-@@ -3899,7 +3929,8 @@ var { msgSizes } = ProtocolConstants;
+@@ -3836,7 +3864,7 @@ var request = async ({
+     if (!body || !body.message) {
+       throw new Error("Invalid response");
+     } else if (body.status !== 200) {
+-      throw new Error(`Error code ${body.status}: ${body.message}`);
++      throw Object.assign(new Error("Lattice relay request failed"), { name: "GridPlusRelayUnavailable" });
+     }
+     const { data, errorMessage, responseCode } = parseLattice1Response(
+       body.message
+@@ -3899,7 +3927,8 @@ var { msgSizes } = ProtocolConstants;
  var { secure: szs } = msgSizes;
  async function connectSecureRequest({
    url,
@@ -211,7 +289,7 @@ index 793949dd1f22aec3542aa667b267b02c7c670cb8..43374937d78f566b9fcc1e2e905791ed
  }) {
    const payloadData = serializeSecureRequestConnectPayloadData({
      pubkey
-@@ -3910,7 +3941,7 @@ async function connectSecureRequest({
+@@ -3910,7 +3939,7 @@ async function connectSecureRequest({
      1 /* connect */,
      payloadData
    );
@@ -220,7 +298,7 @@ index 793949dd1f22aec3542aa667b267b02c7c670cb8..43374937d78f566b9fcc1e2e905791ed
    if (resp.length !== szs.payload.response.connect - 1) {
      throw new Error("Wrong Lattice response message size.");
    }
-@@ -4148,7 +4179,8 @@ async function connect({
+@@ -4148,7 +4177,8 @@ async function connect({
    const url = `${baseUrl}/${deviceId}`;
    const respPayloadData = await connectSecureRequest({
      url,
@@ -230,7 +308,25 @@ index 793949dd1f22aec3542aa667b267b02c7c670cb8..43374937d78f566b9fcc1e2e905791ed
    });
    const { isPaired, fwVersion, activeWallets, ephemeralPub } = await decodeConnectResponse(respPayloadData, key);
    client.mutate({
-@@ -5011,7 +5043,7 @@ var Client = class {
+@@ -4785,16 +4815,7 @@ async function sign({
+     });
+     return decodedResponse;
+   } catch (err) {
+-    console.error("Error signing transaction:", {
+-      message: err.message,
+-      payload: JSON.stringify(
+-        {
+-          data,
+-          currency
+-        },
+-        (_key, value) => typeof value === "bigint" ? value.toString() : value
+-      )
+-    });
++    // Never log relay errors or signing payloads.
+     throw err;
+   }
+ }
+@@ -5011,7 +5032,7 @@ var Client = class {
      this.isPaired = false;
      this.activeWallets = DEFAULT_ACTIVE_WALLETS;
      this.timeout = timeout || 6e4;

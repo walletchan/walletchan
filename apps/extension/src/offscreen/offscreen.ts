@@ -1,3 +1,4 @@
+import { gridPlusFailure } from "../chrome/gridplus/errors";
 import { GRIDPLUS_BUILD_ENABLED } from "../app/buildFeatures";
 import { LedgerError, LedgerErrorCode } from "../chrome/ledger/errors";
 import {
@@ -37,6 +38,6 @@ if (GRIDPLUS_BUILD_ENABLED) navigator.serviceWorker.addEventListener("message", 
   void import("./gridplusClient")
     .then(({ handleGridPlusOffscreenMessage }) => handleGridPlusOffscreenMessage(event.data))
     .then((result) => port.postMessage(result))
-    .catch(() => port.postMessage({ ok: false }))
+    .catch((error) => port.postMessage(gridPlusFailure(error)))
     .finally(() => port.close());
 });

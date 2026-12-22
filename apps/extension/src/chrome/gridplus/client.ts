@@ -1,3 +1,4 @@
+import { GridPlusDeviceError } from "./errors";
 import { GRIDPLUS_DISCONNECTED } from "../../lib/gridPlusRecovery";
 import { captureGridPlus7702Guard, isGridPlus7702Disabled, GRIDPLUS_7702_DISABLED_ERROR } from "./executionPolicy";
 import { GRIDPLUS_BUILD_ENABLED } from "../../app/buildFeatures";
@@ -51,7 +52,7 @@ export async function withGridPlusClient<T>(input: { opId: string; account: Grid
     if (await client.connect(credential.deviceId) !== true) throw new Error(GRIDPLUS_DISCONNECTED);
     await guard();
     if (gridPlusWalletUid(client.getWalletUid()) !== input.account.walletUid) {
-      throw new Error("Unlock the expected wallet or SafeCard on your Gridplus.");
+      throw new GridPlusDeviceError("wrongWallet");
     }
     client.timeout = 120_000;
     const version = client.getFwVersion();

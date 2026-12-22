@@ -1,3 +1,4 @@
+import { gridPlusRequestError } from "./errors";
 import type { AbiFunction } from "viem";
 import { sendGridPlusOffscreen } from "./offscreenTransport";
 
@@ -19,9 +20,11 @@ function createGridPlusClient(privateKey: string, relayUrl?: string) {
       const response = await sendGridPlusOffscreen({
         target: "walletchan-gridplus-offscreen", type: "offscreen:gridplus", method, params, relayUrl,
         privateKey: stateData ? undefined : privateKey, stateData, timeout: client.timeout,
-      }) as { ok?: boolean; stateData?: string; walletUid: string; firmware: typeof firmware; payload: T };
-      if (!response?.ok || typeof response.stateData !== "string" || response.stateData.length > 8192) {
-        throw new Error("Gridplus request failed. Check the device and try again.");
+      }) as { ok?: boolean; code?: unknown; stateData?: string; walletUid: string; firmware: typeof firmware; payload: T };
+      if (response?.ok === false) throw gridPlusRequestError(response.code);
+      if (response?.ok !== true || (method === "connect" && typeof response.payload !== "boolean") ||
+          typeof response.stateData !== "string" || response.stateData.length > 8192) {
+        throw gridPlusRequestError(undefined);
       }
       stateData = response.stateData;
       walletUid = response.walletUid;

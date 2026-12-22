@@ -1,3 +1,4 @@
+import { gridPlusDeviceMessage } from "./errors";
 import { getAccountById } from "../accounts/repository";
 import { getCachedVaultKey, getPasswordType } from "../sessionCache";
 import { assertCurrentMasterAuthorization } from "../masterAuthorization";
@@ -89,8 +90,9 @@ export async function reconnectGridPlus(input: Record<string, unknown>, owner: s
       if (client.getWalletUid() !== account.walletUid || addresses.length !== 1 ||
           addresses[0]?.toLowerCase() !== account.address.toLowerCase()) return wrongWallet;
       return { reconnected: true };
-    } catch {
-      return retry;
+    } catch (error) {
+      const message = gridPlusDeviceMessage(error);
+      return message ? { success: false, error: message } : retry;
     } finally {
       if (!waiting && gridPlusRecoveries.get(owner) === session) gridPlusRecoveries.delete(owner);
     }
