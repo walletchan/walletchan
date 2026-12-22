@@ -10,6 +10,7 @@ Focused ownership:
 
 - `types.ts` and `constants.ts` contain response contracts, zero/default
   delegate identities, and the released 50,000 gas limit.
+- `review.ts` checks the reviewed delegation against the current execution plan.
 - `status.ts` resolves the exact onchain/default/custom view; `probe.ts` owns
   explicit ERC-7821 compatibility probes.
 - `requestConstruction.ts` is the pure self-call request factory.

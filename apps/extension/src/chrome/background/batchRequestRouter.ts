@@ -264,6 +264,7 @@ export function createBackgroundBatchRequestMessageRouter(
                   message.forceInclusion,
                 ),
                 message.feePaymentQuoteId,
+                ...(message.reviewedDelegation ? [message.reviewedDelegation] : []),
               ),
             fallback: "Failed to confirm batch transaction",
           },

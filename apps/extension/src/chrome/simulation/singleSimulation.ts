@@ -6,6 +6,8 @@ import {
   type Address,
   type PublicClient,
 } from "viem";
+import { ERC7821_EXECUTE_SELECTOR } from "./approvalAbis";
+import { simulateErc7821SelfCall } from "./erc7821SelfCall";
 import { extractCalldataAddressCandidates } from "../calldataAddressCandidates";
 import { preflightAssetCandidates } from "../erc20CandidatePreflight";
 import { normalizeRawNftsReceived } from "./assetChangeNormalization";
@@ -46,15 +48,6 @@ export async function simulateAssetChanges(
   accountAddress: string,
   options: { includeApprovals?: boolean } = {},
 ): Promise<SimulationResult> {
-  console.log("[TxSim] simulateAssetChanges called", {
-    from: tx.from,
-    to: tx.to,
-    data: tx.data?.slice(0, 10),
-    value: tx.value,
-    chainId: tx.chainId,
-    accountAddress,
-  });
-
   const EMPTY: SimulationResult = {
     txSuccess: true,
     nativeChange: null,
@@ -104,6 +97,18 @@ export async function simulateAssetChanges(
   const to = getAddress(tx.to);
   const value = tx.value && tx.value !== "0x0" ? BigInt(tx.value) : 0n;
   const data = (tx.data && tx.data !== "0x" ? tx.data : "0x") as `0x${string}`;
+
+  if (
+    to === from &&
+    tx.from.toLowerCase() === from.toLowerCase() &&
+    data.slice(0, 10).toLowerCase() === ERC7821_EXECUTE_SELECTOR
+  ) {
+    return attachApprovals(
+      await simulateErc7821SelfCall(
+        client, from, data.toLowerCase() as `0x${string}`, value, tx.chainId, EMPTY,
+      ),
+    );
+  }
 
   if (isErc7715RedeemDelegationsTx(to, data)) {
     const decodedResult = await buildErc7715RedeemDecodedResult(
@@ -279,13 +284,6 @@ async function runSimulation(
     data: result.data,
   });
   const normalizedNftsReceived = normalizeRawNftsReceived(nftsReceived);
-  console.log(`${label} Decoded:`, {
-    txSuccess,
-    ethDelta: ethDelta.toString(),
-    tokensCount: (tokens as Address[]).length,
-    nftsReceivedCount: normalizedNftsReceived.length,
-  });
-
   return {
     txSuccess: txSuccess as boolean,
     ethDelta: ethDelta as bigint,

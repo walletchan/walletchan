@@ -11,7 +11,7 @@
  *
  * Two text variants, switched on `onchainDelegate`:
  *
- *   Fresh   — EOA has no current delegation. "Smart account setup (one-time)".
+ *   Fresh   — EOA has no current delegation. "Smart account setup".
  *   Replace — EOA delegated to a non-7821-capable contract. "Smart account
  *             upgrade". Same neutral visual treatment as Fresh (border, icon
  *             colors) so the user isn't startled by a warning-style banner
@@ -68,7 +68,7 @@ export default function SmartAccountSetupBanner({
   isDisabling7702,
 }: SmartAccountSetupBannerProps) {
   const { tokens } = useTheme();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(!!onDisable7702);
 
   const isReplacing =
     !!onchainDelegate && onchainDelegate.toLowerCase() !== delegate.toLowerCase();
@@ -106,7 +106,7 @@ export default function SmartAccountSetupBanner({
           >
             {isReplacing
               ? "Smart account upgrade"
-              : "Smart account setup (one-time)"}
+              : "Smart account setup"}
           </Text>
         </HStack>
         <HStack spacing={1} flexShrink={0}>
@@ -120,7 +120,6 @@ export default function SmartAccountSetupBanner({
           />
         </HStack>
       </HStack>
-      {onDisable7702 && <Button mt={2} size="xs" variant="ghost" isDisabled={isDisabling7702} onClick={onDisable7702}>Disable EIP-7702 and reject</Button>}
       <Collapse in={expanded} animateOpacity>
         <VStack
           spacing={1.5}
@@ -133,7 +132,7 @@ export default function SmartAccountSetupBanner({
           <Text fontSize="xs" color="text.secondary" lineHeight="short">
             {isReplacing
               ? "Switches this account's delegate to ours that supports atomic batching via ERC-7821."
-              : "Lets this account execute multiple calls in one atomic tx."}
+              : "This one-time setup lets the account execute multiple calls in one transaction."}
           </Text>
           {isReplacing && onchainDelegate && (
             <HStack spacing={1.5} align="center">
@@ -162,9 +161,9 @@ export default function SmartAccountSetupBanner({
               )}
             </HStack>
           )}
-          <HStack spacing={1.5} align="center">
+          <HStack spacing={0} gap={1} flexWrap="wrap" align="center">
             <Text fontSize="2xs" color="text.tertiary" fontWeight="700">
-              {isReplacing ? "New" : "Delegate"}
+              {isReplacing ? "New" : "7702 Delegate"}
             </Text>
             <Text
               fontSize="2xs"
@@ -174,8 +173,21 @@ export default function SmartAccountSetupBanner({
             >
               {delegate.slice(0, 6)}…{delegate.slice(-4)}
             </Text>
+            <CopyButton value={delegate} />
+            {explorerUrl && (
+              <Link
+                href={`${explorerUrl}/address/${delegate}`}
+                isExternal
+                color="accentFg.secondary"
+                display="inline-flex"
+                alignItems="center"
+              >
+                <Icon as={ExternalLinkIcon} boxSize="12px" />
+              </Link>
+            )}
             {getKnownDelegateName(delegate) && (
               <Box
+                whiteSpace="nowrap"
                 bg="accent.highlight"
                 color="accentFg.highlight"
                 borderWidth="1px"
@@ -192,22 +204,20 @@ export default function SmartAccountSetupBanner({
                 {getKnownDelegateName(delegate)}
               </Box>
             )}
-            <CopyButton value={delegate} />
-            {explorerUrl && (
-              <Link
-                href={`${explorerUrl}/address/${delegate}`}
-                isExternal
-                color="accentFg.secondary"
-                display="inline-flex"
-                alignItems="center"
-              >
-                <Icon as={ExternalLinkIcon} boxSize="12px" />
-              </Link>
-            )}
           </HStack>
-          <Text fontSize="xs" color="text.tertiary" lineHeight="short">
-            Manage or revoke in Account Settings → Smart Account.
-          </Text>
+          {onDisable7702 && (
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              alignSelf="flex-end"
+              mt={1}
+              isDisabled={isDisabling7702}
+              onClick={onDisable7702}
+            >
+              Disable EIP-7702 and reject
+            </Button>
+          )}
         </VStack>
       </Collapse>
     </Box>

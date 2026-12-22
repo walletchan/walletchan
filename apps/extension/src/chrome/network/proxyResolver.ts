@@ -90,6 +90,7 @@ function slotToAddress(slot: Hex | undefined | null): string | null {
 export async function resolveProxyImplementation(
   chainId: number,
   address: string,
+  fresh = false,
 ): Promise<ProxyResolution | null> {
   const tag = `[proxy-resolver] ${chainId}:${address}`;
   const client = await getClient(chainId);
@@ -97,6 +98,7 @@ export async function resolveProxyImplementation(
     console.log(`${tag} no RPC configured for chain — skipping`);
     return null;
   }
+  if (fresh) return readImplementation(client, address, tag);
   let cache = proxyReads.get(client);
   if (!cache) {
     cache = new Map();

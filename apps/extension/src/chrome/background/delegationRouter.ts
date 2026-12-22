@@ -34,7 +34,7 @@ export function createBackgroundDelegationMessageRouter(
       case "getDelegationStatus":
         dependencies
           .handleGetDelegationStatus(message.accountId, message.chainId)
-          .then(sendResponse);
+          .then(sendResponse, () => sendResponse({ success: false, error: "Could not check delegation" }));
         return HANDLED_ASYNC;
       case "probeDelegateContract":
         dependencies

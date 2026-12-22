@@ -1,4 +1,5 @@
 import { rescueOnly } from "@/chrome/rescue/policy";
+import { hasAccountTypeCapability } from "../hardware/accountCapabilities";
 import { gridPlusSigningEpoch } from "../gridplus/repository";
 import { resolveEoaExecutionSigner, type EoaExecutionSigner, type EoaSigningMaterial } from "../eoaExecution/signer";
 import { signMessageViaApi } from "../bankr/signing";
@@ -51,6 +52,9 @@ export async function signPreparedUserOperation(
   }
   if (signer.account.compromised) throw new Error(rescueOnly);
   if (signer.eoaSigner) {
+    if (!hasAccountTypeCapability(signer.account.type, "feeTokenExecution")) {
+      throw new Error("GridPlus token gas is disabled in this build");
+    }
     return signer.eoaSigner.signTypedData(getUserOperationTypedData(userOperation, chainId), chainId);
   }
   if (signer.privateKey) {

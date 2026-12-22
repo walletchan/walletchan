@@ -1,3 +1,4 @@
+import { previewGridPlusAccount } from "./gridPlusFixtures";
 import type { Account, SeedGroup } from "@/chrome/types";
 import type { AddressContact } from "@/chrome/contactBook/repository";
 import type { PendingTxRequest } from "@/chrome/requests/pendingTxStorage";
@@ -67,7 +68,11 @@ export function createPreviewEnvironment(href: string): PreviewEnvironment {
   const parsed = parsePreviewState(href);
   const accounts = previewAccounts.map((account) => ({ ...account }));
   const { route, scenario } = parsed.state;
-  const activeAccount = resolveSafeHomePreviewAccount(accounts, route, scenario) ??
+  if (route === "gridplus") {
+    const slot = accounts.findIndex(item => item.id === previewGridPlusAccount.id);
+    if (slot >= 0) accounts[slot] = previewGridPlusAccount;
+  }
+  const activeAccount = route === "gridplus" ? previewGridPlusAccount : resolveSafeHomePreviewAccount(accounts, route, scenario) ??
     accountForWallet(accounts, parsed.state.wallet);
   const scenarioWallet = scenario === "impersonator-disabled"
     ? "viewOnly"

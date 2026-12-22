@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Flex, Switch, Text, VStack } from "@chakra-ui/react";
+import { InfoOutlineIcon } from "@chakra-ui/icons";
+import { Box, Flex, Switch, Text, Tooltip, VStack } from "@chakra-ui/react";
 import type { GridPlusAccount } from "@/chrome/types";
 import { ListItem, ListItemContent, ListItemTitle, ListItemDescription, ListItemActions } from "@/components/ui";
 
@@ -27,20 +28,28 @@ export default function GridPlus7702Setting({ account, onUpdated }: {
   return <ListItem>
     <ListItemContent>
       <Flex as="span" align="center" justify="space-between" gap={3}>
-        <ListItemTitle>Allow EIP-7702</ListItemTitle>
+        <Flex as="span" align="center" gap={1}>
+          <ListItemTitle>Allow EIP-7702</ListItemTitle>
+          <Tooltip label="New authorizations require firmware 0.18.9 or later." placement="top" hasArrow fontSize="xs" maxW="232px" px={3} py={2}>
+            <Box as="button" type="button" aria-label="EIP-7702 firmware requirements"
+              display="inline-flex" alignItems="center" justifyContent="center" boxSize="24px"
+              color="fg.muted" _hover={{ color: "fg.primary" }} _focusVisible={{ boxShadow: "outline" }} borderRadius="sm">
+              <InfoOutlineIcon boxSize="14px" />
+            </Box>
+          </Tooltip>
+        </Flex>
         <ListItemActions>
           <Switch
             aria-label="Allow EIP-7702 on all networks"
             isChecked={enabled}
-            isDisabled={saving}
+            isReadOnly={saving}
+            aria-busy={saving}
             onChange={(event) => void change(event.target.checked)}
           />
         </ListItemActions>
       </Flex>
       <ListItemDescription>
-        Smart account features on all networks.
-        <br />
-        Turning off does not revoke existing delegation.
+        Applies to all networks. Turning this off keeps existing delegations active. Revoke them on each network.
       </ListItemDescription>
       {error && <VStack align="start" mt={1}><Text role="alert" fontSize="xs" color="status.error.fg">{error}</Text></VStack>}
     </ListItemContent>

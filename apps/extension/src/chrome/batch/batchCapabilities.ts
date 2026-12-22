@@ -31,7 +31,7 @@ export async function handleWalletGetCapabilities(
 ): Promise<Record<string, any>> {
   const resolvedAccount = accountOverride ?? (await getActiveAccount());
   const account = resolvedAccount?.type === "gridplus" ? await getCurrentAccountById(resolvedAccount.id) : resolvedAccount;
-  if (resolvedAccount?.type === "gridplus" && (!account || isGridPlus7702Disabled(account))) return {};
+  if (resolvedAccount?.type === "gridplus" && (account?.type !== "gridplus" || isGridPlus7702Disabled(account))) return {};
   if (
     address &&
     account?.address &&
@@ -92,7 +92,8 @@ export async function handleWalletGetCapabilities(
 
     const candidateChainIds = [...candidateSet].filter((chainId) => {
       const hexChainId = toHexChainId(chainId);
-      return shouldEmit(chainId, hexChainId);
+      // GridPlus must not advertise chains rejected by batchRequestIntake.
+      return (account.type !== "gridplus" || ALLOWED_CHAIN_IDS.has(chainId)) && shouldEmit(chainId, hexChainId);
     });
     const probeResults = await Promise.all(
       candidateChainIds.map(async (chainId) => {

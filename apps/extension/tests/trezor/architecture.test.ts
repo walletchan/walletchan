@@ -248,10 +248,12 @@ test("Trezor Safe and Privacy paths reuse the exact hardware signer while exclud
   assert.match(safeOwner, /signTrezorTypedDataForAccount/);
   assert.match(safeExecution, /signAndBroadcastTrezorTransaction/);
   assert.match(privacyPolicy, /privacyPoolsSingleTransaction/);
-  assert.match(
-    ragequit,
-    /first\.accountType === "ledger" \|\| first\.accountType === "trezor"/,
-  );
+  assert.match(ragequit, /!supportsPrivacyMultiExit\(first\.accountType\)/);
+  const { supportsPrivacyMultiExit, getAccountTypeCapabilities } = await import("../../src/chrome/hardware/accountCapabilities");
+  for (const type of ["ledger", "trezor"] as const) {
+    assert.equal(getAccountTypeCapabilities(type).privacyPoolsSingleTransaction, true);
+    assert.equal(supportsPrivacyMultiExit(type), false);
+  }
   assert.doesNotMatch(batch, /isTrezorAccount/);
   assert.match(swap, /getAccountTypeCapabilities\(account\.type\)\.directSwap/);
   assert.match(walletConnect, /getAccountTypeCapabilities\(account\.type\)/);

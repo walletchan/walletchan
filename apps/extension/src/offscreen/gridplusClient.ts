@@ -1,6 +1,6 @@
 import { Buffer } from "buffer";
 import { parseTransaction, toHex, toRlp, type Hex } from "viem";
-import { assertGridPlusDecoderFits, selectGridPlusDecoderAbi } from "../chrome/gridplus/decoder";
+import { MAX_NESTED_DEPTH, MAX_INNER_CALLS, type GridPlusNestedDecoder, assertGridPlusDecoderFits, selectGridPlusDecoderAbi, validateNestedDecoder } from "../chrome/gridplus/decoder";
 import { assertGridPlus7702Firmware, validateGridPlusAuthorizationPayload } from "../chrome/gridplus/authorization";
 import { Client, Calldata } from "gridplus-sdk";
 import type { GridPlusSignRequest } from "../chrome/gridplus/sdk";
@@ -52,9 +52,11 @@ async function runGridPlusOffscreenMessage(message: Record<string, unknown>) {
       payload = await client.pair(params); break;
     case "wallet": await client.fetchActiveWallet(); payload = null; break;
     case "addresses": payload = await client.getAddresses(params as Parameters<Client["getAddresses"]>[0]); break;
+    case "checkDecoder":
     case "sign": {
       const request = params as GridPlusSignRequest;
-      const { decoderAbi, allowRawCalldata, ...data } = request.data;
+      const { decoderAbi, nested, allowRawCalldata, ...data } = request.data;
+      if (nested && !decoderAbi) throw new Error("Missing outer decoder.");
       let decoder: Buffer | undefined;
       if (data.encodingType === 6 || data.encodingType === 7) {
         assertGridPlus7702Firmware(client.getFwVersion());
@@ -80,7 +82,25 @@ async function runGridPlusOffscreenMessage(message: Record<string, unknown>) {
           if (!decoderAbi && allowRawCalldata !== true) throw new Error("Contract decoding is required for Gridplus signing.");
           if (decoderAbi) {
             const entry = selectGridPlusDecoderAbi([decoderAbi], transaction.data);
-            const { def } = Calldata.EVM.parsers.parseSolidityJSONABI(transaction.data.slice(2, 10), [entry]);
+            let remaining = MAX_INNER_CALLS;
+            const compile = (fn: typeof entry, target: Hex, bytes: Hex, group?: GridPlusNestedDecoder, depth = 0): ReturnType<typeof Calldata.EVM.parsers.parseSolidityJSONABI>["def"] => {
+              const { def } = Calldata.EVM.parsers.parseSolidityJSONABI(bytes.slice(2, 10), [fn]);
+              if (!group) return def;
+              if (depth >= MAX_NESTED_DEPTH || (remaining -= group.calls.length) < 0) {
+                throw new Error("GridPlus nested decoder exceeds limits.");
+              }
+              const entries = validateNestedDecoder(fn, target, bytes, group);
+              const defs = entries.map((child, index) => {
+                const call = group.calls[index];
+                return compile(child, group.target, call.data, call.nested, depth + 1);
+              });
+              const replacements = fn.inputs.map((param, index) => index !== group.index ? null
+                : param.type === "bytes[]" ? defs : defs[0]);
+              Calldata.EVM.processors.replaceNestedDefs(def, replacements);
+              return def;
+            };
+            if (nested && firmware.major === 0 && firmware.minor < 16) throw new Error("Nested decoding requires firmware 0.16.0.");
+            const def = compile(entry, transaction.to as Hex, transaction.data, nested);
             // GridPlus encodes its definition as RLP: strings are UTF-8, integers minimal big endian.
             type RlpValue = Hex | RlpValue[];
             const rlpValue = (value: unknown): RlpValue => {
@@ -95,6 +115,11 @@ async function runGridPlusOffscreenMessage(message: Record<string, unknown>) {
         } else if (decoderAbi) throw new Error("Unexpected Gridplus decoder.");
         assertGridPlusDecoderFits((data.payload.length - 2) / 2, decoder?.length);
       } else if (decoderAbi) throw new Error("Unsupported Gridplus decoder request.");
+      if (message.method === "checkDecoder") {
+        if (!decoder?.length) throw new Error("Missing GridPlus decoder");
+        payload = true;
+        break;
+      }
       const result = await client.sign({ ...request, data: { ...data, ...(decoder ? { decoder } : {}) } } as Parameters<Client["sign"]>[0]);
       payload = { sig: result.sig, tx: result.tx, txHash: result.txHash }; break;
     }

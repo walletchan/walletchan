@@ -2,6 +2,7 @@ import type { Account } from "@/chrome/types";
 import type { ThemeId } from "@/theme";
 
 export type PreviewRoute =
+  | "gridplus"
   | "home"
   | "onboarding"
   | "unlock"

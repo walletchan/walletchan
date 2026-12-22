@@ -6,7 +6,7 @@
   addresses, numeric-chain projection, cleanup, and concurrent mutation safety.
 - `requestConstruction.test.ts` pins the EIP-7702 self-call fields and proves
   epoch-checked persistence occurs before UI notification.
-- `handlers.test.ts` covers status/probe errors, PK+seed guards,
+- `handlers.test.ts` covers status/probe errors, GridPlus opt-out and review drift, PK+seed guards,
   canonical-default agent allowance, custom master capture/re-probe, stale auth,
   Set/Revoke IDs, and queued metadata.
 - `authorityPolicy.test.ts` pins custom-only authority expansion and

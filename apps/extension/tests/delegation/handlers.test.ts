@@ -291,3 +291,38 @@ test("status and probe handlers preserve onchain/default mapping and exact probe
     error: "Invalid address",
   });
 });
+
+test("GridPlus opt-out suppresses new setup and reuse but preserves the revocation target", async () => {
+  for (const active of [null, CUSTOM] as const) {
+    let disabled = true;
+    const status = createGetDelegationStatusHandler({
+      getAccountById: async () => ({ ...PRIVATE_ACCOUNT, type: "gridplus", eip7702Disabled: disabled }) as never,
+      getStoredResolvedChainById: async () => ({ rpcUrl: "https://rpc.example" }) as never,
+      resolveActiveDelegate: async () => ({
+        delegate: active ?? EIP_7702_DEFAULT_DELEGATE, source: active ? "onchain" : "default",
+        needsAuthorization: !active, onchainDelegate: active, customDelegate: CUSTOM,
+      }),
+    });
+    assert.deepEqual(await status("grid", 8453), {
+      success: true, delegate: null, source: "none", needsAuthorization: false,
+      onchainDelegate: active, customDelegate: CUSTOM,
+    });
+    disabled = false;
+    assert.deepEqual(await status("grid", 8453), {
+      success: true, delegate: active ?? EIP_7702_DEFAULT_DELEGATE, source: active ? "onchain" : "default",
+      needsAuthorization: !active, onchainDelegate: active, customDelegate: CUSTOM,
+    });
+  }
+});
+
+test("a reviewed batch cannot silently add, replace or drop delegation", async () => {
+  const { matchesDelegationReview } = await import("../../src/chrome/delegation/review");
+  const review = { delegate: CUSTOM, onchainDelegate: null, needsAuth: true };
+  const setup = { delegate: CUSTOM, onchainDelegate: null, needsAuthorization: true };
+  assert.equal(matchesDelegationReview(review, setup), true);
+  assert.equal(matchesDelegationReview(undefined, setup), false);
+  assert.equal(matchesDelegationReview(review, { ...setup, delegate: null }), false);
+  assert.equal(matchesDelegationReview(review, { ...setup, delegate: EIP_7702_DEFAULT_DELEGATE }), false);
+  assert.equal(matchesDelegationReview(review, { ...setup, onchainDelegate: CUSTOM }), false);
+  assert.equal(matchesDelegationReview({ ...review, needsAuth: false }, setup), false);
+});

@@ -4,8 +4,16 @@ import react from "@vitejs/plugin-react";
 import { nodePolyfills } from "vite-plugin-node-polyfills";
 import tsconfigPaths from "vite-tsconfig-paths";
 
+const disabledGridPlusFeatures = (process.env.VITE_GRIDPLUS_DISABLE ?? "")
+  .split(",").map(value => value.trim()).filter(Boolean);
+const optionalFeatures = new Set(["erc5792Batch", "crossDappBatch", "erc7715", "feeTokenExecution", "sponsoredTransfer", "directSwap", "privacyPoolsSingleTransaction", "privacyPoolsMultiExit", "approvalCleanupMutation"]);
+for (const feature of disabledGridPlusFeatures) {
+  if (!optionalFeatures.has(feature)) throw new Error(`Unknown VITE_GRIDPLUS_DISABLE feature: ${feature}`);
+}
+
 export const sharedConfig = {
   define: {
+    __GRIDPLUS_DISABLED_FEATURES__: JSON.stringify(disabledGridPlusFeatures),
     __WALLETCHAN_FIREFOX_BUILD__: JSON.stringify(
       process.env.BROWSER === "firefox",
     ),

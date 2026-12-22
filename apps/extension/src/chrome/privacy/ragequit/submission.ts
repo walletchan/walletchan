@@ -1,4 +1,4 @@
-import { supportsEoa7702Execution } from "../../hardware/accountCapabilities";
+import { supportsEoa7702Execution, supportsPrivacyMultiExit, isEoa7702ExecutionAccount } from "../../hardware/accountCapabilities";
 import { decodeFunctionData, toHex } from "viem";
 import { getStoredResolvedChainById } from "../../../lib/chains";
 import { resolveActiveDelegate } from "../../../utils/delegationResolution";
@@ -154,8 +154,7 @@ async function loadBatchOperations(
   }
   const first = loaded[0].operation.summary;
   if (
-    first.accountType === "ledger" ||
-    first.accountType === "trezor" ||
+    !supportsPrivacyMultiExit(first.accountType) ||
     loaded.some(({ operation }) =>
     operation.summary.accountId !== first.accountId ||
     operation.summary.accountType !== first.accountType ||
@@ -265,6 +264,7 @@ export async function queuePrivacyRagequitBatchConfirmation(
     ) throw new Error("operation-unavailable");
 
     if (supportsEoa7702Execution(account.type)) {
+      if (!isEoa7702ExecutionAccount(account)) throw new Error("operation-unavailable");
       const chain = await getStoredResolvedChainById(first.chainId);
       const resolution = await resolveActiveDelegate({
         accountId: account.id,

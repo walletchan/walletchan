@@ -13,7 +13,7 @@ Focused boundaries in this directory are:
 - `batchBankrExecution.ts`: pinned Bankr confirmation and path selection.
 - `batchBankrProcessing.ts`: Bankr submission, receipt projection, and
   terminalization after the final authorization boundary.
-- `batchLocalConfirmation.ts`: PK/seed confirmation and path selection.
+- `batchLocalConfirmation.ts`: PK, seed and GridPlus confirmation, path selection and GridPlus delegation review checks.
 - `batchLocalKeyRecovery.ts`: exact-account master/agent/Never key recovery.
 - `batchForceInclusionPolicy.ts`: OP Stack-only local batch eligibility and
   lazy processor selection; Arbitrum remains single-transaction-only.

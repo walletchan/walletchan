@@ -167,6 +167,21 @@ export function responseForPreviewMessage(
 ): unknown {
   const { route, scenario } = environment.parsed.state;
   switch (message?.type) {
+    case "gridPlusOnboardingBegin":
+    case "gridPlusBegin":
+    case "gridPlusPair":
+      return scenario === "connection-error" ? { success: false, error: "Could not connect to your GridPlus." }
+        : { success: true, deviceId: "SD0001", deviceLabel: "GridPlus", deviceModel: "Lattice1", paired: message.type === "gridPlusPair" };
+    case "gridPlusScan":
+      return { success: true, addresses: Array.from({ length: Math.min(10, message.count) }, (_, i) => {
+        const index = message.startIndex + i;
+        return { hdIndex: index, hdPath: "m/44'/60'/0'/0/" + index,
+          address: "0x" + (index + 19).toString(16).repeat(20) };
+      }) };
+    case "gridPlusSet7702Enabled":
+    case "gridPlusImport":
+    case "gridPlusCancel":
+      return { success: true };
     case "privacyEnsureInitialized":
       return { success: true, status: "ready" };
     case "privacyRunShieldReadinessCheck":
@@ -579,6 +594,15 @@ export function responseForPreviewMessage(
           approvalDetectionIncomplete: false,
         };
       }
+      if (route === "gridplus" && ["native", "deployment", "raw", "partial"].includes(scenario)) {
+        return {
+          ...previewSimulationResult, tokenChanges: [], residualApprovals: [],
+          nativeChange: scenario === "native" ? {
+            ...previewSimulationResult.nativeChange!, rawDelta: "-10000000000000000",
+            formattedAmount: "0.01", valueUsd: 17.5,
+          } : null,
+        };
+      }
       if (route === "tx" && scenario === "increase-allowance") {
         return previewIncreaseAllowanceSimulationResult;
       }
@@ -805,8 +829,8 @@ export function responseForPreviewMessage(
         success: true,
         delegate: "0x63c0c19a282a1B52b07dD5a65b58948A07DAE32B",
         source: "default",
-        needsAuthorization: false,
-        onchainDelegate: "0x63c0c19a282a1B52b07dD5a65b58948A07DAE32B",
+        needsAuthorization: route === "gridplus" && scenario === "first-batch",
+        onchainDelegate: route === "gridplus" ? null : "0x63c0c19a282a1B52b07dD5a65b58948A07DAE32B",
         customDelegate: null,
       };
     case "probeDelegateContract":
@@ -988,6 +1012,7 @@ export function createPreviewChrome(
       return true;
     }
 
+    if (route === "gridplus") return type === "confirmSignatureRequest" || type === "confirmTransactionAsyncGridPlus";
     if (scenario !== "submitting") return false;
     if (route === "signature") return type === "confirmSignatureRequest";
     if (route === "permission") {

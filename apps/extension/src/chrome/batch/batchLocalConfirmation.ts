@@ -1,7 +1,10 @@
+import type { AtomicBatchReview } from "./batchAtomic7702Execution";
+import { captureGridPlus7702Guard } from "../gridplus/executionPolicy";
+import { matchesDelegationReview, type DelegationReview } from "../delegation/review";
 import { createEoaFeePaymentSigner } from "../feePayment/signing";
 import { resolveEoaExecutionSigner, type EoaSigningMaterial } from "../eoaExecution/signer";
 import { rescueOnly } from "@/chrome/rescue/policy";
-import { isEoa7702ExecutionAccount } from "../hardware/accountCapabilities";
+import { hasAccountTypeCapability, isEoa7702ExecutionAccount } from "../hardware/accountCapabilities";
 /** Local signer credential restoration and batch execution path selection. */
 import { getAccountById } from "../accountStorage";
 import { resolveActiveDelegate } from "../../utils/delegationResolution";
@@ -21,7 +24,7 @@ type LocalBatchAccount = { id: string; address: string; type: string };
 export interface LocalBatchExecutors {
   processSingle: (bundleId: string, pending: PendingBatchTxRequest, account: LocalBatchAccount, key: EoaSigningMaterial, names?: string[], gas?: GasEstimate[], lease?: PendingRequestEffectLease) => void;
   processNonAtomic: (bundleId: string, pending: PendingBatchTxRequest, account: LocalBatchAccount, key: EoaSigningMaterial, names?: string[], gas?: GasEstimate[], lease?: PendingRequestEffectLease) => void;
-  processAtomic7702: (bundleId: string, pending: PendingBatchTxRequest, account: LocalBatchAccount, key: EoaSigningMaterial, delegate: any, needsAuthorization: boolean, names?: string[], gas?: GasEstimate[], historyMeta?: undefined, lease?: PendingRequestEffectLease) => void;
+  processAtomic7702: (bundleId: string, pending: PendingBatchTxRequest, account: LocalBatchAccount, key: EoaSigningMaterial, delegate: any, needsAuthorization: boolean, names?: string[], gas?: GasEstimate[], historyMeta?: undefined, lease?: PendingRequestEffectLease, review?: AtomicBatchReview) => void;
 }
 
 export async function confirmLocalBatchWithExecutors(
@@ -34,6 +37,7 @@ export async function confirmLocalBatchWithExecutors(
   forceInclusion?: boolean,
   feePaymentToken?: "native" | "token",
   feePaymentQuoteId?: string,
+  reviewedDelegation?: DelegationReview,
 ): Promise<{ success: boolean; error?: string }> {
   if (processingBundleIds.has(bundleId)) return { success: false, error: "Bundle already being processed" };
 
@@ -85,7 +89,7 @@ export async function confirmLocalBatchWithExecutors(
     return { success: false, error: "Pending request is no longer valid" };
   }
 
-  if (!isEoa7702ExecutionAccount(account)) {
+  if (!isEoa7702ExecutionAccount(account) || !hasAccountTypeCapability(account.type, "erc5792Batch")) {
     processingBundleIds.delete(bundleId);
     return { success: false, error: "Account does not support local signing" };
   }
@@ -98,6 +102,7 @@ export async function confirmLocalBatchWithExecutors(
     processingBundleIds.delete(bundleId);
     return { success: false, error: "This execution mode is not supported for GridPlus" };
   }
+  const guard = account.type === "gridplus" ? captureGridPlus7702Guard(account.id) : undefined;
   let privateKey: EoaSigningMaterial;
   try {
     if (account.type === "gridplus") privateKey = await resolveEoaExecutionSigner(account, password, bundleId);
@@ -139,6 +144,28 @@ export async function confirmLocalBatchWithExecutors(
         success: false,
         error: error instanceof Error ? error.message : "Fee-token quote is invalid",
       };
+    }
+  }
+  const resolve = async () => resolveActiveDelegate({
+    accountId: account.id,
+    accountAddress: account.address as `0x${string}`,
+    chainId: pending.chainId,
+    rpcUrl: (await getStoredResolvedChainById(pending.chainId))?.rpcUrl ?? "",
+  });
+  // A failed lookup must leave the request available for a fresh review.
+  let review: AtomicBatchReview | undefined;
+  let reviewedResolution: Awaited<ReturnType<typeof resolve>> | undefined;
+  if (guard && pending.params.calls.length > 1 && !feePaymentQuote) {
+    try {
+      reviewedResolution = await resolve();
+      guard();
+      if (!matchesDelegationReview(reviewedDelegation, reviewedResolution)) {
+        throw new Error("Smart account delegation changed. Review again.");
+      }
+      review = { onchainDelegate: reviewedResolution.onchainDelegate, assertCurrent: guard };
+    } catch {
+      processingBundleIds.delete(bundleId);
+      return { success: false, error: "Smart account delegation changed or could not be verified. Reopen this request." };
     }
   }
   await removePendingBatchTxRequest(bundleId);
@@ -242,14 +269,7 @@ export async function confirmLocalBatchWithExecutors(
     return { success: true };
   }
 
-  const resolution = await resolveActiveDelegate({
-    accountId: account.id,
-    accountAddress: account.address as `0x${string}`,
-    chainId: pending.chainId,
-    rpcUrl:
-      (await getStoredResolvedChainById(pending.chainId))?.rpcUrl ?? "",
-  });
-
+  const resolution = reviewedResolution ?? await resolve();
   if (resolution.delegate) {
     await updateBundleStatus(bundleId, { atomic: true });
     const authorization = await authorizeFinalEffect();
@@ -275,6 +295,7 @@ export async function confirmLocalBatchWithExecutors(
       precomputedGasEstimates,
       undefined,
       effectLease,
+      review,
     );
     return { success: true };
   }

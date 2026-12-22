@@ -42,16 +42,17 @@ cancellation cannot undo it or discard its result.
   owner, require one selector match and canonical calldata round-trip, and attach
   the SDK's RLP decoder to the exact serialized transaction. Compilation occurs
   in offscreen; renderer-supplied ABI/decoder inputs are not accepted. Firmware
-  0.15+ is required. Unknown/unavailable/ambiguous ABIs use full raw-calldata review on the
-  device, matching Ambire. This mode is selected before prompting; a failed
-  decoded signing request is never retried without decoding. An attached
-  decoder that exceeds the budget still blocks before prompting.
-  Native transfers and deployments retain their ordinary device review, with
-  digest-only transaction fallback disabled. Nested bytes remain raw bytes:
-  this first pass decodes the outer call only and does not claim full multicall
-  or Safe inner-call review. ABI names are external metadata, not an attestation
-  of contract safety or ERC-7730 equivalence. Physical display acceptance remains
-  outstanding.
+  0.15+ is required. Firmware and decoder coverage are determined at signing.
+  Confirm proceeds directly to device approval even for opaque bytes. Decoder failures, oversize requests and changes
+  to reviewed metadata abort the operation. There is no digest-only retry.
+  On firmware 0.16+ the SDK definition can contain three nested levels
+  of same-target multicall and Safe execTransaction CALL. Limit the tree to
+  eight inner calls. Unsupported layouts and delegatecall stay opaque.
+  For plain ERC-7821 zero-value self-batches the wallet re-encodes the exact
+  call array, shows each target, value and call in order, and pins available
+  ABI metadata. The device decoder covers only the outer execute function.
+  Verify the physical display
+  before relying on these formats. ABI names provide no assurance of safety.
 - Legacy and EIP-1559 transactions use existing preparation/native gas controls;
   signed bytes are reconstructed locally and recovered before broadcast. Safe
   owner approvals and native-gas execution dispatch through the same primitives.
@@ -125,7 +126,17 @@ GRIDPLUS_QA_ONBOARDING=1 GRIDPLUS_QA_ABORT=1 pnpm --filter @walletchan/extension
 # Optional transaction acceptance on a disposable Anvil chain (separate terminal)
 anvil --host 127.0.0.1 --port 18545 --chain-id 31337 --silent
 GRIDPLUS_QA_RPC=http://127.0.0.1:18545 pnpm --filter @walletchan/extension exec tsx scripts/gridplus-runtime-qa.ts
-# Add GRIDPLUS_QA_AGENT=1 to check signing after agent lock/unlock.
+# Additional flags for the disposable RPC run (use a Prague-capable Anvil)
+# GRIDPLUS_QA_AGENT=1 signs after agent lock/unlock.
+# GRIDPLUS_QA_RAW=1 checks raw signing. Alternatively GRIDPLUS_QA_NESTED=1
+# installs a local token fixture and supplies its ABI to the test worker.
+# GRIDPLUS_QA_FAILURES=1 checks device rejection and stale nonce with raw or
+# nested calls. Both check rejection before signing. The disposable nonce changes.
+# GRIDPLUS_QA_7702=1 exercises delegation and revocation. Requires Forge.
+# Combine with GRIDPLUS_QA_NESTED=1 in a master session for a real
+# delegated self-batch with native and recursive token calls on Anvil.
+# Standalone synthetic signer and executor test, including a reverting batch
+pnpm --filter @walletchan/extension exec tsx scripts/gridplus-7702-runtime-qa.ts
 ```
 
 Load `apps/extension/build/` as an unpacked Chromium extension. For simulator QA,
@@ -139,6 +150,19 @@ The simulator build flag selects a fixed loopback relay URL in `externalUrls.ts`
 It is independent of Vite development mode so an optimized test build can be
 exercised. Store/distribution packaging refuses the simulator flag. Rebuild with
 both flags absent before creating normal release artifacts.
+
+### Withdrawing optional features
+
+In enabled builds set `VITE_GRIDPLUS_DISABLE` to a comma-separated list of
+`erc5792Batch`, `crossDappBatch`, `erc7715`, `feeTokenExecution`,
+`sponsoredTransfer`, `directSwap` (includes bridges and staking),
+`privacyPoolsSingleTransaction`, `privacyPoolsMultiExit` or
+`approvalCleanupMutation`. Unknown names fail the build. Related routes may
+need multiple capabilities. Public multi-exit needs single-transaction Privacy
+Pools, multi-exit and ERC-5792 support together. Basic signing and explicit Revoke remain available.
+An account opt-out or disabled build leaves existing delegations onchain.
+Before withdrawing the integration, use Revoke on each affected chain in an
+enabled build and verify removal onchain. Retain encrypted pairing records.
 
 ## SDK/dependency review
 
@@ -208,12 +232,13 @@ There is no fallback to personal-sign, EIP-712 or digest-only authorization.
 
 A first setup/repair batch requires authorization approval followed by outer
 transaction approval. An already-delegated batch requires only the transaction
-approval. The outer ERC-7821 self-call has zero value; individual inner calls
+approval.
+The outer ERC-7821 self-call has zero value; individual inner calls
 retain their values. Cross-dapp staging cannot be edited during signing, and
 the final source gate rejects a changed stored batch.
 
 Protocol/transport tests: `tests/gridplus/authorization.test.ts` and
-`tests/eoaExecution/`. Disposable onchain acceptance (requires `anvil` on PATH):
+`tests/eoaExecution/`. Disposable onchain acceptance (requires `anvil` and `forge` on PATH):
 
 ```sh
 pnpm --filter @walletchan/extension exec tsx scripts/gridplus-7702-runtime-qa.ts
@@ -222,8 +247,8 @@ pnpm --filter @walletchan/extension exec tsx scripts/gridplus-7702-runtime-qa.ts
 That script starts and stops its own loopback chain, supplies a synthetic device
 signature to the actual GridPlus signer, verifies Set/Revoke code and receipts,
 and verifies the exact batched self-call bytes and zero outer value. Its test
-delegate records calldata hashes; it does not test inner-call execution or
-physical firmware/display behavior. No real wallet, relay or funds are used.
+delegate executes native transfers, mint, transfer and approval in order.
+A failing final call must roll back earlier effects. No real wallet, relay or funds are used.
 Physical Lattice1/SafeCard approval, rejection, cancellation and display
 acceptance remain required before release. Disabling the build flag does not
 revoke onchain delegation; revoke explicitly in an accepted enabled build (or

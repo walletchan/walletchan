@@ -1,4 +1,5 @@
 import {
+  hasAccountTypeCapability,
   isHardwareAccountType,
   supportsEoa7702Execution,
 } from "@/chrome/hardware/accountCapabilities";
@@ -8,7 +9,8 @@ export function getBatchConfirmationAccountPolicy(
   accountType: unknown,
   hasCustomConfirmHandler: boolean,
 ) {
-  const canBatchAccount = accountType === "bankr" || supportsEoa7702Execution(accountType);
+  const canBatchAccount = accountType === "bankr" ||
+    (supportsEoa7702Execution(accountType) && hasAccountTypeCapability(accountType, "erc5792Batch"));
   return {
     canBatchAccount,
     unsupportedHardware: isHardwareAccountType(accountType) && !canBatchAccount,

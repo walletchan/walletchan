@@ -11,6 +11,7 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import * as executionPolicy from "../../src/chrome/gridplus/executionPolicy";
 import * as authorization from "../../src/chrome/gridplus/authorization";
+import { reviewDeviceCall } from "../../src/chrome/gridplus/deviceReview";
 import * as policy from "../../src/chrome/gridplus/decoder";
 
 const abi = viem.parseAbi(["function transfer(address recipient, uint256 amount)"]);
@@ -56,14 +57,21 @@ async function harness() {
   runInNewContext(`(function(require,module,exports) { ${code}\n})`)((name: string) => {
     assert.ok(mocks[name], `unexpected dependency ${name}`); return mocks[name];
   }, module, module.exports);
-  const run = (payload: viem.Hex, decoderAbi?: unknown, allowRawCalldata?: boolean, encodingType = 4) => module.exports.handleGridPlusOffscreenMessage({
-    type: "offscreen:gridplus", method: "sign", privateKey: "01".repeat(32), timeout: 120000,
-    params: { data: { payload, decoderAbi, allowRawCalldata, encodingType, curveType: 0, hashType: 1, signerPath: [1] } },
+  const run = (payload: viem.Hex, decoderAbi?: unknown, allowRawCalldata?: boolean, encodingType = 4, nested?: unknown, method = "sign") => module.exports.handleGridPlusOffscreenMessage({
+    type: "offscreen:gridplus", method, privateKey: "01".repeat(32), timeout: 120000,
+    params: { data: { payload, decoderAbi, nested, allowRawCalldata, encodingType, curveType: 0, hashType: 1, signerPath: [1] } },
   });
   return { state, run };
 }
 const payload = (callData: viem.Hex = data) => viem.serializeTransaction({
   type: "eip1559", chainId: 1, to, data: callData, nonce: 0, gas: 100000n, maxFeePerGas: 2n, maxPriorityFeePerGas: 1n,
+});
+
+test("decoder preflight compiles without prompting or accepting a raw fallback", async () => {
+  const h = await harness();
+  await h.run(payload(), abi[0], false, 4, undefined, "checkDecoder");
+  await assert.rejects(h.run(payload(), undefined, true, 4, undefined, "checkDecoder"));
+  assert.equal(h.state.calls.length, 0);
 });
 
 test("offscreen attaches expected GridPlus RLP decoder without changing transaction bytes", async () => {
@@ -90,9 +98,10 @@ test("offscreen refuses missing/substituted decoders, old firmware and oversized
   assert.equal(h.state.calls[0].data.decoder, undefined);
 });
 
-test("ABI lookup preserves authority and selects decoded or raw review before one device prompt", async () => {
+test("ABI lookup preserves authority and allows raw calldata only when metadata is unavailable", async () => {
   for (const scenario of ["revoked", "decoded", "unavailable"]) {
   let finishLookup!: (result: unknown) => void;
+  const lookup = new Promise(resolve => { finishLookup = resolve; });
   let startedLookup!: () => void;
   const started = new Promise<void>((resolve) => { startedLookup = resolve; });
   let revoked = false;
@@ -105,7 +114,7 @@ test("ABI lookup preserves authority and selects decoded or raw review before on
     "../../constants/chainRegistry": { RPC_URLS: { 1: "unused" }, VIEM_CHAINS: { 1: {} } },
     "../../lib/chains": { getStoredResolvedChainById: async () => null },
     "../localSigner": { broadcastSerializedTransaction: () => assert.fail("unexpected broadcast") },
-    "./client": { withGridPlusClient: async (_input: unknown, work: (...args: any[]) => unknown) => work({ sign: (request: any) => { prompts++;
+    "./client": { withGridPlusClient: async (_input: unknown, work: (...args: any[]) => unknown) => work({ request: async (method: string) => { assert.equal(method, "checkDecoder"); assert.equal(scenario, "decoded"); return true; }, getFwVersion: () => ({ major: 0, minor: 18 }), sign: (request: any) => { prompts++;
       assert.equal(request.data.allowRawCalldata, scenario === "unavailable");
       assert.equal(!!request.data.decoderAbi, scenario === "decoded");
       throw new Error("device-review");
@@ -115,7 +124,12 @@ test("ABI lookup preserves authority and selects decoded or raw review before on
     "./authorization": authorization, "viem/utils": viemUtils, "viem/actions": viemActions,
     "./sdk": { gridPlusSdk: { signing: { CURVES: {}, HASHES: {}, ENCODINGS: {} } } },
     "./derivation": { gridPlusPathIndices: () => [1] }, "./verification": {}, "./decoder": policy,
-    "../../lib/decoder/fetchAbi": { fetchContractAbi: () => { startedLookup(); return new Promise((resolve) => { finishLookup = resolve; }); } },
+    "./deviceReview": { reviewDeviceCall: (...args: Parameters<typeof reviewDeviceCall>) =>
+      reviewDeviceCall(args[0], args[1], args[2], async () => {
+        startedLookup();
+        await lookup;
+        return scenario === "unavailable" ? undefined : { abi: abi[0] };
+      }, args[4]) },
   };
   const source = await readFile(new URL("../../src/chrome/gridplus/signing.ts", import.meta.url), "utf8");
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -165,4 +179,65 @@ test("offscreen validates dedicated 7702 encodings and keeps decoder bytes attac
   h.state.firmware.fix = 8;
   await assert.rejects(h.run(authPayload, undefined, undefined, 6), /firmware/);
   assert.equal(h.state.calls.length, 2);
+});
+
+test("nested multicall decoders bind every target, index and byte to the signed payload", async () => {
+  const h = await harness();
+  const multi = viem.parseAbi(["function multicall(bytes[] calls)"])[0];
+  const calls = [data, viem.encodeFunctionData({ abi, functionName: "transfer", args: [to, 456n] })];
+  const outer = viem.encodeFunctionData({ abi: [multi], functionName: "multicall", args: [calls] });
+  const nested = { index: 0, target: to, calls: calls.map(data => ({ data, abi: abi[0] })) };
+  const run = (value: unknown) => h.run(payload(outer), multi, false, 4, value);
+  await assert.rejects(run(nested), /firmware/);
+  h.state.firmware.minor = 16;
+  await assert.rejects(run({ ...nested, target: viem.zeroAddress }), /target/);
+  await assert.rejects(run({ ...nested, index: 1 }), /target/);
+  await assert.rejects(run({ ...nested, calls: nested.calls.slice().reverse() }), /calldata/);
+  await assert.rejects(run({ ...nested, calls: nested.calls.slice(1) }), /target/);
+  await run(nested);
+  assert.equal(h.state.calls.length, 1);
+  const result = h.state.calls[0].data;
+  assert.equal(result.payload, payload(outer));
+  assert.equal(result.nested, undefined);
+  const def = viem.fromRlp(viem.toHex(result.decoder)) as any[];
+  assert.equal(def[1][4].length, 2);
+  assert.equal(def[1][4][0][0], viem.toHex("transfer"));
+});
+
+test("Safe CALL can bind a nested decoder, delegatecall remains opaque", async () => {
+  const entry = viem.parseAbi(["function execTransaction(address to,uint256 value,bytes data,uint8 operation,uint256 safeTxGas,uint256 baseGas,uint256 gasPrice,address gasToken,address refundReceiver,bytes signatures)"])[0];
+  const outer = (op: number) => viem.encodeFunctionData({ abi: [entry], functionName: "execTransaction",
+    args: [viem.zeroAddress, 0n, data, op, 0n, 0n, 0n, to, to, "0x12"] });
+  assert.equal(policy.nestedCandidates(entry, to, outer(1)), undefined);
+  const nested = { index: 2, target: viem.zeroAddress, calls: [{ data, abi: abi[0] }] };
+  const h = await harness();
+  h.state.firmware.minor = 18;
+  await h.run(payload(outer(0)), entry, false, 4, nested);
+  const decoded = viem.fromRlp(viem.toHex(h.state.calls[0].data.decoder)) as any[];
+  assert.equal(decoded[3][4][0][0], viem.toHex("transfer"));
+});
+
+test("recursive RLP preserves each call and refuses altered grandchildren and excessive depth", async () => {
+  const h = await harness();
+  h.state.firmware.minor = 18;
+  const multi = viem.parseAbi(["function multicall(bytes[] calls)"])[0];
+  const wrap = (child: policy.GridPlusNestedDecoder["calls"][number]) => ({
+    abi: multi,
+    data: viem.encodeFunctionData({ abi: [multi], functionName: "multicall", args: [[child.data]] }),
+    nested: { index: 0, target: to, calls: [child] },
+  });
+  const tree = wrap(wrap(wrap({ data, abi: abi[0] })));
+  await h.run(payload(tree.data), multi, false, 4, tree.nested);
+  let def = viem.fromRlp(viem.toHex(h.state.calls[0].data.decoder)) as any[];
+  for (let level = 0; level < 3; level++) {
+    assert.equal(def[0], viem.toHex("multicall"));
+    assert.equal(def[1][4].length, 1);
+    def = def[1][4][0];
+  }
+  assert.equal(def[0], viem.toHex("transfer"));
+  const deep = wrap(tree);
+  await assert.rejects(h.run(payload(deep.data), multi, false, 4, deep.nested), /limits/);
+  tree.nested.calls[0].nested!.calls[0].data = "0xdeadbeef";
+  await assert.rejects(h.run(payload(tree.data), multi, false, 4, tree.nested), /calldata/);
+  assert.equal(h.state.calls.length, 1);
 });

@@ -5,7 +5,7 @@ export interface GridPlusSignResult { sig?: unknown; tx?: string; txHash?: strin
 export interface GridPlusSignRequest {
   currency?: "ETH_MSG";
   data: { signerPath: number[]; payload: unknown; protocol?: "signPersonal" | "eip712";
-    curveType?: number; hashType?: number; encodingType?: number; decoderAbi?: AbiFunction; allowRawCalldata?: boolean };
+    curveType?: number; hashType?: number; encodingType?: number; decoderAbi?: AbiFunction; nested?: import("./decoder").GridPlusNestedDecoder; allowRawCalldata?: boolean };
 }
 
 /** Only authenticated background -> offscreen messages carry transient SDK state. */

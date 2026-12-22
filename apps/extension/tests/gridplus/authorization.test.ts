@@ -73,7 +73,7 @@ async function harness() {
     "./client": { withGridPlusClient: async (_input: unknown, work: (...args: any[]) => unknown) => { await guard(); return work(device, guard, () => { if (state.revoked) throw new Error("revoked"); }); } },
     "./sdk": { gridPlusSdk: { signing: { CURVES: { SECP256K1: 0 }, HASHES: { KECCAK256: 1 }, ENCODINGS: { EVM: 4, EIP7702_AUTH: 6, EIP7702_AUTH_LIST: 7 } } } },
     "./derivation": { gridPlusPathIndices: () => [1] }, "./verification": verification, "./decoder": decoder, "./authorization": authorization,
-    "../../lib/decoder/fetchAbi": { fetchContractAbi: async () => ({}) },
+    "./deviceReview": {},
   });
   const account = { address: signer.address };
   const signAuthorization = () => module.signGridPlusAuthorization({ opId: "test", account, authorization: input });

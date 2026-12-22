@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Box, Container } from "@chakra-ui/react";
+import GridPlusPreview from "./GridPlusPreview";
 import App from "@/App";
 import Onboarding from "@/pages/Onboarding";
 import UnlockScreen from "@/components/UnlockScreen";
@@ -427,6 +428,8 @@ export function PreviewScreen({
   );
 
   switch (route) {
+    case "gridplus":
+      return <PreviewShell><GridPlusPreview scenario={scenario} /></PreviewShell>;
     case "home":
       return <App />;
     case "onboarding":

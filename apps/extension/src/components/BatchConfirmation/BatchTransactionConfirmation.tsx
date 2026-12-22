@@ -17,7 +17,7 @@ import { EstimatedChangesHeading } from "@/components/RequestConfirmation/Estima
 import { QueueNavigation } from "@/components/RequestConfirmation/QueueNavigation";
 import { RequestIdentity } from "@/components/RequestConfirmation/RequestIdentity";
 import { shouldConfirmSimulationFailure } from "@/components/RequestConfirmation/simulationFailure";
-import SmartAccountSetupBanner from "@/components/SmartAccountSetupBanner";
+import { BatchSetup } from "./BatchSetup";
 import { AdvancedDetails } from "./AdvancedDetails";
 import { getBatchActionSummary } from "./batchActionSummary";
 import { getBatchConfirmationAccountPolicy } from "./accountPolicy";
@@ -71,10 +71,11 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
   const review = useBatchReviewState(batchRequest.id, calls.length);
   const fromAddress = params.from || accountAddress;
   const batchPlan = useBatchPlan({ accountId: batchRequest.accountId ?? null,
-    accountType: accountType ?? null, chainId });
+    accountType: accountType ?? null, chainId, requestId: batchRequest.id,
+    singleDirect: accountType === "gridplus" && calls.length === 1 && !customConfirmHandler && feePaymentToken === "native" });
   const isLocalSigningAccount = supportsEoa7702Execution(accountType);
   const isAtomic7702 = !!rescueAccount || batchPlan.strategy === "atomic-7702";
-  const isNonAtomic = isLocalSigningAccount && !isAtomic7702;
+  const isNonAtomic = isLocalSigningAccount && !isAtomic7702 && (accountType !== "gridplus" || calls.length === 1);
   const resolvedChainName = resolvedChain?.name ?? chainName;
   const originHostname = formatOrigin(origin).hostname ?? getOriginHostname(origin);
   const isInternalWalletChan = origin === "WalletChan" || origin === "Cross-Dapp Batch" ||
@@ -133,6 +134,9 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
   }, [batchRequest.id, calls]);
   const actions = useBatchActions({
     batchRequest,
+    reviewedDelegation: accountType === "gridplus" && batchPlan.delegate ? {
+      delegate: batchPlan.delegate, needsAuth: batchPlan.needsAuthorization, onchainDelegate: batchPlan.onchainDelegate,
+    } : undefined,
     accountType,
     isInSidePanel,
     isLocalSigningAccount,
@@ -152,7 +156,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
   const isValueMalformed = !!malformedValueInfo;
   const isCalldataMalformed = !!malformedCallInfo;
   const hasDeploymentCall = calls.some((call) => !call.to);
-  const canSplitBatch = !isPrivacyRagequitBatch && !isIntakeValidating && isNonAtomic && !customConfirmHandler
+  const canSplitBatch = accountType !== "gridplus" && !isPrivacyRagequitBatch && !isIntakeValidating && isNonAtomic && !customConfirmHandler
     && !review.forceInclusion && calls.length > 0;
   const { canBatchAccount, unsupportedHardware, canConfirmBatch } =
     getBatchConfirmationAccountPolicy(accountType, !!customConfirmHandler);
@@ -167,7 +171,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
     return null;
   }, [crossDappBatch, fromAddress, chainId]);
   const showAddToBatch = !rescueAccount && !isPrivacyRagequitBatch && !isIntakeValidating && canBatchAccount && !customConfirmHandler && !!onAddedToBatch
-    && !isNonAtomic && !hasDeploymentCall && !isValueMalformed && !encodingError;
+    && !batchPlan.unavailable && !isNonAtomic && !hasDeploymentCall && !isValueMalformed && !encodingError;
   const approvalCleanupRequestBlockedReason = isPrivacyRagequitBatch
     ? "Public exit calls cannot be changed."
     : isIntakeValidating
@@ -222,6 +226,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
             ? "Calldata is malformed — signing blocked"
             : isLocalSigningAccount && batchPlan.strategy === "loading"
               ? "Checking smart account support"
+            : batchPlan.unavailable && !rescueAccount ? "Check smart account support again"
             : feePaymentToken === "native" && !review.gasValid
                 ? "Set a valid gas fee — fee fields can't be empty / max fee must cover base + priority"
                 : feePaymentToken !== "native" && !feePaymentQuote?.quoteId
@@ -255,7 +260,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
             onRejectAll={onRejectAll}
           />
         ) : undefined}
-        outcome={<RequestIdentity compact={!!rescueAccount && !batchRequest.trustedInternal}
+        outcome={<><RequestIdentity compact={!!rescueAccount && !batchRequest.trustedInternal}
           origin={origin}
           originHostname={originHostname}
           favicon={favicon}
@@ -263,7 +268,10 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
           isInternalWalletChan={isInternalWalletChan}
           originInitials={originInitials}
           identityIcon={identityIcon}
-        />}
+        />
+        {!rescueAccount && <BatchSetup plan={batchPlan} explorerUrl={chainConfig.explorer}
+          onDisable={accountType === "gridplus" && !customConfirmHandler ? actions.handleDisable7702 : undefined}
+          busy={actions.isRejecting || actions.state === "submitting" || actions.isAddingToBatch || actions.splitting} />}</>}
         financialImpact={<FinancialImpact
           calls={calls}
           syntheticTxRequest={syntheticTxRequest}
@@ -304,15 +312,6 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
             malformedValueInfo={malformedValueInfo}
             encodingError={encodingError}
           />}
-          smartAccountSetup={!rescueAccount && batchPlan.needsAuthorization && batchPlan.delegate ? (
-            <SmartAccountSetupBanner
-              onDisable7702={accountType === "gridplus" && !customConfirmHandler ? () => void actions.handleDisable7702() : undefined}
-              isDisabling7702={actions.isRejecting || actions.state === "submitting" || actions.isAddingToBatch || actions.splitting}
-              delegate={batchPlan.delegate}
-              onchainDelegate={batchPlan.onchainDelegate}
-              explorerUrl={chainConfig.explorer}
-            />
-          ) : null}
         />}
         contextHeaderAction={<CallsReviewHeaderAction
           callCount={calls.length}
@@ -377,6 +376,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
         }}
         confirmAction={canConfirmBatch ? <ConfirmAction
           customConfirm={!!customConfirmHandler}
+          authorizingDelegation={!rescueAccount && batchPlan.needsAuthorization}
           confirmDisabledReason={confirmDisabledReason}
           simulationFailed={shouldConfirmSimulationFailure({
             simulationReverted: review.simulationReverted,

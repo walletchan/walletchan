@@ -5,7 +5,7 @@ import { GRIDPLUS_DERIVATION_OPTIONS } from "./gridPlusDerivation";
 
 export async function gridPlusMessage(message: Record<string, unknown>) {
   const response = await chrome.runtime.sendMessage(message);
-  if (!response?.success) throw new Error(response?.error || "Could not reach your Gridplus.");
+  if (!response?.success) throw new Error(response?.error || "Could not reach your GridPlus.");
   return response;
 }
 
@@ -14,16 +14,16 @@ export function createGridPlusHardwareWalletProvider(device: HardwareWalletDevic
     name: "GridPlus", brand: GRIDPLUS_HARDWARE_WALLET_BRAND,
     defaultScheme: "standard", derivationOptions: GRIDPLUS_DERIVATION_OPTIONS,
     copy: {
-      initialStatus: "Reading Gridplus addresses…",
+      initialStatus: "Reading GridPlus addresses…",
       connectedStatus: "Choose the accounts you want to add.",
-      addingStatus: "Adding Gridplus accounts…",
-      connectError: "Could not connect to your Gridplus.",
-      scanError: "Could not read Gridplus addresses.", addError: "Could not add Gridplus accounts.",
+      addingStatus: "Adding GridPlus accounts…",
+      connectError: "Could not connect to your GridPlus.",
+      scanError: "Could not read GridPlus addresses.", addError: "Could not add GridPlus accounts.",
       statusLabels: {}, devicePanel: {
-        connectedDescription: "Review and approve requests on your Gridplus.",
-        readyStatusDescription: "Gridplus ready",
+        connectedDescription: "Review and approve requests on your GridPlus.",
+        readyStatusDescription: "Review and approve requests on your device.",
         disconnectedDescription: "Your signing keys stay on the device. Pairing credentials are encrypted locally.",
-        disconnectedStatusDescription: "Keep your Gridplus online and unlocked.",
+        disconnectedStatusDescription: "Keep your GridPlus online and unlocked.",
       },
     },
     operations: {

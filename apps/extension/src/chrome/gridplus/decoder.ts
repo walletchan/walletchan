@@ -34,3 +34,44 @@ export function assertGridPlusDecoderFits(payloadBytes: number, decoderBytes = 0
     throw new Error("This transaction is too large for full Gridplus review. Digest-only signing is disabled.");
   }
 }
+
+// Bound the complete tree, including sibling groups, before SDK compilation.
+export const MAX_NESTED_DEPTH = 3;
+export const MAX_INNER_CALLS = 8;
+
+export interface GridPlusNestedDecoder {
+  implementation?: string;
+  index: number;
+  target: Hex;
+  calls: { data: Hex; abi: AbiFunction; nested?: GridPlusNestedDecoder }[];
+}
+
+/** Only known call layouts give bytes an unambiguous target. Never infer it from a selector alone. */
+export function nestedCandidates(entry: AbiFunction, target: Hex, data: Hex) {
+  const args = decodeFunctionData({ abi: [entry], data }).args ?? [];
+  const selector = data.slice(0, 10).toLowerCase();
+  if (entry.name === "multicall" && ["0xac9650d8", "0x5ae401dc", "0x1f0464d1"].includes(selector)) {
+    const index = args.length - 1;
+    const calls = args[index];
+    if (entry.inputs[index]?.type === "bytes[]" && Array.isArray(calls) && calls.length && calls.length <= MAX_INNER_CALLS &&
+        calls.every((call) => typeof call === "string" && /^0x[0-9a-f]{8}/i.test(call))) {
+      return { index, target, calls: calls as Hex[] };
+    }
+  }
+  // Safe CALL only. A DELEGATECALL runs in a different storage context.
+  if (entry.name === "execTransaction" && selector === "0x6a761202" && args[3] === 0 &&
+      entry.inputs[0]?.type === "address" && entry.inputs[2]?.type === "bytes" && args[2] !== "0x") {
+    return { index: 2, target: args[0] as Hex, calls: [args[2] as Hex] };
+  }
+  return undefined;
+}
+
+export function validateNestedDecoder(entry: AbiFunction, target: Hex, data: Hex, nested: GridPlusNestedDecoder) {
+  const expected = nestedCandidates(entry, target, data);
+  if (!expected || expected.index !== nested.index || expected.target.toLowerCase() !== nested.target.toLowerCase() ||
+      expected.calls.length !== nested.calls.length) throw new Error("Unexpected nested GridPlus target.");
+  return nested.calls.map((call, i) => {
+    if (call.data !== expected.calls[i]) throw new Error("Nested GridPlus calldata changed.");
+    return selectGridPlusDecoderAbi([call.abi], call.data);
+  });
+}

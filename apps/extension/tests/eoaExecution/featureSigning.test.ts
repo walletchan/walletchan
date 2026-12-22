@@ -20,6 +20,7 @@ async function harness() {
   const mocks: Record<string, unknown> = {
     "@/chrome/rescue/policy": { rescueOnly: "Use Rescue funds" },
     viem,
+    "../hardware/accountCapabilities": { hasAccountTypeCapability: () => true },
     "../gridplus/repository": { gridPlusSigningEpoch: () => { if (state.epoch === "locked") throw new Error("Locked"); return state.epoch; } },
     "../eoaExecution/signer": { resolveEoaExecutionSigner: async () => deviceSigner, eoaExecutionSigner: (value: unknown) => value },
     "../delegatedAuthorityPolicy": { assertAutomaticEip7702AuthorizationAllowed: (target: string) => assert.equal(target, official) },

@@ -25,6 +25,7 @@ interface SimulationFailureConfirmButtonProps {
   onConfirm: () => void;
   requestKind: "transaction" | "batch";
   simulationFailed: boolean;
+  authorizingDelegation?: boolean;
   acknowledgementRequired?: boolean;
 }
 
@@ -42,6 +43,7 @@ export function SimulationFailureConfirmButton({
   onConfirm,
   requestKind,
   simulationFailed,
+  authorizingDelegation,
   acknowledgementRequired = false,
 }: SimulationFailureConfirmButtonProps) {
   const warningDialog = useDisclosure();
@@ -124,7 +126,9 @@ export function SimulationFailureConfirmButton({
             </AlertDialogHeader>
             <AlertDialogBody>
               <Text color="fg.secondary" fontSize="sm">
-                {isBatch
+                {authorizingDelegation
+                  ? "This batch failed simulation. Even if all calls revert, your account can remain delegated. Proceed anyway?"
+                  : isBatch
                   ? "One or more transactions in this batch failed simulation and are likely to fail onchain. Are you sure you want to proceed?"
                   : "This transaction failed simulation and is likely to fail onchain. Are you sure you want to proceed?"}
               </Text>
@@ -142,6 +146,7 @@ export function SimulationFailureConfirmButton({
                 variant="brand"
                 size="sm"
                 leftIcon={<WarningTwoIcon boxSize="13px" />}
+                isDisabled={isDisabled || isLoading}
                 onClick={handleProceed}
               >
                 Proceed anyway

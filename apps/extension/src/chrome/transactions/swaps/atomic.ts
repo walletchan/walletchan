@@ -1,3 +1,5 @@
+import { matchesDelegationReview, type DelegationReview } from "../../delegation/review";
+import { isGridPlus7702Disabled } from "../../gridplus/executionPolicy";
 import { isEoa7702ExecutionAccount } from "../../hardware/accountCapabilities";
 import { resolveEoaExecutionSigner } from "../../eoaExecution/signer";
 import { pinnedBatchTxRequest } from "../../requests/pinnedRequest";
@@ -19,11 +21,7 @@ import type {
 } from "./types";
 
 interface AtomicSwapArgs {
-  reviewedDelegation: {
-    delegate: string;
-    onchainDelegate: string | null;
-    needsAuth: boolean;
-  };
+  reviewedDelegation: DelegationReview;
   originalTransactions: SwapTxEntry[];
   chainId: number;
   chainName: string;
@@ -58,7 +56,9 @@ export async function handleExecuteSwapAtomicPK(
   if (!isEoa7702ExecutionAccount(account)) {
     return {
       success: false,
-      error: "Atomic swap requires an EIP-7702 signing account",
+      error: isGridPlus7702Disabled(account)
+        ? "EIP-7702 is off. Go back to review separate transactions."
+        : "Atomic swap requires an EIP-7702 signing account",
     };
   }
 
@@ -86,10 +86,7 @@ export async function handleExecuteSwapAtomicPK(
   }
 
   const reviewed = args.reviewedDelegation;
-  if (!reviewed || reviewed.delegate?.toLowerCase() !== resolution.delegate.toLowerCase() ||
-      reviewed.needsAuth !== resolution.needsAuthorization ||
-      reviewed.onchainDelegate === undefined ||
-      reviewed.onchainDelegate?.toLowerCase() !== resolution.onchainDelegate?.toLowerCase()) {
+  if (!matchesDelegationReview(reviewed, resolution)) {
     return { success: false, error: "Smart account delegation changed. Review the transaction again." };
   }
 

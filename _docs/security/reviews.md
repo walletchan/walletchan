@@ -232,8 +232,15 @@ Contract decoder metadata comes only from the bounded ABI lookup inside the
 serialized operation. Live authority is rechecked after lookup. Offscreen
 revalidates the selected function against exact transaction calldata, compiles
 an RLP decoder, and rejects oversized payloads/decoders before SDK signing.
-Unavailable ABI metadata permits full raw-calldata device approval only through
-an explicit authenticated background request flag selected before prompting.
+Wallet confirmation covers the request even if the Lattice1 displays raw
+bytes. There is no separate raw-data warning or acknowledgement. Only the
+background can permit a missing decoder. A reported proxy requires a fresh RPC
+match. Decoded metadata is rechecked around the device prompt. Offscreen
+revalidates the entire multicall or Safe CALL tree before signing, limiting
+it to three nested levels and eight inner calls. Plain ERC-7821 self-batches
+must round-trip through the signing encoder before the outer decoder is attached.
+The Lattice1 decoder covers only the outer execute call.
+Unknown modes or noncanonical payloads receive no inferred call list.
 An invalid supplied decoder or oversized decoder still fails closed, even when
 the raw-calldata flag is present; device signing is never retried with weaker
 review after a failed decoded attempt. Outer ABI decoding does not
@@ -296,7 +303,11 @@ the release boundary. Broadcast still uses one locally reconstructed signed
 envelope and tracks ambiguous outcomes by its deterministic hash.
 
 GridPlus advanced capability flags are available only in existing explicit
-experimental builds. Native swap/bridge, staking, cleanup and Privacy Pools
+experimental builds. Public recovery batches require single-exit, multi-exit
+and ERC-5792 capabilities at intake and when reloading pending operations.
+Individual Privacy Pools request validators use the shared custody policy.
+The router only admits requests for further authorization.
+Native swap/bridge, staking, cleanup and Privacy Pools
 execution reuse existing request/effect owners. Token-gas UserOperations,
 sponsored transfer authorizations and ERC-7715 grants use guarded internal typed
 data signing; external raw ERC-7710 signatures remain blocked. Master-only

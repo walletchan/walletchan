@@ -16,9 +16,7 @@ import {
   AppScreen,
   ListItem,
   ListItemActions,
-  ListItemContent,
   ListItemDescription,
-  ListItemMedia,
   ListItemTitle,
   ListSurface,
   ScreenBody,
@@ -254,35 +252,29 @@ export default function AddHardwareWalletFlow<Scheme extends string>({
               return (
                 <ListItem
                   key={`${row.hdPath}:${key}`}
-                  interactive
-                  isDisabled={alreadyAdded}
                   isSelected={checked}
-                  onClick={() => {
-                    if (alreadyAdded) return;
-                    setSelected((current) => {
-                      const next = new Set(current);
-                      if (next.has(key)) next.delete(key);
-                      else next.add(key);
-                      return next;
-                    });
-                  }}
                 >
-                  <ListItemMedia>
-                    <Checkbox
-                      isChecked={checked}
-                      isDisabled={alreadyAdded}
-                      pointerEvents="none"
-                      aria-label={`Select ${row.address}`}
-                    />
-                  </ListItemMedia>
-                  <ListItemContent>
-                    <ListItemTitle fontFamily="mono">
+                  <Checkbox
+                    flex="1" minW={0} spacing={3}
+                    isChecked={checked}
+                    isDisabled={alreadyAdded}
+                    aria-label={`Select ${row.address}`}
+                    onChange={() => {
+                      setSelected((current) => {
+                        const next = new Set(current);
+                        if (next.has(key)) next.delete(key);
+                        else next.add(key);
+                        return next;
+                      });
+                    }}
+                  >
+                    <ListItemTitle as="span" display="block" fontFamily="mono">
                       {row.address.slice(0, 8)}…{row.address.slice(-6)}
                     </ListItemTitle>
-                    <ListItemDescription fontFamily="mono">
+                    <ListItemDescription as="span" display="block" fontFamily="mono" overflowWrap="anywhere">
                       {row.hdPath}
                     </ListItemDescription>
-                  </ListItemContent>
+                  </Checkbox>
                   <ListItemActions>
                     {alreadyAdded && <Badge>Added</Badge>}
                     <CopyButton value={row.address} />

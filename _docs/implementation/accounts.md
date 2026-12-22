@@ -358,25 +358,31 @@ Default builds keep the original offscreen output.
 
 ### GridPlus on-device contract decoding (experimental)
 
-The existing legacy/EIP-1559 signer resolves public ABI metadata through the
-bounded Sourcify owner inside the serialized device operation, then repeats its
-live authority guard before prompting. `gridplus/decoder.ts` requires a unique
-selector and exact canonical calldata round-trip, bounds display metadata and
-complexity, and pins SDK 4.0.0 firmware transport limits. The authenticated
-offscreen request carries only the selected ABI function beside the unchanged
-serialized payload. Offscreen repeats validation, compiles via the SDK parser
-and RLP, and checks the 1024-byte decoder and 3019-byte combined payload budget
-(including the eight-byte decoder header). No SDK network lookup is enabled.
-Unavailable ABI metadata selects full raw-calldata device review before the
-signing prompt. The authenticated request explicitly permits this mode; it
-is never used to retry a failed decoded signing operation. Oversized attached
-decoders and digest-only transaction review remain blocked.
-Native transfers/deployments retain device review. Nested call bytes remain
-opaque; outer ABI decoding does not claim full Safe/multicall coverage. No
-storage, provider capability or non-GridPlus signer changes. Real-device display
-acceptance remains required. See GRIDPLUS.md and tests/gridplus/decoder.test.ts.
+Legacy, EIP-1559 and type-4 signing use `gridplus/deviceReview.ts` inside
+the serialized operation. Public ABI metadata comes from bounded Sourcify
+requests. A reported proxy implementation must match a fresh configured RPC
+lookup. The selected ABI and nested calls are resolved again before the prompt
+and after approval. The browser ERC-7730 preview is independent. Recursive multicall and Safe
+CALL definitions share a budget of eight inner calls and three levels.
+Canonical ERC-7821 self-batches reuse the history decoder and batch encoder
+to bind every wallet row. The device receives only the outer execute ABI.
+Confirmation proceeds to hardware signing without another extension window.
+Only the background selects the decoder.
+
+Offscreen validates exact canonical calldata, targets and order, compiles
+the SDK RLP decoder before review and repeats validation at signing. The
+limits are 1,024 decoder bytes and 3,019 total bytes including an eight-byte
+decoder header when attached. No automatic SDK lookup or weaker retry.
+See [GridPlus](../GRIDPLUS.md) for supported layouts and build controls.
 
 ### GridPlus EIP-7702 and shared EOA execution (experimental)
+
+An opt-in build can withdraw features with `VITE_GRIDPLUS_DISABLE`. Privacy
+Pools routing uses the shared single-transaction capability for Shield,
+direct Unshield and public exits. Multi-exit selection, preparation and
+submission also require multi-exit and batch capabilities. The account
+opt-out blocks delegated execution. Existing master checks still apply.
+
 
 `chrome/eoaExecution/signer.ts` adapts local key and GridPlus signing below the
 existing batch coordinators. `authorization.ts` is the single atomic-batch

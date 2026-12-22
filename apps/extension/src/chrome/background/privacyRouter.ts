@@ -1,5 +1,6 @@
 /** Wallet-UI transport for bounded Privacy Pools setup and operation state. */
 
+import { hasAccountTypeCapability, supportsPrivacyMultiExit } from "../hardware/accountCapabilities";
 import { formatEther } from "viem";
 import { privacyShieldInsufficientBalanceMessage } from "../../lib/privacyShieldAmounts";
 
@@ -309,9 +310,7 @@ function isPrivacyPrepareDirectUnshieldMessage(
     typeof value.requestId === "string" && typeof value.amountWei === "string" &&
     typeof value.recipient === "string" && typeof value.accountId === "string" &&
     typeof value.accountAddress === "string" &&
-    (value.accountType === "bankr" || value.accountType === "privateKey" ||
-      value.accountType === "seedPhrase" || value.accountType === "ledger" ||
-      value.accountType === "trezor");
+    hasAccountTypeCapability(value.accountType, "privacyPoolsSingleTransaction");
 }
 
 function isPrivacyPrepareRagequitMessage(
@@ -324,9 +323,7 @@ function isPrivacyPrepareRagequitMessage(
     typeof value.requestId === "string" &&
     typeof value.accountId === "string" &&
     typeof value.accountAddress === "string" &&
-    (value.accountType === "bankr" || value.accountType === "privateKey" ||
-      value.accountType === "seedPhrase" || value.accountType === "ledger" ||
-      value.accountType === "trezor") &&
+    hasAccountTypeCapability(value.accountType, "privacyPoolsSingleTransaction") &&
     typeof value.commitmentId === "string" &&
     (value.sourceOperationId === null || typeof value.sourceOperationId === "string") &&
     typeof value.expectedAmountWei === "string";
@@ -353,8 +350,7 @@ function isPrivacyPrepareRagequitBatchMessage(
     return Object.keys(item).length === 6 &&
       typeof item.accountId === "string" &&
       typeof item.accountAddress === "string" &&
-      (item.accountType === "bankr" || item.accountType === "privateKey" ||
-        item.accountType === "seedPhrase") &&
+      supportsPrivacyMultiExit(item.accountType) &&
       typeof item.commitmentId === "string" &&
       (item.sourceOperationId === null || typeof item.sourceOperationId === "string") &&
       typeof item.expectedAmountWei === "string";
@@ -386,11 +382,7 @@ function isPrivacyAmountMessage(
     value.type === type &&
     typeof value.accountId === "string" &&
     typeof value.accountAddress === "string" &&
-    (value.accountType === "bankr" ||
-      value.accountType === "privateKey" ||
-      value.accountType === "seedPhrase" ||
-      value.accountType === "ledger" ||
-      value.accountType === "trezor" ||
+    (hasAccountTypeCapability(value.accountType, "privacyPoolsSingleTransaction") ||
       value.accountType === "impersonator") &&
     typeof value.amount === "string" &&
     (isReview
@@ -412,11 +404,7 @@ function isPrivacyPrepareOperationMessage(
     typeof value.requestId === "string" &&
     typeof value.accountId === "string" &&
     typeof value.accountAddress === "string" &&
-    (value.accountType === "bankr" ||
-      value.accountType === "privateKey" ||
-      value.accountType === "seedPhrase" ||
-      value.accountType === "ledger" ||
-      value.accountType === "trezor" ||
+    (hasAccountTypeCapability(value.accountType, "privacyPoolsSingleTransaction") ||
       value.accountType === "impersonator") &&
     typeof value.amount === "string" &&
     typeof value.grossAmountWei === "string"

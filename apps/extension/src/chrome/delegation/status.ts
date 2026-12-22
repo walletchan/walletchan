@@ -1,3 +1,4 @@
+import { isGridPlus7702Disabled } from "../gridplus/executionPolicy";
 import { resolveActiveDelegate } from "@/utils/delegationResolution";
 import { getStoredResolvedChainById } from "@/lib/chains";
 import { getAccountById } from "../accountStorage";
@@ -38,11 +39,14 @@ export function createGetDelegationStatusHandler(
       chainId,
       rpcUrl: resolved.rpcUrl,
     });
+    if (resolution.onchainReadFailed) return { success: false, error: "Could not read onchain delegation" };
+    // Opt-out changes execution, never the delegation shown for revocation.
+    const disabled = isGridPlus7702Disabled(account);
     return {
       success: true,
-      delegate: resolution.delegate,
-      source: resolution.source,
-      needsAuthorization: resolution.needsAuthorization,
+      delegate: disabled ? null : resolution.delegate,
+      source: disabled ? "none" : resolution.source,
+      needsAuthorization: disabled ? false : resolution.needsAuthorization,
       onchainDelegate: resolution.onchainDelegate,
       customDelegate: resolution.customDelegate,
     };

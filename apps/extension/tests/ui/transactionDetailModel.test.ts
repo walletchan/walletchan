@@ -101,3 +101,8 @@ test("force-inclusion stages distinguish L1 rejection from L2 rejection", () => 
     l2Reverted: true,
   });
 });
+
+test("reverted batch errors receive resolved calldata after history compaction", async () => {
+  const source = await readFile(txDetailControllerUrl, "utf8");
+  assert.match(source, /<TransactionError\s+tx=\{detailTx\}/);
+});

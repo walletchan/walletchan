@@ -25,6 +25,7 @@ export async function handleConfirmBatchTransactionPK(
   forceInclusion?: boolean,
   feePaymentToken?: "native" | "token",
   feePaymentQuoteId?: string,
+  reviewedDelegation?: import("../delegation/review").DelegationReview,
 ): Promise<{ success: boolean; error?: string }> {
   return confirmLocalBatchWithExecutors(
     {
@@ -40,6 +41,7 @@ export async function handleConfirmBatchTransactionPK(
     forceInclusion,
     feePaymentToken,
     feePaymentQuoteId,
+    reviewedDelegation,
   );
 }
 

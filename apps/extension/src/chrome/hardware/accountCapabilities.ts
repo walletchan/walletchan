@@ -2,6 +2,12 @@ import { isGridPlus7702Disabled } from "../gridplus/executionPolicy";
 import { GRIDPLUS_BUILD_ENABLED } from "../../app/buildFeatures";
 import type { Account, AccountType } from "../types";
 
+// Optional build-time withdrawals. Keep explicit delegation revocation available.
+declare const __GRIDPLUS_DISABLED_FEATURES__: readonly string[];
+const disabled = new Set<string>(typeof __GRIDPLUS_DISABLED_FEATURES__ === "undefined"
+  ? [] : __GRIDPLUS_DISABLED_FEATURES__);
+const enabled = (feature: keyof AccountTypeCapabilities) => GRIDPLUS_BUILD_ENABLED && !disabled.has(feature);
+
 export type AccountSigningTransport =
   | "bankr"
   | "local"
@@ -142,19 +148,19 @@ export const ACCOUNT_TYPE_CAPABILITIES = {
     personalSign: true,
     typedDataSign: true,
     rawEthSign: false,
-    erc5792Batch: GRIDPLUS_BUILD_ENABLED,
-    crossDappBatch: GRIDPLUS_BUILD_ENABLED,
+    erc5792Batch: enabled("erc5792Batch"),
+    crossDappBatch: enabled("crossDappBatch"),
     eip7702: GRIDPLUS_BUILD_ENABLED,
-    erc7715: GRIDPLUS_BUILD_ENABLED,
-    feeTokenExecution: GRIDPLUS_BUILD_ENABLED,
-    sponsoredTransfer: GRIDPLUS_BUILD_ENABLED,
+    erc7715: enabled("erc7715"),
+    feeTokenExecution: enabled("feeTokenExecution"),
+    sponsoredTransfer: enabled("sponsoredTransfer"),
     forceInclusion: false,
-    directSwap: GRIDPLUS_BUILD_ENABLED,
+    directSwap: enabled("directSwap"),
     safeOwner: true,
     safeNativeExecution: true,
-    privacyPoolsSingleTransaction: GRIDPLUS_BUILD_ENABLED,
-    privacyPoolsMultiExit: GRIDPLUS_BUILD_ENABLED,
-    approvalCleanupMutation: GRIDPLUS_BUILD_ENABLED,
+    privacyPoolsSingleTransaction: enabled("privacyPoolsSingleTransaction"),
+    privacyPoolsMultiExit: enabled("privacyPoolsMultiExit"),
+    approvalCleanupMutation: enabled("approvalCleanupMutation"),
     transactionReplacement: true,
     customNonce: true,
     agentPasswordSigning: true,
@@ -296,4 +302,11 @@ export function isEoa7702SupportedAccount(account: Account): account is Extract<
 
 export function isEoa7702ExecutionAccount(account: Account): account is Extract<Account, { type: "privateKey" | "seedPhrase" | "gridplus" }> {
   return supportsEoa7702Execution(account.type) && !isGridPlus7702Disabled(account);
+}
+
+/** Public recovery uses the ordinary batch coordinator after preparing each deposit. */
+export function supportsPrivacyMultiExit(type: unknown): boolean {
+  return hasAccountTypeCapability(type, "privacyPoolsSingleTransaction") &&
+    hasAccountTypeCapability(type, "privacyPoolsMultiExit") &&
+    hasAccountTypeCapability(type, "erc5792Batch");
 }

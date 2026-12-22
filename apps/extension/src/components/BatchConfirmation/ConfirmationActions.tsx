@@ -5,6 +5,7 @@ interface ConfirmActionProps {
   customConfirm: boolean;
   confirmDisabledReason: string | null;
   simulationFailed: boolean;
+  authorizingDelegation?: boolean;
   submitting: boolean;
   onConfirm: () => void;
 }
@@ -13,6 +14,7 @@ export function ConfirmAction({
   customConfirm,
   confirmDisabledReason,
   simulationFailed,
+  authorizingDelegation,
   submitting,
   onConfirm,
 }: ConfirmActionProps) {
@@ -25,6 +27,7 @@ export function ConfirmAction({
       onConfirm={onConfirm}
       requestKind="batch"
       simulationFailed={simulationFailed}
+      authorizingDelegation={authorizingDelegation}
     />
   );
 }

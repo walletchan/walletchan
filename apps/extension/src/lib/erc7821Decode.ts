@@ -15,7 +15,7 @@ import type { ERC5792Call } from "@/chrome/erc5792Types";
 
 const ERC7821_EXECUTE_SELECTOR = "0xe9ae5c53";
 
-const ERC7821_ABI = [
+export const ERC7821_ABI = [
   {
     inputs: [
       { name: "mode", type: "bytes32" },

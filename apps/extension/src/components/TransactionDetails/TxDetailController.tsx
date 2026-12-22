@@ -296,7 +296,7 @@ export function TxDetailController({
         <ArbitrumForceInclusionAction isOpen={isOpen} tx={tx} />
 
         <TransactionError
-          tx={tx}
+          tx={detailTx}
           canRebroadcast={canRebroadcast}
           isRebroadcasting={isRebroadcasting}
           expanded={errorExpanded}

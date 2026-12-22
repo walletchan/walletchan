@@ -8,7 +8,6 @@ interface RequestContextProps {
   state: ConfirmationState;
   error: string;
   warnings: ReactNode;
-  smartAccountSetup: ReactNode;
 }
 
 /** Human-readable batch details without duplicating origin, chain, or signer. */
@@ -18,7 +17,6 @@ export function RequestContext({
   state,
   error,
   warnings,
-  smartAccountSetup,
 }: RequestContextProps) {
   return (
     <VStack spacing={3} align="stretch">
@@ -75,7 +73,6 @@ export function RequestContext({
 
       {callList}
 
-      {smartAccountSetup}
 
       {error && state === "error" && (
         <Box

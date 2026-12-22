@@ -90,9 +90,9 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
     );
     if (submissionKind === "unsupported") {
       toast({
-        title: (options.accountType === "safe" || options.accountType === "safeBunker")
+        title: options.accountType === "gridplus" ? "GridPlus swaps unavailable" : (options.accountType === "safe" || options.accountType === "safeBunker")
           ? "Safe bridge unavailable" : "View-only account",
-        description: (options.accountType === "safe" || options.accountType === "safeBunker")
+        description: options.accountType === "gridplus" ? "Swaps and bridges are disabled in this build." : (options.accountType === "safe" || options.accountType === "safeBunker")
           ? "Safe swaps currently stay on one network."
           : "Impersonator accounts cannot send transactions",
         status: "error", duration: 3000,

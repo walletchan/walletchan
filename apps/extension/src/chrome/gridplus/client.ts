@@ -54,7 +54,8 @@ export async function withGridPlusClient<T>(input: { opId: string; account: Grid
     }
     client.timeout = 120_000;
     const version = client.getFwVersion();
-    if (version.major === 0 && version.minor < 15) throw new Error("Update Gridplus firmware to version 0.15.0 or later.");
+    if (!version || ![version.major, version.minor, version.fix].every(n => Number.isSafeInteger(n) && n >= 0) ||
+        (version.major === 0 && version.minor < 15)) throw new Error("Update Gridplus firmware to version 0.15.0 or later.");
     const result = await work(client, guard, () => { policyGuard(); check.beginEffect(); });
     if (!input.releasesTransaction) await guard();
     return result;

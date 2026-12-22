@@ -6,6 +6,7 @@ import { playInteractionSound } from "@/sounds/soundManager";
 
 interface UseBatchActionsOptions {
   batchRequest: PendingBatchTxRequest;
+  reviewedDelegation?: import("@/chrome/delegation/review").DelegationReview;
   accountType?: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor" | "gridplus" | "impersonator";
   isInSidePanel: boolean;
   isLocalSigningAccount: boolean;
@@ -29,6 +30,7 @@ interface UseBatchActionsOptions {
 
 export function useBatchActions({
   batchRequest,
+  reviewedDelegation,
   accountType,
   isInSidePanel,
   isLocalSigningAccount,
@@ -110,6 +112,7 @@ export function useBatchActions({
       {
         type: messageType,
         bundleId: batchRequest.id,
+        ...(reviewedDelegation ? { reviewedDelegation } : {}),
         password: "",
         functionNames: functionNames.length > 0 ? functionNames : undefined,
         ...(isLocalSigningAccount && cachedGasEstimates

@@ -1,6 +1,6 @@
 import { gridPlusTransactionRequires7702 } from "./executionPolicy";
 import { createWalletClient, getAddress, getTypesForEIP712Domain, hashTypedData, http, keccak256,
-  serializeTransaction, toHex, type Hex, type TransactionSerializable, type TypedData, type Abi, type AbiFunction } from "viem";
+  serializeTransaction, toHex, type Hex, type TransactionSerializable, type TypedData } from "viem";
 import { RPC_URLS, VIEM_CHAINS, buildCustomViemChain } from "../../constants/chainRegistry";
 import { getStoredResolvedChainById } from "../../lib/chains";
 import { broadcastSerializedTransaction, type SignedTransaction } from "../localSigner";
@@ -13,8 +13,8 @@ import type { GridPlusAccount } from "./types";
 import { withGridPlusClient } from "./client";
 import { gridPlusSdk } from "./sdk";
 import { gridPlusPathIndices } from "./derivation";
-import { fetchContractAbi } from "../../lib/decoder/fetchAbi";
-import { selectGridPlusDecoderAbi, assertGridPlusDecoderFits } from "./decoder";
+import { reviewDeviceCall } from "./deviceReview";
+import { assertGridPlusDecoderFits } from "./decoder";
 import { verifyGridPlusDigest, verifyGridPlusMessage, verifyGridPlusTransaction } from "./verification";
 
 export async function signGridPlusTypedDataForAccount(input: { opId: string; account: GridPlusAccount; expectedEpoch?: string; requires7702?: boolean; typedData: object; chainId: number }): Promise<Hex> {
@@ -100,27 +100,33 @@ export async function signAndBroadcastGridPlusTransaction(input: {
   const requires7702 = input.requires7702 || gridPlusTransactionRequires7702(input.tx);
   return withGridPlusClient({ ...input, requires7702, releasesTransaction: true }, async (device, guard, beginEffect) => {
     if (authorizations) assertGridPlus7702Firmware(device.getFwVersion());
-    let decoderAbi: AbiFunction | undefined;
-    if (serializable.to && serializable.data && serializable.data !== "0x") {
-      try {
-        const { abi } = await fetchContractAbi({ address: serializable.to, chainId: input.tx.chainId });
-        decoderAbi = selectGridPlusDecoderAbi(abi as Abi, serializable.data);
-      } catch {
-        // Match Ambire: missing metadata must not prevent full raw-data device review.
-        // This is chosen before prompting; never retry a failed decoded signing request.
-        decoderAbi = undefined;
-      }
-    }
-    await guard();
-    const result = await device.sign({ data: {
-      signerPath: gridPlusPathIndices(input.account.hdPath), payload, decoderAbi, allowRawCalldata: !decoderAbi,
+    const firmware = device.getFwVersion();
+    const envelope = {
+      signerPath: gridPlusPathIndices(input.account.hdPath), payload,
       curveType: gridPlusSdk.signing.CURVES.SECP256K1, hashType: gridPlusSdk.signing.HASHES.KECCAK256,
       encodingType: authorizations ? gridPlusSdk.signing.ENCODINGS.EIP7702_AUTH_LIST : gridPlusSdk.signing.ENCODINGS.EVM,
+    };
+    const review = !serializable.to || (serializable.data && serializable.data !== "0x")
+      ? await reviewDeviceCall({
+          chainId: input.tx.chainId, from: input.account.address, to: serializable.to ? getAddress(serializable.to) as Hex : null,
+          value: String(serializable.value ?? 0n), data: serializable.data ?? "0x", nonce: tx.nonce,
+          delegate: authorizations?.[0]?.address,
+        }, firmware.major > 0 || firmware.minor >= 16, guard, undefined,
+        async ({ abi, nested }) => {
+          const valid = await device.request<boolean>("checkDecoder", { data: { ...envelope, decoderAbi: abi, nested } })
+            .catch(() => false);
+          if (valid !== true) throw new Error("GridPlus cannot display this decoder or payload. Signing stopped.");
+        })
+      : undefined;
+    await guard();
+    const result = await device.sign({ data: {
+      ...envelope, decoderAbi: review?.decoderAbi, nested: review?.nested, allowRawCalldata: review?.allowRawCalldata,
     } });
     const serializedTransaction = await verifyGridPlusTransaction(serializable, result.sig, input.account.address);
     if ((result.tx && result.tx.replace(/^0x/, "").toLowerCase() !== serializedTransaction.slice(2).toLowerCase()) ||
         (result.txHash && result.txHash.toLowerCase() !== keccak256(serializedTransaction).toLowerCase())) throw new Error("Gridplus returned inconsistent transaction bytes.");
     await guard();
+    if (review) await review.recheck();
     const liveNonce = await getTransactionCount(client, { address: getAddress(input.account.address), blockTag: "pending" });
     if (BigInt(liveNonce) > BigInt(tx.nonce)) throw new Error("Transaction nonce changed during device approval. Review and try again.");
     await guard();
