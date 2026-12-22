@@ -17,7 +17,7 @@ Focused ownership:
 - `requestQueue.ts` persists before notifying the open wallet UI. Custom Set
   requests hold `WALLET_SECRET_OPERATION_LOCK_KEY` and pass the captured auth
   epoch into pending-request storage for a final master check.
-- `setRequest.ts` owns shared EOA 7702 eligibility (PK/seed and opt-in GridPlus), target validation, custom master
+- `setRequest.ts` owns shared EOA 7702 eligibility (PK/seed and Chromium GridPlus), target validation, custom master
   capture, submit-time ERC-7821 re-probe, and stale-auth error mapping.
 - `revokeRequest.ts` owns routine agent-capable zero-delegate requests.
 - `authorityPolicy.ts` distinguishes canonical-default automatic repair from

@@ -55,6 +55,6 @@ hash fanned back to every originating dapp.
 
 Ledger and impersonator accounts fail closed at capability discovery. Ledger
 remains native-gas-only even when its address already has WalletChan's official
-delegate onchain. Opt-in GridPlus uses its existing device typed-data signer,
+delegate onchain. GridPlus uses its existing device typed-data signer,
 current-nonce authorization and a final synchronous device/session/source check
 after asynchronous pre-broadcast preparation.

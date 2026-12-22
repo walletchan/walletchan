@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 test("enabled GridPlus privacy requests reach the existing preparation handlers", async () => {
-  Object.assign(globalThis, { __WALLETCHAN_GRIDPLUS_ENABLED__: true });
+  Object.assign(globalThis, { __WALLETCHAN_FIREFOX_BUILD__: false });
   try {
     const { createBackgroundPrivacyMessageRouter } = await import("../../src/chrome/background/privacyRouter");
     const calls: string[] = [];
@@ -31,6 +31,6 @@ test("enabled GridPlus privacy requests reach the existing preparation handlers"
     await send({ type: "privacyPrepareRagequitBatch", requestId, selections: [first, { ...first, commitmentId: "two" }] });
     assert.deepEqual(calls, ["quote", "review", "shield", "direct", "exit", "batch"]);
   } finally {
-    Reflect.deleteProperty(globalThis, "__WALLETCHAN_GRIDPLUS_ENABLED__");
+    Reflect.deleteProperty(globalThis, "__WALLETCHAN_FIREFOX_BUILD__");
   }
 });

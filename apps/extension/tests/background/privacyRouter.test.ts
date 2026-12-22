@@ -1194,7 +1194,7 @@ test("Shield quote preserves the newline in the below-minimum balance message", 
   });
 });
 
-test("default builds decline GridPlus privacy requests before preparation", async () => {
+test("runtimes without a Chromium target decline GridPlus privacy requests before preparation", async () => {
   const route = createBackgroundPrivacyMessageRouter({});
   const requestId = "00000000-0000-4000-8000-000000000011";
   const account = { accountId: "test", accountType: "gridplus", accountAddress: "0x" + "22".repeat(20) };

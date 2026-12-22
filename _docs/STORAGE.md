@@ -788,7 +788,7 @@ without routes keep the single-order path. No migration, new storage key or
 schema version is required. The existing `pendingBridges` record omits its
 optional single quote ID for groups. Selection and review drafts are ephemeral.
 
-## Experimental GridPlus (unreleased)
+## GridPlus
 
 `gridplusPairings` is an additive local-storage key, owned by
 `chrome/gridplus/repository.ts`: `{ version: 1, records: Record<pairingId, pairing> }`.
@@ -807,7 +807,7 @@ Master recovery validates every pairing and every referenced pairing ID. Master
 password rotation preserves the general vault key, so no separate re-encryption
 is needed. Agent and eligible passkey sessions can use the key for signing but
 cannot create pairings. Removing the final reference removes its credential;
-reset includes `gridplusPairings`. Disabled builds still decode public metadata.
+reset includes `gridplusPairings`. Firefox still decodes public metadata.
 
 Staged setup is document/epoch-bound for five minutes and cleared synchronously
 on session teardown. SDK state crosses only a targeted service-worker/offscreen

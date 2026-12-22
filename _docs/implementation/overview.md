@@ -18,8 +18,8 @@ WalletChan account models are classified in
    supported transactions through the Bankr API
 8. **[Safe Bunker](./bunker.md)** - Chain-bound contract accounts that require
    master authorization and rotate the owner during execution
-9. **[GridPlus](../GRIDPLUS.md)** - Experimental Chromium builds support Lattice1
-   pairing and signing through the authenticated offscreen document. Default
+9. **[GridPlus](../GRIDPLUS.md)** - Chromium builds support Lattice1
+   pairing and signing through the authenticated offscreen document. Firefox
    builds retain public account metadata without enabling the device transport.
 
 This document describes the core architecture and transaction handling implementation.

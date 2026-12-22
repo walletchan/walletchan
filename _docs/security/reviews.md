@@ -211,7 +211,7 @@ receipt and recipient balances. Neither the read RPC nor the private
 relay is trustless. Builder inclusion and physical device QA require
 separate verification before release.
 
-## Experimental GridPlus boundary (unreleased)
+## GridPlus Chromium boundary
 
 See [GRIDPLUS.md](../GRIDPLUS.md). Existing-wallet pairing/import requires a coherent live master
 session; signing accepts existing master/agent and eligible passkey sessions.
@@ -257,12 +257,11 @@ streaming, no redirects/ambient credentials, and no typed-data hash fallback.
 Build-time dependency transforms remove dynamic global discovery/ASN.1 constructor
 generation while retaining existing CSP guards. Production relay destinations are
 fixed in `externalUrls.ts`; the loopback simulator requires a separate build flag
-and store packaging rejects that flag. Default and Firefox builds omit SDK
+and store packaging rejects that flag. Chromium builds include the production signer by default. Firefox omits SDK
 authority; feature detection does not grant advanced account capabilities.
 
 Simulator acceptance and cryptographic regressions do not replace Lattice1 and
-SafeCard real-device QA, firmware coverage or dependency review before enabling
-the feature in a release.
+SafeCard real-device QA, firmware coverage or dependency review before release.
 
 Initial GridPlus onboarding is a separate empty-wallet authority: only the exact
 onboarding document with a live keepalive lease may stage a pairing in memory.
@@ -302,8 +301,8 @@ Session/device checks and master custom-grant revalidation remain required at
 the release boundary. Broadcast still uses one locally reconstructed signed
 envelope and tracks ambiguous outcomes by its deterministic hash.
 
-GridPlus advanced capability flags are available only in existing explicit
-experimental builds. Public recovery batches require single-exit, multi-exit
+Chromium builds can withdraw individual GridPlus capabilities with
+`VITE_GRIDPLUS_DISABLE`. Public recovery batches require single-exit, multi-exit
 and ERC-5792 capabilities at intake and when reloading pending operations.
 Individual Privacy Pools request validators use the shared custody policy.
 The router only admits requests for further authorization.

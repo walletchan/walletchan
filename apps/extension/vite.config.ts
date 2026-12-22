@@ -4,6 +4,8 @@ import react from "@vitejs/plugin-react";
 import { nodePolyfills } from "vite-plugin-node-polyfills";
 import tsconfigPaths from "vite-tsconfig-paths";
 
+export const isFirefox = process.env.BROWSER === "firefox";
+
 const disabledGridPlusFeatures = (process.env.VITE_GRIDPLUS_DISABLE ?? "")
   .split(",").map(value => value.trim()).filter(Boolean);
 const optionalFeatures = new Set(["erc5792Batch", "crossDappBatch", "erc7715", "feeTokenExecution", "sponsoredTransfer", "directSwap", "privacyPoolsSingleTransaction", "privacyPoolsMultiExit", "approvalCleanupMutation"]);
@@ -14,15 +16,9 @@ for (const feature of disabledGridPlusFeatures) {
 export const sharedConfig = {
   define: {
     __GRIDPLUS_DISABLED_FEATURES__: JSON.stringify(disabledGridPlusFeatures),
-    __WALLETCHAN_FIREFOX_BUILD__: JSON.stringify(
-      process.env.BROWSER === "firefox",
-    ),
-    __WALLETCHAN_GRIDPLUS_ENABLED__: JSON.stringify(
-      process.env.BROWSER !== "firefox" && process.env.VITE_GRIDPLUS_ENABLED === "true",
-    ),
+    __WALLETCHAN_FIREFOX_BUILD__: JSON.stringify(isFirefox),
     __WALLETCHAN_GRIDPLUS_SIMULATOR__: JSON.stringify(
-      process.env.BROWSER !== "firefox" && process.env.VITE_GRIDPLUS_ENABLED === "true" &&
-      process.env.VITE_GRIDPLUS_SIMULATOR === "true",
+      !isFirefox && process.env.VITE_GRIDPLUS_SIMULATOR === "true",
     ),
     __WALLETCHAN_TREZOR_ENABLED__: JSON.stringify(
       process.env.BROWSER !== "firefox",
@@ -57,7 +53,7 @@ export const sharedBuildConfig: BuildOptions = {
 
 // Per-browser build output. Set BROWSER=firefox to emit a Firefox build into
 // build-firefox/ without touching the Chrome build path (build/).
-export const buildDir = process.env.BROWSER === "firefox" ? "build-firefox" : "build";
+export const buildDir = isFirefox ? "build-firefox" : "build";
 
 export default defineConfig({
   ...sharedConfig,

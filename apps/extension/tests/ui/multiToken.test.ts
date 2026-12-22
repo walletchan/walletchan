@@ -90,7 +90,7 @@ test("firm approvals stay with each swap or bridge and batch once per source net
   const { fileURLToPath } = await import("node:url");
   const root = fileURLToPath(new URL("../../", import.meta.url));
   const server = await createServer({
-    define: { __WALLETCHAN_GRIDPLUS_ENABLED__: "true" },
+    define: { __WALLETCHAN_FIREFOX_BUILD__: "false" },
     root, configFile: false, server: { middlewareMode: true, hmr: false },
     optimizeDeps: { noDiscovery: true }, resolve: { alias: { "@": root + "src" } },
     plugins: [{

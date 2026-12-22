@@ -48,7 +48,7 @@ export default defineConfig({
   plugins: [
     ...sharedConfig.plugins,
     gridPlusCspCompatibility(),
-    ...(process.env.VITE_GRIDPLUS_ENABLED === "true" ? [compactExecutable("offscreen")] : []),
+    compactExecutable("offscreen"),
     hardwareOffscreenCspBoundary(),
   ],
   build: {

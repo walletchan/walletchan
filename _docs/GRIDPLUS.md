@@ -1,8 +1,8 @@
-# GridPlus Lattice1 — experimental integration
+# GridPlus Lattice1
 
-Status: unreleased, Chromium only, opt-in. The default release and Firefox builds
-hide setup and exclude the GridPlus authority transport. Physical Lattice1 and
-SafeCard acceptance is required before changing that default.
+Chromium builds include GridPlus by default and use the production relay.
+Firefox excludes setup and the signing transport. Physical Lattice1 and
+SafeCard acceptance is still pending.
 
 ## Architecture
 
@@ -61,11 +61,11 @@ cancellation cannot undo it or discard its result.
   A dedicated pairing-repair screen is not exposed. Re-pairing can be initiated from Add Account with the same device ID. If the
   pairing key is irrecoverable, remove its accounts and pair/import again.
 - EIP-7702 explicit Set/Revoke, ERC-5792 batches (single, atomic and sequential),
-  and cross-dapp atomic batching use the shared EOA execution signer in opt-in
+  and cross-dapp atomic batching use the shared EOA execution signer in Chromium
   builds. Creating an authorization or signing a type-4 envelope requires live
   firmware 0.18.9 or later. Installed delegation can execute ordinary EIP-1559
   self-calls without another authorization. Device ABI/size limits still apply.
-- Opt-in builds also enable built-in swaps/bridges, staking, approval cleanup,
+- Chromium builds also enable built-in swaps/bridges, staking, approval cleanup,
   Privacy Pools single and multi-exit execution, token-paid gas (including Safe
   execution), sponsored transfers and ERC-7715 permissions. Native batches reuse
   the same EOA executor; internal typed-data signatures use the existing guarded
@@ -106,14 +106,11 @@ Run commands from the wallet repository root. The simulator is a separate local
 service; no simulator dependency or external checkout is part of this repository.
 
 ```sh
-# Default release boundary: GridPlus hidden/disabled
+# Default Chromium build using the production GridPlus relay
 pnpm build:extension
 
-# Experimental build using the production GridPlus relay
-VITE_GRIDPLUS_ENABLED=true pnpm build:extension
-
 # Disposable local simulator only (HTTP port 9003)
-VITE_GRIDPLUS_ENABLED=true VITE_GRIDPLUS_SIMULATOR=true pnpm build:extension
+VITE_GRIDPLUS_SIMULATOR=true pnpm build:extension
 
 # Test actual setup and signing UI against the running simulator
 pnpm --filter @walletchan/extension exec tsx scripts/gridplus-runtime-qa.ts
@@ -149,18 +146,18 @@ process when the pairing limit is reached. This is a publicly known test seed. N
 The simulator build flag selects a fixed loopback relay URL in `externalUrls.ts`.
 It is independent of Vite development mode so an optimized test build can be
 exercised. Store/distribution packaging refuses the simulator flag. Rebuild with
-both flags absent before creating normal release artifacts.
+the simulator flag absent before creating normal release artifacts.
 
 ### Withdrawing optional features
 
-In enabled builds set `VITE_GRIDPLUS_DISABLE` to a comma-separated list of
+In Chromium builds set `VITE_GRIDPLUS_DISABLE` to a comma-separated list of
 `erc5792Batch`, `crossDappBatch`, `erc7715`, `feeTokenExecution`,
 `sponsoredTransfer`, `directSwap` (includes bridges and staking),
 `privacyPoolsSingleTransaction`, `privacyPoolsMultiExit` or
 `approvalCleanupMutation`. Unknown names fail the build. Related routes may
 need multiple capabilities. Public multi-exit needs single-transaction Privacy
 Pools, multi-exit and ERC-5792 support together. Basic signing and explicit Revoke remain available.
-An account opt-out or disabled build leaves existing delegations onchain.
+An account opt-out or a switch to Firefox leaves existing delegations onchain.
 Before withdrawing the integration, use Revoke on each affected chain in an
 enabled build and verify removal onchain. Retain encrypted pairing records.
 
@@ -250,6 +247,6 @@ and verifies the exact batched self-call bytes and zero outer value. Its test
 delegate executes native transfers, mint, transfer and approval in order.
 A failing final call must roll back earlier effects. No real wallet, relay or funds are used.
 Physical Lattice1/SafeCard approval, rejection, cancellation and display
-acceptance remain required before release. Disabling the build flag does not
-revoke onchain delegation; revoke explicitly in an accepted enabled build (or
+acceptance remain required before release. Disabling EIP-7702 does not
+revoke onchain delegation; revoke explicitly in a Chromium build (or
 another compatible wallet) before withdrawing that recovery route.

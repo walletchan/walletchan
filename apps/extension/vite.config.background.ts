@@ -4,10 +4,8 @@ import path from "path";
 import { minify as minifyJavaScript } from "terser";
 import { nodePolyfills } from "vite-plugin-node-polyfills";
 import tsconfigPaths from "vite-tsconfig-paths";
-import { sharedConfig, sharedBuildConfig, buildDir } from "./vite.config";
+import { sharedConfig, sharedBuildConfig, buildDir, isFirefox } from "./vite.config";
 import { compactExecutable } from "./scripts/build/compactExecutable";
-
-const isFirefox = process.env.BROWSER === "firefox";
 
 const firefoxTrezorBoundary = (): Plugin => {
   const unavailable = path.resolve(
@@ -124,7 +122,6 @@ const compactGeneratedBackground = (): Plugin => ({
 });
 
 export default defineConfig(({ mode }) => {
-  const gridPlusEnabled = !isFirefox && process.env.VITE_GRIDPLUS_ENABLED === "true";
   const extensionEnv = loadEnv(mode, __dirname, "");
   const websiteEnv = loadEnv(
     mode,
@@ -191,7 +188,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     plugins: [
-      gridPlusReleaseBoundary(__dirname, gridPlusEnabled),
+      gridPlusReleaseBoundary(__dirname, !isFirefox),
       gridPlusCspCompatibility(),
       tsconfigPaths(),
       nodePolyfills({
@@ -202,7 +199,7 @@ export default defineConfig(({ mode }) => {
           process: true,
         },
       }),
-      ...(mode === "production" ? [compactExecutable("background", gridPlusEnabled)] : []),
+      ...(mode === "production" ? [compactExecutable("background", !isFirefox)] : []),
       privacySdkServiceWorkerBoundary(),
       trezorServiceWorkerBoundary(),
       firefoxTrezorBoundary(),

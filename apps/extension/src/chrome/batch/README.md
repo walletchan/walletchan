@@ -49,7 +49,7 @@ at a time. A definite or ambiguous outcome stops the unsent tail. Completion
 tracking owns only the later aggregate bundle status and notification; it never
 re-enters credential or signing paths.
 
-Opt-in GridPlus batches use the same single/sequential/atomic executors through
+GridPlus batches use the same single/sequential/atomic executors through
 `eoaExecution/signer.ts`. Atomic setup is shared with cross-dapp execution in
 `eoaExecution/authorization.ts`; no GridPlus-specific batch lifecycle exists.
 GridPlus fee-token, force inclusion and Privacy Pools modes remain rejected.

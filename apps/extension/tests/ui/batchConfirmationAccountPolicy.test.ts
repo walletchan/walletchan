@@ -32,7 +32,7 @@ async function loadPolicy(gridPlusEnabled: boolean) {
 }
 
 for (const enabled of [false, true]) {
-  test(`batch confirmation follows signer capabilities (GridPlus opt-in ${enabled})`, async () => {
+  test(`batch confirmation follows signer capabilities (GridPlus supported ${enabled})`, async () => {
     const policy = await loadPolicy(enabled);
     for (const type of ["privateKey", "seedPhrase", "bankr", "gridplus", "ledger", "trezor", "impersonator", "safe", undefined, "unknown"]) {
       const eligible = ["privateKey", "seedPhrase", "bankr"].includes(type ?? "") ||

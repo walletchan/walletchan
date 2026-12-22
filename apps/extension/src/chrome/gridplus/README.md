@@ -1,6 +1,6 @@
 # GridPlus transport audit domain
 
-Experimental Chromium integration, enabled only by `VITE_GRIDPLUS_ENABLED=true`.
+Chromium builds include GridPlus by default. Firefox excludes the signing transport.
 
 - `codecs.ts` and `derivation.ts` validate exact account/credential records and released Ethereum paths.
 - `repository.ts` owns versioned `gridplusPairings`, general-vault-key encryption, purpose/identity binding and master-recovery checks. Missing on older installs is empty; invalid records fail closed.
@@ -12,11 +12,11 @@ Experimental Chromium integration, enabled only by `VITE_GRIDPLUS_ENABLED=true`.
 - `decoder.ts` validates canonical ABI/calldata binding and pinned firmware size budgets. Offscreen compiles the selected function into the SDK RLP decoder without automatic SDK network lookup.
 - `deviceReview.ts` resolves bounded recursive multicall, Safe CALL and wallet-side ERC-7821 details and pins the selected metadata.
 - `verification.ts` recovers every returned signature before normal broadcast or release; digest-only transaction fallback stays disabled.
-- `unavailable.ts` is the fail-closed build boundary; public codecs remain available in disabled/Firefox builds.
+- `unavailable.ts` is the fail-closed build boundary; public codecs remain available in Firefox builds.
 
 `offscreen/gridplusClient.ts` is the sole runtime SDK import. Its listener verifies the exact background sender. No SDK material reaches UI/provider messages. The pinned SDK patch bounds relay responses/deadlines, rejects redirects, honors zero retries and disables typed-data hash-only fallback. Build transforms retain CSP-safe dependency behavior without dynamic code generation.
 
-Safe approval/execution reuses these primitives. Opt-in builds also route Privacy Pools, built-in swaps/bridges, staking, cleanup, token gas, sponsorship and ERC-7715 through existing coordinators and guarded internal typed-data signing. Raw eth_sign and force inclusion stay disabled; manual acceptance is documented in `_docs/GRIDPLUS.md`. Tests: `tests/gridplus/README.md`.
+Safe approval/execution reuses these primitives. Chromium builds also route Privacy Pools, built-in swaps/bridges, staking, cleanup, token gas, sponsorship and ERC-7715 through existing coordinators and guarded internal typed-data signing. Raw eth_sign and force inclusion stay disabled; manual acceptance is documented in `_docs/GRIDPLUS.md`. Tests: `tests/gridplus/README.md`.
 
 `onboarding.ts` consumes an empty-wallet stage once, initializes the normal vault
 through the marker lifecycle, then reuses the master-only importer. Stage custody

@@ -29,7 +29,7 @@ test("Firefox hides Private home entry points while Chrome keeps them", async ()
 
   assert.match(
     viteSource,
-    /__WALLETCHAN_FIREFOX_BUILD__[\s\S]*?process\.env\.BROWSER === "firefox"/,
+    /const isFirefox = process\.env\.BROWSER === "firefox"[\s\S]*?__WALLETCHAN_FIREFOX_BUILD__: JSON\.stringify\(isFirefox\)/,
   );
   assert.match(
     appSource,

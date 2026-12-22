@@ -1,5 +1,7 @@
 # GridPlus regression coverage
 
+`buildTargets.test.ts` verifies the default Chrome signer, Firefox exclusion and opt-in simulator relay.
+
 Run with `pnpm exec tsx --test tests/gridplus/*.test.ts` from the extension package.
 The security runner discovers this directory automatically.
 

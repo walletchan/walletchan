@@ -331,7 +331,7 @@ It places `ActivityViewMenu` beside the existing network filter and passes the
 chosen view into `ActivityHistory`. Leaving Activity resets the view to
 transactions; transaction-ledger state stays mounted behind signature browsing.
 
-### Experimental GridPlus setup
+### GridPlus setup
 
 GridPlus uses the shared confirmation screen and proceeds directly to
 hardware approval. The signer determines actual decoder coverage after confirmation.
@@ -342,8 +342,7 @@ message adapter. The shared `LatticeSetupGuide` uses only the pairing step
 to illustrate the device menu or a masked code. It never receives form values
 and respects reduced motion. The form hands paired setup to the existing shared hardware address
 picker (`autoConnect` is opt-in), avatar and signing status primitives. SDK state
-and credentials never enter React. Setup is a full-tab route gated by the
-Chromium experimental build flag. See [GRIDPLUS.md](./GRIDPLUS.md).
+and credentials never enter React. Chromium builds include the full-tab setup route by default. See [GRIDPLUS.md](./GRIDPLUS.md).
 
 `pages/onboarding/GridPlusOnboardingStep.tsx` supplies the existing onboarding
 canvas and footer to the shared GridPlus pairing/address UI. Selection remains

@@ -5,7 +5,7 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import * as executionPolicy from "../../src/chrome/gridplus/executionPolicy";
 
-test("only opt-in GridPlus builds join PK/seed shared 7702 execution, with shared execution features", async () => {
+test("Chromium GridPlus builds join PK/seed shared 7702 execution, with shared execution features", async () => {
   const source = await readFile(new URL("../../src/chrome/hardware/accountCapabilities.ts", import.meta.url), "utf8");
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   for (const enabled of [false, true]) {

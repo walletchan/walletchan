@@ -337,7 +337,7 @@ When a dApp initiates a transaction:
 
 For detailed implementation of private key accounts, see [PK_ACCOUNTS.md](../PK_ACCOUNTS.md).
 
-### GridPlus initial onboarding (experimental Chromium builds)
+### GridPlus initial onboarding (Chromium builds)
 
 `gridPlusOnboardingBegin` is restricted to a live top-level onboarding document
 and empty wallet. `setupAuthorization.ts` binds memory-only pairing stages to
@@ -351,10 +351,10 @@ authority. Existing-wallet setup and all signing authorization stay unchanged.
 
 ### GridPlus build size
 
-GridPlus-enabled Chromium builds reuse the background Terser formatter for
+Chromium builds reuse the background Terser formatter for
 `background.js` and `offscreen.js`, shortening local variables while preserving function, class and
 property names. The offscreen CSP check and package size limits still apply.
-Default builds keep the original offscreen output.
+Firefox skips the offscreen build.
 
 ### GridPlus on-device contract decoding (experimental)
 
@@ -377,7 +377,7 @@ See [GridPlus](../GRIDPLUS.md) for supported layouts and build controls.
 
 ### GridPlus EIP-7702 and shared EOA execution (experimental)
 
-An opt-in build can withdraw features with `VITE_GRIDPLUS_DISABLE`. Privacy
+A Chromium build can withdraw features with `VITE_GRIDPLUS_DISABLE`. Privacy
 Pools routing uses the shared single-transaction capability for Shield,
 direct Unshield and public exits. Multi-exit selection, preparation and
 submission also require multi-exit and batch capabilities. The account
@@ -393,12 +393,12 @@ recovery, one pinned session epoch, live firmware >=0.18.9, unchanged device/car
 path/pairing checks, and a post-approval nonce check. Existing delegation receives
 a final onchain check before a device-signed self-call is broadcast.
 
-Only opt-in Chromium builds grant GridPlus eip7702/erc5792Batch/crossDappBatch.
+Only Chromium builds grant GridPlus eip7702/erc5792Batch/crossDappBatch.
 UI planning, provider capabilities, intake and execution share the capability
 owner. Cross-dapp edits are blocked during signing and the final authorization
 checks the stored batch snapshot. No new provider/message method or secret
 storage shape exists. The existing crossDappBatch.accountType additionally accepts
-GridPlus; previous records remain unchanged. Opt-in builds reuse the shared
+GridPlus; previous records remain unchanged. Chromium builds reuse the shared
 executor for direct swaps/bridges, staking and approval cleanup, plus Privacy
 Pools single and multi-exit requests. The adapter also dispatches internal typed
 data for token-gas UserOperations, sponsored transfers and master-only ERC-7715
