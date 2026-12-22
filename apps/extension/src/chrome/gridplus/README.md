@@ -2,6 +2,7 @@
 
 Chromium builds include GridPlus by default. Firefox excludes the signing transport.
 
+- `lib/gridPlusRelay.ts` validates relay URLs across setup, credential decoding and offscreen. Pairing keys are scoped to a device ID and relay.
 - `codecs.ts` and `derivation.ts` validate exact account/credential records and released Ethereum paths.
 - `repository.ts` owns versioned `gridplusPairings`, general-vault-key encryption, purpose/identity binding and master-recovery checks. Missing on older installs is empty; invalid records fail closed.
 - `accountHandlers.ts` stages surface/epoch-bound pairing, verifies imported paths against the device and atomically commits accounts plus encrypted credentials. Existing-wallet pairing is master-only. Fresh onboarding uses the separate document-bound memory stage in `setupAuthorization.ts`.

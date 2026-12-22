@@ -1,3 +1,5 @@
+import { normalizeGridPlusRelay } from "../../src/lib/gridPlusRelay";
+import { decodeGridPlusCredential } from "../../src/chrome/gridplus/codecs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { importVaultKey } from "../../src/chrome/crypto";
@@ -22,6 +24,14 @@ test("pairing credentials require master mutation and remain recoverable to agen
   await assert.rejects(prepareGridPlusPairing(credential, getAuthCeremonyEpoch()), /Authentication/);
   setCachedPasswordType("master");
   const epoch = getAuthCeremonyEpoch();
+  const custom = { ...credential, relayUrl: "http://192.168.1.9:8080" };
+  const encrypted = await prepareGridPlusPairing(custom, epoch);
+  assert.equal(JSON.stringify(encrypted).includes(custom.relayUrl), false);
+  stored.gridplusPairings = { version: 1, records: { "pairing-1": encrypted } };
+  assert.deepEqual((await readGridPlusCredential("pairing-1", key)).credential, custom);
+  for (const relayUrl of ["", null, "http://example.org", custom.relayUrl + "/"]) {
+    assert.throws(() => decodeGridPlusCredential({ ...credential, relayUrl }, credential));
+  }
   const record = await prepareGridPlusPairing(credential, epoch);
   assert.equal(JSON.stringify(record).includes(credential.privateKey), false);
   stored.gridplusPairings = { version: 1, records: { "pairing-1": record } };
@@ -59,4 +69,16 @@ test("session teardown drops staged pairing state synchronously", () => {
   gridPlusSetups.set("test-setup", {} as never);
   clearInMemoryAuthCache();
   assert.equal(gridPlusSetups.size, 0);
+});
+
+test("GridPlus accepts local HTTP and remote HTTPS relays, and only blank input uses the default", () => {
+  for (const empty of [undefined, "", "  "]) assert.equal(normalizeGridPlusRelay(empty), undefined);
+  for (const url of ["http://localhost:8080", "http://127.0.0.1:9003", "http://[::1]", "http://192.168.2.5", "http://device.local", "https://relay.example/path"]) {
+    assert.equal(normalizeGridPlusRelay(" " + url + "/ "), url);
+  }
+  for (const bad of [false, null, {}, "not a URL", "ftp://localhost", "http://localhost.example",
+    "http://8.8.8.8", "https://user:pass@relay.example", "http://localhost?token", "https://relay.example/#",
+    "https://relay.example/" + "a".repeat(512)]) {
+    assert.throws(() => normalizeGridPlusRelay(bad));
+  }
 });

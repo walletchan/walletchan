@@ -795,8 +795,10 @@ optional single quote ID for groups. Selection and review drafts are ephemeral.
 Each pairing stores the six-character relay device ID, generation, label, timestamp
 and `encryptedCredential` using the existing vault-key AES-GCM envelope (`salt: ""`).
 The encrypted payload binds version, purpose `gridplus-pairing`, pairing ID, device
-ID, generation and the static SDK pairing private key. Decryption validates all
-bindings. No SDK session/ephemeral state or plaintext pairing key is persisted.
+ID, generation, the static SDK pairing private key and optional normalized
+`relayUrl`. Omitted URLs use the build default. Existing version 1 credentials
+require no rewrite. Reuse requires matching the device ID and relay.
+Decryption validates all bindings. No SDK session/ephemeral state or plaintext pairing key is persisted.
 
 A missing key means no pairings; malformed or unknown versions fail closed.
 No migration is needed for existing account models. Public GridPlus account records

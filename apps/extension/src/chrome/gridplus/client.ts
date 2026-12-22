@@ -45,7 +45,7 @@ export async function withGridPlusClient<T>(input: { opId: string; account: Grid
       policyGuard();
     };
     await guard();
-    const client = gridPlusSdk.create(credential.privateKey);
+    const client = gridPlusSdk.create(credential.privateKey, credential.relayUrl);
     client.timeout = 20_000;
     if (await client.connect(credential.deviceId) !== true) throw new Error("Gridplus pairing was revoked. Add your Gridplus again.");
     await guard();

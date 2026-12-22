@@ -220,6 +220,12 @@ purpose/identity/generation binding, never a separate password or plaintext SDK
 state. Reset and final-account removal include pairing cleanup. Master recovery
 checks pairing decryptability and account references.
 
+The optional relay URL belongs to the encrypted credential. Legacy credentials
+use the build default. Reuse requires matching both device ID and endpoint.
+Setup, credential decoding and offscreen validate the URL. Offscreen also
+checks the restored SDK base URL against that pairing on each request.
+Signing never takes a relay override from a dapp or falls back to another host.
+
 The background owns auth, request/account/chain pinning, wallet UID, credential
 generation and final release checks. The sole runtime SDK import is in offscreen;
 its service-worker message listener checks the exact background script URL and

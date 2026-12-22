@@ -12,6 +12,7 @@ import ts from "typescript";
 import * as executionPolicy from "../../src/chrome/gridplus/executionPolicy";
 import * as authorization from "../../src/chrome/gridplus/authorization";
 import { reviewDeviceCall } from "../../src/chrome/gridplus/deviceReview";
+import * as relay from "../../src/lib/gridPlusRelay";
 import * as policy from "../../src/chrome/gridplus/decoder";
 
 const abi = viem.parseAbi(["function transfer(address recipient, uint256 amount)"]);
@@ -47,6 +48,7 @@ async function harness() {
     "./executionPolicy": executionPolicy,
     buffer: { Buffer }, viem, "../chrome/gridplus/authorization": authorization, "gridplus-sdk": { Client, Calldata },
     "../chrome/gridplus/decoder": policy,
+    "../lib/gridPlusRelay": relay,
     "../constants/externalUrls": { GRIDPLUS_RELAY_URL: "test" },
     "../chrome/gridplus/types": { GRIDPLUS_APP_NAME: "WalletChan" },
     "../app/buildFeatures": { GRIDPLUS_BUILD_ENABLED: true },
@@ -61,8 +63,16 @@ async function harness() {
     type: "offscreen:gridplus", method, privateKey: "01".repeat(32), timeout: 120000,
     params: { data: { payload, decoderAbi, nested, allowRawCalldata, encodingType, curveType: 0, hashType: 1, signerPath: [1] } },
   });
-  return { state, run };
+  return { state, run, dispatch: module.exports.handleGridPlusOffscreenMessage };
 }
+
+test("offscreen rejects a restored SDK session bound to another relay", async () => {
+  const h = await harness();
+  const stateData = JSON.stringify({ name: "WalletChan", deviceId: "SD0001", privKey: "01".repeat(32), baseUrl: "https://other.example" });
+  await assert.rejects(h.dispatch({ type: "offscreen:gridplus", method: "sign", timeout: 1000,
+    relayUrl: "http://localhost:8080", stateData }), /Invalid GridPlus bridge state/);
+  assert.equal(h.state.calls.length, 0);
+});
 const payload = (callData: viem.Hex = data) => viem.serializeTransaction({
   type: "eip1559", chainId: 1, to, data: callData, nonce: 0, gas: 100000n, maxFeePerGas: 2n, maxPriorityFeePerGas: 1n,
 });

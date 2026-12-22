@@ -1,3 +1,5 @@
+import { normalizeGridPlusRelay } from "../../lib/gridPlusRelay";
+import { GRIDPLUS_RELAY_URL } from "../../constants/externalUrls";
 import { getAddress } from "viem";
 import { handleUnlockWallet } from "../authHandlers";
 import { getAuthCeremonyEpoch } from "../authTransition";
@@ -44,23 +46,28 @@ async function beginSetup(input: Record<string, unknown>, owner: string, onboard
   }
   if (setups.size >= 4) throw new Error("Close another Gridplus setup and try again.");
   const deviceId = gridPlusDeviceId(input.deviceId);
+  const relayUrl = normalizeGridPlusRelay(input.relayUrl);
   let pairingId: string = crypto.randomUUID();
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   const privateKey = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
   bytes.fill(0);
   let credential: GridPlusCredential = { version: 1, purpose: "gridplus-pairing",
-    pairingId, deviceId, generation: crypto.randomUUID(), privateKey };
+    pairingId, deviceId, generation: crypto.randomUUID(), privateKey, ...(relayUrl && relayUrl !== GRIDPLUS_RELAY_URL ? { relayUrl } : {}) };
   const records = await readGridPlusPairings();
-  const existingId = Object.keys(records).find((id) => records[id].deviceId === deviceId);
-  if (existingId) {
+  // Device IDs are scoped to the relay. Never reuse a pairing key on another host.
+  for (const [existingId, record] of Object.entries(records)) {
+    if (record.deviceId !== deviceId) continue;
     const key = getCachedVaultKey();
     if (!key) throw new Error("Wallet must be unlocked.");
-    credential = (await readGridPlusCredential(existingId, key)).credential;
+    const existing = (await readGridPlusCredential(existingId, key)).credential;
+    if (existing.relayUrl !== credential.relayUrl) continue;
+    credential = existing;
     pairingId = existingId;
+    break;
   }
   if (!onboarding) assertCurrentMasterAuthorization(epoch);
   return gridPlusOperations.run(gridPlusId(input.opId), async (check) => {
-    const client = gridPlusSdk.create(credential.privateKey);
+    const client = gridPlusSdk.create(credential.privateKey, credential.relayUrl);
     client.timeout = 20_000;
     const paired = await client.connect(deviceId);
     check();

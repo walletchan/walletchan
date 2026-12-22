@@ -4,6 +4,7 @@ import { MAX_NESTED_DEPTH, MAX_INNER_CALLS, type GridPlusNestedDecoder, assertGr
 import { assertGridPlus7702Firmware, validateGridPlusAuthorizationPayload } from "../chrome/gridplus/authorization";
 import { Client, Calldata } from "gridplus-sdk";
 import type { GridPlusSignRequest } from "../chrome/gridplus/sdk";
+import { normalizeGridPlusRelay } from "../lib/gridPlusRelay";
 import { GRIDPLUS_RELAY_URL } from "../constants/externalUrls";
 import { GRIDPLUS_APP_NAME } from "../chrome/gridplus/types";
 import { GRIDPLUS_BUILD_ENABLED } from "../app/buildFeatures";
@@ -22,6 +23,7 @@ async function runGridPlusOffscreenMessage(message: Record<string, unknown>) {
       !Number.isSafeInteger(message.timeout) || (message.timeout as number) < 1 || (message.timeout as number) > 120_000) {
     throw new Error("Invalid GridPlus bridge request.");
   }
+  const baseUrl = normalizeGridPlusRelay(message.relayUrl) ?? GRIDPLUS_RELAY_URL;
   const stateData = message.stateData;
   const privateKey = message.privateKey;
   if ((stateData !== undefined && (typeof stateData !== "string" || stateData.length > 8192)) ||
@@ -30,13 +32,13 @@ async function runGridPlusOffscreenMessage(message: Record<string, unknown>) {
   }
   if (typeof stateData === "string") {
     const state = JSON.parse(stateData);
-    if (state.name !== GRIDPLUS_APP_NAME || state.baseUrl !== GRIDPLUS_RELAY_URL ||
+    if (state.name !== GRIDPLUS_APP_NAME || state.baseUrl !== baseUrl ||
         typeof state.deviceId !== "string" || !/^[a-zA-Z0-9]{6}$/.test(state.deviceId) ||
         typeof state.privKey !== "string" || !/^[0-9a-f]{64}$/.test(state.privKey)) {
       throw new Error("Invalid GridPlus bridge state.");
     }
   }
-  const client = new Client({ name: GRIDPLUS_APP_NAME, baseUrl: GRIDPLUS_RELAY_URL,
+  const client = new Client({ name: GRIDPLUS_APP_NAME, baseUrl,
     privKey: privateKey as string | undefined, stateData: stateData as string | undefined,
     timeout: message.timeout as number, retryCount: 0, skipRetryOnWrongWallet: true });
   // Restored SDK state may contain these options. Always reset the deadline.

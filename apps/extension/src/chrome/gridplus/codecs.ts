@@ -1,3 +1,4 @@
+import { normalizeGridPlusRelay } from "../../lib/gridPlusRelay";
 import { getAddress, isAddress } from "viem";
 import { isGridPlusPath } from "./derivation";
 import type { GridPlusAccount, GridPlusCredential, GridPlusPairingMap } from "./types";
@@ -78,7 +79,8 @@ export function decodeGridPlusPairings(value: unknown): GridPlusPairingMap {
 
 export function decodeGridPlusCredential(value: unknown, expected: { pairingId: string; deviceId: string; generation: string }): GridPlusCredential {
   const row = gridPlusRecord(value);
-  if (Object.keys(row).some((key) => !["version", "purpose", "pairingId", "deviceId", "generation", "privateKey"].includes(key)) ||
+  if (Object.keys(row).some((key) => !["version", "purpose", "pairingId", "deviceId", "generation", "privateKey", "relayUrl"].includes(key)) ||
+      (row.relayUrl !== undefined && normalizeGridPlusRelay(row.relayUrl) !== row.relayUrl) ||
       row.version !== 1 || row.purpose !== "gridplus-pairing" ||
       row.pairingId !== expected.pairingId || row.deviceId !== expected.deviceId || row.generation !== expected.generation ||
       typeof row.privateKey !== "string" || !/^[0-9a-f]{64}$/.test(row.privateKey) || /^0+$/.test(row.privateKey)) {

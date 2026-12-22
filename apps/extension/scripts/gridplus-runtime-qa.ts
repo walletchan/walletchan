@@ -1,4 +1,4 @@
-/** Local simulator acceptance. Requires an explicit experimental simulator build. */
+/** Local simulator acceptance. Use --custom-relay on a normal build or use a simulator build. */
 import assert from "node:assert/strict";
 import { encodeBatchCalls } from "../src/chrome/batch/batchTxEncoding";
 import { compileGridPlusFixtures } from "./gridplus-fixtures";
@@ -82,6 +82,11 @@ try {
     });
   });
   await page.locator("#gridplus-device").fill(process.env.GRIDPLUS_QA_DEVICE || "SD0001");
+  if (process.argv.includes("--custom-relay")) {
+    await page.getByText("Advanced", { exact: true }).click();
+    await page.getByLabel("Relay URL").fill("http://127.0.0.1:9003/");
+    await page.screenshot({ path: path.join(output, "custom-relay.png") });
+  }
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect.poll(async () => await page.locator("#gridplus-code").isVisible() || await page.getByRole("button", { name: freshOnboarding ? "Continue" : "Add 1 account", exact: true }).isVisible(), { timeout: 45_000 }).toBe(true);
   if (await page.locator("#gridplus-code").isVisible()) {
@@ -129,7 +134,7 @@ try {
   const record = await worker.evaluate(async () => (await chrome.storage.local.get("gridplusPairings")).gridplusPairings);
   assert.equal(record.version, 1);
   assert.equal(Object.keys(record.records).length, 1);
-  assert.ok(Object.values(record.records).every((row: any) => row.encryptedCredential?.salt === "" && !row.privateKey && !row.stateData));
+  assert.ok(Object.values(record.records).every((row: any) => row.encryptedCredential?.salt === "" && !row.privateKey && !row.stateData && !row.relayUrl));
   const dapp = await context.newPage();
   await dapp.goto(dappServer.origin);
   await connectQaDapp(dapp, id, "__walletQa");
@@ -160,13 +165,13 @@ try {
     }
     const result = await dapp.evaluate(() => ({ signature: (window as any).__walletQa.signature, error: (window as any).__walletQa.signError }));
     assert.equal(result.error, undefined);
+    // The dapp receives its response before the approval popup finishes closing.
+    await expect.poll(() => confirmation!.isClosed()).toBe(true);
     return result.signature as `0x${string}`;
   };
   const sessionType = process.env.GRIDPLUS_QA_AGENT === "1" ? "agent" : "master";
   if (sessionType === "agent") {
     page = await context.newPage();
-    // The dapp receives its response before the approval popup finishes closing.
-    await expect.poll(() => confirmation!.isClosed()).toBe(true);
     await page.goto(`chrome-extension://${id}/index.html?route=add-gridplus`);
     const configured = await page.evaluate(() => chrome.runtime.sendMessage({ type: "setAgentPassword", masterPassword: "walletchan-qa-password", agentPassword: "walletchan-gridplus-agent-password" }));
     assert.equal(configured.success, true);
@@ -181,15 +186,15 @@ try {
   assert.equal((await recoverMessageAddress({ message: { raw: message }, signature: await sign("personal_sign", message) })).toLowerCase(), account.address.toLowerCase());
   const typedData = { domain: { name: "WalletChan QA", version: "1", chainId: 1 }, types: { Review: [{ name: "text", type: "string" }] }, primaryType: "Review", message: { text: "Full typed data acceptance" } } as const;
   assert.equal((await recoverTypedDataAddress({ ...typedData, signature: await sign("eth_signTypedData_v4", typedData) })).toLowerCase(), account.address.toLowerCase());
+  // Exceed the firmware message frames so the SDK must use its EIP-712 prehash path.
+  const oversized = { ...typedData, message: { text: "a".repeat(6_000) } };
+  const signature = await sign("eth_signTypedData_v4", oversized, "eip712-prehash");
+  assert.equal((await recoverTypedDataAddress({ ...oversized, signature })).toLowerCase(), account.address.toLowerCase());
   let transactionHash: string | undefined;
   if (process.env.GRIDPLUS_QA_RPC) {
     const rpc = new URL(process.env.GRIDPLUS_QA_RPC);
     assert.ok(rpc.protocol === "http:" && rpc.hostname === "127.0.0.1", "Transaction QA only permits a disposable loopback chain");
     const localChain = createPublicClient({ transport: http(rpc.href) });
-  // Exceed the firmware message frames so the SDK must use its EIP-712 prehash path.
-  const oversized = { ...typedData, message: { text: "a".repeat(6_000) } };
-  const signature = await sign("eth_signTypedData_v4", oversized, "eip712-prehash");
-  assert.equal((await recoverTypedDataAddress({ ...oversized, signature })).toLowerCase(), account.address.toLowerCase());
     assert.equal(await localChain.getChainId(), 31337);
     if (page.isClosed()) { page = await context.newPage(); await page.goto(`chrome-extension://${id}/index.html?route=add-gridplus`); }
     const added = await page.evaluate((rpcUrl) => chrome.runtime.sendMessage({ type: "addNetwork", chainName: "GridPlus QA", entry: {

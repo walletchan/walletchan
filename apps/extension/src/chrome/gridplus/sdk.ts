@@ -9,7 +9,7 @@ export interface GridPlusSignRequest {
 }
 
 /** Only authenticated background -> offscreen messages carry transient SDK state. */
-function createGridPlusClient(privateKey: string) {
+function createGridPlusClient(privateKey: string, relayUrl?: string) {
   let stateData: string | undefined;
   let walletUid = "";
   let firmware = { major: 0, minor: 0, fix: 0 };
@@ -17,7 +17,7 @@ function createGridPlusClient(privateKey: string) {
     timeout: 120_000,
     async request<T>(method: string, params: unknown): Promise<T> {
       const response = await sendGridPlusOffscreen({
-        target: "walletchan-gridplus-offscreen", type: "offscreen:gridplus", method, params,
+        target: "walletchan-gridplus-offscreen", type: "offscreen:gridplus", method, params, relayUrl,
         privateKey: stateData ? undefined : privateKey, stateData, timeout: client.timeout,
       }) as { ok?: boolean; stateData?: string; walletUid: string; firmware: typeof firmware; payload: T };
       if (!response?.ok || typeof response.stateData !== "string" || response.stateData.length > 8192) {

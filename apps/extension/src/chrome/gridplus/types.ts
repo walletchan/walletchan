@@ -16,6 +16,7 @@ export interface GridPlusCredential {
   deviceId: string;
   generation: string;
   privateKey: string;
+  relayUrl?: string;
 }
 
 export type GridPlusPairingMap = Record<string, GridPlusPairing>;

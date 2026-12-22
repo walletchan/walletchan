@@ -11,7 +11,7 @@ const account = { id: "account-1", type: "gridplus", deviceId: "pairing-1", wall
   hdPath: "m/44'/60'/0'/0/0", hdIndex: 0, address: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266", createdAt: 1 };
 
 async function harness() {
-  const state = { enabled: true, unlocked: true, generation: "generation-1", current: { ...account, eip7702Disabled: false }, uid: account.walletUid, connected: true, calls: 0 };
+  const state = { relayUrl: undefined as string | undefined, enabled: true, unlocked: true, generation: "generation-1", current: { ...account, eip7702Disabled: false }, uid: account.walletUid, connected: true, calls: 0 };
   const sdk = { connect: async () => { state.calls++; return state.connected; }, getWalletUid: () => state.uid,
     getFwVersion: () => ({ major: 0, minor: 18, fix: 0 }), timeout: 0 };
   const mocks: Record<string, object> = {
@@ -23,9 +23,9 @@ async function harness() {
     "./codecs": { decodeGridPlusAccount, gridPlusWalletUid },
     "./operation": { gridPlusOperations: createGridPlusOperationRunner() },
     "./repository": { gridPlusSigningEpoch: () => { if (!state.unlocked) throw new Error("locked"); return "epoch"; },
-      readGridPlusCredential: async () => ({ credential: { privateKey: "01".repeat(32), deviceId: "SD0001", generation: "generation-1" } }),
+      readGridPlusCredential: async () => ({ credential: { relayUrl: "http://localhost:8080", privateKey: "01".repeat(32), deviceId: "SD0001", generation: "generation-1" } }),
       assertGridPlusCredentialCurrent: async () => { if (!state.unlocked || state.generation !== "generation-1") throw new Error("revoked"); } },
-    "./sdk": { gridPlusSdk: { create: () => sdk } },
+    "./sdk": { gridPlusSdk: { create: (_key: string, relayUrl?: string) => { state.relayUrl = relayUrl; return sdk; } } },
   };
   const text = await readFile(new URL("../../src/chrome/gridplus/client.ts", import.meta.url), "utf8");
   const code = ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -93,4 +93,10 @@ test("last synchronous broadcast boundary rejects a preference change after its 
     broadcast = true;
   }, true), /setting changed/);
   assert.equal(broadcast, false);
+});
+
+test("signing reconnects using the encrypted pairing relay", async () => {
+  const h = await harness();
+  await h.run(async () => "verified");
+  assert.equal(h.state.relayUrl, "http://localhost:8080");
 });
