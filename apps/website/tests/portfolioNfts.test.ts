@@ -145,6 +145,41 @@ test("Alchemy is first and keeps partial results and pagination without querying
   );
 });
 
+test("unsupported NFT standards do not mark a page incomplete or trigger fallback", async () => {
+  const unsupported = {
+    address,
+    network: "avax-mainnet",
+    contract: { address: contract, isSpam: true },
+    tokenId: "14",
+    tokenType: "UNKNOWN",
+    balance: "1",
+  };
+  const supported = { ...unsupported, tokenId: "15", tokenType: "ERC721" };
+  const requests: string[] = [];
+  await withProviders(
+    async (url) => {
+      requests.push(String(url));
+      return Response.json({
+        data: requests.length === 1
+          ? { ownedNfts: [unsupported, supported], pageKey: "last" }
+          : { ownedNfts: [unsupported] },
+      });
+    },
+    async () => {
+      const first = await (await get()).json();
+      assert.equal(first.incomplete, false);
+      assert.equal(first.items.length, 1);
+      assert.equal(first.items[0].spam, true);
+      assert.equal(first.nextCursor, "alchemy:last");
+      const last = await (await get(first.nextCursor)).json();
+      assert.equal(last.incomplete, false);
+      assert.deepEqual(last.items, []);
+      assert.equal(last.nextCursor, undefined);
+      assert.deepEqual(requests, [alchemy, alchemy]);
+    },
+  );
+});
+
 test("valid empty Alchemy holdings end discovery, but a missing key uses Zerion", async () => {
   const requests: string[] = [];
   await withProviders(
