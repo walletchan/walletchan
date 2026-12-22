@@ -1,11 +1,10 @@
 import { gridPlusCspCompatibility, gridPlusReleaseBoundary } from "./scripts/gridplus-build-boundary";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import path from "path";
-import { minify as minifyJavaScript } from "terser";
 import { nodePolyfills } from "vite-plugin-node-polyfills";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { sharedConfig, sharedBuildConfig, buildDir, isFirefox } from "./vite.config";
-import { compactExecutable } from "./scripts/build/compactExecutable";
+import { compactExecutable, compactGeneratedBackground } from "./scripts/build/compactExecutable";
 
 const firefoxTrezorBoundary = (): Plugin => {
   const unavailable = path.resolve(
@@ -102,22 +101,6 @@ const privacySdkServiceWorkerBoundary = (): Plugin => ({
         );
       }
     }
-  },
-});
-
-const compactGeneratedBackground = (): Plugin => ({
-  name: "compact-generated-background",
-  enforce: "post",
-  async renderChunk(code, chunk) {
-    if (chunk.fileName !== "background.js") return null;
-    const result = await minifyJavaScript(code, {
-      compress: false,
-      mangle: false,
-      module: !isFirefox,
-      format: { comments: false },
-    });
-    if (!result.code) this.error("Background syntax compaction produced no code");
-    return { code: result.code, map: null };
   },
 });
 

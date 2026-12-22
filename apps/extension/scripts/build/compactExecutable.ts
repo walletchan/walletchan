@@ -31,3 +31,36 @@ export function compactExecutable(target: "background" | "offscreen", shortenLoc
     },
   };
 }
+
+async function compactBackgroundSyntax(code: string, isModule: boolean) {
+  const result = await minify(code, {
+    compress: false,
+    mangle: false,
+    module: isModule,
+    format: { comments: false },
+  });
+  if (!result.code) throw new Error("Background syntax compaction produced no code");
+  return result.code;
+}
+
+export function compactGeneratedBackground(): Plugin {
+  return {
+    name: "compact-generated-background",
+    enforce: "post",
+    // Firefox already gets Vite's final IIFE minification. Preserve its input.
+    async renderChunk(code, chunk, output) {
+      if (output.format !== "iife" || output.sourcemap || chunk.fileName !== "background.js") return null;
+      return { code: await compactBackgroundSyntax(code, false), map: null };
+    },
+    // Vite reformats ES library chunks after renderChunk. Compact only the
+    // final Chrome executable and leave Rollup's mapped output intact.
+    async generateBundle(output, bundle) {
+      if (output.format !== "es" || output.sourcemap) return;
+      const background = bundle["background.js"];
+      if (!background || background.type !== "chunk") {
+        this.error("Missing background executable");
+      }
+      background.code = await compactBackgroundSyntax(background.code, true);
+    },
+  };
+}

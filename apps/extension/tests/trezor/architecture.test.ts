@@ -52,10 +52,11 @@ test("Connect 10 runs only in the background; Ledger retains the offscreen docum
 });
 
 test("store packaging replaces same-version archives and keeps Firefox Trezor-free", async () => {
-  const [packageText, firefoxPackaging, backgroundBuild] = await Promise.all([
+  const [packageText, firefoxPackaging, backgroundBuild, compaction] = await Promise.all([
     source("package.json"),
     source("scripts/swap-manifest.mjs"),
     source("vite.config.background.ts"),
+    source("scripts/build/compactExecutable.ts"),
   ]);
   const scripts = JSON.parse(packageText).scripts as Record<string, string>;
 
@@ -70,9 +71,9 @@ test("store packaging replaces same-version archives and keeps Firefox Trezor-fr
     firefoxPackaging,
     /readdirSync\(vendorDirectory\)\.length === 0/,
   );
-  assert.match(backgroundBuild, /compactGeneratedBackground/);
-  assert.match(backgroundBuild, /compress: false/);
-  assert.match(backgroundBuild, /mangle: false/);
+  assert.match(backgroundBuild, /compactGeneratedBackground\(\)/);
+  assert.match(compaction, /compress: false/);
+  assert.match(compaction, /mangle: false/);
 });
 
 test("Trezor operations retain bounded validation and canonical identity checks", async () => {
