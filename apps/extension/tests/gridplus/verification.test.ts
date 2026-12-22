@@ -96,3 +96,28 @@ test("broadcast claim preserves submission result across cancellation and lock",
   settle();
   assert.equal(await pending, "submitted");
 });
+
+test("GridPlus accepts SDK EIP-155 v only for the exact legacy chain", async () => {
+  const parities = new Set<bigint>();
+  for (const chainId of [1, 56, 8453, 42161, 31337]) {
+    for (const nonce of [0, 1]) {
+      const tx = { type: "legacy", chainId, nonce, to: other.address, gas: 21000n, gasPrice: 1n, value: 1n } as const;
+      const signed = await signer.signTransaction(tx);
+      const { r, s, v } = parseTransaction(signed);
+      assert.ok(v !== undefined && v >= 35n);
+      parities.add(v - 35n - 2n * BigInt(chainId));
+      // SDK bigint and the JSON-transported number must produce identical bytes.
+      for (const recovery of [v, Number(v)]) {
+        assert.equal(await verifyGridPlusTransaction(tx, { r, s, v: recovery }, signer.address), signed);
+      }
+      for (const invalid of [v + 2n, v - 2n, v.toString(), Number.MAX_SAFE_INTEGER + 1]) {
+        await assert.rejects(verifyGridPlusTransaction(tx, { r, s, v: invalid }, signer.address), /recovery/);
+      }
+      assert.throws(() => normalizeGridPlusSignature({ r, s, v }), /recovery/);
+      await assert.rejects(verifyGridPlusTransaction({ ...tx, value: 2n }, { r, s, v }, signer.address), /different wallet/);
+      const typed = { type: "eip1559", chainId, nonce, gas: 21000n, maxFeePerGas: 2n, maxPriorityFeePerGas: 1n } as const;
+      await assert.rejects(verifyGridPlusTransaction(typed, { r, s, v }, signer.address), /recovery/);
+    }
+  }
+  assert.deepEqual(parities, new Set([0n, 1n]));
+});

@@ -2,6 +2,16 @@
 
 import type { EIP712ValidationResult } from "./types";
 
+// Keep the original field type for hashing. Graph checks follow the underlying struct.
+function splitType(type: string) {
+  const [baseType, ...dimensions] = type.split("[");
+  return { baseType, dimensions };
+}
+
+function validDimension(suffix: string): boolean {
+  return suffix === "]" || (/^[1-9]\d*\]$/.test(suffix) && Number.isSafeInteger(Number(suffix.slice(0, -1))));
+}
+
 function isPrimitiveType(type: string): boolean {
   if (["address", "bool", "string", "bytes"].includes(type)) return true;
   if (
@@ -28,7 +38,7 @@ export function detectEip712CircularReferences(
 
     visiting.add(typeName);
     for (const field of fields) {
-      if (field.type && visit(field.type.replace(/\[\]$/, ""))) return true;
+      if (field.type && visit(splitType(field.type).baseType)) return true;
     }
     visiting.delete(typeName);
     visited.add(typeName);
@@ -64,10 +74,8 @@ export function validateEip712NestingDepth(
     let maxChildDepth = 0;
     for (const field of fields) {
       if (!field.type) continue;
-      const childDepth = getDepth(
-        field.type.replace(/\[\]$/, ""),
-        currentDepth + 1,
-      );
+      const { baseType, dimensions } = splitType(field.type);
+      const childDepth = getDepth(baseType, currentDepth + 1 + dimensions.length);
       if (childDepth > maxDepth) return childDepth;
       maxChildDepth = Math.max(maxChildDepth, childDepth - currentDepth);
     }
@@ -131,7 +139,10 @@ export function validateEip712TypeDefinitions(
           error: `Type '${typeName}' field '${field.name}' missing or invalid 'type'`,
         };
       }
-      const baseType = field.type.replace(/\[\]$/, "");
+      const { baseType, dimensions } = splitType(field.type);
+      if (!dimensions.every(validDimension)) {
+        return { valid: false, error: `Type '${typeName}' field '${field.name}' has invalid array dimensions` };
+      }
       if (
         !isPrimitiveType(baseType) &&
         !Object.prototype.hasOwnProperty.call(types, baseType)

@@ -32,7 +32,7 @@ function createGridPlusClient(privateKey: string, relayUrl?: string) {
       return response.payload as T;
     },
     connect: (deviceId: string) => client.request<boolean>("connect", deviceId),
-    pair: (code: string) => client.request<unknown>("pair", code),
+    pair: (code: string) => client.request<unknown>("pair", code.toUpperCase()),
     fetchActiveWallet: () => client.request<unknown>("wallet", null),
     getAddresses: (params: { startPath: number[]; n: number }) => client.request<string[]>("addresses", params),
     sign: (params: GridPlusSignRequest) => client.request<GridPlusSignResult>("sign", params),

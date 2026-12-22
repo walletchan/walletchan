@@ -180,3 +180,45 @@ test("renaming delegation caveats cannot bypass raw-delegation rejection", () =>
     assert.equal(validateEIP712TypedData(method, data).error, RAW_ERC7710_DELEGATION_SIGNATURE_ERROR);
   }
 });
+
+test("nested and fixed arrays retain the signed schema and canonical digest through dapp intake", () => {
+  for (const [type, rows] of [
+    ["uint256[][]", [[1, 2], [], [3]]],
+    ["uint256[2][2]", [[1, 2], [3, 4]]],
+    ["uint256[][2]", [[1], [2, 3]]],
+    ["uint256[2][]", [[1, 2]]],
+  ] as const) {
+    const data = payload("Matrix", { Matrix: [{ name: "rows", type }] }, { rows });
+    for (const input of [data, JSON.stringify(data)]) {
+      const result = validateEIP712TypedData("eth_signTypedData_v4", input);
+      assert.equal(result.valid, true, result.error);
+      const reviewed = JSON.parse(result.sanitized!);
+      assert.deepEqual(reviewed, data);
+      assert.equal(hashTypedData(reviewed), canonicalHash(data));
+    }
+  }
+  const data = payload("Envelope", {
+    Envelope: [{ name: "children", type: "App:Child[1][]" }],
+    "App:Child": [{ name: "value", type: "uint256" }],
+  }, { children: [[{ value: 42, hidden: true }]] });
+  const result = validateEIP712TypedData("eth_signTypedData_v4", data);
+  assert.equal(result.valid, true, result.error);
+  const reviewed = JSON.parse(result.sanitized!);
+  assert.deepEqual(reviewed.message, { children: [[{ value: 42 }]] });
+  assert.equal(hashTypedData(reviewed), canonicalHash(data));
+});
+
+test("array dimensions cannot bypass schema, shape, cycle or depth checks", () => {
+  const matrix = (type: string, rows: unknown = []) =>
+    payload("Matrix", { Matrix: [{ name: "rows", type }] }, { rows });
+  for (const type of ["Missing[][]", "constructor[2][]", "uint256[0]", "uint256[01]", "uint256[-1]",
+    "uint256[9007199254740992]", "uint256[]x", "uint256[", "uint256[2.1]"]) {
+    rejects(matrix(type), /undefined type|array dimensions/);
+  }
+  rejects(matrix("Matrix[][1]"), /Circular reference/);
+  rejects(matrix("uint256" + "[]".repeat(51)), /nesting depth/);
+  rejects(matrix("uint256[2][]", [[1]]), /array shape/);
+  rejects(matrix("uint256[][2]", [[1]]), /array shape/);
+  rejects(matrix("uint256[][]", [1]), /array shape/);
+  rejects(matrix("uint256[][]", [[[1]]]), /array shape/);
+});

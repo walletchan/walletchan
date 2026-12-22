@@ -5,10 +5,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
-import { keccak256, hashMessage, hashTypedData, parseSignature, toHex, zeroAddress, type Hex } from "viem";
+import { keccak256, hashMessage, hashTypedData, parseSignature, serializeTransaction, toHex, zeroAddress, type Hex } from "viem";
 import { offscreenHarness, signTyped } from "./offscreenHarness";
 import { privateKeyToAccount } from "viem/accounts";
-import { verifyGridPlusDigest, verifyGridPlusMessage } from "../../src/chrome/gridplus/verification";
+import { validateEIP712TypedData } from "../../src/chrome/eip712Validator";
+import { verifyGridPlusDigest, verifyGridPlusMessage, verifyGridPlusTransaction } from "../../src/chrome/gridplus/verification";
 import { buildSafeTransactionTypedData, computeSafeTransactionHash } from "../../src/chrome/safe/transactionHash";
 
 const sdkPath = createRequire(import.meta.url).resolve("gridplus-sdk");
@@ -79,6 +80,23 @@ for (const format of ["cjs", "mjs"]) {
       assert.equal(toHex(build(typed).prehash), hashTypedData(typed as never));
     });
 
+    await t.test("legacy signatures survive SDK parsing and Chrome transport without pre-normalization", async () => {
+      for (const chainId of [1, 8453, 42161]) {
+        const tx = { type: "legacy", chainId, nonce: 0, gas: 21000n, gasPrice: 1n, to: signer.address, value: 1n } as const;
+        const payload = serializeTransaction(tx);
+        const { requestData } = sdk.buildTransaction({
+          data: { payload, curveType: 0, hashType: 1, encodingType: 4, signerPath: [0x8000002c, 0x8000003c, 0x80000000, 0, 0] },
+          fwConstants: sdk.getFwVersionConst(Buffer.from([9, 18, 0])),
+        });
+        const signed = await signer.sign({ hash: keccak256(payload) });
+        const der = signatureExport(Buffer.from(signed.slice(2, 130), "hex"));
+        const reply = Buffer.concat([Buffer.from(signer.publicKey.slice(2), "hex"), der]);
+        const { sig } = sdk.parseGenericSigningResponse(reply, 0, requestData);
+        const transported = JSON.parse(JSON.stringify(sig, (_, v) => typeof v === "bigint" ? Number(v) : v));
+        assert.equal(await verifyGridPlusTransaction(tx, transported, signer.address), await signer.signTransaction(tx));
+      }
+    });
+
     await t.test("nested arrays use the original EIP-712 preimage in a single generic frame", async () => {
       const h = await offscreenHarness();
       for (const [type, rows] of [
@@ -98,7 +116,9 @@ for (const format of ["cjs", "mjs"]) {
         };
         const expected = hashTypedData(typed as never);
         const before = h.state.calls.length;
-        await signTyped(h, typed);
+        const intake = validateEIP712TypedData("eth_signTypedData_v4", JSON.stringify(typed));
+        assert.equal(intake.valid, true, intake.error);
+        await signTyped(h, JSON.parse(intake.sanitized!));
         assert.equal(h.state.calls.length, before + 1);
         const request = h.state.calls.at(-1);
         assert.equal(request.currency, undefined);

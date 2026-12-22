@@ -94,3 +94,17 @@ test("SDK signing failures do not log the request or error", async t => {
   await assert.rejects(makeClient().sign({ data: { payload: "0x1234" } } as never));
   assert.equal(logs.mock.callCount(), 0);
 });
+
+test("setup and reconnect uppercase pairing codes without changing the device ID", async () => {
+  const client = gridPlusSdk.create("01".repeat(32));
+  const requests: unknown[] = [];
+  client.request = async <T>(method: string, params: unknown) => {
+    requests.push([method, params]);
+    return false as T;
+  };
+  await client.connect("aB123c");
+  for (const code of ["ab12cD", "12345678", "aBcD1234"]) await client.pair(code);
+  assert.deepEqual(requests, [
+    ["connect", "aB123c"], ["pair", "AB12CD"], ["pair", "12345678"], ["pair", "ABCD1234"],
+  ]);
+});
