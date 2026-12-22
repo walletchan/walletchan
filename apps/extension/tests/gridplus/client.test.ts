@@ -1,3 +1,4 @@
+import * as recovery from "../../src/lib/gridPlusRecovery";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
@@ -15,6 +16,7 @@ async function harness() {
   const sdk = { connect: async () => { state.calls++; return state.connected; }, getWalletUid: () => state.uid,
     getFwVersion: () => ({ major: 0, minor: 18, fix: 0 }), timeout: 0 };
   const mocks: Record<string, object> = {
+    "../../lib/gridPlusRecovery": recovery,
     "../../app/buildFeatures": { get GRIDPLUS_BUILD_ENABLED() { return state.enabled; } },
     "../authHandlers": { handleUnlockWallet: async () => ({ success: state.unlocked }) },
     "../accountStorage": { getAccountById: async () => state.current },

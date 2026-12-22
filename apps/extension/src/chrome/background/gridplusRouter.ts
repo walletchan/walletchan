@@ -3,12 +3,12 @@ import { beginGridPlusSetup, beginGridPlusOnboardingSetup, pairGridPlusSetup, sc
 import { GRIDPLUS_BUILD_ENABLED } from "../../app/buildFeatures";
 import { isTrustedWalletUiSender } from "../trustedWalletUiSender";
 
-export const BACKGROUND_GRIDPLUS_MESSAGE_TYPES = ["gridPlusSet7702Enabled", "gridPlusOnboardingBegin", "gridPlusCompleteOnboarding", "gridPlusBegin", "gridPlusPair", "gridPlusScan", "gridPlusImport", "gridPlusCancel"] as const;
+export const BACKGROUND_GRIDPLUS_MESSAGE_TYPES = ["gridPlusSet7702Enabled", "gridPlusOnboardingBegin", "gridPlusCompleteOnboarding", "gridPlusBegin", "gridPlusReconnect", "gridPlusPair", "gridPlusScan", "gridPlusImport", "gridPlusCancel"] as const;
 
 export function routeGridPlusMessage(message: Record<string, unknown>, sender: chrome.runtime.MessageSender,
   sendResponse: (response: unknown) => void, environment?: Parameters<typeof completeGridPlusOnboarding>[2]) {
   const type = message?.type;
-  if (typeof type !== "string" || !["gridPlusSet7702Enabled", "gridPlusOnboardingBegin", "gridPlusCompleteOnboarding", "gridPlusBegin", "gridPlusPair", "gridPlusScan", "gridPlusImport", "gridPlusCancel"].includes(type)) return { handled: false as const };
+  if (typeof type !== "string" || !(BACKGROUND_GRIDPLUS_MESSAGE_TYPES as readonly string[]).includes(type)) return { handled: false as const };
   if (!GRIDPLUS_BUILD_ENABLED || !isTrustedWalletUiSender(sender) || !sender.documentId) {
     sendResponse({ success: false, error: "GridPlus setup is unavailable." });
     return { handled: true as const, keepChannelOpen: false };
@@ -25,6 +25,7 @@ export function routeGridPlusMessage(message: Record<string, unknown>, sender: c
       case "gridPlusCompleteOnboarding":
         if (!environment) throw new Error("GridPlus onboarding is unavailable.");
         return completeGridPlusOnboarding(message, owner, environment);
+      case "gridPlusReconnect": return (await import("../gridplus/reconnect")).reconnectGridPlus(message, owner);
       case "gridPlusBegin": return beginGridPlusSetup(message, owner);
       case "gridPlusPair": return pairGridPlusSetup(message, owner);
       case "gridPlusScan": return { addresses: await scanGridPlusSetup(message, owner) };

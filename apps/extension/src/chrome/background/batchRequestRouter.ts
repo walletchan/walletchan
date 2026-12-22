@@ -234,10 +234,7 @@ export function createBackgroundBatchRequestMessageRouter(
                 message.password,
                 message.functionNames,
                 message.forceInclusion,
-                validatedFeePaymentToken(
-                  message.feePaymentToken,
-                  message.forceInclusion,
-                ),
+                validatedFeePaymentToken(message.feePaymentToken, message.forceInclusion),
                 message.feePaymentQuoteId,
               ),
             fallback: "Failed to confirm batch transaction",
@@ -259,10 +256,7 @@ export function createBackgroundBatchRequestMessageRouter(
                 message.functionNames,
                 message.gasEstimates,
                 message.forceInclusion,
-                validatedFeePaymentToken(
-                  message.feePaymentToken,
-                  message.forceInclusion,
-                ),
+                validatedFeePaymentToken(message.feePaymentToken, message.forceInclusion),
                 message.feePaymentQuoteId,
                 ...(message.reviewedDelegation ? [message.reviewedDelegation] : []),
               ),

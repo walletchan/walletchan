@@ -3,7 +3,7 @@ import { captureGridPlus7702Guard, gridPlusTransactionRequires7702 } from "../gr
 import type { Hex, SignedAuthorization } from "viem";
 import { signAndBroadcastTransaction, signEip7702Authorization, signTypedData } from "../localSigner";
 import { gridPlusSigningEpoch } from "../gridplus/repository";
-import { ensureGridPlusSigningSession } from "../gridplus/client";
+import { ensureGridPlusSigningSession, withGridPlusClient } from "../gridplus/client";
 import type { Account } from "../types";
 import type { BeforeLocalTransactionBroadcast, CustomChainMeta, SignedTransaction, TransactionRequest } from "../localSigning/types";
 
@@ -26,12 +26,17 @@ export function eoaExecutionSigner(material: EoaSigningMaterial): EoaExecutionSi
   };
 }
 
-export async function resolveEoaExecutionSigner(account: Account, password: string, opId: string): Promise<EoaExecutionSigner> {
+export async function resolveEoaExecutionSigner(account: Account, password: string, opId: string, options?: { checkPairing?: boolean }): Promise<EoaExecutionSigner> {
   if (account.type === "gridplus") {
     const assert7702Current = captureGridPlus7702Guard(account.id);
     await ensureGridPlusSigningSession(password);
     const { signAndBroadcastGridPlusTransaction, signGridPlusAuthorization, signGridPlusTypedDataForAccount } = await import("../gridplus/signing");
     const expectedEpoch = gridPlusSigningEpoch();
+    // Async batches leave review before signing. Detect a missing pairing while the request is still pending.
+    if (options?.checkPairing) {
+      await withGridPlusClient({ account, opId, expectedEpoch, requires7702: true }, async () => undefined);
+      assert7702Current();
+    }
     return {
       assert7702Current,
       signTypedData: (typedData, chainId) => {

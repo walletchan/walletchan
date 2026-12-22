@@ -20,7 +20,8 @@ WalletChan account models are classified in
    master authorization and rotate the owner during execution
 9. **[GridPlus](../GRIDPLUS.md)** - Chromium builds support Lattice1
    pairing and signing through the authenticated offscreen document. The
-   encrypted pairing pins an optional self-hosted relay URL. Firefox
+   encrypted pairing pins an optional self-hosted relay URL. Reconnecting
+   verifies the existing account and returns to review. Firefox
    builds retain public account metadata without enabling the device transport.
 
 This document describes the core architecture and transaction handling implementation.

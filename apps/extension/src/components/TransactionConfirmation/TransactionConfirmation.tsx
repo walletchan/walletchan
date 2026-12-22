@@ -1,3 +1,4 @@
+import { GridPlusReconnect, GRIDPLUS_DISCONNECTED } from "@/components/GridPlus/GridPlusReconnect";
 import { isHardwareAccountType } from "@/chrome/hardware/accountCapabilities";
 import { SponsoredConfirmationScreen } from "../Rescue/SponsoredCalls";
 import { requestTarget } from "@/chrome/rescue/sponsoredTypes";
@@ -126,6 +127,7 @@ function TransactionConfirmation({
     },
   });
   const isLedgerWaiting = (isHardwareAccountType(accountType)) && actions.state === "submitting";
+  const reconnect = accountType === "gridplus" && actions.state === "error" && actions.error === GRIDPLUS_DISCONNECTED && txRequest.accountId;
   const replacementGasError = replacementGasSelectionError(
     replacement,
     review.gasOverrides,
@@ -363,7 +365,7 @@ function TransactionConfirmation({
           onFeePaymentQuoteChange={setFeePaymentQuote}
         />
       }
-      actionNotice={(actions.error || review.simulationUnavailable || accountType === "impersonator" || isLedgerWaiting) ?
+      actionNotice={!reconnect && (actions.error || review.simulationUnavailable || accountType === "impersonator" || isLedgerWaiting) ?
         <TransactionActionNotice actions={actions} accountType={accountType} simulationUnavailable={review.simulationUnavailable}
           canSendImpersonatedTransaction={canSendImpersonatedTransaction} hardwareWaiting={isLedgerWaiting} /> : undefined}
       sponsorship={rescueAccount && {
@@ -373,7 +375,8 @@ function TransactionConfirmation({
         disabled: review.isValueMalformed || review.isCalldataMalformed || !review.splitState.ready ||
           actions.isRejecting || actions.isRetrying || review.simulationLoading || actions.state !== "ready",
       }}
-      confirmAction={<TransactionPrimaryAction actions={actions} accountType={accountType}
+      confirmAction={reconnect ? <GridPlusReconnect key={txRequest.id} accountId={reconnect}
+        onRecovered={() => void actions.handleRetry()} /> : <TransactionPrimaryAction actions={actions} accountType={accountType}
         canSendImpersonatedTransaction={canSendImpersonatedTransaction} rejectButton={rejectButton}
         disabledReason={confirmDisabledReason} simulationReverted={review.simulationReverted}
         reviewLoading={reviewLoading} waitingForLedger={isLedgerWaiting} replacement={replacement} />}

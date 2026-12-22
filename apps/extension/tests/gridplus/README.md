@@ -17,3 +17,9 @@ batched self-call acceptance against a disposable Anvil chain. Its calldata-hash
 delegate does not execute inner calls. Real-device acceptance remains separate.
 
 `preferences.test.ts` covers legacy record compatibility, malformed flags, account-wide persistence, isolation from every other signer, exact pending-batch rejection, claim conflicts, write failures, all-chain capability omission and injected/WalletConnect batch rejection. `client.test.ts` also checks disabled execution, ordinary-signing preservation, approval races and the final synchronous release guard.
+
+`reconnect.test.ts` exercises master authorization, ticket expiry, cancellation,
+device binding, wrong codes and replay. Run `scripts/gridplus-runtime-qa.ts`
+with `--custom-relay --reconnect` against a disposable local simulator only.
+This clears the simulator's pairing records. With `GRIDPLUS_QA_RPC` on local
+Anvil it repeats recovery on a native transaction and verifies the receipt.

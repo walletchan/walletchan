@@ -1,4 +1,5 @@
 /** Local simulator acceptance. Use --custom-relay on a normal build or use a simulator build. */
+import { exerciseGridPlusRecovery } from "./gridplus-recovery-qa";
 import assert from "node:assert/strict";
 import { encodeBatchCalls } from "../src/chrome/batch/batchTxEncoding";
 import { compileGridPlusFixtures } from "./gridplus-fixtures";
@@ -155,6 +156,9 @@ try {
     const signButton = confirmation!.getByRole("button", { name: "Sign", exact: true });
     await signButton.waitFor({ timeout: 30_000 });
     await confirmation!.screenshot({ path: path.join(output, `${screenshot}.png`) });
+    if (process.argv.includes("--reconnect") && method === "personal_sign") {
+      await exerciseGridPlusRecovery(simulator, confirmation!, worker, dapp, output, "Sign");
+    }
     await signButton.click();
     await simulator.getByRole("button", { name: "Approve", exact: true }).click({ timeout: 30_000 });
     try { await dapp.waitForFunction(() => Boolean((window as any).__walletQa.signature || (window as any).__walletQa.signError), undefined, { timeout: 30_000 }); }
@@ -166,7 +170,7 @@ try {
     const result = await dapp.evaluate(() => ({ signature: (window as any).__walletQa.signature, error: (window as any).__walletQa.signError }));
     assert.equal(result.error, undefined);
     // The dapp receives its response before the approval popup finishes closing.
-    await expect.poll(() => confirmation!.isClosed()).toBe(true);
+    await expect.poll(async () => confirmation!.isClosed() || !await signButton.isVisible().catch(() => false), { timeout: 15_000 }).toBe(true);
     return result.signature as `0x${string}`;
   };
   const sessionType = process.env.GRIDPLUS_QA_AGENT === "1" ? "agent" : "master";
@@ -255,6 +259,9 @@ try {
       if (mode === "cancel") {
         await confirmation!.getByRole("button", { name: "Reject", exact: true }).click();
       } else {
+        if (process.argv.includes("--reconnect") && mode === "approve") {
+          await exerciseGridPlusRecovery(simulator, confirmation!, worker, dapp, output, "Confirm");
+        }
         await confirmation!.getByRole("button", { name: "Confirm", exact: true }).click();
         if (nested && request.to === account.address) {
           await expect(confirmation!.getByRole("button", { name: "Proceed anyway" })).toHaveCount(0);

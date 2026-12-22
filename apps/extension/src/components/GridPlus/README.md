@@ -8,3 +8,7 @@ Brand guidance: [official GridPlus assets](https://docs.gridplus.io/resources/gr
  Initial onboarding uses the same component with a public selection callback and the shared onboarding canvas supplied by `pages/onboarding/GridPlusOnboardingStep.tsx`. The password step consumes only its public ticket; background finalization owns credentials, import and rollback.
 
 GridPlus uses the standard confirmation screen before hardware signing.
+
+`GridPlusReconnect.tsx` owns the disconnected, pairing-code and verified states
+inside transaction, batch and signature confirmations. Dismissing the prompt
+keeps Reconnect available. Success returns to review for explicit approval.

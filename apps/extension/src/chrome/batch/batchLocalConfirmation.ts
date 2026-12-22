@@ -105,7 +105,7 @@ export async function confirmLocalBatchWithExecutors(
   const guard = account.type === "gridplus" ? captureGridPlus7702Guard(account.id) : undefined;
   let privateKey: EoaSigningMaterial;
   try {
-    if (account.type === "gridplus") privateKey = await resolveEoaExecutionSigner(account, password, bundleId);
+    if (account.type === "gridplus") privateKey = await resolveEoaExecutionSigner(account, password, bundleId, { checkPairing: true });
     else {
       const key = await resolveLocalBatchPrivateKey(account.id, password);
       if (!key.ok) throw new Error(key.error);
@@ -170,6 +170,12 @@ export async function confirmLocalBatchWithExecutors(
   }
   await removePendingBatchTxRequest(bundleId);
 
+  const acquireEffectLease = () => {
+    const lease = beginPendingRequestEffectLease("batchTransaction", bundleId);
+    if (!lease) processingBundleIds.delete(bundleId);
+    return lease;
+  };
+
   const authorizeFinalEffect = async (): Promise<
     { authorized: true } | { authorized: false; error: string }
   > => {
@@ -190,14 +196,8 @@ export async function confirmLocalBatchWithExecutors(
     if (!authorization.authorized) {
       return { success: false, error: authorization.error };
     }
-    const effectLease = beginPendingRequestEffectLease(
-      "batchTransaction",
-      bundleId,
-    );
-    if (!effectLease) {
-      processingBundleIds.delete(bundleId);
-      return { success: false, error: "Wallet reset is in progress" };
-    }
+    const effectLease = acquireEffectLease();
+    if (!effectLease) return { success: false, error: "Wallet reset is in progress" };
     await updateBundleStatus(bundleId, { atomic: true });
     const { processUsdcBatchInBackground } = await import(
       "../feePayment/batchExecution"
@@ -219,14 +219,8 @@ export async function confirmLocalBatchWithExecutors(
     if (!authorization.authorized) {
       return { success: false, error: authorization.error };
     }
-    const effectLease = beginPendingRequestEffectLease(
-      "batchTransaction",
-      bundleId,
-    );
-    if (!effectLease) {
-      processingBundleIds.delete(bundleId);
-      return { success: false, error: "Wallet reset is in progress" };
-    }
+    const effectLease = acquireEffectLease();
+    if (!effectLease) return { success: false, error: "Wallet reset is in progress" };
     forceInclusionProcessor(
       bundleId,
       pending,
@@ -249,14 +243,8 @@ export async function confirmLocalBatchWithExecutors(
     if (!authorization.authorized) {
       return { success: false, error: authorization.error };
     }
-    const effectLease = beginPendingRequestEffectLease(
-      "batchTransaction",
-      bundleId,
-    );
-    if (!effectLease) {
-      processingBundleIds.delete(bundleId);
-      return { success: false, error: "Wallet reset is in progress" };
-    }
+    const effectLease = acquireEffectLease();
+    if (!effectLease) return { success: false, error: "Wallet reset is in progress" };
     executors.processSingle(
       bundleId,
       pending,
@@ -276,14 +264,8 @@ export async function confirmLocalBatchWithExecutors(
     if (!authorization.authorized) {
       return { success: false, error: authorization.error };
     }
-    const effectLease = beginPendingRequestEffectLease(
-      "batchTransaction",
-      bundleId,
-    );
-    if (!effectLease) {
-      processingBundleIds.delete(bundleId);
-      return { success: false, error: "Wallet reset is in progress" };
-    }
+    const effectLease = acquireEffectLease();
+    if (!effectLease) return { success: false, error: "Wallet reset is in progress" };
     executors.processAtomic7702(
       bundleId,
       pending,
@@ -317,14 +299,8 @@ export async function confirmLocalBatchWithExecutors(
   if (!authorization.authorized) {
     return { success: false, error: authorization.error };
   }
-  const effectLease = beginPendingRequestEffectLease(
-    "batchTransaction",
-    bundleId,
-  );
-  if (!effectLease) {
-    processingBundleIds.delete(bundleId);
-    return { success: false, error: "Wallet reset is in progress" };
-  }
+  const effectLease = acquireEffectLease();
+  if (!effectLease) return { success: false, error: "Wallet reset is in progress" };
   executors.processNonAtomic(
     bundleId,
     pending,

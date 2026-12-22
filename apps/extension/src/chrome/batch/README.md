@@ -53,3 +53,7 @@ GridPlus batches use the same single/sequential/atomic executors through
 `eoaExecution/signer.ts`. Atomic setup is shared with cross-dapp execution in
 `eoaExecution/authorization.ts`; no GridPlus-specific batch lifecycle exists.
 GridPlus fee-token, force inclusion and Privacy Pools modes remain rejected.
+
+Before asynchronous GridPlus handoff, `batchLocalConfirmation.ts` requests a
+pairing check from the EOA signer so a disconnected device leaves the batch
+available for review. The signing operation repeats live identity checks.

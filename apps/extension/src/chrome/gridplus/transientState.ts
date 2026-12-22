@@ -1,6 +1,18 @@
 import type { GridPlusClient } from "./sdk";
-import type { GridPlusCredential } from "./types";
+import type { GridPlusAccount, GridPlusCredential } from "./types";
 import { gridPlusOperations } from "./operation";
+
+export interface GridPlusRecovery {
+  id: string;
+  account: GridPlusAccount;
+  client: GridPlusClient;
+  epoch: string;
+  generation: string;
+  deviceId: string;
+  customRelay: boolean;
+  expiresAt: number;
+}
+export const gridPlusRecoveries = new Map<string, GridPlusRecovery>();
 
 export interface GridPlusSetup {
   client: GridPlusClient;
@@ -22,5 +34,6 @@ export function disconnectGridPlusOnboardingDocument(owner: string) {
 }
 export function clearGridPlusTransientState() {
   gridPlusSetups.clear();
+  gridPlusRecoveries.clear();
   gridPlusOperations.invalidate();
 }

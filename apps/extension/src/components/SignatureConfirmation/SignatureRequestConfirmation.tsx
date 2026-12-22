@@ -1,3 +1,4 @@
+import { GridPlusReconnect, GRIDPLUS_DISCONNECTED } from "@/components/GridPlus/GridPlusReconnect";
 import { isDirectSigningAccountType } from "@/chrome/accounts/accountTypePolicy";
 import { isHardwareAccountType } from "@/chrome/hardware/accountCapabilities";
 import { browserFaviconForHostname } from "@/lib/browserFavicon";
@@ -98,6 +99,7 @@ function SignatureRequestConfirmation({
   const [siweOverrideAcknowledged, setSiweOverrideAcknowledged] =
     useState(false);
   const [siweOverrideOpen, setSiweOverrideOpen] = useState(false);
+  const [disconnected, setDisconnected] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isRejecting, setIsRejecting] = useState(false);
   const erc7710Delegation = isErc7710DelegationTypedData(formatted.typedData)
@@ -133,10 +135,8 @@ function SignatureRequestConfirmation({
           : "absent",
     );
   }, [sigRequest.id, erc7710Delegation, clearSigningEligible]);
-
   const canSign = isDirectSigningAccountType(accountType);
   const isLedgerWaiting = (isHardwareAccountType(accountType)) && isSubmitting;
-
   const handleCancel = () => {
     if (isRejecting) return;
     setIsRejecting(true);
@@ -146,11 +146,9 @@ function SignatureRequestConfirmation({
       () => onCancelled(),
     );
   };
-
   const handleConfirm = async () => {
     if (!canSign || safeDecision.blocked || (siweOverrideRequired && !siweOverrideAcknowledged)) return;
     setIsSubmitting(true);
-
     try {
       const [tab] = await chrome.tabs.query({
         active: true,
@@ -173,9 +171,10 @@ function SignatureRequestConfirmation({
           resolve,
         );
       });
-
       if (result.success) {
         onConfirmed?.();
+      } else if (accountType === "gridplus" && sigRequest.accountId && result.error === GRIDPLUS_DISCONNECTED) {
+        setDisconnected(sigRequest.id);
       } else {
         toast({
           title: "Signing failed",
@@ -196,7 +195,6 @@ function SignatureRequestConfirmation({
       setIsSubmitting(false);
     }
   };
-
   const intent = getSignatureIntent({
     method: signature.method,
     originHostname,
@@ -205,7 +203,6 @@ function SignatureRequestConfirmation({
     isDelegation: Boolean(erc7710Delegation),
     messageReadable: formatted.messageReadable,
   });
-
   const readableDetails = erc7710Delegation ? (
     <Erc7710DelegationDisplay
       typedData={erc7710Delegation}
@@ -242,7 +239,6 @@ function SignatureRequestConfirmation({
       rawPayload={formatted.rawPayload}
     />
   );
-
   const advancedDetails = formatted.typedData ? (
     <VStack align="stretch" spacing={4}>
       <TypedDataDisplay
@@ -262,7 +258,6 @@ function SignatureRequestConfirmation({
       includeRawPayload={formatted.messageReadable}
     />
   );
-
   const rejectButton = (
     <Button
       variant="secondary"
@@ -320,7 +315,6 @@ function SignatureRequestConfirmation({
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
     .join("") || "?";
-
   return (
     <SignatureConfirmationScreen
       onBack={onBack}
@@ -389,10 +383,10 @@ function SignatureRequestConfirmation({
         {accountType === "safe" ? <ViewOnlySigningNotice message="Safe message signing is not supported yet. Use an owner account to sign as that owner." /> : accountType === "impersonator" ? <ViewOnlySigningNotice /> : isHardwareAccountType(accountType) ? <HardwareAccountSigningStatus accountType={accountType} active={isLedgerWaiting} /> : null}
       </VStack>}
       isInteractionLocked={isLedgerWaiting}
-      confirmAction={confirmButton}
+      confirmAction={disconnected === sigRequest.id && sigRequest.accountId ? <GridPlusReconnect key={sigRequest.id}
+        accountId={sigRequest.accountId} onRecovered={() => setDisconnected(undefined)} /> : confirmButton}
       rejectAction={canSign || accountType === "safe" ? rejectButton : undefined}
     />
   );
 }
-
 export default memo(SignatureRequestConfirmation);

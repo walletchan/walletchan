@@ -1,3 +1,4 @@
+import { GridPlusReconnect, GRIDPLUS_DISCONNECTED } from "@/components/GridPlus/GridPlusReconnect";
 import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
 import { SponsoredConfirmationScreen } from "../Rescue/SponsoredCalls";
 import { requestTarget } from "@/chrome/rescue/sponsoredTypes";
@@ -16,7 +17,6 @@ import type { FeePaymentQuoteSummary } from "@/components/FeePaymentSelector";
 import { EstimatedChangesHeading } from "@/components/RequestConfirmation/EstimatedChangesHeading";
 import { QueueNavigation } from "@/components/RequestConfirmation/QueueNavigation";
 import { RequestIdentity } from "@/components/RequestConfirmation/RequestIdentity";
-import { shouldConfirmSimulationFailure } from "@/components/RequestConfirmation/simulationFailure";
 import { BatchSetup } from "./BatchSetup";
 import { AdvancedDetails } from "./AdvancedDetails";
 import { getBatchActionSummary } from "./batchActionSummary";
@@ -156,6 +156,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
   const isValueMalformed = !!malformedValueInfo;
   const isCalldataMalformed = !!malformedCallInfo;
   const hasDeploymentCall = calls.some((call) => !call.to);
+  const reconnect = accountType === "gridplus" && actions.state === "error" && actions.error === GRIDPLUS_DISCONNECTED && batchRequest.accountId;
   const canSplitBatch = accountType !== "gridplus" && !isPrivacyRagequitBatch && !isIntakeValidating && isNonAtomic && !customConfirmHandler
     && !review.forceInclusion && calls.length > 0;
   const { canBatchAccount, unsupportedHardware, canConfirmBatch } =
@@ -302,7 +303,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
           />}
           actionSummary={batchActionSummary}
           state={actions.state}
-          error={actions.error}
+          error={reconnect ? "" : actions.error}
           warnings={<RequestWarnings
             borders={tokens.borders}
             simulationReverted={review.simulationReverted}
@@ -374,14 +375,12 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
           disabled: actions.state !== "ready" || actions.isRejecting || isIntakeValidating ||
             isValueMalformed || isCalldataMalformed || !!encodingError || hasDeploymentCall,
         }}
-        confirmAction={canConfirmBatch ? <ConfirmAction
+        confirmAction={reconnect ? <GridPlusReconnect key={batchRequest.id} accountId={reconnect}
+          onRecovered={() => actions.setState("ready")} /> : canConfirmBatch ? <ConfirmAction
           customConfirm={!!customConfirmHandler}
           authorizingDelegation={!rescueAccount && batchPlan.needsAuthorization}
           confirmDisabledReason={confirmDisabledReason}
-          simulationFailed={shouldConfirmSimulationFailure({
-            simulationReverted: review.simulationReverted,
-            gasEstimateFailed: review.anyTxMayRevert,
-          })}
+          simulationReverted={review.simulationReverted} gasEstimateFailed={review.anyTxMayRevert}
           submitting={actions.state === "submitting"}
           onConfirm={actions.handleConfirm}
         /> : rejectAction}

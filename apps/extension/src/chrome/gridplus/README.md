@@ -34,3 +34,9 @@ nonce checks reject stale envelopes. Encodings 6/7 retain full payload and
 decoder limits. See `tests/gridplus/authorization.test.ts` and `tests/eoaExecution/`.
 
 `executionPolicy.ts` owns the account-wide 7702 opt-out and in-process revision guards. `preferences.ts` owns trusted-UI mutation and the claimed disable-and-reject batch action. Missing `eip7702Disabled` preserves enabled behavior. Normal signing and zero-address delegation revocation remain available.
+
+`reconnect.ts` restores device trust using the saved key, device ID and relay.
+The trusted `gridPlusReconnect` route requires a live master session. Tickets in
+`transientState.ts` are document-bound, expire after two minutes and are cleared
+on session teardown. Recovery verifies both wallet UID and derived address.
+It has no import, credential update, signing or broadcast step.

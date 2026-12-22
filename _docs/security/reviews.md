@@ -226,6 +226,13 @@ Setup, credential decoding and offscreen validate the URL. Offscreen also
 checks the restored SDK base URL against that pairing on each request.
 Signing never takes a relay override from a dapp or falls back to another host.
 
+The wallet-UI-only `gridPlusReconnect` route requires master authorization.
+It uses the encrypted pairing for the selected account and accepts no device,
+key, relay or derivation overrides. A two-minute, document-bound operation
+checks the session, credential generation, account, wallet UID and derived
+address. Recovery cannot sign, broadcast or alter accounts. The user returns
+to the pending review and must explicitly confirm again.
+
 The background owns auth, request/account/chain pinning, wallet UID, credential
 generation and final release checks. The sole runtime SDK import is in offscreen;
 its service-worker message listener checks the exact background script URL and

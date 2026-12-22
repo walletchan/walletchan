@@ -30,6 +30,15 @@ a device prompt; a second operation waits until the upstream call settles.
 Immediately before broadcast, authority is checked again. Once submission starts,
 cancellation cannot undo it or discard its result.
 
+## Reconnect an existing account
+
+When the Lattice1 forgets a pairing, choose **Reconnect GridPlus** from the
+request. The wallet reuses the saved device ID and relay. Enter the code
+shown on the device, then return to review. Confirm again to sign. This
+requires master access and leaves existing accounts and credentials intact.
+Network failures and a different wallet or SafeCard do not trigger pairing.
+GridPlus dapp batches check connectivity before asynchronous handoff.
+
 ## Implemented scope and limits
 
 - Existing-wallet Add Account: device ID, direct pairing code, standard/account/

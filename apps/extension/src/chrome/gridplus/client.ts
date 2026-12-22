@@ -1,3 +1,4 @@
+import { GRIDPLUS_DISCONNECTED } from "../../lib/gridPlusRecovery";
 import { captureGridPlus7702Guard, isGridPlus7702Disabled, GRIDPLUS_7702_DISABLED_ERROR } from "./executionPolicy";
 import { GRIDPLUS_BUILD_ENABLED } from "../../app/buildFeatures";
 import { handleUnlockWallet } from "../authHandlers";
@@ -47,7 +48,7 @@ export async function withGridPlusClient<T>(input: { opId: string; account: Grid
     await guard();
     const client = gridPlusSdk.create(credential.privateKey, credential.relayUrl);
     client.timeout = 20_000;
-    if (await client.connect(credential.deviceId) !== true) throw new Error("Gridplus pairing was revoked. Add your Gridplus again.");
+    if (await client.connect(credential.deviceId) !== true) throw new Error(GRIDPLUS_DISCONNECTED);
     await guard();
     if (gridPlusWalletUid(client.getWalletUid()) !== input.account.walletUid) {
       throw new Error("Unlock the expected wallet or SafeCard on your Gridplus.");

@@ -19,7 +19,7 @@ async function harness() {
       signAndBroadcastGridPlusTransaction: async (input: unknown) => { calls.push(["device-tx", input]); return { txHash: "device" }; },
       signGridPlusAuthorization: async (input: unknown) => { calls.push(["device-auth", input]); return {}; },
     },
-    "../gridplus/client": { ensureGridPlusSigningSession: async () => { calls.push(["session"]); } },
+    "../gridplus/client": { withGridPlusClient: async (input: unknown) => { calls.push(["pairing", input]); }, ensureGridPlusSigningSession: async () => { calls.push(["session"]); } },
     "../gridplus/repository": { gridPlusSigningEpoch: () => "epoch-1" },
     "../batch/batchLocalKeyRecovery": { resolveLocalBatchPrivateKey: async (id: string) => { calls.push(["local-key", id]); return { ok: true, privateKey: "0x1234" }; } },
   };
@@ -53,6 +53,15 @@ test("GridPlus never resolves a local key and pins one epoch and account across 
   assert.deepEqual(h.calls.map((c) => c[0]), ["session", "device-auth", "device-tx"]);
   for (const call of h.calls.slice(1)) { assert.equal(call[1].expectedEpoch, "epoch-1"); assert.equal(call[1].account, account); }
   assert.throws(() => signer.signAndBroadcast({ chainId: 1 }), /reserved/);
+});
+
+test("asynchronous GridPlus batches check pairing before leaving review without signing", async () => {
+  const h = await harness();
+  const account = { id: "device", type: "gridplus" };
+  await h.module.resolveEoaExecutionSigner(account, "", "batch", { checkPairing: true });
+  assert.deepEqual(h.calls.map((call) => call[0]), ["session", "pairing"]);
+  assert.equal(h.calls[1][1].account, account);
+  assert.equal(h.calls[1][1].expectedEpoch, "epoch-1");
 });
 
 test("unsupported signer types cannot resolve an EOA execution adapter", async () => {
