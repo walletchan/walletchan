@@ -304,6 +304,44 @@ test("confirmation preserves all wallet authorities and final release races", as
       }
     }
 
+    for (const type of ["privateKey", "seedPhrase"] as const) {
+      await t.test(`flagged ${type} signs SIWE and typed data with normal validation`, async () => {
+        const message = [
+          "app.example wants you to sign in with your Ethereum account:",
+          address, "", "Sign in to continue.", "",
+          "URI: https://app.example/login", "Version: 1", "Chain ID: 1",
+          "Nonce: 7fa8fb32bc82a183b01192c456e2a3f5",
+          `Issued At: ${new Date().toISOString()}`,
+        ].join("\n");
+        const data = accountExecutionTypedData("0x3333333333333333333333333333333333333333");
+        for (const signature of [
+          { method: "personal_sign" as const, params: [message, address], chainId: 1 },
+          { method: "eth_signTypedData_v4" as const, params: [address, data], chainId: 1 },
+        ]) {
+          reset();
+          const id = `flagged-${type}-${signature.method}`;
+          const { account } = await queue(type, id, { signature, origin: "https://app.example" });
+          local.accounts = [{ ...account, compromised: true }];
+          hooks.privateKey = privateKey;
+          const result = await handlers.handleConfirmSignatureRequest(id, "master-password");
+          assert.equal(result.success, true, result.error);
+          assert.match(result.signature, /^0x[0-9a-f]+$/);
+          const { entries } = await historyRepository.getSignatureHistory();
+          assert.ok(entries.some((entry: { id: string }) => entry.id === `request:${id}`));
+          await historyRepository.clearSignatureHistory();
+        }
+        reset();
+        const { account } = await queue(type, "flagged-mismatch", {
+          signature: { method: "personal_sign", params: [message, address], chainId: 1 },
+          origin: "https://other.example",
+        });
+        local.accounts = [{ ...account, compromised: true }];
+        const rejected = await handlers.handleConfirmSignatureRequest("flagged-mismatch", "master-password");
+        assert.equal(rejected.success, false);
+        assert.match(rejected.error ?? "", /SIWE validation failed/);
+      });
+    }
+
     await t.test("ordinary third-party typed data remains reviewable for every signing account", async () => {
       for (const type of ["privateKey", "seedPhrase", "ledger", "trezor", "bankr"] as const) {
         reset();

@@ -58,8 +58,18 @@ test("account removal that wins the wallet-secret lock blocks a signed grant com
   assert.equal(committed, false);
 });
 
+test("marking a pinned local account compromised preserves its grant approval", async () => {
+  const result = await commitErc7715GrantForPinnedAccount({
+    pinned,
+    loadAccount: async () => ({ ...privateKeyAccount(), compromised: true as const }),
+    commit: async () => "approved",
+  });
+  assert.equal(result, "approved");
+});
+
 test("account conversion or replacement cannot inherit an already-signed grant", async () => {
   for (const replacement of [
+    { ...privateKeyAccount(), id: "account-2", compromised: true },
     { ...privateKeyAccount(), type: "seedPhrase" },
     {
       ...privateKeyAccount(),

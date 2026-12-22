@@ -6,3 +6,5 @@
 - prepare builds standard transfer calls or refreshes firm quotes, then resolves batching once per network. No signing happens here.
 - ReviewOverview shows exact debits and the shared recipient or estimated output. GroupReview checks each network’s recipient and delegation. Approvals appear in the expanded calls. SwapCallSummary pairs each trade with its quoted amounts.
 - GroupGas uses the Swap decision footer for one source network. For multiple networks each group has a native gas editor and the footer totals available estimates. ReviewScreen submits each group in order through the trusted Swap boundary. Dismissal never resumes or replays a plan. Check Activity for accepted work.
+
+- RescueReview.tsx handles compromised local accounts. It reviews one source network at a time and advances only after explicit submission. Each group retains its own minimum output, approvals and fee payer.

@@ -26,6 +26,7 @@ interface PrepareSameChainSwapOptions {
   chainId: number;
   slippageBps: number;
   deferBatch?: boolean;
+  rescueRecipient?: string;
   toast: ReturnType<typeof useThemedToast>;
 }
 
@@ -42,6 +43,7 @@ export async function prepareSameChainSwap({
   chainId,
   slippageBps,
   deferBatch,
+  rescueRecipient,
   toast,
 }: PrepareSameChainSwapOptions): Promise<PreparedSwapPlan | null> {
   let sellAmountWei: string;
@@ -80,7 +82,7 @@ export async function prepareSameChainSwap({
 
   const firmQuote = await new Promise<{
     success: boolean;
-    data?: SwapQuoteResponse;
+    data?: SwapQuoteResponse & { rescueOutput?: PreparedSwapTxEntry["rescueOutput"]; reviewExpiresAt?: number };
     error?: string;
   }>((resolve) => {
     chrome.runtime.sendMessage(
@@ -91,6 +93,7 @@ export async function prepareSameChainSwap({
         buyToken: buyTokenAddress.trim(),
         sellAmount: sellAmountWei,
         taker: fromAddress,
+        ...(rescueRecipient && { rescue: true, recipient: rescueRecipient }),
         slippageBps,
       },
       resolve,
@@ -216,6 +219,7 @@ export async function prepareSameChainSwap({
     },
     origin: `Swap ${sellToken.symbol.toUpperCase()} to ${buyTokenInfo.symbol.toUpperCase()}`,
     favicon: sellToken.logoUrl || null,
+    ...(rescueRecipient && { rescueOutput: firm.rescueOutput }),
     swapMeta: {
       sellTokenSymbol: sellToken.symbol,
       sellTokenLogo: sellToken.logoUrl || null,
@@ -231,7 +235,12 @@ export async function prepareSameChainSwap({
     chainId,
     fromAddress,
   });
+  if (rescueRecipient) {
+    if (!firm.rescueOutput || !firm.reviewExpiresAt) throw Error("Refresh the receiver quote.");
+    for (const entry of transactions) entry.reviewExpiresAt = firm.reviewExpiresAt;
+  }
   return {
+    ...(rescueRecipient && { expiresAt: firm.reviewExpiresAt }),
     transactions,
     batchTx,
     delegation,

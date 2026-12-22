@@ -10,7 +10,7 @@ import {
   groupActivityByDate,
   isShieldActivityTransaction,
 } from "../../src/components/Activity/activityModel";
-import { buildActivityAddressLabels, isGroupedSwap } from "../../src/components/Activity/activityIdentityModel";
+import { buildActivityAddressLabels, getBatchSendIdentity, isGroupedSwap } from "../../src/components/Activity/activityIdentityModel";
 import { isTransactionVisibleInActivityScope } from "../../src/components/Activity/activityScopeModel";
 
 const transaction = (
@@ -486,6 +486,19 @@ test("the bridge intent survives a router descriptor without changing standalone
   assert.equal(getActivityPresentation({ ...tx, swapMeta: undefined }).intent, "Bridge ETH → Base");
   assert.equal(getActivityPresentation(transaction({ clearSignedMeta: router })).intent, router.intent);
   assert.equal(getActivityPresentation(transaction({ swapMeta: pair, clearSignedMeta: router })).intent, "Swap ETH → USDC");
+});
+
+test("grouped Send uses ordered symbols, including tokens beyond the logo stack", () => {
+  const batch = transaction({ origin: "Send 4 tokens", functionName: "Batch: transfer, transfer, transfer, transfer" });
+  const sendTokens = ["USDC", "ETH", "UNI", "wstETH"].map(symbol => ({ symbol }));
+  assert.deepEqual(getActivityPresentation({ ...batch, sendTokens }), {
+    intent: batch.origin, context: "USDC, ETH, UNI, wstETH", originHostname: null, value: null, compactValue: null,
+  });
+  assert.equal(getBatchSendIdentity({ ...batch, sendTokens })?.action, "Send USDC, ETH, UNI, wstETH");
+  assert.equal(getActivityPresentation(batch).context, "Base");
+  assert.equal(getActivityPresentation({ ...batch, sendTokens: [{ native: true }, { symbol: "USDC" }] }).context, "ETH, USDC");
+  const dapp = transaction({ functionName: batch.functionName });
+  assert.equal(getActivityPresentation(dapp).context, "app.example.com");
 });
 
 test("grouped Activity uses the output mark and preserves input identity when available", () => {

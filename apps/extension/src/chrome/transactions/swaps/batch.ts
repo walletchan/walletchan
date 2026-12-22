@@ -61,7 +61,7 @@ export async function handleExecuteSwapBatch(
   const functionNames = originalTransactions
     .map((transaction) => transaction.functionName || transaction.origin)
     .join(", ");
-  const { swapMeta, bridge, origin, favicon } = groupHistoryMetadata(originalTransactions);
+  const { origin, favicon, ...historyMeta } = groupHistoryMetadata(originalTransactions);
 
   const { estimateGasLimitWithBuffer } = await import("../../gasEstimation");
   const buffered = await estimateGasLimitWithBuffer(
@@ -107,8 +107,7 @@ export async function handleExecuteSwapBatch(
     pending,
     apiKey,
     `Batch: ${functionNames}`,
-    swapMeta,
-    bridge,
+    historyMeta,
     effectLease,
     swapReviewGuard(originalTransactions),
   );

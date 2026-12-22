@@ -94,3 +94,5 @@ their existing letter/empty treatments. `lib/browserFavicon.ts` builds local
 Chromium cache sources. `remoteImagePolicy.ts` blocks legacy public favicon
 lookup URLs before renderer or background fetches. Tests live in
 `tests/avatar/faviconPrivacy.test.ts` and `tests/preview/faviconPrivacy.test.ts`.
+
+- [Rescue](Rescue/README.md) owns compromised-account settings and the full-tab recovery flow.

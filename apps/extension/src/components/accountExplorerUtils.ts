@@ -1,6 +1,6 @@
 import type { Account } from "@/chrome/types";
 import type { NetworksInfo } from "@/types";
-import { getResolvedChainById } from "@/lib/chains";
+import { getResolvedChainById, type ResolvedChain } from "@/lib/chains";
 import {
   ETHERSCAN_URL,
   DEBANK_URL,
@@ -14,6 +14,13 @@ export interface AccountDashboardLink {
   name: string;
   iconSrc: string;
   href: string;
+}
+
+export function orderAccountExplorerChains(chains: ResolvedChain[], preferredChainId?: number): ResolvedChain[] {
+  if (preferredChainId === undefined) return chains;
+  const index = chains.findIndex((chain) => chain.chainId === preferredChainId && chain.explorer);
+  if (index <= 0) return chains;
+  return [chains[index], ...chains.slice(0, index), ...chains.slice(index + 1)];
 }
 
 export function getDefaultAccountExplorerUrl(address: string, explorer = ETHERSCAN_URL): string {

@@ -22,6 +22,7 @@ import type {
 } from "./swapViewTypes";
 
 interface SwapFormScreenProps {
+  recipientField?: React.ReactNode;
   fromAddress: string;
   accountType: SwapAccountType;
   sellToken: PortfolioToken | null;
@@ -164,6 +165,7 @@ export function SwapFormScreen(props: SwapFormScreenProps) {
             />
           </Box>
 
+          {props.recipientField}
           <SwapQuoteSection
             quote={props.quote}
             bridgeQuote={props.bridgeQuote}

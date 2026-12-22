@@ -27,6 +27,8 @@ export interface SwapConfirmationProps {
   /** Render only the shared swap overview and calls inside a Bunker review. */
   embedded?: boolean;
   transactionDetails?: ReactNode;
+  /** Extra outcome rows above the transaction disclosure for a custom destination. */
+  destinationDetails?: ReactNode;
   onRefreshBunkerSwap?: (context: import("@/chrome/safeBunker/swapContext").BunkerSwapContext) => void;
   bunkerAccount?: SafeBunkerAccount;
   isPopup?: boolean;
@@ -114,6 +116,7 @@ export interface SwapConfirmationProps {
 }
 
 export interface SwapViewProps {
+  rescueAccount?: import("@/chrome/types").Account;
   resumeSwap?: import("./useBunkerSwapPresentation").BunkerSwapResume;
   onRefreshBunkerSwap?: (context: import("@/chrome/safeBunker/swapContext").BunkerSwapContext) => void;
   bunkerAccount?: SafeBunkerAccount;

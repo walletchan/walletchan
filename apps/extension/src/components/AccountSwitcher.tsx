@@ -10,6 +10,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { FullScreenPickerLayer } from "@/components/FullScreenPickerLayer";
 import MiddleTruncatedAddress from "@/components/MiddleTruncatedAddress";
 import { useAccountIdentityLabels } from "@/hooks/useAccountIdentityLabels";
+import { truncateAddress } from "@/lib/addressUtils";
 import type { ResolvedChain } from "@/lib/chains";
 
 interface AccountSwitcherProps {
@@ -18,8 +19,10 @@ interface AccountSwitcherProps {
   explorerChains: ResolvedChain[];
   onAccountSelect: (account: Account) => void;
   onSelectAll?: () => void;
+  selectionOnly?: boolean;
   disabled?: boolean;
   onAddAccount?: () => void;
+  addAccountLabel?: string;
   onAccountSettings?: (account: Account) => void;
   onShowQr?: () => void;
   isPickerOpen?: boolean;
@@ -45,8 +48,10 @@ function AccountSwitcher({
   explorerChains,
   onAccountSelect,
   onSelectAll,
+  selectionOnly = false,
   disabled,
   onAddAccount,
+  addAccountLabel,
   onAccountSettings,
   onShowQr,
   isPickerOpen: controlledPickerOpen,
@@ -61,6 +66,8 @@ function AccountSwitcher({
     resolveAddresses: activeAccount ? [activeAccount.address] : [],
     priorityAddress: activeAccount?.address,
   });
+
+  const name = activeAccount && getDisplayName(activeAccount);
 
   const setPickerOpen = useCallback(
     (isOpen: boolean) => {
@@ -133,9 +140,11 @@ function AccountSwitcher({
           >
             <AccountAvatar account={activeAccount} ensAvatar={getEnsAvatar(activeAccount)} size={36} />
             <VStack align="stretch" spacing={0.5} minW={0} flex={1}>
-              <Text color="fg.primary" fontSize="md" fontWeight="600" lineHeight="1.3" noOfLines={1}>
-                {getDisplayName(activeAccount)}
-              </Text>
+              {(!selectionOnly || name !== truncateAddress(activeAccount.address)) && (
+                <Text color="fg.primary" fontSize="md" fontWeight="600" lineHeight="1.3" noOfLines={1}>
+                  {name}
+                </Text>
+              )}
               <HStack minW={0} spacing={0} pe={6} color="fg.secondary">
                 <Flex minW={0} flex={1}>
                   <MiddleTruncatedAddress address={activeAccount.address} />
@@ -179,11 +188,13 @@ function AccountSwitcher({
             activeAccount={activeAccount}
             title="Choose account"
             mode="select"
+            selectionOnly={selectionOnly}
             onBack={() => closePicker()}
             onAccountSelect={selectAccount}
             onSelectAll={onSelectAll && (() => { onSelectAll(); closePicker(); })}
             onAccountSettings={onAccountSettings && openAccountSettings}
             onAddAccount={onAddAccount && addAccount}
+            addAccountLabel={addAccountLabel}
             onAccountsReordered={onAccountsReordered}
           />
         </FullScreenPickerLayer>

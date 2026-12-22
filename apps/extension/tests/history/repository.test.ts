@@ -107,6 +107,24 @@ test("IndexedDB history migrates, compacts, pages, hydrates, and protects active
       chainId: 8453,
     });
 
+    const outgoing = {
+      token: ADDRESS_B, counterparty: ADDRESS_A, direction: "out" as const,
+      amountWei: "10", symbol: "USDC", logoUrl: "/usdc.png",
+    };
+    await repository.addTxToHistory(transaction("batch", {
+      status: "success", origin: "Send 2 tokens", assetChanges: {
+        version: 2, blockNumber: "10", nativeDelta: "-12",
+        erc20Transfers: [{ ...outgoing, direction: "in", symbol: "IGNORE" }, outgoing, outgoing],
+      },
+    }));
+    const [batch] = (await repository.getTxHistoryPage({ ownerAddress: ADDRESS_A })).items;
+    assert.deepEqual(batch.sendTokens, [{ native: true }, { symbol: "USDC", logoUrl: "/usdc.png" }]);
+    assert.deepEqual(batch.assetChanges?.erc20Transfers, []);
+    const selected = [{ symbol: "ABC" }, { symbol: "ETH", native: true }];
+    await repository.updateTxInHistory("batch", { sendTokens: selected });
+    assert.deepEqual((await repository.getTxHistoryPage({ limit: 1 })).items[0].sendTokens, selected);
+    assert.deepEqual((await repository.getTxById("batch"))?.sendTokens, selected);
+
     await maintenance.clearTxHistoryForAddresses([ADDRESS_A]);
     assert.deepEqual(await repository.getTxHistory(), []);
     await database.resetHistoryDatabaseConnectionForTests();

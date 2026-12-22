@@ -72,6 +72,7 @@ export interface SwapQuoteParams {
   buyToken: string;
   sellAmount: string;
   taker: string;
+  recipient?: string;
   slippageBps?: number;
 }
 

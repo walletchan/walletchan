@@ -1,5 +1,6 @@
 import { SAFE_4337_MODULE, SAFE_MODULE_SETUP } from "@walletchan/shared/safe4337";
 import { publishBunkerDeployment, ensureBunkerDeploymentHistory } from "./deploymentPublication";
+import { requireOrdinaryRetrySigner } from "../rescue/ordinarySigner";
 import { broadcastBunkerBytes } from "./broadcast";
 import { TransactionReceiptNotFoundError, concatHex, decodeEventLog, decodeFunctionData, encodeAbiParameters, encodeFunctionData, getCreate2Address, keccak256, parseAbi, zeroAddress, type Hex, type PublicClient, type TransactionReceipt } from "viem";
 import { getAccounts, setActiveAccountId } from "../accountStorage";
@@ -111,7 +112,14 @@ export async function deployBunker(id: string, payerId: string, gas: GasOverride
       catch (e) { if (!(e instanceof Error) || e.message !== "Safe deployment reverted. Retry with the same identity.") throw e; }
       const receipt = await client.getTransactionReceipt({ hash: state.plan.deploymentHash }).catch(() => null);
       if (!receipt && state.plan.raw && keccak256(state.plan.raw) === state.plan.deploymentHash) {
-        await withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => { current(); await verifyBunkerInfrastructure(client, state!.chainId); current(); await broadcastBunkerBytes(client, state!.plan.raw!); });
+        const { raw, deploymentHash } = state.plan;
+        await withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {
+          current();
+          await verifyBunkerInfrastructure(client, state!.chainId);
+          await requireOrdinaryRetrySigner(raw, deploymentHash, state!.chainId, address);
+          current();
+          await broadcastBunkerBytes(client, raw);
+        });
         await publishBunkerDeployment(state, current, true); return state;
       }
       if (!receipt || receipt.status !== "reverted") throw new Error("Check pending deployment before retrying");

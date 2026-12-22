@@ -18,7 +18,8 @@ at the direct local-swap broadcast boundary.
 direct routing and the selected-endpoint/account rechecks at the unsigned
 developer-RPC swap boundary.
 `swapHistoryMetadata.test.ts` keeps approval-first batches titled by their
-final reviewed action while retaining swap/bridge metadata priority.
+final reviewed action while retaining swap/bridge metadata priority. It also
+checks symbol order and the three-icon limit for grouped Send entries.
 
 `swapReview.test.ts` exercises the submission gates with simulated time, RPC,
 signers and history failures. `hardwareSwap.test.ts` covers expiry during both
@@ -28,3 +29,6 @@ The mirrored background router tests freeze one transaction-confirm claim for
 immediate/background Bankr and local private-key/seed paths, exact sender-tab
 fallback, account-locked swap arguments, and the internal-operation reset
 barrier before swap effects.
+
+- rescueSwap.test.ts exercises quote binding, modified approvals and output
+  claims, routed bridge receivers, and canonical grouped transfer checks.

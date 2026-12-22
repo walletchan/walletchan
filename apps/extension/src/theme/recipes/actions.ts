@@ -29,7 +29,7 @@ export function buildButton(t: ThemeTokens) {
     },
     variants: {
       dangerSolid: buildDangerSolid(t, pressActive),
-      // The only filled action color in Midnight.
+      // Ordinary actions. Review and confirmation footers use brand.
       primary: {
         bg: "accent.primary",
         color: "accentFg.primary",
@@ -115,10 +115,7 @@ export function buildButton(t: ThemeTokens) {
           ...disabled,
         },
       },
-      // Legacy primary-action alias. Existing confirmation surfaces use the
-      // historical Bauhaus "highlight" button for Confirm/Send/Save. Midnight
-      // maps that action rank to the same blue fill as `primary`; amber remains
-      // available through accent/status tokens for non-action emphasis.
+      // Legacy alias for primary in Midnight. Use brand for amber actions.
       highlight: {
         bg: "accent.primary",
         color: "accentFg.primary",
@@ -141,7 +138,7 @@ export function buildButton(t: ThemeTokens) {
         },
       },
       // Warm Midnight commitment action. Amber marks product-entry, mascot-led
-      // brand moments, explicit saved-state commitments, and final decisions.
+      // brand moments, saved changes, transaction reviews and final decisions.
       brand: {
         bg: "accent.highlight",
         color: "accentFg.highlight",

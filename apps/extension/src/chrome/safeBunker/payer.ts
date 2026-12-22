@@ -1,3 +1,5 @@
+import { requireOrdinarySigner } from "../rescue/ordinarySigner";
+import { rescueOnly } from "@/chrome/rescue/policy";
 import { getAccountById } from "../accountStorage";
 import { getLocalPrivateKeyForAccount } from "../accounts/localKeyResolver";
 import { isSafeExecutorAccount } from "../safe/accountTypePolicy";
@@ -18,6 +20,7 @@ import type { BunkerAccess } from "./access";
 
 export async function bunkerPayer(id: string, expected?: string) {
   const account = await getAccountById(id);
+  if (account?.compromised) throw new Error(rescueOnly);
   if (!account || !isSafeExecutorAccount(account) || (expected && account.address.toLowerCase() !== expected)) throw new Error("Choose a private-key, seed-phrase, Ledger or Trezor gas payer");
   return account;
 }
@@ -58,6 +61,7 @@ export async function submitBunkerOuter(input: {
   if (privateKeyToAccount(key).address.toLowerCase() !== payer.address.toLowerCase()) throw new Error("Gas payer key does not match account");
   const { client } = createLocalSignerClient(input.chainId, key, input.rpc);
   return withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {
+    await requireOrdinarySigner(payer.address, input.chainId);
     input.current();
     const prepared = await client.prepareTransactionRequest({ type: "eip1559", chainId: input.chainId, parameters: ["nonce"], to: input.to, data: input.data, value: 0n,
       gas: BigInt(tx.gas), maxFeePerGas: BigInt(tx.maxFeePerGas), maxPriorityFeePerGas: BigInt(tx.maxPriorityFeePerGas) });

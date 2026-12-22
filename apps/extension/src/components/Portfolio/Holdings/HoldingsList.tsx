@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { Box, Button, Text } from "@chakra-ui/react";
 import type { DefiPosition } from "@/chrome/portfolio/api";
 import { DefiPositionRow } from "@/components/PortfolioHoldingRows";
@@ -16,12 +16,7 @@ import { LowValueAssetsSection } from "./LowValueAssetsSection";
 import { ProgressiveListSentinel } from "./ProgressiveListSentinel";
 import type { AssetDisplayRow, AssetRowPresentationProps } from "./types";
 
-interface HoldingsListProps extends AssetRowPresentationProps {
-  primaryAssetRows: AssetDisplayRow[];
-  primaryAssetRowCount: number;
-  lowValueAssetRows: AssetDisplayRow[];
-  lowValueAssetRowCount: number;
-  lowValueTotalUsd: number;
+interface TableProps {
   filteredDefiPositions: DefiPosition[];
   defiPositionCount: number;
   loading: boolean;
@@ -31,14 +26,22 @@ interface HoldingsListProps extends AssetRowPresentationProps {
   onShowAllNetworks?: () => void;
   searchQuery: string;
   view: "all" | "assets" | "positions";
+  hasMore: boolean;
+  remainingCount: number;
+  onLoadMore: () => void;
+}
+
+interface HoldingsListProps extends AssetRowPresentationProps, TableProps {
+  primaryAssetRows: AssetDisplayRow[];
+  primaryAssetRowCount: number;
+  lowValueAssetRows: AssetDisplayRow[];
+  lowValueAssetRowCount: number;
+  lowValueTotalUsd: number;
   showLowValueTokens: boolean;
   lowValueLoading: boolean;
   lowValueDisclosureRef: RefObject<HTMLDivElement>;
   onToggleLowValueTokens: () => void;
   onLowValueAnimationComplete: () => void;
-  hasMore: boolean;
-  remainingCount: number;
-  onLoadMore: () => void;
 }
 
 export function HoldingsList({
@@ -47,6 +50,51 @@ export function HoldingsList({
   lowValueAssetRows,
   lowValueAssetRowCount,
   lowValueTotalUsd,
+  showLowValueTokens,
+  lowValueLoading,
+  lowValueDisclosureRef,
+  onToggleLowValueTokens,
+  onLowValueAnimationComplete,
+  ...props
+}: HoldingsListProps) {
+  const showAssets = props.view !== "positions";
+  const hasVisibleAssets = showAssets && (primaryAssetRowCount > 0 || lowValueAssetRowCount > 0);
+  return (
+    <HoldingsTable {...props} hasVisibleAssets={hasVisibleAssets}>
+      {showAssets &&
+        primaryAssetRows.map((row, index) => (
+          <AssetRow
+            key={
+              row.kind === "aggregate"
+                ? `aggregated-${row.symbol.toLowerCase()}`
+                : `${row.token.chainId}-${row.token.contractAddress}-${index}`
+            }
+            row={row}
+            {...props}
+          />
+        ))}
+
+      {showAssets && lowValueAssetRowCount > 0 && (
+        <LowValueAssetsSection
+          rows={lowValueAssetRows}
+          rowCount={lowValueAssetRowCount}
+          totalValueUsd={lowValueTotalUsd}
+          isExpanded={showLowValueTokens}
+          isLoading={lowValueLoading}
+          hasVisiblePositions={props.view !== "assets" && props.defiPositionCount > 0}
+          disclosureRef={lowValueDisclosureRef}
+          onToggle={onToggleLowValueTokens}
+          onAnimationComplete={onLowValueAnimationComplete}
+          {...props}
+        />
+      )}
+    </HoldingsTable>
+  );
+}
+
+export function HoldingsTable({
+  children,
+  hasVisibleAssets = false,
   filteredDefiPositions,
   defiPositionCount,
   loading,
@@ -56,20 +104,17 @@ export function HoldingsList({
   onShowAllNetworks,
   searchQuery,
   view,
-  showLowValueTokens,
-  lowValueLoading,
-  lowValueDisclosureRef,
-  onToggleLowValueTokens,
-  onLowValueAnimationComplete,
   hasMore,
   remainingCount,
   onLoadMore,
-  ...rowPresentation
-}: HoldingsListProps) {
-  const showAssets = view !== "positions";
+  hideValue,
+  formatUsd,
+  resolveLogo,
+}: TableProps & Pick<AssetRowPresentationProps, "hideValue" | "formatUsd" | "resolveLogo"> & {
+  children?: ReactNode;
+  hasVisibleAssets?: boolean;
+}) {
   const showPositions = view !== "assets";
-  const hasVisibleAssets =
-    showAssets && (primaryAssetRowCount > 0 || lowValueAssetRowCount > 0);
   const hasAnyPositions = showPositions && defiPositionCount > 0;
   const hasRenderedPositions =
     hasAnyPositions && filteredDefiPositions.length > 0;
@@ -117,33 +162,7 @@ export function HoldingsList({
         </Box>
       ) : (
         <>
-          {showAssets &&
-            primaryAssetRows.map((row, index) => (
-              <AssetRow
-                key={
-                  row.kind === "aggregate"
-                    ? `aggregated-${row.symbol.toLowerCase()}`
-                    : `${row.token.chainId}-${row.token.contractAddress}-${index}`
-                }
-                row={row}
-                {...rowPresentation}
-              />
-            ))}
-
-          {showAssets && lowValueAssetRowCount > 0 && (
-            <LowValueAssetsSection
-              rows={lowValueAssetRows}
-              rowCount={lowValueAssetRowCount}
-              totalValueUsd={lowValueTotalUsd}
-              isExpanded={showLowValueTokens}
-              isLoading={lowValueLoading}
-              hasVisiblePositions={hasAnyPositions}
-              disclosureRef={lowValueDisclosureRef}
-              onToggle={onToggleLowValueTokens}
-              onAnimationComplete={onLowValueAnimationComplete}
-              {...rowPresentation}
-            />
-          )}
+          {children}
 
           {hasRenderedPositions && view === "all" && (
             <Box
@@ -166,9 +185,9 @@ export function HoldingsList({
               <DefiPositionRow
                 key={`defi-${position.protocol}-${position.name}-${index}`}
                 position={position}
-                hideValue={rowPresentation.hideValue}
-                formatUsd={rowPresentation.formatUsd}
-                resolveLogo={rowPresentation.resolveLogo}
+                hideValue={hideValue}
+                formatUsd={formatUsd}
+                resolveLogo={resolveLogo}
               />
             ))}
 

@@ -73,7 +73,7 @@ export async function handleExecuteSwapWithFeeToken(
     };
   }
 
-  const { origin, favicon, swapMeta, bridge } = groupHistoryMetadata(args.originalTransactions);
+  const { origin, favicon, ...historyMeta } = groupHistoryMetadata(args.originalTransactions);
   const bundleId = crypto.randomUUID();
   let pending = pinnedBatchTxRequest(account, {
     id: bundleId,
@@ -125,7 +125,7 @@ export async function handleExecuteSwapWithFeeToken(
     functionNames,
     effectLease,
     quote,
-    historyMeta: { swapMeta, bridge },
+    historyMeta,
   });
   return { ...result, txIds: [bundleId] };
 }

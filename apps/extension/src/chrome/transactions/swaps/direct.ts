@@ -177,8 +177,7 @@ async function executeBankrSwap(
       pending,
       apiKey,
       entry.functionName,
-      entry.swapMeta,
-      entry.bridge,
+      { swapMeta: entry.swapMeta, bridge: entry.bridge },
       undefined,
       assertCurrent,
     );

@@ -10,6 +10,8 @@ export interface SwapTxEntry {
   bridge?: BridgeMeta;
   /** Transient limit for the reviewed group across all signer paths. Never persisted. */
   reviewExpiresAt?: number;
+  /** Worker-pinned quote or a direct transfer. Never stored in Activity. */
+  rescueOutput?: { recipient: string; token: string; minimum: string; chainId: number; quoteKey?: string };
 }
 
 export interface SwapAccountLock {

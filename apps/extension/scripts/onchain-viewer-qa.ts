@@ -62,7 +62,7 @@ try {
       }),
     );
   }
-  async function inspect(page: Page) {
+  const inspect = async (page: Page) => {
     try {
       await page.waitForURL(/(?:viewer|ens-error)\.html/, { timeout: 25000 });
       assert.equal(new URL(page.url()).pathname, "/viewer.html");
@@ -103,17 +103,17 @@ try {
         );
       throw e;
     }
-  }
-  async function open(name: string) {
+  };
+  const open = async (name: string) => {
     const page = await context.newPage();
     await page.goto("http://" + name + "/").catch(() => {});
     return { page, frame: await inspect(page) };
-  }
+  };
   const accounts = (frame: Frame): Promise<string[]> =>
     frame.evaluate(() =>
       (window as any).ethereum.request({ method: "eth_accounts" }),
     );
-  async function connect(frame: Frame, name: string) {
+  const connect = async (frame: Frame, name: string) => {
     await frame.page().bringToFront();
     const popup = context.waitForEvent("page", { timeout: 15000 });
     await frame
@@ -140,7 +140,7 @@ try {
     );
     if (!p.isClosed()) await p.close();
     return result;
-  }
+  };
   const b = await open("ethereumrock.gwei");
   const a = await open("poidh.wei");
   assert.deepEqual(await accounts(a.frame), []);

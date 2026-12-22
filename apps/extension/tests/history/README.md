@@ -6,7 +6,8 @@ These tests mirror `src/chrome/history/`:
   dependencies, root clutter, and per-module audit budgets.
 - `repository.test.ts` protects the released `txHistory` key and shape,
   newest-first 50-entry cap, serialized updates, notifications, stale-entry
-  policy, and case-insensitive per-account cleanup.
+  policy, case-insensitive per-account cleanup, and compact grouped Send
+  icons from stored hints or older receipts.
 - `assetExtraction.test.ts` protects fungible Transfer-log filtering, numeric
   coercion, the narrow ERC-5792 receipt projection, and backfill eligibility.
 - `sendRecipient.test.ts` covers native/token/sponsored payee capture for all

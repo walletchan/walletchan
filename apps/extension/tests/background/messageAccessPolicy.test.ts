@@ -1,3 +1,4 @@
+import { BACKGROUND_RESCUE_MESSAGE_TYPES } from "../../src/chrome/background/rescueRouter";
 import { BACKGROUND_SAFE_BUNKER_MESSAGE_TYPES } from "../../src/chrome/background/safeBunkerRouter";
 // Background audience and route-completeness contract.
 import assert from "node:assert/strict";
@@ -79,6 +80,7 @@ test("every main background route has exactly one explicit audience", async () =
     ...source.matchAll(/^ {4}case ["']([^"']+)["']/gm),
   ].map((match) => match[1]);
   const delegatedRouteGroups = [
+    BACKGROUND_RESCUE_MESSAGE_TYPES,
     BACKGROUND_AUTH_MESSAGE_TYPES,
     BACKGROUND_BANKR_CREDENTIAL_MESSAGE_TYPES,
     BACKGROUND_ONBOARDING_MESSAGE_TYPES,

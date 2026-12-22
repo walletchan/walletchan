@@ -10,7 +10,10 @@ import {
 import type { GasEstimateTiers } from "@/chrome/gasEstimation";
 import { GAS_TIER_ACCENT } from "./GasEstimate/model/tierPresentation";
 
+export type FeeEstimate = { gasUsed: bigint; baseFee: bigint };
+
 interface GasTierPickerProps {
+  estimate?: FeeEstimate;
   /** Per-preset fee pairs (Slow / Normal / Fast). Undefined while loading. */
   tiers?: GasEstimateTiers;
   /** Total gasLimit across all calls (single tx → its limit; batch → sum). */
@@ -129,6 +132,7 @@ function formatPreviewUsd(weiCost: bigint, priceUsd: number | null): string | nu
 export default function GasTierPicker({
   tiers,
   gasLimit,
+  estimate,
   nativePriceUsd,
   selected,
   onChange,
@@ -141,12 +145,16 @@ export default function GasTierPicker({
   // Per-button cost preview keyed by tier. Computed once per render — cheap.
   const previewCosts = useMemo(() => {
     if (!tiers || !gasLimit) return null;
-    return {
-      slow: gasLimit * BigInt(tiers.slow.maxFeePerGas),
-      standard: gasLimit * BigInt(tiers.standard.maxFeePerGas),
-      fast: gasLimit * BigInt(tiers.fast.maxFeePerGas),
+    const cost = (tier: GasEstimateTiers["standard"]) => {
+      const cap = BigInt(tier.maxFeePerGas);
+      if (estimate) {
+        const price = estimate.baseFee + BigInt(tier.maxPriorityFeePerGas);
+        if (price <= cap) return estimate.gasUsed * price;
+      }
+      return gasLimit * cap;
     };
-  }, [tiers, gasLimit]);
+    return { slow: cost(tiers.slow), standard: cost(tiers.standard), fast: cost(tiers.fast) };
+  }, [tiers, gasLimit, estimate]);
 
   if (layout === "menu") {
     return (

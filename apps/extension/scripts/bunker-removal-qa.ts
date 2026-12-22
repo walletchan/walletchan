@@ -14,13 +14,11 @@ const node = spawn("anvil", ["--port", String(port), "--host", "127.0.0.1", "--c
 const client = createPublicClient({ cacheTime: 0, transport: http(rpc, { retryCount: 0 }) });
 // Disposable compatibility proxy: never touches the user's configured browser/profile.
 const proxyRpc = `http://127.0.0.1:${port + 1000}`;
-let logRequests = 0;
 const proxy = createServer(async (req, res) => {
   try {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(Buffer.from(chunk));
     const body = Buffer.concat(chunks).toString(), request = JSON.parse(body);
-    if (request.method === "eth_getLogs") logRequests++;
     if (request.method === "eth_blockNumber" || request.method === "eth_getLogs") {
       res.writeHead(400, { "content-type": "application/json" });
       res.end(JSON.stringify({ jsonrpc: "2.0", id: request.id, error: { code: -32601, message: "fixture method unavailable" } }));

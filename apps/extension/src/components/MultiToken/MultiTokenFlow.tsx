@@ -5,6 +5,7 @@ import { formatUnits } from "viem";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
 import { AppHeader, AppScreen, ScreenBody, StickyActionBar } from "@/components/ui";
 import { FromAccountDisplay } from "@/components/FromAccountDisplay";
+import { supportsRescueChain } from "@/chrome/rescue/capabilities";
 import { useNetworks } from "@/contexts/NetworksContext";
 import { getVisibleChains } from "@/lib/chains";
 import { useThemedToast } from "@/hooks/useThemedToast";
@@ -17,12 +18,15 @@ import type { useBuyTokenData } from "../Swap/useBuyTokenData";
 import { SendFooter, type SendFooterContext } from "../Transfer/SendFooter";
 import { AmountList } from "./AmountList";
 import { AssetPicker } from "./AssetPicker";
+import { useRescueRecipient } from "../Swap/useRescueRecipient";
+import { RescueReview } from "./RescueReview";
 import { ReviewScreen } from "./ReviewScreen";
 import { prepare, type Review, type Signer } from "./prepare";
 import { usePrices } from "./usePrices";
 import { amountIssue, assetKey, balanceSlider, createInputAsset, impact, isFunded, totalOutput, type InputAsset, type Output } from "./model";
 
 type Props = {
+  rescueAccount?: import("@/chrome/types").Account;
   signer: Signer;
   holdings: PortfolioToken[];
   initialToken: PortfolioToken | null;
@@ -53,9 +57,10 @@ export default function MultiTokenFlow(props: Props) {
   const { networksInfo } = useNetworks();
   const chains = new Map(getVisibleChains(networksInfo, accountType).map((chain) => [chain.chainId, chain.name]));
   const network = (id: number) => chains.get(id) ?? "Chain " + id;
-  const assets = new Map(holdings.filter((token) => chains.has(token.chainId) && isFunded(token))
+  const supported = (chainId: number) => chains.has(chainId) && (!props.rescueAccount || supportsRescueChain(chainId));
+  const assets = new Map(holdings.filter((token) => supported(token.chainId) && isFunded(token))
     .map((token) => [assetKey(token), token]));
-  if (initialToken && chains.has(initialToken.chainId) && isFunded(initialToken)) {
+  if (initialToken && supported(initialToken.chainId) && isFunded(initialToken)) {
     assets.set(assetKey(initialToken), initialToken);
   }
   const [items, setItems] = useState<InputAsset[]>([]);
@@ -74,7 +79,9 @@ export default function MultiTokenFlow(props: Props) {
   const [busy, setBusy] = useState(false);
   const [review, setReview] = useState<Review | null>(null);
   const swap = props.mode === "swap" ? props : null;
-  const recipient = props.mode === "send" ? props.address : null;
+  const rescue = !!props.rescueAccount;
+  const destination = useRescueRecipient(swap?.rescueAccount, swap?.chainId ?? 1);
+  const recipient = props.mode === "send" ? props.address : destination.address ?? null;
   const { buyTokenAddress, buyTokenInfo, buyTokenPriceUsd, buyTokenLogoURI } = swap?.buy ?? {};
   const chainId = swap?.chainId;
   const slippageBps = swap?.slippage;
@@ -87,17 +94,17 @@ export default function MultiTokenFlow(props: Props) {
   const quoted = output && prices.length === items.length && items.length > 0;
   const total = quoted ? totalOutput(prices) : undefined;
   const worst = quoted ? Math.max(0, ...items.map((item, i) => impact(item, prices[i].buyAmount, output!) ?? 0)) : null;
-  const decision = useImpactAcknowledgement(worst, JSON.stringify([key, prices]));
+  const decision = useImpactAcknowledgement(worst, JSON.stringify([key, prices, recipient]));
   const mismatch = props.mode === "send" && props.expectedChainId != null &&
     items.some(({ token }) => token.chainId !== props.expectedChainId);
-  const allowed = !mismatch && items.every(({ token }) => chains.has(token.chainId));
-  const ready = !busy && allowed && items.length >= 2 && items.every((item) => !amountIssue(item)) &&
+  const allowed = !mismatch && items.every(({ token }) => supported(token.chainId));
+  const ready = !busy && destination.valid && allowed && items.length >= 2 && items.every((item) => !amountIssue(item)) &&
     (swap ? !!quoted && !decision.blocked : !!recipient);
   const stage = async () => {
     if (!ready) return;
     setBusy(true);
     try {
-      setReview(await prepare({ items, signer, recipient, output, prices, network, toast }));
+      setReview(await prepare({ rescue, items, signer, recipient, output, prices, network, toast }));
     } catch (error) {
       toast({ title: "Couldn’t prepare all tokens", description: error instanceof Error ? error.message : "Try again.", status: "error" });
     } finally {
@@ -108,7 +115,8 @@ export default function MultiTokenFlow(props: Props) {
   const pricedReview = review?.output && !review.output.price && output?.price &&
     output.chainId === review.output.chainId && output.address === review.output.address
     ? { ...review, output: { ...review.output, price: output.price } } : review;
-  if (pricedReview) return <ReviewScreen review={pricedReview} network={network} onBack={() => setReview(null)}
+  const Screen = rescue || review?.groups.some(g => g.transactions.some(tx => tx.rescueOutput)) ? RescueReview : ReviewScreen;
+  if (pricedReview) return <Screen source={props.rescueAccount} review={pricedReview} network={network} onBack={() => setReview(null)}
     onDone={onDone} allowed={allowed && pricedReview.recipient === recipient && pricedReview.signer.accountId === signer.accountId &&
       pricedReview.signer.fromAddress === fromAddress && pricedReview.signer.accountType === accountType} />;
   if (selecting) {
@@ -159,6 +167,7 @@ export default function MultiTokenFlow(props: Props) {
                 outputUsd={output && total ? Number(formatUnits(BigInt(total), output.info.decimals)) * output.price : 0}
                 onOpenChainPicker={() => setPanel("chains")} onOpenTokenPicker={() => setPanel("tokens")} />
             </Box>
+            {destination.field}
             <HStack justify={failed ? "space-between" : "flex-end"}>
               {failed && <Button variant="ghost" size="sm" onClick={retry}>Retry quotes</Button>}
               <SlippageSettings slippageBps={props.slippage} onSlippageChange={props.setSlippage} />

@@ -1,11 +1,11 @@
 import { installDappRpcDiscovery } from "../../dapp/rpcForwarding";
 import { installProviderAnnouncementListener } from "./announcement";
-import { useSameOriginTopProvider } from "./sameOriginFrame";
+import { adoptSameOriginTopProvider } from "./sameOriginFrame";
 import { installContentResultRouter } from "./resultRouter";
 
 export function startInpageProvider(): void {
   installProviderAnnouncementListener();
-  if (useSameOriginTopProvider()) return;
+  if (adoptSameOriginTopProvider()) return;
   installDappRpcDiscovery();
   installContentResultRouter();
 }

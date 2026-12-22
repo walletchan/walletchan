@@ -1,3 +1,4 @@
+import { routeRescue, BACKGROUND_RESCUE_MESSAGE_TYPES } from "./rescueRouter";
 /** Ordered main-listener policy and transport delegation pipeline. */
 
 import { handleEnsBrowsingMessage } from "../ensBrowsing";
@@ -56,23 +57,21 @@ export function createBackgroundMessagePipeline(
       return false;
     }
 
+    if (trustedWalletUi && BACKGROUND_RESCUE_MESSAGE_TYPES.includes(message?.type)) {
+      routeRescue(message, sendResponse, sender.documentId);
+      return true;
+    }
+
     const authRoute = routes.routeBackgroundAuthMessage(message, sendResponse);
     if (authRoute.handled) return authRoute.keepChannelOpen;
 
     const bankrCredentialRoute =
-      routes.routeBackgroundBankrCredentialMessage(
-        message,
-        sender,
-        sendResponse,
-      );
+      routes.routeBackgroundBankrCredentialMessage(message, sender, sendResponse);
     if (bankrCredentialRoute.handled) {
       return bankrCredentialRoute.keepChannelOpen;
     }
 
-    const onboardingRoute = routes.routeBackgroundOnboardingMessage(
-      message,
-      sendResponse,
-    );
+    const onboardingRoute = routes.routeBackgroundOnboardingMessage(message, sendResponse);
     if (onboardingRoute.handled) return onboardingRoute.keepChannelOpen;
 
     const privacyRoute = routes.routeBackgroundPrivacyMessage(

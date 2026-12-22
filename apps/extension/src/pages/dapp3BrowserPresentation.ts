@@ -42,6 +42,6 @@ export function cachedFaviconFallbackUrl(site: CachedResolve): string | undefine
   const gatewayUrl = cachedFaviconUrl(site).replace(/\/favicon\.ico$/, "/");
   return (
     buildBrowserFaviconUrl(gatewayUrl) ||
-    browserFaviconForHostname(new URL(gatewayUrl).hostname, 64)
+    browserFaviconForHostname(new URL(gatewayUrl).hostname)
   );
 }

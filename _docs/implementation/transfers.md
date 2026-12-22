@@ -3,7 +3,7 @@
 ### Token Transfer Flow
 
 Send checks resolved recipients locally for possible address poisoning. The
-Send-only `useSendRecipientSafety` hook calls the wallet-UI-only
+shared `useSendRecipientSafety` hook calls the wallet-UI-only
 `getSendRecipientReferences` route, which returns saved contact labels/addresses
 and actual payees from successful, hash-bearing local Send history. References
 span retained accounts and chains; incoming transfers and receipt counterparties
@@ -208,3 +208,99 @@ for editor transitions. For execution checks run
 `node scripts/multi-token-qa.mjs` from the extension with the preview
 server running. The harness uses synthetic balances and intercepts submissions.
 Real device and provider checks remain separate.
+
+### Rescue funds
+
+More opens an authenticated extension tab at `index.html#rescue`.
+**Scan assets** marks the selected account as compromised. **Import key**
+saves the key in the encrypted vault and marks the imported account without
+switching the active account. Both screens explain transaction routing
+before the action. Account settings can change the flag. Account pickers show it. Ordinary Send warns on
+marked destinations.
+
+The portfolio request shares the exposed address with the configured
+portfolio service. The picker combines balances across networks and shares
+custom tokens with Portfolio. Filtering the list keeps previous selections.
+DeFi positions are informational. The gear opens the wallet’s RPC settings.
+Review up to ten assets per network together. One confirmation authorizes
+the displayed batches. Each network has its own fee, submission route,
+signature and outcome. Review opens before the network checks finish.
+The footer shows each fee ceiling in native currency and, when a price is
+available, its estimated USD value. Select a route to open that network’s RPC
+settings. Saving a different endpoint or relay refreshes the affected network
+and blocks signing until its checks finish. Select the fee to choose Slow,
+Normal, Fast or Custom for that network. Custom edits apply only after **Set**.
+Changing gas updates the maximum cost against the reviewed payer balance.
+Failed or expired quotes block signing.
+**Refresh** reloads those networks in place and keeps other valid quotes.
+WalletChan never retries a submission automatically.
+
+NFT suggestions include local transaction history. Opening **NFTs** shares the exposed
+address with the WalletChan portfolio API for multichain ERC-721 and ERC-1155
+holdings from Alchemy or Zerion. Switching tabs reuses the results.
+**Hide spam** starts checked. Selected NFTs remain visible for removal.
+**Refresh assets** restarts the lookup on this tab. If another tab is open,
+WalletChan fetches fresh holdings the next time **NFTs** opens. **Load more NFTs**
+requests another page. The picker merges matching
+contracts, token IDs and standards per chain. Hover or focus a collection to view
+and copy the full token ID or contract address. **Add NFT** allows manual
+entry on any enabled rescue network even if the indexer is unavailable. Only the background
+review determines current ownership, full amounts and fees. One confirmation covers all
+selected networks. Each fee row opens the gas presets and custom editor.
+The displayed estimate uses the reviewed base fee and priority fee. The
+payer must cover the full gas limit at the maximum fee per gas. The fee
+picker shows this ceiling, which also replaces an unavailable estimate.
+
+Guided rescue moves native currency, ERC-20, ERC-721 and ERC-1155 balances
+on enabled built-in EIP-7702 networks with 18-decimal native gas and verified
+MetaMask v1.3 deployments. Ethereum and Sepolia default to Flashbots.
+BNB Chain defaults to 48 Club.
+The Rescue RPC drawer lets users choose and save a Custom RPC for reads
+and submission on that network, including sponsored dapp transactions.
+Changing the endpoint elsewhere restores the private relay. Choosing Private
+Mempool and saving keeps the read RPC and restores private submission.
+Other eligible networks use
+the configured RPC for public submission. The user sees a warning before
+signing because bots can see the transaction. Private failures never switch
+to public submission.
+
+Rescue uses a separate local account for gas. On each network the payer
+redeems one signed call to the source account's `execute(batch)`. The
+source makes the inner calls and supplies their native value. **Send assets to** uses
+Send’s wallet and contact picker, suggestions and name services. The
+source and accounts marked as compromised are excluded from both choices.
+If the payer or recipient shares the source’s seed phrase, WalletChan
+warns the user and allows them to continue. Scan pins the resolved address. Switching networks requires
+another check if the name resolves differently. Chain-qualified names
+require the matching network. The gas payer can also
+receive the assets. Both roles accept EOAs with or without EIP-7702 delegation.
+Contract wallets such as Safes can receive assets. The guided review shows
+a contract warning above **Sign and rescue**. That action confirms the
+recipient and all reviewed networks together.
+An eligible wallet recipient is preselected as gas payer. Otherwise the
+saved payer applies. The menu stays available even with one eligible
+account. Choosing another payer in the review footer recalculates all fees.
+**Use as default** starts checked for a new payer. The review footer compares
+the selection with the saved default, or the payer chosen at scan if none
+is saved. Uncheck it to keep the previous preference. This choice applies
+across networks and can change without recalculating fees.
+
+For a marked account, the request footer shows the signer and gas payer.
+Choose a payer to calculate fees. Open the network’s RPC badge to change
+the submission route, or select the fee to choose a preset or custom gas.
+Refresh expired fees in place. A new review clears contract recipient consent.
+For supported incoming assets, **Forward received tokens** starts checked.
+The simulation supplies the proposed amounts and token IDs. Check the
+recipient and edit the selection before signing. WalletChan appends fixed
+native, ERC-20, ERC-721 and ERC-1155 transfers to the same batch.
+The extension cannot infer every protocol's claim result. A shortfall can
+revert the batch, and a surplus stays at the exposed address.
+
+Sign-In with Ethereum (SIWE), personal messages, supported typed data
+and linked Safe owner approvals use the usual signature review. Reusable
+ERC-7715 permissions use the standard grant review, which requires the
+default MetaMask delegate onchain. Signing these requests needs no payer.
+Onchain permission revocation uses the payer flow. Hardware payers,
+deployments, legacy split requests, private-pool operations and assembled
+cross-dapp batches are outside this path. See
+[review boundaries](../security/reviews.md#sponsored-rescue).

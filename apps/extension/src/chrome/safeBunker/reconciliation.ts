@@ -1,3 +1,4 @@
+import { requireOrdinarySigner } from "../rescue/ordinarySigner";
 import { expireUnsubmittedBunkerFees } from "./feeExpiry";
 import { bunkerExecutionData } from "./transaction";
 import { getTxById } from "../txHistoryStorage";
@@ -164,6 +165,7 @@ export async function retryBunkerOperation(accountId: string, operationId: strin
     const { live } = await verifyBunkerOwner(state, current(), client, op.review!.nextIndex);
     if (live.configEpoch !== op.review!.configEpoch) throw new Error("Bunker authority changed");
     await bunkerPayer(op.outer.payerId, op.outer.payerAddress);
+    await requireOrdinarySigner(op.outer.payerAddress, state.chainId);
     if (live.nonce !== String(op.review!.nonce)) throw new Error("Safe nonce changed. Reconcile instead of retrying.");
     const gate = await authorizeBunkerOperation(state, op); current(); gate();
     const result = await broadcastBunkerBytes(client, op.outer.raw);

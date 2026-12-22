@@ -84,3 +84,8 @@ batch calls and supplies the earliest transient quote deadline to each signer.
 Each submission checks that deadline again after signing or remote authorization.
 Any group warning stops the UI queue. Group history keeps all Socket quote IDs
 for settlement.
+
+- swaps/rescueQuotes.ts pins firm alternate-recipient quotes in memory for up
+  to 90 seconds and checks transaction and approval identity. swaps/rescue.ts
+  validates grouped sends and swaps, checks bridge recipients using the
+  destination RPC, builds minimum output conditions and starts Activity tracking.

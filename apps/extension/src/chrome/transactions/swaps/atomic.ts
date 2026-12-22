@@ -90,7 +90,7 @@ export async function handleExecuteSwapAtomicPK(
   }
 
   const calls = reviewedBatchCalls(originalTransactions);
-  const { swapMeta, bridge, origin, favicon } = groupHistoryMetadata(originalTransactions);
+  const { origin, favicon, ...historyMeta } = groupHistoryMetadata(originalTransactions);
   const functionNames = originalTransactions
     .map((transaction) => transaction.functionName || transaction.origin)
     .filter(Boolean) as string[];
@@ -148,7 +148,7 @@ export async function handleExecuteSwapAtomicPK(
     resolution.needsAuthorization,
     functionNames.length ? functionNames : undefined,
     precomputedGasEstimates,
-    { swapMeta, bridge },
+    historyMeta,
     effectLease,
     { onchainDelegate: resolution.onchainDelegate, assertCurrent },
   );

@@ -1,3 +1,4 @@
+import { isBatchSend, receiptSendTokens } from "@/chrome/history/sendTokens";
 import type { AddressContact } from "@/chrome/contactBook/repository";
 import type { CompletedTransaction } from "@/chrome/txHistoryStorage";
 import type { Account } from "@/chrome/types";
@@ -36,6 +37,16 @@ export function getLiveActivityAddressLabel(
 
 export function formatActivityAddress(address: string): string {
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
+}
+
+export function getBatchSendIdentity(tx: CompletedTransaction, nativeSymbol?: string) {
+  if (!isBatchSend(tx)) return null;
+  const tokens = tx.sendTokens ?? receiptSendTokens(tx, tx.assetChanges?.erc20Transfers ?? []);
+  const inputs = tokens
+    .map(token => token.symbol?.trim() || (token.native ? nativeSymbol : undefined))
+    .filter(Boolean)
+    .join(", ");
+  return { intent: tx.origin, inputs, action: inputs ? "Send " + inputs : tx.origin };
 }
 
 export function isGroupedSwap(tx: CompletedTransaction): boolean {

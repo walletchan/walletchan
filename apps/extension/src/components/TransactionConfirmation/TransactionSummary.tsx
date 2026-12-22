@@ -22,6 +22,7 @@ import { privacyShieldNetAmountWei } from "@/lib/privacyShieldAmounts";
 import { PrivacyShieldIcon } from "@/components/shared/PrivacyShieldIcon";
 
 interface TransactionOutcomeProps {
+  compact?: boolean;
   txRequest: PendingTxRequest;
   iconChipBg: string;
   isInternalWalletChan: boolean;
@@ -30,6 +31,7 @@ interface TransactionOutcomeProps {
 }
 
 export function TransactionOutcome({
+  compact,
   txRequest,
   iconChipBg,
   isInternalWalletChan,
@@ -39,6 +41,7 @@ export function TransactionOutcome({
   const isReceiverPaidUnshield = !!txRequest.privacyUnshieldMeta;
   return (
     <RequestIdentity
+      compact={compact}
       origin={txRequest.origin}
       originHostname={originHostname}
       favicon={txRequest.favicon}

@@ -48,7 +48,9 @@ test("Address Book and Send share contact identity enrichment and contact-list c
     /label = "Recipient"[\s\S]*?chooserLabel = "Contacts"/u,
   );
   assert.match(recipientSection, /hasRecipientChoices && \([\s\S]*?onClick=\{openRecipientPicker\}[\s\S]*?\{chooserLabel\}/u);
-  assert.match(recipientSection, /justify="space-between"[\s\S]*?htmlFor="send-recipient"[\s\S]*?<LabeledAddressPopover[\s\S]*?<Input[\s\S]*?aria-label=\{chooserLabel\}[\s\S]*?icon=\{<BookUserIcon \/>\}[\s\S]*?onClick=\{openRecipientPicker\}/u);
+  assert.match(recipientSection, /!compact && \([\s\S]*?justify="space-between"[\s\S]*?htmlFor="send-recipient"[\s\S]*?<RecipientIdentity[\s\S]*?<Input[\s\S]*?aria-label=\{chooserLabel\}[\s\S]*?icon=\{<BookUserIcon \/>\}[\s\S]*?onClick=\{openRecipientPicker\}/u);
+  const forward = await readFile(new URL("../../src/components/Rescue/ForwardClaim.tsx", import.meta.url), "utf8");
+  assert.match(forward, /Edit amounts[\s\S]*?Forward received tokens[\s\S]*?destination\.identity[\s\S]*?destination\.field/u);
   const send = await readFile(new URL("../../src/components/Transfer/TokenTransfer.tsx", import.meta.url), "utf8");
   assert.match(send, /<RecipientSection\s+chooserPlacement="field"/u);
   assert.match(recipientSection, /<LabeledAddressPopover[\s\S]*?maxW="180px"/u);

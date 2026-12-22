@@ -359,3 +359,23 @@ test("account removal stops before permission revocation when Shield funds are a
   });
   assert.deepEqual(effects, []);
 });
+
+test("removal preserves payer holds before disconnecting sites, including older chains", async () => {
+  let disconnected = false;
+  const dependencies = createDependencies({
+    getAccountById: async () => ({
+      id: "source",
+      compromised: true,
+      address: "0x" + "11".repeat(20),
+      rescueWindows: { 56: { expires: 1 }, 1: { expires: Math.floor(Date.now() / 1000) + 60 } },
+    }),
+    removeAccountWithDappPrivacyBoundary: async (options) => {
+      await options.validateRemoval();
+      disconnected = true;
+      return options.removeAccount();
+    },
+  });
+  const { response } = await dispatch(dependencies, { type: "removeAccount", accountId: "source" });
+  assert.deepEqual(response, { success: false, error: "Wait for the rescue submission window to close." });
+  assert.equal(disconnected, false);
+});

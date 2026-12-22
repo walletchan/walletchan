@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { isAllowedRemoteImageUrl } from "../../src/lib/remoteImagePolicy";
 import { fetchAndCacheAvatarImage } from "../../src/chrome/avatar/coordinator";
-import { buildBrowserFaviconUrl, browserFaviconForHostname } from "../../src/lib/browserFavicon";
+import { buildBrowserFaviconUrl, browserFaviconForHostname, cachedSiteFavicon } from "../../src/lib/browserFavicon";
 
 test("legacy favicon-service URLs are rejected before cache lookup, fetch or redirect", async () => {
   for (const url of [
@@ -31,4 +31,39 @@ test("browser favicon lookup stays inside this extension and fails closed on Fir
     assert.equal(buildBrowserFaviconUrl(value, "chrome-extension://walletchan/"), undefined);
   }
   assert.equal(browserFaviconForHostname("rpc.example/api-key?secret"), undefined);
+});
+
+test("RPC logos omit the browser globe and keep distinct cached icons without contacting the provider", async (t) => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "chrome");
+  Object.defineProperty(globalThis, "chrome", {
+    configurable: true,
+    value: { runtime: { getURL: (path: string) => "chrome-extension://walletchan" + path } },
+  });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, "chrome", original);
+    else Reflect.deleteProperty(globalThis, "chrome");
+  });
+  const requests: URL[] = [];
+  const png = (id: number) => new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, id]);
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    const request = new URL(url);
+    requests.push(request);
+    const page = request.searchParams.get("pageUrl");
+    if (page === "https://failed.example/") throw Error("Unavailable");
+    return new Response(png(page === "https://cached.example/" ? 2 : 1));
+  });
+  const [missing, cached, failed] = await Promise.all([
+    cachedSiteFavicon("uncached.example"),
+    cachedSiteFavicon("cached.example"),
+    cachedSiteFavicon("failed.example"),
+  ]);
+  assert.equal(missing, undefined);
+  assert.equal(cached, "data:image/png;base64," + Buffer.from(png(2)).toString("base64"));
+  assert.equal(failed, undefined);
+  assert.equal(requests.length, 4); // One shared comparison for the three lookups.
+  for (const request of requests) {
+    assert.equal(request.protocol, "chrome-extension:");
+    assert.equal(request.host, "walletchan");
+    assert.equal(request.pathname, "/_favicon/");
+  }
 });

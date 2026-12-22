@@ -9,6 +9,7 @@ import { useNetworkRpcEndpoints } from "./useNetworkRpcEndpoints";
 
 type UseEditChainRpcEndpointsParams = {
   isCustom: boolean;
+  deferSave?: boolean;
   chainName: string;
   chainId?: number;
   currentRpcUrl?: string;
@@ -19,6 +20,7 @@ type UseEditChainRpcEndpointsParams = {
 
 export function useEditChainRpcEndpoints({
   isCustom,
+  deferSave = isCustom,
   chainName,
   chainId,
   currentRpcUrl,
@@ -44,7 +46,7 @@ export function useEditChainRpcEndpoints({
     enabled: !isCustom,
     chainName,
     chainId,
-    activeRpcUrl: selectedRpcUrl,
+    activeRpcUrl: deferSave ? currentRpcUrl ?? selectedRpcUrl : selectedRpcUrl,
     onSaved: handleBuiltInRpcSaved,
   });
 
@@ -58,14 +60,14 @@ export function useEditChainRpcEndpoints({
 
   const persist = useCallback(
     (rpcUrl: string, endpoints: SavedRpcEndpoint[]) => {
-      if (isCustom) {
+      if (deferSave) {
         setRpcEndpoints(endpoints);
         selectLocally(rpcUrl);
         return;
       }
       void persistence.persist({ rpcUrl, endpoints });
     },
-    [isCustom, persistence, selectLocally, setRpcEndpoints],
+    [deferSave, persistence, selectLocally, setRpcEndpoints],
   );
 
   const select = useCallback(
@@ -98,15 +100,18 @@ export function useEditChainRpcEndpoints({
         ),
       );
 
-      if (isCustom) {
+      if (deferSave) {
         setRpcEndpoints(endpoints);
         if (isSelectedEndpoint) selectLocally(endpoint.url);
+        else if (!isCustom) onSelectionReset();
         return;
       }
       void persistence.persist({ rpcUrl: nextSelectedUrl, endpoints });
     },
     [
+      deferSave,
       isCustom,
+      onSelectionReset,
       persistence,
       rpcEndpoints,
       selectedRpcUrl,

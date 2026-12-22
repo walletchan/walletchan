@@ -13,6 +13,7 @@ export interface BatchTransactionConfirmationProps {
   currentIndex: number;
   totalCount: number;
   isInSidePanel: boolean;
+  rescueAccount?: import("@/chrome/types").Account;
   accountType?: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor" | "impersonator";
   accountAddress: string;
   onBack: () => void;

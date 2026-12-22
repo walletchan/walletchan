@@ -12,6 +12,7 @@ the named simulation-warning banner exports.
   deferral, parent status callbacks, the released three-attempt metadata retry
   schedule, and non-blocking late residual-approval detection keyed to the
   exact durable request identity.
+  A scoped SimulationObserver shares the current preview with the enclosing decision and clears it during retries.
   Optional preparation gating defers the initial RPC, and a scoped loading
   callback reports completion including transport failures. Safe combined
   signing waits for its outer execution preview before beginning simulation.

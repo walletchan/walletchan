@@ -9,6 +9,8 @@ import { useNetworks } from "@/contexts/NetworksContext";
 import { getNativeAssetMeta, getResolvedChainById } from "@/lib/chains";
 import BridgeChainTokenModal from "./BridgeChainTokenModal";
 import SwapConfirmation from "./SwapConfirmation";
+import { RescueSwapConfirmation } from "./RescueSwap";
+import { useRescueRecipient } from "./useRescueRecipient";
 import { BunkerSwapConfirmation } from "./BunkerSwapConfirmation";
 import { SwapFormScreen } from "./SwapFormScreen";
 import { getExecutableBridgeRoute } from "./bridgeRouteUtils";
@@ -26,7 +28,7 @@ import { useSwapSlippage } from "./useSwapSlippage";
 import { getSwapSubmissionKind } from "./swapSubmissionModel";
 import { useSwapPriceImpactDecision } from "./useSwapPriceImpactDecision";
 function SwapView({
-  resumeSwap, onRefreshBunkerSwap, fromAddress, accountId, accountType, selectableChainIds, bunkerAccount, isPopup,
+  rescueAccount, resumeSwap, onRefreshBunkerSwap, fromAddress, accountId, accountType, selectableChainIds, bunkerAccount, isPopup,
   chainId: initialChainId,
   chainName: initialChainName,
   onBack,
@@ -78,6 +80,7 @@ function SwapView({
     initialBuyToken,
   });
   const { slippageBps, setSlippageBps } = useSwapSlippage(resumeSwap?.context.slippageBps);
+  const destination = useRescueRecipient(rescueAccount, buyChainId, sellChainId);
   const quotes = useSwapQuotes({
     sellToken: multiple ? null : sellToken,
     buyTokenAddress: buyToken.buyTokenAddress,
@@ -159,13 +162,13 @@ function SwapView({
     inputUsd, outputAmount: unifiedBuyAmount,
     buyTokenDecimals: buyToken.buyTokenInfo?.decimals,
     buyTokenPriceUsd: buyToken.buyTokenPriceUsd, quoteLoading: quotes.quoteLoading,
-    reviewContext: [accountId, accountType, fromAddress, sellChainId, buyChainId,
+    reviewContext: [destination.address, accountId, accountType, fromAddress, sellChainId, buyChainId,
       sellToken?.contractAddress, sellToken?.decimals, amount.sellTokenAmount,
       buyToken.buyTokenAddress, buyToken.buyTokenInfo?.decimals,
       slippageBps, quotes.quote, quotes.bridgeQuote, picker],
   });
   const submissionKind = getSwapSubmissionKind(accountType, isBridge);
-  const canSwap = Boolean(
+  const canSwap = Boolean(destination.valid &&
     sellToken &&
       /^0x[a-fA-F0-9]{40}$/.test(buyToken.buyTokenAddress.trim()) &&
       buyToken.buyTokenInfo &&
@@ -177,6 +180,7 @@ function SwapView({
       submissionKind !== "unsupported",
   );
   const prepared = usePreparedSwap({
+    rescueRecipient: destination.address,
     sellToken,
     buyTokenInfo: buyToken.buyTokenInfo,
     buyTokenAddress: buyToken.buyTokenAddress,
@@ -205,9 +209,9 @@ function SwapView({
     buyToken.buyTokenInfo &&
     prepared.preparedQuote
   ) {
-    const Review = accountType === "safeBunker" ? BunkerSwapConfirmation : SwapConfirmation;
+    const Review = rescueAccount || prepared.preparedTransactions.some(entry => entry.rescueOutput) ? RescueSwapConfirmation : accountType === "safeBunker" ? BunkerSwapConfirmation : SwapConfirmation;
     return (
-      <Review onRefreshBunkerSwap={onRefreshBunkerSwap} bunkerAccount={bunkerAccount} isPopup={isPopup} onSwapInitiated={onSwapInitiated}
+      <Review rescueAccount={rescueAccount} onRefreshBunkerSwap={onRefreshBunkerSwap} bunkerAccount={bunkerAccount} isPopup={isPopup} onSwapInitiated={onSwapInitiated}
         requestId={prepared.preparedRequestId} key={prepared.preparedRequestId}
         transactions={prepared.preparedTransactions}
         sellToken={sellToken}
@@ -234,7 +238,7 @@ function SwapView({
         fromAddress={fromAddress}
         accountId={accountId}
         accountType={accountType}
-        isBatched={!!prepared.preparedBatchTx}
+        isBatched={!!rescueAccount || !!prepared.preparedBatchTx}
         batchedTx={prepared.preparedBatchTx ?? undefined}
         eip7702Delegate={
           prepared.prepared7702?.needsAuth
@@ -258,7 +262,7 @@ function SwapView({
             ? {
                 destinationChainId: buyChainId,
                 destinationChainName: resolvedBuyChainName,
-                routeName: bridgeRoute?.routeDetails?.name,
+                routeName: prepared.preparedTransactions.at(-1)?.bridge?.routeName ?? bridgeRoute?.routeDetails?.name,
                 estimatedTime: bridgeRoute?.estimatedTime,
                 sourceNativePriceUsd: holdingsAllChains.find(
                   (token) =>
@@ -273,7 +277,7 @@ function SwapView({
   }
   const multiSigner = accountId && isDirectSigningAccountType(accountType) ? { accountId, accountType, fromAddress } : null;
   if (multiple && multiSigner) {
-    return <MultiTokenFlow key={accountId} mode="swap" signer={multiSigner}
+    return <MultiTokenFlow key={accountId} mode="swap" rescueAccount={rescueAccount} signer={multiSigner}
       holdings={holdingsAllChains} initialToken={sellToken}
       initialAmount={amount.sellAmount ? amount.sellTokenAmount : undefined}
       chainId={buyChainId} setChain={setBuyChainId} buy={buyToken}
@@ -314,7 +318,7 @@ function SwapView({
   }
   const sourceNative = findNativeTokenForChain(holdingsAllChains, sellChainId);
   return (
-    <SwapFormScreen
+    <SwapFormScreen recipientField={destination.field}
       onAddTokens={multiSigner && !prepared.isSubmitting ? () => setMultiple(true) : undefined}
       fromAddress={fromAddress}
       accountType={accountType}

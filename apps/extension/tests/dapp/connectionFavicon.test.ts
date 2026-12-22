@@ -15,7 +15,7 @@ function fixture() {
         timestamp: 1,
       },
     ],
-    tab: async (_id: number) => ({
+    tab: async () => ({
       url: "https://app.example.com/swap?token=example",
     }),
     runtimeUrl: (path: string) => `chrome-extension://walletchan${path}`,

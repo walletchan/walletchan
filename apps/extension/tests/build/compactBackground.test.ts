@@ -6,7 +6,7 @@ import { compactBackground } from "../../scripts/build/compactBackground";
 async function render(code: string, format = "es", fileName = "background.js", sourcemap = false) {
   const hook = compactBackground().renderChunk;
   assert.equal(typeof hook, "function");
-  return (hook as Function)(code, { fileName }, { format, sourcemap });
+  return Reflect.apply(hook, undefined, [code, { fileName }, { format, sourcemap }]);
 }
 
 test("background formatting preserves names, execution order, strings, and licenses", async () => {

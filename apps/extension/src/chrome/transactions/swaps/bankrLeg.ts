@@ -10,7 +10,7 @@ import {
 } from "../../requests/pendingRequestResolution";
 import { extractAssetChangesWhenReceiptAvailable } from "../../receiptEnrichment";
 import { startReceiptPolling } from "../../forceInclusion/receiptPoller";
-import type { BridgeMeta, SwapMeta } from "../../txHistoryStorage";
+import type { AtomicBatchHistoryMeta } from "../../batch/batchAtomic7702Execution";
 import {
   addTxToHistory,
   updateTxInHistory,
@@ -29,8 +29,7 @@ export async function processSwapTxBankr(
   pending: PinnedTxRequest,
   apiKey: string,
   functionName?: string,
-  swapMeta?: SwapMeta,
-  bridge?: BridgeMeta,
+  { swapMeta, bridge, sendTokens }: AtomicBatchHistoryMeta = {},
   effectLease?: PendingRequestEffectLease,
   assertCurrent?: () => void,
 ): Promise<BankrSwapLegResult> {
@@ -53,6 +52,7 @@ export async function processSwapTxBankr(
       functionName,
       swapMeta,
       bridge,
+      sendTokens,
     });
     attachClearSignedMetaToHistory(
       txId,

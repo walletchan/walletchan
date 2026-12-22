@@ -85,6 +85,7 @@ export async function convertToSeedPhraseAccount(
       address: existing.address,
       displayName: existing.displayName,
       createdAt: existing.createdAt,
+      ...(existing.compromised && { compromised: true, rescuePayerId: existing.rescuePayerId, rescueLastRecipient: existing.rescueLastRecipient, rescuePayers: existing.rescuePayers, rescueWindows: existing.rescueWindows }),
       seedGroupId,
       derivationIndex,
     };

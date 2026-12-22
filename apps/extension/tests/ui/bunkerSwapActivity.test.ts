@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
+import { forwardingPresentation } from "../../src/components/Activity/rescuePresentation";
 import { getActivityPresentation, getActivityStatusModel } from "../../src/components/Activity/activityModel";
 
 // Render the real row. An Exec decoder result must never overwrite an explicit swap.
@@ -16,6 +17,7 @@ for (const kind of ["swap", "send"] as const) test(`Bunker Activity renders the 
   }).outputText, { exports, Date, require(name: string) {
     if (name === "react/jsx-runtime") return { jsx, jsxs: jsx };
     if (name === "@/theme") return { useTheme: () => ({ themeId: "midnight" }), useIconChipBg: () => "surface.raised", isDarkThemeId: () => true };
+    if (name === "./rescuePresentation") return { forwardingPresentation };
     if (name === "./activityModel") return { getActivityPresentation, getActivityStatusModel, formatTimeAgo: () => "Just now" };
     if (name.endsWith("useSafeProposalFunctionNames")) return { useSafeProposalFunctionNames: (_id: string, calls: unknown[]) => { decoded.push(calls); return { 0: "exec" }; } };
     if (name.endsWith("safeProposalPresentation")) return { getSafeRequestAction: () => { throw new Error("swap must bypass generic Bunker action decoding"); } };

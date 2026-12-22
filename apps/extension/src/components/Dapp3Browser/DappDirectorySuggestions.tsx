@@ -151,7 +151,7 @@ export default function DappDirectorySuggestions({
             index={0}
             name={directHost}
             hostname={directHost}
-            logo={browserFaviconForHostname(directHost, 64)}
+            logo={browserFaviconForHostname(directHost)}
             source="HTTPS"
             active={activeIndex === 0}
             favorited={favoriteOrigins.has(new URL(directUrl).origin)}
@@ -161,7 +161,7 @@ export default function DappDirectorySuggestions({
               void toggleFavorite({
                 url: directUrl,
                 name: directHost,
-                logo: browserFaviconForHostname(directHost, 64),
+                logo: browserFaviconForHostname(directHost),
               })
             }
           />

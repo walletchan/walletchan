@@ -54,3 +54,24 @@ test("hidden networks skip RPC checks, including previously cached clients", asy
     globalThis.fetch = originalFetch;
   }
 });
+
+test("a rate-limited multicall does not trigger one request per token", async (t) => {
+  const originalChrome = globalThis.chrome;
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.chrome = originalChrome; globalThis.fetch = originalFetch; });
+  globalThis.chrome = { storage: { sync: { get: async () => ({
+    networksInfo: { Plasma: { chainId: 9745, rpcUrl: "https://rpc.example.com", hidden: false } },
+  }) } } } as unknown as typeof chrome;
+  const owner = "0x" + "ab".repeat(20);
+  const tokens = [token, { ...token, contractAddress: "0x" + "ef".repeat(20) }];
+  for (const status of [429, 200]) {
+    let requests = 0;
+    globalThis.fetch = async () => {
+      requests++;
+      return Response.json({ jsonrpc: "2.0", id: 1, error: { code: -32005, message: "Rate limited" } }, { status });
+    };
+    const result = await fetchOnchainBalances(owner, tokens);
+    assert.equal(requests, 1);
+    assert.equal(result.verifiedTokenKeys.size, 0);
+  }
+});

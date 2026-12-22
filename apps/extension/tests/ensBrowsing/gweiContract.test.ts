@@ -244,7 +244,7 @@ test("GNS pins root HTML using the content chain RPC", async () => {
     });
     const route = (value: string) =>
       chooseGatewayUrl("web3", value, "site.gwei", "/", "", "#home");
-    async function checkDirect() {
+    const checkDirect = async () => {
       const fallback = await resolveGweiContract(client, "site.gwei");
       assert.ok(fallback.ok);
       assert.equal(fallback.value, address);
@@ -254,7 +254,7 @@ test("GNS pins root HTML using the content chain RPC", async () => {
         await route(fallback.value),
         "chrome-extension://walletchan/viewer.html?name=site.gwei#home",
       );
-    }
+    };
     apiOnline = false;
     await checkDirect();
     apiOnline = true;

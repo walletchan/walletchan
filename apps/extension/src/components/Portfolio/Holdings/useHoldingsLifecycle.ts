@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { CUSTOM_TOKENS_STORAGE_KEY } from "@/chrome/tokens/customTokenStorage";
 import { getPortfolioHoldingsSnapshot } from "@/chrome/portfolio/holdingsCache";
 import { getReceiptTokenRefresh } from "@/components/tokenHoldingsUtils";
 import {
@@ -65,6 +66,28 @@ export function useHoldingsLifecycle({
         .finally(() => { refreshing = false; });
     }, 60_000);
     return () => window.clearInterval(timer);
+  }, [address, chainReloadKey]);
+
+  // An already-open wallet should pick up additions made in another tab.
+  // Let the local Add token flow start its own snapshot refresh first.
+  useEffect(() => {
+    if (!address) return;
+    let timer: number | undefined;
+    const changed = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area !== "local" || !Array.isArray(changes[CUSTOM_TOKENS_STORAGE_KEY]?.newValue)) return;
+      window.clearTimeout(timer);
+      const version = autoRefreshRef.current.state.loadVersionRef.current;
+      timer = window.setTimeout(() => {
+        const current = autoRefreshRef.current;
+        if (current.state.loadVersionRef.current === version)
+          void current.loadPortfolio(true, { suppressSkeleton: true });
+      }, 250);
+    };
+    chrome.storage.onChanged.addListener(changed);
+    return () => {
+      window.clearTimeout(timer);
+      chrome.storage.onChanged.removeListener(changed);
+    };
   }, [address, chainReloadKey]);
 
   // Preserve the original address/network-only reload trigger. The loader

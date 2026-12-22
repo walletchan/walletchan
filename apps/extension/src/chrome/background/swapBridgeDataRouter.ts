@@ -1,5 +1,6 @@
 /** Trusted-UI transport for swap quotes and bridge discovery/status data. */
 
+import { pinRescueQuote } from "../transactions/swaps/rescueQuotes";
 import { createTokenSearch } from "../swap/tokenSearch";
 
 export const BACKGROUND_SWAP_BRIDGE_DATA_MESSAGE_TYPES = [
@@ -76,8 +77,9 @@ export function createBackgroundSwapBridgeDataMessageRouter(
             buyToken: message.buyToken,
             sellAmount: message.sellAmount,
             taker: message.taker,
+            ...(message.rescue && { recipient: message.recipient }),
             slippageBps: message.slippageBps,
-          }),
+          }).then((data) => message.rescue ? pinRescueQuote(message, data) : data),
           sendResponse,
         );
         return HANDLED_ASYNC;
@@ -93,7 +95,7 @@ export function createBackgroundSwapBridgeDataMessageRouter(
             outputToken: message.outputToken,
             inputAmount: message.inputAmount,
             slippage: message.slippage,
-          }),
+          }).then((data) => message.rescue ? pinRescueQuote(message, data) : data),
           sendResponse,
         );
         return HANDLED_ASYNC;

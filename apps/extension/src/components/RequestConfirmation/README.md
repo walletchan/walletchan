@@ -5,6 +5,7 @@ screens.
 
 | File | Responsibility | Effects |
 | --- | --- | --- |
+| `DecisionAccountSelector.tsx` | Account menu and optional right-aligned native balance. Features supply the balances and decide when to load them. | Menu visibility and selection callbacks. |
 | `RequestIdentity.tsx` | Centered requesting-app identity shared by every signing decision. | None. |
 | `EstimatedChangesHeading.tsx` | Shared chain context pill plus the transaction/batch simulation heading. The full title and right-aligned `on <chain>` share a line when they fit; otherwise the pill wraps to a right-aligned second line. Review surfaces may omit the preposition. | None. |
 | `QueueNavigation.tsx` | Pending-request navigation and reject-all action. | Callbacks only. |

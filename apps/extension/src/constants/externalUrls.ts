@@ -34,7 +34,21 @@ export const WALLETCHAN_API_BASE =
   import.meta.env?.MODE === "development"
     ? WALLETCHAN_API_BASE_DEV
     : WALLETCHAN_API_BASE_PROD;
+export const FLASHBOTS_RESCUE_RELAY = "https://relay.flashbots.net";
+export const FLASHBOTS_SEPOLIA_RESCUE_RELAY = "https://relay-sepolia.flashbots.net";
+export const BNB_RESCUE_SIMULATION_RPC = "https://rpc.48.club";
+export const BNB_RESCUE_BUILDER = "https://puissant-builder.48.club";
+export const PRIVATE_RESCUE_ROUTES: Readonly<Partial<Record<number, {
+  relay: "flashbots" | "48club";
+  endpoint: string;
+}>>> = {
+  1: { relay: "flashbots", endpoint: FLASHBOTS_RESCUE_RELAY },
+  11155111: { relay: "flashbots", endpoint: FLASHBOTS_SEPOLIA_RESCUE_RELAY },
+  56: { relay: "48club", endpoint: BNB_RESCUE_BUILDER },
+};
+
 export const WALLETCHAN_PORTFOLIO_API = `${WALLETCHAN_API_BASE}/portfolio`;
+export const WALLETCHAN_NFT_API = `${WALLETCHAN_PORTFOLIO_API}/nfts`;
 export const WALLETCHAN_SWAP_API_BASE = `${WALLETCHAN_API_BASE}/swap`;
 export const WALLETCHAN_BRIDGE_API_BASE = `${WALLETCHAN_API_BASE}/bridge`;
 export const WALLETCHAN_SPONSORED_TRANSFER_API = `${WALLETCHAN_API_BASE}/sponsored-transfer`;

@@ -11,6 +11,8 @@ export function canPrepareTransactionReplacement(
         tx.accountType === "seedPhrase" ||
         tx.accountType === "ledger" ||
         tx.accountType === "trezor") &&
+      !tx.rescueMeta &&
+      !tx.sponsoredMeta &&
       !tx.forceInclusionMeta &&
       !tx.userOperationHash &&
       !tx.feePaymentToken &&

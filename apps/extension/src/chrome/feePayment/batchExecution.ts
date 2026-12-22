@@ -14,7 +14,7 @@ import {
   type PendingRequestEffectLease,
 } from "../requests/pendingRequestResolution";
 import { addTxToHistory, updateTxInHistory } from "../txHistoryStorage";
-import type { BridgeMeta, SwapMeta } from "../txHistoryStorage";
+import type { AtomicBatchHistoryMeta } from "../batch/batchAtomic7702Execution";
 import { writeResultToStorage } from "../transactions/runtime";
 import { signFeePaymentEip7702Authorization } from "./authorization";
 import {
@@ -128,7 +128,7 @@ export async function processUsdcBatchInBackground(input: {
   functionNames?: string[];
   effectLease?: PendingRequestEffectLease;
   quote?: PreparedFeePaymentQuote;
-  historyMeta?: { swapMeta?: SwapMeta; bridge?: BridgeMeta };
+  historyMeta?: AtomicBatchHistoryMeta;
   assertCurrent?: () => void;
 }): Promise<{ success: boolean; error?: string }> {
   const { bundleId, pending, signer, functionNames, effectLease, quote, historyMeta } = input;
@@ -167,6 +167,7 @@ export async function processUsdcBatchInBackground(input: {
       accountId: pending.accountId,
       functionName: displayName,
       erc20FeePayment: { token: token.address.toLowerCase() },
+      sendTokens: historyMeta?.sendTokens,
       swapMeta: historyMeta?.swapMeta,
       bridge: historyMeta?.bridge,
     });

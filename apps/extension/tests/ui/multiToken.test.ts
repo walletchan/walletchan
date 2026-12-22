@@ -106,6 +106,8 @@ test("firm approvals stay with each swap or bridge and batch once per source net
   const original = globalThis.chrome;
   try {
     const { prepare } = await server.ssrLoadModule("/src/components/MultiToken/prepare.ts");
+    const { pinRescueQuote, checkPinnedRoutes } = await server.ssrLoadModule("/src/chrome/transactions/swaps/rescueQuotes.ts");
+    const recipient = "0x" + "44".repeat(20);
     const fromAddress = "0x" + "11".repeat(20);
     const spender = "0x" + "88".repeat(20);
     const destination = "0x" + "22".repeat(20);
@@ -117,7 +119,13 @@ test("firm approvals stay with each swap or bridge and batch once per source net
     let bridgeValue = "0";
     let expiresAt: number | undefined;
     Object.assign(globalThis, { chrome: { runtime: { sendMessage(message: any, callback: (result: any) => void) {
-      const ok = (value: object) => callback({ success: true, ...value });
+      const ok = (value: object) => {
+        if (message.rescue && "data" in value) {
+          assert.equal(message.receiverAddress ?? message.recipient, recipient);
+          return callback({ success: true, data: pinRescueQuote(message, value.data) });
+        }
+        return callback({ success: true, ...value });
+      };
       switch (message.type) {
         case "getDelegationStatus":
           reads.push(message.chainId);
@@ -133,7 +141,7 @@ test("firm approvals stay with each swap or bridge and batch once per source net
           quoteId: message.inputToken, expiresAt, output: { amount: "1200000", minAmountOut: "1100000",
             token: { address: destination, chainId: 1, decimals: 6 } },
           approvalData: /^0xe{40}$/i.test(message.inputToken) ? null : { amount: message.inputAmount, tokenAddress: badRoute ? spender : message.inputToken, spenderAddress: spender },
-          txData: { to: spender, chainId: message.originChainId, data: "0xabcd", value: bridgeValue },
+          txData: { to: spender, chainId: message.originChainId, data: message.rescue ? "0x12345678" + recipient.slice(2) : "0xabcd", value: bridgeValue },
         }] } } });
         default: throw Error("Unexpected message " + message.type);
       }
@@ -155,6 +163,19 @@ test("firm approvals stay with each swap or bridge and batch once per source net
       assert.ok(group.transactions.every((t: any) => t.tx.chainId === group.chainId));
       assert.ok(group.transactions[0].tx.data.startsWith("0x095ea7b3"));
       assert.equal(BigInt("0x" + group.transactions[0].tx.data.slice(-64)), 1250000n);
+    }
+    const previousReads = reads.length;
+    const rescueItems = items.map(item => ({ ...item, token: {
+      ...item.token, chainId: item.token.chainId === 8453 ? 56 : item.token.chainId,
+    } }));
+    const sponsored = await prepare({ ...options, items: rescueItems, recipient, rescue: true });
+    assert.equal(reads.length, previousReads, "rescue bypasses ordinary delegation staging");
+    for (const group of sponsored.groups) {
+      assert.equal(group.batchTx, null);
+      assert.equal(group.delegation, null);
+      assert.ok(group.transactions.every((entry: any) => entry.reviewExpiresAt === sponsored.expiresAt));
+      checkPinnedRoutes(group.transactions);
+      assert.equal(group.transactions.at(-1).rescueOutput.recipient, recipient);
     }
     await assert.rejects(prepare({ ...options, items: [items[0], items[0]] }), /amounts/);
     for (const accountType of ["impersonator", "safe", "safeBunker"]) {

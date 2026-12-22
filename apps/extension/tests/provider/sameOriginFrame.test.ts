@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { startInpageProvider } from "../../src/chrome/provider/inpage/bootstrap";
-import { useSameOriginTopProvider } from "../../src/chrome/provider/inpage/sameOriginFrame";
+import { adoptSameOriginTopProvider } from "../../src/chrome/provider/inpage/sameOriginFrame";
 
 class Page extends EventTarget {
   location = { origin: "https://etherscan.io" };
@@ -70,13 +70,13 @@ test("cross-origin, opaque, and top-level pages never acquire a top provider", (
     Object.defineProperty(inaccessible, "top", { get() { throw new Error("SecurityError"); } });
     for (const page of [top, cross, opaque, inaccessible]) {
       Object.defineProperty(globalThis, "window", { configurable: true, value: page });
-      assert.equal(useSameOriginTopProvider(), false);
+      assert.equal(adoptSameOriginTopProvider(), false);
       assert.equal(page.ethereum, undefined);
     }
     const child = new Page();
     child.top = top;
     Object.defineProperty(globalThis, "window", { configurable: true, value: child });
-    assert.equal(useSameOriginTopProvider(), true);
+    assert.equal(adoptSameOriginTopProvider(), true);
     child.dispatchEvent(new Event("pagehide"));
     top.dispatchEvent(new CustomEvent("eip6963:announceProvider", {
       detail: { info: { rdns: "com.walletchan" }, provider: { request() {} } },

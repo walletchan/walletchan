@@ -26,10 +26,14 @@ export async function getTransactionCalldata(txId: string): Promise<{
   if (!rpcUrl) return { success: false, error: "No RPC is configured for this network" };
   const remote = await fetchTxAtRpcUrl(rpcUrl, transaction.txHash);
   if (!remote) return { success: false, error: "Transaction is not available from the RPC yet" };
-  if (
-    String(remote.hash || "").toLowerCase() !== transaction.txHash.toLowerCase() ||
-    String(remote.from || "").toLowerCase() !== transaction.tx.from.toLowerCase()
-  ) {
+  if (String(remote.hash || "").toLowerCase() !== transaction.txHash.toLowerCase())
+    return { success: false, error: "RPC transaction did not match stored activity" };
+  if (transaction.sponsoredMeta) {
+    const { sponsoredCalldata } = await import("./sponsoredCalldata");
+    const data = sponsoredCalldata(transaction, remote);
+    return data ? { success: true, data } : { success: false, error: "Couldn’t verify the original request" };
+  }
+  if (String(remote.from || "").toLowerCase() !== transaction.tx.from.toLowerCase()) {
     return { success: false, error: "RPC transaction did not match stored activity" };
   }
   const storedTo = transaction.tx.to?.toLowerCase() ?? null;
