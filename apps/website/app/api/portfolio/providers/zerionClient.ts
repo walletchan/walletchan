@@ -15,8 +15,10 @@ export async function fetchZerionJson<T>(
   url: string,
   apiKey: string,
   revalidate: number,
+  signal?: AbortSignal,
 ): Promise<T> {
   const res = await fetch(url, {
+    signal,
     headers: {
       Accept: "application/json",
       Authorization: `Basic ${Buffer.from(`${apiKey}:`).toString("base64")}`,

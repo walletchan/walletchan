@@ -660,6 +660,21 @@ server redirect so link-preview crawlers can read the WalletChan social card.
 
 ## API Integrations
 
+### NFT holdings
+
+`GET /api/portfolio/nfts?address=<owner>` returns up to 50 ERC-721 and ERC-1155
+holdings across networks per page. The response includes `address`, `source`,
+`items`, `incomplete` and an optional `nextCursor`. Pass that value as the
+URL-encoded `cursor` with the same address to continue. A page can have more
+results even when some records were omitted. Keep token IDs and balances as
+decimal strings. Names, spam flags and cached image previews are advisory.
+
+The first page uses Zerion across its NFT networks, with Alchemy as fallback
+when Zerion is unavailable. Continuations stay with their provider. A valid
+empty page ends discovery unless it includes a cursor. The route reuses
+`ZERION_API_KEY` and `ALCHEMY_API_KEY`, disables response caching and never
+fetches metadata links. Normal portfolio refreshes do not request NFTs.
+
 ### Token-list logo fallback
 
 `GET /api/swap/token-list?chainId=<id>` proxies the CoinGecko token catalog.
