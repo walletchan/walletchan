@@ -242,6 +242,7 @@ function mountInputDataTabs(
     const frameUrl = new URL(chrome.runtime.getURL("explorer.html"));
     frameUrl.searchParams.set("page", sourceUrl);
     frameUrl.searchParams.set("token", token);
+    frame.allow = "clipboard-write";
     frame.src = frameUrl.toString();
     frame.title = "WalletChan decoded transaction";
     frame.style.colorScheme = "light dark";
