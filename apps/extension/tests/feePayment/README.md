@@ -1,5 +1,6 @@
 # Fee-payment tests
 
+- `reviewBalances.test.ts` checks batched balances, partial results, missing Multicall3 and rate limits.
 - `tokens.test.ts` freezes the exact native/ERC-20 chain capability catalog and
   requires the extension and proxy address sets to remain synchronized.
 - `capabilities.test.ts` covers private-key, seed-phrase, Ledger, view-only,

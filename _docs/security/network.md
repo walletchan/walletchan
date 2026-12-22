@@ -44,6 +44,14 @@ WalletConnect RPC forwarding:
   16 forwarded calls run concurrently, and each call has a 15-second timeout.
   Remote JSON-RPC error text is capped before it reaches the UI.
 
+The default Ethereum route permits dRPC after a PublicNode transport failure,
+throttle or unsupported `eth_simulateV1`. Only explicitly scoped wallet balance,
+gas and simulation reads qualify. The backup rechecks sync preferences before
+dispatch and receives no custom headers. Probes, dapp forwarding, debug traces,
+nonces, custom endpoints, private routes and submissions never use this fallback.
+The queue is bounded by count and deadline. Identical in-flight wallet reads
+share results only for the same endpoint, scope, method, parameters and timeout.
+
 All other configured-RPC paths use `network/rpcClient.ts`. Its direct JSON-RPC
 primitive consumes responses under a deadline and byte ceiling, rejects
 redirects, omits cookies/referrers, bounds error text, and caps concurrency.

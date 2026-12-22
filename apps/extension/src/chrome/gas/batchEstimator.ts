@@ -5,6 +5,7 @@ import {
 } from "@/constants/chainRegistry";
 import { secureHttpTransport } from "../network/rpcClient";
 import { getRpcUrl } from "../transactions/rpcConfig";
+import { RpcEndpointError } from "../network/rpcDiagnostics";
 import { estimateFees } from "./feeEstimator";
 import { fetchNativePrice } from "./client";
 import { tryBatchGasInjection } from "./batchInjection";
@@ -47,21 +48,20 @@ export async function estimateBatchGasSequential(
     transport: secureHttpTransport(rpcUrl, {
       timeout: RPC_TIMEOUT,
       retryCount: 1,
-    }),
+    }, { chainId, priority: "review" }),
   });
   const [fees, balance, nativePriceUsd, nativeCurrencySymbol] =
     await Promise.all([
       estimateFees(client, chainId).catch(() => null),
-      client
-        .getBalance({ address: fromAddress as Address })
-        .catch(() => 0n),
+      client.getBalance({ address: fromAddress as Address }),
       fetchNativePrice(chainId),
       getNativeCurrencySymbol(chainId),
     ]);
+  if (!fees) throw new RpcEndpointError("unavailable");
   const context: BatchEstimateContext = {
-    maxFeePerGas: fees?.maxFeePerGas ?? 0n,
-    maxPriorityFeePerGas: fees?.maxPriorityFeePerGas ?? 0n,
-    baseFee: fees?.baseFee ?? 0n,
+    maxFeePerGas: fees.maxFeePerGas,
+    maxPriorityFeePerGas: fees.maxPriorityFeePerGas,
+    baseFee: fees.baseFee,
     balance,
     nativePriceUsd,
     nativeCurrencySymbol,

@@ -189,7 +189,10 @@ export async function simulateApprovalChanges(
       chainId,
       firstRun.blockNumber,
     ),
-    client.getBlock({ blockNumber: firstRun.blockNumber }).catch(() => null),
+    // Only Permit2 projections compare allowance expiry with chain time.
+    merged.intents.some(intent => intent.system === "permit2")
+      ? client.getBlock({ blockNumber: firstRun.blockNumber }).catch(() => null)
+      : null,
   ]);
 
   if (

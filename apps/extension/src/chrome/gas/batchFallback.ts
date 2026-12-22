@@ -1,6 +1,8 @@
 import type { Address, PublicClient } from "viem";
 import type { BatchGasCall, RawBatchGasResult } from "./types";
 
+import { rpcFailureReason } from "../network/rpcDiagnostics";
+
 const DEPENDENT_CALL_GAS_LIMIT = 500_000n;
 
 export async function estimateIndividualWithFallback(
@@ -25,7 +27,8 @@ export async function estimateIndividualWithFallback(
           data,
         });
         return { gasLimit: (gas * 120n) / 100n, fallbackUsed: false };
-      } catch {
+      } catch (error) {
+        if (rpcFailureReason(error)) throw error;
         console.log(
           `[batchGas] Call ${index} estimation failed, using ${DEPENDENT_CALL_GAS_LIMIT} buffer (fallback)`,
         );

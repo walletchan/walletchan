@@ -200,10 +200,10 @@ function GasEstimateDisplay({
         accountAddress: txRequest.tx.from,
         ...(eip7702AuthCount ? { eip7702AuthCount } : {}),
       },
-      (result: GasEstimate) => {
+      (result: GasEstimate & { error?: string }) => {
         if (cancelled) return;
         if (chrome.runtime.lastError || !result?.gasLimit) {
-          setError(chrome.runtime.lastError?.message || "Gas estimate unavailable");
+          setError(chrome.runtime.lastError?.message || result?.error || "Gas estimate unavailable");
           setLoading(false);
           return;
         }

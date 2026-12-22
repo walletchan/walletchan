@@ -3,6 +3,7 @@
  * extension-selected HTTP endpoint. Wallet/signing, submission, debug/admin,
  * and stateful filter methods must use their dedicated wallet paths or fail.
  */
+import { rpcScheduler } from "./rpcScheduler";
 import { isRetiredBuiltIn } from "@/lib/retiredChains";
 import { assertRpcEndpointAllowedForOrigin } from "./rpcClient";
 import { allowsImpersonatedTransactions } from "./impersonatedRpcPolicy";
@@ -182,48 +183,51 @@ export async function forwardSafeRpcRequestToTrustedUrl(
 
   activeRpcRequests += 1;
   try {
-    const response = await fetch(rpcUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: requestBody,
-      // Never let a configured public endpoint redirect the extension's
-      // privileged fetch onto loopback/private infrastructure after the URL
-      // boundary check above.
-      redirect: "error",
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
-      cache: "no-store",
-      signal: AbortSignal.timeout(15_000),
-    });
+    const signal = AbortSignal.timeout(15_000);
+    return await rpcScheduler.run(new URL(rpcUrl), "normal", 15_000, async () => {
+      const response = await fetch(rpcUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: requestBody,
+        // Never let a configured public endpoint redirect the extension's
+        // privileged fetch onto loopback/private infrastructure after the URL
+        // boundary check above.
+        redirect: "error",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        cache: "no-store",
+        signal,
+      });
 
-    if (!response.ok) {
-      throw new Error(`RPC request failed: ${response.status}`);
-    }
-
-    let data: any;
-    try {
-      data = JSON.parse(await readLimitedResponseText(response));
-    } catch (error) {
-      if (error instanceof Error && error.message === "RPC response is too large") {
-        throw error;
+      if (!response.ok) {
+        throw new Error(`RPC request failed: ${response.status}`);
       }
-      throw new Error("Invalid RPC response");
-    }
-    if (!data || typeof data !== "object") {
-      throw new Error("Invalid RPC response");
-    }
-    if (data.error) {
-      throw new Error(
-        typeof data.error.message === "string"
-          ? data.error.message.slice(0, 1_000)
-          : "RPC error",
-      );
-    }
-    if (!Object.prototype.hasOwnProperty.call(data, "result")) {
-      throw new Error("RPC response missing result");
-    }
 
-    return data.result;
+      let data: any;
+      try {
+        data = JSON.parse(await readLimitedResponseText(response));
+      } catch (error) {
+        if (error instanceof Error && error.message === "RPC response is too large") {
+          throw error;
+        }
+        throw new Error("Invalid RPC response");
+      }
+      if (!data || typeof data !== "object") {
+        throw new Error("Invalid RPC response");
+      }
+      if (data.error) {
+        throw new Error(
+          typeof data.error.message === "string"
+            ? data.error.message.slice(0, 1_000)
+            : "RPC error",
+        );
+      }
+      if (!Object.prototype.hasOwnProperty.call(data, "result")) {
+        throw new Error("RPC response missing result");
+      }
+
+      return data.result;
+    }, signal);
   } finally {
     activeRpcRequests -= 1;
   }

@@ -56,32 +56,32 @@ export async function runEthSimulateV1Calls(
     return null;
   }
 
-  const simulateCalls = calls.map((call) => ({
-    from,
-    to: call.to || "0x0000000000000000000000000000000000000000",
-    data: call.data || "0x",
-    value: call.value && call.value !== "0x0" ? call.value : "0x0",
-  }));
-  const params = [
-    {
-      blockStateCalls: [{
-        stateOverrides: {
-          [from]: { balance: "0x56BC75E2D63100000" }, // 100 ETH
-        },
-        calls: simulateCalls,
-      }],
-      traceTransfers: true,
-      validation: false,
-    },
-    toHex(blockNumber),
-  ];
-
   try {
+    const simulateCalls = calls.map((call) => ({
+      from,
+      to: call.to || "0x0000000000000000000000000000000000000000",
+      data: call.data || "0x",
+      value: toHex(BigInt(call.value || "0")),
+    }));
+    const params = [
+      {
+        blockStateCalls: [{
+          stateOverrides: {
+            [from]: { balance: "0x56BC75E2D63100000" }, // 100 ETH
+          },
+          calls: simulateCalls,
+        }],
+        traceTransfers: true,
+        validation: false,
+      },
+      toHex(blockNumber),
+    ];
+
     const json = await fetchRpcEnvelope(
       rpcUrl,
       "eth_simulateV1",
       params,
-      { timeoutMs: 15_000, allowPrivateWithoutOrigin: true },
+      { timeoutMs: 15_000, allowPrivateWithoutOrigin: true, walletRead: { chainId, priority: "review" } },
     );
     if (json.error) {
       const rpcError = json.error as Record<string, unknown>;

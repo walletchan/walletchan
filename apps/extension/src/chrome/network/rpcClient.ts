@@ -1,12 +1,11 @@
+import { ETHEREUM_PRIMARY_RPC } from "@/constants/externalUrls";
 import { http, type HttpTransportConfig } from "viem";
 import {
   classifyPrivateNetworkHostname,
   type PrivateNetworkClass,
 } from "@/lib/privateNetworkPolicy";
-import {
-  fetchTextBounded,
-  parseJsonObjectBounded,
-} from "./boundedHttp";
+import { parseJsonObjectBounded } from "./boundedHttp";
+import { pendingReviewHeader, scheduledRpcFetch, shareWalletRead, type WalletRead } from "./walletRpcReads";
 
 import { RpcEndpointError, rpcFailureReason } from "./rpcDiagnostics";
 
@@ -14,9 +13,6 @@ export const DEFAULT_RPC_TIMEOUT_MS = 15_000;
 export const MAX_RPC_REQUEST_BYTES = 1_000_000;
 export const MAX_RPC_RESPONSE_BYTES = 8_000_000;
 const MAX_RPC_TIMEOUT_MS = 60_000;
-const MAX_CONCURRENT_RPC_REQUESTS = 24;
-
-let activeRpcRequests = 0;
 
 export class RpcResponseError extends Error {
   readonly code?: number;
@@ -183,6 +179,7 @@ function rpcFetchInputUrl(input: string | URL | Request): URL {
 function createBoundedViemFetch(
   endpoint: URL,
   timeout: number | undefined,
+  read?: WalletRead,
 ): NonNullable<HttpTransportConfig["fetchFn"]> {
   const timeoutMs = rpcTimeoutMs(timeout);
   return async (input, init = {}) => {
@@ -196,36 +193,27 @@ function createBoundedViemFetch(
     if (rpcRequestBodyByteLength(init.body) > MAX_RPC_REQUEST_BYTES) {
       throw new Error("RPC request is too large");
     }
-    if (activeRpcRequests >= MAX_CONCURRENT_RPC_REQUESTS) {
-      throw new Error("Too many concurrent RPC requests");
+    const { response, text } = await scheduledRpcFetch(
+      requestedUrl, { ...init, ...SECURE_RPC_FETCH_OPTIONS }, timeoutMs, MAX_RPC_RESPONSE_BYTES, read,
+    );
+    // Some providers return JSON-RPC method errors with HTTP 400.
+    if (response.status === 400) {
+      try {
+        const envelope = JSON.parse(text);
+        if (envelope?.error?.code === -32601 || envelope?.error?.code === -32004) throw new RpcEndpointError("unsupported");
+      } catch (error) { if (error instanceof RpcEndpointError) throw error; }
     }
-
-    activeRpcRequests += 1;
-    try {
-      const { response, text } = await fetchTextBounded(
-        requestedUrl,
-        {
-          ...init,
-          ...SECURE_RPC_FETCH_OPTIONS,
-        },
-        { timeoutMs, maxBytes: MAX_RPC_RESPONSE_BYTES },
-      );
-      // Some providers return JSON-RPC method errors with HTTP 400.
-      if (response.status === 400) {
-        try {
-          const envelope = JSON.parse(text);
-          if (envelope?.error?.code === -32601 || envelope?.error?.code === -32004) throw new RpcEndpointError("unsupported");
-        } catch (error) { if (error instanceof RpcEndpointError) throw error; }
-      }
-      return new Response(text, {
-        status: response.status,
-        statusText: response.statusText,
-        headers: response.headers,
-      });
-    } finally {
-      activeRpcRequests -= 1;
-    }
+    return new Response(text, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: response.headers,
+    });
   };
+}
+
+function blockHeight(block: unknown): string | null {
+  const number = block && typeof block === "object" ? (block as { number?: unknown }).number : null;
+  return typeof number === "string" && /^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/i.test(number) ? number : null;
 }
 
 /**
@@ -235,11 +223,13 @@ function createBoundedViemFetch(
 export function secureHttpTransport(
   rpcUrl: string,
   config: HttpTransportConfig = {},
+  read?: WalletRead,
 ): ReturnType<typeof http> {
   const endpoint = parseRpcEndpoint(rpcUrl);
   const base = http(rpcUrl, {
     ...config,
-    fetchFn: createBoundedViemFetch(endpoint, config.timeout),
+    ...(read?.chainId === 1 && rpcUrl === ETHEREUM_PRIMARY_RPC && { retryCount: 0 }),
+    fetchFn: createBoundedViemFetch(endpoint, config.timeout, read),
     fetchOptions: {
       ...config.fetchOptions,
       ...SECURE_RPC_FETCH_OPTIONS,
@@ -249,26 +239,31 @@ export function secureHttpTransport(
     const transport = base(options);
     return {
       ...transport,
-      request: (async (args, requestOptions) => {
-        if (args.method !== "eth_blockNumber") return transport.request(args, requestOptions);
-        let primaryError: unknown;
-        try { return await transport.request(args, requestOptions); }
-        catch (error) { primaryError = error; }
-        // Same configured endpoint and bounded transport. Only this idempotent read
-        // is retried through an equivalent method; submissions are never replayed.
-        let block: unknown;
-        try {
-          block = await transport.request({ method: "eth_getBlockByNumber", params: ["latest", false] }, requestOptions);
-        } catch (error) {
-          const reason = rpcFailureReason(error) ?? rpcFailureReason(primaryError);
-          throw new RpcEndpointError(reason && reason !== "unsupported" ? reason : "blockHeight");
-        }
-        const number = block && typeof block === "object" ? (block as { number?: unknown }).number : null;
-        if (typeof number !== "string" || !/^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/i.test(number)) {
-          throw new RpcEndpointError("blockHeight");
-        }
-        return number;
-      }) as typeof transport.request,
+      request: ((args, requestOptions) => shareWalletRead(
+        endpoint, read, args.method, args.params, rpcTimeoutMs(config.timeout), async () => {
+          if (args.method !== "eth_blockNumber") return transport.request(args, requestOptions);
+          const header = pendingReviewHeader(endpoint, read, rpcTimeoutMs(config.timeout));
+          if (header) {
+            const height = blockHeight(await header.catch(() => null));
+            if (height) return height;
+          }
+          let primaryError: unknown;
+          try { return await transport.request(args, requestOptions); }
+          catch (error) { primaryError = error; }
+          // Same bounded read policy. Only this idempotent read
+          // is retried through an equivalent method; submissions are never replayed.
+          let block: unknown;
+          try {
+            block = await transport.request({ method: "eth_getBlockByNumber", params: ["latest", false] }, requestOptions);
+          } catch (error) {
+            const reason = rpcFailureReason(error) ?? rpcFailureReason(primaryError);
+            throw new RpcEndpointError(reason && reason !== "unsupported" ? reason : "blockHeight");
+          }
+          const number = blockHeight(block);
+          if (number === null) throw new RpcEndpointError("blockHeight");
+          return number;
+        },
+      )) as typeof transport.request,
     };
   };
 }
@@ -286,6 +281,7 @@ export async function fetchRpcEnvelope(
   options: {
     timeoutMs?: number;
     maxResponseBytes?: number;
+    walletRead?: WalletRead;
     requestOrigin?: string;
     allowPrivateWithoutOrigin?: boolean;
   } = {},
@@ -308,32 +304,15 @@ export async function fetchRpcEnvelope(
   if (new TextEncoder().encode(body).byteLength > MAX_RPC_REQUEST_BYTES) {
     throw new Error("RPC request is too large");
   }
-  if (activeRpcRequests >= MAX_CONCURRENT_RPC_REQUESTS) {
-    throw new Error("Too many concurrent RPC requests");
+  const { response, text } = await scheduledRpcFetch(endpoint, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body, ...SECURE_RPC_FETCH_OPTIONS,
+  }, options.timeoutMs ?? DEFAULT_RPC_TIMEOUT_MS,
+  options.maxResponseBytes ?? MAX_RPC_RESPONSE_BYTES, options.walletRead);
+  if (!response.ok) {
+    throw Object.assign(new Error(`RPC request failed: ${response.status}`), { status: response.status });
   }
-
-  activeRpcRequests += 1;
-  try {
-    const { response, text } = await fetchTextBounded(
-      endpoint,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body,
-        ...SECURE_RPC_FETCH_OPTIONS,
-      },
-      {
-        timeoutMs: options.timeoutMs ?? DEFAULT_RPC_TIMEOUT_MS,
-        maxBytes: options.maxResponseBytes ?? MAX_RPC_RESPONSE_BYTES,
-      },
-    );
-    if (!response.ok) {
-      throw new Error(`RPC request failed: ${response.status}`);
-    }
-    return parseJsonObjectBounded(text, "Invalid RPC response");
-  } finally {
-    activeRpcRequests -= 1;
-  }
+  return parseJsonObjectBounded(text, "Invalid RPC response");
 }
 
 export async function fetchRpcResult(

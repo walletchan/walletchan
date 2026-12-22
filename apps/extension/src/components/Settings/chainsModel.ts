@@ -13,12 +13,10 @@ function getRpcHost(rpcUrl: string): string {
 
 export function getChainEntriesForTab({
   networksInfo,
-  activeChainName,
   visibilityTab,
   search,
 }: {
   networksInfo: NetworksInfo | undefined;
-  activeChainName: string | null;
   visibilityTab: ChainVisibilityTab;
   search: string;
 }): ChainListEntry[] {
@@ -37,11 +35,8 @@ export function getChainEntriesForTab({
       );
     })
     .sort(([nameA, networkA], [nameB, networkB]) => {
-      if (nameA === activeChainName) return -1;
-      if (nameB === activeChainName) return 1;
-      if (networkA.isCustom !== networkB.isCustom) {
-        return networkA.isCustom ? 1 : -1;
-      }
+      if (networkA.chainId === 1) return -1;
+      if (networkB.chainId === 1) return 1;
       return nameA.localeCompare(nameB);
     });
 }

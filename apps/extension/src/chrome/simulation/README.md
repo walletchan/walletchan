@@ -44,7 +44,7 @@ simulation modules:
   allowances with complete pre/final reads.
 - `approvalSimulation.ts` coordinates the two-pass, block-pinned explicit
   approval simulation and produces explicitly unverified calldata fallback rows when
-  `eth_simulateV1` or final readback is unavailable.
+  `eth_simulateV1` or final readback is unavailable. Only Permit2 expiry needs the pinned timestamp.
 - `approvalAttachment.ts` applies the shared projection to single and atomic
   asset results, including authoritative-revert suppression.
 - `approvalMetadata.ts` enriches permission rows with bounded token and spender

@@ -340,7 +340,6 @@ function Chains({
   const visibilityCounts = getChainVisibilityCounts(networksInfo);
   const filteredChainEntries = getChainEntriesForTab({
     networksInfo,
-    activeChainName,
     visibilityTab,
     search,
   });

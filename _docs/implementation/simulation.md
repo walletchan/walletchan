@@ -9,6 +9,11 @@ unlimited allowances use danger styling, and bounded or unverified grants use
 warning styling. The projection is account-address based and runs before any
 signing path, so Bankr, private-key, seed-phrase, Ledger, and reject-only
 impersonator review surfaces share the same read-only behavior.
+The approval simulation can take its block number from a concurrent latest
+header read for gas on the same chain and endpoint. It fetches a pinned
+timestamp only for Permit2 expiry. Late residual detection still reads a
+fresh block and independently verifies the final allowances.
+
 The same simulation also projects verified residual ERC-20 allowances for
 tokens leaving the reviewed account. Those rows render after Send/Receive as a
 separate `Approval remains` warning so an existing spend approval is not
@@ -352,8 +357,13 @@ A positive token balance is only a selection hint: the existing exact-call quote
 must cover the maximum fee before Confirm is enabled. Provider failures require explicit retry; selection and refresh never submit
 or sign a transaction.
 
-The options request reads every catalog-token balance independently of Pimlico quote
-preparation. An exact zero balance omits that catalog token before the options
+Fee options read multiple catalog balances in one Multicall3 request. A single
+token uses a direct read. Failed subcalls retry individually unless the RPC
+itself failed. All-zero balances need no fee delegation check. A funded or
+unknown balance still requires the normal eligibility checks before use.
+Quote preparation and signing use independent reads.
+
+An exact zero balance omits that catalog token before the options
 leave the service worker; native remains available, while unknown reads retain
 their existing `Balance unavailable` display and quote-time retry behavior
 rather than being misclassified as zero. Once a token is

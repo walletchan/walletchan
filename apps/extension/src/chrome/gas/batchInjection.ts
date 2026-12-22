@@ -67,7 +67,7 @@ export async function tryBatchGasInjection(
       transport: secureHttpTransport(rpcUrl, {
         timeout: RPC_TIMEOUT,
         retryCount: 1,
-      }),
+      }, { chainId, priority: "review" }),
     });
     const encodedCalls = calls.map((call) => ({
       to: call.to as Address,

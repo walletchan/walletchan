@@ -22,7 +22,7 @@ export async function getSimulationClient(
     transport: secureHttpTransport(rpcUrl, {
       timeout: RPC_TIMEOUT,
       retryCount: 1,
-    }),
+    }, { chainId, priority: "review" }),
   });
   clientCache.set(chainId, { rpcUrl, client });
   return client;

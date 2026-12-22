@@ -49,7 +49,7 @@ async function getClient(chainId: number): Promise<PublicClient | null> {
   }
 
   const client = createPublicClient({
-    transport: secureHttpTransport(rpcUrl, { timeout: RPC_TIMEOUT, retryCount: 0 }),
+    transport: secureHttpTransport(rpcUrl, { timeout: RPC_TIMEOUT, retryCount: 0 }, { chainId, priority: "portfolio" }),
   });
   clientCache.set(chainId, { rpcUrl, client });
   return client;
@@ -168,7 +168,7 @@ export async function fetchOnchainBalances(
                 getPortfolioTokenKey(chainId, chunk[j].token.contractAddress),
               );
             } else {
-              if (rpcFailureReason(result.error) === "rateLimit") {
+              if (rpcFailureReason(result.error)) {
                 rpcIssueChainIds.add(chainId);
                 return;
               }
@@ -190,9 +190,10 @@ export async function fetchOnchainBalances(
               }
             }
           }));
+          if (rpcIssueChainIds.has(chainId)) return;
         } catch (err) {
-          // A rate-limited Multicall must not fan out into one retry per asset.
-          if (rpcFailureReason(err) === "rateLimit") {
+          // A failed RPC transport must not fan out into one retry per asset.
+          if (rpcFailureReason(err)) {
             rpcIssueChainIds.add(chainId);
             return;
           }

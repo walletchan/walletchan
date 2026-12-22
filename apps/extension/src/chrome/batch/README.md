@@ -19,8 +19,10 @@ Focused boundaries in this directory are:
   lazy processor selection; Arbitrum remains single-transaction-only.
 - `batchSequentialExecution.ts`: non-atomic nonce/broadcast state machine.
 - `batchAtomic7702Execution.ts`: atomic authorization and sign-once state machine.
-- `batchCapabilities.ts`: exact connected-account capability advertisement and
-  delegate probes.
+- `batchCapabilities.ts`: local default-delegate discovery for eligible EOAs on
+  accepted chains. Skip chains with set-code support explicitly disabled.
+  Other EOA candidates share in-flight delegate probes
+  isolated by account, address, chain and RPC.
 - `batchLocalAuthorization.ts`: final pinned-account and transport check at
   the local RPC effect boundary.
 - `batchLocalCoordinator.ts`: stable local entry points and explicit executor

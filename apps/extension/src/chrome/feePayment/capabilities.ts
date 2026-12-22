@@ -15,7 +15,7 @@ import { getSafeProposal } from "../safe/proposalRepository";
 import { hasUnresolvedSafeExecution } from "../safe/executionPolicy";
 import { isSafeExecutorAccount } from "../safe/accountTypePolicy";
 import { WALLETCHAN_OFFICIAL_DELEGATE } from "./constants";
-import { getFeeTokenBalanceAtRpc } from "./chainState";
+import { getFeeTokenBalancesAtRpc } from "./chainState";
 import { parseInternalSwapFeePaymentPayload } from "./internalSwap";
 import { resolveCrossDappFeePaymentRequest } from "./crossDappRequest";
 import {
@@ -133,33 +133,22 @@ async function getOptionsForRequest(input: {
   if (!chain?.rpcUrl) {
     eligibility = { available: false, unavailableReason: "No RPC is configured for this chain" };
   } else {
-    const balanceReads = Promise.all(
-      feeTokens.map((token) =>
-        getFeeTokenBalanceAtRpc(
-          chain.rpcUrl,
-          token.address,
-          input.account.address as `0x${string}`,
-        ).catch(() => undefined),
-      ),
+    const owner = input.account.address as `0x${string}`;
+    balances = await getFeeTokenBalancesAtRpc(
+      chain.rpcUrl,
+      feeTokens.map(token => token.address),
+      owner,
     );
-    if (input.hasDeployment) {
-      balances = await balanceReads;
+    if (balances.every(balance => balance === 0n)) return { success: true, options };
+    if (input.hasDeployment || !getAccountTypeCapabilities(input.account.type).feeTokenExecution) {
       eligibility = evaluateTokenFeePaymentEligibility({
         accountType: input.account.type,
         chainId: input.chainId,
-        hasDeployment: true,
+        hasDeployment: input.hasDeployment,
         onchainDelegate: null,
       });
     } else {
-      const [delegate, tokenBalances] = await Promise.all([
-        readOnchainDelegate(
-          chain.rpcUrl,
-          input.chainId,
-          input.account.address as `0x${string}`,
-        ),
-        balanceReads,
-      ]);
-      balances = tokenBalances;
+      const delegate = await readOnchainDelegate(chain.rpcUrl, input.chainId, owner);
       eligibility = delegate.ok
         ? evaluateTokenFeePaymentEligibility({
             accountType: input.account.type,

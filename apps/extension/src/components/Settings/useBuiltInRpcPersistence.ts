@@ -5,6 +5,7 @@ import type { SavedRpcEndpoint } from "@/lib/chains";
 export type BuiltInRpcChange = {
   rpcUrl: string;
   endpoints: SavedRpcEndpoint[];
+  rpcOnly?: boolean;
   rescueSubmission?: "private" | "rpc";
 };
 
@@ -74,6 +75,7 @@ export function useBuiltInRpcPersistence({
           entry: {
             chainId,
             rpcUrl: change.rpcUrl,
+            ...(change.rpcOnly !== undefined && { rpcOnly: change.rpcOnly }),
           },
         })) as NetworkUpdateResponse | undefined;
 

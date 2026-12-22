@@ -2,6 +2,7 @@
 
 This directory audits service-worker and renderer egress boundaries:
 
+- `rpcResilience.test.ts` covers Ethereum selection, queueing, deduplication, review header reuse, fallback boundaries and failed estimates.
 - `rpcHttpClient.test.ts` and `safeRpcForwarding.test.ts` cover configured RPC
   target policy, bounded JSON-RPC, redirects, credentials, and concurrency.
 - `retiredChains.test.ts` checks pre-upgrade RPC exclusion, saved network
@@ -13,7 +14,8 @@ This directory audits service-worker and renderer egress boundaries:
 - `apiEgress.test.ts` covers swap, bridge, and portfolio API redirect/body
   limits; `storageSecurity.test.ts` covers custom-network validation, including
   bounded local saved-RPC lists and approved dapp RPC promotion for hidden
-  built-ins. `chains.test.ts` covers active-first,
+  built-ins. `chains.test.ts` covers EIP-7702 discovery exclusions,
+  independent testnet eligibility, default delegation and active-first,
   deduplicated endpoint-list normalization without changing runtime networks.
 - `nftMetadataBoundary.test.ts` and `remoteImageRendererBoundary.test.ts` cover
   NFT metadata egress and safe renderer primitives. The privileged avatar

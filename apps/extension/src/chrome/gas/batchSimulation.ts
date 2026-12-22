@@ -1,3 +1,4 @@
+import { toHex } from "viem";
 import { fetchRpcEnvelope } from "../network/rpcClient";
 import type { BatchGasCall, RawBatchGasResult } from "./types";
 
@@ -25,13 +26,13 @@ export async function tryEthSimulateV1(
   rpcUrl: string,
 ): Promise<RawBatchGasResult[] | null> {
   if (getCachedSupport(chainId) === false) return null;
-  const simulateCalls = calls.map((call) => ({
-    from: fromAddress,
-    to: call.to,
-    data: call.data || "0x",
-    value: call.value && call.value !== "0x0" ? call.value : "0x0",
-  }));
   try {
+    const simulateCalls = calls.map((call) => ({
+      from: fromAddress,
+      to: call.to,
+      data: call.data || "0x",
+      value: toHex(BigInt(call.value || "0")),
+    }));
     const json = await fetchRpcEnvelope(
       rpcUrl,
       "eth_simulateV1",
@@ -50,7 +51,7 @@ export async function tryEthSimulateV1(
         },
         "latest",
       ],
-      { timeoutMs: RPC_TIMEOUT, allowPrivateWithoutOrigin: true },
+      { timeoutMs: RPC_TIMEOUT, allowPrivateWithoutOrigin: true, walletRead: { chainId, priority: "review" } },
     );
     if (json.error) {
       const rpcError = json.error as Record<string, unknown>;

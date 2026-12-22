@@ -1,18 +1,16 @@
 import { isGridPlus7702Disabled } from "../gridplus/executionPolicy";
 import { getAccountById as getCurrentAccountById } from "../accounts/repository";
-import { ALLOWED_CHAIN_IDS } from "../../constants/chainRegistry";
+import { ALLOWED_CHAIN_IDS, EIP7702_DISCOVERY_CHAIN_IDS } from "../../constants/chainRegistry";
 import { BANKR_SUPPORTED_CHAIN_IDS } from "../../constants/networks";
 import {
   getResolvedChains,
   getStoredNetworksInfo,
-  getStoredResolvedChainById,
 } from "../../lib/chains";
 import {
   hasDefaultDelegateForChain,
   resolveActiveDelegate,
 } from "../../utils/delegationResolution";
 import { getActiveAccount } from "../accountStorage";
-import { getAllDelegatesForAccount } from "../delegationStorage";
 import type { Account } from "../types";
 import { getAccountTypeCapabilities, supportsEoa7702Execution } from "../hardware/accountCapabilities";
 import { getSafeAccountRecord } from "../safe/accountRepository";
@@ -22,6 +20,21 @@ const ATOMIC_SUPPORTED_CAP = {
   atomic: { status: "supported" },
   atomicBatch: { supported: true },
 } as const;
+
+// Dapps can ask for overlapping chain sets during connect. Only share an
+// outstanding capability probe. Intake and signing always resolve independently.
+const probes = new Map<string, Promise<boolean>>();
+
+function probeAtomic(params: Parameters<typeof resolveActiveDelegate>[0]) {
+  const key = JSON.stringify([params.accountId, params.accountAddress, params.chainId, params.rpcUrl]);
+  const pending = probes.get(key);
+  if (pending) return pending;
+  const probe = resolveActiveDelegate(params)
+    .then(result => !!result.delegate, () => false)
+    .finally(() => probes.delete(key));
+  probes.set(key, probe);
+  return probe;
+}
 
 /** Advertise ERC-5792 capabilities for the exact connected account. */
 export async function handleWalletGetCapabilities(
@@ -48,11 +61,8 @@ export async function handleWalletGetCapabilities(
   }
 
   const capabilities: Record<string, any> = {};
-  const networksInfo = await getStoredNetworksInfo();
-  const hiddenChainIds = new Set<number>();
-  for (const chain of getResolvedChains(networksInfo)) {
-    if (chain.hidden) hiddenChainIds.add(chain.chainId);
-  }
+  const chains = getResolvedChains(await getStoredNetworksInfo());
+  const hiddenChainIds = new Set(chains.filter(chain => chain.hidden).map(chain => chain.chainId));
   const shouldEmit = (chainId: number, hexChainId: `0x${string}`) => {
     if (hiddenChainIds.has(chainId)) return false;
     return !(
@@ -72,51 +82,26 @@ export async function handleWalletGetCapabilities(
     );
   }
 
-  if (
-    supportsEoa7702Execution(account?.type)
-  ) {
-    const candidateSet = new Set<number>(ALLOWED_CHAIN_IDS);
-    for (const chain of getResolvedChains(networksInfo)) {
-      if (
-        !chain.hidden &&
-        hasDefaultDelegateForChain(chain.chainId)
-      ) {
-        candidateSet.add(chain.chainId);
-      }
-    }
-    const optedInDelegates = await getAllDelegatesForAccount(account.id);
-    for (const chainIdValue of Object.keys(optedInDelegates)) {
-      const chainId = Number(chainIdValue);
-      if (Number.isFinite(chainId)) candidateSet.add(chainId);
-    }
-
-    const candidateChainIds = [...candidateSet].filter((chainId) => {
-      const hexChainId = toHexChainId(chainId);
-      // GridPlus must not advertise chains rejected by batchRequestIntake.
-      return (account.type !== "gridplus" || ALLOWED_CHAIN_IDS.has(chainId)) && shouldEmit(chainId, hexChainId);
-    });
-    const probeResults = await Promise.all(
-      candidateChainIds.map(async (chainId) => {
-        const resolved = await getStoredResolvedChainById(chainId);
-        if (!resolved?.rpcUrl) return { chainId, atomic: false };
-        try {
-          const result = await resolveActiveDelegate({
-            accountId: account.id,
-            accountAddress: account.address as `0x${string}`,
-            chainId,
-            rpcUrl: resolved.rpcUrl,
-          });
-          return { chainId, atomic: !!result.delegate };
-        } catch {
-          return { chainId, atomic: false };
-        }
-      }),
+  if (supportsEoa7702Execution(account?.type)) {
+    // Only probe intake chains where an EOA can have a delegation.
+    const candidates = chains.filter(({ chainId, rpcUrl }) =>
+      rpcUrl && EIP7702_DISCOVERY_CHAIN_IDS.has(chainId) && shouldEmit(chainId, toHexChainId(chainId))
     );
-    for (const { chainId, atomic } of probeResults) {
-      if (atomic) capabilities[toHexChainId(chainId)] = {
-        ...ATOMIC_SUPPORTED_CAP,
-      };
-    }
+    const supported = await Promise.all(candidates.map(({ chainId, rpcUrl }) => {
+      // The first atomic batch can carry the authorization itself. Discovery
+      // does not decide whether to reuse, install or replace a delegate.
+      if (hasDefaultDelegateForChain(chainId)) return true;
+      return probeAtomic({
+        accountId: account.id,
+        accountAddress: account.address as `0x${string}`,
+        chainId,
+        rpcUrl,
+        includeCustomDelegate: false,
+      });
+    }));
+    candidates.forEach(({ chainId }, index) => {
+      if (supported[index]) capabilities[toHexChainId(chainId)] = { ...ATOMIC_SUPPORTED_CAP };
+    });
   }
 
   // View-only accounts advertise batching so dapps surface a review screen;

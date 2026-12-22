@@ -2,6 +2,8 @@ import { createPublicClient } from "viem";
 
 import { getStoredResolvedChainById } from "@/lib/chains";
 import { readOnchainDelegate } from "@/utils/delegationResolution";
+import { MULTICALL3_ADDRESS } from "../simulation/constants";
+import { rpcFailureReason } from "../network/rpcDiagnostics";
 import { secureHttpTransport } from "../network/rpcClient";
 import { ENTRY_POINT_V07, WALLETCHAN_OFFICIAL_DELEGATE } from "./constants";
 import type { Address, Hex } from "./pimlicoTypes";
@@ -39,11 +41,11 @@ const ERC20_READ_ABI = [
   },
 ] as const;
 
-function createFeePaymentPublicClient(rpcUrl: string) {
+function createFeePaymentPublicClient(rpcUrl: string, retryCount = 1) {
   return createPublicClient({
     transport: secureHttpTransport(rpcUrl, {
       timeout: 12_000,
-      retryCount: 1,
+      retryCount,
     }),
   });
 }
@@ -137,6 +139,38 @@ export async function getFeeTokenBalanceAtRpc(
   owner: Address,
 ): Promise<bigint> {
   return getFeeTokenBalance(createFeePaymentPublicClient(rpcUrl), token, owner);
+}
+
+/** Review only. Quote and signing still read the selected token directly. */
+export async function getFeeTokenBalancesAtRpc(
+  rpcUrl: string,
+  tokens: readonly Address[],
+  owner: Address,
+): Promise<Array<bigint | undefined>> {
+  const client = createFeePaymentPublicClient(rpcUrl, tokens.length > 1 ? 0 : 1);
+  const direct = (token: Address) =>
+    getFeeTokenBalance(client, token, owner).catch(() => undefined);
+  if (tokens.length < 2) return Promise.all(tokens.map(direct));
+
+  const results = await client.multicall({
+    multicallAddress: MULTICALL3_ADDRESS,
+    allowFailure: true,
+    contracts: tokens.map(address => ({
+      address,
+      abi: ERC20_READ_ABI,
+      functionName: "balanceOf" as const,
+      args: [owner] as const,
+    })),
+  }).catch(() => []);
+  // Some forks lack Multicall3. Keep successful siblings and never turn
+  // an undecodable balance into a zero that would hide the token.
+  return Promise.all(tokens.map((token, index) => {
+    const entry = results.length === tokens.length ? results[index] : undefined;
+    if (entry?.status === "failure" && rpcFailureReason(entry.error)) return undefined;
+    return entry?.status === "success" && typeof entry.result === "bigint"
+      ? entry.result
+      : direct(token);
+  }));
 }
 
 export const getUsdcAllowance = getFeeTokenAllowance;

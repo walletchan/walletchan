@@ -18,6 +18,8 @@ import {
 import { useNetworks } from "@/contexts/NetworksContext";
 import ChainIcon from "@/components/ChainIcon";
 import { SettingsScreenFrame } from "./SettingsScreenFrame";
+import { ETHEREUM_PRIMARY_RPC } from "@/constants/externalUrls";
+import { EthereumRpcFallback } from "./EthereumRpcFallback";
 import { RpcEndpointManager } from "./RpcEndpointManager";
 import { NetworkExplorerField } from "./NetworkExplorerField";
 import { CustomNetworkDetails } from "./CustomNetworkDetails";
@@ -312,6 +314,16 @@ function EditChain({
               onAdd={addRpc}
               onUpdate={updateRpc}
               onRemove={removeRpc}
+            />
+          )}
+
+          {!isCustom && currentChainId === 1 && currentRpcUrl === ETHEREUM_PRIMARY_RPC && (
+            <EthereumRpcFallback
+              enabled={!currentEntry?.rpcOnly}
+              disabled={isRpcHistoryLoading || builtInRpcPersistence.isSaving}
+              onChange={(enabled) => void builtInRpcPersistence.persist({
+                rpcUrl: currentRpcUrl, endpoints: savedRpcEndpoints, rpcOnly: !enabled,
+              })}
             />
           )}
 

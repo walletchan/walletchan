@@ -80,14 +80,12 @@ API portfolio data is shown immediately, while onchain balances are verified in 
 
 - **Multicall3** (`0xcA11bde05977b3631167028862bE2a173976CA11`, same address on all chains) batches native `getEthBalance` and ERC20 `balanceOf` calls into a single multicall per chain. Registry entries with `hasNativeToken: false` are excluded before RPC work; Tempo uses this policy because its `eth_getBalance` response is a compatibility sentinel, not a user-owned asset. Tempo's USD/6 EVM currency metadata remains available to fee and transaction renderers; only balance-bearing/selectable native-token paths are disabled.
 - Calls are chunked into batches of 100 to avoid oversized RPC requests
-- Execution is capped at four chains concurrently, with an 8s timeout and no
-  retries, so an all-network whale portfolio cannot create an RPC burst across
-  every configured chain
+- Execution is capped at four chains concurrently, with an 8s deadline including queueing and any Ethereum fallback.
 - Cached viem clients per chainId for performance
 - Falls back to API values on any error (per-token or per-batch)
 - A failed token read does not by itself label the chain RPC unhealthy. The
-  home warning is eligible only when every attempted balance read for a chain
-  fails and a final `eth_blockNumber` health probe also fails.
+  home warning is eligible on transport failure or when all token reads
+  and a final health probe fail. Transport failures skip per-token retries.
 - `fetchOnchainBalances(..., { preserveZeroBalanceTokens: true })` keeps zero-balance entries within a selector's bounded working projection instead of dropping them after verification
 
 ### DeFi debt accounting

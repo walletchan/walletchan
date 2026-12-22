@@ -108,6 +108,7 @@ function SettingsPreview({ scenario }: { scenario: string }) {
     networks: "chains",
     "network-add": "chains",
     "network-edit": "chains",
+    "ethereum-rpc": "chains",
     appearance: "appearance",
     "change-password": "changePassword",
     "auto-lock": "autoLock",
@@ -134,7 +135,7 @@ function SettingsPreview({ scenario }: { scenario: string }) {
           close={() => {}}
           initialTab={initialTab}
           initialChainsTab={scenario === "network-add" ? "add" : "list"}
-          initialEditChainName={scenario === "network-edit" ? "Base" : undefined}
+          initialEditChainName={scenario === "ethereum-rpc" ? "Ethereum" : scenario === "network-edit" ? "Base" : undefined}
           initialQuery={scenario === "no-results" ? "not-a-real-setting" : ""}
           accountsView={{ accounts: previewAccounts, activeAccount: previewAccounts[0] ?? null, onAddAccount: () => {}, onAccountSettings: () => {} }}
         />

@@ -6,7 +6,7 @@ The following chains are supported for transaction signing (listed in dropdown o
 
 | Chain | Chain ID | Default RPC | PK/Seed/Ledger/Impersonator | OP Stack | Bankr API |
 | --- | ---: | --- | :---: | :---: | :---: |
-| Ethereum | 1 | https://eth.drpc.org | ✅ | | ✅ |
+| Ethereum | 1 | https://ethereum-rpc.publicnode.com | ✅ | | ✅ |
 | Arbitrum | 42161 | https://arb1.arbitrum.io/rpc | ✅ | | ✅ |
 | Avalanche | 43114 | https://api.avax.network/ext/bc/C/rpc | ✅ | | |
 | Base | 8453 | https://base.drpc.org | ✅ | ✅ | ✅ |
@@ -67,6 +67,15 @@ compatibility with WalletChan's standard `/tx/` links could not be verified.
 Testnet Blockscout returned HTTP 403 to the research client; its page rendering
 still needs browser acceptance.
 
+Plasma mainnet (`9745`) supports the default EIP-7702 delegate following
+[independent execution checks](../7702.md#independently-verified-deployments).
+Avalanche C-Chain and ZKsync Era remain disabled despite matching contract
+deployments. EOA capability discovery skips both and HyperEVM (`999`).
+World Chain (`480`) supports set-code transactions but lacks the default
+delegate, so discovery still checks for an existing delegation. See the
+[execution checks](../7702.md#eip-5792-capability-advertisement).
+These flags apply only to the exact mainnet IDs.
+
 Robinhood Chain mainnet (`4663`) and its native testnet (`46630`) support
 WalletChan's automatic MetaMask v1.3 stateless DeleGator path for private-key
 and seed-phrase accounts. MetaMask added both networks to the upstream
@@ -95,7 +104,7 @@ catalog entries were re-quoted without address drift.
 Built-in chain metadata and user-customized chain state are intentionally split:
 
 - `src/constants/chainRegistry.ts` defines the canonical built-in chains and all derived static maps. `MAINNET_CHAIN_REGISTRY` owns mainnet capabilities and mainnet-to-testnet identity mappings; `TESTNET_CHAIN_REGISTRY` promotes current public testnets into complete built-ins with a verified keyless RPC, explorer, native currency, parent identity, and `hiddenByDefault: true`. Legacy/deprecated testnet IDs stay only in a mainnet's `testnetChainIds` array for icon recognition. Existing custom-added testnets are normalized to the native entry by chain ID while preserving the user's selected RPC and visibility.
-- `chrome.storage.sync.networksInfo` stores runtime overrides only: the active `rpcUrl`, optional validated explorer overrides, hidden flags, and user-added custom chains. Every runtime RPC consumer continues to resolve only `rpcUrl`. Built-in-chain RPC selection/add/edit/remove actions autosave through the validated `updateNetwork` route, while custom-chain name, chain ID, endpoint, explorer, and currency changes remain staged until Save changes. Changing a custom chain ID re-keys its `networkRpcUrls` history in the service-worker mutation so saved endpoints remain attached to that network. `network/dappNetworkApproval.ts` owns confirmed EIP-3085 writes: a request for an existing hidden chain promotes the approved RPC, preserves prior endpoints, clears the hidden flag, and retains WalletChan's canonical identity/capability metadata under the network lock.
+- `chrome.storage.sync.networksInfo` stores runtime overrides only: the active `rpcUrl`, optional validated explorer overrides, hidden flags, and user-added custom chains. Ethereum migrates the old exact dRPC default to PublicNode. The optional `rpcOnly: true` setting pins explicit choices, including reselecting dRPC, and disables fallback. Custom URLs never opt into fallback. Saved endpoint history is never a fallback pool. Built-in-chain RPC selection/add/edit/remove actions autosave through the validated `updateNetwork` route, while custom-chain name, chain ID, endpoint, explorer, and currency changes remain staged until Save changes. Changing a custom chain ID re-keys its `networkRpcUrls` history in the service-worker mutation so saved endpoints remain attached to that network. `network/dappNetworkApproval.ts` owns confirmed EIP-3085 writes: a request for an existing hidden chain promotes the approved RPC, preserves prior endpoints, clears the hidden flag, and retains WalletChan's canonical identity/capability metadata under the network lock.
 - Edit Network shows the block explorer URL for built-in and custom chains. Built-in explorer edits use a dedicated Save explorer URL action; blank restores the registry default. RPC-only updates preserve explorer overrides. Custom explorer edits remain staged until Save changes.
 - `chrome.storage.local.networkRpcUrls` stores the optional Settings-only endpoint history as a decimal-chain-ID keyed record of `{ url, name?, allowImpersonatedTransactions? }` objects. Each list is deduplicated by URL and limited to ten endpoints; names are display-only and bounded to 64 characters. The boolean developer flag is opt-in and belongs to that exact endpoint, not the chain. The repository still decodes the released `string[]` shape, so metadata is upgraded lazily on the next successful save. Keeping this auxiliary data local avoids expanding the quota-constrained synced `networksInfo` item.
 - `src/lib/chains.ts` is the required merge layer for runtime code. It normalizes `networksInfo`, keeps built-in chains keyed by their registry name, and exposes helpers like `getVisibleChains`, `getResolvedChainById`, and `getStoredRpcUrl`

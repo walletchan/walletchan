@@ -1,5 +1,9 @@
 # Batch tests
 
+`capabilityProbes.test.ts` covers local discovery, independent execution reads,
+the single World Chain probe on a fresh wallet, explicit chain exclusions,
+concurrent probe sharing, isolation and recovery after RPC failure.
+
 `architecture.test.ts` freezes the extracted ERC-5792 module boundaries,
 facade identities, encoding bytes, origin scoping, durable queue compensation,
 credential authorization, and sequential ambiguity policy. Atomic delegate

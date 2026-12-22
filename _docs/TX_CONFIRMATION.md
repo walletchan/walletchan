@@ -36,7 +36,7 @@ When a PK/SP batch resolves to `strategy === "atomic-7702"` (the dapp-batch scre
 
 - `eip7702Delegate={batchPlan.delegate}` **only when `batchPlan.needsAuthorization === true`** — triggers a state-override path in `estimateGas` that injects the delegate's runtime code at the EOA so the simulation matches post-auth chain state. When `needsAuthorization === false` the EOA is already onchain-delegated; pass `undefined` so we use plain `estimateGas` (more RPC-robust on Base public RPC and similar tiers where `stateOverride` support on `eth_estimateGas` lags behind `eth_call`).
 
-The component additionally fires `estimateBatchGasSequential` over the inner calls in parallel as a fallback for any PK/SP batchedTx surface — handles `eth_estimateGas` binary-search divergence on deeply nested executor calldata (1inch v6 with executor, V4-with-hooks) so the "may revert" banner doesn't false-fire on batches that land cleanly. See [`7702.md` → Gas estimation](./7702.md#gas-estimation).
+The component runs `estimateBatchGasSequential` over the inner calls only after the wrapped estimate fails for any PK/SP batchedTx surface — handles `eth_estimateGas` binary-search divergence on deeply nested executor calldata (1inch v6 with executor, V4-with-hooks) so the "may revert" banner doesn't false-fire on batches that land cleanly. See [`7702.md` → Gas estimation](./7702.md#gas-estimation).
 
 ## Adding a NEW tx-confirmation surface
 

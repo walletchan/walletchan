@@ -7,10 +7,12 @@ import {
   CHAIN_TOKEN_IDS,
   COINGECKO_PLATFORM_IDS,
   DEFAULT_NETWORKS,
+  EIP7702_DISCOVERY_CHAIN_IDS,
   EIP7702_SUPPORTED_CHAIN_IDS,
   ZEROX_SUPPORTED_CHAIN_IDS,
   chainHasNativeToken,
 } from "../../src/constants/chainRegistry";
+import { hasDefaultDelegateForChain } from "../../src/utils/delegationResolution";
 import { ZEROX_SWAP_SUPPORTED_CHAIN_IDS as WEBSITE_SWAP_CHAIN_IDS } from "../../../website/app/api/swap/supportedChains";
 import { PLATFORM_IDS as WEBSITE_TOKEN_LIST_PLATFORM_IDS } from "../../../website/app/api/swap/token-list/platformIds";
 import {
@@ -94,6 +96,31 @@ test("Robinhood mainnet and testnet expose the live-verified default delegate", 
   assert.equal(EIP7702_SUPPORTED_CHAIN_IDS.has(46630), true);
   assert.equal(testnet?.isBankrSupported, false);
   assert.equal(testnet?.isSwapSupported, false);
+});
+
+test("set-code discovery is separate from default delegation and scoped to each chain", () => {
+  const skipped = [...MAINNET_CHAIN_REGISTRY, ...TESTNET_CHAIN_REGISTRY]
+    .filter(chain => !EIP7702_DISCOVERY_CHAIN_IDS.has(chain.chainId))
+    .map(chain => chain.chainId)
+    .sort((a, b) => a - b);
+  assert.deepEqual(skipped, [324, 999, 43114]);
+  assert.equal(MAINNET_CHAIN_REGISTRY.find(c => c.chainId === 480)?.supportsSetCodeTransactions, true);
+  for (const id of [480, 4801, 300, 998, 43113]) {
+    assert.equal(EIP7702_DISCOVERY_CHAIN_IDS.has(id), true);
+    assert.equal(EIP7702_SUPPORTED_CHAIN_IDS.has(id), false);
+  }
+});
+
+test("only Plasma mainnet qualifies among the three independently checked deployments", () => {
+  for (const [chainId, enabled] of [[9745, true], [43114, false], [324, false]] as const) {
+    const entry = MAINNET_CHAIN_REGISTRY.find(chain => chain.chainId === chainId);
+    assert.equal(entry?.isEip7702Supported, enabled);
+    assert.equal(EIP7702_SUPPORTED_CHAIN_IDS.has(chainId), enabled);
+    assert.equal(hasDefaultDelegateForChain(chainId), enabled);
+    for (const testnet of entry?.testnetChainIds ?? []) {
+      assert.equal(EIP7702_SUPPORTED_CHAIN_IDS.has(testnet), false);
+    }
+  }
 });
 
 test("native testnet default-delegate flags match the live-verified deployment set", () => {

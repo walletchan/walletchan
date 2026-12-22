@@ -102,7 +102,10 @@ Primary references:
 
 ## EIP-7702 support
 
-WalletChan's automatic PK/seed atomic path needs a deployed compatible delegate.
+Skip chains marked `supportsSetCodeTransactions: false` per the
+[mainnet exclusions](../../../../_docs/7702.md#mainnets-excluded-from-eip-7702-checks).
+The research helper checks delegate bytecode only. A positive result cannot
+override a native type-4 exclusion.
 
 Checks:
 

@@ -1,3 +1,5 @@
+import { rpcFailureMessage } from "../network/rpcDiagnostics";
+
 /** Trusted-wallet gas estimation and asset-change simulation transport. */
 
 export const BACKGROUND_GAS_SIMULATION_MESSAGE_TYPES = [
@@ -40,6 +42,9 @@ export function createBackgroundGasSimulationMessageRouter(
   sendResponse: (response?: any) => void,
 ) => BackgroundGasSimulationRouteResult {
   return (message, sendResponse) => {
+    const gasFailure = (error: unknown) => sendResponse({
+      error: rpcFailureMessage(error) ?? "Could not load gas or balance. Retry or change the RPC in Network settings.",
+    });
     switch (message?.type) {
       case "estimateGas":
         dependencies
@@ -47,7 +52,7 @@ export function createBackgroundGasSimulationMessageRouter(
             eip7702Delegate: message.eip7702Delegate,
             eip7702AuthCount: message.eip7702AuthCount,
           })
-          .then(sendResponse);
+          .then(sendResponse, gasFailure);
         return HANDLED_ASYNC;
       case "estimateForceInclusionGas":
         dependencies
@@ -61,7 +66,7 @@ export function createBackgroundGasSimulationMessageRouter(
             message.fromAddress,
             message.chainId,
           )
-          .then(sendResponse);
+          .then(sendResponse, gasFailure);
         return HANDLED_ASYNC;
       case "simulateAssetChanges":
         dependencies

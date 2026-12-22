@@ -1,5 +1,7 @@
 # Transaction simulation tests
 
+- `approvalRpcReads.test.ts` checks pinned allowance reads and Permit2 timestamp requirements.
+- `rpcCallValues.test.ts` checks hex quantity encoding in gas and permission simulations.
 - `ethSimulateLogs.test.ts` freezes pure status/transfer-log classification,
   including native transfers, net ERC-20 deltas, and NFT exclusion.
 - `erc1155Transfers.test.ts` checks signed per-contract/per-ID single and batch
