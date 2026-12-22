@@ -4,6 +4,7 @@ This domain owns provider-configured presentation shared by hardware wallet
 features. It contains no transport, storage, Chrome messaging, account
 authorization, signing, or broadcast policy.
 
+- `derivationLabels.ts` names the shared Ethereum layouts. Providers own scheme IDs, paths, order and defaults.
 - `types.ts` defines the local brand and derivation-option contracts.
 - `AddHardwareWalletFlow.tsx` owns address paging, duplicate state, selection,
   loading, errors, sticky actions, and the provider-operation boundary.
