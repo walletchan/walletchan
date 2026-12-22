@@ -255,11 +255,8 @@ export function resolveChainIconMeta(
   }
 
   // Last resort before the deterministic-initials placeholder: consult the
-  // cached Bungee chains list. Covers Abstract, Plume, Plasma, World Chain,
-  // etc. — chains we don't have a registry entry, hand-curated alias, or
-  // KNOWN_CHAINS entry for but Bungee ships a canonical icon URL for. Sync
-  // lookup against an in-memory cache populated from chrome.storage (see
-  // `bungeeChainCache.ts`).
+  // cached Bungee chains list for chains without a registry entry, alias, or
+  // KNOWN_CHAINS entry. See `bungeeChainCache.ts` for the storage mirror.
   const bungee = getBungeeChain(chainId);
   const bungeeIcon = bungee?.icon || bungee?.logoURI || undefined;
 

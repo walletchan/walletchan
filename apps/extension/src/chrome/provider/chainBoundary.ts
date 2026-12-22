@@ -1,3 +1,4 @@
+import { isRetiredBuiltIn } from "@/lib/retiredChains";
 import type { NetworksInfo } from "@/types";
 
 export type ProviderChainBoundaryResult =
@@ -37,7 +38,8 @@ export function resolveProviderActiveChainId(
   networksInfo: NetworksInfo | undefined,
 ): number | null {
   if (typeof chainName !== "string" || !chainName || !networksInfo) return null;
-  return parseProviderChainId(networksInfo[chainName]?.chainId);
+  const entry = networksInfo[chainName];
+  return entry && !isRetiredBuiltIn(entry) ? parseProviderChainId(entry.chainId) : null;
 }
 
 /** Require the request chain to match the content-script-attested chain. */

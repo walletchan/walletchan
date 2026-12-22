@@ -80,7 +80,7 @@ function mount(screen) {
 mount(<RescueFunds accounts={[source, payer]} />);
 window.showUnsupportedRequest = () => mount(
   <SponsoredConfirmationScreen
-    sponsorship={{ source: { ...source, compromised: true }, chainId: 2741, target: { kind: "transaction", id: "test" } }}
+    sponsorship={{ source: { ...source, compromised: true }, chainId: 324, target: { kind: "transaction", id: "test" } }}
     title="Transaction request" outcome={<div>Original request</div>}
     rejectAction={<button onClick={() => mount("Request rejected")}>Reject</button>}
   />

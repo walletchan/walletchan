@@ -24,7 +24,9 @@ WalletConnect RPC forwarding:
   transaction submission, signing, debug/admin, and stateful filter lifecycle
   methods are rejected.
 - Injected requests must name an exact RPC URL already present in
-  service-worker-owned `networksInfo`. WalletConnect resolves the same trusted
+  service-worker-owned `networksInfo`. Retired built-in entries cannot authorize
+  forwarding, even before the next wallet open persists network cleanup.
+  WalletConnect resolves the same trusted
   chain configuration before calling the shared forwarding primitive.
 - URLs must be HTTP(S), must not contain URL credentials, and are classified
   with `privateNetworkPolicy.ts`. Public sites cannot name literal/reserved

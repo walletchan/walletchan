@@ -27,7 +27,6 @@ export const CANONICAL_USDC_BY_CHAIN_ID: ReadonlyMap<number, string> = new Map([
   [324, "0x1d17cbcf0d6d143135ae902365d2e5e2a16538d4"],
   [480, "0x79a02482a880bce3f13e09da970dc34db4cd24d1"],
   [999, "0xb88339cb7199b77e23db6e890353e22632ba630f"],
-  [2741, "0x84a71ccd554cc1b02749b35d22f684cc8ec987e1"],
   [5000, "0x09bc4e0d864854c6afb6eb9a9cdf58ac190d0df9"],
   [BASE_CHAIN_ID, BASE_USDC_ADDRESS.toLowerCase()],
   [34443, "0xd988097fb8612cc24eec14542bc03424c656005f"],

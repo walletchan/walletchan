@@ -1,8 +1,7 @@
 /**
  * Synchronous in-memory mirror of the cached Bungee `/supported-chains`
  * response. Lets the (sync) chain-icon resolver pick up Bungee logos for
- * chains we don't have a curated registry entry for (Abstract, Plume,
- * Sonic, Tempo, Plasma, …) so chain badges across the UI stop falling
+ * chains outside the built-in registry so chain badges stop falling
  * back to "CH" initials.
  *
  * Data source: `chrome.storage.local["bungeeChains"]` — populated by

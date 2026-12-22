@@ -30,7 +30,7 @@ export default function ChainIcon({
   testnetLabelPlacement?: "overlay" | "beside";
 }) {
   // Subscribe to the Bungee-chains cache version so chains resolved via
-  // that fallback path (Abstract, Plume, Sonic, Tempo, …) re-render when
+  // that fallback path re-render when
   // the cache populates on cold boot.
   useBungeeChainsVersion();
   const meta = resolveChainIconMeta(chainId, chainName);
