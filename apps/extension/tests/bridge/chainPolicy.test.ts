@@ -5,6 +5,20 @@ import {
   resolveBridgeDestinationChains,
   resolveBridgeSourceChains,
 } from "../../src/chrome/bridge/chainPolicy";
+import { normalizeNetworksInfo } from "../../src/lib/chains";
+
+test("Arc is a bridge destination by default and a source after opt-in", () => {
+  const catalog = [{ chainId: 5042, name: "Arc", sendingEnabled: true, receivingEnabled: true }];
+  const hidden = normalizeNetworksInfo(undefined);
+  const enabled = normalizeNetworksInfo({ Arc: { ...hidden.Arc, hidden: false } });
+  const hasArc = (networks: typeof hidden, account: "privateKey" | "bankr") =>
+    resolveBridgeSourceChains(catalog, networks, account).some(chain => chain.chainId === 5042);
+
+  assert.equal(hasArc(hidden, "privateKey"), false);
+  assert.equal(hasArc(enabled, "privateKey"), true);
+  assert.equal(hasArc(enabled, "bankr"), false);
+  assert.equal(resolveBridgeDestinationChains(catalog)[0]?.registry?.chainId, 5042);
+});
 
 const CUSTOM_CHAIN_ID = 123_456;
 const networksInfo = {

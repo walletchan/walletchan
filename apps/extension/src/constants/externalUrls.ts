@@ -232,6 +232,7 @@ export const RETIRED_TEMPO_RPC_URL = "https://rpc.presto.tempo.xyz";
 export const BUILT_IN_CHAIN_URLS = {
   1: { rpc: ETHEREUM_PRIMARY_RPC, explorer: ETHERSCAN_URL },
   42161: { rpc: "https://arb1.arbitrum.io/rpc", explorer: "https://arbiscan.io" },
+  5042: { rpc: "https://rpc.mainnet.arc.io", explorer: "https://explorer.arc.io" },
   43114: { rpc: "https://api.avax.network/ext/bc/C/rpc", explorer: "https://snowtrace.io" },
   8453: { rpc: BASE_RECONCILIATION_RPCS[0], explorer: BASESCAN_URL },
   80094: { rpc: "https://rpc.berachain.com", explorer: "https://berascan.com" },
@@ -259,6 +260,7 @@ export const BUILT_IN_CHAIN_URLS = {
   11155111: { rpc: SEPOLIA_FALLBACK_RPC_URL, explorer: SEPOLIA_ETHERSCAN_URL },
   560048: { rpc: "https://rpc.hoodi.ethpandaops.io", explorer: "https://hoodi.etherscan.io" },
   421614: { rpc: "https://arbitrum-sepolia.drpc.org", explorer: "https://sepolia.arbiscan.io" },
+  5042002: { rpc: "https://rpc.testnet.arc.io", explorer: "https://explorer.testnet.arc.io" },
   43113: { rpc: "https://avalanche-fuji.drpc.org", explorer: "https://testnet.snowscan.xyz" },
   84532: { rpc: "https://base-sepolia.drpc.org", explorer: "https://sepolia.basescan.org" },
   80069: { rpc: "https://bepolia.rpc.berachain.com", explorer: "https://bepolia.beratrail.io" },

@@ -44,6 +44,10 @@ import {
 const BUILT_IN_CHAIN_IDS = new Set([
   1, // Ethereum
   42161, // Arbitrum
+  5042, // Arc
+  5042002, // Arc Testnet
+  4663, // Robinhood Chain
+  46630, // Robinhood Chain Testnet
   8453, // Base
   56, // BNB Chain
   10, // Optimism

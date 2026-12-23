@@ -11,7 +11,12 @@ const account = {
   address: "0x1111111111111111111111111111111111111111",
 } as const;
 
-for (const [name, chainId] of [["Ethereum", 1], ["Plasma", 9745]] as const) {
+for (const [name, chainId] of [
+  ["Ethereum", 1],
+  ["Plasma", 9745],
+  ["Arc", 5042],
+  ["Arc Testnet", 5042002],
+] as const) {
   test(`${name} advertises offline and resolves first-use authorization independently`, async t => {
     const hexId = `0x${chainId.toString(16)}` as const;
     const oldChrome = globalThis.chrome, oldFetch = globalThis.fetch;

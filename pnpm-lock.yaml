@@ -236,8 +236,8 @@ importers:
         specifier: 5.2.7
         version: 5.2.7
       '@metamask/delegation-deployments':
-        specifier: ^1.4.0
-        version: 1.4.0
+        specifier: ^2.1.0
+        version: 2.1.0
       '@metamask/phishing-controller':
         specifier: 12.6.0
         version: 12.6.0(@babel/runtime@7.29.7)
@@ -1752,9 +1752,9 @@ packages:
     peerDependencies:
       '@babel/runtime': ^7.0.0
 
-  '@metamask/delegation-deployments@1.4.0':
-    resolution: {integrity: sha512-QuO4Fiz3GsP7nwcUpXFEVTxmRGBTkriYeZ7DBLxUAqbUQx7Kg630eR1SgvTn/eBMkmXB2tZJW9am/iGuAcySlw==}
-    engines: {node: ^18.18 || >=20}
+  '@metamask/delegation-deployments@2.1.0':
+    resolution: {integrity: sha512-uBl02XH8nUF0vgqVBRy9W2FKsrc5g5rDHY48VNamGdQRxr5vcUYcNFfhfZ5p/o0DP3aH6gPgMRo/SKSkahlXnQ==}
+    engines: {node: '>=20'}
 
   '@metamask/eth-json-rpc-provider@1.0.1':
     resolution: {integrity: sha512-whiUMPlAOrVGmX8aKYVPvlKyG4CpQXiNNyt74vE1xb5sPvmx5oA7B/kOi/JdBvhGQq97U1/AVdXEdk2zkP8qyA==}
@@ -10664,7 +10664,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@metamask/delegation-deployments@1.4.0': {}
+  '@metamask/delegation-deployments@2.1.0': {}
 
   '@metamask/eth-json-rpc-provider@1.0.1':
     dependencies:

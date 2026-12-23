@@ -19,6 +19,7 @@ import { ACCOUNT_TYPE_CAPABILITIES } from "../chrome/accounts/accountTypePolicy"
 import type { AccountType } from "../chrome/types";
 import {
   arbitrum,
+  arc,
   avalanche,
   berachain,
   blast,
@@ -218,6 +219,27 @@ export const MAINNET_CHAIN_REGISTRY: readonly ChainEntry[] = [
     coingeckoPlatformId: "arbitrum-one",
     geckoTerminalNetworkId: "arbitrum",
     viemChain: arbitrum,
+  },
+  {
+    chainId: 5042,
+    testnetChainIds: [5042002],
+    name: "Arc",
+    rpcUrl: BUILT_IN_CHAIN_URLS[5042].rpc,
+    explorer: BUILT_IN_CHAIN_URLS[5042].explorer,
+    icon: "/chainIcons/arc.svg",
+    bg: "rgba(38, 77, 113, 0.15)",
+    border: "rgba(38, 77, 113, 0.4)",
+    text: "#70B4ED",
+    nativeCurrency: arc.nativeCurrency,
+    hiddenByDefault: true,
+    isOpStack: false,
+    isBankrSupported: false,
+    isSwapSupported: true,
+    isEip7702Supported: true,
+    coingeckoTokenId: "usd-coin",
+    coingeckoPlatformId: "arc",
+    geckoTerminalNetworkId: "arc",
+    viemChain: arc,
   },
   {
     chainId: 43114,
@@ -593,10 +615,6 @@ export const MAINNET_CHAIN_REGISTRY: readonly ChainEntry[] = [
     isOpStack: false,
     isBankrSupported: true,
     isSwapSupported: true,
-    // MetaMask upstream added 4663/46630 in smart-accounts-kit PR #277.
-    // The published delegation-deployments 1.4.0 package predates that merge,
-    // so this built-in flag is pinned to the live 2026-07-21 verification:
-    // v1.3.0 bytecode is present and supports the plain ERC-7821 batch mode.
     isEip7702Supported: true,
     coingeckoTokenId: "ethereum",
     coingeckoPlatformId: "robinhood",
@@ -750,6 +768,7 @@ const NATIVE_TESTNET_SPECS: readonly NativeTestnetSpec[] = [
   { chainId: 11155111, parentChainId: 1, name: "Ethereum Sepolia", rpcUrl: BUILT_IN_CHAIN_URLS[11155111].rpc, explorer: BUILT_IN_CHAIN_URLS[11155111].explorer, nativeCurrency: ETH_CURRENCY, isEip7702Supported: true },
   { chainId: 560048, parentChainId: 1, name: "Ethereum Hoodi", rpcUrl: BUILT_IN_CHAIN_URLS[560048].rpc, explorer: BUILT_IN_CHAIN_URLS[560048].explorer, nativeCurrency: ETH_CURRENCY, isEip7702Supported: true },
   { chainId: 421614, parentChainId: 42161, name: "Arbitrum Sepolia", rpcUrl: BUILT_IN_CHAIN_URLS[421614].rpc, explorer: BUILT_IN_CHAIN_URLS[421614].explorer, nativeCurrency: ETH_CURRENCY, isEip7702Supported: true },
+  { chainId: 5042002, parentChainId: 5042, name: "Arc Testnet", rpcUrl: BUILT_IN_CHAIN_URLS[5042002].rpc, explorer: BUILT_IN_CHAIN_URLS[5042002].explorer, nativeCurrency: arc.nativeCurrency, isEip7702Supported: true },
   { chainId: 43113, parentChainId: 43114, name: "Avalanche Fuji", rpcUrl: BUILT_IN_CHAIN_URLS[43113].rpc, explorer: BUILT_IN_CHAIN_URLS[43113].explorer, nativeCurrency: { name: "Avalanche", symbol: "AVAX", decimals: 18 } },
   { chainId: 84532, parentChainId: 8453, name: "Base Sepolia", rpcUrl: BUILT_IN_CHAIN_URLS[84532].rpc, explorer: BUILT_IN_CHAIN_URLS[84532].explorer, nativeCurrency: ETH_CURRENCY, isEip7702Supported: true },
   { chainId: 80069, parentChainId: 80094, name: "Berachain Bepolia", rpcUrl: BUILT_IN_CHAIN_URLS[80069].rpc, explorer: BUILT_IN_CHAIN_URLS[80069].explorer, nativeCurrency: { name: "Testnet BERA Token", symbol: "BERA", decimals: 18 }, isEip7702Supported: true },
