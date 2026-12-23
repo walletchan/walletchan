@@ -130,6 +130,7 @@ export function useTransactionActions({
     const messageType =
       accountType === "impersonator" && canSendImpersonatedTransaction
         ? "confirmImpersonatedTransaction"
+        : accountType === "keycardShell" ? "confirmTransactionAsyncKeycardShell"
         : accountType === "ledger"
         ? "confirmTransactionAsyncLedger"
         : accountType === "gridplus" ? "confirmTransactionAsyncGridPlus"

@@ -17,12 +17,12 @@ test("onboarding groups Ledger and Bankr under Connect before the import choices
   assert.match(source, /LedgerLogo variant="lettermark"/);
 });
 
-test("Ledger onboarding defers persistence until after master credential setup", async () => {
+test("Ledger and Keycard Shell onboarding defer persistence until after master credential setup", async () => {
   const submission = await readSource(
     "pages/onboarding/onboardingSubmission.ts",
   );
   const ledgerCommit = submission.indexOf(
-    'else if (input.accountType === "ledger")',
+    'else if (input.accountType === "ledger" || input.accountType === "keycardShell")',
   );
   const credential = submission.indexOf(
     'await initializeCredential("pk-only-mode")',
@@ -35,6 +35,7 @@ test("Ledger onboarding defers persistence until after master credential setup",
 
   assert.ok(ledgerCommit >= 0 && credential > ledgerCommit);
   assert.ok(accountWrite > credential);
+  assert.ok(submission.indexOf('type: "addKeycardShellAccounts"', ledgerCommit) > credential);
   assert.match(submission, /type: "rollbackOnboardingInitialization"/);
 });
 

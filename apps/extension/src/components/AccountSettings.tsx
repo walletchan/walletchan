@@ -804,7 +804,7 @@ function AccountSettings({
                 </HStack>
               </FormControl>
             </ScreenSection>
-            {(account.type === "ledger" || (account.type === "trezor" || account.type === "gridplus")) && <HardwareAccountDetails account={account} />}
+            {(account.type === "ledger" || account.type === "keycardShell" || (account.type === "trezor" || account.type === "gridplus")) && <HardwareAccountDetails account={account} />}
             {account.type === "seedPhrase" && (
               <ScreenSection
                 title="Seed group"

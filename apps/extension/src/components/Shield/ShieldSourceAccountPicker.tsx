@@ -34,6 +34,7 @@ function accountTypeCopy(account: Account): string {
       ? "Bankr"
       : "Bankr · Shielding unavailable";
   }
+  if (account.type === "keycardShell") return "Keycard Shell";
   if (account.type === "ledger") return "Ledger";
   if (account.type === "trezor") return "Trezor";
   if (account.type === "gridplus") return "Gridplus";

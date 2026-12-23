@@ -50,7 +50,7 @@ export function evaluateTokenFeePaymentEligibility(input: {
   }
   if (!getAccountTypeCapabilities(input.accountType).feeTokenExecution) {
     const accountLabel =
-      input.accountType === "ledger"
+      input.accountType === "keycardShell" ? "Keycard Shell" : input.accountType === "ledger"
         ? "Ledger"
         : input.accountType === "gridplus"
           ? "GridPlus"

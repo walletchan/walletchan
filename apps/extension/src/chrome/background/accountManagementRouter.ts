@@ -5,6 +5,7 @@ import { assertRescueWindowClosed } from "../rescue/policy";
 export const BACKGROUND_ACCOUNT_MANAGEMENT_MESSAGE_TYPES = [
   "migrateFromLegacy",
   "addBankrAccount",
+  "addKeycardShellAccounts",
   "addImpersonatorAccount",
   "previewSeedAddresses",
   "addSeedPhraseGroup",
@@ -34,6 +35,7 @@ export type BackgroundAccountManagementDependencies = {
   addBankrAccountWithCredentialUpdate: (...args: any[]) => Promise<any>;
   addBankrAccount: (...args: any[]) => Promise<any>;
   setActiveAccountId: (accountId: string, expectedEpoch?: string) => Promise<void>;
+  addShellAccounts: (message: Record<string, unknown>) => Promise<unknown>;
   addImpersonatorAccount: (...args: any[]) => Promise<any>;
   previewSeedAddresses: (message: any) => Promise<any>;
   addSeedPhraseGroup: (message: any) => Promise<any>;
@@ -310,9 +312,15 @@ export function createBackgroundAccountManagementMessageRouter(
           sendResponse({ migrated: false });
           return { handled: true, keepChannelOpen: false };
         }
-        dependencies
-          .migrateFromLegacyStorage()
-          .then((migrated) => sendResponse({ migrated }));
+        void dependencies.migrateFromLegacyStorage().then(migrated => sendResponse({ migrated }));
+        return HANDLED_ASYNC;
+      case "addKeycardShellAccounts":
+        if (!dependencies.isTrustedWalletUiSender(sender)) {
+          sendResponse({ success: false });
+          return { handled: true, keepChannelOpen: false };
+        }
+        void dependencies.addShellAccounts(message).then(sendResponse, error =>
+          sendResponse({ success: false, error: errorMessage(error, "Could not import Keycard Shell accounts") }));
         return HANDLED_ASYNC;
       case "addBankrAccount":
         void addBankrAccount(message, dependencies).then(sendResponse);
@@ -333,25 +341,18 @@ export function createBackgroundAccountManagementMessageRouter(
         dependencies.getSeedGroups().then(sendResponse);
         return HANDLED_ASYNC;
       case "renameSeedGroup": {
-        const name = (typeof message.name === "string" ? message.name : "")
-          .trim()
-          .slice(0, 100);
+        const name = typeof message.name === "string" ? message.name.trim().slice(0, 100) : "";
         if (!message.seedGroupId || !name) {
           sendResponse({ success: false, error: "Missing seedGroupId or name" });
           return HANDLED_ASYNC;
         }
-        dependencies
-          .renameSeedGroup(message.seedGroupId, name)
-          .then(() => {
-            broadcastAccountsUpdated(dependencies);
-            sendResponse({ success: true });
-          })
-          .catch((error) =>
-            sendResponse({
-              success: false,
-              error: errorMessage(error, "Failed to rename"),
-            }),
-          );
+        void dependencies.renameSeedGroup(message.seedGroupId, name).then(() => {
+          broadcastAccountsUpdated(dependencies);
+          sendResponse({ success: true });
+        }).catch(error => sendResponse({
+          success: false,
+          error: errorMessage(error, "Failed to rename"),
+        }));
         return HANDLED_ASYNC;
       }
       case "addPrivateKeyAccount":

@@ -7,7 +7,7 @@ import TransactionConfirmation from "@/components/TransactionConfirmation";
 import BatchTransactionConfirmation from "@/components/BatchTransactionConfirmation";
 import SignatureRequestConfirmation from "@/components/SignatureRequestConfirmation";
 import { buildDelegationRequest } from "@/chrome/delegation/requestConstruction";
-import { GridPlusOnboardingStep } from "@/pages/onboarding/GridPlusOnboardingStep";
+import { HardwareSetupStep } from "@/pages/onboarding/HardwareSetupStep";
 import { EIP_7702_DEFAULT_DELEGATE } from "@/constants/chainRegistry";
 import { createPreviewTxRequest, createPreviewBatchScenario, createPreviewSignatureScenario, getPreviewWallet, previewBaseUsdc, previewSpender } from "./fixtures";
 
@@ -16,7 +16,7 @@ const wallet = getPreviewWallet("privateKey");
 const recipient = previewSpender.toLowerCase() as Hex;
 
 export default function GridPlusPreview({ scenario }: { scenario: string }) {
-  if (scenario === "onboard") return <GridPlusOnboardingStep onBack={noop} onProgressStepClick={noop} onCollect={async () => {}} />;
+  if (scenario === "onboard") return <HardwareSetupStep onBack={noop} onProgressStepClick={noop} onCollect={async () => {}} />;
   if (scenario === "setup" || scenario === "connection-error") {
     return <GridPlusSetupScreen onBack={noop} onComplete={async () => {}} />;
   }

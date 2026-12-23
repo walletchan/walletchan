@@ -37,6 +37,14 @@ const ACCOUNTS = {
     hdPath: "m/44'/60'/0'/0/0",
     hdIndex: 0,
   },
+  keycardShell: {
+    ...BASE_ACCOUNT,
+    id: "keycard-shell",
+    type: "keycardShell",
+    deviceId: "0123abcd",
+    hdPath: "m/44'/60'/0'/0/0",
+    hdIndex: 0,
+  },
   trezor: {
     ...BASE_ACCOUNT,
     id: "trezor",
@@ -68,6 +76,7 @@ test("WalletConnect admits every signer and Safe but rejects view-only accounts"
     "privateKey",
     "seedPhrase",
     "ledger",
+    "keycardShell",
     "trezor",
   ] as const) {
     assert.equal(isSigningAccount(ACCOUNTS[type]), true, type);
@@ -93,6 +102,7 @@ test("WalletConnect advertises account-specific signing and batching methods", (
   assert.ok(!bankrMethods.includes("wallet_requestExecutionPermissions"));
 
   const ledgerMethods = getWalletConnectMethodsForAccount(ACCOUNTS.ledger);
+  assert.deepEqual(getWalletConnectMethodsForAccount(ACCOUNTS.keycardShell), ledgerMethods);
   assert.ok(ledgerMethods.includes("eth_sendTransaction"));
   assert.ok(ledgerMethods.includes("personal_sign"));
   assert.ok(ledgerMethods.includes("eth_signTypedData_v4"));
@@ -120,7 +130,7 @@ test("WalletConnect advertises account-specific signing and batching methods", (
   assert.ok(!safeMethods.includes("wallet_requestExecutionPermissions"));
 });
 
-test("WalletConnect resolves all five signing wallet types and Safe exactly", async (t) => {
+test("WalletConnect resolves signing wallet types and Safe exactly", async (t) => {
   const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
   let storedAccounts: Account[] = [];
   Object.defineProperty(globalThis, "chrome", {
@@ -142,6 +152,7 @@ test("WalletConnect resolves all five signing wallet types and Safe exactly", as
       "privateKey",
       "seedPhrase",
       "ledger",
+      "keycardShell",
       "trezor",
     ] as const) {
       await t.test(type, async () => {

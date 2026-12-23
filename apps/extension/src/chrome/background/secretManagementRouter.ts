@@ -32,6 +32,7 @@ export type BackgroundSecretManagementDependencies = {
   getAccountById: (accountId: string) => Promise<any>;
   handleConfirmSignatureRequestBankr: (...args: any[]) => Promise<any>;
   handleConfirmSignatureRequest: (...args: any[]) => Promise<any>;
+  handleConfirmKeycardShellSignatureRequest: (...args: any[]) => Promise<any>;
   handleConfirmLedgerSignatureRequest: (...args: any[]) => Promise<any>;
   handleConfirmGridPlusSignatureRequest: (...args: any[]) => Promise<any>;
   handleConfirmTrezorSignatureRequest: (...args: any[]) => Promise<any>;
@@ -93,6 +94,8 @@ async function confirmSignatureRequest(
           tabId,
           message.allowUnsafeSiwe === true,
         );
+      } else if (pinnedType === "keycardShell") {
+        result = await dependencies.handleConfirmKeycardShellSignatureRequest(sigId, message.password, tabId, message.allowUnsafeSiwe === true);
       } else if (pinnedType === "ledger") {
         result = await dependencies.handleConfirmLedgerSignatureRequest(
           sigId,

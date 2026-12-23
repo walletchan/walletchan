@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Account } from "@/chrome/types";
 import { DecisionAccountSelector, PayerBalance } from "@/components/RequestConfirmation/DecisionAccountSelector";
 import { usePayerBalances } from "@/hooks/usePayerBalances";
-import { isBunkerOuterPayer } from "@/chrome/safeBunker/payerPolicy";
+import { BUNKER_PAYER_TYPES, isBunkerOuterPayer } from "@/chrome/safeBunker/payerPolicy";
 
 export function PayerFields({ value, onChange, remember, onRemember, disabled, compact = false, defaultAccountId, onAccountChange, deployment = false, chainId, bunkerAccount }: {
   bunkerAccount?: Account; chainId: number; deployment?: boolean; value: string; onChange: (id: string) => void; remember: boolean; onRemember: (value: boolean) => void; disabled?: boolean; compact?: boolean; defaultAccountId?: string; onAccountChange?: (account: Account | null) => void;
@@ -26,7 +26,7 @@ export function PayerFields({ value, onChange, remember, onRemember, disabled, c
       : <PayerBalance balance={balances[account.id]} />} />;
   return <VStack align="stretch" spacing={compact ? 0 : 2}>
     {compact ? <HStack justify="space-between" minW={0}><Text fontSize="xs" fontWeight="600" color="fg.secondary" flexShrink={deployment ? 1 : 0} minW={0}>{deployment ? "Pay for deployment using" : "Gas payer"}</Text><VStack align="stretch" minW={0} maxW="230px">{picker}</VStack></HStack> : <FormControl><FormLabel as="p">{deployment ? "Pay for deployment using" : "Gas payer"}</FormLabel>{picker}</FormControl>}
-    {!payerOptions.length && <Text color="fg.secondary" fontSize="sm">Add a private-key, seed-phrase, Ledger or Trezor account to pay gas.</Text>}
+    {!payerOptions.length && <Text color="fg.secondary" fontSize="sm">Add a {BUNKER_PAYER_TYPES} account to pay gas.</Text>}
     {!deployment && (!compact || chosenId === value && value !== (defaultAccountId ?? bunkerAccount?.id)) && <Checkbox variant="commitment" sx={{ ".chakra-checkbox__control": { borderRadius: 0 } }} minH={compact ? "24px" : undefined} alignSelf={compact ? "flex-end" : undefined} size={compact ? "sm" : "md"} isChecked={remember} isDisabled={disabled} onChange={(e) => onRemember(e.target.checked)}><Text fontSize={compact ? "xs" : "sm"} color="fg.secondary" lineHeight="short">{compact ? "set default payer for future" : "Use as default for this Bunker"}</Text></Checkbox>}
   </VStack>;
 }

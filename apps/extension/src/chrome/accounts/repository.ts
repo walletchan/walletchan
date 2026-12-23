@@ -1,3 +1,4 @@
+import { decodeKeycardAccount } from "../keycardShell/identity";
 import { decodeGridPlusAccount } from "../gridplus/codecs";
 /**
  * Lowest-level account metadata repository.
@@ -34,7 +35,7 @@ export async function getAccounts(): Promise<Account[]> {
       ? decodeTrezorAccount(account)
       : account && (account as { type?: unknown }).type === "gridplus"
         ? decodeGridPlusAccount(account)
-        : (account as Account),
+        : account?.type === "keycardShell" ? decodeKeycardAccount(account) : (account as Account),
   );
 }
 

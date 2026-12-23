@@ -1,5 +1,21 @@
 # EIP-712 and SIWE checks
 
+## Keycard Shell
+
+The worker builds EIP-4527 requests only from the existing signing paths.
+One live attempt owns the extension-created tab and its top-level port. A
+random request UUID, the wallet session and a ten-minute deadline bound the
+exchange. Disconnect, lock or expiry ends the attempt. Camera frames stay
+local. A mismatched response can be scanned again while the attempt is live.
+
+Treat QR data as untrusted. The worker re-derives selected public addresses
+before import. A source fingerprint is only a routing hint. On signing,
+check the echoed UUID, signature scalars and recovery value including the
+legacy chain ID. Recover the pinned address against the exact reviewed
+digest. Recheck typed data after JSON conversion and never substitute a
+blind hash. Keep the existing account and authorization checks before
+signature release or broadcast. No signing secrets or card PIN enter the wallet.
+
 ## EIP-712 Signature Request Validation
 
 **Files**: stable facade `apps/extension/src/chrome/eip712Validator.ts`; pure

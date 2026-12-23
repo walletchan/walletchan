@@ -1,3 +1,4 @@
+import { BUNKER_PAYER_ERROR } from "./payerPolicy";
 import { INSUFFICIENT_REMAINING_FEE_TOKEN_ERROR } from "../feePayment/errors";
 import { BunkerSubmissionError } from "./feeSubmission";
 import { RpcEndpointError, rpcFailureMessage, rpcFailureReason } from "../network/rpcDiagnostics";
@@ -66,7 +67,12 @@ const POLICY_MESSAGES = new Set([
   "Bunker owners must be plain addresses",
   "Bunker owner address has been used as a transaction sender",
   "Bunker call targets protected authority",
-  "Choose a private-key, seed-phrase or Ledger gas payer",
+  BUNKER_PAYER_ERROR,
+  "Keycard Shell signing cancelled.",
+  "Keycard Shell signing closed.",
+  "Keycard Shell request expired. Return to WalletChan to review again.",
+  "Request exceeds the Keycard Shell QR limit.",
+  "Keycard Shell needs a nonempty payload that fits in 128 QR frames.",
   "Gas payer has insufficient native balance",
   "Bunker has insufficient native balance",
   "Review this Bunker operation again",

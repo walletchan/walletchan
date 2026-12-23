@@ -184,11 +184,11 @@ export function SwapQuoteSection({
           </Text>
         </Box>
       )}
-      {(accountType === "ledger" || accountType === "trezor") && (
+      {(accountType === "ledger" || accountType === "keycardShell" || accountType === "trezor") && (
         <Box bg="status.info.bg" color="status.info.fg" border="1px solid"
           borderColor="status.info.border" borderRadius="lg" p={3}>
           <Text fontSize="sm" fontWeight="600">
-            Approve each transaction separately on your {accountType === "ledger" ? "Ledger" : "Trezor"}.
+            Approve each transaction separately on your {accountType === "keycardShell" ? "Keycard Shell" : accountType === "ledger" ? "Ledger" : "Trezor"}.
             Token approval and the {isBridge ? "bridge" : "swap"} are sent in order.
           </Text>
         </Box>

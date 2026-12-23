@@ -40,7 +40,7 @@ import {
   Erc7715PermissionConfirmation,
   HiddenPortfolioTokensView,
   HideTokensView,
-  LedgerSetupScreen,
+  LedgerSetupScreen, ShellSetupScreen,
   TrezorSetupScreen, GridPlusSetupScreen,
   MoreActionsView,
   PendingTxList,
@@ -2402,7 +2402,7 @@ function App() {
 
   // Hardware setup uses a full tab so provider approval is not popup-constrained.
   if (view === "addAccount" && hardwareSetupProviderRef.current) {
-    const HardwareSetupScreen = hardwareSetupProviderRef.current === "gridplus" ? GridPlusSetupScreen : hardwareSetupProviderRef.current === "trezor"
+    const HardwareSetupScreen = hardwareSetupProviderRef.current === "keycardShell" ? ShellSetupScreen : hardwareSetupProviderRef.current === "gridplus" ? GridPlusSetupScreen : hardwareSetupProviderRef.current === "trezor"
       ? TrezorSetupScreen : LedgerSetupScreen;
     return (
       <Suspense fallback={<LoadingFallback />}>

@@ -92,7 +92,7 @@ export async function handleExecuteSwapDirect(
     };
   }
 
-  if (account.type === "ledger" || account.type === "trezor") {
+  if (account.type === "ledger" || account.type === "keycardShell" || account.type === "trezor") {
     return executeHardwareSwap(transactions, chainName, account, gasEstimates);
   }
 

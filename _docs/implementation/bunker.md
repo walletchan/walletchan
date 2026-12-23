@@ -352,4 +352,7 @@ closed page; committed accounts remain protected by structural completeness.
 
 GridPlus can execute imported Safe transactions. Bunker additionally checks
 `safeBunker/payerPolicy.ts` because it needs signed bytes before broadcast.
-GridPlus cannot serve as the outer gas payer.
+GridPlus cannot serve as the outer gas payer. In Chromium, Keycard Shell can
+pay native gas for deployment and later operations. Its QR exchange returns
+the signed envelope to the same final checks and journal used for Ledger.
+The Bunker owner still derives from the original mnemonic.

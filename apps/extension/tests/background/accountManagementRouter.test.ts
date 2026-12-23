@@ -31,6 +31,7 @@ function createDependencies(
     addBankrAccountWithCredentialUpdate: async () => ({ id: "bankr-1" }),
     addBankrAccount: async () => ({ id: "bankr-1" }),
     setActiveAccountId: async () => {},
+    addShellAccounts: async () => ({ success: true }),
     addImpersonatorAccount: async () => ({ id: "view-1" }),
     previewSeedAddresses: async () => ({ success: true, addresses: [] }),
     addSeedPhraseGroup: async () => ({ success: true }),

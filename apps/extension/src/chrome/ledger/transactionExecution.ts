@@ -26,7 +26,7 @@ import {
   type PendingTxRequest,
 } from "../requests/pendingTxStorage";
 import { addTxToHistory, updateTxInHistory } from "../txHistoryStorage";
-import type { LedgerAccount, TrezorAccount, GridPlusAccount } from "../types";
+import type { KeycardShellAccount, LedgerAccount, TrezorAccount, GridPlusAccount } from "../types";
 import { lookupFunctionName } from "../transactions/displayMetadata";
 import { handleTransactionFailure } from "../transactions/failure";
 import {
@@ -54,6 +54,7 @@ import {
   writeResultToStorage,
 } from "../transactions/runtime";
 import type { GasOverrides } from "../transactions/localExecution";
+import { cancelShell } from "../keycardShell/exchange";
 import { cancelLedgerOperation } from "./offscreenBridge";
 import { ensureLedgerSigningSession } from "./session";
 import { signAndBroadcastLedgerTransaction } from "./signing";
@@ -65,7 +66,7 @@ import { validateTransactionNonceSelection } from "../transactions/noncePolicy";
 import { replacementGasSelectionError } from "@/lib/transactionReplacement";
 
 type ConfirmationResult = { success: boolean; error?: string };
-type HardwareProvider = "ledger" | "trezor" | "gridplus";
+type HardwareProvider = "ledger" | "keycardShell" | "trezor" | "gridplus";
 
 /** Confirms one pinned Ledger transaction and starts device execution. */
 export async function handleConfirmTransactionAsyncLedger(
@@ -144,6 +145,9 @@ export async function handleConfirmTransactionAsyncGridPlus(
   );
 }
 
+export const handleConfirmTransactionAsyncKeycardShell = (...args: Parameters<typeof handleConfirmTransactionAsyncLedger>) =>
+  handleConfirmHardwareTransaction("keycardShell", ...args);
+
 async function handleConfirmHardwareTransaction(
   provider: HardwareProvider,
   txId: string,
@@ -171,7 +175,7 @@ async function handleConfirmHardwareTransaction(
   if (!pinned.ok) return fail(pinned.error);
   if (pinned.account.type !== provider) {
     return fail(
-      provider === "ledger"
+      provider === "keycardShell" ? "Account does not support Keycard Shell signing" : provider === "ledger"
         ? "Account does not support Ledger signing"
         : "Account does not support Trezor signing",
     );
@@ -188,7 +192,7 @@ async function handleConfirmHardwareTransaction(
   }
   if (pending.delegation7702Meta && provider !== "gridplus") {
     return fail(
-      provider === "ledger"
+      provider === "keycardShell" ? "Keycard Shell does not support EIP-7702" : provider === "ledger"
         ? "EIP-7702 delegation is not supported for Ledger accounts"
         : "EIP-7702 delegation is not supported for Trezor accounts",
     );
@@ -222,7 +226,7 @@ async function handleConfirmHardwareTransaction(
   if (!privacyAuthorization.ok) return fail(privacyAuthorization.error);
 
   try {
-    if (provider === "ledger") {
+    if (provider === "ledger" || provider === "keycardShell") {
       await ensureLedgerSigningSession(password);
     } else if (provider === "gridplus") {
       await ensureGridPlusSigningSession(password);
@@ -282,7 +286,7 @@ async function processLedgerTransaction(input: {
   delegatedAuthorityEpoch?: string;
   txId: string;
   pending: PendingTxRequest;
-  account: LedgerAccount | TrezorAccount | GridPlusAccount;
+  account: KeycardShellAccount | LedgerAccount | TrezorAccount | GridPlusAccount;
   functionName?: string;
   gasOverrides?: GasOverrides;
   nonce?: number;
@@ -305,7 +309,7 @@ async function processLedgerTransaction(input: {
     privacyDirectUnshieldAuthorization,
   } = input;
   const hardwareOperationId =
-    provider !== "ledger" ? createTrezorOperationId() : txId;
+    provider === "keycardShell" ? crypto.randomUUID() : provider !== "ledger" ? createTrezorOperationId() : txId;
   const abortController = new AbortController();
   activeAbortControllers.set(txId, abortController);
   abortController.signal.addEventListener(
@@ -314,7 +318,7 @@ async function processLedgerTransaction(input: {
       void (
         provider === "ledger"
           ? cancelLedgerOperation(txId)
-          : provider === "gridplus" ? cancelGridPlusOperation(hardwareOperationId) : cancelTrezorOperation(hardwareOperationId)
+          : provider === "keycardShell" ? cancelShell(hardwareOperationId) : provider === "gridplus" ? cancelGridPlusOperation(hardwareOperationId) : cancelTrezorOperation(hardwareOperationId)
       ).catch(() => undefined),
     { once: true },
   );
@@ -356,7 +360,7 @@ async function processLedgerTransaction(input: {
         tx: preparedTx,
         gasOverrides: pending.delegation7702Meta ? undefined : gasOverrides,
         beforeBroadcast: async () => {
-          const source = account.type === "gridplus" ? await capturePendingRequestAuthorizationCommitSnapshot(pending) : undefined;
+          const source = account.type === "gridplus" || account.type === "keycardShell" ? await capturePendingRequestAuthorizationCommitSnapshot(pending) : undefined;
           const latest = await getAccountById(account.id);
           if (
             !latest ||
@@ -429,6 +433,7 @@ async function processLedgerTransaction(input: {
             privacyDirectUnshieldAuthorization,
           );
           const commit = () => {
+            if (account.type === "keycardShell" && abortController.signal.aborted) throw new Error("Keycard Shell signing cancelled.");
             if (source && !source.isCurrent()) throw new Error("Request source authorization changed during signing");
             if (input.delegatedAuthorityEpoch) assertDelegatedAuthorityMasterAuthorization(input.delegatedAuthorityEpoch);
             effectGuard.beginEffect();
@@ -437,7 +442,7 @@ async function processLedgerTransaction(input: {
           else commit();
         },
       };
-      if (account.type === "ledger") {
+      if (account.type === "ledger" || account.type === "keycardShell") {
         result = await signAndBroadcastLedgerTransaction({
           ...signerInput,
           account,
@@ -509,7 +514,7 @@ async function processLedgerTransaction(input: {
     const errorMessage =
       error instanceof Error
         ? error.message
-        : `${provider === "ledger" ? "Ledger" : "Trezor"} transaction failed`;
+        : `${provider === "keycardShell" ? "Keycard Shell" : provider === "ledger" ? "Ledger" : "Trezor"} transaction failed`;
     if (publishedTxHash) {
       console.error(
         `[${provider}-transaction] Post-broadcast history update failed`,

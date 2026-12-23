@@ -25,7 +25,7 @@ import { BatchCallsList } from "@/components/BatchCallsList";
 import { CopyButton } from "@/components/CopyButton";
 import { RequestIdentity } from "@/components/RequestConfirmation/RequestIdentity";
 import { EstimatedChangesHeading } from "@/components/RequestConfirmation/EstimatedChangesHeading";
-import { LedgerSigningStatus } from "@/components/Ledger/LedgerSigningStatus";
+import { HardwareAccountSigningStatus } from "@/components/HardwareWallet/HardwareAccountSigningStatus";
 import { useTheme, useIconChipBg, useStripTokens } from "@/theme";
 import { QueueNavigation } from "@/components/RequestConfirmation/QueueNavigation";
 import { earlierBunkerRequest, isUnsignedBunkerRequest } from "./requestQueue";
@@ -242,7 +242,7 @@ export function BunkerTransactionConfirmation({ account, view, operation, onBack
           {nativeFeeFiat && <Text color="fg.muted" fontSize="2xs" sx={{ fontVariantNumeric: "tabular-nums" }}>{nativeFeeFiat}</Text>}
         </VStack>
       </HStack>}
-      <LedgerSigningStatus active={action === "confirm" && phase === "signing" && payerAccount?.type === "ledger"} />
+      <HardwareAccountSigningStatus accountType={payerAccount?.type} active={action === "confirm" && phase === "signing"} />
       {waitingForExecution && <><Text role="status" fontSize="sm" color="fg.secondary">Waiting for the previous transaction to confirm.</Text>
         <Button size="sm" variant="secondary" isDisabled={busy} onClick={() => void run(async () => { await bunkerCommand({ type: "reconcileSafeBunker", id: account.bunkerId }); await onReload(); })}>Check status</Button></>}
       {earlier && <Button size="sm" variant="secondary" isDisabled={busy} onClick={() => onSelect(earlier.id)}>Review earlier request</Button>}

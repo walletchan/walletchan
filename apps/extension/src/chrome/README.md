@@ -14,6 +14,7 @@ Implementations belong in named audit domains. Current domains include:
 - `cryptography/`, `accounts/`, `auth/`, `passkey/`, `session/`, `mnemonic/`,
   `secrets/`, `localSigning/`, and `ledger/` for record codecs, key wrapping, account
   state, plaintext release, and secret authority;
+- [`keycardShell/`](keycardShell/README.md) for public account imports and QR exchanges,
 - `transactions/`, `signatures/`, `batch/`, `erc7715/`, `simulation/` for
   signing, execution, permission, and review flows;
 - `bankr/`, `walletConnect/`, `forceInclusion/`, `arbitrumForceInclusion/`, and `sponsoredTransfers/` for

@@ -224,7 +224,7 @@ export function isValidPrivacyShieldOperationSummary(
     (summary.accountType !== "bankr" &&
       summary.accountType !== "privateKey" &&
       summary.accountType !== "seedPhrase" &&
-      summary.accountType !== "ledger" &&
+      summary.accountType !== "ledger" && summary.accountType !== "keycardShell" &&
       summary.accountType !== "trezor" && summary.accountType !== "gridplus") ||
     !isAddress(summary.destinationAddress) ||
     summary.destinationAddress.toLowerCase() !==

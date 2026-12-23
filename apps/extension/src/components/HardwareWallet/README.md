@@ -25,5 +25,10 @@ emulator and physical-device release gates remain tracked in
 
 GridPlus uses the same address picker and signing status. Its
 `autoConnect` option starts the shared picker after the separate pairing form
-finishes; existing provider flows retain their manual Connect action. See
+finishes and the list of existing addresses is ready. See
 [GridPlus](../../../../../_docs/GRIDPLUS.md) for browser support and device checks.
+
+[Keycard Shell](../KeycardShell/README.md) also starts the picker automatically
+after a scan. Addresses fit on one line above the derivation path. Hover or
+copy to check the full address. The device badge indicates a completed scan
+because the wallet stays air-gapped.

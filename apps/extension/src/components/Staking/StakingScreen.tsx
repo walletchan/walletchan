@@ -192,6 +192,8 @@ export default function StakingScreen(props: StakingScreenProps) {
               <Text fontSize="xs" color="fg.secondary">
                 {canBatchApproval
                   ? "Approval and staking will be submitted in batch."
+                  : props.accountType === "keycardShell"
+                    ? "Scan and approve each transaction on your Keycard Shell in order."
                   : props.accountType === "ledger"
                     ? "Approval and staking will be reviewed on your Ledger and broadcast in order."
                     : unsupportedHardware

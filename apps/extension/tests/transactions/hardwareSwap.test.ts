@@ -3,7 +3,7 @@ import test from "node:test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
-import type { LedgerAccount, TrezorAccount } from "../../src/chrome/types";
+import type { KeycardShellAccount, LedgerAccount, TrezorAccount } from "../../src/chrome/types";
 import type { SwapTxEntry } from "../../src/chrome/transactions/swaps/types";
 
 const address = `0x${"11".repeat(20)}`;
@@ -77,8 +77,8 @@ test("hardware swaps reuse each signer and stop unsent legs safely", async (t) =
   });
   try {
     const { executeHardwareSwap } = await server.ssrLoadModule("/src/chrome/transactions/swaps/hardwareDirect.ts");
-    for (const provider of ["ledger", "trezor"] as const) {
-      const account = { id: provider, type: provider, address, deviceId: "device", hdPath: "m/44'/60'/0'/0/0" } as LedgerAccount | TrezorAccount;
+    for (const provider of ["ledger", "trezor", "keycardShell"] as const) {
+      const account = { id: provider, type: provider, address, deviceId: provider === "keycardShell" ? "79b00088" : "device", hdIndex: 0, hdPath: "m/44'/60'/0'/0/0" } as LedgerAccount | TrezorAccount | KeycardShellAccount;
       const reset = () => Object.assign(state, { account: { ...account }, history: [], events: [], prompts: [], sent: [],
         polls: [], receipts: [], sessions: [], nonce: 8, epoch: "a", factor: "master", unlocked: true,
         rejectAt: -1, uncertain: false, failHistory: null, nonceFailure: false, receipt: null,
@@ -89,7 +89,8 @@ test("hardware swaps reuse each signer and stop unsent legs safely", async (t) =
           const calls = entries(bridge);
           const result = await executeHardwareSwap(calls, "base", account, gas);
           assert.equal(result.success, true); assert.equal(result.error, undefined);
-          assert.equal(state.sent.length, 2); assert.equal(state.sessions[0], provider);
+          assert.equal(state.sent.length, 2); assert.equal(state.sessions[0], provider === "keycardShell" ? "ledger" : provider);
+          assert.deepEqual(state.prompts.map((p: any) => p.account.type), [provider, provider]);
           assert.deepEqual(state.events, ["prompt", "history", "broadcast", "fetch", "settle", "prompt", "history", "broadcast"]);
           assert.deepEqual(state.prompts.map((p: any) => p.tx.nonce), [8, 9]);
           assert.deepEqual(state.prompts.map((p: any) => p.gasOverrides), gas.slice(0, 2));

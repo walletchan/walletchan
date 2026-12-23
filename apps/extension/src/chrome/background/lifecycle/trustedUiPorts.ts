@@ -1,3 +1,4 @@
+import { attachShellPort } from "../../keycardShell/exchange";
 import { gridPlusOnboardingDocuments, disconnectGridPlusOnboardingDocument } from "../../gridplus/transientState";
 /** Wallet-UI wake, authenticated-surface, and onboarding keepalive ports. */
 import {
@@ -23,6 +24,7 @@ export function registerTrustedUiPortLifecycle(
       port.disconnect();
       return;
     }
+    if (port.name === "keycard-shell") return attachShellPort(port);
     if (port.name === "popup-wake") {
       dependencies.log("Service worker woken up by popup");
       return;

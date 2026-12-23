@@ -6,6 +6,7 @@ Security and logic tests mirror the service-worker domains they exercise:
   authorization factors, and secret sessions.
 - `vault/`, `mnemonic/`, `secrets/` — local signing material, recovery
   secrets, and master-only plaintext release.
+- [`keycardShell/`](keycardShell/README.md) — public derivation, request binding and firmware interoperability.
 - `accounts/`, `onboarding/` — account metadata and fresh-wallet lifecycle.
 - `erc7715/`, `batch/`, `transactions/`, `signatures/`, `simulation/`,
   `forceInclusion/`, `gas/`, `history/` — provider authority,

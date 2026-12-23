@@ -159,8 +159,9 @@ acceptance is separate from synthetic local-chain tests.
 
 ### Safe Bunker hardware payer parity
 
-Bunker payer eligibility uses the shared imported-Safe executor policy, including
-Trezor. Hardware signing uses exact reviewed chain/type/nonce/gas/fee fields. The
+Bunker filters imported-Safe executors through `safeBunker/payerPolicy.ts`.
+Keycard Shell returns a signature by QR in Chromium. WalletChan recovers the
+payer from the signed envelope before accepting it. Hardware signing uses exact reviewed chain/type/nonce/gas/fee fields. The
 Trezor helper verifies device-returned bytes and recovered signer without RPC
 preparation or submission. After device approval, Bunker rechecks live account
 type/address/device/path and master authority, then runs its existing final Safe

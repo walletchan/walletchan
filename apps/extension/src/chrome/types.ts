@@ -7,9 +7,8 @@ export type AccountType =
   | "bankr"
   | "privateKey"
   | "seedPhrase"
-  | "ledger"
+  | "ledger" | "keycardShell"
   | "trezor"
-  | "gridplus"
   | "gridplus"
   | "impersonator"
   | "safe"
@@ -56,6 +55,13 @@ export interface SeedPhraseAccount extends BaseAccount {
 export interface LedgerAccount extends BaseAccount {
   type: "ledger";
   deviceId: string;
+  hdPath: string;
+  hdIndex: number;
+}
+
+export interface KeycardShellAccount extends BaseAccount {
+  type: "keycardShell";
+  deviceId: string; // Four-byte master fingerprint in lowercase hex
   hdPath: string;
   hdIndex: number;
 }
@@ -118,6 +124,7 @@ export type Account =
   | PrivateKeyAccount
   | SeedPhraseAccount
   | LedgerAccount
+  | KeycardShellAccount
   | TrezorAccount
   | GridPlusAccount
   | ImpersonatorAccount

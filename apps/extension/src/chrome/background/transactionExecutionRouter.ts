@@ -10,7 +10,7 @@ import {
 } from "./transactionExecutionRouterSupport";
 export type { BackgroundTransactionExecutionDependencies, BackgroundTransactionExecutionRouteResult } from "./transactionExecutionRouterSupport";
 export const BACKGROUND_TRANSACTION_EXECUTION_MESSAGE_TYPES = [
-  "getTransactionNonce", "prepareTransactionReplacement", "confirmTransaction", "confirmTransactionAsync", "confirmTransactionAsyncPK", "confirmTransactionAsyncLedger", "confirmTransactionAsyncTrezor", "confirmTransactionAsyncGridPlus", "confirmImpersonatedTransaction", "getFeePaymentOptions", "prepareFeePaymentQuote", "initiateTransfer",
+  "getTransactionNonce", "prepareTransactionReplacement", "confirmTransaction", "confirmTransactionAsync", "confirmTransactionAsyncPK", "confirmTransactionAsyncKeycardShell", "confirmTransactionAsyncLedger", "confirmTransactionAsyncTrezor", "confirmTransactionAsyncGridPlus", "confirmImpersonatedTransaction", "getFeePaymentOptions", "prepareFeePaymentQuote", "initiateTransfer",
 ] as const;
 export function createBackgroundTransactionExecutionMessageRouter(
   dependencies: BackgroundTransactionExecutionDependencies,
@@ -146,6 +146,7 @@ export function createBackgroundTransactionExecutionMessageRouter(
           );
         return HANDLED_ASYNC;
       }
+      case "confirmTransactionAsyncKeycardShell":
       case "confirmTransactionAsyncLedger":
       case "confirmTransactionAsyncGridPlus":
       case "confirmTransactionAsyncTrezor": {
@@ -175,10 +176,7 @@ export function createBackgroundTransactionExecutionMessageRouter(
           .catch((error) =>
             sendResponse({
               success: false,
-              error: errorMessage(
-                error,
-                "Failed to confirm hardware transaction",
-              ),
+              error: errorMessage(error, "Failed to confirm hardware transaction"),
             }),
           );
         return HANDLED_ASYNC;

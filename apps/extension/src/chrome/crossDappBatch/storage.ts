@@ -35,7 +35,7 @@ export interface CrossDappBatchEntry {
     method: string;
   };
   trustedInternal?: true;
-  accountType?: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor" | "gridplus" | "impersonator";
+  accountType?: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus" | "impersonator";
   bankrCredentialTag?: string;
 }
 

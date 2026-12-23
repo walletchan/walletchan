@@ -153,8 +153,8 @@ Menu rows show compact native balances for the bound network, a small loading
 placeholder, or an unavailable dash. Reads use configured bounded RPC and reject
 chain mismatches; stale responses are ignored. Display balances grant no authority.
 
-Eligibility is owned by `safe/accountTypePolicy.ts`: the implemented Bunker payer
-paths support private-key, seed-phrase, Ledger and Trezor EOAs. Bunkers, imported Safes,
+`safeBunker/payerPolicy.ts` limits external payers to private-key, seed-phrase,
+Ledger, Trezor and Keycard Shell (Chromium) accounts. Bunkers, imported Safes,
 view-only and Bankr accounts cannot pay through this path. Do not infer eligibility
 from general direct-signer status or add a second account-type list in React.
 
@@ -179,7 +179,7 @@ creation's footer state. Confirm remains disabled until review/preview gates pas
   review claims are rechecked before merging prepared fields into fresh state.
 - The real inner signature is encrypted durably before any signature-bearing RPC.
   The payer envelope uses explicit reviewed gas/fees; local preparation fills
-  only its nonce. Ledger/Trezor approval precedes the same final gate as local signing.
+  only its nonce. Hardware approval precedes the same final gate as local signing.
 - `preflight.ts` selects one fresh block and verifies chain, Safe version/singleton,
   owner/nonce/threshold/modules/guard/fallback, unused plain owner/successor EOAs,
   payer balance and one exact gas-capped `eth_call`. Confirm does not re-estimate
@@ -276,7 +276,7 @@ keys/funds and verified upstream runtimes. They cover separate chain IDs 1115511
 and 84532, deployment/rotation, persistence, history, owner discovery, recovery and
 failure handling. They do not establish public-network acceptance. UI tests cover
 manual discovery, default-payer hydration and request preloading/cancellation.
-Real Chrome acceptance is assigned to the user; physical Ledger/Trezor QA needs devices.
+Real Chrome acceptance is assigned to the user; physical hardware wallet QA needs devices.
 Do not claim those passed from typechecks or synthetic tests. Source changes also
 require the full root `pnpm build:extension` before Chrome reload.
 

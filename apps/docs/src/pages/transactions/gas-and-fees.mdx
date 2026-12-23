@@ -74,10 +74,11 @@ supports their preconfirmation path.
 ## Safe Bunker gas payers
 
 [Safe Bunker](/accounts/safe-bunker) deployment needs an eligible external
-private-key, seed-phrase, Ledger or Trezor payer funded with native currency.
+payer funded with native currency. You can choose a private-key, seed-phrase,
+Ledger or Trezor account. In Chromium, you can also use Keycard Shell.
 After deployment, **This Bunker** can pay with native currency or an available
 supported fee token. Alternatively, an eligible external account pays native gas.
-Review the maximum fee and payer before signing; the payer does not become owner.
+Review the maximum fee and payer before signing. The payer does not become an owner.
 
 A fee-token payment may first reset an insufficient existing allowance to zero
 before setting the bounded approval needed for the fee. Signed fees remain

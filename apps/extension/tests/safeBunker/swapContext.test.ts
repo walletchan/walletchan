@@ -44,8 +44,8 @@ test("saved gas payer falls back when removed, replaced, or no longer eligible",
   assert.equal(isBunkerPayerAvailable(saved, bunker, []), false);
   assert.equal(isBunkerPayerAvailable(saved, bunker, [{ id: "other", address, type: "privateKey" } as Account]), false);
   assert.equal(isBunkerPayerAvailable(saved, bunker, [{ id: "payer", address: `0x${"22".repeat(20)}`, type: "privateKey" } as Account]), false);
-  for (const type of ["privateKey", "seedPhrase", "ledger", "trezor", "bankr", "impersonator", "safe"] as const) {
-    assert.equal(isBunkerPayerAvailable(saved, bunker, [{ id: "payer", address, type } as Account]), ["privateKey", "seedPhrase", "ledger", "trezor"].includes(type), type);
+  for (const type of ["privateKey", "seedPhrase", "ledger", "trezor", "keycardShell", "gridplus", "bankr", "impersonator", "safe"] as const) {
+    assert.equal(isBunkerPayerAvailable(saved, bunker, [{ id: "payer", address, type } as Account]), ["privateKey", "seedPhrase", "ledger", "trezor", "keycardShell"].includes(type), type);
   }
   assert.equal(isBunkerPayerAvailable({ id: "bunker", address }, bunker, []), true);
 });

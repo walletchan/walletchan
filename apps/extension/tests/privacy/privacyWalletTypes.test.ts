@@ -11,7 +11,7 @@ import {
 const sourceRoot = new URL("../../src/chrome/", import.meta.url);
 
 test("mainnet mutations support all custody wallet types and never impersonators", () => {
-  for (const type of ["bankr", "privateKey", "seedPhrase", "ledger"] as const) {
+  for (const type of ["bankr", "privateKey", "seedPhrase", "ledger", "keycardShell"] as const) {
     assert.equal(
       isPrivacyPoolsMutationAccountType(
         type,

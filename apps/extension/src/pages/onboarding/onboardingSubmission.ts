@@ -26,6 +26,7 @@ interface OnboardingSubmissionInput {
   seedIndices: number[];
   seedGroupName: string;
   seedAccountDisplayName: string;
+  shellSelection?: import("@/components/KeycardShell/Setup").ShellSelection | null;
   ledgerSelection: LedgerAccountSelection | null;
   trezorSelection: TrezorAccountSelection | null;
   gridPlusSelection?: HardwareWalletAccountSelection | null;
@@ -75,8 +76,8 @@ export async function submitOnboardingAccount(
       if (!resolvedViewOnlyAddress) throw new Error("Invalid address or name");
     } else if (input.accountType === "safe") {
       if (!input.safeSelection?.snapshots.length) throw new Error("Go back and verify your Safe first");
-    } else if (input.accountType === "ledger" && !input.ledgerSelection) {
-      throw new Error("Connect your Ledger and select at least one account");
+    } else if ((input.accountType === "ledger" && !input.ledgerSelection) || (input.accountType === "keycardShell" && !input.shellSelection)) {
+      throw new Error("Connect your device and select at least one account");
     } else if (input.accountType === "trezor" && !input.trezorSelection) {
       throw new Error("Connect your Trezor and select at least one account");
     }
@@ -219,18 +220,20 @@ export async function submitOnboardingAccount(
       finalDisplayAddress = response.account.displayName || finalAddress;
       const network = CHAIN_REGISTRY.find((chain) => verified.snapshots.some((snapshot) => snapshot.chainId === chain.chainId));
       finalChainName = network?.name || "Base";
-    } else if (input.accountType === "ledger") {
+    } else if (input.accountType === "ledger" || input.accountType === "keycardShell") {
       await initializeCredential("pk-only-mode");
       const response = await requireSuccess<{
         success: boolean;
         error?: string;
         account?: { address?: string; displayName?: string };
       }>(
-        { type: "addLedgerAccounts", ...input.ledgerSelection! },
-        "Failed to add Ledger account",
+        input.accountType === "keycardShell"
+          ? { type: "addKeycardShellAccounts", ...input.shellSelection! }
+          : { type: "addLedgerAccounts", ...input.ledgerSelection! },
+        "Failed to add hardware account",
       );
       if (!response.account?.address) {
-        throw new Error("Ledger account was not committed safely");
+        throw new Error("Hardware account was not committed safely");
       }
       finalAddress = response.account.address;
       finalDisplayAddress = response.account.displayName || finalAddress;

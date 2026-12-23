@@ -4,8 +4,8 @@ import { BunkerOnboardingDiscoveryStep } from "./onboarding/BunkerOnboardingDisc
 import { SafeOnboardingStep } from "./onboarding/SafeOnboardingStep";
 import { WelcomeStep } from "./onboarding/WelcomeStep";
 import { AccountTypeStep } from "./onboarding/AccountTypeStep";
-import { GridPlusOnboardingStep } from "./onboarding/GridPlusOnboardingStep";
-import { GRIDPLUS_BUILD_ENABLED, TREZOR_BUILD_ENABLED } from "@/app/buildFeatures";
+import { HardwareSetupStep } from "./onboarding/HardwareSetupStep";
+import { KEYCARD_SHELL_BUILD_ENABLED, GRIDPLUS_BUILD_ENABLED, TREZOR_BUILD_ENABLED } from "@/app/buildFeatures";
 import { BankrSetupStep } from "./onboarding/BankrSetupStep";
 import {
   OnboardingLoading,
@@ -62,7 +62,7 @@ function Onboarding() {
     setCollectedSeedIndices,
     setSeedGroupName,
     setSeedAccountDisplayName,
-    setGridPlusSelection, setLedgerSelection, safeSelection, setSafeSelection, setTrezorSelection,
+    setGridPlusSelection, setShellSelection, setLedgerSelection, safeSelection, setSafeSelection, setTrezorSelection,
     errors,
     setErrors,
     handleContinue,
@@ -81,7 +81,7 @@ function Onboarding() {
   if (step === "welcome") return <WelcomeStep onCreate={handleCreateNew} onImport={() => setStep("accountType")} onConfigureRpc={() => setStep("ethereumRpc")} />;
   if (step === "accountType") return <AccountTypeStep onChoose={handleChooseExisting} onBack={handleBack} />;
 
-  if (step === "gridplus" && GRIDPLUS_BUILD_ENABLED) return <GridPlusOnboardingStep onBack={handleBack} onProgressStepClick={handleProgressStepClick} onCollect={async (selection) => { setGridPlusSelection(selection); setStep("password"); }} />;
+  if (step === "gridplus" && GRIDPLUS_BUILD_ENABLED) return <HardwareSetupStep onBack={handleBack} onProgressStepClick={handleProgressStepClick} onCollect={async (selection) => { setGridPlusSelection(selection); setStep("password"); }} />;
   if (step === "bankrSetup") {
     return (
       <BankrSetupStep
@@ -145,6 +145,7 @@ function Onboarding() {
 
   if (step === "safe") return <SafeOnboardingStep selection={safeSelection} onBack={handleBack} onProgressStepClick={handleProgressStepClick} onCollect={(selection) => { setSafeSelection(selection); setStep("password"); }} />;
 
+  if (step === "keycardShell" && KEYCARD_SHELL_BUILD_ENABLED) return <HardwareSetupStep shell onBack={handleBack} onProgressStepClick={handleProgressStepClick} onCollect={async selection => { setShellSelection(selection); setStep("password"); }} />;
   if (step === "ledger") {
     return (
       <LedgerOnboardingStep

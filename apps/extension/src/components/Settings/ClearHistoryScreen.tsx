@@ -52,6 +52,7 @@ function accountTypeLabel(account: Account): string {
       return "Private Key";
     case "seedPhrase":
       return `Seed · #${account.derivationIndex}`;
+    case "keycardShell": return `Keycard Shell · Account ${account.hdIndex + 1}`;
     case "ledger":
       return `Ledger · Account ${account.hdIndex + 1}`;
     case "gridplus":

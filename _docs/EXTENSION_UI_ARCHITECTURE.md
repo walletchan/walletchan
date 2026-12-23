@@ -344,6 +344,13 @@ and respects reduced motion. The form hands paired setup to the existing shared 
 picker (`autoConnect` is opt-in), avatar and signing status primitives. SDK state
 and pairing keys stay out of React. Chromium builds include the full-tab setup route by default. See [GRIDPLUS.md](./GRIDPLUS.md).
 
-`pages/onboarding/GridPlusOnboardingStep.tsx` supplies the existing onboarding
-canvas and footer to the shared GridPlus pairing/address UI. Selection remains
-public in the controller; credential ownership and finalization stay background-only.
+`pages/onboarding/HardwareSetupStep.tsx` supplies the existing onboarding
+canvas and footer to GridPlus pairing and Keycard Shell QR import. Both use
+the hardware address picker. The controller keeps provisional public selections
+until the password step. GridPlus credentials stay in the background.
+
+### Keycard Shell
+
+The Chromium signing tab renders a local QR after normal review. The worker
+binds the request to that tab and verifies its scanned response. See the
+[component map](../apps/extension/src/components/KeycardShell/README.md).

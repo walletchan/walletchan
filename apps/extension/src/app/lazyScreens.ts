@@ -26,6 +26,7 @@ export const CrossDappBatchConfirmation = lazy(
 export const ChatView = lazy(() => import("@/components/Chat/ChatView"));
 export const AddAccount = lazy(() => import("@/components/AddAccount"));
 export const GridPlusSetupScreen = lazy(() => import("@/components/GridPlus/GridPlusSetupScreen"));
+export const ShellSetupScreen = lazy(() => import("@/components/KeycardShell/Setup"));
 export const LedgerSetupScreen = lazy(
   () => import("@/components/Ledger/LedgerSetupScreen"),
 );

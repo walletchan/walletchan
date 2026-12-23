@@ -79,7 +79,7 @@ hours in addition to normal read-time TTL checks.
 | Key             | Shape                                                          | Description                                                                                                                                                                                                                          | Introduced |
 | --------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
 | `tabAccounts` | `Record<number, string>` | Device-local per-tab account IDs owned by `accounts/tabSelectionRepository.ts`. Migrated by copying the released sync map before first use; a present local map (including empty) always wins. Legacy sync data is read-only and retained for one release cycle. The tab lifecycle removes closed/unscoped entries. Wallet reset/onboarding cleanup removes both areas. No addresses, keys or signing authority are stored here. | next |
-| `accounts`      | `Account[]` — base `{ id, type, address, displayName?, createdAt }`; Ledger/Trezor add `{ deviceId, hdPath, hdIndex }` | All account metadata. Types: `bankr`, `privateKey`, `seedPhrase`, `ledger`, `trezor`, [`gridplus`](#gridplus), `impersonator`, `safe`. Hardware fields are public address/device-derivation metadata and never include a private key, transport path, PIN, passphrase, or session. Trezor rows pass an exact codec at the account-repository read boundary; malformed or extra secret-like fields fail closed. A `safe` row is non-secret and its verified chain-scoped authority lives in `safeAccounts`. Array order is the user-defined display order used by the wallet account picker and dapp connection selector. These account types are additive and need no migration. | v1.0.0; Ledger/Safe/Trezor next |
+| `accounts`      | `Account[]` — base `{ id, type, address, displayName?, createdAt }`; Ledger/Trezor/Keycard Shell add `{ deviceId, hdPath, hdIndex }` | All account metadata. Types: `bankr`, `privateKey`, `seedPhrase`, `ledger`, `trezor`, [`gridplus`](#gridplus), [`keycardShell`](#keycard-shell), `impersonator`, `safe`. Hardware fields are public address/device-derivation metadata and never include a private key, transport path, PIN, passphrase, or session. Trezor rows pass an exact codec at the account-repository read boundary; malformed or extra secret-like fields fail closed. A `safe` row is non-secret and its verified chain-scoped authority lives in `safeAccounts`. Array order is the user-defined display order used by the wallet account picker and dapp connection selector. These account types are additive and need no migration. | v1.0.0; Ledger/Safe/Trezor next |
 | `ledgerDevices` | `Record<deviceId, { label, model, addedAt }>` | Local-only public Ledger display metadata. `deviceId` is the lowercase canonical Ethereum address derived at `m/44'/60'/0'/0/0`, not a transport identifier or secret. Removing the last account for a device removes its entry; reset removes the whole key. Missing on older installs is normal, so no migration is required. | next |
 | `gridplusPairings` | Versioned pairing records | [Encrypted credentials and device metadata](#gridplus) shared by accounts on the same pairing. | next |
 | `trezorDevices` | `Record<deviceId, { label, model, addedAt }>` | Exact-decoded local-only public Trezor display metadata. `deviceId` is the lowercase canonical Ethereum address derived at `m/44'/60'/0'/0/0` inside the selected passphrase wallet, not a transport identifier or proof of authority. Label/model are bounded and control-character-free. Removing the last account for a device removes its entry; onboarding rollback and reset remove the whole key. Missing on older installs is normal, so no migration is required. | next |
@@ -788,6 +788,15 @@ hash and refund hash. The top-level status reflects the group. Legacy entries
 without routes keep the single-order path. No migration, new storage key or
 schema version is required. The existing `pendingBridges` record omits its
 optional single quote ID for groups. Selection and review drafts are ephemeral.
+
+## Keycard Shell
+
+Each `keycardShell` account stores a public address, full Ethereum path, child
+index and eight lowercase hex digits for the source fingerprint in `deviceId`.
+The fingerprint can start with zeroes. The shared account repository validates
+these fields on read. There is no additional registry, sync record or migration.
+The public export, chain code, QR frames and exchange state are transient.
+Adding more addresses requires a new scan.
 
 ## GridPlus
 

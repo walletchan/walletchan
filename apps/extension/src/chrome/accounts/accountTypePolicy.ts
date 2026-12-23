@@ -17,6 +17,7 @@ export const ACCOUNT_TYPE_CAPABILITIES = {
   bankr: { directSigner: true, forceInclusion: "bankr", forceInclusionBatch: true },
   privateKey: { directSigner: true, forceInclusion: "raw", forceInclusionBatch: true },
   seedPhrase: { directSigner: true, forceInclusion: "raw", forceInclusionBatch: true },
+  keycardShell: { directSigner: true, forceInclusion: "raw", forceInclusionBatch: false },
   ledger: { directSigner: true, forceInclusion: "raw", forceInclusionBatch: false },
   gridplus: { directSigner: true, forceInclusion: "raw", forceInclusionBatch: false },
   trezor: { directSigner: true, forceInclusion: "raw", forceInclusionBatch: false },

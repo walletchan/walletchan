@@ -67,7 +67,7 @@ export interface UnshieldOperation {
   readonly errorCode: string | null;
   readonly accountId: string | null;
   readonly accountAddress: string | null;
-  readonly accountType: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor" | "gridplus" | null;
+  readonly accountType: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus" | null;
   readonly gasLimit: bigint | null;
   readonly maxFeePerGas: bigint | null;
   readonly gasFeeEstimateWei: bigint | null;
@@ -158,7 +158,7 @@ export function parseUnshieldOperation(value: unknown): UnshieldOperation | null
       typeof value.accountAddress !== "string" || !ADDRESS.test(value.accountAddress) ||
       value.accountAddress.toLowerCase() !== value.recipient.toLowerCase() ||
       (value.accountType !== "bankr" && value.accountType !== "privateKey" &&
-        value.accountType !== "seedPhrase" && value.accountType !== "ledger" &&
+        value.accountType !== "seedPhrase" && value.accountType !== "ledger" && value.accountType !== "keycardShell" &&
         value.accountType !== "trezor" && value.accountType !== "gridplus") ||
       gasLimit === null || gasLimit <= 0n || maxFeePerGas === null || maxFeePerGas <= 0n ||
       gasFeeEstimateWei === null || gasFeeEstimateWei !== gasLimit * maxFeePerGas ||
@@ -187,7 +187,7 @@ export function parseUnshieldOperation(value: unknown): UnshieldOperation | null
     accountId: isDirect ? value.accountId as string : null,
     accountAddress: isDirect ? value.accountAddress as string : null,
     accountType: isDirect
-      ? value.accountType as "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor" | "gridplus"
+      ? value.accountType as "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus"
       : null,
     gasLimit,
     maxFeePerGas,

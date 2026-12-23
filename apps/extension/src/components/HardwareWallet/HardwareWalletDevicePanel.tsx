@@ -6,6 +6,7 @@ import type { HardwareWalletBrand } from "./types";
 export interface HardwareWalletDevicePanelProps {
   brand: HardwareWalletBrand;
   showHeading?: boolean;
+  connectedLabel?: string;
   device: {
     deviceLabel: string;
   } | null;
@@ -20,6 +21,7 @@ export interface HardwareWalletDevicePanelProps {
 export function HardwareWalletDevicePanel({
   brand,
   showHeading = true,
+  connectedLabel = "Connected",
   device,
   busy,
   status,
@@ -60,7 +62,7 @@ export function HardwareWalletDevicePanel({
                   fontSize="xs"
                   fontWeight="600"
                 >
-                  Connected
+                  {connectedLabel}
                 </Text>
               </HStack>
             )}

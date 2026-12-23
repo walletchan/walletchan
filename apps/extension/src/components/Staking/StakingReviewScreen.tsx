@@ -92,9 +92,9 @@ export function StakingReviewScreen(props: {
             </VStack>
           </Box>
 
-          {props.accountType === "ledger" && props.plan.transactions.length > 1 && (
+          {(props.accountType === "ledger" || props.accountType === "keycardShell") && props.plan.transactions.length > 1 && (
             <Text fontSize="xs" color="fg.secondary">
-              Your Ledger will ask you to review each transaction in order.
+              Your {props.accountType === "ledger" ? "Ledger" : "Keycard Shell"} will ask you to review each transaction in order.
             </Text>
           )}
 

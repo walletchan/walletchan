@@ -112,7 +112,7 @@ async function signForOwner(input: {
     ]);
     return result.signature;
   }
-  if (input.account.type === "ledger") {
+  if (input.account.type === "ledger" || input.account.type === "keycardShell") {
     return signLedgerTypedDataForAccount({
       opId: `safe-approval:${input.proposal.id}`,
       account: input.account,
@@ -140,7 +140,7 @@ async function ensureSafeSigningSession(
   account: SafeOwnerAccount,
 ) {
   const signingPath = getSafeOwnerSigningPath(account);
-  if (signingPath === "ledger") {
+  if (signingPath === "ledger" || signingPath === "keycardShell") {
     await ensureLedgerSigningSession("");
     return;
   }
@@ -195,7 +195,7 @@ export async function approveSafeProposalWithOwner(input: {
     if (
       refreshedAuthority.ownerAddress !== authority.ownerAddress ||
       refreshedAuthority.account.type !== authority.account.type ||
-      ((authority.account.type === "ledger" ||
+      ((authority.account.type === "ledger" || authority.account.type === "keycardShell" ||
         authority.account.type === "trezor" || authority.account.type === "gridplus") &&
         (refreshedAuthority.account.type !== authority.account.type ||
           refreshedAuthority.account.deviceId !== authority.account.deviceId ||

@@ -10,6 +10,7 @@ export function getAccountTypeLabel(account: Account): string {
   if (account.type === "bankr") return "Bankr";
   if (account.type === "privateKey") return "Private Key";
   if (account.type === "seedPhrase") return "Seed Phrase";
+  if (account.type === "keycardShell") return "Keycard Shell";
   if (account.type === "ledger") return "Ledger";
   if (account.type === "gridplus") return "Gridplus";
   if (account.type === "safeBunker") return "Bunker";

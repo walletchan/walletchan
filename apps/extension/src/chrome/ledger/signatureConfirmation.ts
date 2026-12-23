@@ -17,7 +17,7 @@ import { ensureTrezorSigningSession } from "../trezor/session";
 import { createTrezorOperationId } from "../trezor/operationId";
 import { signTrezorSignatureRequest } from "../trezor/signing";
 
-type HardwareProvider = "ledger" | "trezor" | "gridplus";
+type HardwareProvider = "ledger" | "keycardShell" | "trezor" | "gridplus";
 
 /** Confirms a pinned Ledger message or EIP-712 signature request. */
 export async function handleConfirmLedgerSignatureRequest(
@@ -66,6 +66,9 @@ export async function handleConfirmGridPlusSignatureRequest(
   );
 }
 
+export const handleConfirmKeycardShellSignatureRequest = (...args: Parameters<typeof handleConfirmLedgerSignatureRequest>) =>
+  handleConfirmHardwareSignatureRequest("keycardShell", ...args);
+
 async function handleConfirmHardwareSignatureRequest(
   provider: HardwareProvider,
   sigId: string,
@@ -81,7 +84,7 @@ async function handleConfirmHardwareSignatureRequest(
   }
 
   try {
-    if (account.type === "ledger") {
+    if (account.type === "ledger" || account.type === "keycardShell") {
       await ensureLedgerSigningSession(password);
     } else if (account.type === "gridplus") {
       await ensureGridPlusSigningSession(password);
@@ -102,7 +105,7 @@ async function handleConfirmHardwareSignatureRequest(
       effectGuard.beginEffect();
       let signature: `0x${string}`;
       try {
-        if (account.type === "ledger") {
+        if (account.type === "ledger" || account.type === "keycardShell") {
           signature = await signLedgerSignatureRequest({
             opId: sigId,
             account,
@@ -158,7 +161,7 @@ async function handleConfirmHardwareSignatureRequest(
       error:
         error instanceof Error
           ? error.message
-          : `${provider === "ledger" ? "Ledger" : "Trezor"} signing failed`,
+          : `${provider === "keycardShell" ? "Keycard Shell" : provider === "ledger" ? "Ledger" : "Trezor"} signing failed`,
     };
   }
 }

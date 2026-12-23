@@ -8,7 +8,7 @@ export type OnboardingStep =
   | "viewOnly"
   | "safeBunker"
   | "safe"
-  | "ledger"
+  | "ledger" | "keycardShell"
   | "gridplus"
   | "trezor"
   | "bunkerDiscovery"
@@ -21,7 +21,7 @@ export type AccountTypeChoice =
   | "viewOnly"
   | "safeBunker"
   | "safe"
-  | "ledger"
+  | "ledger" | "keycardShell"
   | "gridplus"
   | "trezor"
   | "bankr";
@@ -37,7 +37,7 @@ export type OnboardingErrors = {
 
 export const ACCOUNT_SETUP_STEPS = {
   bankr: "bankrSetup", privateKey: "privateKey", seedPhrase: "seedPhrase",
-  gridplus: "gridplus", viewOnly: "viewOnly", ledger: "ledger", trezor: "trezor", safe: "safe", safeBunker: "safeBunker",
+  keycardShell: "keycardShell", gridplus: "gridplus", viewOnly: "viewOnly", ledger: "ledger", trezor: "trezor", safe: "safe", safeBunker: "safeBunker",
 } as const satisfies Record<AccountTypeChoice, OnboardingStep>;
 
 export const BUNKER_ONBOARDING_STEPS = [

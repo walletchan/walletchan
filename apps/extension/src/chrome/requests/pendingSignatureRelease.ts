@@ -20,7 +20,7 @@ type PendingSignatureReleaseContext = PendingRequestLifecycleContext & {
 /** Discard a completed signature if account/transport/credential authority moved while signing. */
 export async function revalidatePendingSignatureBeforeRelease(
   pending: PendingSignatureReleaseContext,
-  expectedType: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor" | "gridplus",
+  expectedType: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus",
   expectedHardwareBinding?: { deviceId: string; hdPath: string; walletUid?: string },
   beforeFinalAuthorization?: () => Promise<void>,
 ): Promise<{ authorized: true } | { authorized: false; error: string }> {
@@ -34,7 +34,7 @@ export async function revalidatePendingSignatureBeforeRelease(
       account.type !== expectedType ||
       account.address.toLowerCase() !== pending.accountAddress.toLowerCase() ||
       (expectedHardwareBinding !== undefined &&
-        (account.type !== "ledger" && account.type !== "trezor" && account.type !== "gridplus" ||
+        (account.type !== "ledger" && account.type !== "keycardShell" && account.type !== "trezor" && account.type !== "gridplus" ||
           account.deviceId !== expectedHardwareBinding.deviceId ||
           account.hdPath !== expectedHardwareBinding.hdPath ||
           (expectedHardwareBinding.walletUid !== undefined && (account.type !== "gridplus" || account.walletUid !== expectedHardwareBinding.walletUid))))

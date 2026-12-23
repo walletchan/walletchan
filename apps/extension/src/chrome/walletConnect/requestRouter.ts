@@ -192,10 +192,10 @@ export async function handleWalletConnectSessionRequest(
         chainId,
         requestedErc7715Account(method, requestParams),
       );
-      if (account.type === "ledger" || (account.type === "trezor" || account.type === "gridplus")) {
+      if (account.type === "ledger" || account.type === "trezor" || account.type === "gridplus" || account.type === "keycardShell") {
         throw new Error(
           `Delegated permissions are not supported for ${
-            account.type === "gridplus" ? "GridPlus" : account.type === "trezor" ? "Trezor" : "Ledger"
+            account.type === "keycardShell" ? "Keycard Shell" : account.type === "gridplus" ? "GridPlus" : account.type === "trezor" ? "Trezor" : "Ledger"
           } accounts`,
         );
       }
