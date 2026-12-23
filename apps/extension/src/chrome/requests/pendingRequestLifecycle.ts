@@ -30,6 +30,7 @@ export type PendingRequestLifecycleContext = {
   id: string;
   origin: string;
   senderOrigin?: string;
+  accountId?: string;
   tabId?: number;
   frameId?: number;
   walletConnect?: WalletConnectRequestIdentity;
@@ -128,6 +129,7 @@ export function pendingRequestMatchesInjectedOrigin(
  */
 export async function validateInjectedPendingRequestAuthorization(
   pending: PendingRequestLifecycleContext,
+  requireAccount = false,
 ): Promise<LifecycleValidationResult> {
   const origin = normalizedInjectedOrigin(pending);
   if (origin === null) {
@@ -166,6 +168,7 @@ export async function validateInjectedPendingRequestAuthorization(
   const currentTabOrigin = tabDappOrigin(tab?.url);
   if (
     !permission || !currentDocument ||
+    (requireAccount && permission.accountIds && (!pending.accountId || !permission.accountIds.includes(pending.accountId))) ||
     currentTabOrigin !== origin ||
     revokingDappOrigins.has(origin) ||
     (dappOriginRevocationEpochs.get(origin) ?? 0) !== revocationEpoch
@@ -225,7 +228,7 @@ export async function validatePendingRequestAuthorization(
     };
   }
 
-  return validateInjectedPendingRequestAuthorization(pending);
+  return validateInjectedPendingRequestAuthorization(pending, true);
 }
 
 /** Validate and terminalize in one call so confirm handlers cannot forget it. */

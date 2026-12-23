@@ -61,6 +61,7 @@ test("provider bridge message allowlists are exact", () => {
     "i_watchAsset",
   ]);
   assert.deepEqual([...RUNTIME_TO_PAGE_MESSAGE_TYPES].sort(), [
+    "dappAccountsChanged",
     "dappPermissionRevoked",
     "getInfo",
     "setAccount",

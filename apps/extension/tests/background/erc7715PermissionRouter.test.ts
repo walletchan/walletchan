@@ -26,7 +26,7 @@ function createDependencies(
       tabId: 7,
     }),
     isPermissionMethod: () => true,
-    getTabAccount: async () => ({ id: "account-7", type: "seedPhrase" }),
+    siteRequestAccount: async () => ({ id: "account-7", type: "seedPhrase" }),
     handlePermissionMethod: async () => ({ approved: true }),
     ...overrides,
   };
@@ -154,7 +154,7 @@ test("unauthorized permission requests stop before account or method effects", a
         error: "Unauthorized origin",
         code: 4100,
       }),
-      getTabAccount: async () => {
+      siteRequestAccount: async () => {
         touched = true;
         return undefined;
       },

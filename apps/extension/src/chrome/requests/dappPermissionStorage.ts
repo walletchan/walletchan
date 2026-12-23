@@ -6,6 +6,8 @@ export interface DappPermission {
   hostname: string;
   title?: string;
   favicon?: string | null;
+  /** Ordered, with the last explicitly selected site account first. */
+  accountIds?: string[];
   approvedAt: number;
   lastConnectedAt: number;
 }
@@ -78,6 +80,7 @@ export async function getDappPermission(
 
 export async function grantDappPermission(
   request: PendingDappConnectionRequest,
+  accountIds: string[],
 ): Promise<DappPermission> {
   return withStorageLock(PERMISSIONS_LOCK, async () => {
     const permissions = await getDappPermissions();
@@ -88,6 +91,7 @@ export async function grantDappPermission(
       hostname: request.hostname,
       title: request.title || previous?.title,
       favicon: request.favicon || previous?.favicon || null,
+      accountIds,
       approvedAt: previous?.approvedAt || now,
       lastConnectedAt: now,
     };
@@ -172,4 +176,36 @@ export async function removePendingDappConnectionRequests(
   });
   if (removed.length > 0) await updatePendingRequestBadge();
   return removed;
+}
+
+/** Compare inside the permission lock so stale editors cannot restore a revoked grant. */
+export async function replaceDappAccounts(origin: string, previous: string[], next: string[]) {
+  return withStorageLock(PERMISSIONS_LOCK, async () => {
+    const permissions = await getDappPermissions();
+    const current = permissions[origin];
+    if (!current || JSON.stringify(current.accountIds) !== JSON.stringify(previous)) return false;
+    permissions[origin] = { ...current, accountIds: next };
+    await chrome.storage.local.set({ [PERMISSIONS_KEY]: permissions });
+    return true;
+  });
+}
+
+export async function migrateDappPermissions() {
+  const { getTabAccounts } = await import("../accounts/selectionStorage");
+  const mappings = await getTabAccounts();
+  const tabs = await chrome.tabs.query({});
+  await withStorageLock(PERMISSIONS_LOCK, async () => {
+    const permissions = await getDappPermissions();
+    let changed = false;
+    for (const [origin, permission] of Object.entries(permissions)) {
+      if (permission.accountIds !== undefined) continue;
+      // An origin-only grant has no record of the last account after its tab closes.
+      const matches = tabs.filter(tab => tab.id != null && mappings[tab.id] && tabDappOrigin(tab.url) === origin);
+      const tab = matches.find(tab => tab.active) ?? matches[0];
+      if (tab?.id != null) permission.accountIds = [mappings[tab.id]];
+      else delete permissions[origin];
+      changed = true;
+    }
+    if (changed) await chrome.storage.local.set({ [PERMISSIONS_KEY]: permissions });
+  });
 }

@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { PendingBatchTxRequest } from "@/chrome/erc5792Types";
 import type { GasEstimate } from "@/chrome/gasEstimation";
 import ChainIcon from "@/components/ChainIcon";
+import { SigningAccountNotice } from "@/components/shared/SigningAccountNotice";
 import { FromAccountDisplay } from "@/components/FromAccountDisplay";
 import MultiTxGasEstimateDisplay from "@/components/MultiTxGasEstimateDisplay";
 import type { ForceInclusionInfo } from "./types";
@@ -79,7 +80,7 @@ export function BatchDecisionSummary({
     <VStack align="stretch" spacing={2}>
       <HStack minW={0} justify="space-between" spacing={3}>
         <Text color="fg.secondary" fontSize="xs" fontWeight="600" flexShrink={0}>
-          Signing with
+          Signing with<SigningAccountNotice address={fromAddress} />
         </Text>
         <HStack minW={0} justify="flex-end">
           <FromAccountDisplay chainId={chainId} address={fromAddress} />

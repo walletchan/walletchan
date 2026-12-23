@@ -3,7 +3,7 @@ import { initializeViewerBanner } from "./chrome/ensBrowsing/banner/controller";
 import { BANNER_HEIGHT_PX } from "./chrome/ensBrowsing/banner/styles";
 import { initializeBridgeState } from "./chrome/provider/contentBridge/initialization";
 import {
-  resetDisconnectedChain,
+  bridgeState, resetDisconnectedChain,
   UNCONNECTED_ADDRESS,
 } from "./chrome/provider/contentBridge/bridgeState";
 import { PAGE_TO_CONTENT_MESSAGE_TYPES } from "./chrome/provider/contentBridge/messagePolicy";
@@ -73,6 +73,7 @@ async function openWebsite() {
   });
   // tabs.sendMessage targets content scripts, not extension documents.
   let last = init;
+  let previousAccounts = bridgeState.siteAccounts ?? [];
   let revision = 0;
   chrome.storage.onChanged.addListener(async (changes, area) => {
     if (
@@ -95,11 +96,13 @@ async function openWebsite() {
       chainId: 1,
     };
     if (revision !== current) return;
-    if (next.address !== last.address) {
+    const accounts = bridgeState.siteAccounts ?? [];
+    if (JSON.stringify(accounts) !== JSON.stringify(previousAccounts)) {
+      previousAccounts = accounts;
       port1.postMessage({
         type: "accountsChanged",
         msg: {
-          accounts: next.address === UNCONNECTED_ADDRESS ? [] : [next.address],
+          accounts,
         },
       });
     }

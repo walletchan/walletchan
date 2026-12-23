@@ -1,6 +1,6 @@
 import { getTabAccounts } from "../accountStorage";
 import {
-  getDappPermission,
+  getDappPermission, getDappPermissions,
   tabDappOrigin,
   removePendingDappConnectionRequests,
 } from "../requests/dappPermissionStorage";
@@ -20,8 +20,8 @@ export function withDappAccountBinding<T>(
 }
 
 /**
- * Disconnect every currently connected exact origin whose tab is scoped to an
- * account about to be removed. Dapp grants are origin-wide, so every open tab
+ * Disconnect every origin granted the removed account, including closed sites.
+ * For pre-migration grants, also check the current tab mapping. Dapp grants are origin-wide, so every open tab
  * for a matching origin is intentionally disconnected by the supplied revoke
  * operation. This runs before account metadata is deleted: clearing a tab
  * mapping first would let the next account lookup silently snapshot and expose
@@ -63,12 +63,17 @@ export async function disconnectDappsMappedToRemovedAccount(
     ),
   );
 
-  const origins = new Set<string>();
+  const origins = new Set(Object.values(await getDappPermissions())
+    .filter(permission => permission.accountIds?.includes(accountId))
+    .map(permission => permission.origin));
   await Promise.all(
     [...affectedTabIds].map(async (tabId) => {
       const tab = await chrome.tabs.get(tabId).catch(() => null);
       const origin = tabDappOrigin(tab?.url);
-      if (origin && (await getDappPermission(origin))) origins.add(origin);
+      if (origin) {
+        const grant = await getDappPermission(origin);
+        if (grant && !grant.accountIds) origins.add(origin);
+      }
     }),
   );
 

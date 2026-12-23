@@ -20,7 +20,7 @@ export type BackgroundBatchRequestRouteResult =
 
 export type BackgroundBatchRequestDependencies = {
   authorizeConnectedDappRequest: (sender: chrome.runtime.MessageSender) => Promise<any>;
-  getTabAccount: (tabId: number) => Promise<any>;
+  siteRequestAccount: (origin: string, address?: string) => Promise<any>;
   handleWalletGetCapabilities: (...args: any[]) => Promise<any>;
   handleWalletSendCalls: (...args: any[]) => Promise<any>;
   handleWalletGetCallsStatus: (...args: any[]) => Promise<any>;
@@ -125,9 +125,9 @@ export function createBackgroundBatchRequestMessageRouter(
           }
           const account =
             typeof sender.tab?.id === "number"
-              ? await dependencies.getTabAccount(sender.tab.id)
+              ? await dependencies.siteRequestAccount(authorization.origin, message.address)
               : undefined;
-          const result = await dependencies.handleWalletGetCapabilities(
+          const result = !account ? {} : await dependencies.handleWalletGetCapabilities(
             message.address,
             message.chainIds,
             account ?? undefined,

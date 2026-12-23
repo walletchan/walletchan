@@ -31,6 +31,7 @@ export interface FullScreenPickerProps extends Omit<AppScreenProps, "title"> {
   backLabel?: string;
   trailing?: ReactNode;
   controls?: ReactNode;
+  footer?: ReactNode;
 }
 
 /**
@@ -45,6 +46,7 @@ export const FullScreenPicker = forwardRef<HTMLDivElement, FullScreenPickerProps
       backLabel = "Back",
       trailing,
       controls,
+      footer,
       children,
       ...rest
     },
@@ -66,6 +68,7 @@ export const FullScreenPicker = forwardRef<HTMLDivElement, FullScreenPickerProps
         <ScreenBody pt={controls ? 1 : 3} pb={4}>
           {children}
         </ScreenBody>
+        {footer}
       </AppScreen>
     );
   },
@@ -146,9 +149,7 @@ export const FullScreenPickerGroup = forwardRef<
       {(label || description || trailing) && (
         <HStack mb={2} px={1} align={description ? "flex-start" : "center"} justify="space-between" spacing={3}>
           <Box minW={0}>
-            <Text as="h2" fontSize="sm" fontWeight="600" color="fg.secondary">
-              {label}
-            </Text>
+            {label && <Text as="h2" fontSize="sm" fontWeight="600" color="fg.secondary">{label}</Text>}
             {description && (
               <Text mt={0.5} fontSize="xs" color="fg.muted">
                 {description}

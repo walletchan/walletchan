@@ -1155,3 +1155,17 @@ test("aged metadata prompts remain confirmable but navigation still revokes auth
   assert.deepEqual(store.pendingWatchAssetRequests, []);
   assert.equal(store["watchAssetResult:watch-aged"].result.code, 4100);
 });
+
+test("partial account revocation blocks only the removed signer at confirmation", async () => {
+  const origin = "https://scope.example";
+  tabUrls.set(15, origin);
+  store.dappPermissions = { [origin]: { origin, accountIds: ["retained"] } };
+  const context = { id: "request", origin, senderOrigin: origin, tabId: 15, frameId: 0 };
+  for (const kind of ["transaction", "signature", "batchTransaction", "erc7715Permission"] as const) {
+    for (const accountId of ["removed", "retained", undefined]) {
+      const result = await lifecycle.validatePendingRequestAuthorization(kind, { ...context, accountId });
+      assert.equal(result.authorized, accountId === "retained");
+    }
+  }
+  assert.equal((await lifecycle.validateInjectedPendingRequestAuthorization(context)).authorized, true);
+});

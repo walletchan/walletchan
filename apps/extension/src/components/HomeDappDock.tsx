@@ -1,3 +1,5 @@
+import { DappAccountStatus } from "./DappAccountStatus";
+import type { Account } from "@/chrome/types";
 import { useMemo, useRef, useState } from "react";
 import {
   Box,
@@ -41,8 +43,11 @@ export interface ActiveDappConnectionContext {
   title?: string;
   favicon?: string | null;
   connected: boolean;
+  accountIds?: string[];
 }
 interface HomeDappDockProps {
+  accounts: Account[];
+  activeAccount: Account | null;
   context: ActiveDappConnectionContext | null;
   selectedChain: ResolvedChain | undefined;
   visibleChains: ResolvedChain[];
@@ -76,7 +81,7 @@ function WalletBalanceIcon() {
   );
 }
 export default function HomeDappDock({
-  context,
+  context, accounts, activeAccount,
   selectedChain,
   visibleChains,
   selectableChainIds,
@@ -90,7 +95,17 @@ export default function HomeDappDock({
   const { tokens } = useTheme();
   const reducedMotion = usePrefersReducedMotion();
   const [isDisconnecting, setIsDisconnecting] = useState(false);
-  const [isDisconnectHovered, setIsDisconnectHovered] = useState(false);
+  const ids = context?.accountIds ?? [];
+  const selected = ids.flatMap(id => accounts.filter(account => account.id === id));
+  const connected = !!activeAccount && ids.includes(activeAccount.id);
+  const [connecting, setConnecting] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const save = async (accountIds: string[]) => {
+    const response = await chrome.runtime.sendMessage({
+      type: "updateDappAccounts", tabId: context?.tabId, origin: context?.origin, previous: ids, accountIds,
+    });
+    if (!response?.success) throw new Error("Couldn’t update site accounts");
+  };
   const [chainSearch, setChainSearch] = useState("");
   const formatOrigin = useDappOriginFormatter();
   const displayOrigin = context?.origin ? formatOrigin(context.origin) : null;
@@ -156,71 +171,36 @@ export default function HomeDappDock({
           borderRadius="lg"
           overflow="hidden"
         >
-          <HStack minW={0} flex={1} spacing={3} px={3} py={2}>
+          <HStack minW={0} flex={1} spacing={2} pl={3} pr={1} py={2}>
             <SiteMark label={siteLabel} src={siteIcon} fallbackSrc={displayOrigin?.faviconFallbackSrc} />
             <VStack minW={0} flex={1} align="stretch" spacing={0} textAlign="start">
               <Text color="fg.primary" fontSize="sm" fontWeight="600" noOfLines={1}>
                 {siteLabel}
               </Text>
-              {context?.connected ? (
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  w="96px"
-                  h="28px"
-                  minW={0}
-                  px={2}
-                  ml={-2}
-                  my={-1}
-                  borderRadius="md"
-                  justifyContent="flex-start"
-                  color={isDisconnectHovered ? "chart.negative" : "fg.secondary"}
-                  aria-label={`Disconnect ${siteLabel}`}
-                  isLoading={isDisconnecting}
-                  spinnerPlacement="start"
-                  onMouseEnter={() => setIsDisconnectHovered(true)}
-                  onMouseLeave={() => setIsDisconnectHovered(false)}
-                  onFocus={() => setIsDisconnectHovered(true)}
-                  onBlur={() => setIsDisconnectHovered(false)}
-                  onClick={() => void disconnect()}
-                >
-                  <HStack spacing={1.5}>
-                    <Box
-                      boxSize="6px"
-                      borderRadius="full"
-                      bg={
-                        isDisconnectHovered
-                          ? "chart.negative"
-                          : "status.success.fg"
-                      }
-                    />
-                    <Text fontSize="xs" fontWeight="500">
-                      {isDisconnectHovered ? "Disconnect?" : "Connected"}
-                    </Text>
-                  </HStack>
-                </Button>
-              ) : (
-                <HStack spacing={1.5}>
-                  <Box boxSize="6px" borderRadius="full" bg="fg.muted" />
-                  <Text color="fg.secondary" fontSize="xs" fontWeight="500">
-                    Not connected
-                  </Text>
-                </HStack>
-              )}
+              <DappAccountStatus connected={connected} siteLabel={siteLabel} accounts={accounts} selected={selected}
+                save={save} chainId={selectedChain?.chainId} disconnect={disconnect} isDisconnecting={isDisconnecting} />
             </VStack>
           </HStack>
 
-          {context?.connected && selectedChain && <Button
+          {!connected && activeAccount && (
+            <Button variant="brand" size="sm" mr={3} isLoading={connecting} onClick={async () => {
+              setConnecting(true);
+              try { await save([...ids, activeAccount.id]); setFailed(false); }
+              catch { setFailed(true); }
+              finally { setConnecting(false); }
+            }}>{failed ? "Retry" : "Connect"}</Button>
+          )}
+          {connected && selectedChain && <Button
             ref={triggerRef}
             variant="ghost"
             flex="0 1 auto"
             w="auto"
-            maxW="52%"
+            maxW="calc(100% - 180px)"
             minW={0}
             alignSelf="stretch"
             h="auto"
             minH="54px"
-            px={3}
+            px={2}
             borderRadius={0}
             _hover={{ bg: "surface.raisedHover" }}
             _active={{ bg: "surface.sunken" }}

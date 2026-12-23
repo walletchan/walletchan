@@ -1,4 +1,5 @@
 import { HStack, Text, VStack } from "@chakra-ui/react";
+import { SigningAccountNotice } from "@/components/shared/SigningAccountNotice";
 import { FromAccountDisplay } from "@/components/FromAccountDisplay";
 import { WarningAcknowledgementPopover } from "@/components/shared/WarningAcknowledgementPopover";
 
@@ -29,7 +30,7 @@ export function SignatureDecisionSummary({
           fontWeight="600"
           flexShrink={0}
         >
-          Signing with
+          Signing with<SigningAccountNotice address={address} />
         </Text>
         <HStack minW={0} justify="flex-end">
           <FromAccountDisplay chainId={chainId} address={address} />

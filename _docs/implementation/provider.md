@@ -111,14 +111,14 @@ fallback or weaken the connected-origin account boundary.
 - `eth_accounts` is a non-interactive privacy check. It returns `[]` until the exact trusted page origin has been approved.
 - The first `eth_requestAccounts` call crosses `impersonator.ts` → `inject.ts` → `background.ts`, synchronously opens the side panel from the original page gesture when sidepanel mode is enabled, persists a durable `pendingDappConnectionRequests` record, and opens the extension connection-confirmation screen. A window-bound request-family hint makes a cold renderer wait for that queue so persistence cannot race panel startup. The prompt has no age-based timeout. Non-interactive `eth_accounts` reads and already-connected account requests never trigger the early open.
 - Background derives the canonical `http(s)` origin, tab, and frame from `chrome.runtime.MessageSender`; page-provided origin values are never authorization inputs. Cross-origin/subframe requests currently fail closed and must connect from the top-level site.
-- Approval stores an origin-only `dappPermissions` grant and resolves the request through `dappConnectionResult:{id}`. Future visits reuse the grant without prompting and receive the account currently selected for that tab/fallback active account.
+- Approval saves an ordered list of account IDs for the exact origin in `dappPermissions`. Both account methods return approved addresses with the site’s primary address first. Transactions and signatures use the requested approved signer and retain that binding through confirmation.
 - A pending connection request sets the Chrome action badge to `1` only when
   there are no pending transaction, signature, batch, ERC-7715 permission, or
   cross-dapp batch approvals. Connection requests never increment or replace
   the existing approval count; approving, rejecting, or explicitly
   invalidating the request
   refreshes the badge.
-- Account switches remain visible to an approved origin through `accountsChanged`; unapproved origins receive no account-change event. Revocation sends `accountsChanged([])` to matching open tabs.
+- Switching to an approved address moves it to the front and emits the full list through `accountsChanged`. Selecting any other wallet account leaves the site unchanged until the user adds it. Revocation sends `accountsChanged([])` to matching open tabs.
 - The page-world provider exposes a getter-only MetaMask-compatible
   `selectedAddress` for legacy dapps that do not re-read `eth_accounts`. It is
   derived from the same origin-scoped provider state: `null` before approval

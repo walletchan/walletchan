@@ -30,7 +30,7 @@ function storageArea(state: StorageState) {
   };
 }
 
-test("account removal disconnects only exact connected origins mapped to that account", async () => {
+test("account removal checks closed grants and legacy tabs without revoking unrelated selections", async () => {
   const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
   const removedAccountId = "account-to-remove";
   const local: StorageState = {
@@ -47,8 +47,13 @@ test("account removal disconnects only exact connected origins mapped to that ac
         approvedAt: 1,
         lastConnectedAt: 1,
       },
+      "https://closed.example": {
+        origin: "https://closed.example",
+        accountIds: ["other-account", removedAccountId],
+      },
       "https://unrelated.example": {
         origin: "https://unrelated.example",
+        accountIds: ["other-account"],
         hostname: "unrelated.example",
         approvedAt: 1,
         lastConnectedAt: 1,
@@ -60,7 +65,7 @@ test("account removal disconnects only exact connected origins mapped to that ac
       1: removedAccountId,
       2: removedAccountId,
       3: removedAccountId,
-      4: "other-account",
+      4: removedAccountId,
       5: removedAccountId,
       invalid: removedAccountId,
     },
@@ -104,6 +109,7 @@ test("account removal disconnects only exact connected origins mapped to that ac
     assert.deepEqual(origins, [
       "https://a.example",
       "https://b.example:8443",
+      "https://closed.example",
     ]);
     assert.deepEqual(revoked, origins);
     assert.ok(!revoked.includes("https://unrelated.example"));

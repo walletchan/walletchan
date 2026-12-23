@@ -133,6 +133,12 @@ test("request intake persists exact transaction and signature account context", 
   try {
     const { handleSignatureRequest, handleTransactionRequest } = await server.ssrLoadModule("/src/chrome/transactions/requestIntake.ts");
 
+    const other = "0x3333333333333333333333333333333333333333";
+    const site = "https://example.test";
+    local.dappPermissions = { [site]: { origin: site, accountIds: ["pk-1"] } };
+    local.tabAccounts = { 8: "other" };
+    (local.accounts as any[]).push({ id: "other", type: "privateKey", address: other });
+    sync.activeAccountId = "other";
     handleTransactionRequest(
       {
         type: "transactionRequest",
@@ -149,7 +155,7 @@ test("request intake persists exact transaction and signature account context", 
       "tx-1",
       1,
       "https://example.test",
-      undefined,
+      8,
       0,
     );
 
@@ -179,7 +185,7 @@ test("request intake persists exact transaction and signature account context", 
       "sig-1",
       1,
       "https://example.test",
-      undefined,
+      8,
       0,
     );
 
@@ -210,6 +216,14 @@ test("request intake persists exact transaction and signature account context", 
       ),
     );
     await waitFor(() => popupCreates.length >= 2);
+    handleTransactionRequest({ type: "transactionRequest", tx: { chainId: 1, from: other, to: address }, origin: site }, "hidden-tx", 1, site, 8, 0);
+    handleSignatureRequest({ type: "signatureRequest", signature: { method: "personal_sign", params: ["0x1234", other], chainId: 1 }, origin: site }, "hidden-sig", 1, site, 8, 0);
+    await waitFor(() => Boolean(local["txResult:hidden-tx"] && local["sigResult:hidden-sig"]));
+    assert.equal((local["txResult:hidden-tx"] as any).result.success, false);
+    assert.equal((local["sigResult:hidden-sig"] as any).result.success, false);
+    assert.equal((local.pendingTxRequests as any[]).length, 1);
+    assert.equal((local.pendingSignatureRequests as any[]).length, 1);
+    sync.activeAccountId = "pk-1";
     const popupCount = popupCreates.length;
     const messageCount = runtimeMessages.length;
     const wc = await server.ssrLoadModule("/src/chrome/walletConnect/pendingRequests.ts");

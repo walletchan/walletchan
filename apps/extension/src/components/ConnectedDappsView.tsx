@@ -112,7 +112,7 @@ export default function ConnectedDappsView({ onBack }: ConnectedDappsViewProps) 
     <AppScreen>
       <AppHeader title="Connected dapps" onBack={onBack} />
       <ScreenBody pb={6}>
-        <ScreenSection description="Sites allowed to view your active account">
+        <ScreenSection description="Sites with access to selected accounts">
           {isLoading ? (
             <ListSurface aria-label="Loading connected dapps">
               <SkeletonRow />

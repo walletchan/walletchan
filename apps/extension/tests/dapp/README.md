@@ -8,6 +8,7 @@
 - `connectionAccounts.test.ts` exercises real connection intake, approval,
   rejection, and account reads across all account types, including Safe selection
   with missing current-chain snapshots or non-signing cached capabilities.
+  It also covers legacy migration, multi-account approval, site switching and stale edits.
 - `accountRemovalPrivacy.test.ts` covers pending cancellation, exact-origin
   revocation, shared connection/removal locking, and fail-closed deletion.
 

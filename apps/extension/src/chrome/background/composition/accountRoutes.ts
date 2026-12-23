@@ -22,6 +22,7 @@ import { verifyBankrCredentialAddress } from "../../bankr/client";
 import {
   getDappPermissions,
   getPendingDappConnectionRequests,
+  handleUpdateDappAccounts,
   handleConfirmDappConnection,
   handleGetDappAccounts,
   handleGetDappConnectionContext,
@@ -96,6 +97,7 @@ export function composeAccountRoutes(pending: PendingResolutionComposition) {
       getPendingDappConnectionRequests,
       getDappConnectionReputation,
       getDappConnectionFavicon,
+      handleUpdateDappAccounts,
       handleConfirmDappConnection,
       handleRejectDappConnection,
       handleRevokeDappPermission,

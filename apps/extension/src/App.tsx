@@ -82,6 +82,7 @@ import {
 } from "@/chrome/crossDappBatch/storage";
 import { PendingWatchAssetRequest } from "@/chrome/requests/pendingWatchAssetStorage";
 import { PendingAddChainRequest } from "@/chrome/requests/pendingAddChainStorage";
+import { WalletAddressContext } from "@/components/shared/SigningAccountNotice";
 import type { PendingDappConnectionRequest } from "@/chrome/requests/dappPermissionStorage";
 import type { Account, PasswordType } from "@/chrome/types";
 import { isPrivacyPoolsMutationAccount } from "@/chrome/privacy/deployment/accountPolicy";
@@ -3222,15 +3223,13 @@ function App() {
         >
           <Suspense fallback={<LoadingFallback />}>
             <DappConnectionConfirmation
+              key={pendingDappConnectionRequest.id}
               request={pendingDappConnectionRequest}
               accounts={accounts}
               account={activeAccount}
               sidePanelSupported={sidePanelSupported}
               sidePanelMode={sidePanelMode}
               isFullscreenTab={isFullscreenTab}
-              onAccountSelect={(nextAccount) =>
-                handleAccountSwitch(nextAccount, pendingDappConnectionRequest.tabId)
-              }
               onToggleSidePanel={toggleSidePanelMode}
               onOpenFullscreen={openInFullscreenTab}
               onFinished={() => {
@@ -3573,7 +3572,9 @@ function App() {
 
         {walletHomeMode === "public" && activeDappContext?.connected && (
           <HomeDappDock
+            key={JSON.stringify([activeDappContext.tabId, activeDappContext.origin, activeDappContext.accountIds])}
             context={activeDappContext}
+            accounts={accounts} activeAccount={activeAccount}
             selectedChain={selectedChain}
             visibleChains={visibleChains}
             selectableChainIds={activeSafeChainIds ?? undefined}
@@ -3596,7 +3597,9 @@ function App() {
       isLoading={false}
       showRequestSkeleton={isApprovalRequestLoading}
     >
-      <ScreenStack view={view} homeScrollReset={homeScrollReset}>{screen}</ScreenStack>
+      <WalletAddressContext.Provider value={activeAccount?.address}>
+        <ScreenStack view={view} homeScrollReset={homeScrollReset}>{screen}</ScreenStack>
+      </WalletAddressContext.Provider>
 
       {/* QR Code Modal */}
       {address && (

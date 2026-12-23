@@ -246,6 +246,7 @@ export const WALLET_UI_MESSAGE_TYPES = [
   "getPendingDappConnectionRequests",
   "getDappConnectionReputation",
   "getDappConnectionFavicon",
+  "updateDappAccounts",
   "confirmDappConnection",
   "rejectDappConnection",
   "revokeDappPermission",

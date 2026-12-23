@@ -9,6 +9,8 @@ export type ProviderRequestPreflightState = {
   accountType: string;
   chainId: number | null;
   dappConnected: boolean;
+  siteAccounts?: string[];
+  siteTypes?: string[];
 };
 
 function isRecord(value: unknown): value is Record<string, any> {
@@ -37,14 +39,16 @@ function hasValidAccountBinding(
 
   if (!state.dappConnected || !isEvmAddress(state.address)) return false;
 
+  const approved = state.siteAccounts ?? [state.address];
+  const matches = (value: unknown) => approved.some(address => addressMatchesActive(value, address));
   if (type === "i_sendTransaction") {
-    return addressMatchesActive(message.from, state.address);
+    return matches(message.from);
   }
 
   if (type === "i_signatureRequest") {
     const signerIndex = message.method === "personal_sign" ? 1 : 0;
     return (
-      addressMatchesActive(message.params?.[signerIndex], state.address) &&
+      matches(message.params?.[signerIndex]) &&
       signaturePassesSurfacePreflight(
         message.method,
         message.params,
@@ -55,10 +59,13 @@ function hasValidAccountBinding(
 
   if (type === "i_walletSendCalls") {
     if (!isRecord(message.params)) return false;
+    const index = message.params.from === undefined ? 0 :
+      approved.findIndex(address => addressMatchesActive(message.params.from, address));
+    if (index < 0) return false;
     return batchPassesSurfacePreflight(
       message.params,
-      state.accountType,
-      state.address,
+      state.siteTypes?.[index] ?? state.accountType,
+      approved[index],
     );
   }
 
@@ -66,8 +73,8 @@ function hasValidAccountBinding(
     return permissionPassesSurfacePreflight(
       message.params,
       message.chainId,
-      state.accountType,
-      state.address,
+      state.siteTypes?.[0] ?? state.accountType,
+      approved[0],
     );
   }
 

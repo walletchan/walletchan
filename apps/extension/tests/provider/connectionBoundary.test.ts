@@ -152,6 +152,7 @@ test("provider bridge exposes account state and network mutation only to connect
           }
           return {
             success: true,
+            accountTypes: [accountType],
             accounts: connected && (deniedChainId === undefined || message.chainId !== deniedChainId) ? [ACTUAL_ADDRESS] : [],
           };
         }
@@ -264,9 +265,7 @@ test("provider bridge exposes account state and network mutation only to connect
         type: "setAddress",
         msg: { address: ACTUAL_ADDRESS, displayAddress: "Main" },
       });
-      const hidden = posts.find((message) => message.type === "setAddress");
-      assert.equal(hidden?.msg.address, UNCONNECTED_ADDRESS);
-      assert.equal(hidden?.msg.emitAccountsChanged, false);
+      assert.deepEqual(posts, []);
 
       posts.length = 0;
       connected = true;
@@ -274,8 +273,11 @@ test("provider bridge exposes account state and network mutation only to connect
         type: "setAddress",
         msg: { address: ACTUAL_ADDRESS, displayAddress: "Main" },
       });
-      const exposed = posts.find((message) => message.type === "setAddress");
-      assert.equal(exposed?.msg.address, ACTUAL_ADDRESS);
+      assert.deepEqual(posts, []);
+      await dispatchRuntimeMessage({ type: "setAccount", msg: { address: "unapproved" } });
+      assert.deepEqual(posts, []);
+      await dispatchRuntimeMessage({ type: "dappAccountsChanged" });
+      assert.deepEqual(posts.at(-1), { type: "accountsChanged", msg: { accounts: [ACTUAL_ADDRESS] } });
     });
 
     await t.test("unconnected chain updates stay mainnet; revoke resets a connected chain", async () => {

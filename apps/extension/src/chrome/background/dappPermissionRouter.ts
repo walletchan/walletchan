@@ -16,6 +16,7 @@ export const BACKGROUND_DAPP_PERMISSION_MESSAGE_TYPES = [
   "getPendingDappConnectionRequests",
   "getDappConnectionReputation",
   "getDappConnectionFavicon",
+  "updateDappAccounts",
   "confirmDappConnection",
   "rejectDappConnection",
   "revokeDappPermission",
@@ -38,7 +39,8 @@ type Dependencies = {
   getPendingDappConnectionRequests: () => Promise<any>;
   getDappConnectionReputation: (requestId: unknown) => Promise<any>;
   getDappConnectionFavicon: (requestId: unknown) => Promise<any>;
-  handleConfirmDappConnection: (requestId: string) => Promise<any>;
+  handleUpdateDappAccounts: (message: any) => Promise<any>;
+  handleConfirmDappConnection: (requestId: string, accountIds?: string[]) => Promise<any>;
   handleRejectDappConnection: (requestId: string) => Promise<any>;
   handleRevokeDappPermission: (origin: string) => Promise<any>;
   getEnsRecipientHistory: (ensName: unknown, chainId: unknown) => Promise<EnsRecipientHistory>;
@@ -140,6 +142,11 @@ export function createBackgroundDappPermissionMessageRouter(
         return HANDLED_ASYNC;
       }
 
+      case "updateDappAccounts":
+        dependencies.handleUpdateDappAccounts(message).then(sendResponse).catch(() =>
+          sendResponse({ success: false, error: "Couldn’t update site accounts" }));
+        return HANDLED_ASYNC;
+
       case "confirmDappConnection":
       case "rejectDappConnection": {
         const confirming = message.type === "confirmDappConnection";
@@ -151,7 +158,7 @@ export function createBackgroundDappPermissionMessageRouter(
             resolve: () =>
               confirming
                 ? dependencies.handleConfirmDappConnection(
-                    message.requestId || "",
+                    message.requestId || "", message.accountIds,
                   )
                 : dependencies.handleRejectDappConnection(
                     message.requestId || "",

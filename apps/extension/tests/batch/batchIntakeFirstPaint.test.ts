@@ -68,6 +68,7 @@ test("batch review is published before slow intake work for every signing wallet
             "../../constants/networks": "\0first-paint-networks",
             "../../lib/chains": "\0first-paint-chains",
             "../../utils/delegationResolution": "\0first-paint-delegation",
+            "../dapp/siteAccounts": "\0first-paint-account",
             "../accountStorage": "\0first-paint-account",
             "./batchTxEncoding": "\0first-paint-encoding",
             "./bundleStatusStorage": "\0first-paint-status",
@@ -103,7 +104,7 @@ test("batch review is published before slow intake work for every signing wallet
           }
           if (id === "\0first-paint-account") {
             return `export const getActiveAccount = async () => globalThis.__walletchanBatchFirstPaint.account;
-              export const getTabAccount = getActiveAccount;`;
+              export const siteRequestAccount = getActiveAccount;`;
           }
           if (id === "\0first-paint-encoding") {
             return `export const normalizeBatchCallValues = (calls) => ({ ok: true, calls });`;
