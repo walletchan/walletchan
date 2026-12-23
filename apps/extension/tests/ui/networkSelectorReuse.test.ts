@@ -17,13 +17,17 @@ test("network pickers reuse the shared selector or its ordering model", async ()
   ]);
 
   assert.match(shared, /label="Search networks"/u);
-  assert.match(shared, /sortNetworkSelectorOptions\(networks\)/u);
-  assert.match(shared, /Native token · \{network\.nativeSymbol\}/u);
+  assert.match(shared, /sortNetworkSelectorOptions\(networks, pinnedIds\)/u);
+  assert.match(shared, /!isTransfer && isSelected &&/u);
+  assert.match(shared, /aria-pressed=\{isSelected\}/u);
+  assert.match(shared, /!isTransfer && network\.nativeSymbol/u);
+  assert.match(shared, /network\.nativeSymbol\?\.toLowerCase\(\)\.includes\(normalizedSearch\)/u);
   assert.match(shared, /isDisabled=\{!isSelectable\}/u);
   assert.match(shared, /Safe not deployed/u);
-  assert.match(swap, /<NetworkSelectorScreen/u);
-  assert.match(send, /<NetworkSelectorScreen/u);
-  assert.match(tokenSelector, /<NetworkSelectorScreen/u);
+  for (const picker of [swap, send, tokenSelector, await readSource("components/MultiToken/AssetPicker.tsx")]) {
+    assert.match(picker, /<NetworkSelectorScreen\s+variant="transfer"/u);
+  }
+  assert.doesNotMatch(homepage, /variant="transfer"/u);
   assert.match(homepage, /<NetworkSelectorScreen/u);
   assert.match(homepage, /includeAllNetworks/u);
   assert.match(dappDock, /sortNetworkSelectorOptions\(chains\)/u);

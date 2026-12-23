@@ -39,7 +39,7 @@ export function AssetPicker({ holdings, selected, network, filterChainId, onFilt
   };
   if (choosingNetwork) {
     const totals = getChainTotals(holdings, []);
-    return <NetworkSelectorScreen title="Filter by network" includeAllNetworks
+    return <NetworkSelectorScreen variant="transfer" title="Filter by network" includeAllNetworks
       allNetworksDescription="Show tokens from every network"
       networks={Array.from(totals, ([chainId, balanceUsd]) => ({
         chainId, name: network(chainId), balanceUsd, isFunded: true,
