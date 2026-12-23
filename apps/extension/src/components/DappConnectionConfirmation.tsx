@@ -23,7 +23,6 @@ interface DappConnectionConfirmationProps {
   sidePanelSupported: boolean;
   sidePanelMode: boolean;
   isFullscreenTab: boolean;
-  onAccountSelect: (account: Account) => void | Promise<void>;
   onToggleSidePanel: () => void;
   onOpenFullscreen: () => void;
   onFinished: () => void;
@@ -101,11 +100,15 @@ export default function DappConnectionConfirmation({
   sidePanelSupported,
   sidePanelMode,
   isFullscreenTab,
-  onAccountSelect,
   onToggleSidePanel,
   onOpenFullscreen,
   onFinished,
 }: DappConnectionConfirmationProps) {
+  const [selection, setSelection] = useState<string[] | null>(null);
+  const ids = selection ?? [account.id];
+  const selected = ids.flatMap(id => accounts.filter(candidate => candidate.id === id));
+  const includesSafe = selected.some(a => a.type === "safe");
+  const [error, setError] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const [isRejecting, setIsRejecting] = useState(false);
   const [riskAcknowledged, setRiskAcknowledged] = useState(false);
@@ -125,7 +128,7 @@ export default function DappConnectionConfirmation({
     reputationPresentation?.requiresAcknowledgement === true;
   const reputationStatus =
     reputation.status === "ready" ? reputation.reputation.status : "loading";
-  const canConnect =
+  const canConnect = selected.length === ids.length &&
     reputation.status === "ready" &&
     (!requiresRiskAcknowledgement || riskAcknowledged);
   useEffect(() => {
@@ -142,8 +145,11 @@ export default function DappConnectionConfirmation({
       setIsRejecting(true);
     }
     try {
-      await chrome.runtime.sendMessage({ type, requestId: request.id });
-      onFinished();
+      const result = await chrome.runtime.sendMessage({ type, requestId: request.id, accountIds: ids });
+      if (result?.success || type === "rejectDappConnection") onFinished();
+      else setError(true);
+    } catch {
+      setError(true);
     } finally {
       setIsConfirming(false);
       setIsRejecting(false);
@@ -220,7 +226,7 @@ export default function DappConnectionConfirmation({
           </VStack>
         </VStack>
       }
-      contextTitle="Connecting as"
+      contextTitle={null}
       context={
         <VStack align="stretch" spacing={4}>
           <DappConnectionReputationNotice
@@ -229,10 +235,12 @@ export default function DappConnectionConfirmation({
             onAcknowledgedChange={setRiskAcknowledged}
           />
 
+          <Text fontWeight="600" color="fg.secondary" fontSize="sm" mb={-2}>Connecting as</Text>
+          {error && <Text role="alert" color="chart.negative">Couldn’t complete the request. Try again.</Text>}
           <DappConnectionAccountSelector
             accounts={accounts}
-            account={account}
-            onAccountSelect={onAccountSelect}
+            selected={selected}
+            onSave={setSelection}
             chainId={request.chainId}
           />
 
@@ -241,16 +249,18 @@ export default function DappConnectionConfirmation({
               This site can
             </Text>
             <PermissionRow icon={<AddressPermissionIcon />}>
-              See this account address
+              {selected.length > 1 ? "See these account addresses" : "See this account address"}
             </PermissionRow>
             <PermissionRow icon={<RequestPermissionIcon />}>
-              {account.type === "safe"
+              {includesSafe && selected.every(a => a.type === "safe")
                 ? "Request Safe transaction proposals (message signing is unavailable)"
-                : "Request transactions and signatures"}
+                : includesSafe
+                  ? "Request transactions and signatures, or proposals for Safe accounts"
+                  : "Request transactions and signatures"}
             </PermissionRow>
             <Box pt={3}>
               <PermissionRow icon={<PrivatePermissionIcon />} fontSize="xs">
-                {account.type === "safe"
+                {includesSafe
                   ? "Owner keys stay private. Proposals and execution are separate approvals."
                   : "Keys stay private. You approve every request."}
               </PermissionRow>

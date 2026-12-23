@@ -21,7 +21,7 @@ function createDependencies(
       origin: "https://dapp.example",
       tabId: 7,
     }),
-    getTabAccount: async () => ({ id: "account-1", type: "privateKey" }),
+    siteRequestAccount: async () => ({ id: "account-1", type: "privateKey" }),
     handleWalletGetCapabilities: async () => ({ atomic: true }),
     handleWalletSendCalls: async () => undefined,
     handleWalletGetCallsStatus: async () => ({ status: "CONFIRMED" }),
@@ -71,13 +71,13 @@ test("batch transport declares one unique route set", () => {
   );
 });
 
-test("capabilities pin the exact sender tab account and durable result key", async () => {
+test("capabilities pin the approved account at the sender origin and durable result key", async () => {
   const calls: unknown[][] = [];
   const writes: unknown[][] = [];
   const account = { id: "account-7", type: "seedPhrase" };
   const dependencies = createDependencies({
-    getTabAccount: async (tabId) => {
-      calls.push(["account", tabId]);
+    siteRequestAccount: async (origin, address) => {
+      calls.push(["account", origin, address]);
       return account;
     },
     handleWalletGetCapabilities: async (...args) => {
@@ -102,7 +102,7 @@ test("capabilities pin the exact sender tab account and durable result key", asy
   assert.deepEqual(route, { handled: true, keepChannelOpen: false });
   await flush();
   assert.deepEqual(calls, [
-    ["account", 7],
+    ["account", "https://dapp.example", "0xabc"],
     ["capabilities", "0xabc", [1, 8453], account],
   ]);
   assert.deepEqual(writes, [

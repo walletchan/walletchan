@@ -7,7 +7,8 @@ import { ALLOWED_CHAIN_IDS } from "../../constants/chainRegistry";
 import { BANKR_SUPPORTED_CHAIN_IDS, CHAIN_NAMES } from "../../constants/networks";
 import { getStoredResolvedChainById } from "../../lib/chains";
 import { resolveActiveDelegate } from "../../utils/delegationResolution";
-import { getActiveAccount, getTabAccount } from "../accountStorage";
+import { siteRequestAccount } from "../dapp/siteAccounts";
+import { getActiveAccount } from "../accountStorage";
 import { normalizeBatchCallValues } from "./batchTxEncoding";
 import { removeBundleStatus, saveBundleStatus } from "./bundleStatusStorage";
 import { ERC5792_ERRORS, BUNDLE_STATUS } from "../erc5792Types";
@@ -63,7 +64,7 @@ export async function handleWalletSendCalls(
 
     const chainId = Number(params.chainId);
     const resolvedAccount = accountOverride ??
-      (typeof tabId === "number" ? await getTabAccount(tabId) : await getActiveAccount());
+      (typeof tabId === "number" ? await siteRequestAccount(senderOrigin ?? "", params.from) : await getActiveAccount());
     const account = resolvedAccount?.type === "gridplus" ? await getCurrentAccountById(resolvedAccount.id) : resolvedAccount;
     if (resolvedAccount?.type === "gridplus" && (account?.type !== "gridplus" || isGridPlus7702Disabled(account))) {
       await writeResultToStorage(`batchTxAck:${bundleId}`, { success: false, error: GRIDPLUS_7702_DISABLED_ERROR, code: ERC5792_ERRORS.ATOMIC_NOT_SUPPORTED });

@@ -18,6 +18,7 @@ export const RUNTIME_TO_PAGE_MESSAGE_TYPES = new Set([
   "setChainId",
   "setAccount",
   "getInfo",
+  "dappAccountsChanged",
   "dappPermissionRevoked",
 ]);
 

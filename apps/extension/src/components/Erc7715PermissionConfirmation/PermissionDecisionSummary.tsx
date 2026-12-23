@@ -1,12 +1,13 @@
 import { HStack, Text } from "@chakra-ui/react";
 
+import { SigningAccountNotice } from "@/components/shared/SigningAccountNotice";
 import { FromAccountDisplay } from "@/components/FromAccountDisplay";
 
 export function PermissionDecisionSummary({ address, chainId }: { address: string; chainId: number }) {
   return (
     <HStack minW={0} justify="space-between" spacing={3}>
       <Text color="fg.secondary" fontSize="xs" fontWeight="600" flexShrink={0}>
-        Signing with
+        Signing with<SigningAccountNotice address={address} />
       </Text>
       <HStack minW={0} justify="flex-end">
         <FromAccountDisplay chainId={chainId} address={address} />

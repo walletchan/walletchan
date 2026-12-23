@@ -2,8 +2,7 @@ import type { NetworksInfo } from "@/types";
 import { sanitizeUntrustedImageUrl } from "@/lib/remoteImagePolicy";
 import { resolveProviderActiveChainId } from "../chainBoundary";
 
-export const UNCONNECTED_ADDRESS =
-  "0x0000000000000000000000000000000000000000";
+export const UNCONNECTED_ADDRESS = "0x0000000000000000000000000000000000000000";
 
 export interface ContentBridgeState {
   address: string;
@@ -11,6 +10,8 @@ export interface ContentBridgeState {
   chainName: string;
   chainId: number | null;
   dappConnected: boolean;
+  siteAccounts?: string[];
+  siteTypes?: string[];
   accountId: string;
   accountType: string;
 }
@@ -71,7 +72,7 @@ export function setProviderChain(chainName: string, chainId: number): void {
 export const getPermissionRevision = (): number => permissionRevision;
 
 export function resetDisconnectedChain(invalidatePending = false): void {
-  if (invalidatePending) permissionRevision += 1;
+  if (invalidatePending) { permissionRevision += 1; bridgeState.siteAccounts = []; }
   bridgeState.dappConnected = false;
   setProviderChain(UNCONNECTED_CHAIN_NAME, UNCONNECTED_CHAIN_ID);
   window.postMessage({ type: "setChainId", msg: { chainId: UNCONNECTED_CHAIN_ID } }, "*");

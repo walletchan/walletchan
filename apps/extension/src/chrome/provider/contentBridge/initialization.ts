@@ -61,6 +61,8 @@ export async function initializeBridgeState() {
     chainName: storedChainId ? chainName : UNCONNECTED_CHAIN_NAME,
     chainId: initialChainId,
     dappConnected: connected,
+    siteTypes: dappAccounts?.accountTypes,
+    siteAccounts: connected ? dappAccounts.accounts : [],
     accountId: account?.id || "",
     accountType: account?.type || "",
   });

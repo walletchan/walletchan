@@ -172,10 +172,11 @@ test("inpage provider preserves request/result correlation and discovery", async
     );
 
     const txPromise = provider.send("eth_sendTransaction", [
-      { to: "0x0000000000000000000000000000000000000003" },
+      { from: "0x0000000000000000000000000000000000000004", to: "0x0000000000000000000000000000000000000003" },
     ]);
     const txRequest = messages.at(-1);
     assert.equal(txRequest.type, "i_sendTransaction");
+    assert.equal(txRequest.msg.from, "0x0000000000000000000000000000000000000004");
     assert.equal(txRequest.msg.chainId, 8453);
     deliver({
       type: "sendTransactionResult",

@@ -6,6 +6,7 @@ export function requestTransaction(
   params: any[],
 ): Promise<string> {
   const transaction = params[0] as {
+    from?: string;
     to?: string;
     data?: string;
     value?: string;
@@ -22,7 +23,7 @@ export function requestTransaction(
         type: "i_sendTransaction",
         msg: {
           id,
-          from: context.address,
+          from: transaction.from ?? context.address,
           to: transaction.to || null,
           data: transaction.data || "0x",
           value: transaction.value || "0x0",

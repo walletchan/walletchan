@@ -1,5 +1,6 @@
 import { registerIdentityPorts } from "../lifecycle/identityPorts";
 import { startBunkerReconciliation } from "../../safeBunker/reconciliation";
+import { migrateDappPermissions } from "../../requests/dappPermissionStorage";
 import { migrateTabAccountStorage } from "../../accounts/tabSelectionRepository";
 /** Chrome listener registration and immediate startup composition. */
 
@@ -146,6 +147,7 @@ export function registerBackgroundLifecycle(
     isThemeId,
     migrateFromLegacyStorage,
     migrateTabAccountStorage,
+    migrateDappPermissions,
     getSyncStorage: (keys) => chrome.storage.sync.get(keys),
     setSyncStorage: (values) => chrome.storage.sync.set(values),
     getRuntimeUrl: (path) => chrome.runtime.getURL(path),

@@ -3,7 +3,8 @@ import { normalizeBunkerIngressTransaction } from "../safeBunker/ingress";
 import type { TransactionParams } from "../bankr/submission";
 import { CHAIN_NAMES } from "../../constants/networks";
 import { CHAIN_REGISTRY } from "../../constants/chainRegistry";
-import { getActiveAccount, getTabAccount } from "../accountStorage";
+import { siteRequestAccount } from "../dapp/siteAccounts";
+import { getActiveAccount } from "../accountStorage";
 import { validateExternalSignatureTypedData } from "../signatures/externalTypedData";
 import { openExtensionPopup } from "../extensionPopup";
 import {
@@ -46,12 +47,13 @@ export function handleTransactionRequest(
     const chainName = CHAIN_NAMES[tx.chainId] || `Chain ${tx.chainId}`;
     const activeAccount =
       typeof tabId === "number"
-        ? await getTabAccount(tabId)
+        ? await siteRequestAccount(senderOrigin ?? "", tx.from)
         : await getActiveAccount();
     if (!activeAccount) {
       await writeResultToStorage(`txResult:${txId}`, {
         success: false,
-        error: "No active account",
+        error: tabId === undefined ? "No active account" : "This site cannot use the requested account",
+        code: tabId === undefined ? undefined : 4100,
       });
       return;
     }
@@ -182,26 +184,24 @@ export function handleSignatureRequest(
   const { signature, origin, favicon } = message;
 
   (async () => {
+    const signerParam = extractSignerParam(signature.method, signature.params);
     const chainName =
       CHAIN_NAMES[signature.chainId] || `Chain ${signature.chainId}`;
     const activeAccount =
       typeof tabId === "number"
-        ? await getTabAccount(tabId)
+        ? await siteRequestAccount(senderOrigin ?? "", signerParam)
         : await getActiveAccount();
     if (!activeAccount) {
       await writeResultToStorage(`sigResult:${sigId}`, {
         success: false,
-        error: "No active account",
+        error: tabId === undefined ? "No active account" : "This site cannot use the requested account",
+        code: tabId === undefined ? undefined : 4100,
       });
       return;
     }
 
     if (activeAccount.type === "safeBunker") throw new Error("Bunker message signing is unsupported");
     if (activeAccount.type === "safe") requireSafeFeature("injectedDapp");
-    const signerParam = extractSignerParam(
-      signature.method,
-      signature.params,
-    );
     if (
       typeof signerParam === "string" &&
       signerParam.length > 0 &&

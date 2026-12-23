@@ -4,6 +4,7 @@ import {
   getTabAccount,
 } from "../accountStorage";
 import {
+  replaceDappAccounts,
   getDappPermission,
   getDappPermissions,
   getPendingDappConnectionRequests,
@@ -29,8 +30,7 @@ import {
 } from "../requests/pendingRequestLifecycle";
 import { clearProviderRequestSurfaceHint } from "../windowing/providerRequestSurface";
 import { withDappAccountBinding } from "./accountRemovalPrivacy";
-import { getSafeAccountRecord } from "../safe/accountRepository";
-import { isSafeFeatureEnabled } from "../safe/featurePolicy";
+import { isProviderSupportedAccount, resolveSiteAccounts, validateSiteSelection, notifySiteAccounts } from "./siteAccounts";
 
 function safeTitle(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
@@ -50,18 +50,6 @@ async function accountForTab(tabId?: number) {
     ? await getTabAccount(tabId)
     : await getActiveAccount();
 }
-async function isProviderSupportedAccount(
-  account: Awaited<ReturnType<typeof accountForTab>>,
-): Promise<boolean> {
-  if (!account) return false;
-  if (account.type !== "safe") return true;
-  if (!isSafeFeatureEnabled("injectedDapp")) return false;
-  // Connecting grants address visibility, not Safe signing authority. A missing
-  // deployment on the current network or unavailable owner must not hide the
-  // account; proposal intake re-verifies the exact chain and live capability.
-  return !!(await getSafeAccountRecord(account.id));
-}
-
 async function writeConnectionResult(
   request: PendingDappConnectionRequest,
   result: {
@@ -88,13 +76,12 @@ export async function handleGetDappAccounts(
     return { success: true, accounts: [] as string[] };
   }
   const origin = senderDappOrigin(sender);
-  if (!origin || !(await getDappPermission(origin))) {
-    return { success: true, accounts: [] as string[] };
-  }
-  const account = await accountForTab(sender.tab?.id);
+  const permission = origin && await getDappPermission(origin);
+  const accounts = await resolveSiteAccounts(permission ? permission.accountIds : []);
   return {
     success: true,
-    accounts: account && await isProviderSupportedAccount(account) ? [account.address] : [],
+    accounts: accounts.map(account => account.address),
+    accountTypes: accounts.map(account => account.type),
   };
 }
 
@@ -122,6 +109,19 @@ export async function handleRequestDappConnection(
     return;
   }
 
+  const title = safeTitle(message.title);
+  const favicon = safeFavicon(message.favicon);
+  const permission = await getDappPermission(origin);
+  if (permission?.accountIds?.length) {
+    await touchDappPermission(origin, { title, favicon });
+    await writeResultToStorage(`dappConnectionResult:${requestId}`, {
+      success: true,
+      accounts: (await resolveSiteAccounts(permission.accountIds)).map(a => a.address),
+    });
+    broadcastPermissionsChanged(origin);
+    return;
+  }
+
   const account = await accountForTab(sender.tab?.id);
   if (!account) {
     await writeResultToStorage(`dappConnectionResult:${requestId}`, {
@@ -138,18 +138,6 @@ export async function handleRequestDappConnection(
       error: "Safe account is unavailable for connection",
       code: 4200,
     });
-    return;
-  }
-
-  const title = safeTitle(message.title);
-  const favicon = safeFavicon(message.favicon);
-  if (await getDappPermission(origin)) {
-    await touchDappPermission(origin, { title, favicon });
-    await writeResultToStorage(`dappConnectionResult:${requestId}`, {
-      success: true,
-      accounts: [account.address],
-    });
-    broadcastPermissionsChanged(origin);
     return;
   }
 
@@ -183,7 +171,7 @@ export async function handleRequestDappConnection(
   await openExtensionPopup(sender.tab?.windowId);
 }
 
-async function confirmDappConnectionUnderBindingLock(requestId: string) {
+async function confirmDappConnectionUnderBindingLock(requestId: string, accountIds?: string[]) {
   const pending = (await getPendingDappConnectionRequests()).find(
     (request) => request.id === requestId,
   );
@@ -211,40 +199,24 @@ async function confirmDappConnectionUnderBindingLock(requestId: string) {
     return { success: false, error: "Connection request is no longer active" };
   }
 
-  const account = await accountForTab(pending.tabId);
-  if (!account) {
-    await removePendingDappConnectionRequests(
-      (request) => request.origin === pending.origin,
-    );
-    await writeConnectionResult(pending, {
-      success: false,
-      error: "No active account",
-      code: 4100,
-    });
-    return { success: false, error: "No active account" };
+  const fallback = accountIds === undefined ? await accountForTab(pending.tabId) : null;
+  const ids = accountIds ?? (fallback ? [fallback.id] : []);
+  let selected: string[];
+  try {
+    selected = await validateSiteSelection(pending.tabId!, ids);
+  } catch {
+    return { success: false, error: "Selected accounts unavailable" };
   }
-  if (!(await isProviderSupportedAccount(account))) {
-    await removePendingDappConnectionRequests(
-      (request) => request.origin === pending.origin,
-    );
-    await writeConnectionResult(pending, {
-      success: false,
-      error: "Safe account is unavailable for connection",
-      code: 4200,
-    });
-    return { success: false, error: "Safe account is unavailable for connection" };
-  }
-
-  await grantDappPermission(pending);
+  const accounts = (await resolveSiteAccounts(selected)).map(a => a.address);
+  await grantDappPermission(pending, selected);
   const matching = await removePendingDappConnectionRequests(
     (request) => request.origin === pending.origin,
   );
   await Promise.all(
     matching.map(async (request) => {
-      const requestAccount = await accountForTab(request.tabId);
       await writeConnectionResult(request, {
         success: true,
-        accounts: requestAccount && await isProviderSupportedAccount(requestAccount) ? [requestAccount.address] : [],
+        accounts,
       });
     }),
   );
@@ -252,9 +224,9 @@ async function confirmDappConnectionUnderBindingLock(requestId: string) {
   return { success: true };
 }
 
-export async function handleConfirmDappConnection(requestId: string) {
+export async function handleConfirmDappConnection(requestId: string, accountIds?: string[]) {
   return withDappAccountBinding(() =>
-    confirmDappConnectionUnderBindingLock(requestId),
+    confirmDappConnectionUnderBindingLock(requestId, accountIds),
   );
 }
 
@@ -348,9 +320,34 @@ export async function handleGetDappConnectionContext(tabId: number) {
       hostname: new URL(origin).hostname,
       title: permission?.title || safeTitle(tab.title),
       favicon: permission?.favicon || safeFavicon(tab.favIconUrl),
-      connected: !!permission,
+      connected: !!permission?.accountIds?.length,
+      accountIds: permission?.accountIds,
     },
   };
 }
 
 export { getDappPermissions, getPendingDappConnectionRequests };
+
+export async function handleUpdateDappAccounts(message: {
+  origin: string; tabId: number; accountIds: string[]; previous: string[];
+}) {
+  return withDappAccountBinding(async () => {
+    const { origin, tabId, accountIds, previous } = message;
+    const tab = await chrome.tabs.get(tabId);
+    if (!origin || tabDappOrigin(tab.url) !== origin || !Array.isArray(previous)) {
+      throw new Error("The active site has changed");
+    }
+    const next = await validateSiteSelection(tabId, accountIds);
+    if (JSON.stringify(previous) === JSON.stringify(next)) return { success: true };
+    const removing = previous.some(id => !next.includes(id));
+    if (removing) beginDappOriginRevocation(origin);
+    try {
+      if (!await replaceDappAccounts(origin, previous, next)) throw new Error("Site permissions changed");
+      if (removing) await cancelPendingRequestsForDappOrigin(origin, next);
+    } finally {
+      if (removing) finishDappOriginRevocation(origin);
+    }
+    await notifySiteAccounts(origin);
+    return { success: true };
+  });
+}

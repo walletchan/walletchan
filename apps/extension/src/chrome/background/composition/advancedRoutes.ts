@@ -1,6 +1,6 @@
 /** Batch, delegation, delegated-permission, and simulation route wiring. */
 
-import { getTabAccount } from "../../accountStorage";
+import { siteRequestAccount } from "../../dapp/siteAccounts";
 import { estimateBatchGasSequential } from "../../batchGasEstimation";
 import {
   handleConfirmBatchTransaction,
@@ -65,7 +65,7 @@ export function composeAdvancedRoutes(
   const routeBackgroundBatchRequestMessage =
     createBackgroundBatchRequestMessageRouter({
       authorizeConnectedDappRequest,
-      getTabAccount,
+      siteRequestAccount,
       handleWalletGetCapabilities,
       handleWalletSendCalls,
       handleWalletGetCallsStatus,
@@ -117,7 +117,7 @@ export function composeAdvancedRoutes(
       initiateRevoke: handleInitiateErc7715PermissionRevoke,
       authorizeConnectedDappRequest,
       isPermissionMethod: isErc7715PermissionMethod,
-      getTabAccount,
+      siteRequestAccount,
       handlePermissionMethod: handleErc7715PermissionMethod,
     });
 

@@ -179,10 +179,12 @@ immediate.
 | Network settings | `ensureNetworksInfo`, `addNetwork`, `updateNetwork`, `setNetworkHidden`, `deleteNetwork`, `confirmAddChain` | Mutate provider-visible `networksInfo` / `chainName` and local saved-RPC history; keep service-worker-owned so webpages cannot alter RPC metadata or clobber user-added chains. |
 | Safe discovery/import and request refresh | `probeSafeAddress`, `findSafesByOwner`, `importSafeAccount`, `getSafeAccounts`, `refreshSafeAccount`, `getSafeProposals`, `syncSafeRequests` | Safe authority snapshots and proposal records remain background-owned. Discovery/probing returns opaque, unguessable, 30-minute in-memory verification receipt IDs; import must bind those receipts to the exact address and requested chains. Review refresh accepts one current Safe account ID plus an optional previously imported chain ID and re-verifies the stored address directly through the configured RPC. Omitting the chain ID also checks only missing visible Safe-supported networks through the Transaction Service, but every hit requires exact onchain verification before merge and service failure cannot downgrade known snapshots. Expired, missing, mismatched, worker-lost, non-Safe account IDs, and unimported exact chain IDs fail closed. |
 
-`getActiveAccount` is the narrow exception: `inject.ts` uses it during content
-script initialization to correct stale synced address state before emitting
-`accountsChanged`. Webpages cannot call it directly because `inject.ts` does
-not forward an inpage message for it.
+`getActiveAccount` initializes isolated wallet state. Only `getDappAccounts`
+supplies the addresses exposed to the page. The wallet UI alone may call
+`updateDappAccounts`. The worker verifies the tab origin and selected IDs,
+compares the previous list under the permission lock, and cancels pending
+requests for removed accounts. Injected transactions and signatures must
+match an approved account at intake and retain that permission at confirmation.
 
 ### Transaction History Enrichment Handlers
 

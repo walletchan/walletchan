@@ -324,6 +324,7 @@ test("delegated dapp and WalletConnect routes retain their exact audiences", () 
     "getDappConnectionContext",
     "getPendingDappConnectionRequests",
     "getDappConnectionFavicon",
+    "updateDappAccounts",
     "confirmDappConnection",
     "rejectDappConnection",
     "revokeDappPermission",

@@ -39,7 +39,7 @@ function lifecycleKind(entry: CrossDappBatchEntry) {
 
 function lifecycleContext(
   entry: CrossDappBatchEntry,
-  batchAccountType?: CrossDappBatch["accountType"],
+  batch?: CrossDappBatch,
 ): PendingRequestLifecycleContext {
   return {
     id:
@@ -52,7 +52,8 @@ function lifecycleContext(
     senderOrigin: entry.senderOrigin,
     walletConnect: entry.walletConnect,
     trustedInternal: entry.trustedInternal,
-    accountType: entry.accountType ?? batchAccountType,
+    accountId: batch?.accountId,
+    accountType: entry.accountType ?? batch?.accountType,
     bankrCredentialTag: entry.bankrCredentialTag,
   };
 }
@@ -140,6 +141,7 @@ const EMPTY_SUMMARY: CrossDappBatchCancellationSummary = {
 
 export function cancelCrossDappBatchForDappOrigin(
   rawOrigin: string,
+  retainedIds: string[] = [],
 ): Promise<CrossDappBatchCancellationSummary> {
   const origin = normalizeDappOrigin(rawOrigin);
   if (!origin) return Promise.resolve(EMPTY_SUMMARY);
@@ -150,7 +152,7 @@ export function cancelCrossDappBatchForDappOrigin(
     conflictResult: () => EMPTY_SUMMARY,
     resolve: async () => {
       const batch = await getCrossDappBatch();
-      if (!batch) return EMPTY_SUMMARY;
+      if (!batch || retainedIds.includes(batch.accountId ?? "")) return EMPTY_SUMMARY;
       const keys = new Set(
         batch.entries
           .filter((entry) =>
@@ -225,7 +227,7 @@ export async function enforceCrossDappBatchAuthorizationAtConfirmation(
           ? pendingRequestLifecycleErrors.walletConnectSessionEnded
           : pendingRequestLifecycleErrors.authorizationRevoked,
       snapshot: await capturePendingRequestAuthorizationCommitSnapshot(
-        lifecycleContext(entry, batch.accountType),
+        lifecycleContext(entry, batch),
       ),
     })),
   );
@@ -234,7 +236,7 @@ export async function enforceCrossDappBatchAuthorizationAtConfirmation(
       key,
       validation: await validatePendingRequestAuthorization(
         lifecycleKind(entry),
-        lifecycleContext(entry, batch.accountType),
+        lifecycleContext(entry, batch),
       ),
     })),
   );

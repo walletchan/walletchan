@@ -1,3 +1,4 @@
+import { selectSiteAccount } from "../dapp/siteAccounts";
 import { tabHasDappAccountScope } from "../dapp/accountScope";
 import type { Account } from "../types";
 import { getAccountById } from "./repository";
@@ -74,6 +75,7 @@ export async function selectBrowserTabAccount(
 
   if (await tabHasDappAccountScope(tabId)) {
     await setTabAccount(tabId, accountId);
+    await selectSiteAccount(tabId, accountId);
     await setGlobalAccount(account);
     return { account, scope: "dapp-tab" };
   }

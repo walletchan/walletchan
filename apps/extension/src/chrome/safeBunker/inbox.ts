@@ -80,7 +80,7 @@ export async function acknowledgeBunkerInbox(id: string) {
 }
 
 /** Public unsigned intake can be cancelled even while the seed vault is locked. */
-export async function cancelBunkerInboxRequests(scope: { origin?: string; topic?: string }) {
+export async function cancelBunkerInboxRequests(scope: { origin?: string; topic?: string; retainedIds?: string[] }) {
   const { writeResultToStorage } = await import("../transactions/runtime");
   await withStorageLock(`local:${KEY}`, async () => {
     const entries = await readBunkerInbox();
@@ -89,7 +89,7 @@ export async function cancelBunkerInboxRequests(scope: { origin?: string; topic?
       if (!scope.origin || route.topic || route.kind === "wallet" || typeof route.tabId !== "number") return false;
       try { return new URL(route.origin).origin === scope.origin; } catch { return false; }
     });
-    const cancelled = entries.filter(entry => !entry.rejection && matches(entry));
+    const cancelled = entries.filter(entry => !entry.rejection && !scope.retainedIds?.includes(entry.accountId) && matches(entry));
     if (!cancelled.length) return;
     const ids = new Set(cancelled.map(entry => entry.id));
     await chrome.storage.local.set({ [KEY]: entries.filter(entry => !ids.has(entry.id)) });

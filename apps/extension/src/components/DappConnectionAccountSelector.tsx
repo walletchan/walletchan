@@ -1,15 +1,7 @@
 import { useVisibleIdentityAddresses } from "@/hooks/useVisibleIdentityAddresses";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import { Flex, IconButton, Text } from "@chakra-ui/react";
-import {
-  ChevronRightIcon,
-  ExternalLinkIcon,
-} from "@chakra-ui/icons";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Box, Button, Flex, IconButton, Text } from "@chakra-ui/react";
+import { SettingsIcon, ChevronRightIcon, ExternalLinkIcon } from "@chakra-ui/icons";
 import type { Account } from "@/chrome/types";
 import { AccountAvatar } from "@/components/AccountIdentity";
 import { AccountPickerRow } from "@/components/AccountPickerRow";
@@ -32,33 +24,47 @@ import { truncateAddress } from "@/lib/addressUtils";
 
 interface DappConnectionAccountSelectorProps {
   accounts: Account[];
-  account: Account;
-  onAccountSelect: (account: Account) => void | Promise<void>;
+  selected: Account[];
+  gear?: boolean;
+  onSave: (ids: string[]) => void | Promise<void>;
   chainId?: number;
 }
 
 export default function DappConnectionAccountSelector({
   accounts,
-  account,
-  onAccountSelect,
+  selected,
+  gear,
+  onSave,
   chainId,
 }: DappConnectionAccountSelectorProps) {
   const [isPickerOpen, setIsPickerOpen] = useState(false);
-  const [switchingAccountId, setSwitchingAccountId] = useState<string | null>(null);
-  const [switchError, setSwitchError] = useState<string | null>(null);
+  const [draft, setDraft] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const account = selected[0];
+  const open = () => {
+    setDraft(selected.map((a) => a.id));
+    setIsPickerOpen(true);
+  };
+  const [saveError, setSaveError] = useState<string | null>(null);
   const seedGroupMap = useSeedGroupMap(accounts);
   const accountTriggerRef = useRef<HTMLDivElement>(null);
+  const gearRef = useRef<HTMLButtonElement>(null);
   const pickerRef = useRef<HTMLDivElement>(null);
   const visibleAddresses = useVisibleIdentityAddresses(pickerRef, isPickerOpen);
-  const { getDisplayName, getEnsAvatar, getSecondaryIdentity } = useAccountIdentityLabels(accounts, chainId, {
-    resolveAddresses: [account.address, ...visibleAddresses], priorityAddress: account.address,
-  });
+  const { getDisplayName, getEnsAvatar, getSecondaryIdentity } = useAccountIdentityLabels(
+    accounts,
+    chainId,
+    {
+      resolveAddresses: [...selected.slice(0, 4).map((a) => a.address), ...visibleAddresses],
+      priorityAddress: account?.address,
+    },
+  );
 
   const closePicker = useCallback((restoreFocus = true) => {
     setIsPickerOpen(false);
-    setSwitchError(null);
+    setSaveError(null);
     if (restoreFocus) {
-      requestAnimationFrame(() => accountTriggerRef.current?.focus());
+      requestAnimationFrame(() => (gearRef.current ?? accountTriggerRef.current)?.focus());
     }
   }, []);
 
@@ -66,12 +72,10 @@ export default function DappConnectionAccountSelector({
     if (!isPickerOpen) return;
 
     const focusFrame = requestAnimationFrame(() => {
-      pickerRef.current
-        ?.querySelector<HTMLElement>("[data-screen-heading]")
-        ?.focus();
+      pickerRef.current?.querySelector<HTMLElement>("[data-screen-heading]")?.focus();
     });
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (!saving && event.key === "Escape") {
         event.preventDefault();
         closePicker();
       }
@@ -82,90 +86,138 @@ export default function DappConnectionAccountSelector({
       cancelAnimationFrame(focusFrame);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [closePicker, isPickerOpen]);
+  }, [closePicker, isPickerOpen, saving]);
 
-  const selectAccount = async (nextAccount: Account) => {
-    if (nextAccount.id === account.id) {
-      closePicker();
-      return;
-    }
-
-    setSwitchingAccountId(nextAccount.id);
-    setSwitchError(null);
+  const save = async () => {
+    setSaving(true);
+    setSaveError(null);
     try {
-      await onAccountSelect(nextAccount);
+      await onSave(draft);
       closePicker();
     } catch {
-      setSwitchError("Couldn’t switch accounts. Try again.");
+      setSaveError("Couldn’t save accounts. Try again.");
     } finally {
-      setSwitchingAccountId(null);
+      setSaving(false);
     }
   };
 
+  if (!account) return null;
   return (
     <>
-      <ListSurface>
-        <ListItem px={0} py={0} gap={0}>
-          <Flex
-            ref={accountTriggerRef}
-            as="button"
-            type="button"
-            aria-haspopup="listbox"
-            aria-expanded={isPickerOpen}
-            minW={0}
-            flex={1}
-            minH="64px"
-            px={3}
-            py={2.5}
-            gap={3}
-            align="center"
-            textAlign="start"
-            _hover={{ bg: "surface.raisedHover" }}
-            _focus={{ outline: "none" }}
-            _focusVisible={{
-              boxShadow: "inset 0 0 0 2px var(--chakra-colors-border-focus)",
-            }}
-            onClick={() => setIsPickerOpen(true)}
-          >
-            <ListItemMedia>
-              <AccountAvatar
-                account={account}
-                ensAvatar={getEnsAvatar(account)}
-                size={36}
-              />
-            </ListItemMedia>
-            <ListItemContent>
-              <ListItemTitle noOfLines={1}>
-                {getDisplayName(account)}
-              </ListItemTitle>
-              <Text
-                as="span"
-                color="fg.secondary"
-                fontFamily="mono"
-                fontSize="sm"
-                lineHeight="1.45"
-                noOfLines={1}
-              >
-                {truncateAddress(account.address)}
-              </Text>
-            </ListItemContent>
-            <ChevronRightIcon boxSize={5} color="fg.muted" flexShrink={0} />
-          </Flex>
-        </ListItem>
-      </ListSurface>
+      {gear ? (
+        <IconButton
+          ref={gearRef}
+          size="xs"
+          variant="ghost"
+          color="fg.secondary"
+          aria-label="Choose accounts"
+          icon={<SettingsIcon boxSize="13px" />}
+          onClick={open}
+        />
+      ) : (
+        <ListSurface>
+          <ListItem px={0} py={0} gap={0}>
+            <Flex
+              ref={accountTriggerRef}
+              as="button"
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={isPickerOpen}
+              minW={0}
+              flex={1}
+              minH="64px"
+              px={3}
+              py={2.5}
+              gap={3}
+              align="center"
+              textAlign="start"
+              _hover={{ bg: "surface.raisedHover" }}
+              _focus={{ outline: "none" }}
+              _focusVisible={{
+                boxShadow: "inset 0 0 0 2px var(--chakra-colors-border-focus)",
+              }}
+              onClick={open}
+            >
+              {selected.length > 1 ? (
+                <>
+                  <Flex align="center">
+                    {selected.slice(0, 4).map((candidate, index) => (
+                      <Box
+                        key={candidate.id}
+                        ml={index ? "-12px" : 0}
+                        rounded="full"
+                        borderWidth="2px"
+                        borderColor="surface.raised"
+                      >
+                        <AccountAvatar
+                          account={candidate}
+                          ensAvatar={getEnsAvatar(candidate)}
+                          size={32}
+                        />
+                      </Box>
+                    ))}
+                  </Flex>
+                  <ListItemContent>
+                    <ListItemTitle>{selected.length} accounts</ListItemTitle>
+                  </ListItemContent>
+                </>
+              ) : (
+                <>
+                  <ListItemMedia>
+                    <AccountAvatar account={account} ensAvatar={getEnsAvatar(account)} size={36} />
+                  </ListItemMedia>
+                  <ListItemContent>
+                    <ListItemTitle noOfLines={1}>{getDisplayName(account)}</ListItemTitle>
+                    <Text
+                      as="span"
+                      color="fg.secondary"
+                      fontFamily="mono"
+                      fontSize="sm"
+                      lineHeight="1.45"
+                      noOfLines={1}
+                    >
+                      {truncateAddress(account.address)}
+                    </Text>
+                  </ListItemContent>
+                </>
+              )}
+              <ChevronRightIcon boxSize={5} color="fg.muted" flexShrink={0} />
+            </Flex>
+          </ListItem>
+        </ListSurface>
+      )}
 
       {isPickerOpen && (
         <FullScreenPickerLayer>
           <FullScreenPicker
             ref={pickerRef}
-            title="Choose account"
-            onBack={() => closePicker()}
-            backLabel="Back to connection request"
+            title="Choose accounts"
+            role="dialog"
+            aria-label="Choose accounts"
+            footer={
+              <Box px={4} py={3} borderTopWidth="1px" borderColor="border.subtle">
+                {saveError && (
+                  <Text role="alert" mb={2} color="chart.negative" fontSize="sm">
+                    {saveError}
+                  </Text>
+                )}
+                <Button
+                  w="full"
+                  variant="brand"
+                  isLoading={saving}
+                  isDisabled={!draft.length}
+                  onClick={save}
+                >
+                  Save
+                </Button>
+              </Box>
+            }
+            onBack={() => {
+              if (!saving) closePicker();
+            }}
+            backLabel={gear ? "Back to wallet" : "Back to connection request"}
           >
-            <FullScreenPickerGroup
-              label="Accounts"
-              description="Choose the account this site can see"
-            >
+            <FullScreenPickerGroup label={null} description="Choose the accounts this site can see">
               {accounts.map((candidate) => {
                 return (
                   <AccountPickerRow
@@ -175,12 +227,16 @@ export default function DappConnectionAccountSelector({
                     ensAvatar={getEnsAvatar(candidate)}
                     secondaryIdentity={getSecondaryIdentity(candidate)}
                     walletTypeLabel={getWalletTypeLabel(candidate, seedGroupMap)}
-                    statusLabel={
-                      switchingAccountId === candidate.id ? "Switching…" : undefined
+                    multiple
+                    isSelected={draft.includes(candidate.id)}
+                    isDisabled={saving}
+                    onSelect={() =>
+                      setDraft((ids) =>
+                        ids.includes(candidate.id)
+                          ? ids.filter((id) => id !== candidate.id)
+                          : [...ids, candidate.id],
+                      )
                     }
-                    isSelected={candidate.id === account.id}
-                    isDisabled={switchingAccountId !== null}
-                    onSelect={() => void selectAccount(candidate)}
                     actions={
                       <>
                         <CopyButton value={candidate.address} />
@@ -200,11 +256,6 @@ export default function DappConnectionAccountSelector({
                 );
               })}
             </FullScreenPickerGroup>
-            {switchError && (
-              <Text mt={3} px={1} color="chart.negative" fontSize="sm">
-                {switchError}
-              </Text>
-            )}
           </FullScreenPicker>
         </FullScreenPickerLayer>
       )}

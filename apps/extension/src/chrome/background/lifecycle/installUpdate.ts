@@ -11,6 +11,7 @@ export type InstallUpdateLifecycleDependencies = {
   freshInstallThemeId: string;
   isThemeId: (value: unknown) => boolean;
   migrateFromLegacyStorage: () => Promise<unknown>;
+  migrateDappPermissions?: () => Promise<void>;
   migrateTabAccountStorage: () => Promise<void>;
   getSyncStorage: (keys: string[]) => Promise<Record<string, any>>;
   setSyncStorage: (values: Record<string, unknown>) => Promise<unknown>;
@@ -110,6 +111,9 @@ export function registerInstallUpdateLifecycle(
           "[WalletChan] Legacy account migration failed:",
           error,
         ),
+      );
+      await dependencies.migrateDappPermissions?.().catch((error) =>
+        dependencies.error("[WalletChan] Site account migration failed:", error),
       );
       await migrateCustomOptimismChain(dependencies).catch((error) =>
         dependencies.error("[WalletChan] Optimism migration failed:", error),

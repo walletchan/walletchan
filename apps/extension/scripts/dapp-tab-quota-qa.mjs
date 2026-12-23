@@ -27,6 +27,7 @@ try {
     headless: true,
     ignoreDefaultArgs: ["--disable-extensions"],
     args: [
+      "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
       "--enable-unsafe-extension-debugging",
       `--disable-extensions-except=${build}`,
       `--load-extension=${build}`,
@@ -100,6 +101,7 @@ try {
           [origin]: {
             origin,
             hostname: "127.0.0.1",
+            accountIds: [accountId],
             approvedAt: 1,
             lastConnectedAt: 1,
           },
@@ -233,15 +235,84 @@ try {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     assert.ok(requestId, "unapproved site must create a pending connection");
+    const second = "22222222-2222-4222-8222-222222222222";
+    const third = "33333333-3333-4333-8333-333333333333";
+    const addresses = [1, 2, 3].map(n => "0x" + String(n).repeat(40));
+    await worker.evaluate(async ({ ids, addresses }) => {
+      await chrome.storage.local.set({ accounts: ids.map((id, index) => ({
+        id, type: "privateKey", address: addresses[index], createdAt: index + 1,
+      })) });
+    }, { ids: [accountId, second, third], addresses });
     const confirmation = await ui.evaluate(
       (request) => chrome.runtime.sendMessage(request),
-      { type: "confirmDappConnection", requestId },
+      { type: "confirmDappConnection", requestId, accountIds: [accountId, second] },
     );
     assert.equal(confirmation.success, true, JSON.stringify(confirmation));
     assert.deepEqual(
       await dapp.evaluate(() => window.connectionPromise),
-      actual,
+      addresses.slice(0, 2),
     );
+    const send = message => ui.evaluate(m => chrome.runtime.sendMessage(m), { ...message, tabId: seeded.tabId });
+    const read = () => dapp.evaluate(() => window.ethereum.request({ method: "eth_accounts" }));
+    await dapp.evaluate(() => {
+      window.changes = [];
+      window.ethereum.on("accountsChanged", accounts => window.changes.push(accounts));
+    });
+    assert.equal((await send({ type: "setTabAccount", accountId: second })).success, true);
+    await dapp.waitForFunction(() => window.changes.length === 1);
+    const switched = [addresses[1], addresses[0]];
+    assert.deepEqual(await read(), switched);
+    assert.equal((await send({ type: "setTabAccount", accountId: third })).success, true);
+    assert.deepEqual(await read(), switched);
+    assert.deepEqual(await dapp.evaluate(() => window.changes), [switched]);
+    const add = { type: "updateDappAccounts", origin, previous: [second, accountId], accountIds: [second, accountId, third] };
+    assert.equal((await send(add)).success, true);
+    await dapp.waitForFunction(() => window.changes.length === 2);
+    assert.deepEqual(await read(), [addresses[2], ...switched]);
+    assert.equal((await send({ ...add, previous: [third, second, accountId], accountIds: [second] })).success, true);
+    await dapp.waitForFunction(() => window.changes.length === 3);
+    assert.equal((await send(add)).success, false);
+    assert.deepEqual(await read(), [addresses[1]]);
+    assert.equal(await dapp.evaluate(() => window.ethereum.selectedAddress), addresses[1]);
+    await worker.evaluate(() => chrome.storage.sync.set({
+      chainName: "Ethereum", networksInfo: { Ethereum: { chainId: 1, rpcUrl: "https://rpc.invalid" } },
+    }));
+    await dapp.reload();
+    await dapp.waitForFunction(() => typeof window.ethereum?.request === "function");
+    assert.deepEqual(await read(), [addresses[1]]);
+    // The selected wallet account has no grant. Neither method may silently
+    // redirect an explicit request to the site's primary address.
+    const denied = await dapp.evaluate(async ([to, , from]) => Promise.all([
+      { method: "eth_sendTransaction", params: [{ from, to, value: "0x0" }] },
+      { method: "personal_sign", params: ["0x1234", from] },
+    ].map(request => window.ethereum.request(request).then(() => "unexpected success", error => error.code))), addresses);
+    assert.deepEqual(denied, [4100, 4100]);
+    await dapp.evaluate(([to, from]) => {
+      window.requestErrors = [];
+      for (const request of [
+        { method: "eth_sendTransaction", params: [{ from, to, value: "0x0" }] },
+        { method: "personal_sign", params: ["0x1234", from] },
+      ]) window.ethereum.request(request).catch(error => window.requestErrors.push(error.message));
+    }, addresses);
+    const pending = () => worker.evaluate(() =>
+      chrome.storage.local.get(["pendingTxRequests", "pendingSignatureRequests"]));
+    let queued;
+    for (let attempt = 0; attempt < 100; attempt++) {
+      queued = await pending();
+      if (queued.pendingTxRequests?.length && queued.pendingSignatureRequests?.length) break;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    assert.deepEqual(await dapp.evaluate(() => window.requestErrors), []);
+    assert.equal(queued.pendingTxRequests?.[0]?.accountId, second);
+    assert.equal(queued.pendingSignatureRequests?.[0]?.accountId, second);
+    assert.equal((await send({ type: "getTabAccount" })).id, third);
+    assert.equal((await send({ ...add, previous: [second], accountIds: [second, third] })).success, true);
+    assert.equal((await pending()).pendingTxRequests[0].accountId, second);
+    assert.equal((await pending()).pendingSignatureRequests[0].accountId, second);
+    assert.equal((await send({ ...add, previous: [third, second], accountIds: [third] })).success, true);
+    const afterRemoval = await pending();
+    assert.equal(afterRemoval.pendingTxRequests?.length ?? 0, 0);
+    assert.equal(afterRemoval.pendingSignatureRequests?.length ?? 0, 0);
     console.log(
       JSON.stringify({
         passed: true,
@@ -254,6 +325,8 @@ try {
           "growth beyond sync limit",
           "all five signer types and view-only",
           "explicit connection approval",
+          "mismatched transaction and signature queues and revocation",
+          "site account switch, withheld switch, addition, removal and reload",
         ],
       }),
     );

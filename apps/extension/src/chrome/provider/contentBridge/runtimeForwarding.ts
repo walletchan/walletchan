@@ -3,67 +3,42 @@ import {
 } from "./messagePolicy";
 import {
   bridgeState,
-  UNCONNECTED_ADDRESS,
   getPermissionRevision,
   getChainRevision,
   setProviderChain,
   resetDisconnectedChain,
 } from "./bridgeState";
 
-function exposedDappAddress(
-  result: { accounts?: unknown[] } | null | undefined,
-): string {
-  return Array.isArray(result?.accounts) &&
-    typeof result.accounts[0] === "string"
-    ? result.accounts[0]
-    : UNCONNECTED_ADDRESS;
-}
-
 export function installRuntimeToPageForwarding(): void {
+  let refresh = 0;
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     const type = acceptedRuntimeMessageType(message);
     if (!type) return;
 
     switch (type) {
-      case "setAddress": {
-        const address = message.msg.address as string;
-        const addressChanged = bridgeState.address !== address;
-        bridgeState.address = address;
-        bridgeState.displayAddress = message.msg.displayAddress as string;
-
-        chrome.runtime
-          .sendMessage({ type: "getDappAccounts" })
-          .then((result) => {
-            bridgeState.dappConnected =
-              Array.isArray(result?.accounts) &&
-              typeof result.accounts[0] === "string";
-            window.postMessage(
-              {
-                ...message,
-                msg: {
-                  ...message.msg,
-                  address: exposedDappAddress(result),
-                  emitAccountsChanged:
-                    addressChanged && result?.accounts?.length > 0,
-                },
-              },
-              "*",
-            );
-          })
-          .catch(() => {
-            bridgeState.dappConnected = false;
-            window.postMessage(
-              {
-                ...message,
-                msg: {
-                  ...message.msg,
-                  address: UNCONNECTED_ADDRESS,
-                  emitAccountsChanged: false,
-                },
-              },
-              "*",
-            );
-          });
+      case "setAddress":
+      case "setAccount":
+        // Wallet metadata stays in the isolated world. Only the worker's
+        // exact-origin projection can change the page's account list.
+        bridgeState.address = message.msg.address;
+        bridgeState.displayAddress = message.msg.displayAddress;
+        if (type === "setAccount") {
+          bridgeState.accountId = message.msg.accountId;
+          bridgeState.accountType = message.msg.accountType;
+        }
+        break;
+      case "dappAccountsChanged": {
+        const current = ++refresh;
+        const revision = getPermissionRevision();
+        void chrome.runtime.sendMessage({ type: "getDappAccounts" }).then(result => {
+          if (current !== refresh || revision !== getPermissionRevision() || !result?.success) return;
+          const accounts = result.accounts;
+          if (!Array.isArray(accounts)) return;
+          bridgeState.siteAccounts = accounts;
+          bridgeState.siteTypes = result.accountTypes;
+          bridgeState.dappConnected = accounts.length > 0;
+          window.postMessage({ type: "accountsChanged", msg: { accounts } }, "*");
+        }).catch(() => {});
         break;
       }
       case "setChainId": {
@@ -86,34 +61,6 @@ export function installRuntimeToPageForwarding(): void {
           });
         break;
       }
-      case "setAccount":
-        Object.assign(bridgeState, {
-          address: message.msg.address as string,
-          displayAddress: message.msg.displayAddress as string,
-          accountId: message.msg.accountId as string,
-          accountType: message.msg.accountType as string,
-        });
-        chrome.runtime
-          .sendMessage({ type: "getDappAccounts" })
-          .then((result) => {
-            bridgeState.dappConnected =
-              Array.isArray(result?.accounts) &&
-              typeof result.accounts[0] === "string";
-            window.postMessage(
-              {
-                type: "setAddress",
-                msg: {
-                  address: exposedDappAddress(result),
-                  emitAccountsChanged: result?.accounts?.length > 0,
-                },
-              },
-              "*",
-            );
-          })
-          .catch(() => {
-            bridgeState.dappConnected = false;
-          });
-        break;
       case "getInfo":
         sendResponse(bridgeState);
         break;

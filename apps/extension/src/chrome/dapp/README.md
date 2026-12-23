@@ -7,6 +7,8 @@ read-only RPC. Review it in this order:
    origin, and existing permission authorization.
 2. `accountScope.ts` — approved-origin or exact pending-tab eligibility for a
    per-tab account override.
+   `siteAccounts.ts` resolves approved accounts, orders the primary address,
+   and notifies matching tabs after changes.
 3. `accountRemovalPrivacy.ts` — shared binding lock, pending connection
    terminalization, exact-origin revocation, then account deletion.
 4. `connectionHandlers.ts` — connection intake, confirm/reject, durable result

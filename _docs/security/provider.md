@@ -7,15 +7,16 @@ array unless `dappPermissions` contains the exact canonical origin attested by
 Chrome's `MessageSender`. The first top-level `eth_requestAccounts` call creates
 a persisted confirmation request; background ignores page-claimed origins,
 rejects subframe requests, and stores title/favicon only as hostile display
-metadata. Address updates always refresh the provider's private internal state,
-but `accountsChanged` is emitted only to approved origins. Revocation emits
-`accountsChanged([])` to matching open tabs.
+metadata. The worker resolves the origin’s ordered account IDs against wallet
+records. Selecting an approved account moves it first. Other wallet selections
+leave the site unchanged. Matching tabs re-read the approved addresses before
+emitting `accountsChanged`. Revocation emits `accountsChanged([])`.
 The getter-only legacy `window.ethereum.selectedAddress` compatibility field
 is derived from that same origin-scoped state and returns `null` for the
 unconnected sentinel, malformed values, empty account results, and revocation;
 it never reads or exposes the global active-account fallback directly.
 Account removal performs that exact-origin revocation before deleting any
-account mapped to a connected tab. Since the permission grant is origin-wide,
+account listed in a grant, including grants for closed tabs. Since the permission grant is origin-wide,
 all open tabs at the affected origin are disconnected; no connected tab is
 silently assigned or shown the wallet's next global fallback account. Pending
 connection prompts tied to the removed account are terminalized with `4100`,
@@ -107,15 +108,17 @@ confirmation/simulation flows) must stay on extension-controlled RPC paths.
 
 ### Background-to-Content-Script Messages
 
-Only these types are sent to content scripts. The provider-state rows are
-eligible for the separate page-world whitelist; the explorer event is consumed
-only by the isolated-world injection controller:
+Wallet selection metadata stays in the isolated world. The page receives only
+the site’s approved addresses and public chain state.
 
 | Message Type | Data Sent                                    |
 | ------------ | -------------------------------------------- |
 | `setAddress` | address, displayAddress                      |
 | `setChainId` | chainId                                      |
-| `setAccount` | address, displayName, accountId, accountType |
+| `setAccount` | address, displayAddress, accountId, accountType |
+| `dappAccountsChanged` | Refresh signal only. The worker checks the sender origin on the subsequent read. |
+| `dappPermissionRevoked` | Reset signal only |
+| `getInfo` | Internal request for bridge state |
 | `EXPLORER_TRANSACTION_FRAME_EVENT` | Random token plus bounded height or dismiss action; no transaction or wallet data |
 
 **Rule**: Never send secrets (passwords, API keys, private keys) to content scripts. Any new background-to-content-script message type must be reviewed for data sensitivity.

@@ -36,11 +36,12 @@ const revokedFailure = {
 /** Cancel every still-pending approval created by one injected exact origin. */
 export async function cancelPendingRequestsForDappOrigin(
   rawOrigin: string,
+  retainedIds: string[] = [],
 ): Promise<void> {
   const origin = normalizeDappOrigin(rawOrigin);
   if (!origin) return;
   const { cancelBunkerInboxRequests } = await import("../safeBunker/inbox");
-  await cancelBunkerInboxRequests({ origin });
+  await cancelBunkerInboxRequests({ origin, retainedIds });
 
   const [transactions, signatures, batches, permissions] = await Promise.all([
     getPendingTxRequests(),
@@ -52,7 +53,7 @@ export async function cancelPendingRequestsForDappOrigin(
   await Promise.all([
     ...transactions
       .filter((pending) =>
-        pendingRequestMatchesInjectedOrigin(pending, origin),
+        !retainedIds.includes(pending.accountId ?? "") && pendingRequestMatchesInjectedOrigin(pending, origin),
       )
       .map((pending) =>
         runPendingRequestResolution({
@@ -78,7 +79,7 @@ export async function cancelPendingRequestsForDappOrigin(
       ),
     ...signatures
       .filter((pending) =>
-        pendingRequestMatchesInjectedOrigin(pending, origin),
+        !retainedIds.includes(pending.accountId ?? "") && pendingRequestMatchesInjectedOrigin(pending, origin),
       )
       .map((pending) =>
         runPendingRequestResolution({
@@ -104,7 +105,7 @@ export async function cancelPendingRequestsForDappOrigin(
       ),
     ...batches
       .filter((pending) =>
-        pendingRequestMatchesInjectedOrigin(pending, origin),
+        !retainedIds.includes(pending.accountId ?? "") && pendingRequestMatchesInjectedOrigin(pending, origin),
       )
       .map((pending) =>
         runPendingRequestResolution({
@@ -130,7 +131,7 @@ export async function cancelPendingRequestsForDappOrigin(
       ),
     ...permissions
       .filter((pending) =>
-        pendingRequestMatchesInjectedOrigin(pending, origin),
+        !retainedIds.includes(pending.accountId ?? "") && pendingRequestMatchesInjectedOrigin(pending, origin),
       )
       .map((pending) =>
         runErc7715PermissionResolution(pending.id, async () => {
@@ -153,7 +154,7 @@ export async function cancelPendingRequestsForDappOrigin(
           };
         }),
       ),
-    cancelCrossDappBatchForDappOrigin(origin),
-    cancelMetadataPromptsForDappOrigin(origin),
+    cancelCrossDappBatchForDappOrigin(origin, retainedIds),
+    retainedIds.length ? undefined : cancelMetadataPromptsForDappOrigin(origin),
   ]);
 }

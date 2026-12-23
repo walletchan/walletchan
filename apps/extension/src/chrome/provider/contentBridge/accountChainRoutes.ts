@@ -21,65 +21,42 @@ async function handleDappAccounts(msg: any): Promise<void> {
     method: "eth_accounts" | "eth_requestAccounts";
   };
   if (method !== "eth_accounts" && method !== "eth_requestAccounts") return;
-  if (method === "eth_accounts") {
-    chrome.runtime
-      .sendMessage({ type: "getDappAccounts", chainId: bridgeState.chainId })
-      .then((result) => {
-        bridgeState.dappConnected =
-          result?.success === true &&
-          Array.isArray(result.accounts) &&
-          typeof result.accounts[0] === "string";
-        post("dappAccountsResult", {
-          id,
-          success: result?.success === true,
-          accounts: result?.accounts || [],
-          error: result?.error,
-          code: result?.code,
-        });
-      })
-      .catch((error) => {
-        bridgeState.dappConnected = false;
-        post("dappAccountsResult", {
-          id,
-          success: false,
-          error: error?.message || "Account request failed",
-        });
+  const revision = getPermissionRevision();
+  try {
+    if (method === "eth_requestAccounts") {
+      const requestId = providerRequestId();
+      const pending = waitForStorageResult<{ success: boolean; error?: string; code?: number }>(
+        `dappConnectionResult:${requestId}`, null,
+      );
+      chrome.runtime.sendMessage({
+        type: "requestDappConnection", requestId,
+        title: document.title?.trim().slice(0, 120) || undefined,
+        favicon: pageFaviconUrl(), chainId: bridgeState.chainId,
       });
-    return;
-  }
-
-  const requestId = providerRequestId();
-  waitForStorageResult<{
-    success: boolean;
-    accounts?: string[];
-    error?: string;
-    code?: number;
-  }>(
-    `dappConnectionResult:${requestId}`,
-    null,
-  )
-    .then((result) => {
-      bridgeState.dappConnected =
-        result.success === true &&
-        Array.isArray(result.accounts) &&
-        typeof result.accounts[0] === "string";
-      post("dappAccountsResult", { id, ...result });
-    })
-    .catch((error) => {
-      bridgeState.dappConnected = false;
-      post("dappAccountsResult", {
-        id,
-        success: false,
-        error: error?.message || "Connection request failed",
-      });
+      const result = await pending;
+      if (!result.success) {
+        post("dappAccountsResult", { id, success: false, error: result.error, code: result.code });
+        return;
+      }
+    }
+    // Re-read after approval: the durable request result may predate a grant edit.
+    const result = await chrome.runtime.sendMessage({ type: "getDappAccounts", chainId: bridgeState.chainId });
+    if (revision !== getPermissionRevision()) {
+      post("dappAccountsResult", { id, success: true, accounts: [] });
+      return;
+    }
+    const accounts = result?.success && Array.isArray(result.accounts) ? result.accounts : [];
+    bridgeState.dappConnected = accounts.length > 0;
+    bridgeState.siteAccounts = accounts;
+    bridgeState.siteTypes = result?.accountTypes;
+    post("dappAccountsResult", {
+      id, success: result?.success === true, accounts, error: result?.error, code: result?.code,
     });
-  chrome.runtime.sendMessage({
-    type: "requestDappConnection",
-    requestId,
-    title: document.title?.trim().slice(0, 120) || undefined,
-    favicon: pageFaviconUrl(),
-    chainId: bridgeState.chainId,
-  });
+  } catch (error) {
+    post("dappAccountsResult", {
+      id, success: false, error: error instanceof Error ? error.message : "Account request failed",
+    });
+  }
 }
 
 async function hasConnectedAccount(): Promise<boolean> {
@@ -131,15 +108,15 @@ async function handleSwitchChain(msg: any): Promise<void> {
     if (!resolved?.rpcUrl || resolved.hidden) {
       fail(`Chain ${chainId} is not supported`, 4902); return;
     }
-    const account = await chrome.runtime.sendMessage({ type: "getActiveAccount" });
-    if (!account?.id) { fail("No active account", 4100); return; }
-    if (account?.type === "bankr" && !resolved.isBankrSupported) {
-      fail("This network is not supported by Bankr accounts", 4200); return;
-    }
     const authorized = await chrome.runtime.sendMessage({ type: "getDappAccounts", chainId });
     if (revision !== getPermissionRevision() || authorized?.success !== true || !authorized.accounts?.length) {
       fail("Site permission or account support changed during the request", 4100); return;
     }
+    if (authorized.accountTypes?.[0] === "bankr" && !resolved.isBankrSupported) {
+      fail("This network is not supported by Bankr accounts", 4200); return;
+    }
+    bridgeState.siteAccounts = authorized.accounts;
+    bridgeState.siteTypes = authorized.accountTypes;
     // Keep existing renderer synchronization; unconnected documents no longer inherit this value.
     await chrome.storage.sync.set({ chainName: resolved.name });
     if (revision !== getPermissionRevision()) {
@@ -189,7 +166,7 @@ async function handleAddChain(msg: AddChainMessage): Promise<void> {
   const resolved = getResolvedChainById(chainId, networksInfo);
   if (resolved && !existingAddChainNeedsApproval(chainId, networksInfo)) {
     const shouldSwitch =
-      bridgeState.accountType !== "bankr" ||
+      (bridgeState.siteTypes?.[0] ?? bridgeState.accountType) !== "bankr" ||
       resolved.isBankrSupported === true;
     if (shouldSwitch) {
       bridgeState.chainName = resolved.name;

@@ -21,6 +21,7 @@ interface AccountPickerRowProps {
   secondaryIdentity: string;
   walletTypeLabel: string;
   isSelected: boolean;
+  multiple?: boolean;
   compact?: boolean;
   isDisabled?: boolean;
   statusLabel?: string;
@@ -41,6 +42,7 @@ export const AccountPickerRow = forwardRef<HTMLElement, AccountPickerRowProps>(
       secondaryIdentity,
       walletTypeLabel,
       isSelected,
+      multiple,
       compact = false,
       isDisabled = false,
       statusLabel,
@@ -86,7 +88,7 @@ export const AccountPickerRow = forwardRef<HTMLElement, AccountPickerRowProps>(
       </ListItemActions>
     );
 
-    const selected = isSelected && <CheckIcon boxSize={3} color="accent.secondary" flexShrink={0} />;
+    const selected = !multiple && isSelected && <CheckIcon boxSize={3} color="accent.secondary" flexShrink={0} />;
     const badge = account.compromised && (
       <Badge variant="warning" rounded="full" textTransform="none"
         fontSize={compact ? { base: "2xs", sm: "xs" } : "xs"} flexShrink={0}>
@@ -147,12 +149,21 @@ export const AccountPickerRow = forwardRef<HTMLElement, AccountPickerRowProps>(
             w="full"
             h="full"
             aria-label={`${displayName} ${hasSecondaryIdentity ? secondaryIdentity : ""} ${statusLabel || walletTypeLabel}${account.compromised ? " Compromised" : ""}`.trim()}
+            role={multiple ? "checkbox" : undefined}
+            aria-checked={multiple ? isSelected : undefined}
             disabled={isDisabled}
             _focus={{ outline: "none" }}
             _focusVisible={{ boxShadow: "inset 0 0 0 2px var(--chakra-colors-border-focus)" }}
             _disabled={{ cursor: "wait", opacity: 0.6 }}
             onClick={onSelect}
           />
+          {multiple && (
+            <Flex aria-hidden pointerEvents="none" flexShrink={0} boxSize={4} align="center" justify="center"
+              rounded="sm" borderWidth="1px" borderColor={isSelected ? "accent.highlight" : "fg.muted"}
+              bg={isSelected ? "accent.highlight" : "transparent"}>
+              {isSelected && <CheckIcon boxSize={2.5} color="accentFg.highlight" />}
+            </Flex>
+          )}
           <ListItemMedia pointerEvents="none">
             <AccountAvatar account={account} ensAvatar={ensAvatar} size={36} />
           </ListItemMedia>

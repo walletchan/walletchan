@@ -13,6 +13,9 @@ const source = await readFile(
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
+const siteAccountsCode = ts.transpileModule(await readFile(
+  new URL("../../src/chrome/dapp/siteAccounts.ts", import.meta.url), "utf8",
+), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const origin = "https://app.example";
 const address = "0x1111111111111111111111111111111111111111";
 const sender = { origin, frameId: 0, tab: { id: 7, url: origin, windowId: 1 } };
@@ -22,6 +25,8 @@ function harness(type = "safe", capability = "observe") {
     account: { id: "selected", type, address },
     record: { accountId: "selected", address, chains: { "8453": { capability } } } as any,
     permission: false,
+    additional: [] as any[],
+    ids: [] as string[],
     featureEnabled: true,
     tabUrl: origin,
     pending: [] as any[],
@@ -37,7 +42,7 @@ function harness(type = "safe", capability = "observe") {
     },
     "../requests/dappPermissionStorage": {
       tabDappOrigin, senderDappOrigin,
-      getDappPermission: async () => state.permission,
+      getDappPermission: async () => state.permission && { accountIds: state.ids },
       getPendingDappConnectionRequests: async () => state.pending,
       savePendingDappConnectionRequest: async (request: any) => state.pending.push(request),
       removePendingDappConnectionRequests: async (predicate: (request: any) => boolean) => {
@@ -45,7 +50,7 @@ function harness(type = "safe", capability = "observe") {
         state.pending = state.pending.filter((request) => !predicate(request));
         return removed;
       },
-      grantDappPermission: async () => { state.permission = true; },
+      grantDappPermission: async (_: unknown, ids: string[]) => { state.permission = true; state.ids = ids; },
       touchDappPermission: async () => {},
     },
     "../txHandlers": {
@@ -62,6 +67,10 @@ function harness(type = "safe", capability = "observe") {
     },
     "../safe/featurePolicy": { isSafeFeatureEnabled: () => state.featureEnabled },
   };
+  dependencies["../accounts/repository"] = { getAccounts: async () => [state.account, ...state.additional] };
+  dependencies["../accounts/selectionStorage"] = dependencies["../accountStorage"];
+  dependencies["./siteAccounts"] = {};
+  new Function("require", "exports", siteAccountsCode)((id: string) => dependencies[id], dependencies["./siteAccounts"]);
   const exports: any = {};
   new Function("require", "exports", "chrome", compiled)(
     (id: string) => {
@@ -78,11 +87,11 @@ function harness(type = "safe", capability = "observe") {
 }
 
 test("all account types can connect and expose only the selected address after approval", async (t) => {
-  for (const type of ["privateKey", "seedPhrase", "ledger", "trezor", "bankr", "impersonator", "safe"]) {
+  for (const type of ["privateKey", "seedPhrase", "ledger", "trezor", "gridplus", "bankr", "impersonator", "safe"]) {
     await t.test(type, async () => {
       const { state, handlers } = harness(type);
       assert.deepEqual(await handlers.handleGetDappAccounts({ chainId: 1 }, sender), {
-        success: true, accounts: [],
+        success: true, accounts: [], accountTypes: [],
       });
       await handlers.handleRequestDappConnection({ requestId: "connect", chainId: 1 }, sender);
       assert.equal(state.prompts, 1);
@@ -93,7 +102,7 @@ test("all account types can connect and expose only the selected address after a
         success: true, accounts: [address],
       });
       assert.deepEqual(await handlers.handleGetDappAccounts({ chainId: 1 }, sender), {
-        success: true, accounts: [address],
+        success: true, accounts: [address], accountTypes: [type],
       });
     });
   }
@@ -159,14 +168,15 @@ test("the open connection picker offers every account without a Safe capability 
     },
     fileName: "DappConnectionAccountSelector.tsx",
   }).outputText;
-  const accounts = ["privateKey", "seedPhrase", "ledger", "trezor", "bankr", "impersonator", "safe"]
+  const accounts = ["privateKey", "seedPhrase", "ledger", "trezor", "gridplus", "bankr", "impersonator", "safe"]
     .map((type) => ({ id: type, type, address }));
   const rows: any[] = [];
-  const selected: string[] = [];
+  let draft: string[] = [];
   const effects: (() => void)[] = [];
   let stateIndex = 0;
   const hooks = {
-    useState: () => [stateIndex++ === 0 ? true : null, () => {}],
+    useState: (initial: unknown) => stateIndex++ === 0 ? [true, () => {}] :
+      stateIndex === 2 ? [draft, (change: (ids: string[]) => string[]) => { draft = change(draft); }] : [initial, () => {}],
     useRef: () => ({ current: null }),
     useCallback: (callback: unknown) => callback,
     useEffect: (effect: () => void) => effects.push(effect),
@@ -194,8 +204,8 @@ test("the open connection picker offers every account without a Safe capability 
     { addEventListener: () => {} },
     { Fragment: "Fragment" },
   );
-  exports.default({ accounts, account: { id: "previous" }, chainId: 1,
-    onAccountSelect: (account: any) => selected.push(account.id) });
+  exports.default({ accounts, selected: [accounts[0]], chainId: 1,
+    onSave: () => assert.fail("Toggling a row must not save") });
   // Running mount effects would fail if the picker still needed a Safe RPC.
   for (const effect of effects) effect();
   assert.equal(rows.length, accounts.length);
@@ -204,7 +214,7 @@ test("the open connection picker offers every account without a Safe capability 
     assert.equal(row.statusLabel, undefined, row.account.type);
     row.onSelect();
   }
-  assert.deepEqual(selected, accounts.map((account) => account.id));
+  assert.deepEqual(draft, accounts.map((account) => account.id));
 });
 
 test("viewer approval checks the current document for every account type", async (t) => {
@@ -221,7 +231,7 @@ test("viewer approval checks the current document for every account type", async
     if (original) Object.defineProperty(globalThis, "chrome", original);
     else Reflect.deleteProperty(globalThis, "chrome");
   });
-  for (const type of ["privateKey", "seedPhrase", "ledger", "trezor", "bankr", "impersonator", "safe"]) {
+  for (const type of ["privateKey", "seedPhrase", "ledger", "trezor", "gridplus", "bankr", "impersonator", "safe"]) {
     await t.test(type, async () => {
       const { state, handlers } = harness(type);
       state.tabUrl = url;
@@ -234,4 +244,70 @@ test("viewer approval checks the current document for every account type", async
       assert.deepEqual((await handlers.handleGetDappAccounts({}, viewer)).accounts, [address]);
     });
   }
+});
+
+test("connection grants stay pinned across wallet switches and reconnects", async () => {
+  const { state, handlers } = harness("privateKey");
+  const second = { id: "second", type: "seedPhrase", address: "0x" + "2".repeat(40) };
+  const hidden = { id: "hidden", type: "ledger", address: "0x" + "3".repeat(40) };
+  state.additional.push(second, hidden);
+  await handlers.handleRequestDappConnection({ requestId: "multi" }, sender);
+  for (const invalid of [[], ["missing"], ["selected", "selected"]]) {
+    assert.equal((await handlers.handleConfirmDappConnection("multi", invalid)).success, false);
+    assert.equal(state.permission, false);
+  }
+  assert.equal((await handlers.handleConfirmDappConnection("multi", ["second", "selected"])).success, true);
+  assert.deepEqual(state.results.get("dappConnectionResult:multi").accounts, [address, second.address]);
+  state.additional = [state.account, second];
+  state.account = hidden;
+  assert.deepEqual((await handlers.handleGetDappAccounts({}, sender)).accounts, [address, second.address]);
+  await handlers.handleRequestDappConnection({ requestId: "again" }, sender);
+  assert.deepEqual(state.results.get("dappConnectionResult:again").accounts, [address, second.address]);
+  assert.deepEqual((await handlers.handleGetDappAccounts({}, { ...sender, frameId: 1 })).accounts, []);
+});
+
+test("an origin grant migrates once, selects only approved accounts and rejects stale edits", async t => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "chrome");
+  const second = "https://second.example";
+  const closed = "https://closed.example";
+  const db: Record<string, any> = {
+    accounts: ["a", "b", "c"].map((id) => ({ id, type: "privateKey", address: "0x" + id.repeat(40) })),
+    tabAccounts: { 7: "a", 8: "c" },
+    dappPermissions: { [origin]: { origin }, [closed]: { origin: closed }, [second]: { origin: second, accountIds: ["b"] } },
+  };
+  const tabs = [{ id: 7, url: origin }, { id: 8, url: second }, { id: 9, url: origin + "/path" }];
+  const events: number[] = [];
+  Object.defineProperty(globalThis, "chrome", { configurable: true, value: {
+    runtime: { sendMessage: async () => {} },
+    storage: {
+      local: { get: async (key: string) => structuredClone({ [key]: db[key] }),
+        set: async (values: object) => Object.assign(db, structuredClone(values)) },
+      sync: { get: async () => ({}) },
+    },
+    tabs: { get: async (id: number) => tabs.find(tab => tab.id === id), query: async () => tabs,
+      sendMessage: async (id: number) => { events.push(id); } },
+  } });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, "chrome", original);
+    else Reflect.deleteProperty(globalThis, "chrome");
+  });
+  const { migrateDappPermissions, replaceDappAccounts } = await import("../../src/chrome/requests/dappPermissionStorage");
+  const { siteRequestAccount, selectSiteAccount } = await import("../../src/chrome/dapp/siteAccounts");
+  await migrateDappPermissions();
+  db.tabAccounts[7] = "c";
+  await migrateDappPermissions();
+  assert.deepEqual(db.dappPermissions[origin].accountIds, ["a"]);
+  assert.equal(db.dappPermissions[closed], undefined);
+  assert.deepEqual(db.dappPermissions[second].accountIds, ["b"]);
+  assert.equal(await replaceDappAccounts(origin, ["a"], ["a", "b"]), true);
+  await selectSiteAccount(7, "c");
+  assert.deepEqual(events, []);
+  assert.equal((await siteRequestAccount(origin))?.id, "a");
+  assert.equal(await siteRequestAccount(origin, db.accounts[2].address), null);
+  await selectSiteAccount(7, "b");
+  assert.deepEqual(events, [7, 9]);
+  assert.deepEqual(db.dappPermissions[origin].accountIds, ["b", "a"]);
+  assert.equal((await siteRequestAccount(origin, db.accounts[0].address))?.id, "a");
+  assert.equal(await replaceDappAccounts(origin, ["a", "b"], ["c"]), false);
+  assert.equal(await siteRequestAccount(second, address), null);
 });
