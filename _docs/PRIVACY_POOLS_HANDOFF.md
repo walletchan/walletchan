@@ -350,7 +350,7 @@ override.
 
 - `chrome.storage.local.privacyVault` contains the encrypted phrase plus
   master/passkey wrappers and a key check. `privacyRecoveryBackup` contains
-  only `{version, keyId, verifiedAt}`.
+  only `{version, keyId, revision, verifiedAt, revealId, confirmed}` in V3.
 - The released `walletchan-privacy-*-v1` names remain Sepolia-only for dev
   continuity. Production uses corresponding `*-mainnet-v1` databases for
   operations, commitments, withdrawals, ragequits, portfolio, and public

@@ -14,6 +14,8 @@ export const PRIVACY_WALLET_UI_MESSAGE_TYPES = [
   "privacyPrepareRagequit",
   "privacyPrepareRagequitBatch",
   "privacyGetRecoveryStatus",
+  "privacyNeedsBackup",
+  "privacyConfirmBackup",
   "privacyRevealRecovery",
   "privacyRestoreRecovery",
   "privacyRescanRecovery",

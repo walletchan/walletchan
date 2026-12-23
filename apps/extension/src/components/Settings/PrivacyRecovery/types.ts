@@ -10,6 +10,7 @@ export type RecoveryStatus =
 export interface RecoveryResponse {
   success: boolean;
   phrase?: string;
+  revealId?: string | null;
   status?: string;
   error?: string;
 }

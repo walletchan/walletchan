@@ -395,6 +395,8 @@ passkey sessions must not restore merely because `getCachedPassword()` is null:
 | `privacyPreviewRagequit`           | List every current ragequittable whole commitment as a bounded opaque ID/timestamp/current-original-consumed amount projection and original-account/source binding; a valid empty lookup returns an empty success collection; may materialize indexed encrypted state but creates no proof, recovery intent, claim, or pending request |
 | `privacyPrepareRagequit`           | Master-only original-depositor commitment proof, encrypted recovery intent, and trusted local-wallet confirmation queue |
 | `privacyPrepareRagequitBatch`      | Master-only selection of 2–8 distinct whole commitments from one original account; persist exact encrypted intents and queue one immutable atomic batch confirmation |
+| `privacyNeedsBackup` | Return only whether Home should show the Shield backup reminder |
+| `privacyConfirmBackup` | Record an explicit backup confirmation for the current revision and reveal ID |
 | `privacyGetRecoveryStatus`         | Return non-secret Shield identity and backup status for Settings |
 | `privacyRevealRecovery`            | Explicit main-password-only Shield phrase reveal to the trusted Settings document and record backup verification |
 | `privacyRestoreRecovery`           | Explicit main-password-only BIP-39 restore; replacing an existing identity additionally requires its exact-revision backup marker plus both loss acknowledgements before the encrypted vault or rebuildable indexes change |

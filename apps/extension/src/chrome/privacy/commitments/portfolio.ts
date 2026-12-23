@@ -176,13 +176,25 @@ function portfolioOperation(
 }
 
 /** Release aggregates only; individual private commitment links remain encrypted. */
+export function hasPendingShield(operations: readonly PrivacyPortfolioOperationInput[]): boolean {
+  return operations.some(({ state, shieldedAmountWei }) =>
+    (state === "submitted" || state === "submission_unknown") && BigInt(shieldedAmountWei) > 0n);
+}
+
+export async function hasShieldFunds(): Promise<boolean> {
+  const operations = (await listAllPrivacyShieldOperations()).map(portfolioOperation);
+  if (hasPendingShield(operations)) return true;
+  const portfolio = await readPortfolio(operations);
+  return BigInt(portfolio.confirmedBalanceWei) > 0n;
+}
+
 export async function readPrivacyCommitmentPortfolio(): Promise<PrivacyCommitmentPortfolio> {
-  const [vault, privacyKey, operations] = await Promise.all([
-    readPrivacyVault(),
-    Promise.resolve(getCachedPrivacyKey()),
-    listAllPrivacyShieldOperations(),
-  ]);
-  const publicOperations = operations.map(portfolioOperation);
+  return readPortfolio((await listAllPrivacyShieldOperations()).map(portfolioOperation));
+}
+
+async function readPortfolio(publicOperations: PrivacyPortfolioOperationInput[]): Promise<PrivacyCommitmentPortfolio> {
+  const vault = await readPrivacyVault();
+  const privacyKey = getCachedPrivacyKey();
   if (
     vault.status !== "valid" ||
     !privacyKey ||

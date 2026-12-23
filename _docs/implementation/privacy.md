@@ -141,10 +141,15 @@ Pools databases. The Settings renderer starts a bounded active-chain rescan only
 after restore succeeds; abandoning the flow or submitting an invalid phrase
 leaves the prior encrypted phrase untouched. A biometric-only compatibility vault can add its
 missing main-password wrapper from the live fresh passkey capability plus the
-explicitly verified password. `privacyRecoveryBackup` V2 stores only the exact
-privacy key ID, vault revision, and verification time; it never stores the
-phrase. V1 key-ID-only markers remain readable for compatibility but cannot
-authorize phrase replacement.
+explicitly verified password. `privacyRecoveryBackup` V3 adds a random reveal ID and a
+confirmation flag to V2's privacy key ID, vault revision and verification time.
+V1 and V2 remain readable. V1 cannot authorize replacement. Neither legacy
+format proves an explicit backup. Finish backup requires the saved-words checkbox
+and acknowledges the reveal by ID under the wallet-secret lock. Restore also confirms backup.
+Home checks local submitted or uncertain deposits and the remaining confirmed
+balance (including ASP review) only for unconfirmed identities. Its banner
+opens the password-gated backup screen directly. Reveal alone still satisfies
+the existing reset and replacement marker checks.
 
 Pressing Shield opens the inline amount form immediately, without blocking on
 deployment reads or a fixed proof self-test. `hooks/useShieldQuote.ts` debounces

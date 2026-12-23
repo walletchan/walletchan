@@ -44,7 +44,8 @@ map, not the release checklist.
   commitment-record binding, but returns no commitment hash, secrets, proof,
   calldata, recovery intent, or pending request.
 - `recovery/`: explicit main-password reveal/restore, key-ID-bound backup marker,
-  passkey-only master-wrapper upgrade, and bounded rescan.
+  passkey-only master-wrapper upgrade, and bounded rescan. `recovery/reminder.ts`
+  checks local exposure and accepts explicit backup confirmation for the current reveal.
 - `prover/`: exact port codecs, public fixed fixtures, a Chrome offscreen host,
   a packaged worker, and the background lifecycle coordinator.
 - `accountSafety.ts`: double-checked fail-closed account-removal policy.

@@ -18,6 +18,8 @@ function capture() {
 test("privacy recovery router declares only explicit backup and rescan routes", () => {
   assert.deepEqual(BACKGROUND_PRIVACY_RECOVERY_MESSAGE_TYPES, [
     "privacyGetRecoveryStatus",
+    "privacyNeedsBackup",
+    "privacyConfirmBackup",
     "privacyRevealRecovery",
     "privacyRestoreRecovery",
     "privacyRescanRecovery",
@@ -68,7 +70,7 @@ test("reveal releases a phrase only for the exact dedicated request", async () =
   const route = createBackgroundPrivacyRecoveryMessageRouter({
     revealPrivacyRecovery: async (password) => {
       observedPassword = password;
-      return { phrase, hasMasterRecovery: true };
+      return { phrase, hasMasterRecovery: true, revealId: "test" };
     },
   });
 
@@ -88,6 +90,7 @@ test("reveal releases a phrase only for the exact dedicated request", async () =
   assert.deepEqual(await revealCapture.response, {
     success: true,
     phrase,
+    revealId: "test",
     hasMasterRecovery: true,
   });
   assert.equal(observedPassword, "main");
@@ -125,4 +128,25 @@ test("restore validates its exact envelope and bounds domain failures", async ()
     error:
       "Back up the current Shield phrase and confirm both recovery warnings first.",
   });
+});
+
+test("backup reminder returns only a boolean and requires explicit confirmation for a reveal", async () => {
+  const id = crypto.randomUUID();
+  const seen: string[] = [];
+  const route = createBackgroundPrivacyRecoveryMessageRouter({
+    needsShieldBackup: async () => true,
+    confirmShieldBackup: async (revealId) => { seen.push(revealId); },
+  });
+  const pending = capture();
+  route({ type: "privacyNeedsBackup" }, pending.sendResponse);
+  assert.deepEqual(await pending.response, { success: true, pending: true });
+  for (const fields of [{}, { confirmed: false }, { confirmed: true, extra: true }]) {
+    const invalid = capture();
+    route({ type: "privacyConfirmBackup", revealId: id, ...fields }, invalid.sendResponse);
+    assert.deepEqual(await invalid.response, { success: false, error: "Invalid request" });
+  }
+  const saved = capture();
+  route({ type: "privacyConfirmBackup", revealId: id, confirmed: true }, saved.sendResponse);
+  assert.deepEqual(await saved.response, { success: true });
+  assert.deepEqual(seen, [id]);
 });

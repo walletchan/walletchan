@@ -17,16 +17,11 @@ export function RecoveryMenu({ status, notice, error, onBackup, onRestore }: Pro
   const ready = status.success && status.status === "ready";
   return (
     <VStack spacing={4} align="stretch">
-      <Text fontSize="sm" color="fg.secondary">
-        Back up or restore your Privacy Pools phrase.
-      </Text>
       <ListSurface aria-label="Privacy Pools recovery options">
         <SettingsRowListProvider>
           <SettingsRow
             title="Back up current phrase"
-            subtitle={ready
-              ? "Save the phrase protecting your Privacy Pools funds"
-              : "Open Shield once to create a Privacy Pools phrase"}
+            subtitle={ready ? undefined : "Open Shield once to create a Privacy Pools phrase"}
             icon={<LockIcon boxSize={4} />}
             iconBg="status.warning.tint"
             iconColor="status.warning.emphasis"
@@ -39,9 +34,6 @@ export function RecoveryMenu({ status, notice, error, onBackup, onRestore }: Pro
           />
           <SettingsRow
             title="Restore existing phrase"
-            subtitle={ready
-              ? "Back up this phrase, then restore another"
-              : "Restore a saved Privacy Pools phrase"}
             icon={<RepeatIcon boxSize={4} />}
             iconBg="status.warning.tint"
             iconColor="status.warning.emphasis"

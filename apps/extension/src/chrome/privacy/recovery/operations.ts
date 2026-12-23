@@ -214,7 +214,7 @@ export async function readPrivacyRecoveryStatus(): Promise<PrivacyRecoveryStatus
 export async function revealPrivacyRecovery(
   password: string,
   overrides: Partial<Dependencies> = {},
-): Promise<{ phrase: string; hasMasterRecovery: true }> {
+): Promise<{ phrase: string; hasMasterRecovery: true; revealId: string | null }> {
   const dependencies = { ...productionDependencies, ...overrides };
   const expectedEpoch = await requireExplicitMaster(password, dependencies);
 
@@ -254,8 +254,8 @@ export async function revealPrivacyRecovery(
         throw new PrivacyRecoveryError("auth-required");
       }
       if (!phrase) throw new PrivacyRecoveryError("recovery-unavailable");
-      await markPrivacyRecoveryBackedUp(current.keyId, current.revision);
-      return { phrase, hasMasterRecovery: true };
+      const revealId = await markPrivacyRecoveryBackedUp(current.keyId, current.revision, "reveal");
+      return { phrase, hasMasterRecovery: true, revealId };
     } finally {
       if (resolved.ownsBytes) resolved.unlocked.keyBytes.fill(0);
     }
@@ -335,6 +335,7 @@ export async function restorePrivacyRecovery(
         await markPrivacyRecoveryBackedUp(
           created.record.keyId,
           created.record.revision,
+          "restore",
         );
         await cachePrivacySessionKey(created.unlocked);
         return { status: "restored" };
@@ -385,7 +386,7 @@ export async function restorePrivacyRecovery(
             await dependencies.deletePrivacyRagequitsDatabase();
             await dependencies.deletePrivacyPortfolioDatabase();
             assertCurrentMasterAuthorization(expectedEpoch);
-            await markPrivacyRecoveryBackedUp(next.keyId, next.revision);
+            await markPrivacyRecoveryBackedUp(next.keyId, next.revision, "restore");
           } catch {
             // The old phrase remains authoritative if rebuildable-state cleanup
             // cannot complete. Deleted indexes can be reconstructed by rescan.
@@ -404,6 +405,7 @@ export async function restorePrivacyRecovery(
         await markPrivacyRecoveryBackedUp(
           current.keyId,
           current.revision,
+          "restore",
         );
         await cachePrivacySessionKey(resolved.unlocked);
         return { status: "already-current" };
@@ -424,7 +426,7 @@ export async function restorePrivacyRecovery(
       };
       assertCurrentMasterAuthorization(expectedEpoch);
       await savePrivacyVault(next);
-      await markPrivacyRecoveryBackedUp(next.keyId, next.revision);
+      await markPrivacyRecoveryBackedUp(next.keyId, next.revision, "restore");
       await cachePrivacySessionKey(resolved.unlocked);
       return { status: "restored" };
     } finally {

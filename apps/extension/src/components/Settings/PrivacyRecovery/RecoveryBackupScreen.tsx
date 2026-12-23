@@ -38,10 +38,9 @@ export function RecoveryBackupScreen(props: Props) {
   return (
     <VStack spacing={5} align="stretch">
       <ScreenSection
-        title="Back up your Shield phrase"
         description={props.replacement
-          ? "Save the current phrase before replacing it. You may need it to recover the Shield balance below."
-          : "Enter your main password to reveal the separate phrase used only for Shield."}
+          ? "Save your current phrase before replacing it. You may need it to recover this balance."
+          : !props.phrase && "Enter your password to reveal the recovery phrase used only for Shield."}
       >
         <VStack spacing={4} align="stretch">
           {props.replacement ? <ShieldBalanceSummary portfolio={props.portfolio} /> : null}
@@ -55,7 +54,7 @@ export function RecoveryBackupScreen(props: Props) {
             />
           ) : (
             <FormControl isInvalid={!!props.error}>
-              <FormLabel>Main password</FormLabel>
+              <FormLabel>Password</FormLabel>
               <InputGroup>
                 <Input
                   ref={props.passwordRef}
@@ -83,6 +82,7 @@ export function RecoveryBackupScreen(props: Props) {
           )}
         </VStack>
       </ScreenSection>
+      {props.phrase && props.error && <Text role="alert" color="status.error.emphasis" fontSize="sm">{props.error}</Text>}
       {props.phrase ? (
         <Text color="status.warning.emphasis" fontSize="sm" fontWeight="600">
           Keep this phrase offline. WalletChan cannot recover it for you.

@@ -240,6 +240,8 @@ function Settings({
         onCancel={() => returnFromLeaf("biometricUnlock")}
       />
     );
+  } else if (tab === "privacyBackup") {
+    body = <PrivacyRecoverySettings directBackup onBack={close} />;
   } else if (tab === "privacyRecovery") {
     body = <PrivacyRecoverySettings onBack={() => returnFromLeaf("privacyRecovery")} />;
   } else if (tab === "appearance") {
