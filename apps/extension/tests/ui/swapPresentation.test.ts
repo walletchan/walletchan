@@ -187,7 +187,8 @@ test("Swap initializes a generic entry from the cached top portfolio token", asy
   assert.match(picker, /selectPortfolioTokensForInteraction\(/u);
   assert.match(data, /setHoldingsAllChains\(interactiveTokens\)/u);
   assert.match(picker, /enrich: false/u);
-  assert.match(view, /pickDefaultSwapSellToken\([\s\S]*?holdingsAllChains,[\s\S]*?selectableChainIds/u);
+  assert.match(view, /pinnedIds === null/u);
+  assert.match(view, /pickDefaultSwapSellToken\(holdingsAllChains, undefined, eligibleIds, pinnedIds\)/u);
   assert.match(view, /setSellChainId\(cachedTopToken\.chainId\)/u);
   assert.match(view, /setBuyChainId\(cachedTopToken\.chainId\)/u);
   assert.match(view, /resolveInitialSwapChainId\(initialChainId, initialSellToken, bunkerAccount\?\.chainId\)/u);

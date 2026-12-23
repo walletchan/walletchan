@@ -6,7 +6,8 @@ import type { PortfolioToken } from "@/chrome/portfolio/api";
 import { SWAP_SUPPORTED_CHAIN_IDS } from "@/constants/chainRegistry";
 import { getChainConfig } from "@/constants/chainConfig";
 import { useNetworks } from "@/contexts/NetworksContext";
-import { getNativeAssetMeta, getResolvedChainById } from "@/lib/chains";
+import { usePinnedNetworkIds } from "@/components/shared/NetworkSelector";
+import { getNativeAssetMeta, getResolvedChainById, getVisibleChains } from "@/lib/chains";
 import BridgeChainTokenModal from "./BridgeChainTokenModal";
 import SwapConfirmation from "./SwapConfirmation";
 import { RescueSwapConfirmation } from "./RescueSwap";
@@ -62,17 +63,21 @@ function SwapView({
     isSwapSupported: multiple || SWAP_SUPPORTED_CHAIN_IDS.has(sellChainId),
     initialSellToken,
   });
+  const pinnedIds = usePinnedNetworkIds(!initialSellToken && !sellToken);
   const autoSelectedSellRef = useRef(Boolean(initialSellToken));
   useEffect(() => {
     if (autoSelectedSellRef.current || initialSellToken || sellToken ||
-      holdingsAllChains.length === 0) return;
-    const cachedTopToken = pickDefaultSwapSellToken(holdingsAllChains, undefined, selectableChainIds);
+      pinnedIds === null || holdingsAllChains.length === 0) return;
+    const eligibleIds = new Set(getVisibleChains(networksInfo, accountType, bunkerAccount?.chainId)
+      .map(chain => chain.chainId)
+      .filter(id => !selectableChainIds || selectableChainIds.has(id)));
+    const cachedTopToken = pickDefaultSwapSellToken(holdingsAllChains, undefined, eligibleIds, pinnedIds);
     if (!cachedTopToken) return;
     autoSelectedSellRef.current = true;
     setSellChainId(cachedTopToken.chainId);
     setBuyChainId(cachedTopToken.chainId);
     setSellToken(cachedTopToken);
-  }, [holdingsAllChains, initialSellToken, selectableChainIds, sellToken, setSellToken]);
+  }, [holdingsAllChains, initialSellToken, selectableChainIds, sellToken, setSellToken, pinnedIds, networksInfo, accountType, bunkerAccount?.chainId]);
   const amount = useSwapAmount(sellToken, resumeSwap ? formatUnits(BigInt(resumeSwap.context.sell.amount), resumeSwap.context.sell.decimals) : undefined);
   const buyToken = useBuyTokenData({
     buyChainId,

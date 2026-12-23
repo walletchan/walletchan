@@ -40,12 +40,13 @@ generic cached-token default to that verified set.
 
 Both cards use Send's shared asset selector above the amount and conversion.
 The pay card puts the compact slider between the amount and balance. The network button opens
-a searchable list ordered by portfolio value, followed by Ethereum and then
+a searchable list ordered by pins, then portfolio value, followed by Ethereum and then
 the remaining unfunded networks alphabetically. The token button opens holdings and
 catalog discovery for the selected network. The network browser is the shared
 wallet selector also used by Send and homepage portfolio filtering. A
-generic Swap entry starts from the highest-value funded token in the cached
-portfolio, while asset-row entry continues to honor its explicit token. The
+generic Swap entry chooses the highest-value holding on the first eligible
+pinned network with funds. If none qualifies, it uses the highest-value funded
+holding across eligible networks. Asset-row entry honors its explicit token. The
 asset-row token is seeded synchronously from the navigation payload so its
 symbol, logo, balance, and price render on the first Swap frame; catalog and
 onchain hydration refresh that same selected asset afterward. The

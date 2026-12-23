@@ -9,9 +9,9 @@ async function loadPins() {
   return readNetworkPins((await chrome.storage.local.get(key))[key]);
 }
 
-export function useNetworkPins(enabled: boolean) {
-  const [ids, setIds] = useState(empty);
-  const toast = useThemedToast();
+/** null until the initial read settles, so defaults never race the saved order. */
+export function usePinnedNetworkIds(enabled: boolean) {
+  const [ids, setIds] = useState<number[] | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
@@ -33,6 +33,13 @@ export function useNetworkPins(enabled: boolean) {
     };
   }, [enabled]);
 
+  return enabled ? ids : empty;
+}
+
+export function useNetworkPins(enabled: boolean) {
+  const pinnedIds = usePinnedNetworkIds(enabled) ?? empty;
+  const toast = useThemedToast();
+
   async function togglePin(chainId: number) {
     try {
       // Serialize edits across the popup and side panel. The change event
@@ -46,5 +53,5 @@ export function useNetworkPins(enabled: boolean) {
     }
   }
 
-  return { pinnedIds: enabled ? ids : empty, togglePin };
+  return { pinnedIds, togglePin };
 }
