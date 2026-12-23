@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { encodeAbiParameters, encodeEventTopics, parseAbi } from "viem";
 
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
+import { resolveDirectAccount } from "../../src/chrome/privacy/withdrawals/direct";
 import { generateVaultKey, importVaultKey } from "../../src/chrome/crypto";
 import type { PrivacyCommitmentDetailsV1 } from "../../src/chrome/privacy/commitments/types";
 import {
@@ -33,6 +35,7 @@ import {
   isNonSubmittedPrivacyUnshield,
   isWalletRejectedPrivacyUnshield,
   isValidPrivacyUnshieldDetails,
+  isValidPrivacyUnshieldSummary,
   isValidStoredPrivacyUnshield,
   type PrivacyUnshieldDetailsV1,
   type PrivacyUnshieldSummaryV1,
@@ -318,6 +321,51 @@ test("receiver-paid Unshield releases definite non-submissions but preserves amb
     }, false),
     null,
   );
+});
+
+test("direct Unshield pins the selected Shell account, address and type", async () => {
+  const shell = {
+    id: "shell-1",
+    type: "keycardShell" as const,
+    address: RECIPIENT,
+    createdAt: 1,
+    deviceId: "0123abcd",
+    hdPath: "m/44'/60'/0'/0/0",
+    hdIndex: 0,
+  };
+  const harness = createChromeStorageHarness({ local: { accounts: [shell] } });
+  try {
+    const request = {
+      accountId: shell.id,
+      accountAddress: shell.address,
+      accountType: shell.type,
+    };
+    assert.deepEqual(await resolveDirectAccount(request), shell);
+    const { summary } = recordFixture();
+    assert.equal(isValidPrivacyUnshieldSummary({
+      ...summary,
+      ...request,
+      method: "direct",
+      relayerName: "None",
+      netRecipientAmountWei: summary.amountWei,
+      relayFeeWei: "0",
+      feeBPS: "0",
+      gasLimit: "650000",
+      maxFeePerGas: "1000000000",
+      gasFeeEstimateWei: "650000000000000",
+    }), true);
+    for (const change of [
+      { accountId: "shell-2" },
+      { accountAddress: DEPOSITOR },
+      { accountType: "ledger" as const },
+    ]) {
+      await assert.rejects(resolveDirectAccount({ ...request, ...change }), {
+        code: "account-unavailable",
+      });
+    }
+  } finally {
+    harness.restore();
+  }
 });
 
 test("Private Activity suppresses only explicit wallet-rejected Unshield attempts", () => {

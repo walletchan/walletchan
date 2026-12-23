@@ -9,7 +9,7 @@ export type SwapAccountType =
   | "bankr"
   | "privateKey"
   | "seedPhrase"
-  | "ledger"
+  | "ledger" | "keycardShell"
   | "trezor" | "gridplus"
   | "impersonator"
   | "safe"

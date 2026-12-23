@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="screenshot-review">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Screenshot review</title>
+<style>
+:root{color-scheme:dark;--bg:#101114;--fg:#f3f1ec;--sub:#a7a9b2;--line:#303136;--control:#222429;--gold:#ffb54c;--ok:#85dfb4;--warn:#ffb381;--bad:#ff9397;--panel:#16171b;--inset:#0b0c0f;--muted-text:#898d99;--active:#30271c;--dot:#ffffff0b;--gap:clamp(20px,3vw,44px)}
+:root[data-skin=light]{color-scheme:light;--bg:#f7f7f5;--fg:#1c1d20;--sub:#565965;--line:#d9d9d7;--control:#e8e8e6;--gold:#985500;--ok:#18754f;--warn:#a64b18;--bad:#ac273a;--panel:#fff;--inset:#ededeb;--muted-text:#666a75;--active:#ffedcf;--dot:#0000000c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,select,a,summary{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button,select{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:550;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);transition:background .13s,color .13s}
+button:disabled{opacity:.4;cursor:default}
+button:hover:not(:disabled),select:hover,nav a:hover,summary:hover{background:var(--control);color:var(--fg)}
+button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+svg{width:16px;height:16px;flex:none;vertical-align:middle;stroke:currentColor;stroke-width:1.65;fill:none;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
+#app{height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);max-width:1490px;margin:auto}
+header,.flex,footer,.tools,.section-name,.label,.zoom{display:flex;align-items:center;gap:12px}
+header{padding:0 25px;height:64px;border-bottom:1px solid var(--line)}
+header strong{font-size:15px;letter-spacing:-.32px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .project{color:var(--sub);font-weight:500}
+#mark{color:var(--gold);display:flex}
+#mark svg{width:25px;height:25px}
+.spacer{flex:1}
+.slash{color:var(--muted-text);opacity:.65}
+.meta,.numbers,figcaption,p,dd{color:var(--sub)}
+.meta,.numbers,figcaption{font-size:12px}
+.numbers,.num,.meta{font-variant-numeric:tabular-nums}
+.icon{padding:8px;min-width:35px}
+#work{min-height:0;display:grid;grid-template-columns:224px minmax(0,1fr)}
+nav{overflow:auto;border-right:1px solid var(--line);padding:22px 13px;scrollbar-width:thin}
+nav details{margin:0 0 22px}
+summary{list-style:none;border-radius:6px}
+summary::-webkit-details-marker{display:none}
+.section-name,.kicker,.label,dt{font-size:10.5px;font-weight:650;letter-spacing:1.22px;text-transform:uppercase;color:var(--sub)}
+.section-name{gap:6px;justify-content:space-between;padding:6px 10px;margin-bottom:5px}
+.section-name svg{width:13px;transition:transform .15s}
+details:not([open]) .section-name svg{transform:rotate(-90deg)}
+nav a{display:flex;text-decoration:none;align-items:baseline;font-size:13px;gap:10px;line-height:1.35;color:var(--sub);border-radius:8px;padding:10px;margin:2px 0}
+.num{font-size:11px;color:var(--muted-text);min-width:15px}
+nav a[aria-current],nav a[aria-current] .num{background:var(--active);color:var(--gold);font-weight:600}
+nav a .name{flex:1}
+.dot{display:inline-block;background:currentColor;border-radius:100%;width:6px;height:6px;flex:none;align-self:center}
+.pass{color:var(--ok)}.partial,.finding{color:var(--warn)}.fail{color:var(--bad)}.pending{color:var(--muted-text)}
+#pane{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;min-height:0}
+main{overflow:auto;padding:28px var(--gap) 36px;scrollbar-width:thin;scrollbar-gutter:stable}
+main,nav{overflow-wrap:anywhere;overscroll-behavior:contain}
+.kicker{color:var(--gold)}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;text-transform:capitalize}
+h1{margin:6px 0 0;font-size:clamp(22px,2vw,27px);line-height:1.24;letter-spacing:-.65px}
+p{margin:7px 0 0;max-width:78ch;text-wrap:pretty}
+.tools{margin:18px 0 0;flex-wrap:wrap;gap:10px}
+.tools:empty,#notes:empty{display:none}
+.segment{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);background:var(--inset);border-radius:10px}
+.segment button{border:0;background:transparent;color:var(--sub);border-radius:6px;min-width:64px;padding:5px 12px}
+.segment button[aria-pressed=true]{background:var(--control);color:var(--fg)}
+.variant{display:flex;align-items:center;gap:8px;color:var(--sub);font-size:12px;max-width:100%}
+select{color:var(--fg);max-width:100%;min-width:0}
+#shots{display:grid;gap:22px 16px;align-items:start;margin-top:22px}
+figure{margin:0;min-width:0}
+.label{justify-content:space-between;gap:6px;margin:0 2px 9px}
+.label .meta{font-size:11px;letter-spacing:.1px;font-weight:450;white-space:nowrap;text-transform:none;color:var(--muted-text)}
+.after{color:var(--gold)}
+.shot{position:relative;display:flex;align-items:flex-start;width:100%;padding:16px;border-radius:11px;border:1px solid var(--line);background-color:var(--panel);background-image:radial-gradient(var(--dot) .8px,transparent 1px);background-size:12px 12px;cursor:zoom-in;overflow:hidden}
+.shot:hover:not(:disabled){background-color:var(--panel);border-color:var(--muted-text)}
+.shot img{display:block;max-width:100%;height:auto;border-radius:5px;outline:1px solid var(--line)}
+.shot .expand{position:absolute;right:10px;top:10px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:7px;opacity:0;transition:opacity .15s}
+.shot:hover .expand,.shot:focus-visible .expand{opacity:1}
+figcaption{margin:8px 2px 0;line-height:1.5}
+#notes{border-top:1px solid var(--line);margin-top:24px;padding-top:18px;display:grid;gap:14px}
+dl{margin:0;display:grid;gap:9px 18px;grid-template-columns:100px 1fr}
+dt{padding-top:3px}dd{margin:0}
+.finding{border-left:2px solid;padding-left:12px;font-size:13px}
+#notes summary{padding:7px 0;color:var(--sub);font-size:13px}
+#notes summary:before{content:'+ ';color:var(--gold)}
+#notes details[open] summary:before{content:'− '}
+pre{background:var(--inset);border-radius:8px;white-space:pre-wrap;padding:14px;overflow:auto;font-size:12px}
+.links{display:flex;flex-wrap:wrap;gap:12px}
+.links a{color:var(--gold);font-size:13px;text-decoration:none}
+.links a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);padding:12px var(--gap);justify-content:space-between}
+footer .numbers{display:flex;gap:10px;align-items:center}
+meter{width:86px;height:5px;appearance:none;background:var(--line);border:0;border-radius:10px}
+meter::-webkit-meter-bar{border:0;background:var(--line);height:5px}
+meter::-webkit-meter-optimum-value{background:var(--gold)}
+meter::-moz-meter-bar{background:var(--gold)}
+#mobile{display:none}
+dialog{color:var(--fg);background:var(--inset);border:none;padding:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden}
+dialog[open]{display:grid;grid-template-rows:auto 1fr}
+.zoom{flex-wrap:wrap;padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--line);gap:6px}
+#photoTitle{flex:1;min-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:12px}
+#scale{min-width:64px}
+#canvas{overflow:hidden;position:relative;touch-action:none;cursor:grab;user-select:none}
+#canvas:active{cursor:grabbing}
+#photo{position:absolute;top:0;left:0;transform-origin:0 0;pointer-events:none;max-width:none}
+@media(max-width:940px){
+#work{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+nav{display:none}
+#mobile{display:block;padding:10px var(--gap);border-bottom:1px solid var(--line)}
+#mobile select{width:100%}
+header{height:53px;padding:0 var(--gap);gap:9px}
+main{padding-top:21px}
+}
+@media(max-width:620px){
+:root{--gap:15px}
+header .meta,.project,.slash,meter{display:none}
+main{scrollbar-gutter:auto}
+.shot{padding:7px}
+#shots{gap:20px 10px}
+.zoom{padding:10px}
+#photoTitle{flex-basis:100%}
+footer{gap:6px}
+footer button{padding:8px}
+dl{grid-template-columns:1fr;gap:4px}
+dd{margin-bottom:6px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+<span id="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 9V5a2 2 0 0 1 2-2h4m6 0h4a2 2 0 0 1 2 2v4m0 6v4a2 2 0 0 1-2 2h-4m-6 0H5a2 2 0 0 1-2-2v-4"/><path d="M8 8h8v8H8z"/></svg></span>
+<strong class="project" id="project"></strong><span class="slash">/</span><strong id="title"></strong>
+<span class="spacer"></span><span class="meta" id="count"></span><button id="skin" class="icon"></button>
+</header>
+<div id="work">
+<nav aria-label="Review sections"></nav>
+<div id="mobile"><select aria-label="Jump to screen" id="jump"></select></div>
+<div id="pane">
+<main tabindex="0">
+<div id="summary" aria-live="polite"></div>
+<div class="tools"></div>
+<div id="shots"></div>
+<div id="notes"></div>
+</main>
+<footer><button id="prev" aria-keyshortcuts="ArrowLeft">Previous</button><span class="numbers"><span id="position"></span><meter aria-label="Review position" min="0"></meter></span><button id="next" aria-keyshortcuts="ArrowRight">Next</button></footer>
+</div>
+</div>
+</div>
+<dialog aria-labelledby="photoTitle">
+<div class="zoom"><strong id="photoTitle"></strong>
+<button id="out" class="icon" aria-label="Zoom out">−</button>
+<button id="scale" title="Actual pixels" aria-label="Actual pixels"></button>
+<button id="in" class="icon" aria-label="Zoom in">+</button>
+<button id="fit">Fit</button><button class="icon" id="close" aria-label="Close image">✕</button></div>
+<div id="canvas" tabindex="0" aria-label="Drag or use arrow keys to pan. Use plus and minus to zoom."><img id="photo" draggable="false" alt=""></div>
+</dialog>
+<script type="application/json" id="data">%%REPORT_DATA%%</script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const data = JSON.parse($('#data').textContent);
+const rows = [], anchors = [], nav = $('nav'), jump = $('#jump'), main = $('main');
+const labels = {'multi-surface':'Surfaces', comparison:'Comparison', walkthrough:'Walkthrough', qa:'QA', gallery:'Gallery'};
+let at = 0, preferred = data.defaultVariant, side = 'both';
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+function icon(d) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.setAttribute('aria-hidden','true');
+  const path = document.createElementNS(svg.namespaceURI,'path');
+  path.setAttribute('d',d);
+  svg.append(path);
+  return svg;
+}
+function skin(light) {
+  document.documentElement.dataset.skin = light ? 'light' : 'dark';
+  const btn = $('#skin');
+  btn.title = 'Switch review to ' + (light ? 'dark' : 'light');
+  btn.setAttribute('aria-label', btn.title);
+  btn.replaceChildren(icon(light ? 'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z' :
+    'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5'));
+  btn.onclick = () => skin(!light);
+}
+skin(false);
+$('#project').textContent = data.project || 'Review';
+$('#title').textContent = document.title = data.title;
+const count = Object.keys(data.assets).length;
+$('#count').textContent = count + (count === 1 ? ' screenshot' : ' screenshots');
+for (const section of data.sections) {
+  const group = el('details'), head = el('summary',section.title,'section-name'), options = el('optgroup');
+  head.append(icon('M5 9l7 7 7-7'));
+  group.open = true;
+  group.append(head);
+  options.label = section.title;
+  section.scenarios.forEach((row,i) => {
+    const a = el('a'), number = String(rows.length + 1).padStart(2,'0');
+    row.step = i+1;
+    row.section = section.title;
+    a.href = '#'+row.id;
+    a.append(el('span',number,'num'),el('span',row.title,'name'));
+    if (row.status || row.findings.length) {
+      const dot = el('span','','dot '+(row.status || 'partial'));
+      dot.title = row.status || 'Finding';
+      dot.setAttribute('role','img');
+      dot.setAttribute('aria-label',dot.title);
+      a.append(dot);
+    }
+    group.append(a);
+    options.append(new Option(number+'   '+row.title,row.id));
+    rows.push(row);
+    anchors.push(a);
+  });
+  nav.append(group);
+  jump.append(options);
+}
+function go(index) {
+  if (rows[index]) location.hash = rows[index].id;
+}
+jump.onchange = () => location.hash = jump.value;
+$('#prev').prepend(icon('M14 6l-6 6 6 6'));
+$('#next').append(icon('M10 6l6 6-6 6'));
+$('#prev').onclick = () => go(at-1);
+$('#next').onclick = () => go(at+1);
+$('footer').hidden = rows.length === 1;
+$('meter').max = rows.length;
+const shots = $('#shots'), notes = $('#notes'), tools = $('.tools');
+function draw() {
+  const row = rows[at], summary = $('#summary');
+  const eyebrow = el('div','','flex');
+  const step = row.mode === 'walkthrough' ? 'Step '+String(row.step).padStart(2,'0') : labels[row.mode];
+  eyebrow.append(el('span',row.section+'  /  '+step,'kicker'));
+  if (row.status) {
+    const status = el('span',row.status,'status '+row.status);
+    status.prepend(el('span','','dot'));
+    eyebrow.append(status);
+  }
+  summary.replaceChildren(eyebrow,el('h1',row.title));
+  if (row.description || row.action) summary.append(el('p',row.description || row.action));
+  tools.replaceChildren();
+  const variants = [...new Set(row.shots.map(s=>s.variant))];
+  let current = variants.includes(preferred) ? preferred : variants[0];
+  const comparison = row.mode === 'comparison';
+  function images() {
+    const list = row.shots.filter(s=>s.variant===current);
+    if (comparison) list.sort((a,b)=>a.side==='before' ? -1 : 1);
+    shots.replaceChildren();
+    for (const shot of list) {
+      if (comparison && side !== 'both' && shot.side !== side) continue;
+      const figure = el('figure'), label = shot.label || (comparison ? '' : row.title);
+      const name = [shot.side, label].filter(Boolean).join(' · ');
+      const line = el('div','','label');
+      const dimensions = el('span','','meta');
+      line.append(el('span',name,shot.side),dimensions);
+      const b = el('button','','shot'), img = el('img');
+      img.alt = shot.alt || name;
+      b.setAttribute('aria-label','Inspect '+name);
+      b.setAttribute('aria-haspopup','dialog');
+      img.onload = () => {
+        dimensions.textContent = img.naturalWidth+' × '+img.naturalHeight;
+        layout();
+      };
+      img.onerror = () => {dimensions.textContent = 'Decode failed'; b.disabled=true};
+      img.src = data.assets[shot.asset];
+      const expand = el('span','','expand');
+      expand.append(icon('M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5'));
+      b.append(img,expand);
+      b.onclick = () => inspect(img,name);
+      figure.append(line,b);
+      if (shot.caption) figure.append(el('figcaption',shot.caption));
+      shots.append(figure);
+    }
+    for (const button of tools.querySelectorAll('[data-side]')) button.setAttribute('aria-pressed',button.dataset.side===side);
+    layout();
+  }
+  if (comparison) {
+    const seg = el('div','','segment');
+    seg.setAttribute('role','group');
+    seg.setAttribute('aria-label','Compare versions');
+    for (const label of ['Before','Both','After']) {
+      const b = el('button',label);
+      b.dataset.side = label.toLowerCase();
+      b.onclick = () => {side=b.dataset.side; images()};
+      seg.append(b);
+    }
+    tools.append(seg);
+  }
+  if (variants.length>1) {
+    const label = el('label',data.variantLabel || 'Variant','variant'), select = el('select');
+    variants.forEach(v=>select.add(new Option(v,v)));
+    select.value = current;
+    select.onchange = () => { preferred = current = select.value; images() };
+    label.append(select);
+    tools.append(label);
+  }
+  images();
+  notes.replaceChildren();
+  for (const text of row.findings) notes.append(el('div',text,'finding'));
+  const fields = el('dl');
+  for (const key of ['action','expected','observed','changes','evidence']) {
+    const value = row[key] || (key === 'evidence' && data.evidence);
+    if (value && (key!=='action' || row.description)) fields.append(el('dt',key),el('dd',value));
+  }
+  if (fields.children.length) notes.append(fields);
+  if (row.links.length) {
+    const links = el('div','','links');
+    for (const id of row.links) {
+      const link = el('a',rows.find(r=>r.id===id).title+' →');
+      link.href = '#'+id;
+      links.append(link);
+    }
+    notes.append(links);
+  }
+  if (row.details) {
+    const more = el('details');
+    more.append(el('summary','Technical details'),el('pre',row.details));
+    notes.append(more);
+  }
+}
+function layout() {
+  const imgs = [...shots.querySelectorAll('img')];
+  if (!imgs.length || imgs.some(i=>!i.naturalWidth)) return;
+  const gallery = rows[at].mode === 'gallery';
+  const wide = imgs.some(i=>i.naturalWidth/i.naturalHeight>1.15);
+  const min = gallery ? (wide?440:252) : (wide?560:315);
+  let cols = Math.min(imgs.length, Math.max(1,Math.floor((shots.clientWidth+16)/(min+16))));
+  if (imgs.length===3 && cols===2 && !gallery) cols=1;
+  shots.style.gridTemplateColumns = 'repeat('+cols+',minmax(0,1fr))';
+  // Leave room for the caption bar and frame without shrinking tall captures to thumbnails.
+  const top = shots.getBoundingClientRect().top-main.getBoundingClientRect().top+main.scrollTop;
+  const maxH = gallery ? 470 : Math.max(main.clientWidth<600 ? 440 : 490, main.clientHeight-top-78);
+  const fit = Math.min(1,...imgs.map(img=>maxH/img.naturalHeight));
+  for (const img of imgs) {
+    const ratio = img.naturalWidth / img.naturalHeight;
+    img.style.width = Math.round(rows[at].mode==='comparison' ? img.naturalWidth*fit :
+      Math.min(img.naturalWidth,Math.max(ratio<.83?264:680,maxH*ratio)))+'px';
+  }
+}
+new ResizeObserver(layout).observe(main);
+function route() {
+  at = Math.max(0,rows.findIndex(r=>'#'+r.id===location.hash));
+  const a = anchors[at];
+  if (dialog.open) dialog.close();
+  for (const item of anchors) item.removeAttribute('aria-current');
+  a.setAttribute('aria-current','page');
+  a.parentElement.open = true;
+  if (nav.contains(document.activeElement) && document.activeElement.matches('a')) a.focus({preventScroll:true});
+  a.scrollIntoView({block:'nearest'});
+  jump.value = rows[at].id;
+  $('#prev').disabled = at===0;
+  $('#next').disabled = at===rows.length-1;
+  $('#position').textContent = (at+1)+' / '+rows.length;
+  $('meter').value = at+1;
+  draw();
+  main.scrollTop = 0;
+}
+const dialog = $('dialog'), canvas = $('#canvas'), photo = $('#photo');
+let x=0, y=0, scale=1, drag;
+function move(dx,dy) {
+  const clamp = (v,space)=>Math.min(Math.max(0,space),Math.max(Math.min(0,space),v));
+  const w = canvas.clientWidth - photo.naturalWidth*scale;
+  const h = canvas.clientHeight - photo.naturalHeight*scale;
+  x = w>=0 ? w/2 : clamp(x+dx,w);
+  y = h>=0 ? h/2 : clamp(y+dy,h);
+  photo.style.transform = 'translate('+x+'px,'+y+'px) scale('+scale+')';
+  $('#scale').textContent = Math.round(scale*100)+'%';
+}
+function zoom(value, cx=canvas.clientWidth/2, cy=canvas.clientHeight/2) {
+  const next = Math.min(10,Math.max(.01,value));
+  x = cx-(cx-x)*next/scale;
+  y = cy-(cy-y)*next/scale;
+  scale=next;
+  move(0,0);
+}
+function fit() {
+  if (dialog.open && photo.naturalWidth) zoom(Math.min(1,canvas.clientWidth/photo.naturalWidth,canvas.clientHeight/photo.naturalHeight));
+}
+function inspect(img,title) {
+  $('#photoTitle').textContent = title;
+  photo.alt = img.alt;
+  photo.onload = null;
+  photo.src = img.src;
+  dialog.showModal();
+  canvas.focus();
+  if (photo.complete && photo.naturalWidth) fit();
+  else photo.onload = fit;
+}
+$('#fit').onclick = fit;
+$('#scale').onclick = ()=>zoom(1);
+$('#in').onclick = ()=>zoom(scale*1.35);
+$('#out').onclick = ()=>zoom(scale/1.35);
+$('#close').onclick = ()=>dialog.close();
+dialog.onclose = ()=>{drag=null;photo.removeAttribute('src')};
+canvas.onwheel = e=>{
+  e.preventDefault();
+  const r = canvas.getBoundingClientRect();
+  zoom(scale*Math.exp(-e.deltaY*.002),e.clientX-r.left,e.clientY-r.top);
+};
+canvas.ondblclick = ()=>scale===1?fit():zoom(1);
+canvas.onpointerdown = e=>{drag=e;canvas.setPointerCapture(e.pointerId)};
+canvas.onpointermove = e=>{
+  if (!drag || drag.pointerId!==e.pointerId) return;
+  move(e.clientX-drag.clientX,e.clientY-drag.clientY);
+  drag=e;
+};
+canvas.onlostpointercapture = ()=>drag=null;
+window.addEventListener('resize',fit);
+window.addEventListener('keydown',e=>{
+  if (e.altKey || e.ctrlKey || e.metaKey || e.target.matches('select,input,textarea')) return;
+  if (dialog.open) {
+    if (['+','=','-'].includes(e.key)) zoom(e.key==='-' ? scale/1.35 : scale*1.35);
+    if (e.key.startsWith('Arrow')) {
+      e.preventDefault();
+      move(e.key==='ArrowLeft'?50:e.key==='ArrowRight'?-50:0,e.key==='ArrowUp'?50:e.key==='ArrowDown'?-50:0);
+    }
+  } else if (['ArrowLeft','ArrowRight'].includes(e.key)) {
+    e.preventDefault();
+    go(at+(e.key==='ArrowLeft'?-1:1));
+  }
+});
+window.addEventListener('hashchange',route);
+route();
+</script>
+</body>
+</html>

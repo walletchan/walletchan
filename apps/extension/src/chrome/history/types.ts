@@ -145,7 +145,7 @@ export interface CompletedTransaction {
   broadcastUncertain?: boolean;
   error?: string;
   jobId?: string;
-  accountType?: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor" | "gridplus" | "impersonator";
+  accountType?: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus" | "impersonator";
   functionName?: string;
   gasData?: GasData;
   swapMeta?: SwapMeta;

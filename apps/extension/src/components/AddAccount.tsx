@@ -165,7 +165,7 @@ function AddAccount({
 
   const handleAccountTypeSelect = useCallback(
     async (type: AccountType) => {
-      if (type === "ledger" || type === "trezor" || type === "gridplus") {
+      if (type === "ledger" || type === "trezor" || type === "gridplus" || type === "keycardShell") {
         await openHardwareSetupTab(type);
         return;
       }

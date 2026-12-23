@@ -2,7 +2,7 @@ export type ApprovalCleanupEoaAccountType =
   | "bankr"
   | "privateKey"
   | "seedPhrase"
-  | "ledger"
+  | "ledger" | "keycardShell"
   | "trezor" | "gridplus"
   | "impersonator";
 

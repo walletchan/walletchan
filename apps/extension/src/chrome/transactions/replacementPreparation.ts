@@ -184,7 +184,7 @@ export async function prepareTransactionReplacement(
       if (
         account.type !== "privateKey" &&
         account.type !== "seedPhrase" &&
-        account.type !== "ledger" &&
+        account.type !== "ledger" && account.type !== "keycardShell" &&
         account.type !== "trezor" && account.type !== "gridplus"
       ) {
         return { success: false, error: "Transaction account cannot be replaced" };

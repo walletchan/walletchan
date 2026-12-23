@@ -18,7 +18,7 @@ export type ChainAccountType =
   | "bankr"
   | "privateKey"
   | "seedPhrase"
-  | "ledger"
+  | "ledger" | "keycardShell"
   | "trezor" | "gridplus"
   | "impersonator"
   | "safe"

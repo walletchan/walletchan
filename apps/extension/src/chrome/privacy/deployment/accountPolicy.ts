@@ -5,7 +5,7 @@ import { getAccountTypeCapabilities } from "../../hardware/accountCapabilities";
 
 export type PrivacyPoolsMutationAccountType = Extract<
   AccountType,
-  "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor" | "gridplus"
+  "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus"
 >;
 
 export type PrivacyPoolsMutationAccount = Extract<

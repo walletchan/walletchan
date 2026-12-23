@@ -6,7 +6,7 @@ used unchanged for both the compact identifier and wordmark. Its upstream viewBo
 ratio is preserved; the shared mask applies the active foreground theme color.
 Brand guidance: [official GridPlus assets](https://docs.gridplus.io/resources/gridplus-brand-assets).
 
-Initial onboarding uses the same component with a public selection callback and the shared onboarding canvas supplied by `pages/onboarding/GridPlusOnboardingStep.tsx`. The password step consumes only its public ticket; background finalization owns credentials, import and rollback.
+Initial onboarding uses the same component with a public selection callback and the shared onboarding canvas supplied by `pages/onboarding/HardwareSetupStep.tsx`. The password step consumes only its public ticket; background finalization owns credentials, import and rollback.
 
 GridPlus uses the standard confirmation screen before hardware signing.
 

@@ -1,5 +1,7 @@
+import { shellBrand } from "@/components/KeycardShell/brand";
+import { HardwareWalletLogo } from "@/components/HardwareWallet/HardwareWalletLogo";
 import { GridPlusLogo } from "@/components/GridPlus/GridPlusLogo";
-import { GRIDPLUS_BUILD_ENABLED } from "@/app/buildFeatures";
+import { KEYCARD_SHELL_BUILD_ENABLED, GRIDPLUS_BUILD_ENABLED } from "@/app/buildFeatures";
 import {
   Button,
   Flex,
@@ -22,7 +24,7 @@ export type AccountType =
   | "bankr"
   | "privateKey"
   | "seedPhrase"
-  | "ledger"
+  | "ledger" | "keycardShell"
   | "trezor" | "gridplus"
   | "impersonator"
   | "safe"
@@ -69,6 +71,7 @@ const accountTypes = [
     iconBg: "surface.sunken",
     iconColor: "fg.primary",
   },
+  { type: "keycardShell" as const, title: "Keycard Shell", icon: null, iconBg: "surface.sunken", iconColor: "fg.primary" },
   { type: "gridplus" as const, title: "Gridplus", icon: null, iconBg: "surface.sunken", iconColor: "fg.primary" },
   {
     type: "safe" as const,
@@ -107,7 +110,7 @@ export function AddAccountTypeGrid({
   return (
     <SimpleGrid columns={2} spacing={3}>
       {accountTypes
-        .filter(({ type }) => (type !== "trezor" || TREZOR_BUILD_ENABLED) && (type !== "gridplus" || GRIDPLUS_BUILD_ENABLED))
+        .filter(({ type }) => (type !== "trezor" || TREZOR_BUILD_ENABLED) && (type !== "gridplus" || GRIDPLUS_BUILD_ENABLED) && (type !== "keycardShell" || KEYCARD_SHELL_BUILD_ENABLED))
         .map(
         ({
           type,
@@ -148,7 +151,7 @@ export function AddAccountTypeGrid({
                 bg={iconBg}
                 color={iconColor}
               >
-                {type === "gridplus" ? <GridPlusLogo variant="lettermark" w="32px" /> : type === "ledger" ? (
+                {type === "keycardShell" ? <HardwareWalletLogo brand={shellBrand} variant="lettermark" h="24px" /> : type === "gridplus" ? <GridPlusLogo variant="lettermark" w="32px" /> : type === "ledger" ? (
                   <LedgerLogo variant="lettermark" w="20px" />
                 ) : type === "trezor" ? (
                   <TrezorLogo variant="lettermark" h="22px" />

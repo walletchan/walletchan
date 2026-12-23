@@ -18,10 +18,10 @@ import {
   handleTrezorScan,
 } from "../../trezor/accountHandlers";
 import { createBackgroundTrezorMessageRouter } from "../trezorRouter";
-import { handleConfirmTransactionAsyncLedger, handleConfirmTransactionAsyncGridPlus } from "../../ledger/transactionExecution";
+import { handleConfirmTransactionAsyncLedger, handleConfirmTransactionAsyncKeycardShell, handleConfirmTransactionAsyncGridPlus } from "../../ledger/transactionExecution";
 import { handleConfirmTransactionAsyncTrezor } from "../../trezor/transactionExecution";
 
-export const hardwareTransactionHandlers = { handleConfirmTransactionAsyncLedger, handleConfirmTransactionAsyncTrezor, handleConfirmTransactionAsyncGridPlus };
+export const hardwareTransactionHandlers = { handleConfirmTransactionAsyncLedger, handleConfirmTransactionAsyncKeycardShell, handleConfirmTransactionAsyncTrezor, handleConfirmTransactionAsyncGridPlus };
 
 export function composeHardwareRoutes() {
   const routeBackgroundLedgerMessage = createBackgroundLedgerMessageRouter({

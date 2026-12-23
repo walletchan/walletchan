@@ -38,6 +38,18 @@ export function useOnboardingController() {
   const [bankrDisplayName, setBankrDisplayName] = useState("");
   const [viewOnlyAddress, setViewOnlyAddress] = useState("");
   const [viewOnlyDisplayName, setViewOnlyDisplayName] = useState("");
+  const [shellSelection, setShellSelection] = useState<import("@/components/KeycardShell/Setup").ShellSelection | null>(null);
+  useEffect(() => {
+    if (!shellSelection) return;
+    const timeout = setTimeout(() => {
+      if (submittingRef.current) return;
+      setShellSelection(null);
+      setPassword("");
+      setConfirmPassword("");
+      setStep("keycardShell");
+    }, 600_000);
+    return () => clearTimeout(timeout);
+  }, [shellSelection]);
   const [ledgerSelection, setLedgerSelection] =
     useState<LedgerAccountSelection | null>(null);
   const [trezorSelection, setTrezorSelection] = useState<TrezorAccountSelection | null>(null);
@@ -277,12 +289,13 @@ export function useOnboardingController() {
   const clearCollectedSecrets = () => {
     setPrivateKey(""); setDerivedAddress(null); setCollectedMnemonic("");
     setCollectedSeedIndices([0]); setSeedGroupName(""); setSeedAccountDisplayName("");
-    setApiKey(""); setGridPlusSelection(null); setLedgerSelection(null); setTrezorSelection(null); setSafeSelection(null); setPassword(""); setConfirmPassword("");
+    setApiKey(""); setGridPlusSelection(null); setShellSelection(null); setLedgerSelection(null); setTrezorSelection(null); setSafeSelection(null); setPassword(""); setConfirmPassword("");
   };
   const handleBack = () => {
     if (submittingRef.current) return;
     setErrors({}); setPassword(""); setConfirmPassword("");
     if (step === "password" && !createNewWallet) {
+      if (accountTypeChoice === "keycardShell") setShellSelection(null);
       if (accountTypeChoice === "gridplus") setGridPlusSelection(null);
       setStep(ACCOUNT_SETUP_STEPS[accountTypeChoice]);
     } else {
@@ -320,7 +333,7 @@ export function useOnboardingController() {
         seedIndices: collectedSeedIndices,
         seedGroupName,
         seedAccountDisplayName,
-        ledgerSelection,
+        shellSelection, ledgerSelection,
         trezorSelection, gridPlusSelection, safeSelection,
         resolveAddress,
         importBunkers: async group => {
@@ -331,7 +344,7 @@ export function useOnboardingController() {
       setApiKey("");
       setPrivateKey("");
       setViewOnlyAddress("");
-      setLedgerSelection(null);
+      setShellSelection(null); setLedgerSelection(null);
       setTrezorSelection(null);
       setGridPlusSelection(null);
       setPassword("");
@@ -370,7 +383,7 @@ export function useOnboardingController() {
     setShowPassword, isSubmitting, isResolvingAddress, setCollectedMnemonic,
     setCollectedSeedIndices, setSeedGroupName, setSeedAccountDisplayName,
     gridPlusSelection, setGridPlusSelection,
-    ledgerSelection, setLedgerSelection, trezorSelection, setTrezorSelection, safeSelection, setSafeSelection,
+    setShellSelection, ledgerSelection, setLedgerSelection, trezorSelection, setTrezorSelection, safeSelection, setSafeSelection,
     errors, setErrors, handleContinue, handleBack, handleProgressStepClick,
     setupRecoveryError,
   };

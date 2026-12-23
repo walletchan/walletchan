@@ -27,8 +27,11 @@ network as well as the address before receiving assets.
 4. Under **Deploy on**, choose a network and wait for the Safe address and gas
    estimate.
 5. Under **Pay for deployment using**, choose an eligible private-key,
-   seed-phrase, Ledger or Trezor account with native currency on that network.
-6. Review the fee and select **Deploy**.
+   seed-phrase, Ledger, Trezor or Keycard Shell account with native currency
+   on that network.
+6. Review the fee and select **Deploy**. If you use Keycard Shell in Chromium,
+   scan the request with your Shell and approve it on the device. Select
+   **Scan signature** and show the signature QR to your computer’s camera.
 
 The deployment appears in Activity. If it is still pending, open
 **Account settings → View deployment** and use **Check deployment**. Wait for
@@ -84,9 +87,9 @@ For transactions after deployment, **Gas payer** offers two paths:
 - **This Bunker** pays its own native gas or uses an available supported fee
   token. This depends on the gas service and a sufficient balance. Review the
   maximum fee and any token approval.
-- An eligible private-key, seed-phrase, Ledger or Trezor account pays native
-  gas on the same network. Bankr, view-only and other contract accounts cannot
-  act as the external gas payer.
+- You can choose an external payer from the same account types you can use
+  for deployment. It pays native gas on the same network. Paying gas does
+  not make that account a Bunker owner.
 
 You can save a payer using **set default payer for future**. Hardware payers
 still require device approval. See [gas and fees](/transactions/gas-and-fees).

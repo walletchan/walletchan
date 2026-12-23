@@ -144,6 +144,7 @@ export async function handleRemoveAccount(
           );
         }
       }
+      if (account.type === "keycardShell") clearNoncesForAddress(account.address);
       if (account.type === "ledger") {
         clearNoncesForAddress(account.address);
         await removeLedgerDeviceIfUnused(

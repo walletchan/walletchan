@@ -6,9 +6,9 @@ import { parseTransaction, keccak256 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { createServer } from "vite";
 
-for (const provider of ["ledger", "trezor"] as const) test(`Bunker ${provider} preflight runs after device approval and blocks release on changes`, async () => {
+for (const provider of ["ledger", "trezor", "keycardShell"] as const) test(`Bunker ${provider} preflight runs after device approval and blocks release on changes`, async () => {
   const signer = privateKeyToAccount(`0x${"11".repeat(32)}`);
-  const account = { id: provider, type: provider, address: signer.address.toLowerCase(), deviceId: signer.address.toLowerCase(), hdPath: "m/44'/60'/0'/0/0", hdIndex: 0, createdAt: 1 };
+  const account = { id: provider, type: provider, address: signer.address.toLowerCase(), deviceId: provider === "keycardShell" ? "0123abcd" : signer.address.toLowerCase(), hdPath: "m/44'/60'/0'/0/0", hdIndex: 0, createdAt: 1 };
   const state = { account: { ...account }, events: [] as string[], changed: false, locked: false, resets: 0, onApproval: () => {},
     sign: async (raw: `0x${string}`) => {
       state.events.push("device approval"); state.onApproval();
@@ -23,6 +23,7 @@ for (const provider of ["ledger", "trezor"] as const) test(`Bunker ${provider} p
     plugins: [{ name: "bunker-ledger-device-boundary", enforce: "pre",
       resolveId(source, importer) {
         const file = importer?.split("?", 1)[0] ?? "";
+        if (file.endsWith("/ledger/signing.ts") && source === "../keycardShell/exchange") return "\0bunker-shell";
         if (file.endsWith("/ledger/signing.ts") && source === "./offscreenBridge") return "\0bunker-device";
         if (file.endsWith("/trezor/signing.ts") && source === "./offscreenBridge") return "\0bunker-trezor-device";
         if (file.endsWith("/safeBunker/payer.ts")) return ({ "../accountStorage": "\0bunker-account", "../accounts/localKeyResolver": "\0bunker-key",
@@ -54,6 +55,14 @@ for (const provider of ["ledger", "trezor"] as const) test(`Bunker ${provider} p
           export const signTrezorMessage = async () => { throw Error('unexpected'); };
           export const signTrezorTypedData = signTrezorMessage;
         `;
+        if (id === "\0bunker-shell") return s + `
+          import { keccak256 } from 'viem';
+          export const requestShellSignature = async (request, hash) => {
+            if (request.account.type !== "keycardShell" || request.kind !== 4 ||
+                request.chainId !== 84532 || hash !== keccak256(request.data)) throw Error("Wrong Shell request");
+            return s.sign(request.data);
+          };
+        `;
         if (id === "\0bunker-device") return s + "export const signLedgerTransaction = async input => s.sign(input.unsignedTx); export const signLedgerMessage = async () => { throw Error('unexpected'); }; export const signLedgerTypedData = signLedgerMessage;";
       },
     }],
@@ -62,6 +71,12 @@ for (const provider of ["ledger", "trezor"] as const) test(`Bunker ${provider} p
   globalThis.fetch = (async (_input, init) => {
     const request = JSON.parse(init!.body as string);
     assert.equal(request.method, "eth_sendRawTransaction");
+    const tx = parseTransaction(request.params[0]);
+    assert.equal(tx.nonce, 7);
+    assert.equal(tx.chainId, 84532);
+    assert.equal(tx.gas, 100000n);
+    assert.equal(tx.maxFeePerGas, 10n);
+    assert.equal(tx.maxPriorityFeePerGas, 1n);
     state.events.push("broadcast"); assert.equal(state.locked, true);
     return new Response(JSON.stringify({ jsonrpc: "2.0", id: request.id, result: keccak256(request.params[0]) }));
   }) as typeof fetch;
@@ -70,6 +85,13 @@ for (const provider of ["ledger", "trezor"] as const) test(`Bunker ${provider} p
     const input = { chainId: 84532, id: "request", payerId: account.id, payerAddress: account.address, to: signer.address, data: "0x", rpc: "https://fixture.example", gas: { gasLimit: "100000", maxFeePerGas: "10", maxPriorityFeePerGas: "1" },
       current: () => { if (state.changed) throw Error("Authentication changed"); },
       beforeBroadcast: async () => { state.events.push("final preflight and durable save"); assert.equal(state.locked, true); assert.ok(state.events.includes("device approval")); if (state.changed) throw Error("Safe owner changed during device approval"); } };
+    if (provider === "keycardShell") {
+      state.onApproval = () => { throw Error("Keycard Shell signing closed."); };
+      await assert.rejects(submitBunkerOuter(input), /signing closed/);
+      assert.deepEqual(state.events, ["device approval"]);
+      assert.equal(state.resets, 1);
+      state.events = []; state.resets = 0; state.onApproval = () => {};
+    }
     await submitBunkerOuter(input);
     assert.deepEqual(state.events, ["device approval", "final preflight and durable save", "broadcast"]);
     state.events = []; state.changed = true;

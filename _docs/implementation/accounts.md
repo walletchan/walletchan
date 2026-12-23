@@ -29,8 +29,7 @@ message type, signing path, or reveal permission changes.
   estimate refreshes for the resolved recipient or calldata; ERC-20 MAX remains
   the full token balance.
 
-The extension supports six distinct account models that can be used
-simultaneously:
+The following examples can coexist in a wallet. Hardware-specific behavior is described below.
 
 | Feature               | Private Key Account                 | Seed Phrase Account                   | Ledger Account                         | Impersonator Account                 | Safe Account                              | Bankr API Account          |
 | --------------------- | ----------------------------------- | ------------------------------------- | -------------------------------------- | ------------------------------------ | ----------------------------------------- | -------------------------- |
@@ -40,6 +39,26 @@ simultaneously:
 | Key Storage           | Private key encrypted locally       | Mnemonic + derived keys encrypted     | Keys remain on device; public metadata only | No secrets stored               | No Safe secret; verified public metadata | API key encrypted locally  |
 | Setup                 | Private key import or generate      | 12-word BIP39 import or generate      | Chrome WebHID pairing + address scan   | Address only                         | Discover or import an existing Safe       | API key + wallet address   |
 | Use Case              | Agent wallets, bots, standard usage | HD wallets, multiple derived accounts | Hardware-backed daily signing          | Viewing portfolio/dApps              | Shared-control multisig workflows         | Optional remote signing    |
+
+### Keycard Shell over QR
+
+Chromium supports air-gapped Ethereum import during onboarding and Add account.
+Scan the Ethereum account export. Hover over an address or copy it to compare
+the full address and path with Shell. The picker derives standard `/0/i` children or `/i` for the
+explicit Ledger Legacy wildcard. The private account channel carries
+`addKeycardShellAccounts` to the worker after master initialization.
+See [storage](../STORAGE.md#keycard-shell).
+
+The shared hardware confirmation handlers dispatch to the Shell exchange for
+personal messages, EIP-712, legacy and EIP-1559 transactions. Scan the displayed
+request with Shell, review on the device, then scan its signature with the
+computer camera. Cancelling on Shell alone cannot notify WalletChan. Use Cancel
+in the signing tab as well. Sequential calls require separate approvals.
+Raw signing, delegation, batches, token gas and sponsored transfers are disabled.
+Firefox import and signing are gated pending camera and lifecycle checks.
+
+See [the host and browser tests](../../apps/extension/scripts/keycard-shell/README.md)
+and [signature checks](../security/signatures.md#keycard-shell).
 
 ### Ledger Architecture
 

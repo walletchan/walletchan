@@ -1,3 +1,5 @@
+import { shellBrand } from "@/components/KeycardShell/brand";
+import { HardwareWalletAvatar } from "@/components/HardwareWallet/HardwareWalletAvatar";
 import { GridPlusAvatar } from "@/components/GridPlus/GridPlusAvatar";
 import ChainIcon from "@/components/ChainIcon";
 import { Box, Flex, Image } from "@chakra-ui/react";
@@ -59,6 +61,7 @@ export function AccountAvatar({
       />
     );
   }
+  if (account.type === "keycardShell") return <HardwareWalletAvatar brand={shellBrand} size={size} />;
   if (account.type === "ledger") {
     return <LedgerAvatar size={size} />;
   }

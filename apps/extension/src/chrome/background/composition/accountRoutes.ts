@@ -1,3 +1,4 @@
+import { addShellAccounts } from "../../keycardShell/import";
 import { getEnsRecipientHistory } from "../../ensBrowsing/recipientHistory";
 /** Dapp/session permission and master-gated account/secret route wiring. */
 
@@ -76,7 +77,7 @@ import { createBackgroundSafeAccountMessageRouter } from "../safeAccountRouter";
 import { routeBackgroundSafeProposalMessage } from "../safeProposalRouter";
 import type { PendingResolutionComposition } from "./pendingResolution";
 import { getEnsContenthashLastUpdated } from "../../ensBrowsing/contenthashHistory";
-import { handleConfirmGridPlusSignatureRequest, handleConfirmLedgerSignatureRequest } from "../../ledger/signatureConfirmation";
+import { handleConfirmKeycardShellSignatureRequest, handleConfirmGridPlusSignatureRequest, handleConfirmLedgerSignatureRequest } from "../../ledger/signatureConfirmation";
 import { handleConfirmTrezorSignatureRequest } from "../../trezor/signatureConfirmation";
 import { clearTxHistoryForAddresses } from "../../txHistoryStorage";
 import { assertPrivacyAccountRemovalSafe } from "../../privacy/accountSafety";
@@ -131,6 +132,7 @@ export function composeAccountRoutes(pending: PendingResolutionComposition) {
       addBankrAccount,
       setActiveAccountId,
       addImpersonatorAccount,
+      addShellAccounts,
       previewSeedAddresses,
       addSeedPhraseGroup,
       deriveSeedAccounts,
@@ -168,7 +170,7 @@ export function composeAccountRoutes(pending: PendingResolutionComposition) {
       handleConfirmSignatureRequest,
       handleConfirmLedgerSignatureRequest,
       handleConfirmTrezorSignatureRequest,
-      handleConfirmGridPlusSignatureRequest,
+      handleConfirmKeycardShellSignatureRequest, handleConfirmGridPlusSignatureRequest,
       readLocalStorage: (key) => chrome.storage.local.get(key),
       writeResultToStorage,
       handleConfirmErc7715PermissionRequest,

@@ -42,8 +42,9 @@ Real Chrome acceptance is assigned to the user. Browser QA scripts are maintenan
 helpers; their existence is not evidence that the latest UI has passed browser
 acceptance. Use only disposable profiles, synthetic keys and local chains when
 updating/running them. Never log, screenshot or retain recovery words or signed
-calldata. Physical Ledger and public-network acceptance are separate from these
-synthetic tests. Trezor uses the shared Safe executor policy and exact-envelope signing; physical device QA remains outstanding.
+calldata. `ledgerPayer.test.ts` covers the Ledger, Trezor and Keycard Shell payer paths,
+including payer changes during approval and Shell cancellation before broadcast.
+Physical devices and public networks require separate acceptance.
 
 ERC-4337 fixtures: Safe4337Module/SafeModuleSetup are released
 @safe-global/safe-4337 0.3.0 artifacts, with the module constructor bound to

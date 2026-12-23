@@ -17,7 +17,7 @@ const accountTypes: AccountType[] = [
   "bankr",
   "privateKey",
   "seedPhrase",
-  "ledger",
+  "keycardShell", "ledger",
   "gridplus",
   "trezor",
   "impersonator",
@@ -34,7 +34,7 @@ function account(type: AccountType): Account {
     ...(type === "seedPhrase"
       ? { seedGroupId: "seed", derivationIndex: 0 }
       : {}),
-    ...(type === "ledger" || type === "trezor"
+    ...(type === "keycardShell" || type === "ledger" || type === "trezor"
       ? {
           deviceId:
             type === "trezor"
@@ -51,11 +51,11 @@ test("one exhaustive policy defines every account type's Safe capabilities", () 
   assert.deepEqual(Object.keys(SAFE_ACCOUNT_TYPE_POLICY), accountTypes);
   assert.deepEqual(
     accountTypes.filter(isSafeOwnerAccountType),
-    ["bankr", "privateKey", "seedPhrase", "ledger", "gridplus", "trezor"],
+    ["bankr", "privateKey", "seedPhrase", "keycardShell", "ledger", "gridplus", "trezor"],
   );
   assert.deepEqual(
     accountTypes.filter(isSafeExecutorAccountType),
-    ["privateKey", "seedPhrase", "ledger", "gridplus", "trezor"],
+    ["privateKey", "seedPhrase", "keycardShell", "ledger", "gridplus", "trezor"],
   );
   assert.deepEqual(
     accountTypes.filter(isSafeFeeTokenExecutorAccountType),
@@ -79,6 +79,7 @@ test("the policy routes existing Safe signers through their central signing path
   assert.equal(getSafeOwnerSigningPath(account("privateKey")), "local");
   assert.equal(getSafeOwnerSigningPath(account("seedPhrase")), "local");
   assert.equal(getSafeOwnerSigningPath(account("ledger")), "ledger");
+  assert.equal(getSafeOwnerSigningPath(account("keycardShell")), "keycardShell");
   assert.equal(getSafeOwnerSigningPath(account("trezor")), "trezor");
   assert.equal(getSafeOwnerSigningPath(account("gridplus")), "gridplus");
   assert.equal(getSafeExecutionSigningPath(account("gridplus")), "gridplus");
@@ -89,6 +90,7 @@ test("the policy routes existing Safe signers through their central signing path
   assert.equal(getSafeExecutionSigningPath(account("privateKey")), "local");
   assert.equal(getSafeExecutionSigningPath(account("seedPhrase")), "local");
   assert.equal(getSafeExecutionSigningPath(account("ledger")), "ledger");
+  assert.equal(getSafeExecutionSigningPath(account("keycardShell")), "keycardShell");
   assert.equal(getSafeExecutionSigningPath(account("trezor")), "trezor");
   assert.equal(getSafeExecutionSigningPath(account("bankr")), null);
   assert.equal(canExecuteSafeWithFeeToken(account("privateKey")), true);

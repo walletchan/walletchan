@@ -39,6 +39,7 @@ export interface HardwareWalletFlowCopy {
   addError: string;
   statusLabels: Readonly<Record<string, string>>;
   devicePanel: {
+    connectedLabel?: string;
     connectedDescription: string;
     readyStatusDescription: string;
     disconnectedDescription: string;
@@ -67,6 +68,8 @@ export interface HardwareWalletFlowOperations<Scheme extends string> {
 export interface HardwareWalletFlowProvider<Scheme extends string> {
   name: string;
   brand: HardwareWalletBrand;
+  fitAddressToWidth?: boolean;
+  selectionLimit?: number;
   defaultScheme: Scheme;
   derivationOptions: ReadonlyArray<HardwareWalletDerivationOption<Scheme>>;
   copy: HardwareWalletFlowCopy;

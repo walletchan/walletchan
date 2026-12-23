@@ -4,7 +4,7 @@ import {
   type ExtensionViewKind,
 } from "@/app/extensionSurface";
 
-export type HardwareSetupProvider = "ledger" | "trezor" | "gridplus";
+export type HardwareSetupProvider = "keycardShell" | "ledger" | "trezor" | "gridplus";
 
 export interface HardwareSetupTabDependencies {
   getRuntimeUrl(path: string): string;
@@ -21,6 +21,7 @@ export function getHardwareSetupProvider(
 ): HardwareSetupProvider | null {
   const route = new URLSearchParams(search).get("route");
   if (route === "add-gridplus" && GRIDPLUS_BUILD_ENABLED) return "gridplus";
+  if (route === "add-keycardShell" && KEYCARD_SHELL_BUILD_ENABLED) return "keycardShell";
   if (route === "add-ledger") return "ledger";
   if (route === "add-trezor" && TREZOR_BUILD_ENABLED) return "trezor";
   return null;
@@ -61,4 +62,4 @@ export async function openHardwareSetupTab(
     closeWindow: () => window.close(),
   });
 }
-import { GRIDPLUS_BUILD_ENABLED, TREZOR_BUILD_ENABLED } from "./buildFeatures";
+import { KEYCARD_SHELL_BUILD_ENABLED, GRIDPLUS_BUILD_ENABLED, TREZOR_BUILD_ENABLED } from "./buildFeatures";

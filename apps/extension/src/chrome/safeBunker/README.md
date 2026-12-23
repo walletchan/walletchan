@@ -46,13 +46,13 @@ See `_docs/SAFE_BUNKER_DERIVATION.md`, `_docs/STORAGE.md` and `_docs/SAFE_BUNKER
 Only chains with verified frozen canonical EVM infrastructure work; unsupported
 profiles fail closed. Bunkers are bound to one chain, never direct signers or gas
 payers for other accounts. Self-payment uses EntryPoint/Pimlico; local
-PK/seed/Ledger/Trezor accounts can alternatively pay outer native gas. Provider signatures,
+PK/seed/Ledger/Trezor/Keycard Shell accounts can alternatively pay outer native gas. Provider signatures,
 delegation, permissions, sponsored/force-included execution and Shield remain
 unsupported. External Safe tooling can bypass rotation; this is client policy,
 not an onchain restriction or post-quantum guarantee.
 
 Bunker payer eligibility uses the shared `safe/accountTypePolicy.ts` executor
-policy. Ledger and Trezor sign exact reviewed envelopes before the same final
+policy with the restrictions in `payerPolicy.ts`. Ledger, Trezor and Keycard Shell sign exact reviewed envelopes before the same final
 locked authority check and durable save. Trezor uses a fresh SDK operation ID.
 
 Self-payment owners: feeGas (bounded gas preparation and signed checks),

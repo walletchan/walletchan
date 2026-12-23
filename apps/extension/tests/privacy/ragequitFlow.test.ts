@@ -238,6 +238,19 @@ test("public recovery preview lists every ragequittable deposit newest first", (
     operations,
     preferredOperationId: seedOperationId,
   }).length, 1);
+
+  const shell = { ...accounts[0], id: "shell-1", type: "keycardShell" as const };
+  const [exit] = projectPrivacyRagequitPreviews({
+    commitments,
+    accounts: [shell],
+    operations: [{
+      summary: { ...operations[0].summary, accountId: shell.id, accountType: shell.type },
+    }],
+    preferredOperationId: OPERATION_ID,
+  });
+  assert.equal(exit.accountId, shell.id);
+  assert.equal(exit.accountType, shell.type);
+  assert.equal(exit.amountWei, commitments[0].details.balanceWei);
 });
 
 test("public recovery batch accepts only distinct commitments from one account", () => {
@@ -265,10 +278,12 @@ test("public recovery batch accepts only distinct commitments from one account",
       { ...second, accountType },
     ]));
   }
-  assert.throws(() => validatePrivacyRagequitBatchSelections(batchId, [
-    { ...first, accountType: "ledger" },
-    { ...second, accountType: "ledger" },
-  ]));
+  for (const accountType of ["ledger", "keycardShell"] as const) {
+    assert.throws(() => validatePrivacyRagequitBatchSelections(batchId, [
+      { ...first, accountType },
+      { ...second, accountType },
+    ]));
+  }
   assert.throws(() =>
     validatePrivacyRagequitBatchSelections(batchId, [first, { ...second, accountId: "pk-2" }])
   );
@@ -392,6 +407,15 @@ test("public recovery intent is encrypted and summary-bound", async () => {
     ...record,
     summary: { ...summary, amountWei: "601" },
   }), null);
+  const shellSummary = { ...summary, accountId: "shell-1", accountType: "keycardShell" as const };
+  const shellRecord = {
+    ...record,
+    summary: shellSummary,
+    encryptedDetails: await encryptPrivacyRagequitDetails(key, "key-1", shellSummary, details),
+  };
+  assert.equal(isValidStoredPrivacyRagequit(shellRecord), true);
+  assert.deepEqual(await decryptPrivacyRagequitDetails(key, shellRecord), details);
+
   const batchSummary = {
     ...summary,
     batchId: "00000000-0000-4000-8000-000000000009",

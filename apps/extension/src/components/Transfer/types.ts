@@ -5,7 +5,7 @@ export type TransferAccountType =
   | "bankr"
   | "privateKey"
   | "seedPhrase"
-  | "ledger"
+  | "ledger" | "keycardShell"
   | "trezor" | "gridplus"
   | "impersonator"
   | "safe"

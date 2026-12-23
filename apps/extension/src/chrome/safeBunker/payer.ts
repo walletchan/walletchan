@@ -2,7 +2,7 @@ import { requireOrdinarySigner } from "../rescue/ordinarySigner";
 import { rescueOnly } from "@/chrome/rescue/policy";
 import { getAccountById } from "../accountStorage";
 import { getLocalPrivateKeyForAccount } from "../accounts/localKeyResolver";
-import { isBunkerOuterPayer } from "./payerPolicy";
+import { BUNKER_PAYER_ERROR, isBunkerOuterPayer } from "./payerPolicy";
 import { ensureTrezorSigningSession } from "../trezor/session";
 import { signPreparedTrezorTransaction } from "../trezor/signing";
 import { createTrezorOperationId } from "../trezor/operationId";
@@ -17,11 +17,16 @@ import type { GasOverrides } from "../transactions/localExecution";
 import { createWalletClient, keccak256, type Hex, type TransactionSerializable } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import type { BunkerAccess } from "./access";
+import type { Account } from "../types";
+
+function isHardwarePayer(account: Account) {
+  return account.type === "ledger" || account.type === "trezor" || account.type === "keycardShell";
+}
 
 export async function bunkerPayer(id: string, expected?: string) {
   const account = await getAccountById(id);
   if (account?.compromised) throw new Error(rescueOnly);
-  if (!account || !isBunkerOuterPayer(account) || (expected && account.address.toLowerCase() !== expected)) throw new Error("Choose a private-key, seed-phrase, Ledger or Trezor gas payer");
+  if (!account || !isBunkerOuterPayer(account) || (expected && account.address.toLowerCase() !== expected)) throw new Error(BUNKER_PAYER_ERROR);
   return account;
 }
 export async function submitBunkerOuter(input: {
@@ -34,12 +39,14 @@ export async function submitBunkerOuter(input: {
     gas: input.gas.gasLimit, maxFeePerGas: input.gas.maxFeePerGas, maxPriorityFeePerGas: input.gas.maxPriorityFeePerGas };
   const beforeBroadcast = async (p: { serializedTransaction: Hex; transactionHash: Hex }) => {
     input.current(); const live = await bunkerPayer(payer.id, input.payerAddress);
-    if (live.type !== payer.type || ((payer.type === "ledger" || payer.type === "trezor") && ((live.type !== "ledger" && live.type !== "trezor") || live.deviceId !== payer.deviceId || live.hdPath !== payer.hdPath))) throw new Error("Gas payer changed");
+    if (live.type !== payer.type || (isHardwarePayer(payer) && (
+      !isHardwarePayer(live) || live.deviceId !== payer.deviceId || live.hdPath !== payer.hdPath
+    ))) throw new Error("Gas payer changed");
     await input.beforeBroadcast(p); input.current();
   };
-  if (payer.type === "ledger" || payer.type === "trezor") {
-    if (payer.type === "ledger") await ensureLedgerSigningSession("");
-    else await ensureTrezorSigningSession("");
+  if (isHardwarePayer(payer)) {
+    if (payer.type === "trezor") await ensureTrezorSigningSession("");
+    else await ensureLedgerSigningSession("");
     input.current();
     const nonce = await getNextNonce(payer.address, input.chainId);
     let persisted = false;
@@ -47,9 +54,12 @@ export async function submitBunkerOuter(input: {
       const client = createWalletClient({ transport: secureHttpTransport(input.rpc, { timeout: 15000, retryCount: 0 }) });
       const transaction: TransactionSerializable = { type: "eip1559", chainId: input.chainId, to: input.to,
         data: input.data, value: 0n, nonce, gas: BigInt(input.gas.gasLimit), maxFeePerGas: BigInt(input.gas.maxFeePerGas), maxPriorityFeePerGas: BigInt(input.gas.maxPriorityFeePerGas) };
-      const raw = payer.type === "ledger"
-        ? await signPreparedLedgerTransaction({ account: payer, opId: `bunker:${input.id}`, transaction })
-        : await signPreparedTrezorTransaction({ account: payer, opId: createTrezorOperationId(), transaction });
+      const raw = payer.type === "trezor"
+        ? await signPreparedTrezorTransaction({ account: payer, opId: createTrezorOperationId(), transaction })
+        : await signPreparedLedgerTransaction({
+            account: payer, transaction,
+            opId: payer.type === "keycardShell" ? crypto.randomUUID() : `bunker:${input.id}`,
+          });
       return await withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {
         await beforeBroadcast({ serializedTransaction: raw, transactionHash: keccak256(raw) }); persisted = true;
         input.current(); return broadcastBunkerBytes(client, raw);

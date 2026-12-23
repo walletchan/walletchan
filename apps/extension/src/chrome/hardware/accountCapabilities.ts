@@ -11,7 +11,7 @@ const enabled = (feature: keyof AccountTypeCapabilities) => GRIDPLUS_BUILD_ENABL
 export type AccountSigningTransport =
   | "bankr"
   | "local"
-  | "ledger"
+  | "ledger" | "keycardShell"
   | "trezor"
   | "gridplus"
   | "none";
@@ -121,6 +121,29 @@ export const ACCOUNT_TYPE_CAPABILITIES = {
   },
   ledger: {
     signingTransport: "ledger",
+    customEvmChains: true,
+    personalSign: true,
+    typedDataSign: true,
+    rawEthSign: false,
+    erc5792Batch: false,
+    crossDappBatch: false,
+    eip7702: false,
+    erc7715: false,
+    feeTokenExecution: false,
+    sponsoredTransfer: false,
+    forceInclusion: true,
+    directSwap: true,
+    safeOwner: true,
+    safeNativeExecution: true,
+    privacyPoolsSingleTransaction: true,
+    privacyPoolsMultiExit: false,
+    approvalCleanupMutation: false,
+    transactionReplacement: true,
+    customNonce: true,
+    agentPasswordSigning: true,
+  },
+  keycardShell: {
+    signingTransport: "keycardShell",
     customEvmChains: true,
     personalSign: true,
     typedDataSign: true,
@@ -284,10 +307,10 @@ export function hasAccountTypeCapability(
 
 export function isHardwareAccountType(
   accountType: unknown,
-): accountType is "ledger" | "trezor" | "gridplus" {
+): accountType is "ledger" | "keycardShell" | "trezor" | "gridplus" {
   if (!isKnownAccountType(accountType)) return false;
   const transport = ACCOUNT_TYPE_CAPABILITIES[accountType].signingTransport;
-  return transport === "ledger" || transport === "trezor" || transport === "gridplus";
+  return transport === "keycardShell" || transport === "ledger" || transport === "trezor" || transport === "gridplus";
 }
 
 /** EOA execution implemented by the shared local/device executor, excluding remote Bankr. */

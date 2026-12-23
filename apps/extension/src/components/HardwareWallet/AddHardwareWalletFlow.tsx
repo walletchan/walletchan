@@ -11,6 +11,7 @@ import {
 } from "@chakra-ui/react";
 import { ExternalLinkIcon } from "@chakra-ui/icons";
 import { CopyButton } from "@/components/CopyButton";
+import MiddleTruncatedAddress from "@/components/MiddleTruncatedAddress";
 import {
   AppHeader,
   AppScreen,
@@ -65,9 +66,7 @@ export default function AddHardwareWalletFlow<Scheme extends string>({
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(provider.copy.initialStatus);
   const [error, setError] = useState<string | null>(null);
-  const [existingAddresses, setExistingAddresses] = useState<Set<string>>(
-    new Set(),
-  );
+  const [existingAddresses, setExistingAddresses] = useState<Set<string>>();
   const connectedOnMount = useRef(false);
   const activeOperationId = useRef<string | null>(null);
 
@@ -82,6 +81,8 @@ export default function AddHardwareWalletFlow<Scheme extends string>({
             .map((account) => account.address.toLowerCase()),
         ),
       );
+    }).catch(() => {
+      if (active) setError("Could not read existing accounts. Reopen setup and try again.");
     });
     return () => {
       active = false;
@@ -143,7 +144,7 @@ export default function AddHardwareWalletFlow<Scheme extends string>({
       setStatus(provider.copy.connectedStatus);
       if (replace) {
         const firstNew = rows.find(
-          (row) => !existingAddresses.has(row.address.toLowerCase()),
+          (row) => !existingAddresses?.has(row.address.toLowerCase()),
         );
         setSelected(
           new Set(firstNew ? [firstNew.address.toLowerCase()] : []),
@@ -179,11 +180,11 @@ export default function AddHardwareWalletFlow<Scheme extends string>({
   const connectRef = useRef(connect);
   connectRef.current = connect;
   useEffect(() => {
-    if (autoConnect && !connectedOnMount.current) {
+    if (autoConnect && existingAddresses && !connectedOnMount.current) {
       connectedOnMount.current = true;
       void connectRef.current();
     }
-  }, [autoConnect]);
+  }, [autoConnect, existingAddresses]);
 
   const changeScheme = (value: Scheme) => {
     setScheme(value);
@@ -220,6 +221,8 @@ export default function AddHardwareWalletFlow<Scheme extends string>({
     }
   };
 
+  const { selectionLimit } = provider;
+  const atLimit = selectionLimit !== undefined && selected.size >= selectionLimit;
   const content = (
     <VStack spacing={6} align="stretch">
       <HardwareWalletDevicePanel
@@ -231,7 +234,7 @@ export default function AddHardwareWalletFlow<Scheme extends string>({
         {...provider.copy.devicePanel}
       />
 
-      {device && (
+      {device && provider.derivationOptions.length > 0 && (
         <HardwareWalletDerivationPicker
           value={scheme}
           onChange={changeScheme}
@@ -242,12 +245,14 @@ export default function AddHardwareWalletFlow<Scheme extends string>({
       {device && (
         <ScreenSection
           title="Choose accounts"
-          description="Select one or more addresses to add."
+          description={selectionLimit
+            ? `Select up to ${selectionLimit} addresses to add.`
+            : "Select one or more addresses to add."}
         >
           <ListSurface>
             {addresses.map((row) => {
               const key = row.address.toLowerCase();
-              const alreadyAdded = existingAddresses.has(key);
+              const alreadyAdded = existingAddresses?.has(key);
               const checked = selected.has(key);
               return (
                 <ListItem
@@ -256,20 +261,25 @@ export default function AddHardwareWalletFlow<Scheme extends string>({
                 >
                   <Checkbox
                     flex="1" minW={0} spacing={3}
+                    sx={{ "& .chakra-checkbox__label": { minW: 0, flex: 1 } }}
                     isChecked={checked}
-                    isDisabled={alreadyAdded}
+                    isDisabled={alreadyAdded || (atLimit && !checked)}
                     aria-label={`Select ${row.address}`}
                     onChange={() => {
                       setSelected((current) => {
                         const next = new Set(current);
                         if (next.has(key)) next.delete(key);
-                        else next.add(key);
+                        else if (selectionLimit === undefined || next.size < selectionLimit) next.add(key);
                         return next;
                       });
                     }}
                   >
-                    <ListItemTitle as="span" display="block" fontFamily="mono">
-                      {row.address.slice(0, 8)}…{row.address.slice(-6)}
+                    <ListItemTitle as="span" display="block" fontFamily="mono" title={row.address}>
+                      {provider.fitAddressToWidth ? (
+                        <MiddleTruncatedAddress address={row.address} />
+                      ) : (
+                        <>{row.address.slice(0, 8)}…{row.address.slice(-6)}</>
+                      )}
                     </ListItemTitle>
                     <ListItemDescription as="span" display="block" fontFamily="mono" overflowWrap="anywhere">
                       {row.hdPath}
@@ -323,7 +333,7 @@ export default function AddHardwareWalletFlow<Scheme extends string>({
     </VStack>
   );
 
-  const primaryAction = device ? (
+  const action = device ? (
     <Button
       variant="brand"
       isLoading={busy}
@@ -345,6 +355,15 @@ export default function AddHardwareWalletFlow<Scheme extends string>({
       Connect {provider.name}
     </Button>
   );
+
+  const primaryAction = atLimit ? (
+    <VStack spacing={2} align="stretch">
+      <Text role="status" textAlign="center" fontSize="sm" color="fg.secondary">
+        {selectionLimit} selected. Deselect one to choose another.
+      </Text>
+      {action}
+    </VStack>
+  ) : action;
 
   if (renderLayout) return <>{renderLayout({ content, primaryAction })}</>;
 

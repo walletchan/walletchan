@@ -373,6 +373,9 @@ passkey sessions must not restore merely because `getCachedPassword()` is null:
 | `verifyMasterPassword`             | Verify an explicitly entered master password without changing session state |
 | `changePassword`                   | Rotate the master password after explicit current-password verification |
 | `addBankrAccount`                  | Add new Bankr account with API key       |
+| `addKeycardShellAccounts`          | Require master access before deriving and saving the selected public accounts |
+| `confirmTransactionAsyncKeycardShell` | Restore the signing session before opening the transaction QR |
+| `confirmSignatureRequest`          | Restore the signing session before opening a Keycard Shell message or typed data QR |
 | `addPrivateKeyAccount`             | Add new private key account              |
 | `addSeedPhraseGroup`               | Generate/import seed phrase              |
 | `deriveSeedAccount`                | Derive new account from seed phrase      |
@@ -400,8 +403,8 @@ passkey sessions must not restore merely because `getCachedPassword()` is null:
 | `setAgentPassword`                 | Set agent password after live-master authorization plus explicit current-master-password recovery proof |
 | `cancelTransaction`                | Cancel in-progress transaction           |
 | `confirmCrossDappBatch`            | Ship the user-assembled cross-dapp batch via native Bankr/PK/SP EIP-7702 execution or its exact-call fee-token UserOperation quote |
-| `approveSafeProposal`              | Sign a reviewed Safe proposal with a linked private-key, seed-phrase, Ledger, or Bankr owner |
-| `executeSafeProposal`              | Submit the exact reviewed Safe envelope with a private-key, seed-phrase, or native-gas Ledger payer; Ledger token gas is blocked |
+| `approveSafeProposal`              | Sign a reviewed Safe proposal with an eligible linked owner, including Keycard Shell |
+| `executeSafeProposal`              | Submit the reviewed Safe envelope with an eligible executor. Keycard Shell pays native gas. |
 | `initiateSetDelegation` / `initiateRevokeDelegation` | Queue Smart Account Set/Revoke txs; custom/non-default Set is master-only at queue and confirm/broadcast, while canonical default and revoke retain routine agent-capable signing; final storage mirror is reconciled from `eth_getCode(EOA)` after receipt |
 
 The stable `delegationHandlers.ts`, `delegationStorage.ts`, and
@@ -424,7 +427,7 @@ agent-capable. `delegation/storage.ts` owns the unchanged nested
   boundary with staking-specific trusted-UI route aliases. Its
   `executeStakingDirect` route explicitly rejects impersonator accounts in the
   background, while `executeStakingBatch` is Bankr-only and
-  `executeStakingAtomicPK` is private-key/seed-only. Ledger staking uses the
+  `executeStakingAtomicPK` is private-key/seed-only. Ledger and Keycard Shell staking use the
   ordered direct path and rechecks account address, device ID, derivation path,
   and recovered signer before each raw broadcast.
 

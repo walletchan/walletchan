@@ -10,7 +10,9 @@ device error normalization, and Ledger-specific transaction/message signing.
 - `offscreenBridge.ts` lazily creates and tears down the packaged offscreen
   document; it never accepts page-originated messages.
 - `signing.ts` prepares unsigned payloads, verifies the returned signer address,
-  and broadcasts the exact serialized transaction bytes.
+  and broadcasts the exact serialized transaction bytes. [Keycard Shell](../keycardShell/README.md)
+  shares preparation, recovery and broadcast. Its requests use a dedicated
+  QR exchange and never reach Ledger device transport.
 - `transactionExecution.ts` and `signatureConfirmation.ts` reuse the released
   pinned-request, authorization, reset-lease, history, and result boundaries.
   Transaction execution validates and reserves an optional reviewed nonce

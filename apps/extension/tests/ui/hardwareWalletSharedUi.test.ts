@@ -2,11 +2,22 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { GRIDPLUS_DERIVATION_OPTIONS } from "../../src/components/GridPlus/gridPlusDerivation";
+import { shellBrand } from "../../src/components/KeycardShell/brand";
 import { LEDGER_DERIVATION_OPTIONS } from "../../src/components/Ledger/ledgerDerivation";
 import { TREZOR_DERIVATION_OPTIONS } from "../../src/components/Trezor/trezorDerivation";
 
 const readSource = (path: string) =>
   readFile(new URL(`../../src/components/${path}`, import.meta.url), "utf8");
+
+test("Keycard Shell uses a square symbol in hardware avatar slots", async () => {
+  const asset = new URL(`../../public${shellBrand.logoAssets.lettermark}`, import.meta.url);
+  const svg = await readFile(asset, "utf8");
+  const viewBox = svg.match(/viewBox="([^"]+)"/);
+  assert.ok(viewBox);
+  const [, , width, height] = viewBox[1].split(/\s+/).map(Number);
+  assert.ok(width > 0 && width === height);
+  assert.equal(shellBrand.logoAspectRatios.lettermark, 1);
+});
 
 test("shared hardware presentation remains provider-configured and effect-free", async () => {
   const sources = await Promise.all(

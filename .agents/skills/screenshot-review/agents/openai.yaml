@@ -1,0 +1,4 @@
+interface:
+  display_name: "Screenshot Review"
+  short_description: "Build offline screenshot comparisons and QA walkthroughs"
+  default_prompt: "Use $screenshot-review to capture and review this feature in an interactive offline HTML report."

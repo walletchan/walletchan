@@ -7,13 +7,13 @@ import type { ForceInclusionGasOverrides } from "../forceInclusion/types";
 import type { PendingRequestEffectLease } from "../requests/pendingRequestResolution";
 import { removePendingTxRequest, type PendingTxRequest } from "../requests/pendingTxStorage";
 import { activeAbortControllers, processingTxIds } from "../transactions/runtime";
-import type { LedgerAccount, GridPlusAccount, TrezorAccount } from "../types";
+import type { KeycardShellAccount, LedgerAccount, GridPlusAccount, TrezorAccount } from "../types";
 
 /** Keep device prompts retryable; return to progress as soon as the L1 hash is tracked. */
 export async function processHardwareForceInclusion(input: {
   txId: string;
   pending: PendingTxRequest;
-  account: LedgerAccount | GridPlusAccount | TrezorAccount;
+  account: KeycardShellAccount | LedgerAccount | GridPlusAccount | TrezorAccount;
   gasOverrides?: ForceInclusionGasOverrides;
   effectLease: PendingRequestEffectLease;
 }): Promise<{ success: boolean; error?: string }> {

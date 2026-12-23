@@ -29,8 +29,8 @@ test("hardware plans stay sequential, native-funded and account-bound", async ()
   try {
     const { buildSwapBatchPlan } = await server.ssrLoadModule("/src/components/Swap/swapBatchPlan.ts");
     const transactions = [0, 1].map(() => ({ tx: { from: "0xfrom", to: "0xto", data: "0x", value: "0x0", chainId: 8453 }, origin: "Swap" }));
-    for (const accountType of ["ledger", "trezor"]) {
-      for (const isBridge of [false, true]) assert.equal(getSwapSubmissionKind(accountType as "ledger" | "trezor", isBridge), "walletExecution");
+    for (const accountType of ["ledger", "trezor", "keycardShell"] as const) {
+      for (const isBridge of [false, true]) assert.equal(getSwapSubmissionKind(accountType, isBridge), "walletExecution");
       const plan = await buildSwapBatchPlan({ transactions, accountType, accountId: accountType, chainId: 8453, fromAddress: "0xfrom" });
       assert.deepEqual(plan, { batchTx: null, delegation: null });
       assert.equal(hasAccountTypeCapability(accountType, "feeTokenExecution"), false);

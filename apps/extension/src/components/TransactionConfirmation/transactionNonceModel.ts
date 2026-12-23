@@ -6,7 +6,7 @@ export function supportsEditableTransactionNonce(
   return (
     accountType === "privateKey" ||
     accountType === "seedPhrase" ||
-    accountType === "ledger" ||
+    accountType === "ledger" || accountType === "keycardShell" ||
     (accountType === "trezor" || accountType === "gridplus")
   );
 }

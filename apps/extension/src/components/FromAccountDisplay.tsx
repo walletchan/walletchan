@@ -1,3 +1,5 @@
+import { shellBrand } from "@/components/KeycardShell/brand";
+import { HardwareWalletAvatar } from "@/components/HardwareWallet/HardwareWalletAvatar";
 import { GridPlusAvatar } from "@/components/GridPlus/GridPlusAvatar";
 import { useState, useEffect, useMemo } from "react";
 import { HStack, VStack, Text, Box, Image } from "@chakra-ui/react";
@@ -66,7 +68,7 @@ export function FromAccountDisplay({ address }: FromAccountDisplayProps) {
           border="2px solid"
           borderColor="border.default"
         />
-      ) : fromAccount?.type === "ledger" ? (
+      ) : fromAccount?.type === "keycardShell" ? <HardwareWalletAvatar brand={shellBrand} size={20} /> : fromAccount?.type === "ledger" ? (
         <LedgerAvatar size={20} />
       ) : fromAccount?.type === "gridplus" ? (
         <GridPlusAvatar size={20} />

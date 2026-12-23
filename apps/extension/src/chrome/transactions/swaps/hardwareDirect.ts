@@ -12,7 +12,7 @@ import { ensureTrezorSigningSession } from "../../trezor/session";
 import { signAndBroadcastTrezorTransaction } from "../../trezor/signing";
 import { createTrezorOperationId } from "../../trezor/operationId";
 import { pinnedTxRequest } from "../../requests/pinnedRequest";
-import type { LedgerAccount, TrezorAccount } from "../../types";
+import type { KeycardShellAccount, LedgerAccount, TrezorAccount } from "../../types";
 import { addTxToHistory, updateTxInHistory } from "../../txHistoryStorage";
 import { getStoredResolvedChainById } from "@/lib/chains";
 import type {
@@ -38,11 +38,11 @@ async function waitForPrerequisite(rpcUrl: string, hash: string) {
 export async function executeHardwareSwap(
   transactions: SwapTxEntry[],
   chainName: string,
-  account: LedgerAccount | TrezorAccount,
+  account: KeycardShellAccount | LedgerAccount | TrezorAccount,
   gasEstimates?: SwapGasOverride[],
 ): Promise<SwapExecutionResult> {
   const assertCurrent = swapReviewGuard(transactions);
-  if (account.type === "ledger") await ensureLedgerSigningSession("");
+  if (account.type === "ledger" || account.type === "keycardShell") await ensureLedgerSigningSession("");
   else await ensureTrezorSigningSession("");
   const authEpoch = getAuthCeremonyEpoch();
   const assertSession = () => {
@@ -132,7 +132,7 @@ export async function executeHardwareSwap(
           assertCurrent();
         },
       };
-      const result = account.type === "ledger"
+      const result = account.type === "ledger" || account.type === "keycardShell"
         ? await signAndBroadcastLedgerTransaction({ ...signerInput, account })
         : await signAndBroadcastTrezorTransaction({ ...signerInput, account });
       publishedTxHash = result.txHash;

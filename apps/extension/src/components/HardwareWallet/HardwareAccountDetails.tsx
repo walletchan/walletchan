@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { HStack, Text, VStack } from "@chakra-ui/react";
 
-import type { LedgerAccount, TrezorAccount, GridPlusAccount } from "@/chrome/types";
+import type { KeycardShellAccount, LedgerAccount, TrezorAccount, GridPlusAccount } from "@/chrome/types";
 import {
   ListItem,
   ListItemContent,
@@ -17,7 +17,7 @@ interface StoredHardwareDevice {
 }
 
 interface HardwareAccountDetailsProps {
-  account: LedgerAccount | TrezorAccount | GridPlusAccount;
+  account: KeycardShellAccount | LedgerAccount | TrezorAccount | GridPlusAccount;
 }
 
 export default function HardwareAccountDetails({
@@ -26,6 +26,7 @@ export default function HardwareAccountDetails({
   const [device, setDevice] = useState<StoredHardwareDevice | null>(null);
 
   useEffect(() => {
+    if (account.type === "keycardShell") { setDevice({ label: "Keycard Shell", model: "QR · " + account.deviceId }); return; }
     if (account.type === "gridplus") { setDevice({ label: "Gridplus", model: "" }); return; }
     let active = true;
     const messageType =
@@ -43,7 +44,7 @@ export default function HardwareAccountDetails({
     };
   }, [account.deviceId, account.type]);
 
-  const providerName = account.type === "gridplus" ? "Gridplus" : account.type === "ledger" ? "Ledger" : "Trezor";
+  const providerName = account.type === "keycardShell" ? "Keycard Shell" : account.type === "gridplus" ? "Gridplus" : account.type === "ledger" ? "Ledger" : "Trezor";
 
   return (
     <ScreenSection

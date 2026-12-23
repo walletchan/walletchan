@@ -281,7 +281,7 @@ export async function prepareFeePaymentQuote(
     if (
       !account ||
       account.type === "impersonator" ||
-      account.type === "ledger" ||
+      account.type === "ledger" || account.type === "keycardShell" ||
       account.type === "trezor"
     ) {
       throw new Error("Swap account cannot pay gas with a token");

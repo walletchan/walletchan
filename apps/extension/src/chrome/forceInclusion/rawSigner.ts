@@ -6,6 +6,7 @@ import { getAccountById } from "../accountStorage";
 import { getLocalPrivateKeyForAccount } from "../accounts/localKeyResolver";
 import { getAuthCeremonyEpoch, isCurrentAuthCeremonyEpoch } from "../authTransition";
 import { getPasswordType } from "../sessionCache";
+import { cancelShell } from "../keycardShell/exchange";
 import { cancelLedgerOperation } from "../ledger/offscreenBridge";
 import { captureGridPlus7702Guard, isGridPlus7702Disabled, GRIDPLUS_7702_DISABLED_ERROR } from "../gridplus/executionPolicy";
 import { cancelGridPlusOperation, captureGridPlusPairingGuard, ensureGridPlusSigningSession } from "../gridplus/client";
@@ -65,14 +66,16 @@ async function localFactory(input: { account: Extract<RawForceInclusionAccount, 
 export const RAW_FORCE_INCLUSION_SIGNERS = {
   privateKey: localFactory,
   seedPhrase: localFactory,
+  keycardShell: hardwareFactory,
   ledger: hardwareFactory,
   gridplus: hardwareFactory,
   trezor: hardwareFactory,
 } satisfies SignerFactories;
 
-async function hardwareFactory(input: FactoryInput<"ledger"> | FactoryInput<"gridplus"> | FactoryInput<"trezor">): Promise<RawForceInclusionSigner> {
+async function hardwareFactory(input: FactoryInput<"keycardShell"> | FactoryInput<"ledger"> | FactoryInput<"gridplus"> | FactoryInput<"trezor">): Promise<RawForceInclusionSigner> {
   const { account: pinned, signal } = input;
   const ensureSession = {
+    keycardShell: ensureLedgerSigningSession,
     ledger: ensureLedgerSigningSession,
     gridplus: ensureGridPlusSigningSession,
     trezor: ensureTrezorSigningSession,
@@ -97,13 +100,13 @@ async function hardwareFactory(input: FactoryInput<"ledger"> | FactoryInput<"gri
       const opId = pinned.type === "ledger" ? input.opId
         : pinned.type === "trezor" ? createTrezorOperationId() : crypto.randomUUID();
       const cancel = () => {
-        const operation = pinned.type === "ledger" ? cancelLedgerOperation(opId)
+        const operation = pinned.type === "keycardShell" ? cancelShell(opId) : pinned.type === "ledger" ? cancelLedgerOperation(opId)
           : pinned.type === "trezor" ? cancelTrezorOperation(opId) : cancelGridPlusOperation(opId);
         void operation.catch(() => undefined);
       };
       signal?.addEventListener("abort", cancel, { once: true });
       try {
-        const signed = pinned.type === "ledger"
+        const signed = pinned.type === "ledger" || pinned.type === "keycardShell"
           ? await signPreparedLedgerTransaction({ account: pinned, opId, transaction })
           : pinned.type === "trezor"
             ? await signPreparedTrezorTransaction({ account: pinned, opId, transaction })

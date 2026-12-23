@@ -5,7 +5,7 @@ export type ApprovalCleanupAccountType =
   | "bankr"
   | "privateKey"
   | "seedPhrase"
-  | "ledger"
+  | "ledger" | "keycardShell"
   | "trezor" | "gridplus"
   | "impersonator";
 
@@ -28,7 +28,7 @@ export function getApprovalCleanupDisabledReason(input: {
       input.accountType,
       "approvalCleanupMutation",
     ) &&
-    (input.accountType === "ledger" || input.accountType === "trezor")
+    (input.accountType === "ledger" || input.accountType === "keycardShell" || input.accountType === "trezor")
   ) {
     return "Hardware-wallet requests cannot add an atomic cleanup call yet.";
   }

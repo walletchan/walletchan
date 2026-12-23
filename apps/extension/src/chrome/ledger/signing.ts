@@ -3,6 +3,7 @@ import {
   createWalletClient,
   getAddress,
   http,
+  hashMessage,
   keccak256,
   recoverMessageAddress,
   recoverTypedDataAddress,
@@ -15,7 +16,9 @@ import {
 import { VIEM_CHAINS, RPC_URLS, buildCustomViemChain } from "@/constants/chainRegistry";
 import { getStoredResolvedChainById } from "@/lib/chains";
 import type { TransactionParams } from "../bankr/submission";
-import type { LedgerAccount } from "../types";
+import { requestShellSignature } from "../keycardShell/exchange";
+import { shellTypedData } from "../keycardShell/typedData";
+import type { LedgerAccount, KeycardShellAccount } from "../types";
 import {
   signLedgerMessage,
   signLedgerTransaction,
@@ -48,7 +51,7 @@ function ledgerSignatureHex(signature: {
 /** Sign exact chain-bound EIP-712 data and recover it to the pinned Ledger. */
 export async function signLedgerTypedDataForAccount(input: {
   opId: string;
-  account: LedgerAccount;
+  account: LedgerAccount | KeycardShellAccount;
   typedData: object;
   chainId: number;
 }): Promise<`0x${string}`> {
@@ -60,6 +63,12 @@ export async function signLedgerTypedDataForAccount(input: {
     throw new Error(
       `Provided chainId "${domainChainId}" must match the active chainId "${input.chainId}"`,
     );
+  }
+  if (input.account.type === "keycardShell") {
+    const { data, hash } = shellTypedData(typedData);
+    return ledgerSignatureHex(await requestShellSignature({
+      account: input.account, opId: input.opId, data, kind: 2, chainId: input.chainId,
+    }, hash));
   }
   const signature = ledgerSignatureHex(await signLedgerTypedData({
     opId: input.opId,
@@ -81,7 +90,7 @@ export async function signLedgerTypedDataForAccount(input: {
 
 export async function signAndBroadcastLedgerTransaction(input: {
   opId: string;
-  account: LedgerAccount;
+  account: LedgerAccount | KeycardShellAccount;
   tx: TransactionParams & { nonce: number };
   gasOverrides?: GasOverrides;
   beforeBroadcast?: (prepared: {
@@ -130,38 +139,46 @@ export async function signAndBroadcastLedgerTransaction(input: {
 /** Sign exact prepared bytes without broadcasting, including an Arbitrum child tx. */
 export async function signPreparedLedgerTransaction(input: {
   opId: string;
-  account: LedgerAccount;
+  account: LedgerAccount | KeycardShellAccount;
   transaction: TransactionSerializable;
 }): Promise<`0x${string}`> {
   const serializable = input.transaction;
+  const provider = input.account.type === "keycardShell" ? "Keycard Shell" : "Ledger";
   if (!Number.isSafeInteger(Number(serializable.chainId)) || Number(serializable.chainId) <= 0) {
-    throw new Error("Ledger transaction requires an explicit chain ID");
+    throw new Error(`${provider} transaction requires an explicit chain ID`);
   }
   if (serializable.type === "eip7702" || serializable.type === "eip4844") {
-    throw new Error("Unsupported Ledger transaction type");
+    throw new Error(`Unsupported ${provider} transaction type`);
   }
   const unsignedTx = serializeTransaction(serializable);
-  const signature = await signLedgerTransaction({
-    opId: input.opId,
-    deviceId: input.account.deviceId,
-    hdPath: input.account.hdPath,
-    unsignedTx,
-  });
+  const signature = input.account.type === "keycardShell"
+    ? await requestShellSignature({ opId: input.opId, account: input.account,
+        data: unsignedTx, chainId: Number(serializable.chainId),
+        kind: unsignedTx.startsWith("0x02") || unsignedTx.startsWith("0x01") ? 4 : 1,
+      }, keccak256(unsignedTx))
+    : await signLedgerTransaction({
+        opId: input.opId,
+        deviceId: input.account.deviceId,
+        hdPath: input.account.hdPath,
+        unsignedTx,
+      });
+  const yParity = normalizeYParity(signature.v, Number(serializable.chainId));
   const signedRaw = serializeTransaction(serializable, {
     r: signature.r,
     s: signature.s,
-    yParity: normalizeYParity(signature.v, Number(serializable.chainId)),
+    ...(input.account.type === "keycardShell" ? { v: BigInt(27 + yParity) } : {}),
+    yParity,
   });
   const recovered = await recoverTransactionAddress({ serializedTransaction: signedRaw });
   if (recovered.toLowerCase() !== input.account.address.toLowerCase()) {
-    throw new Error("Ledger signed with a different account. Check the connected device and derivation path.");
+    throw new Error(`${provider} signed with a different account. Check the connected device and derivation path.`);
   }
   return signedRaw;
 }
 
 export async function signLedgerSignatureRequest(input: {
   opId: string;
-  account: LedgerAccount;
+  account: LedgerAccount | KeycardShellAccount;
   method: SignatureMethod;
   params: unknown[];
   chainId: number;
@@ -174,6 +191,11 @@ export async function signLedgerSignatureRequest(input: {
     const hex = typeof raw === "string" && raw.startsWith("0x")
       ? raw as `0x${string}`
       : toHex(String(raw ?? ""));
+    if (input.account.type === "keycardShell") {
+      return ledgerSignatureHex(await requestShellSignature({
+        account: input.account, opId: input.opId, data: hex, kind: 3, chainId: input.chainId,
+      }, hashMessage({ raw: hex })));
+    }
     messageHex = hex;
     signature = await signLedgerMessage({
       opId: input.opId, deviceId: input.account.deviceId,

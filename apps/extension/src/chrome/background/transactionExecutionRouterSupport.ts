@@ -14,6 +14,7 @@ export type BackgroundTransactionExecutionDependencies = {
   handleConfirmTransaction: (txId: string, password: string) => Promise<any>;
   handleConfirmTransactionAsync: (txId: string, password: string, functionName?: string, forceInclusion?: boolean, feePaymentToken?: "native" | "token", feePaymentQuoteId?: string) => Promise<any>;
   handleConfirmTransactionAsyncPK: (txId: string, password: string, tabId?: number, functionName?: string, gasOverrides?: any, forceInclusion?: boolean, feePaymentToken?: "native" | "token", feePaymentQuoteId?: string, nonce?: unknown) => Promise<any>;
+  handleConfirmTransactionAsyncKeycardShell: BackgroundTransactionExecutionDependencies["handleConfirmTransactionAsyncLedger"];
   handleConfirmTransactionAsyncLedger: (txId: string, password: string, tabId?: number, functionName?: string, gasOverrides?: any, forceInclusion?: boolean, nonce?: unknown, feePaymentToken?: "native" | "token", feePaymentQuoteId?: string) => Promise<any>;
   handleConfirmTransactionAsyncTrezor: (txId: string, password: string, tabId?: number, functionName?: string, gasOverrides?: any, forceInclusion?: boolean, nonce?: unknown, feePaymentToken?: "native" | "token", feePaymentQuoteId?: string) => Promise<any>;
   handleConfirmTransactionAsyncGridPlus: (txId: string, password: string, tabId?: number, functionName?: string, gasOverrides?: any, forceInclusion?: boolean, nonce?: unknown, feePaymentToken?: "native" | "token", feePaymentQuoteId?: string) => Promise<any>;
@@ -132,6 +133,7 @@ export function validatedFeePaymentToken(value: unknown, forceInclusion: unknown
 
 export function getHardwareTransactionHandler(dependencies: BackgroundTransactionExecutionDependencies, type: string) {
   switch (type) {
+    case "confirmTransactionAsyncKeycardShell": return dependencies.handleConfirmTransactionAsyncKeycardShell;
     case "confirmTransactionAsyncLedger": return dependencies.handleConfirmTransactionAsyncLedger;
     case "confirmTransactionAsyncTrezor": return dependencies.handleConfirmTransactionAsyncTrezor;
     case "confirmTransactionAsyncGridPlus": return dependencies.handleConfirmTransactionAsyncGridPlus;
