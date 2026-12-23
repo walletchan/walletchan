@@ -26,6 +26,7 @@ function driver(mode: string, key: Uint8Array, path: Buffer, args: Uint8Array[] 
     Buffer.from(mode), Buffer.alloc(32, 1), Buffer.alloc(32, 2), key, Buffer.of(path.length), path, ...args,
   ]), timeout: 30000 });
   if (result.error) throw result.error;
+  if (result.status === 0 && result.stderr.length) process.stderr.write(result.stderr);
   assert.equal(result.status, 0, String(result.stdout) + String(result.stderr));
   const response = /OUTPUT (\S+)/.exec(String(result.stdout));
   assert(response);
@@ -55,8 +56,8 @@ export function svg(value: string) {
   return renderToStaticMarkup(createElement(QRCodeSVG as React.ComponentType<{ value: string; level: string; size: number }>, { value, level: "L", size: 384 }));
 }
 
-export async function pixels(page: Page, source: string) {
-  const data = await page.evaluate(async markup => {
+export async function pixels(page: Page, source: string, size = 384) {
+  const data = await page.evaluate(async ({ markup, size }) => {
     const image = new Image();
     image.src = markup.startsWith("data:") ? markup : "data:image/svg+xml;base64," + btoa(markup.includes("xmlns=") ? markup : markup.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '));
     await image.decode();
@@ -65,12 +66,13 @@ export async function pixels(page: Page, source: string) {
     const ctx = canvas.getContext("2d")!;
     ctx.fillStyle = "white";
     ctx.fillRect(0, 0, 480, 480);
-    ctx.drawImage(image, 48, 48, 384, 384);
+    const inset = (canvas.width - size) / 2;
+    ctx.drawImage(image, inset, inset, size, size);
     const rgba = ctx.getImageData(0, 0, 480, 480).data;
     let str = "";
     for (let i = 0; i < rgba.length; i += 4) str += String.fromCharCode(rgba[i]);
     return btoa(str);
-  }, source);
+  }, { markup: source, size });
   return Buffer.from(data, "base64");
 }
 

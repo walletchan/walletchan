@@ -21,7 +21,7 @@ On macOS run the build inside Linux and point `SHELL_TEST_DRIVER` at an executab
 exec docker run --rm -i --network none -v "$(dirname "$0")/test_walletchan:/driver:ro" python:3.12-bookworm /driver
 ```
 
-- `driver.c` reuses the upstream host card, UI and Ethereum test helpers. It exercises the real QR detector, UR assembly, request parser, digest computation, path selection and response encoder. Every invocation starts fresh. The harness asserts the exact command sent to the simulated card. Refusal must produce no signing command and no signature QR.
+- `driver.c` reuses the upstream host card, UI and Ethereum test helpers. It exercises the real QR detector, UR assembly, request parser, digest computation, path selection and response encoder. If the detector misses a frame, it tries the same captured pixels once at a closer simulated distance and logs the retry. An unreadable frame fails the test. Every invocation starts fresh. The harness asserts the exact command sent to the simulated card. Refusal must produce no signing command and no signature QR.
 - `emulator.ts` uses fixed synthetic test keys and the upstream test chain code. It exercises both paths, all four legacy signature widths, EIP-1559, personal messages, SIWE, refusal and reordered EIP-712 frames including a Safe transaction.
 - `browser.ts` uses a disposable Chromium profile and loopback dapp. It sends a firmware export through a simulated camera, captures pixels from the extension’s signing tab, checks the reviewed digest, and presents the firmware reply through the same scanner. It checks stale responses and adding another account. With Anvil it also verifies the mined sender and nonce.
 

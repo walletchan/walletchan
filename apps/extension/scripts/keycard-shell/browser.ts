@@ -37,6 +37,21 @@ const capture = async (page: Page, stage: string) => {
 };
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
+// Try the displayed size first. Retrying a static QR at the same scale yields identical pixels.
+async function readFrame(page: Page, png: Buffer) {
+  const source = "data:image/png;base64," + png.toString("base64");
+  for (const size of [320, 384, 416]) {
+    const gray = await pixels(page, source, size);
+    const rgba = new Uint8ClampedArray(gray.length * 4);
+    for (let j = 0; j < gray.length; j++) {
+      rgba.fill(gray[j], 4 * j, 4 * j + 3);
+      rgba[4 * j + 3] = 255;
+    }
+    const frame = jsQR(rgba, 480, 480);
+    if (frame) return { data: frame.data, gray };
+  }
+}
+
 // Outgoing requests can be much larger than the 512-byte account/signature scanner limit.
 async function readSigningRequest(page: Page) {
   const qr = page.getByRole("img", { name: "Signing request QR code" });
@@ -46,16 +61,10 @@ async function readSigningRequest(page: Page) {
   let deadline = started + 12_000;
   while (!decoder.isComplete() && Date.now() < deadline) {
     const png = await qr.screenshot();
-    const gray = await pixels(page, "data:image/png;base64," + png.toString("base64"));
-    const rgba = new Uint8ClampedArray(gray.length * 4);
-    for (let j = 0; j < gray.length; j++) {
-      rgba.fill(gray[j], 4*j, 4*j+3);
-      rgba[4*j+3] = 255;
-    }
-    const frame = jsQR(rgba, 480, 480);
+    const frame = await readFrame(page, png);
     if (!frame || frames.has(frame.data)) continue;
     assert(decoder.receivePart(frame.data), "Unexpected QR frame");
-    frames.set(frame.data, gray);
+    frames.set(frame.data, frame.gray);
     if (frames.size === 1 && !decoder.isComplete()) {
       // Allow five full 200 ms animation cycles to catch frames missed during screenshots.
       const count = decoder.expectedPartCount();

@@ -34,6 +34,17 @@ static void output(ur_type_t expected) {
   printf("OUTPUT %s\n", text);
 }
 
+static int scan(struct quirc_data *qr) {
+  struct quirc_code code;
+  quirc_set_image(&detector, pixels);
+  quirc_begin(&detector, NULL, NULL);
+  quirc_threshold(&detector);
+  quirc_end(&detector);
+  if (quirc_count(&detector) != 1) return 0;
+  quirc_extract(&detector, 0, &code);
+  return quirc_decode(&code, qr) == QUIRC_SUCCESS;
+}
+
 static void exercise(void) {
   uint8_t master[32], parent[32], key[32], seal[256], path[40], path_len;
   take(master, 32);
@@ -67,16 +78,23 @@ static void exercise(void) {
   ur.data_max_len = sizeof(g_mem_heap);
   app_err_t result = ERR_NEED_MORE_DATA;
   for (unsigned i = 0; i < frames && result == ERR_NEED_MORE_DATA; ++i) {
-    struct quirc_code code;
     struct quirc_data qr;
-    take(pixels, sizeof(pixels));
-    quirc_set_image(&detector, pixels);
-    quirc_begin(&detector, NULL, NULL);
-    quirc_threshold(&detector);
-    quirc_end(&detector);
-    if (!quirc_count(&detector)) continue;
-    quirc_extract(&detector, 0, &code);
-    if (quirc_decode(&code, &qr) != QUIRC_SUCCESS) continue;
+    static quirc_pixel_t original[QUIRC_WIDTH * QUIRC_HEIGHT];
+    take(original, sizeof(original));
+    memcpy(pixels, original, sizeof(pixels));
+    if (!scan(&qr)) {
+      // Simulate moving the same screenshot slightly closer to the lens.
+      // quirc thresholds in place, so sample from the original grayscale pixels.
+      fprintf(stderr, "Rescanning frame %u of %u at closer range\n", i + 1, frames);
+      for (int y = 0; y < QUIRC_HEIGHT; ++y) {
+        int sy = QUIRC_HEIGHT / 20 + y * 9 / 10;
+        for (int x = 0; x < QUIRC_WIDTH; ++x) {
+          int sx = QUIRC_WIDTH / 20 + x * 9 / 10;
+          pixels[y * QUIRC_WIDTH + x] = original[sy * QUIRC_WIDTH + sx];
+        }
+      }
+      TEST_ASSERT_TRUE_MESSAGE(scan(&qr), "Shell could not read this QR at either distance");
+    }
     result = ur_process_part(&ur, qr.payload, qr.payload_len);
   }
   TEST_ASSERT_EQUAL_INT(ERR_OK, result);
