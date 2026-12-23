@@ -1,0 +1,15 @@
+{
+  "project": "WalletChan",
+  "title": "Swap walkthrough",
+  "evidence": "Archived extension previews · Synthetic balances",
+  "sections": [
+    {"title":"Swap","mode":"walkthrough","scenarios":[
+      {"id":"quote","title":"Choose a pair","action":"Choose the tokens and amount.","shots":[{"path":"../../../../_docs/design/references/swap.png","label":"Swap"}]},
+      {"id":"review","title":"Check the quote","action":"Review the proposed exchange.","shots":[{"path":"../../../../_docs/design/references/swap-review.png","label":"Confirmation"}]},
+      {"id":"receipt","title":"Inspect the receipt","description":"The archived receipt illustrates the result layout. No live transfer was tested.","status":"pending","shots":[{"path":"../../../../_docs/design/references/swap-receipt.png","label":"Activity"}]}
+    ]},
+    {"title":"Related screens","mode":"gallery","scenarios":[
+      {"id":"pickers","title":"Network and token pickers","shots":[{"path":"../../../../_docs/design/references/sell-chain.png","label":"Network"},{"path":"../../../../_docs/design/references/sell-token.png","label":"Token"}]}
+    ]}
+  ]
+}
