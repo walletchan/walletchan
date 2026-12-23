@@ -9,6 +9,7 @@ export type SettingsTab =
   | "agentPassword"
   | "biometricUnlock"
   | "privacyRecovery"
+  | "privacyBackup"
   | "appearance"
   | "accounts"
   | "sounds"

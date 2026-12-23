@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  hasPendingShield,
   aggregateLockedPrivacyCommitmentPortfolio,
   aggregatePrivacyCommitmentPortfolio,
   type PrivacyPortfolioCommitmentInput,
@@ -165,4 +166,15 @@ test("public recovery balance is global to the privacy identity", () => {
   assert.equal(portfolio.confirmedBalanceWei, "9900");
   assert.equal(portfolio.recoverableBalanceWei, "9900");
   assert.equal(portfolio.attentionCount, 1);
+});
+
+test("backup reminder counts only positive in-flight Shields before the aggregate takes over", () => {
+  assert.equal(hasPendingShield([]), false);
+  assert.equal(hasPendingShield([operation("submitted")]), true);
+  assert.equal(hasPendingShield([operation("submission_unknown")]), true);
+  assert.equal(hasPendingShield([{ ...operation("submitted"), shieldedAmountWei: "0" }]), false);
+  assert.equal(hasPendingShield([
+    operation("awaiting_wallet_confirmation"), operation("wallet_rejected"),
+    operation("submission_failed"), operation("public_reverted"), operation("private_ready"),
+  ]), false);
 });

@@ -477,7 +477,7 @@ follow `_docs/STORAGE.md` and `_docs/PUBLISHING.md` and need no eager migration.
 The implemented separation is:
 
 - encrypted privacy root and versioned derivation metadata in the vault;
-- non-secret protocol configuration and an exact key-ID/timestamp backup marker
+- non-secret protocol configuration and a versioned backup marker with explicit backup confirmation
   in `chrome.storage.local`;
 - encrypted protocol notes and operation intents in IndexedDB (deposit and
   withdrawal indexes, current lineage, relayer payloads, nullifiers, and

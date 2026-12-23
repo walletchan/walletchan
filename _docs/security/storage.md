@@ -16,7 +16,7 @@
 | `agentPasswordEnabled`     | No               | Boolean flag                                            |
 | `mnemonicVault`            | Yes (encrypted)  | V2 dedicated-key-encrypted phrases + master wrapper, or V1 PBKDF2-encrypted phrases |
 | `privacyVault`             | Yes (encrypted)  | Exact V1 dedicated-key-encrypted Privacy Pools phrase, authenticated key check, and at least one master/purpose-separated passkey wrapper; a pre-Shield biometric compatibility scaffold may be passkey-only until later main-password rewrap |
-| `privacyRecoveryBackup`    | No               | V2 exact `{version, keyId, revision, verifiedAt}` marker written only after successful explicit reveal or restore; V1 key-ID-only records remain readable but cannot authorize replacement; never contains the phrase or an encryption capability |
+| `privacyRecoveryBackup` | No | V3 stores the key ID, vault revision, verification time, random reveal ID and confirmation flag. Reveal alone keeps the Home reminder pending. Explicit confirmation or restore confirms backup. V1 and V2 remain readable and carry no explicit backup confirmation. Only revision-bound markers can authorize replacement. |
 | `walletHomeModeV1`         | No               | Local presentation choice, exactly `public` or `private`; malformed/missing values resolve to public. It grants no provider, account, privacy, or signing authority. |
 | `seedGroups`               | No               | Seed group metadata (names, counts)                     |
 | `accounts`                 | No               | Account metadata (addresses, names, types)              |

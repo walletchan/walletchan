@@ -13,6 +13,7 @@ interface SettingsScreenFrameProps extends Omit<BoxProps, "title"> {
   onBack: () => void;
   backLabel?: string;
   trailing?: ReactNode;
+  footer?: ReactNode;
   primaryAction?: ReactNode;
   secondaryAction?: ReactNode;
   children: ReactNode;
@@ -27,6 +28,7 @@ export function SettingsScreenFrame({
   onBack,
   backLabel,
   trailing,
+  footer,
   primaryAction,
   secondaryAction,
   children,
@@ -52,12 +54,12 @@ export function SettingsScreenFrame({
         <ScreenBody pt={4} pb={6}>
           {children}
         </ScreenBody>
-        {primaryAction && (
+        {footer ?? (primaryAction && (
           <StickyActionBar
             primaryAction={primaryAction}
             secondaryAction={secondaryAction}
           />
-        )}
+        ))}
       </AppScreen>
     </Box>
   );

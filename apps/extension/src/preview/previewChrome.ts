@@ -182,6 +182,7 @@ export function responseForPreviewMessage(
     case "gridPlusImport":
     case "gridPlusCancel":
       return { success: true };
+    case "privacyNeedsBackup": return { success: true, pending: false };
     case "privacyEnsureInitialized":
       return { success: true, status: "ready" };
     case "privacyRunShieldReadinessCheck":

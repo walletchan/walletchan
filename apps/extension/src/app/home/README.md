@@ -14,4 +14,5 @@ its focused metadata adapter for storage subscriptions.
 
 - `HomeBackupReminder.tsx` reads non-secret seed-group backup metadata through
   the SeedBackup adapter and opens the existing account-specific phrase screen.
-  It never reads a mnemonic or chooses signing authority.
+  The Shield reminder reads only a worker boolean and opens the direct backup route.
+  Neither reminder reads a mnemonic or chooses signing authority.

@@ -30,7 +30,6 @@ interface Props {
 export function RecoveryImportScreen(props: Props) {
   return (
     <ScreenSection
-      title="Restore Shield phrase"
       description={props.replacing
         ? "Enter the saved phrase that should replace the current Shield identity. The current phrase remains active until this succeeds."
         : `Enter a saved 12-word Shield phrase. WalletChan will encrypt it locally and scan ${SHIELDED_ETH_NETWORK_NAME}.`}
@@ -49,7 +48,7 @@ export function RecoveryImportScreen(props: Props) {
           />
         </FormControl>
         <FormControl isInvalid={!!props.error}>
-          <FormLabel>Main password</FormLabel>
+          <FormLabel>Password</FormLabel>
           <InputGroup>
             <Input
               ref={props.passwordRef}

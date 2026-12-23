@@ -215,11 +215,7 @@ export function renderLeafRow(id: LeafId, ctx: RowContext) {
         <SettingsRow
           key={id}
           title="Change Password"
-          subtitle={
-            disabled
-              ? "Unlock with master password to access"
-              : "Update your encryption password"
-          }
+          subtitle={disabled ? "Unlock with master password to access" : undefined}
           icon={<LockIcon boxSize={5} />}
           iconBg="accent.highlight"
           iconColor="accentFg.highlight"
@@ -321,7 +317,6 @@ export function renderLeafRow(id: LeafId, ctx: RowContext) {
         <SettingsRow
           key={id}
           title="Auto-Lock"
-          subtitle="Configure wallet lock timeout"
           icon={<ClockIcon boxSize={5} />}
           iconBg="accent.highlight"
           iconColor="accentFg.highlight"

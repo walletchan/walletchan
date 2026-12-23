@@ -62,7 +62,25 @@ test("dedicated recovery export reveals the phrase only after explicit master pr
         .backupVerified,
       true,
     );
-    assert.equal(harness.stores.local.privacyRecoveryBackup.version, 2);
+    const { needsShieldBackup, confirmShieldBackup } = await import("../../src/chrome/privacy/recovery/reminder");
+    assert.equal(harness.stores.local.privacyRecoveryBackup.version, 3);
+    assert.equal(await needsShieldBackup(async () => false), false);
+    assert.equal(await needsShieldBackup(async () => true), true);
+    await assert.rejects(confirmShieldBackup(crypto.randomUUID()));
+    assert.equal(await needsShieldBackup(async () => true), true);
+    assert.ok(revealed.revealId);
+    await confirmShieldBackup(revealed.revealId);
+    const reopened = await recovery.revealPrivacyRecovery(PASSWORD, {
+      getActiveAccount: async () => selected,
+      verifyMasterPassword: async () => true,
+    });
+    assert.equal(reopened.revealId, null);
+    assert.equal(await needsShieldBackup(async () => true), false);
+    assert.equal(harness.stores.local.privacyRecoveryBackup.confirmed, true);
+    const { keyId, revision, verifiedAt } = harness.stores.local.privacyRecoveryBackup;
+    harness.stores.local.privacyRecoveryBackup = { version: 2, keyId, revision, verifiedAt };
+    assert.equal(await needsShieldBackup(async () => true), true);
+    await assert.rejects(confirmShieldBackup(revealed.revealId));
     assert.equal(
       harness.stores.local.privacyRecoveryBackup.revision,
       harness.stores.local.privacyVault.revision,
@@ -147,6 +165,7 @@ test("restore preserves the current phrase until replacement is fully confirmed"
       lossConfirmed: false,
     }, dependencies);
     assert.deepEqual(first, { status: "restored" });
+    assert.equal(harness.stores.local.privacyRecoveryBackup.confirmed, true);
     const firstRecord = structuredClone(harness.stores.local.privacyVault);
 
     const repeated = await recovery.restorePrivacyRecovery({

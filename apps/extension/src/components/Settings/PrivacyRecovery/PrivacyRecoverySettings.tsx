@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Text, VStack } from "@chakra-ui/react";
 import { SHIELDED_ETH_NETWORK_NAME } from "@/components/Shield/model/shieldedAsset";
 
+import { SeedBackupConfirmation } from "@/components/SeedBackup/SeedBackupConfirmation";
 import { SettingsScreenFrame } from "../SettingsScreenFrame";
 import { RecoveryBackupScreen } from "./RecoveryBackupScreen";
 import { RecoveryImportScreen } from "./RecoveryImportScreen";
@@ -15,6 +16,7 @@ import type {
 } from "./types";
 
 interface Props {
+  directBackup?: boolean;
   onBack: () => void;
 }
 
@@ -26,10 +28,11 @@ function validWordCount(value: string): boolean {
   return value.trim().split(/\s+/).length === 12;
 }
 
-export default function PrivacyRecoverySettings({ onBack }: Props) {
+export default function PrivacyRecoverySettings({ onBack, directBackup }: Props) {
   const [status, setStatus] = useState<RecoveryStatus | null>(null);
   const [portfolio, setPortfolio] = useState<ShieldPortfolio | null>(null);
-  const [view, setView] = useState<RecoveryView>("menu");
+  const [view, setView] = useState<RecoveryView>(directBackup ? "backup" : "menu");
+  const [revealId, setRevealId] = useState<string | null>();
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [revealedPhrase, setRevealedPhrase] = useState("");
@@ -64,6 +67,8 @@ export default function PrivacyRecoverySettings({ onBack }: Props) {
     const timer = window.setTimeout(() => {
       setPhraseVisible(false);
       setRevealedPhrase("");
+      setRevealId(undefined);
+      setError("");
     }, 60_000);
     return () => window.clearTimeout(timer);
   }, [revealedPhrase]);
@@ -71,6 +76,7 @@ export default function PrivacyRecoverySettings({ onBack }: Props) {
   const clearTransientSecrets = () => {
     setPassword("");
     setShowPassword(false);
+    setRevealId(undefined);
     setRevealedPhrase("");
     setPhraseVisible(false);
     setRestorePhrase("");
@@ -79,6 +85,7 @@ export default function PrivacyRecoverySettings({ onBack }: Props) {
   };
 
   const goToMenu = () => {
+    if (directBackup) return onBack();
     clearTransientSecrets();
     setBackupConfirmed(false);
     setLossConfirmed(false);
@@ -107,7 +114,7 @@ export default function PrivacyRecoverySettings({ onBack }: Props) {
 
   const reveal = async () => {
     if (!password) {
-      setError("Main password is required");
+      setError("Password is required");
       passwordRef.current?.focus();
       return;
     }
@@ -122,6 +129,7 @@ export default function PrivacyRecoverySettings({ onBack }: Props) {
         setError(response.error || "Couldn’t reveal the recovery phrase.");
         return;
       }
+      setRevealId(response.revealId);
       setRevealedPhrase(response.phrase);
       setPhraseVisible(false);
       setPassword("");
@@ -135,10 +143,28 @@ export default function PrivacyRecoverySettings({ onBack }: Props) {
     if (!revealedPhrase) return;
     try {
       await navigator.clipboard.writeText(revealedPhrase);
+      setError("");
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2_000);
     } catch {
       setError("Copy failed. Write the words down in order.");
+    }
+  };
+
+  const finishBackup = async () => {
+    if (!revealedPhrase || !revealId || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const saved = await sendMessage<RecoveryResponse>({
+        type: "privacyConfirmBackup",
+        revealId,
+        confirmed: true,
+      });
+      if (saved?.success) goToMenu();
+      else setError("Couldn’t confirm backup. Reopen the backup screen and try again.");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -148,7 +174,7 @@ export default function PrivacyRecoverySettings({ onBack }: Props) {
       return;
     }
     if (!password) {
-      setError("Main password is required");
+      setError("Password is required");
       passwordRef.current?.focus();
       return;
     }
@@ -226,6 +252,7 @@ export default function PrivacyRecoverySettings({ onBack }: Props) {
         ? "Confirm replacement"
         : "Restore Shield phrase";
 
+  const needsConfirmation = view === "backup" && !!revealedPhrase && !!revealId;
   const primaryAction = view === "backup"
     ? revealedPhrase
       ? <Button variant="brand" onClick={goToMenu}>Done</Button>
@@ -265,6 +292,9 @@ export default function PrivacyRecoverySettings({ onBack }: Props) {
     <SettingsScreenFrame
       title={title}
       onBack={goBack}
+      footer={needsConfirmation ? (
+        <SeedBackupConfirmation isSaving={busy} error={error} onConfirm={() => void finishBackup()} />
+      ) : undefined}
       primaryAction={primaryAction}
       secondaryAction={view === "restore-confirm" || view === "restore-import"
         ? <Button variant="secondary" onClick={goBack} isDisabled={busy}>Back</Button>
@@ -292,7 +322,7 @@ export default function PrivacyRecoverySettings({ onBack }: Props) {
           phrase={revealedPhrase}
           phraseVisible={phraseVisible}
           copied={copied}
-          error={error}
+          error={needsConfirmation ? "" : error}
           passwordRef={passwordRef}
           portfolio={portfolio}
           onPasswordChange={(value) => {

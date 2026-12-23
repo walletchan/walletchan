@@ -1,5 +1,6 @@
 /** Trusted-UI transport for explicit Privacy Pools backup, restore, and rescan. */
 
+import { confirmShieldBackup, needsShieldBackup } from "../privacy/recovery/reminder";
 import { rescanPrivacyCommitmentsWithActiveIdentity } from "../privacy/commitments/rescan";
 import { PRIVACY_POOLS_DEPLOYMENT } from "../privacy/deployment/manifest";
 import {
@@ -11,6 +12,8 @@ import {
 
 export const BACKGROUND_PRIVACY_RECOVERY_MESSAGE_TYPES = [
   "privacyGetRecoveryStatus",
+  "privacyNeedsBackup",
+  "privacyConfirmBackup",
   "privacyRevealRecovery",
   "privacyRestoreRecovery",
   "privacyRescanRecovery",
@@ -21,6 +24,8 @@ export type BackgroundPrivacyRecoveryRouteResult =
   | { handled: true; keepChannelOpen: boolean };
 
 type Dependencies = {
+  confirmShieldBackup: typeof confirmShieldBackup;
+  needsShieldBackup: typeof needsShieldBackup;
   readPrivacyRecoveryStatus: typeof readPrivacyRecoveryStatus;
   revealPrivacyRecovery: typeof revealPrivacyRecovery;
   restorePrivacyRecovery: typeof restorePrivacyRecovery;
@@ -28,6 +33,8 @@ type Dependencies = {
 };
 
 const productionDependencies: Dependencies = {
+  confirmShieldBackup,
+  needsShieldBackup,
   readPrivacyRecoveryStatus,
   revealPrivacyRecovery,
   restorePrivacyRecovery,
@@ -104,6 +111,28 @@ export function createBackgroundPrivacyRecoveryMessageRouter(
   const dependencies = { ...productionDependencies, ...overrides };
   return (message, sendResponse) => {
     switch (message?.type) {
+      case "privacyNeedsBackup":
+        if (!exactRequest(message, "privacyNeedsBackup")) {
+          sendResponse({ success: false, error: "Invalid request" });
+          return { handled: true, keepChannelOpen: false };
+        }
+        dependencies.needsShieldBackup()
+          .then((pending) => sendResponse({ success: true, pending }))
+          .catch(() => sendResponse({ success: false }));
+        return { handled: true, keepChannelOpen: true };
+
+      case "privacyConfirmBackup":
+        if (Object.keys(message).length !== 3 || message.confirmed !== true ||
+            typeof message.revealId !== "string" ||
+            !/^[0-9a-f-]{36}$/.test(message.revealId)) {
+          sendResponse({ success: false, error: "Invalid request" });
+          return { handled: true, keepChannelOpen: false };
+        }
+        dependencies.confirmShieldBackup(message.revealId)
+          .then(() => sendResponse({ success: true }))
+          .catch(() => sendResponse({ success: false }));
+        return { handled: true, keepChannelOpen: true };
+
       case "privacyGetRecoveryStatus":
         if (!exactRequest(message, "privacyGetRecoveryStatus")) {
           sendResponse({ success: false, error: "Invalid request" });

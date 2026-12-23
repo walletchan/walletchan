@@ -139,7 +139,7 @@ import {
 import { SafeApprovalsSurface, SafeFeatureUnavailable, SafeHomeActivity, SafeHomeApprovalRail, SafeHomeQuickActions } from "@/app/SafeAppSurfaces";
 import { toLegacyAccountType } from "@/app/safeAccountType";
 import { SeedGroupBackupSurface } from "@/app/SeedGroupBackupSurface";
-import { HomeAccountReminders } from "@/app/home/HomeBackupReminder";
+import { HomeAccountReminders, ShieldBackupReminder } from "@/app/home/HomeBackupReminder";
 import { PrivatePortfolioHome, useWalletHomeMode, WalletModeToggle } from "@/app/home";
 import type { UnshieldOperation } from "@/components/Shield/model/unshield";
 import PrivacyActionRoute from "@/app/screens/PrivacyActionRoute";
@@ -3454,6 +3454,9 @@ function App() {
               onAccountPickerOpenChange={setIsAccountPickerOpen}
               onAccountsReordered={setAccounts}
             />}
+            {privateHomeEnabled && passwordType === "master" && activeAccount && activeAccount.type !== "impersonator" && (
+              <ShieldBackupReminder onBackup={() => { setSettingsInitialTab("privacyBackup"); setView("settings"); }} />
+            )}
             <HomeAccountReminders isFullscreenTab={isFullscreenTab} onRescue={openRescue} account={activeAccount} onRotate={(account) => { setSettingsAccount(account); setAccountSettingsReturnTarget("bunkerRotation"); setAccountSettingsInitialView("rotateBunkerOwner"); setAccountSettingsApiKeyDraft(null); setView("accountSettings"); }} onBackupGroup={(id) => { setBackupGroupId(id); setView("seedGroupBackup"); }} accounts={accounts} onBackup={(account) => { setSettingsAccount(account); setAccountSettingsReturnTarget("backup"); setAccountSettingsInitialView("revealSeedPhrase"); setAccountSettingsApiKeyDraft(null); setView("accountSettings"); }} />
 
             {walletHomeMode === "public" && activeAccount?.type === "safe" && (
