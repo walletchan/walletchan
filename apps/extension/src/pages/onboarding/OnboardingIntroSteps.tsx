@@ -124,7 +124,7 @@ export function OnboardingRecoveryError({ message }: { message: string }) {
   );
 }
 
-export function SuccessStep() {
+export function SuccessStep({ biometricSetupFailed }: { biometricSetupFailed: boolean }) {
   const [target, setTarget] = useState<OnboardingWalletTarget | null>(null);
   const [isOpening, setIsOpening] = useState(false);
   const [openError, setOpenError] = useState("");
@@ -169,6 +169,11 @@ export function SuccessStep() {
           <Text as="h1" fontSize="2xl" fontWeight="700" letterSpacing="-0.02em">
             Your wallet is ready
           </Text>
+          {biometricSetupFailed && (
+            <Text role="status" fontSize="sm" color="fg.secondary" maxW="320px">
+              Biometric unlock wasn’t enabled. Use your password and try again in Settings.
+            </Text>
+          )}
           <Button variant="brand" size="lg" w="full" maxW="320px" isDisabled={!target} isLoading={isOpening} loadingText="Opening wallet…" onClick={handleOpenWallet}>
             Open wallet
           </Button>

@@ -60,6 +60,11 @@ Agent / General / Mnemonic keys ────────────────
                                       privacyVault recovery with key-ID AAD
 ```
 
+Onboarding uses the fresh master session for optional passkey enrollment.
+It passes the authorization epoch from `canSetupPasskeyUnlock` through to
+`setupPasskeyUnlock` without resending the password. A stale session cannot
+authorize setup after the device prompt.
+
 Passkey setup requests PRF evaluation as part of the user-verifying WebAuthn
 registration ceremony. When registration returns `prf.results.first`, that
 output is used directly to wrap the vault key; otherwise setup performs a

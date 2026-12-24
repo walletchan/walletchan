@@ -93,6 +93,11 @@ security architecture.
 
 ### Passkey/Biometric Unlock
 
+On supported devices, the password step defaults biometric unlock to on
+for both new and imported wallets. Enrollment runs after account setup
+commits. If the prompt is cancelled or setup fails, the wallet stays ready
+with password access and the user can retry in Settings.
+
 Passkey unlock is an optional local wrapper around wallet key capabilities:
 
 ```

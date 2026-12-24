@@ -1,3 +1,4 @@
+import { useOnboardingBiometrics } from "./useOnboardingBiometrics";
 import type { HardwareWalletAccountSelection } from "@/components/HardwareWallet/types";
 import { useEffect, useRef, useState } from "react";
 import { isAddress } from "@ethersproject/address";
@@ -22,6 +23,7 @@ import type {
 } from "./onboardingTypes";
 
 export function useOnboardingController() {
+  const biometrics = useOnboardingBiometrics();
   const bunkerImport = useBunkerOnboardingSelection();
   const [step, setStep] = useState<OnboardingStep>("welcome");
   const [createNewWallet, setCreateNewWallet] = useState(false);
@@ -269,6 +271,7 @@ export function useOnboardingController() {
         if (await validateViewOnlySetup()) setStep("password");
         break;
       case "password":
+        if (biometrics.checking || submittingRef.current) return;
         if (validatePassword()) await handleSubmit();
         break;
     }
@@ -351,6 +354,7 @@ export function useOnboardingController() {
       setConfirmPassword("");
       setCollectedMnemonic("");
       setCollectedSeedIndices([0]);
+      await biometrics.enroll();
       setStep("success");
     } catch (error) {
       if (accountTypeChoice === "safeBunker") {
@@ -373,7 +377,7 @@ export function useOnboardingController() {
   }
 
   return {
-    bunkerImport, step, setStep, createNewWallet, handleCreateNew, handleChooseExisting, isCheckingSetup, accountTypeChoice, setAccountTypeChoice,
+    biometrics, bunkerImport, step, setStep, createNewWallet, handleCreateNew, handleChooseExisting, isCheckingSetup, accountTypeChoice, setAccountTypeChoice,
     apiKey, setApiKey, showApiKey, setShowApiKey, privateKey, setPrivateKey,
     derivedAddress, pkDisplayName, setPkDisplayName, walletAddress,
     setWalletAddress, bankrDisplayName, setBankrDisplayName, password,
