@@ -1,8 +1,4 @@
-import {
-  clearTabAccount,
-  getActiveAccount,
-  getTabAccount,
-} from "../accountStorage";
+import { clearTabAccount, getActiveAccount, getTabAccount } from "../accountStorage";
 import {
   normalizeDappOrigin,
   replaceDappAccounts,
@@ -18,10 +14,7 @@ import {
   touchDappPermission,
   type PendingDappConnectionRequest,
 } from "../requests/dappPermissionStorage";
-import {
-  openExtensionPopup,
-  writeResultToStorage,
-} from "../txHandlers";
+import { openExtensionPopup, writeResultToStorage } from "../txHandlers";
 import { matchesViewerDocument } from "./onchainOrigin";
 import { tabHasDappAccountScope } from "./accountScope";
 import { cancelPendingRequestsForDappOrigin } from "../requests/pendingDappRequestLifecycle";
@@ -47,18 +40,12 @@ function safeFavicon(value: unknown): string | null {
 }
 
 async function accountForTab(tabId?: number) {
-  return typeof tabId === "number"
-    ? await getTabAccount(tabId)
-    : await getActiveAccount();
+  return typeof tabId === "number" ? await getTabAccount(tabId) : await getActiveAccount();
 }
+
 async function writeConnectionResult(
   request: PendingDappConnectionRequest,
-  result: {
-    success: boolean;
-    accounts?: string[];
-    error?: string;
-    code?: number;
-  },
+  result: { success: boolean; accounts?: string[]; error?: string; code?: number },
 ) {
   await writeResultToStorage(`dappConnectionResult:${request.id}`, result);
 }

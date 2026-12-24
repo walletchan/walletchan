@@ -197,10 +197,8 @@ export async function handleWalletSendCalls(
       }),
     );
 
-    const authorizationSnapshot =
-      await capturePendingRequestAuthorizationCommitSnapshot(pendingRequest);
-    const initialAuthorization =
-      await validatePendingRequestAuthorization("batchTransaction", pendingRequest);
+    const authorizationSnapshot = await capturePendingRequestAuthorizationCommitSnapshot(pendingRequest);
+    const initialAuthorization = await validatePendingRequestAuthorization("batchTransaction", pendingRequest);
     if (!initialAuthorization.authorized || !authorizationSnapshot.isCurrent()) {
       await writeResultToStorage(`batchTxAck:${bundleId}`, {
         success: false,
