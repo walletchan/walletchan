@@ -8,3 +8,7 @@ transaction parsing remains under `tests/ui/`.
 The recorded Monad transaction fixture covers the nested Safe execution /
 MultiSend path in `tests/ui/explorerSafeExecutionModel.test.ts`, including
 canonical-envelope rejection and preservation of existing Safe risk warnings.
+
+After `pnpm build:extension`, run `node apps/extension/scripts/explorer-transaction-qa.mjs`
+from the workspace root for offline Chromium coverage of Etherscan and Blockscout
+placement, RPC selection, tab switching, detail remounts, navigation and settings.

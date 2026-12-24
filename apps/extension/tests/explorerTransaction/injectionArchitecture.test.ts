@@ -19,10 +19,11 @@ test("explorer injection follows soft navigation independently of page mutations
 test("explorer injection mounts a selectable peer inside native Input Data", async () => {
   const source = await readFile(injectionUrl, "utf8");
 
-  assert.match(source, /document\.getElementById\("rawtab"\)/);
-  assert.match(source, /document\.getElementById\("inputdata"\)/);
+  const placement = await readFile(new URL("./inputData.ts", injectionUrl), "utf8");
+  assert.match(placement, /document\.getElementById\("rawtab"\)/);
+  assert.match(placement, /document\.getElementById\("inputdata"\)/);
   assert.match(source, /container\.insertBefore\(host, container\.firstChild\)/);
-  assert.match(source, /createTab\(getExplorerSiteName\(page\.pageUrl\)/);
+  assert.match(source, /getExplorerSiteName\(page\.pageUrl\)/);
   assert.match(source, /createTab\("WalletChan", "wallet"\)/);
   assert.match(source, /frame\.allow = "clipboard-write";/);
 });
@@ -33,7 +34,7 @@ test("WalletChan is the default responsive view while the explorer remains selec
   assert.match(source, /const ensureFrame = \(\) => \{/);
   assert.match(source, /if \(walletSelected\) ensureFrame\(\)/);
   assert.match(source, /selectTab\("wallet"\)/);
-  assert.match(source, /\.panel \{ width: 52%; min-width: 520px; max-width: 880px; margin: 0;/);
+  assert.match(source, /\.panel \{ width: 52%; min-width: min\(520px, 100%\); max-width: 880px; margin: 0;/);
   assert.match(source, /@media \(max-width: 900px\) \{ \.panel \{ width: 100%; min-width: 0;/);
   assert.doesNotMatch(source, /container\.insertBefore\(frame/);
 });

@@ -1,3 +1,4 @@
+import { findInputDataTarget, isHtmlElement } from "./inputData";
 import { getStoredNetworksInfo } from "@/lib/chains";
 import {
   extractExplorerTransactionHash,
@@ -17,7 +18,6 @@ const FALLBACK_PANEL_HEIGHT = 176;
 const NAVIGATION_POLL_MS = 400;
 let removeMountedFrame: (() => void) | null = null;
 let pendingUrl: string | null = null;
-let evaluatedUrl: string | null = null;
 let dismissedUrl: string | null = null;
 let resolvedUrl: string | null = null;
 let resolvedPage: ExplorerTransactionPage | null = null;
@@ -41,37 +41,6 @@ type NativeElementState = {
 function randomToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-function normalizedText(value: string | null): string {
-  return (value || "").replace(/\s+/g, " ").trim().toLowerCase();
-}
-
-function isHtmlElement(value: unknown): value is HTMLElement {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "style" in value &&
-    "hidden" in value
-  );
-}
-
-function findInputDataContainer(): HTMLElement | null {
-  const rawTab = document.getElementById("rawtab");
-  if (isHtmlElement(rawTab?.parentElement)) return rawTab.parentElement;
-
-  const inputData = document.getElementById("inputdata");
-  const directColumn = inputData?.closest(".col-md-9");
-  if (isHtmlElement(directColumn)) return directColumn;
-
-  const labels = document.querySelectorAll("div, dt, th, td, span");
-  for (const label of labels) {
-    if (normalizedText(label.textContent) !== "input data:") continue;
-    const row = label.closest(".row, tr");
-    const value = row?.querySelector(".col-md-9, td:last-child");
-    if (isHtmlElement(value)) return value;
-  }
-  return null;
 }
 
 function removeExistingHost(): void {
@@ -157,7 +126,7 @@ function setNativeElementsVisible(
 function mountInputDataTabs(
   container: HTMLElement,
   sourceUrl: string,
-  page: ExplorerTransactionPage,
+  nativeLabel: string,
 ): void {
   const nativeElements = captureNativeElements(container);
   const host = document.createElement("div");
@@ -178,21 +147,21 @@ function mountInputDataTabs(
     .tab[aria-selected="true"] { border-bottom-color: #2563eb; color: #101828; }
     .tab.wallet[aria-selected="true"] { border-bottom-color: #f59e0b; }
     .logo { width: 20px; height: 20px; border-radius: 5px; object-fit: cover; }
-    .panel { width: 52%; min-width: 520px; max-width: 880px; margin: 0; }
+    .panel { width: 52%; min-width: min(520px, 100%); max-width: 880px; margin: 0; }
     .panel[hidden] { display: none; }
     iframe { display: block; width: 100%; height: ${FALLBACK_PANEL_HEIGHT}px; border: 0; background: transparent; }
     @media (max-width: 900px) { .panel { width: 100%; min-width: 0; } }
-    :host-context(html:is([data-bs-theme="dark"], [data-bs-theme="dim"])) .tabs { border-bottom-color: rgba(255, 255, 255, .14); }
-    :host-context(html:is([data-bs-theme="dark"], [data-bs-theme="dim"])) .tab { color: #98a2b3; }
-    :host-context(html:is([data-bs-theme="dark"], [data-bs-theme="dim"])) .tab:hover { background: rgba(255, 255, 255, .06); color: #e4e7ec; }
-    :host-context(html:is([data-bs-theme="dark"], [data-bs-theme="dim"])) .tab[aria-selected="true"] { color: #f2f4f7; }
+    :host-context(html:is([data-bs-theme="dark"], [data-bs-theme="dim"], .dark, [data-theme="dark"])) .tabs { border-bottom-color: rgba(255, 255, 255, .14); }
+    :host-context(html:is([data-bs-theme="dark"], [data-bs-theme="dim"], .dark, [data-theme="dark"])) .tab { color: #98a2b3; }
+    :host-context(html:is([data-bs-theme="dark"], [data-bs-theme="dim"], .dark, [data-theme="dark"])) .tab:hover { background: rgba(255, 255, 255, .06); color: #e4e7ec; }
+    :host-context(html:is([data-bs-theme="dark"], [data-bs-theme="dim"], .dark, [data-theme="dark"])) .tab[aria-selected="true"] { color: #f2f4f7; }
   `;
 
   const tabList = document.createElement("div");
   tabList.className = "tabs";
   tabList.setAttribute("role", "tablist");
   tabList.setAttribute("aria-label", "Transaction input view");
-  const explorerTab = createTab(getExplorerSiteName(page.pageUrl), "explorer");
+  const explorerTab = createTab(nativeLabel, "explorer");
   const walletTab = createTab("WalletChan", "wallet");
   const logo = document.createElement("img");
   logo.className = "logo";
@@ -221,12 +190,7 @@ function mountInputDataTabs(
     }
     if (message.action === "dismiss") {
       dismissedUrl = sourceUrl;
-      setNativeElementsVisible(nativeElements, true);
-      if (listening) {
-        chrome.runtime.onMessage.removeListener(onMessage);
-        listening = false;
-      }
-      host.remove();
+      removeExistingHost();
       return;
     }
     if (message.action !== "resize" || !frame) return;
@@ -305,10 +269,10 @@ async function mountExplorerTabs(): Promise<void> {
 
   const sourceUrl = window.location.href;
   const existingHost = document.getElementById(HOST_ID);
-  const container = findInputDataContainer();
-  if (existingHost && existingHost.parentElement === container) return;
-  if (existingHost) removeExistingHost();
-  if (!container || dismissedUrl === sourceUrl || evaluatedUrl === sourceUrl) return;
+  if (existingHost && removeMountedFrame) return;
+  // Collapsing Blockscout details detaches the host without a URL change.
+  if (removeMountedFrame) removeExistingHost();
+  if (dismissedUrl === sourceUrl || (resolvedUrl === sourceUrl && !resolvedPage)) return;
   if (pendingUrl === sourceUrl) return;
 
   let page: ExplorerTransactionPage | null;
@@ -322,11 +286,15 @@ async function mountExplorerTabs(): Promise<void> {
     !page ||
     window.location.href !== sourceUrl
   ) {
-    if (!page) evaluatedUrl = sourceUrl;
     return;
   }
-  mountInputDataTabs(container, sourceUrl, page);
-  evaluatedUrl = sourceUrl;
+  const target = findInputDataTarget();
+  if (!target || removeMountedFrame) return;
+  mountInputDataTabs(
+    target.container,
+    sourceUrl,
+    target.nativeLabel ?? getExplorerSiteName(page.pageUrl),
+  );
 }
 
 export function startExplorerTransactionInjection(): void {
@@ -343,7 +311,6 @@ export function startExplorerTransactionInjection(): void {
   const reconcile = () => {
     if (lastUrl !== window.location.href) {
       lastUrl = window.location.href;
-      evaluatedUrl = null;
       dismissedUrl = null;
       resolvedUrl = null;
       resolvedPage = null;
@@ -361,7 +328,6 @@ export function startExplorerTransactionInjection(): void {
     explorerEnhancementsEnabled = resolveExplorerEnhancementsEnabled(
       change.newValue,
     );
-    evaluatedUrl = null;
     dismissedUrl = null;
     reconcile();
   });

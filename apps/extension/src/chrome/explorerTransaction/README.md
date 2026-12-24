@@ -3,6 +3,8 @@
 This domain owns the transaction decoder (enabled by default) embedded in the native Input
 Data section of configured block-explorer transaction pages.
 
+- `inputData.ts` locates the Etherscan Input Data column or the Blockscout
+  Raw input snippet inside the expandable details grid.
 - `injection.ts` recognizes top-frame `/tx/<hash>` pages, inserts an isolated
   Explorer/WalletChan tab selector into the native Input Data value column,
   selects WalletChan by default and mounts its extension iframe, and relays

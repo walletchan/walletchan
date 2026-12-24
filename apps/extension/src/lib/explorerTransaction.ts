@@ -1,3 +1,4 @@
+import { BLOCKSCOUT_TRANSACTION_ORIGINS } from "@/constants/externalUrls";
 import type { NetworksInfo } from "@/types";
 import { getResolvedChains, type ResolvedChain } from "@/lib/chains";
 
@@ -91,7 +92,8 @@ export function resolveExplorerTransactionPage(
   const txHash = extractExplorerTransactionHash(pageUrl.pathname);
   if (!txHash) return null;
 
-  const candidates = getResolvedChains(networksInfo)
+  const chains = getResolvedChains(networksInfo);
+  const candidates = chains
     .map((chain) => ({ chain, explorerUrl: parseHttpUrl(chain.explorer) }))
     .filter(
       (candidate): candidate is { chain: ResolvedChain; explorerUrl: URL } =>
@@ -103,8 +105,11 @@ export function resolveExplorerTransactionPage(
         right.explorerUrl.pathname.length - left.explorerUrl.pathname.length,
     );
 
-  const match = candidates[0];
-  return match ? { pageUrl, txHash, chain: match.chain } : null;
+  // Explicit explorer settings (including path prefixes) take precedence.
+  const aliasChainId = BLOCKSCOUT_TRANSACTION_ORIGINS.get(pageUrl.origin);
+  const chain = candidates[0]?.chain ??
+    chains.find((entry) => entry.chainId === aliasChainId);
+  return chain ? { pageUrl, txHash, chain } : null;
 }
 
 function isAddress(value: unknown): value is `0x${string}` {

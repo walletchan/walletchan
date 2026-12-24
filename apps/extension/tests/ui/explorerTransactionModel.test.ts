@@ -45,6 +45,36 @@ test("resolves built-in explorer origins to their configured chain", () => {
   assert.equal(result?.txHash, HASH);
 });
 
+test("Blockscout aliases use exact origins and the configured chain RPC", () => {
+  const networks = {
+    Ethereum: { chainId: 1, rpcUrl: "https://rpc.example.org", rpcOnly: true },
+  };
+  const page = resolveExplorerTransactionPage(
+    `https://eth.blockscout.com/tx/${HASH}?tab=index`, networks,
+  );
+  assert.equal(page?.chain.chainId, 1);
+  assert.equal(page?.chain.rpcUrl, networks.Ethereum.rpcUrl);
+  assert.equal(page?.chain.explorer, "https://etherscan.io");
+  for (const [host, chainId] of [
+    ["robinhoodchain.blockscout.com", 4663],
+    ["explorer.testnet.chain.robinhood.com", 46630],
+    ["base.blockscout.com", 8453],
+    ["eth-sepolia.blockscout.com", 11155111],
+  ] as const) {
+    assert.equal(resolveExplorerTransactionPage(
+      `https://${host}/tx/${HASH}`, undefined,
+    )?.chain.chainId, chainId);
+  }
+  for (const origin of [
+    "https://unknown.blockscout.com",
+    "https://eth.blockscout.com.example.org",
+    "https://eth.blockscout.com:8443",
+    "http://eth.blockscout.com",
+  ]) {
+    assert.equal(resolveExplorerTransactionPage(`${origin}/tx/${HASH}`, undefined), null);
+  }
+});
+
 test("resolves custom explorer path prefixes and configured RPCs", () => {
   const networksInfo: NetworksInfo = {
     "Local rollup": {

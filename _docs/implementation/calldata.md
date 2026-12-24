@@ -32,7 +32,11 @@ Transaction calldata is decoded using the eth.sh API:
 The all-sites `inject.js` content script recognizes top-frame `/tx/<hash>`
 paths, resolves the source against the normalized built-in/custom network
 registry, and inserts a style-isolated tab selector at the start of the
-explorer's native Input Data value column. The WalletChan tab includes the
+explorer's native Input Data value column. On Blockscout it mounts in the
+Raw input snippet when View details opens and remounts after collapse and
+reopen. The separate Decoded input data row stays intact. Exact alternate
+origins in `BLOCKSCOUT_TRANSACTION_ORIGINS` use the resolved chain RPC and
+leave default explorer links unchanged. The WalletChan tab includes the
 wallet mark, is selected by default, and replaces the native panes while
 selected. Its iframe uses a left-aligned 52% technical reading column up to 880px,
 then returns to full width below 900px. The site-derived tab label (`Etherscan`,
