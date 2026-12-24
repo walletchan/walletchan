@@ -33,6 +33,7 @@
  *   Older indexers return vault-wide totals instead of per-share values.
  */
 import { NextResponse } from "next/server";
+import type { VaultSnapshot } from "../../contexts/VaultDataContext";
 import { WCHAN_VAULT_INDEXER_API_URL } from "../../constants";
 import { getWchanPoolData } from "../../lib/geckoTerminalCache";
 
@@ -42,6 +43,7 @@ const COINGECKO_ETH_URL =
 const CACHE_TTL = 30_000; // 30 seconds
 
 interface CachedVaultData {
+  snapshot?: VaultSnapshot;
   totalApy: number;
   wchanApy: number;
   wethApy: number;
@@ -165,6 +167,16 @@ export async function GET() {
   const tvlUsd = stakedNum * wchanPrice;
 
   const result: CachedVaultData = {
+    // Only report the snapshot time if both requests read the same hourly update.
+    snapshot: apyData.block && apyData.block === statsData.block &&
+      Number.isSafeInteger(apyData.timestamp) && typeof apyData.wethPerShare === "string"
+      ? {
+          timestamp: apyData.timestamp,
+          wethPerShare: apyData.wethPerShare,
+          wethPriced: apyData.wethPerShare === "0" || (ethPrice > 0 && wchanPrice > 0),
+          tvlPriced: totalStaked === "0" || wchanPrice > 0,
+        }
+      : undefined,
     totalApy,
     wchanApy,
     wethApy,

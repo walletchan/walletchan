@@ -1532,7 +1532,7 @@ export default function AdminContent() {
             </Box>
           </Box>
           {/* WCHAN Drip Configuration */}
-          <DripSection />
+          <DripSection ethPrice={ethPrice} />
           {/* Historical Claims */}
           <ClaimHistory
             ethPrice={ethPrice}
