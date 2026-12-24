@@ -10,7 +10,7 @@
  * Moving all computation server-side eliminates that race condition.
  *
  * DATA SOURCES (fetched in parallel via Promise.allSettled):
- *   1. Vault indexer /apy?window=7d  — wchanAPY, wethDistributed, totalStaked, secondsElapsed
+ *   1. Vault indexer /apy?window=7d  — wchanAPY, wethPerShare, sharePrice, secondsElapsed
  *   2. Vault indexer /stats          — totalStaked, currentSharePrice
  *   3. CoinGecko                     — ETH price in USD (for WETH APY conversion)
  *   4. GeckoTerminal (shared cache)  — WCHAN price + market cap (for TVL + WETH APY conversion)
@@ -29,8 +29,8 @@
  * stored separately so a bad fetch never overwrites known-good prices.
  *
  * WETH APY FORMULA:
- *   wethApy = (wethDistributed_USD / totalStaked_USD) * (secondsPerYear / secondsElapsed) * 100
- *   where USD values are derived from ETH and WCHAN prices respectively.
+ *   Annualize WETH earned per share divided by the current USD value of a share.
+ *   Older indexers return vault-wide totals instead of per-share values.
  */
 import { NextResponse } from "next/server";
 import { WCHAN_VAULT_INDEXER_API_URL } from "../../constants";
@@ -63,8 +63,8 @@ let lastGoodWchanMarketCap = 0;
 let lastGoodEthPrice = 0;
 
 function computeWethApy(
-  wethDistributed: string,
-  totalStaked: string,
+  wethAmount: string,
+  wchanAmount: string,
   secondsElapsed: number,
   ethPrice: number,
   wchanPrice: number
@@ -72,10 +72,10 @@ function computeWethApy(
   if (!ethPrice || !wchanPrice || secondsElapsed <= 0) return 0;
   const wethUsd =
     parseFloat(
-      (Number(BigInt(wethDistributed || "0")) / 1e18).toString()
+      (Number(BigInt(wethAmount || "0")) / 1e18).toString()
     ) * ethPrice;
   const stakedUsd =
-    parseFloat((Number(BigInt(totalStaked || "0")) / 1e18).toString()) *
+    parseFloat((Number(BigInt(wchanAmount || "0")) / 1e18).toString()) *
     wchanPrice;
   if (stakedUsd === 0) return 0;
   return (wethUsd / stakedUsd) * (31_536_000 / secondsElapsed) * 100;
@@ -152,8 +152,8 @@ export async function GET() {
 
   const wchanApy: number = apyData.wchanAPY ?? 0;
   const wethApy = computeWethApy(
-    apyData.wethDistributed,
-    apyData.totalStaked,
+    apyData.wethPerShare ?? apyData.wethDistributed,
+    apyData.wethPerShare != null ? apyData.sharePrice : apyData.totalStaked,
     apyData.secondsElapsed,
     ethPrice,
     wchanPrice
