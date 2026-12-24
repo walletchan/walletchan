@@ -227,6 +227,23 @@ export const ETHEREUM_BACKUP_RPC = "https://eth.drpc.org";
 export const RETIRED_SEPOLIA_RPC_URL = "https://sepolia.drpc.org";
 export const RETIRED_TEMPO_RPC_URL = "https://rpc.presto.tempo.xyz";
 
+// Additional transaction-page origins from the Blockscout chain directory.
+// These never change the explorer links or RPC chosen in network settings.
+export const BLOCKSCOUT_TRANSACTION_ORIGINS = new Map<string, number>([
+  ["https://eth.blockscout.com", 1],
+  ["https://arbitrum.blockscout.com", 42161],
+  ["https://base.blockscout.com", 8453],
+  ["https://explorer.optimism.io", 10],
+  ["https://megaeth.blockscout.com", 4326],
+  ["https://polygon.blockscout.com", 137],
+  ["https://unichain.blockscout.com", 130],
+  ["https://eth-sepolia.blockscout.com", 11155111],
+  ["https://eth-hoodi.blockscout.com", 560048],
+  ["https://arbitrum-sepolia.blockscout.com", 421614],
+  ["https://base-sepolia.blockscout.com", 84532],
+  ["https://unichain-sepolia.blockscout.com", 1301],
+]);
+
 // Built-in chain endpoints; chainRegistry.ts owns capabilities and metadata.
 export const BUILT_IN_CHAIN_URLS = {
   1: { rpc: ETHEREUM_PRIMARY_RPC, explorer: ETHERSCAN_URL },
