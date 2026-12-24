@@ -304,7 +304,8 @@ function App() {
   );
   const { safeRequestAccount, selectedSafeProposalId, setSelectedSafeProposalId, safeProposalEntryPoint, setSafeProposalEntryPoint, openSafeApprovals } =
     useSafeRequestNavigation({ setIsWalletUnlocked, setView });
-  const [stakingOrigin, setStakingOrigin] = useState<"swap" | "more">("more");
+  const [stakingOrigin, setStakingOrigin] = useState<"swap" | "more" | "main">("more");
+  const stakingBundle = useRef<string>();
   const [swapInitialBuyToken, setSwapInitialBuyToken] = useState<
     { address: string; name: string; symbol: string; decimals: number; logoURI?: string } | undefined>();
   const [swapInitialSellToken, setSwapInitialSellToken] = useState<PortfolioToken | undefined>();
@@ -2202,7 +2203,11 @@ function App() {
 
   if (view === "main" && isWalletUnlocked && toolRoute) {
     return <Suspense fallback={null}>{toolRoute === "#portfolio-bundle"
-      ? <PortfolioBundle accounts={accounts} />
+      ? <PortfolioBundle accounts={accounts} initialId={stakingBundle.current} onStake={async (account, id) => {
+          await handleAccountSwitch(account);
+          stakingBundle.current = id;
+          openStaking("main");
+        }} />
       : <RescueFunds accounts={accounts} />}</Suspense>;
   }
 
@@ -2490,12 +2495,12 @@ function App() {
   }
 
   // Swap view
-  const openStaking = (origin: "swap" | "more") => {
+  function openStaking(origin: "swap" | "more" | "main") {
     setSwapInitialBuyToken(undefined);
     setSwapInitialSellToken(undefined);
     setStakingOrigin(origin);
     setView("staking");
-  };
+  }
 
   if (view === "swap") {
     return (

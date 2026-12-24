@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { decodeFunctionData, encodeAbiParameters, multicall3Abi, toHex, toFunctionSelector } from "viem";
-import { getWchanStakingState } from "../../src/chrome/staking/contractReads";
+import { getWchanStakingState, readBundleShares } from "../../src/chrome/staking/contractReads";
 import { clearShares, readShares, rememberShares } from "../../src/components/Staking/hooks/rankBalance";
 
 const owner = "0x1111111111111111111111111111111111111111";
@@ -43,6 +43,8 @@ test("Base staking reads use one RPC per snapshot, rank or preview and do not fa
   }
   assert.deepEqual(requests.splice(0), ["0x70a08231", toFunctionSelector("previewDeposit(uint256)"),
     toFunctionSelector("previewRedeemNet(uint256,address)")]);
+  assert.deepEqual(await readBundleShares([owner, "0x2222222222222222222222222222222222222222"]), [1n, 2n]);
+  assert.deepEqual(requests.splice(0), ["0x82ad56cb"]);
   mode = "no-contract";
   assert.equal((await getWchanStakingState({ owner }) as typeof snapshot).earnedWeth, "10");
   assert.equal(requests.splice(0).length, 7);

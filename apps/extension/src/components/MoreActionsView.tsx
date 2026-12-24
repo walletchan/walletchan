@@ -208,7 +208,7 @@ export default function MoreActionsView({
       />
       <ScreenBody pt={4} pb={6}>
         <ScreenSection>
-          <ListSurface>
+          <ListSurface borderColor="accent.highlight">
             <ListItem interactive onClick={onStake}>
               <ListItemMedia>
                 <Box as="img" src="/fee-ranks/3.webp"

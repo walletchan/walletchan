@@ -30,12 +30,14 @@ import { useBundlePortfolio } from "./useBundlePortfolio";
 
 interface Props {
   bundle: Bundle;
+  attempt: number;
+  refresh: () => void;
   session: BundleSession;
   ownerIdentity: OwnerIdentity;
 }
 
-export function BundleOverview({ bundle, session, ownerIdentity }: Props) {
-  const { model, data, pending, failed, refresh, historyError } = useBundlePortfolio(bundle, session);
+export function BundleOverview({ bundle, session, ownerIdentity, attempt, refresh }: Props) {
+  const { model, data, pending, failed, historyError } = useBundlePortfolio(bundle, session, attempt, refresh);
   const { hideValue, toggleHideValue } = usePortfolioValueVisibility();
   const [positions, setPositions] = useState(false);
   const [chainId, setChainId] = useState<number | null>(null);

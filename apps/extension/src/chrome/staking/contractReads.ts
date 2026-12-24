@@ -82,3 +82,15 @@ function parsePreviewAmount(value: unknown): bigint | null {
   const parsed = BigInt(value);
   return parsed > 0n ? parsed : null;
 }
+
+export async function readBundleShares(owners: `0x${string}`[]) {
+  const client = await createSwapPublicClient(BASE_CHAIN_ID);
+  if (!client) throw new Error("Base RPC is not configured");
+  const results = await client.multicall({
+    multicallAddress: MULTICALL3_ADDRESS,
+    contracts: owners.map(owner => ({
+      address: addresses.wchanVault, abi: wchanVaultAbi, functionName: "balanceOf", args: [owner],
+    } as const)),
+  });
+  return results.map(result => result.status === "success" ? result.result : null);
+}

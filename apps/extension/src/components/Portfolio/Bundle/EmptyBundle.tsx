@@ -17,7 +17,7 @@ const history = [14400, 15200, 14800, 16100, 16500, 15900, 16600, 18100, 17500, 
   (totalValueUsd, i) => ({ totalValueUsd, timestamp: Date.UTC(2026, 0, i + 1) }),
 );
 
-export function EmptyBundle({ onCreate }: { onCreate: () => void }) {
+export function BundlePreview({ children }: { children: React.ReactNode }) {
   return (
     <Box position="relative" overflow="hidden">
       <VStack
@@ -65,13 +65,21 @@ export function EmptyBundle({ onCreate }: { onCreate: () => void }) {
         spacing={4}
         w="min(320px, 92%)"
       >
-        <Text textAlign="center" fontWeight={600}>
-          Track multiple accounts together
-        </Text>
-        <Button variant="brand" w="full" leftIcon={<AddIcon />} onClick={onCreate}>
-          Create bundle
-        </Button>
+        {children}
       </VStack>
     </Box>
+  );
+}
+
+export function EmptyBundle({ onCreate }: { onCreate: () => void }) {
+  return (
+    <BundlePreview>
+      <Text textAlign="center" fontWeight={600}>
+        Track multiple accounts together
+      </Text>
+      <Button variant="brand" w="full" leftIcon={<AddIcon />} onClick={onCreate}>
+        Create bundle
+      </Button>
+    </BundlePreview>
   );
 }

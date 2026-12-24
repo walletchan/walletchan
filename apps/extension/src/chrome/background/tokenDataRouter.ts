@@ -16,6 +16,7 @@ export const BACKGROUND_TOKEN_DATA_MESSAGE_TYPES = [
   "checkTokenAllowance",
   "getTokenBalanceWei",
   "checkPermit2Allowance",
+  "getBundleRanks",
   "getWchanStakingState",
   "getWchanVaultApy",
 ] as const;
@@ -67,6 +68,7 @@ type Dependencies = {
     amount: bigint;
     expiration: number;
   }>;
+  getBundleRanks: (addresses: string[]) => Promise<{ ranks: Record<string, number>; eligible: string[] }>;
   getWchanStakingState: (...args: any[]) => Promise<any>;
   fetchWchanVaultApy: () => Promise<any>;
 };
@@ -319,6 +321,10 @@ export function createBackgroundTokenDataMessageRouter(
             }),
           )
           .catch((error) => sendResponse(promiseError(error)));
+        return HANDLED_ASYNC;
+
+      case "getBundleRanks":
+        respondWithData(dependencies.getBundleRanks(message.addresses), sendResponse);
         return HANDLED_ASYNC;
 
       case "getWchanStakingState":
