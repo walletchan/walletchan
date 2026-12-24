@@ -1,3 +1,4 @@
+import { BRAND_SWITCH_SX } from "@/theme/recipes/selection";
 import { useEffect, useState } from "react";
 import {
   Box,
@@ -50,19 +51,6 @@ import {
 import type { Erc7715PermissionEditableControlsProps } from "./types";
 
 const DAY_SECONDS = 24 * 60 * 60;
-const BRAND_SWITCH_SX = {
-  "& .chakra-switch__track[data-checked]": {
-    bg: "accent.highlight",
-    borderColor: "accent.highlight",
-  },
-  "& .chakra-switch__track[data-checked]:hover": {
-    bg: "accent.highlight",
-    borderColor: "accent.highlight",
-  },
-  "& .chakra-switch__thumb[data-checked]": {
-    bg: "accentFg.highlight",
-  },
-} as const;
 
 const FREQUENCY_OPTIONS = [
   { label: "Hourly", seconds: 60 * 60 },

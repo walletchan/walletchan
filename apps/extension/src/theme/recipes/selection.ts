@@ -1,5 +1,19 @@
 import type { ThemeTokens } from "../tokens";
 
+export const BRAND_SWITCH_SX = {
+  "& .chakra-switch__track[data-checked]": {
+    bg: "accent.highlight",
+    borderColor: "accent.highlight",
+  },
+  "& .chakra-switch__track[data-checked]:hover": {
+    bg: "accent.highlight",
+    borderColor: "accent.highlight",
+  },
+  "& .chakra-switch__thumb[data-checked]": {
+    bg: "accentFg.highlight",
+  },
+} as const;
+
 export function buildSwitch(t: ThemeTokens) {
   // Keep the historic Bauhaus recipe byte-for-byte equivalent. Midnight owns
   // the quieter neutral states below; changing this branch would turn the

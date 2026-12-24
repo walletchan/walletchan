@@ -1,3 +1,5 @@
+import { FingerprintIcon } from "@/components/Settings/icons";
+import { BRAND_SWITCH_SX } from "@/theme/recipes/selection";
 import {
   Box,
   Button,
@@ -8,6 +10,7 @@ import {
   Input,
   InputGroup,
   InputRightElement,
+  Switch,
   Text,
   VStack,
 } from "@chakra-ui/react";
@@ -22,6 +25,8 @@ type Errors = { password?: string; confirmPassword?: string };
 
 export function PasswordStep({
   createNewWallet = false, steps,
+  biometricUnlock,
+  onBiometricUnlockChange,
   password,
   confirmPassword,
   showPassword,
@@ -36,6 +41,8 @@ export function PasswordStep({
 }: {
   createNewWallet?: boolean;
   steps?: readonly { title: string }[];
+  biometricUnlock: boolean | null;
+  onBiometricUnlockChange: (enabled: boolean) => void;
   password: string;
   confirmPassword: string;
   showPassword: boolean;
@@ -122,6 +129,24 @@ export function PasswordStep({
             />
             <FormErrorMessage color="chart.negative">{errors.confirmPassword}</FormErrorMessage>
           </FormControl>
+
+          {biometricUnlock !== null && (
+            <Switch
+              display="flex"
+              flexDirection="row-reverse"
+              justifyContent="space-between"
+              minH="40px"
+              isChecked={biometricUnlock}
+              isDisabled={isSubmitting}
+              onChange={(event) => onBiometricUnlockChange(event.target.checked)}
+              sx={{ ...BRAND_SWITCH_SX, "& .chakra-switch__label": { m: 0 } }}
+            >
+              <Text as="span" display="flex" alignItems="center" gap={2} fontSize="sm" fontWeight="600" color="fg.primary">
+                <FingerprintIcon boxSize={5} flexShrink={0} aria-hidden="true" />
+                Enable biometric unlock
+              </Text>
+            </Switch>
+          )}
         </VStack>
 
         <OnboardingHint>

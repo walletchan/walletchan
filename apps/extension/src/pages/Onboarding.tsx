@@ -27,7 +27,7 @@ const OnboardingLayoutGroup = LayoutGroup as unknown as ComponentType<PropsWithC
 
 function Onboarding() {
   const {
-    step, bunkerImport, accountTypeChoice,
+    step, biometrics, bunkerImport, accountTypeChoice,
     setStep,
     isCheckingSetup,
     createNewWallet,
@@ -75,7 +75,7 @@ function Onboarding() {
   if (setupRecoveryError) {
     return <OnboardingRecoveryError message={setupRecoveryError} />;
   }
-  if (step === "success") return <SuccessStep />;
+  if (step === "success") return <SuccessStep biometricSetupFailed={biometrics.setupFailed} />;
 
   if (step === "ethereumRpc") return <EthereumRpcSetupStep onBack={() => setStep("welcome")} />;
   if (step === "welcome") return <WelcomeStep onCreate={handleCreateNew} onImport={() => setStep("accountType")} onConfigureRpc={() => setStep("ethereumRpc")} />;
@@ -208,6 +208,8 @@ function Onboarding() {
   return (
     <PasswordStep steps={accountTypeChoice === "safeBunker" ? BUNKER_ONBOARDING_STEPS : undefined}
       createNewWallet={createNewWallet}
+      biometricUnlock={biometrics.enabled}
+      onBiometricUnlockChange={biometrics.setEnabled}
       password={password}
       confirmPassword={confirmPassword}
       showPassword={showPassword}
