@@ -1,18 +1,3 @@
-/**
- * AppearanceSettings — first user-facing screen of the theming rollout.
- *
- * Renders one preview card per registered theme. Each card shows the theme's
- * background, foreground, and three accent swatches (read from `tokens.preview`)
- * so the user can compare the two visual languages side-by-side without
- * actually switching. Clicking a card persists the selection via
- * `useThemeSelection`, which writes to chrome.storage.local + localStorage and
- * triggers an immediate re-render across the popup.
- *
- * Phase 4 of _docs/THEMING_PRD.md. As of P4a, only Settings (root) has been
- * migrated, so the picker is wrapped in a yellow warning banner that mentions
- * the rollout. Once Phases 5–12 land, the banner gets removed.
- */
-
 import {
   Box,
   HStack,
@@ -32,6 +17,7 @@ import {
   ListItemTitle,
   ListSurface,
 } from "@/components/ui";
+import SoundsSettings from "./SoundsSettings";
 import { SettingsScreenFrame } from "./SettingsScreenFrame";
 
 interface AppearanceSettingsProps {
@@ -58,8 +44,7 @@ function AppearanceSettings({ onCancel }: AppearanceSettingsProps) {
 
   return (
     <SettingsScreenFrame title="Appearance" onBack={onCancel}>
-      <VStack spacing={6} align="stretch">
-
+      <VStack spacing={4} align="stretch">
         <ListSurface aria-label="Wallet themes">
           {themeList.map((theme) => {
             const isActive = theme.id === themeId;
@@ -123,6 +108,7 @@ function AppearanceSettings({ onCancel }: AppearanceSettingsProps) {
             );
           })}
         </ListSurface>
+        <SoundsSettings />
       </VStack>
     </SettingsScreenFrame>
   );

@@ -94,7 +94,6 @@ import type {
   WalletConnectRetryNotice,
   WalletConnectSessionSummary,
 } from "@/types/walletConnect";
-import { WALLETCHAN_OS_URL } from "@/constants/externalUrls";
 import {
   getDefaultChainName,
   getResolvedChainById,
@@ -3331,10 +3330,6 @@ function App() {
           onSettings={() => setView("settings")}
           onToggleSidePanel={toggleSidePanelMode}
           onOpenFullscreen={openInFullscreenTab}
-          onBuyWchan={openWchanSwap}
-          onOpenWalletChanOs={() => {
-            chrome.tabs.create({ url: WALLETCHAN_OS_URL });
-          }}
         />
         <Container
           data-screen-scroll-owner data-wallet-mode={walletHomeMode}

@@ -113,3 +113,23 @@ test("detached popup preserves URL/getAll ordering and clamped creation geometry
     top: 100,
   });
 });
+
+test("detached popup retries invalid screen coordinates with browser placement only", async () => {
+  const attempts: chrome.windows.CreateData[] = [];
+  await openPopupWindowWith(popupDependencies([], {
+    create: async options => {
+      attempts.push(options);
+      if (options.left !== undefined) throw new Error("Invalid value for bounds.");
+    },
+  }));
+  assert.equal(attempts.length, 2);
+  assert.deepEqual(attempts[1], {
+    url: "chrome-extension://walletchan/index.html", type: "popup",
+    width: 360, height: 680, focused: true,
+  });
+  let failures = 0;
+  await assert.rejects(openPopupWindowWith(popupDependencies([], {
+    create: async () => { failures++; throw new Error("Unavailable"); },
+  })), /Unavailable/);
+  assert.equal(failures, 1);
+});

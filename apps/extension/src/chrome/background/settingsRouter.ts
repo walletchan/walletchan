@@ -180,9 +180,10 @@ export function createBackgroundSettingsMessageRouter(
       }
 
       case "getSidePanelMode": {
-        dependencies.getSidePanelMode().then((enabled) => {
-          sendResponse({ enabled });
-        });
+        dependencies.getSidePanelMode().then(
+          (enabled) => sendResponse({ enabled }),
+          () => sendResponse({ success: false }),
+        );
         return HANDLED_ASYNC;
       }
 
@@ -206,9 +207,10 @@ export function createBackgroundSettingsMessageRouter(
       }
 
       case "openPopupWindow": {
-        dependencies.openPopupWindow().then(() => {
-          sendResponse({ success: true });
-        });
+        dependencies.openPopupWindow().then(
+          () => sendResponse({ success: true }),
+          () => sendResponse({ success: false }),
+        );
         return HANDLED_ASYNC;
       }
 

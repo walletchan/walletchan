@@ -181,9 +181,11 @@ immediate.
 
 `getActiveAccount` initializes isolated wallet state. Only `getDappAccounts`
 supplies the addresses exposed to the page. The wallet UI alone may call
-`updateDappAccounts`. The worker verifies the tab origin and selected IDs,
-compares the previous list under the permission lock, and cancels pending
-requests for removed accounts. Injected transactions and signatures must
+`updateDappAccounts`. Home edits require a matching tab origin. Settings edits
+require an existing exact-origin grant and its approval timestamp, even when
+the site is closed. The worker validates selected IDs, compares the previous
+list and any supplied approval timestamp under the permission lock, and cancels
+pending requests for removed accounts. Injected transactions and signatures must
 match an approved account at intake and retain that permission at confirmation.
 
 ### Transaction History Enrichment Handlers

@@ -8,7 +8,6 @@ import { Box,
   InputLeftElement,
   InputRightElement,
   FormControl,
-  FormLabel,
   Tabs,
   TabList,
   Tab,
@@ -384,13 +383,13 @@ function Chains({
         />
         <ScreenBody pt={4} pb={6}>
           <FormControl mb={4}>
-            <FormLabel htmlFor="network-search">Search networks</FormLabel>
             <InputGroup>
               <InputLeftElement pointerEvents="none" h="full">
                 <Search2Icon color="fg.muted" />
               </InputLeftElement>
               <Input
                 id="network-search"
+                aria-label="Search networks"
                 ref={searchInputRef}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}

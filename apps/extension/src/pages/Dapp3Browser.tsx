@@ -226,8 +226,8 @@ export default function Dapp3Browser() {
               <img src="/walletchan-icon.png" alt="" />
             </span>
             <h1>WalletChan Browser</h1>
-            <p className="hero-subtitle">
-              Search dapps or resolve ENS, GNS, IPFS, and onchain sites
+            <p className="supported-names" id="supported-names">
+              Supports <span>.eth</span>, <span>.wei</span>, and <span>.gwei</span> sites
             </p>
           </div>
 
@@ -241,7 +241,7 @@ export default function Dapp3Browser() {
                   role="combobox"
                   aria-autocomplete="list"
                   aria-haspopup="grid"
-                  aria-label="Search dapps or enter URL or .eth, .gwei or 0x address for onchain dapps"
+                  aria-label="Search dapps or enter a URL, name, or contract address"
                   aria-expanded={suggestionsVisible}
                   aria-controls="dapp-directory-suggestions"
                   aria-activedescendant={
@@ -250,7 +250,7 @@ export default function Dapp3Browser() {
                       : undefined
                   }
                   aria-busy={directorySearch.loading}
-                  placeholder="Search dapps / enter URL / .eth, .gwei, 0x.. for onchain dapps"
+                  placeholder="Search dapps or enter a URL"
                   value={targetInput}
                   onFocus={() => {
                     setSearchFocused(true);
@@ -265,7 +265,7 @@ export default function Dapp3Browser() {
                     if (error) setError(null);
                   }}
                   className={invalid ? "invalid" : undefined}
-                  aria-describedby={error ? "hint" : undefined}
+                  aria-describedby={error ? "hint supported-names" : "supported-names"}
                   aria-invalid={Boolean(error)}
                   spellCheck={false}
                   autoCapitalize="off"

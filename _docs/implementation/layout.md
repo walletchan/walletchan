@@ -93,6 +93,12 @@ A sidepanel toggle button is available on both the **unlock screen**
 (top-right corner) and **main view header** when the complete sidepanel API is
 available and the browser is not Arc.
 
+Fullscreen Quick Actions reads the effective saved mode when the menu opens.
+It opens the window’s side panel from the selection gesture or asks the worker
+to open or focus the detached popup. The wallet tab closes only after a
+successful handoff. When the panel needs the window’s last tab, WalletChan
+creates a replacement tab first. Returning leaves the preference unchanged.
+
 When toggling from popup to sidepanel mode:
 
 - The setting is persisted in `chrome.storage.sync`

@@ -4,7 +4,6 @@ import WalletConnectLogoIcon from "@/components/WalletConnectLogoIcon";
 import SafeImage from "@/components/SafeImage";
 import {
   EmptyState,
-  EmptyStateDescription,
   EmptyStateHeader,
   EmptyStateTitle,
   ListItem,
@@ -40,9 +39,11 @@ export default function WalletConnectSessionsList({
           <Text id="active-sessions-title" as="h2" fontSize="md" fontWeight="650">
             Active sessions
           </Text>
-          <Text color="fg.secondary" fontSize="xs">
-            {sessions.length} connected {sessions.length === 1 ? "app" : "apps"}
-          </Text>
+          {sessions.length > 0 && (
+            <Text color="fg.secondary" fontSize="xs">
+              {sessions.length} connected {sessions.length === 1 ? "app" : "apps"}
+            </Text>
+          )}
         </Box>
         <IconButton
           aria-label="Refresh connected apps"
@@ -63,9 +64,6 @@ export default function WalletConnectSessionsList({
         <EmptyState>
           <EmptyStateHeader>
             <EmptyStateTitle>No connected apps</EmptyStateTitle>
-            <EmptyStateDescription>
-              Paste a WalletConnect URI above to start a session.
-            </EmptyStateDescription>
           </EmptyStateHeader>
         </EmptyState>
       ) : (

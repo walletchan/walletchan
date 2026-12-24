@@ -5,6 +5,9 @@ import { useThemedToast } from "@/hooks/useThemedToast";
 import type { PendingAddChainRequest } from "@/chrome/requests/pendingAddChainStorage";
 import { clearChatHistory } from "@/chrome/bankr/chat/storage";
 import { isDarkThemeId, useStripTokens, useTheme } from "@/theme";
+import AddressBookScreen from "../AddressBook/AddressBookScreen";
+import ConnectedDappsView from "../ConnectedDappsView";
+import { SettingsViewport } from "./SettingsScreenFrame";
 import Chains from "./Chains";
 import ChangePassword from "./ChangePassword";
 import AutoLockSettings from "./AutoLockSettings";
@@ -13,7 +16,6 @@ import BiometricUnlockSettings from "./BiometricUnlockSettings";
 import AppearanceSettings from "./AppearanceSettings";
 import AccountsSettings, { type AccountsSettingsProps } from "./AccountsSettings";
 import ClearChatHistoryDialog from "./ClearChatHistoryDialog";
-import SoundsSettings from "./SoundsSettings";
 import ClearSigningSettings from "./ClearSigningSettings";
 import EnsBrowsingSettings from "./EnsBrowsingSettings";
 import SecuritySettings from "./SecuritySettings";
@@ -33,12 +35,7 @@ import {
   type ActionLeafId,
   type RowContext,
 } from "./settingsRegistry";
-import {
-  ShieldIcon,
-  DatabaseIcon,
-  LinkChainIcon,
-  AccountsIcon,
-} from "./icons";
+import { ShieldIcon, DatabaseIcon, LinkChainIcon, AccountsIcon } from "./icons";
 export type { SettingsTab } from "./types";
 import type { SettingsTab } from "./types";
 
@@ -246,10 +243,12 @@ function Settings({
     body = <PrivacyRecoverySettings onBack={() => returnFromLeaf("privacyRecovery")} />;
   } else if (tab === "appearance") {
     body = <AppearanceSettings onCancel={() => setTab("main")} />;
+  } else if (tab === "addressBook" || tab === "connectedDapps") {
+    const onBack = () => returnFromLeaf(tab);
+    body = <SettingsViewport>{tab === "addressBook" ? <AddressBookScreen onBack={onBack} />
+      : <ConnectedDappsView accounts={accountsView.accounts} onBack={onBack} />}</SettingsViewport>;
   } else if (tab === "accounts") {
     body = <AccountsSettings {...accountsView} onBack={() => setTab("main")} />;
-  } else if (tab === "sounds") {
-    body = <SoundsSettings onBack={() => setTab("main")} />;
   } else if (tab === "explorerEnhancements") {
     body = <ExplorerEnhancementsSettings onBack={() => setTab("main")} />;
   } else if (tab === "clearSigning") {
@@ -315,6 +314,8 @@ function Settings({
     const defaultRows = [
       renderRootLeaf("appearance"),
       accountsRow,
+      renderRootLeaf("addressBook"),
+      renderRootLeaf("connectedDapps"),
       renderRootLeaf("chains"),
       <SettingsRow
         key="security"
@@ -341,7 +342,6 @@ function Settings({
         showChevron
         onClick={() => setTab("data")}
       />,
-      renderRootLeaf("sounds"),
       renderRootLeaf("about"),
     ];
 

@@ -32,7 +32,7 @@ single enrichment projection for public names, secondary text, avatar records,
 and raw-address fallback; feature screens must not recreate that logic.
 
 `AddressContactList.tsx` is the single editable contact-list presentation used
-by More → Address book and Send → My contacts. It owns edit/delete dialogs and
+by Settings → Address book and Send → My contacts. It owns edit/delete dialogs and
 pointer, touch, and keyboard sorting. `addressContactListModel.ts` merges a
 reordered visible subset into the full stored permutation, preserving contacts
 excluded from Send because they duplicate wallet accounts.

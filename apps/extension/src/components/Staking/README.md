@@ -3,7 +3,7 @@
 `StakingScreen.tsx` is the public composition root. It owns tab and amount
 selection, composes the balance, condition, amount, and review surfaces, and
 contains no RPC or signing implementation. More and Swap both navigate to this
-screen. Buy WCHAN uses the same Base ETH → WCHAN shortcut as the wallet menu.
+screen. Buy WCHAN opens the Base ETH → WCHAN pair.
 
 - `FeeTiers.tsx` shares the tier drawer and progress display with Swap. Staking
   reuses its vault state. Swap and More use `hooks/useSwapFeeTier.ts` for a balance-only

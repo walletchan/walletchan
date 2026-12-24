@@ -19,6 +19,20 @@ interface SettingsScreenFrameProps extends Omit<BoxProps, "title"> {
   children: ReactNode;
 }
 
+export function SettingsViewport(props: BoxProps) {
+  return (
+    <Box
+      flex="1 1 auto"
+      minH={0}
+      mx={-4}
+      my={-4}
+      w="calc(100% + 2rem)"
+      h="calc(100% + 2rem)"
+      {...props}
+    />
+  );
+}
+
 /**
  * Bridges legacy Settings container padding to the mobile application shell.
  * The screen body remains the only scroll owner and actions stay reachable.
@@ -35,15 +49,7 @@ export function SettingsScreenFrame({
   ...rest
 }: SettingsScreenFrameProps) {
   return (
-    <Box
-      flex="1 1 auto"
-      minH={0}
-      mx={-4}
-      my={-4}
-      w="calc(100% + 2rem)"
-      h="calc(100% + 2rem)"
-      {...rest}
-    >
+    <SettingsViewport {...rest}>
       <AppScreen>
         <AppHeader
           title={title}
@@ -61,6 +67,6 @@ export function SettingsScreenFrame({
           />
         ))}
       </AppScreen>
-    </Box>
+    </SettingsViewport>
   );
 }

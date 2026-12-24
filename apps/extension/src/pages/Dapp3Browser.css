@@ -47,17 +47,6 @@ body {
   line-height: 1.5;
 }
 
-body::before {
-  position: fixed;
-  inset: 0 auto auto 50%;
-  width: 160px;
-  height: 1px;
-  background: var(--amber);
-  content: "";
-  pointer-events: none;
-  transform: translateX(-50%);
-}
-
 #dapp3-browser-root {
   min-height: 100vh;
   display: flex;
@@ -188,13 +177,15 @@ h1 {
   line-height: 1.1;
 }
 
-.hero-subtitle {
-  max-width: 560px;
+.supported-names {
   margin: 0;
   color: var(--fg-muted);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.5;
+  font-size: 13px;
+}
+
+.supported-names span {
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
 }
 
 .go-form {

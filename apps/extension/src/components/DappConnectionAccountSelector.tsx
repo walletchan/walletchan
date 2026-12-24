@@ -1,5 +1,5 @@
 import { useVisibleIdentityAddresses } from "@/hooks/useVisibleIdentityAddresses";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Box, Button, Flex, IconButton, Text } from "@chakra-ui/react";
 import { SettingsIcon, ChevronRightIcon, ExternalLinkIcon } from "@chakra-ui/icons";
 import type { Account } from "@/chrome/types";
@@ -22,10 +22,40 @@ import { useAccountIdentityLabels } from "@/hooks/useAccountIdentityLabels";
 import { useSeedGroupMap } from "@/hooks/useSeedGroupMap";
 import { truncateAddress } from "@/lib/addressUtils";
 
+export function ConnectedAccountAvatars({ selected, getEnsAvatar, compact = false }: {
+  selected: Account[];
+  getEnsAvatar: (account: Account) => string | null | undefined;
+  compact?: boolean;
+}) {
+  const limit = 4;
+  return (
+    <Flex align="center" flexShrink={0} aria-hidden="true">
+      {selected.slice(0, limit).map((candidate, index) => (
+        <Box
+          key={candidate.id}
+          data-identity-address={candidate.address}
+          ml={index ? (compact ? "-9px" : "-12px") : 0}
+          rounded="full"
+          overflow={compact ? "hidden" : undefined}
+          borderWidth="2px"
+          borderColor="surface.raised"
+          bg="surface.raised"
+        >
+          <AccountAvatar account={candidate} ensAvatar={getEnsAvatar(candidate)} size={compact ? 24 : 32} />
+        </Box>
+      ))}
+      {compact && selected.length > limit && (
+        <Text as="span" ml={1} fontSize="xs" color="fg.secondary">+{selected.length - limit}</Text>
+      )}
+    </Flex>
+  );
+}
+
 interface DappConnectionAccountSelectorProps {
   accounts: Account[];
   selected: Account[];
   gear?: boolean;
+  siteEditor?: { stale: boolean; header: ReactNode; onClose: () => void };
   onSave: (ids: string[]) => void | Promise<void>;
   chainId?: number;
 }
@@ -34,11 +64,12 @@ export default function DappConnectionAccountSelector({
   accounts,
   selected,
   gear,
+  siteEditor,
   onSave,
   chainId,
 }: DappConnectionAccountSelectorProps) {
-  const [isPickerOpen, setIsPickerOpen] = useState(false);
-  const [draft, setDraft] = useState<string[]>([]);
+  const [isPickerOpen, setIsPickerOpen] = useState(Boolean(siteEditor));
+  const [draft, setDraft] = useState<string[]>(() => siteEditor ? selected.map(a => a.id) : []);
   const [saving, setSaving] = useState(false);
   const account = selected[0];
   const open = () => {
@@ -60,13 +91,15 @@ export default function DappConnectionAccountSelector({
     },
   );
 
+  const closeEditor = siteEditor?.onClose;
   const closePicker = useCallback((restoreFocus = true) => {
+    if (closeEditor) return closeEditor();
     setIsPickerOpen(false);
     setSaveError(null);
     if (restoreFocus) {
       requestAnimationFrame(() => (gearRef.current ?? accountTriggerRef.current)?.focus());
     }
-  }, []);
+  }, [closeEditor]);
 
   useEffect(() => {
     if (!isPickerOpen) return;
@@ -101,10 +134,10 @@ export default function DappConnectionAccountSelector({
     }
   };
 
-  if (!account) return null;
+  if (!account && !siteEditor) return null;
   return (
     <>
-      {gear ? (
+      {siteEditor ? null : gear ? (
         <IconButton
           ref={gearRef}
           size="xs"
@@ -140,23 +173,7 @@ export default function DappConnectionAccountSelector({
             >
               {selected.length > 1 ? (
                 <>
-                  <Flex align="center">
-                    {selected.slice(0, 4).map((candidate, index) => (
-                      <Box
-                        key={candidate.id}
-                        ml={index ? "-12px" : 0}
-                        rounded="full"
-                        borderWidth="2px"
-                        borderColor="surface.raised"
-                      >
-                        <AccountAvatar
-                          account={candidate}
-                          ensAvatar={getEnsAvatar(candidate)}
-                          size={32}
-                        />
-                      </Box>
-                    ))}
-                  </Flex>
+                  <ConnectedAccountAvatars selected={selected} getEnsAvatar={getEnsAvatar} />
                   <ListItemContent>
                     <ListItemTitle>{selected.length} accounts</ListItemTitle>
                   </ListItemContent>
@@ -196,7 +213,15 @@ export default function DappConnectionAccountSelector({
             aria-label="Choose accounts"
             footer={
               <Box px={4} py={3} borderTopWidth="1px" borderColor="border.subtle">
-                {saveError && (
+                {siteEditor?.stale ? (
+                  <Text role="alert" mb={2} color="chart.negative" fontSize="sm">
+                    Access changed. Go back and reopen this site.
+                  </Text>
+                ) : siteEditor && !draft.length ? (
+                  <Text mb={2} color="fg.secondary" fontSize="sm">
+                    Select an account or use Remove access in Connected dapps.
+                  </Text>
+                ) : saveError && (
                   <Text role="alert" mb={2} color="chart.negative" fontSize="sm">
                     {saveError}
                   </Text>
@@ -205,7 +230,7 @@ export default function DappConnectionAccountSelector({
                   w="full"
                   variant="brand"
                   isLoading={saving}
-                  isDisabled={!draft.length}
+                  isDisabled={!draft.length || siteEditor?.stale}
                   onClick={save}
                 >
                   Save
@@ -215,9 +240,14 @@ export default function DappConnectionAccountSelector({
             onBack={() => {
               if (!saving) closePicker();
             }}
-            backLabel={gear ? "Back to wallet" : "Back to connection request"}
+            backLabel={siteEditor ? "Back to connected dapps" : gear ? "Back to wallet" : "Back to connection request"}
           >
-            <FullScreenPickerGroup label={null} description="Choose the accounts this site can see">
+            {siteEditor?.header}
+            <FullScreenPickerGroup
+              label={siteEditor ? "Accounts" : null}
+              trailing={siteEditor && <Text fontSize="sm" color="fg.secondary">{draft.length} selected</Text>}
+              description={siteEditor ? undefined : "Choose the accounts this site can see"}
+            >
               {accounts.map((candidate) => {
                 return (
                   <AccountPickerRow
@@ -229,7 +259,7 @@ export default function DappConnectionAccountSelector({
                     walletTypeLabel={getWalletTypeLabel(candidate, seedGroupMap)}
                     multiple
                     isSelected={draft.includes(candidate.id)}
-                    isDisabled={saving}
+                    isDisabled={saving || !!siteEditor?.stale}
                     onSelect={() =>
                       setDraft((ids) =>
                         ids.includes(candidate.id)

@@ -3,6 +3,8 @@ export type SettingsTab =
   | "about"
   | "security"
   | "data"
+  | "addressBook"
+  | "connectedDapps"
   | "chains"
   | "changePassword"
   | "autoLock"
@@ -12,10 +14,51 @@ export type SettingsTab =
   | "privacyBackup"
   | "appearance"
   | "accounts"
-  | "sounds"
   | "explorerEnhancements"
   | "ensBrowsing"
   | "clearSigning"
   | "activityHistory"
   | "clearSignatureHistory"
   | "clearTxHistory";
+
+export type LeafId =
+  | "about"
+  | "appearance"
+  | "changePassword"
+  | "agentPassword"
+  | "biometricUnlock"
+  | "privacyRecovery"
+  | "autoLock"
+  | "addressBook"
+  | "connectedDapps"
+  | "chains"
+  | "ensBrowsing"
+  | "clearSigning"
+  | "activityHistory"
+  | "clearSignatureHistory"
+  | "clearTxHistory"
+  | "resetNonce"
+  | "clearChatHistory";
+
+export type LeafGroup = "security" | "data" | null;
+
+export interface LeafEntry {
+  id: LeafId;
+  title: string;
+  subtitle: string;
+  keywords: string[];
+  group: LeafGroup;
+}
+
+export type ActionLeafId = "resetNonce" | "clearChatHistory";
+export type NavigableLeafId = Exclude<LeafId, ActionLeafId>;
+export interface RowContext {
+  isDarkTheme: boolean;
+  chainStripBg: string;
+  chainStripFg: string;
+  passwordType: "master" | "agent" | null;
+  isAgentPasswordEnabled: boolean;
+  isPasskeyUnlockEnabled: boolean;
+  onNavigate: (id: NavigableLeafId) => void;
+  onAction: (id: ActionLeafId) => void;
+}

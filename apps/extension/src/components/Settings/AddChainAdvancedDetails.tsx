@@ -1,4 +1,4 @@
-import { Box, FormControl, FormLabel, HStack, Input, Text, VStack } from "@chakra-ui/react";
+import { Box, FormControl, FormLabel, HStack, Input, VStack } from "@chakra-ui/react";
 import { InlineDisclosure } from "@/components/ui";
 import { ImpersonatedTransactionSetting } from "./ImpersonatedTransactionSetting";
 
@@ -34,9 +34,6 @@ export function AddChainAdvancedDetails({
           value={explorer}
           onChange={(event) => onExplorerChange(event.target.value.trim())}
         />
-        <Text mt={1} color="fg.secondary" fontSize="xs">
-          Optional. Used for transaction and address links.
-        </Text>
       </FormControl>
 
       <HStack spacing={3} align="flex-start">

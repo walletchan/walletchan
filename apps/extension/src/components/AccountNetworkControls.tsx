@@ -205,7 +205,8 @@ function AccountNetworkControls({
         py={2}
         borderRadius="md"
         justifyContent="flex-start"
-        _hover={{ bg: "surface.raisedHover" }}
+        bg="surface.raisedHover"
+        _hover={{ bg: "color-mix(in srgb, var(--chakra-colors-fg-primary) 14%, transparent)" }}
         _active={{ bg: "surface.sunken" }}
         onClick={() => setIsNetworkPickerOpen(true)}
       >
@@ -257,6 +258,7 @@ function AccountNetworkControls({
             controls={
               <FullScreenPickerSearch
                 label="Search networks"
+                hideLabel
                 placeholder="Name, chain ID, or symbol"
                 value={chainSearch}
                 onChange={(event) => setChainSearch(event.target.value)}
@@ -285,10 +287,7 @@ function AccountNetworkControls({
             }
           >
             {filteredVisibleChains.length > 0 ? (
-              <FullScreenPickerGroup
-                label="Networks"
-                description={`${visibleChains.length} available`}
-              >
+              <FullScreenPickerGroup label={null}>
                 {filteredVisibleChains.map((chain, index) => (
                   <ListItem
                     key={chain.chainId}

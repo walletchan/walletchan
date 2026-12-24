@@ -2,7 +2,6 @@ import { CHAINLIST_URL } from "@/constants/externalUrls";
 import { useMemo, useRef, useState } from "react";
 import {
   Button,
-  Box,
   Input,
   VStack,
   HStack,
@@ -391,16 +390,6 @@ function AddChain({
       }
     >
       <VStack spacing={5} align="stretch">
-        <Box>
-          <Text color="fg.primary" fontSize="md" fontWeight="600">
-            Connect a custom EVM network
-          </Text>
-          <Text mt={1} color="fg.secondary" fontSize="sm" lineHeight="1.45">
-            Enter a trusted RPC endpoint. WalletChan will check its chain ID
-            before saving the connection.
-          </Text>
-        </Box>
-
         <VStack
           spacing={4}
           align="stretch"
@@ -424,9 +413,6 @@ function AddChain({
               />
               {isDetecting && <Spinner size="sm" flexShrink={0} />}
             </HStack>
-            <Text mt={1} color="fg.secondary" fontSize="xs">
-              Paste or enter an endpoint to detect its chain ID.
-            </Text>
             {rpcError && (
               <Text mt={1} color="chart.negative" fontSize="xs" fontWeight="600">
                 {rpcError}
@@ -482,9 +468,6 @@ function AddChain({
                 if (nameError) setNameError("");
               }}
             />
-            <Text mt={1} color="fg.secondary" fontSize="xs">
-              This is the name shown in WalletChan.
-            </Text>
             {nameError && (
               <Text mt={1} color="chart.negative" fontSize="xs" fontWeight="600">
                 {nameError}

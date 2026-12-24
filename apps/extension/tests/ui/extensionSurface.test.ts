@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   getCurrentExtensionViewKind,
+  getFullscreenReturnTarget,
+  returnFromFullscreen,
   openWalletTab,
   type ExtensionSurface,
   resolveExtensionSurface,
@@ -140,4 +142,72 @@ test("Rescue reuses a full tab and dismisses compact launchers only after openin
   failOpen = true;
   await assert.rejects(launch("sidepanel"), /Could not open/);
   assert.deepEqual(events, ["open:current"]);
+});
+
+test("fullscreen returns to the saved mode and only closes its own tab after success", async t => {
+  const globals = globalThis as Record<string, unknown>;
+  const original = globals.chrome;
+  t.after(() => {
+    if (original === undefined) delete globals.chrome;
+    else globals.chrome = original;
+  });
+  const events: string[] = [];
+  let panel = false;
+  let fail = false;
+  let singleTab = false;
+  let panelWindow = -1;
+  let current = { id: 12, windowId: 9 };
+  globals.chrome = {
+    windows: { WINDOW_ID_NONE: -1 },
+    runtime: {
+      getContexts: async () => [{ windowId: panelWindow }],
+      sendMessage: async ({ type }: { type: string }) => {
+        if (type === "getSidePanelMode") return { enabled: panel };
+        assert.equal(type, "openPopupWindow");
+        events.push("popup");
+        return { success: !fail };
+      },
+    },
+    sidePanel: {
+      open: async ({ windowId }: { windowId: number }) => {
+        events.push("panel:" + windowId);
+        if (fail) throw new Error("Panel unavailable");
+      },
+    },
+    tabs: {
+      getCurrent: async () => current,
+      query: async () => singleTab ? [current] : [current, { id: 13 }],
+      create: async (options: chrome.tabs.CreateProperties) => {
+        assert.deepEqual(options, { windowId: 9, active: false });
+        events.push("new tab");
+      },
+      remove: async (id: number) => events.push("remove:" + id),
+    },
+  };
+
+  const popup = await getFullscreenReturnTarget();
+  await returnFromFullscreen(popup);
+  assert.deepEqual(events.splice(0), ["popup", "remove:12"]);
+  fail = true;
+  await assert.rejects(returnFromFullscreen(popup));
+  assert.deepEqual(events.splice(0), ["popup"]);
+  panel = true;
+  const side = await getFullscreenReturnTarget();
+  await assert.rejects(returnFromFullscreen(side));
+  assert.deepEqual(events.splice(0), ["panel:9"]);
+  fail = false;
+  const switching = returnFromFullscreen(side);
+  assert.deepEqual(events, ["panel:9"], "open must run in the selection gesture");
+  await switching;
+  assert.deepEqual(events.splice(0), ["panel:9", "remove:12"]);
+  panelWindow = 10;
+  await assert.rejects(returnFromFullscreen(side), /did not open/);
+  assert.deepEqual(events.splice(0), ["panel:9"]);
+  panelWindow = 9;
+  singleTab = true;
+  await returnFromFullscreen(side);
+  assert.deepEqual(events.splice(0), ["panel:9", "new tab", "remove:12"]);
+  current = { id: 12, windowId: 10 };
+  await assert.rejects(returnFromFullscreen(side));
+  assert.deepEqual(events, ["panel:9"]);
 });

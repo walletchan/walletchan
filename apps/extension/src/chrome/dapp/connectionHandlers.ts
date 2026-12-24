@@ -4,6 +4,7 @@ import {
   getTabAccount,
 } from "../accountStorage";
 import {
+  normalizeDappOrigin,
   replaceDappAccounts,
   getDappPermission,
   getDappPermissions,
@@ -329,20 +330,36 @@ export async function handleGetDappConnectionContext(tabId: number) {
 export { getDappPermissions, getPendingDappConnectionRequests };
 
 export async function handleUpdateDappAccounts(message: {
-  origin: string; tabId: number; accountIds: string[]; previous: string[];
-}) {
+  origin: string; accountIds: string[]; previous: string[];
+} & ({ source: "settings"; approvedAt: number; tabId?: never } | { source?: never; tabId: number })) {
   return withDappAccountBinding(async () => {
     const { origin, tabId, accountIds, previous } = message;
-    const tab = await chrome.tabs.get(tabId);
-    if (!origin || tabDappOrigin(tab.url) !== origin || !Array.isArray(previous)) {
-      throw new Error("The active site has changed");
+    if (!origin || normalizeDappOrigin(origin) !== origin || !Array.isArray(previous) ||
+        !previous.length || !Array.isArray(accountIds)) {
+      throw new Error("Invalid site selection");
+    }
+    const approvedAt = message.source === "settings" ? message.approvedAt : undefined;
+    if (message.source === "settings") {
+      if (tabId !== undefined || !Number.isFinite(approvedAt)) throw new Error("Invalid site grant");
+      const grant = await getDappPermission(origin);
+      if (grant?.origin !== origin || grant.approvedAt !== approvedAt ||
+          JSON.stringify(grant.accountIds) !== JSON.stringify(previous)) {
+        throw new Error("Site permissions changed");
+      }
+    } else {
+      if (!Number.isInteger(tabId) || tabId === undefined || tabId < 0 ||
+          tabDappOrigin((await chrome.tabs.get(tabId)).url) !== origin) {
+        throw new Error("The active site has changed");
+      }
     }
     const next = await validateSiteSelection(tabId, accountIds);
     if (JSON.stringify(previous) === JSON.stringify(next)) return { success: true };
     const removing = previous.some(id => !next.includes(id));
     if (removing) beginDappOriginRevocation(origin);
     try {
-      if (!await replaceDappAccounts(origin, previous, next)) throw new Error("Site permissions changed");
+      if (!await replaceDappAccounts(origin, previous, next, approvedAt)) {
+        throw new Error("Site permissions changed");
+      }
       if (removing) await cancelPendingRequestsForDappOrigin(origin, next);
     } finally {
       if (removing) finishDappOriginRevocation(origin);

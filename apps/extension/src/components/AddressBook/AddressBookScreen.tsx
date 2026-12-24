@@ -52,7 +52,7 @@ export default function AddressBookScreen({ onBack }: { onBack: () => void }) {
           <AddressContactList
             contacts={filtered}
             allContacts={contacts}
-            description={query.trim() ? `${filtered.length} matching contacts` : "Drag the handle to reorder"}
+            description={query.trim() ? `${filtered.length} matching contacts` : ""}
             isFiltering={Boolean(query.trim())}
             onRemoveContact={removeContact}
             onReorderContacts={reorderContacts}

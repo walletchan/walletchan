@@ -46,7 +46,7 @@ the global preference before playback.
 invalid values default to enabled, so this additive key needs no migration.
 The manager listens to `chrome.storage.onChanged`, keeping popup, sidepanel, and
 full-page extension views aligned. `useSoundsEnabled()` exposes the same state
-to Settings → Sounds. Cuelume failures or browser autoplay restrictions remain
+to Settings → Appearance → Interaction sounds. Cuelume failures or browser autoplay restrictions remain
 silent no-ops; sound never gates authentication or any other wallet behavior.
 
 Current semantic cues:

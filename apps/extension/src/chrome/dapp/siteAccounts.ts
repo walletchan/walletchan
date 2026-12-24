@@ -60,7 +60,7 @@ export async function selectSiteAccount(tabId: number, accountId: string) {
   }
 }
 
-export async function validateSiteSelection(tabId: number, ids: string[]) {
+export async function validateSiteSelection(tabId: number | undefined, ids: string[]) {
   const accounts = await resolveSiteAccounts(ids);
   if (
     !accounts.length ||
@@ -69,6 +69,8 @@ export async function validateSiteSelection(tabId: number, ids: string[]) {
   ) {
     throw new Error("Selected accounts are unavailable");
   }
+  // Settings preserves the site’s order without consulting an unrelated tab.
+  if (tabId === undefined) return ids;
   const wallet = await getTabAccount(tabId);
   return wallet ? primaryFirst(ids, wallet.id) : ids;
 }

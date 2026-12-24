@@ -179,11 +179,12 @@ export async function removePendingDappConnectionRequests(
 }
 
 /** Compare inside the permission lock so stale editors cannot restore a revoked grant. */
-export async function replaceDappAccounts(origin: string, previous: string[], next: string[]) {
+export async function replaceDappAccounts(origin: string, previous: string[], next: string[], approvedAt?: number) {
   return withStorageLock(PERMISSIONS_LOCK, async () => {
     const permissions = await getDappPermissions();
     const current = permissions[origin];
-    if (!current || JSON.stringify(current.accountIds) !== JSON.stringify(previous)) return false;
+    if (!current || (approvedAt !== undefined && current.approvedAt !== approvedAt) ||
+        JSON.stringify(current.accountIds) !== JSON.stringify(previous)) return false;
     permissions[origin] = { ...current, accountIds: next };
     await chrome.storage.local.set({ [PERMISSIONS_KEY]: permissions });
     return true;
