@@ -208,6 +208,8 @@ function Onboarding() {
   return (
     <PasswordStep steps={accountTypeChoice === "safeBunker" ? BUNKER_ONBOARDING_STEPS : undefined}
       createNewWallet={createNewWallet}
+      checkingBiometrics={biometrics.checking}
+      enrollingBiometrics={biometrics.enrolling}
       biometricUnlock={biometrics.enabled}
       onBiometricUnlockChange={biometrics.setEnabled}
       password={password}

@@ -271,6 +271,7 @@ export function useOnboardingController() {
         if (await validateViewOnlySetup()) setStep("password");
         break;
       case "password":
+        if (biometrics.checking || submittingRef.current) return;
         if (validatePassword()) await handleSubmit();
         break;
     }

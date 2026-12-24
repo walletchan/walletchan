@@ -25,6 +25,8 @@ type Errors = { password?: string; confirmPassword?: string };
 
 export function PasswordStep({
   createNewWallet = false, steps,
+  checkingBiometrics,
+  enrollingBiometrics,
   biometricUnlock,
   onBiometricUnlockChange,
   password,
@@ -41,6 +43,8 @@ export function PasswordStep({
 }: {
   createNewWallet?: boolean;
   steps?: readonly { title: string }[];
+  checkingBiometrics: boolean;
+  enrollingBiometrics: boolean;
   biometricUnlock: boolean | null;
   onBiometricUnlockChange: (enabled: boolean) => void;
   password: string;
@@ -71,8 +75,12 @@ export function PasswordStep({
             size="lg"
             w="full"
             onClick={onContinue}
-            isLoading={isSubmitting}
-            loadingText="Creating wallet…"
+            isLoading={checkingBiometrics || isSubmitting}
+            loadingText={
+              checkingBiometrics ? "Checking biometric support…"
+                : enrollingBiometrics ? "Setting up biometric unlock…"
+                : "Creating wallet…"
+            }
           >
             Create wallet
           </Button>
@@ -87,7 +95,7 @@ export function PasswordStep({
         </VStack>
 
         <VStack align="stretch" spacing={5}>
-          <FormControl isInvalid={!!errors.password}>
+          <FormControl isDisabled={isSubmitting} isInvalid={!!errors.password}>
             <FormLabel fontSize="sm" color="fg.primary" fontWeight="600">Password</FormLabel>
             <InputGroup>
               <Input
@@ -108,6 +116,7 @@ export function PasswordStep({
                   tabIndex={-1}
                   size="sm"
                   variant="ghost"
+                  isDisabled={isSubmitting}
                   onClick={onTogglePassword}
                   color="fg.secondary"
                 />
@@ -116,7 +125,7 @@ export function PasswordStep({
             <FormErrorMessage color="chart.negative">{errors.password}</FormErrorMessage>
           </FormControl>
 
-          <FormControl isInvalid={!!errors.confirmPassword}>
+          <FormControl isDisabled={isSubmitting} isInvalid={!!errors.confirmPassword}>
             <FormLabel fontSize="sm" color="fg.primary" fontWeight="600">Confirm password</FormLabel>
             <Input
               type={showPassword ? "text" : "password"}
