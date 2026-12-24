@@ -87,9 +87,12 @@ export async function GET() {
     return NextResponse.json(cached);
   }
 
+  // Hourly metrics can be enabled independently of balance-based eligibility.
+  const metricsUrl = process.env.WCHAN_VAULT_METRICS_URL?.trim().replace(/\/+$/, "") ||
+    WCHAN_VAULT_INDEXER_API_URL;
   async function fetchVault(path: string) {
-    if (!WCHAN_VAULT_INDEXER_API_URL) return null;
-    const res = await fetch(WCHAN_VAULT_INDEXER_API_URL + path, {
+    if (!metricsUrl) return null;
+    const res = await fetch(metricsUrl + path, {
       cache: "no-store",
       signal: AbortSignal.timeout(5000),
     });
