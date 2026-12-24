@@ -68,7 +68,7 @@ type Dependencies = {
     amount: bigint;
     expiration: number;
   }>;
-  getBundleRanks: (addresses: string[]) => Promise<{ ranks: Record<string, number>; eligible: string[] }>;
+  getBundleRanks: (addresses: string[], editing: boolean) => Promise<{ ranks: Record<string, number>; eligible: string[] }>;
   getWchanStakingState: (...args: any[]) => Promise<any>;
   fetchWchanVaultApy: () => Promise<any>;
 };
@@ -324,7 +324,7 @@ export function createBackgroundTokenDataMessageRouter(
         return HANDLED_ASYNC;
 
       case "getBundleRanks":
-        respondWithData(dependencies.getBundleRanks(message.addresses), sendResponse);
+        respondWithData(dependencies.getBundleRanks(message.addresses, message.editing === true), sendResponse);
         return HANDLED_ASYNC;
 
       case "getWchanStakingState":

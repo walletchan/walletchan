@@ -10,7 +10,7 @@ export function useBundleRanks(addresses: string[], editing = false) {
     const request = ++version.current;
     let access: Access | null = null;
     try {
-      const response = await chrome.runtime.sendMessage({ type: "getBundleRanks", addresses: members.split(",") });
+      const response = await chrome.runtime.sendMessage({ type: "getBundleRanks", editing, addresses: members.split(",") });
       if (response?.success && response.data?.ranks && Array.isArray(response.data.eligible)) access = response.data;
     } catch {
       // A disconnected worker is an unknown tier, never a zero balance.
@@ -18,7 +18,7 @@ export function useBundleRanks(addresses: string[], editing = false) {
     if (request !== version.current) return false;
     setResult({ members, access });
     return !!access && Object.keys(access.ranks).length > 0;
-  }, [members]);
+  }, [members, editing]);
   useEffect(() => {
     if (!members) return;
     const timer = window.setTimeout(check, editing ? 300 : 0);
@@ -35,7 +35,7 @@ export function useBundleRanks(addresses: string[], editing = false) {
   useEffect(() => {
     const access = result?.access;
     if (editing || !access?.eligible.length || Object.keys(access.ranks).length) return;
-    const timer = window.setInterval(() => { if (!document.hidden) void check(); }, 30_000);
+    const timer = window.setInterval(() => { if (!document.hidden) void check(); }, 60_000);
     return () => window.clearInterval(timer);
   }, [check, editing, result]);
   return { access: result?.members === members ? result.access : undefined, check };
