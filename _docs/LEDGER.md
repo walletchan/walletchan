@@ -15,6 +15,7 @@ partial wallet rather than leaving a configured credential without an account.
 2. `components/Ledger/AddLedgerFlow.tsx` calls `navigator.hid.requestDevice()` directly from the Connect click in that tab. Popup and side-panel renderers never request WebHID permission.
 3. `chrome/ledger/offscreenBridge.ts` lazily creates `offscreen.html` and forwards operations to `offscreen/ledgerSigner.ts`. The offscreen listener accepts commands only when Chrome identifies the exact extension service-worker URL as the sender; content scripts, popup/full-page renderers, foreign extension IDs, and URL lookalikes fail closed.
 4. The offscreen document uses Ledger Device Management Kit + Ethereum Signer Kit. It survives popup closure and is torn down 30 seconds after the last operation.
+   All Ethereum signers use `offscreen/ledgerSignerFactory.ts` to discard signing reports locally. Clear-signing lookups remain enabled and can include calldata during proxy resolution. Device-enabled Web3 Checks can send the signer address and unsigned transaction or typed data before device approval. Review both `report` and `signReport` when upgrading Ledger packages.
 5. `chrome/ledger/storage.ts` stores public device metadata and Ledger account derivation metadata. Hardware private keys never leave the device and are never written to Chrome storage.
 6. `background/ledgerRouter.ts` owns pairing/import transport. The existing transaction and secret-management routers delegate pinned confirmations to `chrome/ledger/transactionExecution.ts` and `chrome/ledger/signatureConfirmation.ts`.
 
@@ -96,6 +97,7 @@ The offscreen document receives only public device/path metadata and the exact u
 
 ## Dependencies
 
+- `@ledgerhq/context-module` 2.2.0
 - `@ledgerhq/device-management-kit` 1.7.1
 - `@ledgerhq/device-signer-kit-ethereum` 1.16.0
 - `@ledgerhq/device-transport-kit-web-hid` 1.2.4
