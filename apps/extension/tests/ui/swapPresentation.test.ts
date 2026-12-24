@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { reviewedRate, summarizeRates, hasZeroSwapFee, swapFeePercent, bridgeFeePercent, bridgeExtraValue } from "../../src/components/Swap/quotedFee";
+import { reviewedRate, summarizeRates, hasZeroSwapFee, swapFeePercent, feePercentFromBps, bridgeExtraValue } from "../../src/components/Swap/quotedFee";
 
 const readSwapSource = (file: string) =>
   readFile(new URL(`../../src/components/Swap/${file}`, import.meta.url), "utf8");
@@ -244,9 +244,21 @@ test("Swap and bridge rows use the quoted rate including zero and fractional per
   assert.equal(swapFeePercent({ ...quote, fees: fee("0xab") }), "0.25");
   assert.equal(swapFeePercent({ ...quote, fees: fee("0xcd") }), "0.05");
   assert.equal(swapFeePercent({ ...quote, fees: {} }), "0.00");
-  assert.equal(bridgeFeePercent({ feeBps: "30" }), "0.30");
-  assert.equal(bridgeFeePercent({ feeBps: "0" }), "0.00");
-  assert.equal(bridgeFeePercent({}), null);
+  assert.equal(feePercentFromBps({ feeBps: "30" }), "0.30");
+  assert.equal(feePercentFromBps({ feeBps: "0" }), "0.00");
+  assert.equal(feePercentFromBps({}), null);
+});
+
+test("Swap form and review agree when the fee rounds to a whole token unit", () => {
+  const fee = { amount: "1", token: "0xcd", type: "volume" };
+  const quote = { sellAmount: "300", buyAmount: "400", buyToken: "0xab", feeBps: "40",
+    fees: { integratorFee: fee } };
+  for (const display of [swapFeePercent, (q: typeof quote) => reviewedRate(q, false)]) {
+    assert.equal(display(quote), "0.40");
+    assert.equal(display({ ...quote, fees: { integratorFee: { ...fee, amount: "0" } } }), "0.00");
+  }
+  assert.equal(swapFeePercent({ ...quote, fees: {} }), "0.00");
+  assert.equal(swapFeePercent({ ...quote, feeBps: undefined }), "0.33");
 });
 
 test("Bridge Fee excludes native principal and preserves extra native payments", () => {

@@ -1,5 +1,5 @@
 import type { FeeTier } from "../Staking/model/feeTier";
-import { bridgeFeePercent, swapFeePercent } from "./quotedFee";
+import { feePercentFromBps, swapFeePercent } from "./quotedFee";
 import { FeeRankTrigger, RankAvatarBadge } from "../Staking/FeeTiers";
 import { Box, Button, HStack, IconButton, VStack } from "@chakra-ui/react";
 import { WarningTwoIcon } from "@chakra-ui/icons";
@@ -79,7 +79,7 @@ interface SwapFormScreenProps {
 export function SwapFormScreen(props: SwapFormScreenProps) {
   const { tier } = props;
   const quotedFee = props.isBridge
-    ? props.bridgeQuote && bridgeFeePercent(props.bridgeQuote)
+    ? props.bridgeQuote && feePercentFromBps(props.bridgeQuote)
     : props.quote && swapFeePercent(props.quote);
   return (
     <AppScreen>

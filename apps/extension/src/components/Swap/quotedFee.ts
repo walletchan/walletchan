@@ -11,6 +11,11 @@ export function hasZeroSwapFee(quote: Pick<SwapQuoteResponse, "fees">) {
 type FeeQuote = Pick<SwapQuoteResponse, "buyToken" | "sellAmount" | "buyAmount" | "fees" | "feeBps">;
 
 export function swapFeePercent(quote: FeeQuote) {
+  if (hasZeroSwapFee(quote)) return "0.00";
+  const quoted = feePercentFromBps(quote);
+  if (quoted !== null) return quoted;
+
+  // Older APIs omit feeBps. Only then infer the rate from rounded token amounts.
   const fee = quote.fees?.integratorFee;
   if (!fee) return "0.00";
   const inBuyToken = fee.token.toLowerCase() === quote.buyToken.toLowerCase();
@@ -19,7 +24,7 @@ export function swapFeePercent(quote: FeeQuote) {
   return Number.isFinite(rate) ? rate.toFixed(2) : "—";
 }
 
-export function bridgeFeePercent(quote: Pick<BungeeQuoteResponse, "feeBps">) {
+export function feePercentFromBps(quote: Pick<BungeeQuoteResponse, "feeBps">) {
   const bps = Number(quote.feeBps);
   return quote.feeBps && Number.isFinite(bps) ? (bps / 100).toFixed(2) : null;
 }
@@ -44,11 +49,8 @@ export function bridgeExtraValue(
   }
 }
 
-// Use the firm route for exemptions, even when the API also returns the account's tier rate.
 export function reviewedRate(quote: FeeQuote, bridge: boolean) {
-  if (bridge) return bridgeFeePercent(quote);
-  if (hasZeroSwapFee(quote)) return "0.00";
-  return bridgeFeePercent(quote) ?? swapFeePercent(quote);
+  return bridge ? feePercentFromBps(quote) : swapFeePercent(quote);
 }
 
 export function summarizeRates(rates: (string | null)[]) {

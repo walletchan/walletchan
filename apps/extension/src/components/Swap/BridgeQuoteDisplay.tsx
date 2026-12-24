@@ -1,4 +1,4 @@
-import { bridgeExtraValue, bridgeFeePercent } from "./quotedFee";
+import { bridgeExtraValue, feePercentFromBps } from "./quotedFee";
 import { useState } from "react";
 import { Box, HStack, Text, VStack, Icon, Collapse } from "@chakra-ui/react";
 import { formatUnits } from "viem";
@@ -97,7 +97,7 @@ export default function BridgeQuoteDisplay({
   })();
 
   const routeName = route.routeDetails?.name ?? "Bungee";
-  const walletFeePercent = bridgeFeePercent(quote);
+  const walletFeePercent = feePercentFromBps(quote);
   const protocolFeeWei = bridgeExtraValue(route.txData?.value, quote.result.input);
   const protocolFeeNative =
     protocolFeeWei > 0n ? formatUnits(protocolFeeWei, 18) : null;
