@@ -129,6 +129,9 @@ importers:
       '@ethersproject/bytes':
         specifier: ^5.7.0
         version: 5.8.0
+      '@ledgerhq/context-module':
+        specifier: 2.2.0
+        version: 2.2.0(@ledgerhq/device-management-kit@1.7.1(bufferutil@4.1.0)(rxjs@7.8.2)(utf-8-validate@5.0.10))(bufferutil@4.1.0)(utf-8-validate@5.0.10)
       '@ledgerhq/device-management-kit':
         specifier: 1.7.1
         version: 1.7.1(bufferutil@4.1.0)(rxjs@7.8.2)(utf-8-validate@5.0.10)
@@ -207,6 +210,9 @@ importers:
       poseidon-lite:
         specifier: 0.3.0
         version: 0.3.0
+      purify-ts:
+        specifier: 2.1.0
+        version: 2.1.0
       qrcode.react:
         specifier: ^4.2.0
         version: 4.2.0(react@18.3.1)
