@@ -8,9 +8,12 @@ import {
   usePrefersReducedMotion,
   VStack,
 } from "@chakra-ui/react";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { isUnsignedSafeNonceEditable } from "@/chrome/safe/proposalNonce";
 import type { SafeProposalRecord } from "@/chrome/safe/types";
+import { buildSafeTransactionTypedData } from "@/chrome/safe/transactionHash";
+import { DigestBox } from "@/components/DigestDisplay";
+import { computeDomainHash, computeMessageHash } from "@/lib/erc8213";
 import { CopyButton } from "@/components/CopyButton";
 import { InlineDisclosure } from "@/components/ui";
 import { SafeProposalNonceEditor } from "./SafeProposalNonceEditor";
@@ -48,6 +51,13 @@ export function SafeProposalAdvancedDetails({
   minimumNonce: `${bigint}`;
   onNonceChange: (nonce: string) => Promise<boolean>;
 }) {
+  const { domainHash, messageHash } = useMemo(() => {
+    const typedData = buildSafeTransactionTypedData(proposal);
+    return {
+      domainHash: computeDomainHash(typedData),
+      messageHash: computeMessageHash(typedData),
+    };
+  }, [proposal]);
   const disclosureRef = useRef<HTMLDetailsElement>(null);
   const prefersReducedMotion = usePrefersReducedMotion();
   const hasUnpublishedApproval = proposal.confirmations.some((item) => !item.publishedAt);
@@ -83,7 +93,15 @@ export function SafeProposalAdvancedDetails({
           editable={canChangeNonce}
           onNonceChange={onNonceChange}
         />
-        <DetailRow label="Safe proposal" value={short(proposal.safeTxHash)} copy={proposal.safeTxHash} />
+        <VStack align="stretch" spacing={2} p={3} borderTop="1px solid" borderColor="border.subtle">
+          <DigestBox label="Safe transaction hash" hash={proposal.safeTxHash} labelBg="bauhaus.blue" labelColor="white" defaultOpen />
+          {domainHash && (
+            <DigestBox label="Domain hash" hash={domainHash} labelBg="bauhaus.red" labelColor="white" defaultOpen />
+          )}
+          {messageHash && (
+            <DigestBox label="Message hash" hash={messageHash} labelBg="bauhaus.yellow" labelColor="bauhaus.black" defaultOpen />
+          )}
+        </VStack>
         {proposal.transactionHash && (
           <DetailRow label="Onchain transaction" value={short(proposal.transactionHash)} copy={proposal.transactionHash} />
         )}

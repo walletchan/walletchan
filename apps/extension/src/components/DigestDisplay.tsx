@@ -71,7 +71,7 @@ function generateHighlightedCells(totalEmojis: number): Set<number> {
   return cells;
 }
 
-function DigestBox({
+export function DigestBox({
   label,
   labelBg,
   labelColor,
