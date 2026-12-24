@@ -10,9 +10,6 @@ import { mainnet, base, polygon, unichain, arbitrum, optimism, bsc, avalanche, m
  *              live JSON at https://api.zerion.io/v1/chains/
  *              (primary provider; queried without a chain filter so new
  *              Zerion-supported EVM chains can appear automatically)
- * - Dune Sim:  https://docs.sim.dune.com/evm/supported-chains
- *              live JSON at https://api.sim.dune.com/v1/evm/supported-chains
- *              (temporary fallback only)
  * - Alchemy:   https://www.alchemy.com/docs/reference/get-tokens-by-address
  *              full chain list at https://dashboard.alchemy.com/chains
  *              (some chains gated behind paid plans — see `alchemyRequiresPaidPlan`)

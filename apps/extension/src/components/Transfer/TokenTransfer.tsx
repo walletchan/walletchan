@@ -243,14 +243,15 @@ function TokenTransfer({
   if (multiple && multiSigner) {
     return <MultiTokenFlow key={accountId} mode="send" signer={multiSigner}
       rescueAccount={accounts.find(a => a.id === accountId && a.compromised)}
-      holdings={catalog.allTokens} initialToken={catalog.selectedToken} initialAmount={preparation.tokenAmount}
+      holdings={catalog.allTokens} initialToken={catalog.selectedToken} initialAmount={preparation.isNativeToken && preparation.isMaxSelected ? catalog.selectedToken?.balance : preparation.tokenAmount}
+      initialNativeMax={preparation.isNativeToken && preparation.isMaxSelected}
       field={recipientField} picker={recipientPicker} footer={footer}
       address={recipientState.isValid && !recipientState.isResolving && recipientState.matchesNetwork &&
         recipientSafety.canProceed ? recipientState.resolvedAddress : null}
       expectedChainId={recipientState.expectedChainId} onBack={() => setMultiple(false)}
-      onSingle={({ token, amount }, percent) => {
+      onSingle={({ token, amount, nativeMax }, percent) => {
         catalog.selectToken(token);
-        preparation.resetForSelection(amount, percent);
+        preparation.resetForSelection(amount, percent, nativeMax);
         setMultiple(false);
       }}
       onDone={() => onTransferInitiated(true)} />;

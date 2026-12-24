@@ -47,7 +47,7 @@ export interface PortfolioResponse {
   omittedTokenValueUsd: number;
   omittedTokenValueUsdByChain: Record<string, number>;
   truncated: boolean;
-  /** Name of the provider that successfully served this response (e.g. "dune-sim"). */
+  /** Name of the provider that successfully served this response (e.g. "zerion"). */
   source?: string;
 }
 

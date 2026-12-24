@@ -324,6 +324,8 @@ export function createBackgroundTokenDataMessageRouter(
       case "getWchanStakingState":
         respondWithData(
           dependencies.getWchanStakingState({
+            balanceOnly: message.balanceOnly === true,
+            previewOnly: message.previewOnly === true,
             owner: message.owner,
             previewMode: message.previewMode,
             previewAmount: message.previewAmount,

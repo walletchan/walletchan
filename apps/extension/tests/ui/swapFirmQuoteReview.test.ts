@@ -44,6 +44,7 @@ function harness(accountType = "privateKey", isBridge = false) {
   };
   const mocks: Record<string, unknown> = {
     react, viem: { formatUnits },
+    "./nativeMax": { applyNativeMax: () => assert.fail("Unexpected MAX adjustment") },
     "@/hooks/useThemedToast": { useThemedToast: () => () => {} },
     "./swapSubmissionModel": { getSwapSubmissionKind },
     "./prepareSameChainSwap": { prepareSameChainSwap: prepare },

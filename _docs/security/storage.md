@@ -53,6 +53,7 @@
 | `portfolioSnapshotsV2`     | No               | Aggregate USD portfolio chart points keyed by public wallet address, with one-hour deduplication and eight-day retention. Legacy `portfolioSnapshots` data is purge-only because it may contain unrecoverable Tempo sentinel totals. |
 | `portfolioHoldingsCache`   | No               | Best-effort reset-aware Holdings display snapshot (`tokens`, DeFi rows, totals, omitted-value metadata, public token metadata, and RPC issue chain IDs). Optional and pruned; contains no credentials or signing material. V3 invalidates older unbounded entries and enforces four entries, 4 MiB total, and 1,000 tokens per snapshot; legacy DOM-localStorage mirrors are purged and never read. |
 | `ensAvatarImageCache`      | No               | Best-effort reset-aware cache containing only validated background-decoded/re-encoded raster data URLs plus timing/size metadata; original remote image bytes are not stored. Reset/onboarding invalidates in-flight old-wallet writes. |
+| `pinnedNetworkIds` | No | Device-local Send and Swap picker ordering. Pins never add networks, enable chains, or change signing eligibility. |
 | `soundsEnabled`           | No               | Browser-local global interaction-sound preference. Missing values default to enabled; it does not affect authentication or signing behavior. |
 | `cs:enabled`               | No               | Clear-signing lookup and update preference             |
 | `cs:desc:{chainId}:{address}:{kind}:{selector\|format}` | No | Legacy public cache, ignored by local resolution |

@@ -56,6 +56,13 @@ async function inspect(page, item, output) {
   if (problems.length) throw Error(problems.join("\n"));
 }
 
+async function checkRankTooltip(page) {
+  await page.getByRole("img", { name: "Rank: Elite" }).hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Rank: Elite");
+  await page.mouse.move(1, 1);
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+}
+
 // Exercise the real handoff between editors, including the return to one asset.
 async function reviewForm(page, mode, save) {
   const send = mode === "send";
@@ -80,9 +87,21 @@ async function reviewForm(page, mode, save) {
   await button("Continue with 2 tokens").click();
   await expect(page.getByLabel(token + " amount on Base", { exact: true })).toHaveValue(value);
   const extra = page.getByLabel("ETH amount on Ethereum", { exact: true });
+  const balanceButton = button("Use full ETH balance on Ethereum");
+  await balanceButton.click();
+  await expect(extra).toHaveValue((await balanceButton.getAttribute("title")).split(" ")[0]);
   await extra.fill("0.5");
   await extra.blur();
   await expect(review).toBeEnabled();
+  if (!send) {
+    await checkRankTooltip(page);
+    const fees = button("View fee tiers");
+    await expect(fees).toContainText("Swap fee");
+    await fees.click();
+    await expect(page.getByRole("dialog").getByText("Stake $WCHAN and lower fees!")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
   await save("Multiple");
   await button("Remove ETH on Ethereum").click();
   await expect(toggle).toBeVisible();
@@ -145,6 +164,28 @@ async function snapshot(browser, dist, item, run, profile, matrix) {
       await review(page, save);
     } else if (paired) await reviewForm(page, item.id, save);
     else await save("");
+    if (item.id === "swap" && !matrix) {
+      const button = name => page.getByRole("button", { name, exact: true });
+      const amount = page.getByRole("textbox", { name: "Amount to pay", exact: true });
+      await checkRankTooltip(page);
+      await button("View fee tiers").click();
+      await button("Stake $WCHAN").click();
+      await expect(page.getByText("Stake WCHAN", { exact: true }).first()).toBeVisible();
+      await checkRankTooltip(page);
+      await button("View fee tiers").click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await expect(button("Stake $WCHAN")).toHaveCount(0);
+      await button("Close fee tiers").click();
+      await button("Go back").click();
+      await expect(amount).toHaveValue("");
+      await button("View fee tiers").click();
+      await button("Stake $WCHAN").click();
+      await button("Buy WCHAN").click();
+      await expect(amount).toHaveValue("");
+      await expect(page.getByRole("group", { name: "You pay" })).toContainText("ETH");
+      await expect(page.getByRole("group", { name: "You receive" })).toContainText("WCHAN");
+      await expect(button("Change network, currently Base")).toHaveCount(2);
+    }
     if (errors.length) throw Error(errors.join("\n"));
     return images;
   } catch (error) {

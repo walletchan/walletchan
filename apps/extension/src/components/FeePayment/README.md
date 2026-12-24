@@ -1,7 +1,9 @@
 # Fee payment
 
 `../FeePaymentSelector.tsx` is the public compatibility facade.
-`FeePaymentSelector.tsx` owns the fee picker;
+`FeePaymentSelector.tsx` owns the fee picker. It lists funded assets first,
+then unknown balances and finally zero balances. Zero-balance ERC-20 rows
+stay visible and disabled.
 `hooks/useFeePaymentQuote.ts` owns bounded quote preparation, pre-expiry refresh
 and the five-attempt allowance;
 `hooks/useFeePaymentOptions.ts` owns background option discovery and one automatic

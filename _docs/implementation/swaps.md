@@ -1,5 +1,26 @@
 # Swap and bridge requests
 
+### Native MAX
+
+The form uses the full balance for indicative pricing. Direct wallet execution
+prices the firm transaction before review. Swap and multi-token Send share
+Send’s highest-tier gas reserve with 10% headroom. Paying fees in a token
+removes the native gas reserve, while extra bridge payments still count.
+Each rebuilt route is estimated again before review. If the reserve rises,
+the wallet reduces the amount again, allowing up to two rebuilds before retry. Safe proposals,
+Bunker and rescue transactions retain their separate fee handling.
+
+### Wallet fee tiers
+
+Price, executable swap and bridge requests read the executing account’s Base
+vault shares without caching. The extension caches balances for display only.
+The API uses BASE_RPC_URL or NEXT_PUBLIC_BASE_RPC_URL, then mainnet.base.org.
+If both reads fail, pricing continues at Rookie with feeTierFallback set.
+The extension shows this on review for charged routes. The shared tier table
+sets the thresholds and basis points. Custom WCHAN routes are exempt.
+SWAP_FEE_RECIPIENT and BUNGEE_FEE_RECIPIENT enable collection independently.
+An empty recipient disables the corresponding fee.
+
 ### Swap API and token metadata
 
 The Swap/Bridge form places price-impact warnings in the sticky action footer

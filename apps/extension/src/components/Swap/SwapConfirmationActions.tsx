@@ -9,7 +9,7 @@ import { SwapDecisionSummary } from "./SwapDecisionSummary";
 import type { SwapConfirmationProps } from "./swapViewTypes";
 
 type Props = Pick<SwapConfirmationProps,
-  "requestId" | "isSubmitting" | "onRefreshQuote" | "fromAddress" | "accountId" |
+  "requestId" | "repricing" | "isSubmitting" | "onRefreshQuote" | "fromAddress" | "accountId" |
   "chainId" | "isBatched" | "eip7702Delegate" | "onGasEstimates" |
   "onValidityChange" | "impactReview" | "onConfirm" | "isConfirmDisabled" | "onCancel"
 > & {
@@ -18,11 +18,11 @@ type Props = Pick<SwapConfirmationProps,
   gasTransactions: Array<{ tx: { from: string; to: string; data: string; value: string; chainId: number }; label: string }>;
   gasBatchedTx?: { tx: { from: string; to: string; data: string; value: string; chainId: number }; label: string };
   feePaymentToken: "native" | `0x${string}`; feePaymentQuote: FeePaymentQuoteSummary | null;
-  setFeePaymentToken: Dispatch<SetStateAction<"native" | `0x${string}`>>;
+  setFeePaymentToken: (token: "native" | `0x${string}`) => void;
   setFeePaymentQuote: Dispatch<SetStateAction<FeePaymentQuoteSummary | null>>;
 };
 export function SwapConfirmationActions({
-  requestId, isSubmitting, onRefreshQuote, gasTransactions, fromAddress,
+  requestId, isSubmitting, repricing, onRefreshQuote, gasTransactions, fromAddress,
   accountId, accountType, chainId, isBatched, gasBatchedTx,
   eip7702Delegate, feePaymentToken, feePaymentQuote, setFeePaymentToken, setFeePaymentQuote,
   onGasEstimates, onValidityChange, impactReview, isBridge, onConfirm,
@@ -31,7 +31,7 @@ export function SwapConfirmationActions({
   return (
     <StickyActionBar
       notice={<>
-        <HardwareAccountSigningStatus accountType={accountType} active={isSubmitting} />
+        <HardwareAccountSigningStatus accountType={accountType} active={isSubmitting && !repricing} />
         <SwapPriceImpactNotice {...impactReview} isSubmitting={isSubmitting} />
       </>}
       summary={accountType === "safe" ? undefined : <SwapDecisionSummary
@@ -70,7 +70,7 @@ export function SwapConfirmationActions({
             >
               <Spinner size="sm" color="accentFg.highlight" />
               <Text fontSize="sm" color="accentFg.highlight" fontWeight="600">
-                {accountType === "safe" ? "Creating proposal..." : isBridge ? "Bridging..." : "Submitting swap..."}
+                {repricing ? "Updating MAX…" : accountType === "safe" ? "Creating proposal..." : isBridge ? "Bridging..." : "Submitting swap..."}
               </Text>
         </HStack>
       ) : (

@@ -1,8 +1,5 @@
 import { BookUserIcon } from "./shared/BookUserIcon";
-import { Badge,
-  Box,
-  Icon,
-} from "@chakra-ui/react";
+import { Box, Flex, Icon } from "@chakra-ui/react";
 import {
   ChevronRightIcon,
   ExternalLinkIcon,
@@ -18,7 +15,8 @@ import WalletConnectLogoIcon from "@/components/WalletConnectLogoIcon";
 import { GlobeIcon } from "@/components/Settings/icons";
 import { useState } from "react";
 import AddressBookScreen from "@/components/AddressBook/AddressBookScreen";
-import { useWchanApy } from "@/components/Staking/hooks/useWchanApy";
+import { StakeRank } from "@/components/Staking/FeeTiers";
+import { useSwapFeeTier } from "@/components/Staking/hooks/useSwapFeeTier";
 import {
   AppHeader,
   AppScreen,
@@ -48,28 +46,12 @@ interface MoreAction {
   icon: JSX.Element;
   iconBg: string;
   iconColor: string;
-  badge?: string;
   detailColor?: string;
   metaColor?: string;
   activeIndicator?: boolean;
   external?: boolean;
   onClick?: () => void;
 }
-
-const StakeIcon = () => (
-  <Icon
-    viewBox="0 0 24 24"
-    boxSize={5}
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.4"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M12 3v12m0 0l-4-4m4 4l4-4" />
-    <path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
-  </Icon>
-);
 
 const RescueIcon = () => (
   <Icon viewBox="0 0 24 24" boxSize={5} fill="none" stroke="currentColor" strokeWidth="2.4">
@@ -96,25 +78,6 @@ const RevokeIcon = () => (
 
 function openExternal(url: string) {
   chrome.tabs.create({ url });
-}
-
-function ActionBadge({ children }: { children: string }) {
-  return (
-    <Badge
-      bg="accent.highlight"
-      color="accentFg.highlight"
-      border="1px solid"
-      borderColor="border.default"
-      fontSize="9px"
-      fontWeight="900"
-      px={1.5}
-      py="1px"
-      lineHeight="1.1"
-      textTransform="uppercase"
-    >
-      {children}
-    </Badge>
-  );
 }
 
 function ActionListRow({ action }: { action: MoreAction }) {
@@ -153,9 +116,7 @@ function ActionListRow({ action }: { action: MoreAction }) {
         </ListItemDescription>
       </ListItemContent>
       <ListItemMeta color={action.metaColor}>
-        {action.badge ? (
-          <ActionBadge>{action.badge}</ActionBadge>
-        ) : action.external === false ? (
+        {action.external === false ? (
           <ChevronRightIcon aria-hidden="true" />
         ) : (
           <ExternalLinkIcon aria-hidden="true" />
@@ -173,24 +134,11 @@ export default function MoreActionsView({
   fromAddress,
   walletConnectSessionCount = 0,
 }: MoreActionsViewProps) {
-  const stakeApy = useWchanApy();
   const [showConnectedDapps, setShowConnectedDapps] = useState(false);
   const [showAddressBook, setShowAddressBook] = useState(false);
+  const tier = useSwapFeeTier(showConnectedDapps || showAddressBook ? "" : fromAddress);
   const isFirefox =
     typeof navigator !== "undefined" && /Firefox/.test(navigator.userAgent);
-
-  const primaryActions: MoreAction[] = [
-    {
-      title: "Stake",
-      detail: "WCHAN vault",
-      icon: <StakeIcon />,
-      iconBg: "accent.primary",
-      iconColor: "accentFg.primary",
-      badge: stakeApy !== null ? `${stakeApy.totalApy.toFixed(1)}% APY` : undefined,
-      external: false,
-      onClick: onStake,
-    },
-  ];
 
   const secondaryActions: MoreAction[] = [
     {
@@ -280,9 +228,19 @@ export default function MoreActionsView({
       <ScreenBody pt={4} pb={6}>
         <ScreenSection title="WalletChan">
           <ListSurface>
-            {primaryActions.map((action) => (
-              <ActionListRow key={action.title} action={action} />
-            ))}
+            <ListItem interactive onClick={onStake}>
+              <ListItemMedia>
+                <Box as="img" src="/fee-ranks/3.webp"
+                  alt="" boxSize="44px" objectFit="contain" />
+              </ListItemMedia>
+              <ListItemContent>
+                <Flex as="span" align="center" justify="space-between" gap={2}>
+                  <ListItemTitle>Stake</ListItemTitle>
+                  {tier && <StakeRank index={tier.index} />}
+                </Flex>
+                <ListItemDescription>Deposit WCHAN for Rewards</ListItemDescription>
+              </ListItemContent>
+            </ListItem>
           </ListSurface>
         </ScreenSection>
         <ScreenSection title="Tools" mt={5}>

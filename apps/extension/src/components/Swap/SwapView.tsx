@@ -6,7 +6,8 @@ import type { PortfolioToken } from "@/chrome/portfolio/api";
 import { SWAP_SUPPORTED_CHAIN_IDS } from "@/constants/chainRegistry";
 import { getChainConfig } from "@/constants/chainConfig";
 import { useNetworks } from "@/contexts/NetworksContext";
-import { getNativeAssetMeta, getResolvedChainById } from "@/lib/chains";
+import { usePinnedNetworkIds } from "@/components/shared/NetworkSelector";
+import { getNativeAssetMeta, getResolvedChainById, getVisibleChains } from "@/lib/chains";
 import BridgeChainTokenModal from "./BridgeChainTokenModal";
 import SwapConfirmation from "./SwapConfirmation";
 import { RescueSwapConfirmation } from "./RescueSwap";
@@ -23,15 +24,18 @@ import { useSellTokenData } from "./useSellTokenData";
 import { useSwapAmount } from "./useSwapAmount";
 import { bunkerSwapSellToken, useResumeSwapReview } from "./useBunkerSwapPresentation";
 import { formatUnits } from "viem";
+import { useSwapFeeTier } from "../Staking/hooks/useSwapFeeTier";
 import { useSwapQuotes } from "./useSwapQuotes";
 import { useSwapSlippage } from "./useSwapSlippage";
 import { getSwapSubmissionKind } from "./swapSubmissionModel";
 import { useSwapPriceImpactDecision } from "./useSwapPriceImpactDecision";
+
 function SwapView({
   rescueAccount, resumeSwap, onRefreshBunkerSwap, fromAddress, accountId, accountType, selectableChainIds, bunkerAccount, isPopup,
   chainId: initialChainId,
   chainName: initialChainName,
   onBack,
+  onStake,
   onSwapInitiated,
   onSafeProposalCreated,
   // The swap surface deliberately keeps its chain pair independent from the
@@ -62,17 +66,21 @@ function SwapView({
     isSwapSupported: multiple || SWAP_SUPPORTED_CHAIN_IDS.has(sellChainId),
     initialSellToken,
   });
+  const pinnedIds = usePinnedNetworkIds(!initialSellToken && !sellToken);
   const autoSelectedSellRef = useRef(Boolean(initialSellToken));
   useEffect(() => {
     if (autoSelectedSellRef.current || initialSellToken || sellToken ||
-      holdingsAllChains.length === 0) return;
-    const cachedTopToken = pickDefaultSwapSellToken(holdingsAllChains, undefined, selectableChainIds);
+      pinnedIds === null || holdingsAllChains.length === 0) return;
+    const eligibleIds = new Set(getVisibleChains(networksInfo, accountType, bunkerAccount?.chainId)
+      .map(chain => chain.chainId)
+      .filter(id => !selectableChainIds || selectableChainIds.has(id)));
+    const cachedTopToken = pickDefaultSwapSellToken(holdingsAllChains, undefined, eligibleIds, pinnedIds);
     if (!cachedTopToken) return;
     autoSelectedSellRef.current = true;
     setSellChainId(cachedTopToken.chainId);
     setBuyChainId(cachedTopToken.chainId);
     setSellToken(cachedTopToken);
-  }, [holdingsAllChains, initialSellToken, selectableChainIds, sellToken, setSellToken]);
+  }, [holdingsAllChains, initialSellToken, selectableChainIds, sellToken, setSellToken, pinnedIds, networksInfo, accountType, bunkerAccount?.chainId]);
   const amount = useSwapAmount(sellToken, resumeSwap ? formatUnits(BigInt(resumeSwap.context.sell.amount), resumeSwap.context.sell.decimals) : undefined);
   const buyToken = useBuyTokenData({
     buyChainId,
@@ -81,7 +89,9 @@ function SwapView({
   });
   const { slippageBps, setSlippageBps } = useSwapSlippage(resumeSwap?.context.slippageBps);
   const destination = useRescueRecipient(rescueAccount, buyChainId, sellChainId);
+  const tier = useSwapFeeTier(multiple ? "" : fromAddress);
   const quotes = useSwapQuotes({
+    rank: tier?.index,
     sellToken: multiple ? null : sellToken,
     buyTokenAddress: buyToken.buyTokenAddress,
     sellTokenAmount: amount.sellTokenAmount,
@@ -179,7 +189,9 @@ function SwapView({
       (!selectableChainIds || (selectableChainIds.has(sellChainId) && selectableChainIds.has(buyChainId))) &&
       submissionKind !== "unsupported",
   );
+  const nativeMax = amount.isMaxMode && sellToken?.contractAddress === "native" && !rescueAccount;
   const prepared = usePreparedSwap({
+    nativeMax,
     rescueRecipient: destination.address,
     sellToken,
     buyTokenInfo: buyToken.buyTokenInfo,
@@ -201,6 +213,7 @@ function SwapView({
     onSafeProposalCreated,
   });
   useResumeSwapReview(resumeSwap, canSwap, prepared.stagePlan);
+  const sourceNative = findNativeTokenForChain(holdingsAllChains, sellChainId);
   if (
     prepared.showConfirmation &&
     prepared.preparedRequestId &&
@@ -209,28 +222,21 @@ function SwapView({
     buyToken.buyTokenInfo &&
     prepared.preparedQuote
   ) {
+    const isBuyNative = buyToken.buyTokenAddress.toLowerCase() === NATIVE_TOKEN_ADDRESS.toLowerCase();
     const Review = rescueAccount || prepared.preparedTransactions.some(entry => entry.rescueOutput) ? RescueSwapConfirmation : accountType === "safeBunker" ? BunkerSwapConfirmation : SwapConfirmation;
     return (
       <Review rescueAccount={rescueAccount} onRefreshBunkerSwap={onRefreshBunkerSwap} bunkerAccount={bunkerAccount} isPopup={isPopup} onSwapInitiated={onSwapInitiated}
         requestId={prepared.preparedRequestId} key={prepared.preparedRequestId}
         transactions={prepared.preparedTransactions}
         sellToken={sellToken}
+        firmQuote={prepared.preparedQuote}
         sellAmount={prepared.preparedSellAmount}
         sellUsd={prepared.preparedSellUsd}
         buyTokenInfo={buyToken.buyTokenInfo}
         buyAmount={prepared.preparedQuote.buyAmount}
         buyTokenDecimals={buyToken.buyTokenInfo.decimals}
-        buyTokenLogoURI={
-          buyToken.buyTokenLogoURI ||
-          (buyToken.buyTokenAddress.toLowerCase() ===
-          NATIVE_TOKEN_ADDRESS.toLowerCase()
-            ? getNativeAssetMeta(buyChainId, networksInfo)?.logoUrl
-            : undefined)
-        }
-        isBuyNative={
-          buyToken.buyTokenAddress.toLowerCase() ===
-          NATIVE_TOKEN_ADDRESS.toLowerCase()
-        }
+        buyTokenLogoURI={buyToken.buyTokenLogoURI || (isBuyNative ? getNativeAssetMeta(buyChainId, networksInfo)?.logoUrl : undefined)}
+        isBuyNative={isBuyNative}
         buyUsd={prepared.impactReview.outputUsd}
         impactReview={prepared.impactReview}
         chainId={sellChainId}
@@ -240,19 +246,13 @@ function SwapView({
         accountType={accountType}
         isBatched={!!rescueAccount || !!prepared.preparedBatchTx}
         batchedTx={prepared.preparedBatchTx ?? undefined}
-        eip7702Delegate={
-          prepared.prepared7702?.needsAuth
-            ? prepared.prepared7702.delegate
-            : undefined
-        }
-        eip7702OnchainDelegate={
-          prepared.prepared7702?.needsAuth
-            ? prepared.prepared7702.onchainDelegate
-            : undefined
-        }
+        eip7702Delegate={prepared.prepared7702?.needsAuth ? prepared.prepared7702.delegate : undefined}
+        eip7702OnchainDelegate={prepared.prepared7702?.needsAuth ? prepared.prepared7702.onchainDelegate : undefined}
         onConfirm={prepared.confirm}
-        onCancel={prepared.cancel} onRefreshQuote={() => { void prepared.stagePlan(); }}
-        isSubmitting={prepared.isSubmitting}
+        onCancel={prepared.cancel} onRefreshQuote={() => { void prepared.stagePlan(prepared.initialFeeToken); }}
+        initialFeeToken={prepared.initialFeeToken}
+        onMaxFeeChange={nativeMax ? prepared.stagePlan : undefined}
+        isSubmitting={prepared.isSubmitting} repricing={prepared.repricing}
         onGasEstimates={prepared.setSwapGasEstimates}
         onValidityChange={prepared.setSwapGasValid}
         isNativeGasValid={prepared.swapGasValid}
@@ -264,11 +264,7 @@ function SwapView({
                 destinationChainName: resolvedBuyChainName,
                 routeName: prepared.preparedTransactions.at(-1)?.bridge?.routeName ?? bridgeRoute?.routeDetails?.name,
                 estimatedTime: bridgeRoute?.estimatedTime,
-                sourceNativePriceUsd: holdingsAllChains.find(
-                  (token) =>
-                    token.chainId === sellChainId &&
-                    token.contractAddress === "native",
-                )?.priceUsd,
+                sourceNativePriceUsd: sourceNative?.priceUsd,
               }
             : undefined
         }
@@ -277,13 +273,14 @@ function SwapView({
   }
   const multiSigner = accountId && isDirectSigningAccountType(accountType) ? { accountId, accountType, fromAddress } : null;
   if (multiple && multiSigner) {
-    return <MultiTokenFlow key={accountId} mode="swap" rescueAccount={rescueAccount} signer={multiSigner}
+    return <MultiTokenFlow key={accountId} mode="swap" onStake={onStake} rescueAccount={rescueAccount} signer={multiSigner}
       holdings={holdingsAllChains} initialToken={sellToken}
-      initialAmount={amount.sellAmount ? amount.sellTokenAmount : undefined}
+      initialAmount={!nativeMax && amount.sellAmount ? amount.sellTokenAmount : undefined}
       chainId={buyChainId} setChain={setBuyChainId} buy={buyToken}
       slippage={slippageBps} setSlippage={setSlippageBps}
-      onSingle={({ token, amount: value }, percent) => {
+      onSingle={({ token, amount: value, nativeMax: max }, percent) => {
         handlePickerSelection(token.chainId, token, "sell");
+        amount.setIsMaxMode(!!max);
         amount.setSellAmount(value);
         amount.setSliderValue(percent);
         setMultiple(false);
@@ -316,9 +313,9 @@ function SwapView({
       />
     );
   }
-  const sourceNative = findNativeTokenForChain(holdingsAllChains, sellChainId);
   return (
-    <SwapFormScreen recipientField={destination.field}
+    <SwapFormScreen tier={tier} recipientField={destination.field}
+      onStake={onStake}
       onAddTokens={multiSigner && !prepared.isSubmitting ? () => setMultiple(true) : undefined}
       fromAddress={fromAddress}
       accountType={accountType}

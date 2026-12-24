@@ -14,7 +14,7 @@ import extensionPackage from "../../package.json";
 import { previewAssets } from "./previewAssets";
 import { previewHistoryPage, previewSendRecipientReferences } from "./previewHistory";
 import { previewSafeAccountRecords, previewSafeProposals } from "./safeHomePreview";
-import { previewTokenMetadata } from "./tokenMetadataFixtures";
+import { previewFee, previewSwapFee, previewTokenMetadata, previewTokenPrice, previewStakingState, previewVaultApy } from "./tokenMetadataFixtures";
 import { PREVIEW_EPOCH_MS, previewCustomToken } from "./fixtures";
 import { getPreviewFeePaymentOptions, getPreviewFeePaymentQuote } from "./feePaymentFixtures";
 import { previewShieldPortfolioResponse } from "./shieldFixtures";
@@ -680,17 +680,13 @@ export function responseForPreviewMessage(
       return { success: true, data: message.query ? searchTokens(indexTokens(tokens), message.query) : tokens };
     }
     case "fetchNativePrice":
-      return {
-        success: true,
-        priceUsd: message?.chainId === 8453 ? 1749.69 : 3600,
-      };
+      return { success: true, priceUsd: message.chainId === 8453 ? 1749.69 : 3600 };
     case "fetchTokenPrice":
-      return {
-        success: true,
-        priceUsd: String(message?.address || "").toLowerCase() === "native"
-          ? 1749.69
-          : 1,
-      };
+      return { success: true, priceUsd: previewTokenPrice(message.address) };
+    case "getWchanStakingState":
+      return { success: true, data: previewStakingState(message.balanceOnly) };
+    case "getWchanVaultApy":
+      return { success: true, data: previewVaultApy };
     case "getTokenBalanceWei":
       return {
         success: true,
@@ -723,7 +719,7 @@ export function responseForPreviewMessage(
           minBuyAmount: String(BigInt(buyAmount) * 9500n / 10000n),
           allowanceTarget: "0x111111125421cA6dc452d289314280a0f8842A65",
           issues: {},
-          fees: {},
+          ...previewSwapFee(String(message?.buyToken ?? ""), buyAmount),
           route: {
             fills: [
               {
@@ -795,8 +791,7 @@ export function responseForPreviewMessage(
               },
             ],
           },
-          feeBps: "50",
-          isPremiumFee: false,
+          ...previewFee,
         },
       };
     }

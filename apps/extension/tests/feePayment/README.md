@@ -5,7 +5,7 @@
   requires the extension and proxy address sets to remain synchronized.
 - `capabilities.test.ts` covers private-key, seed-phrase, Ledger, view-only,
   and Bankr account gates, plus deployment, first-use, pre-delegated,
-  foreign-delegate, and zero-balance option-filtering gates.
+  foreign-delegate, and zero-balance visibility and selection rules.
 - `userOperation.test.ts` pins WalletChan's Stateless DeleGator call encoding and
   typed-data signature recovery.
 - `authorization.test.ts` freezes real/dummy EIP-7702 authorization formatting.

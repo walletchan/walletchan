@@ -1,3 +1,4 @@
+import { WALLETCHAN_OFFICIAL_DELEGATE } from "@/chrome/feePayment/constants";
 import { useLayoutEffect, useMemo, useState } from "react";
 import { Text } from "@chakra-ui/react";
 import type { GasEstimate } from "@/chrome/gasEstimation";
@@ -23,7 +24,16 @@ export type GroupFees = {
   needsAuthorization: boolean;
 };
 
-export function GroupGas({ group, signer, busy, single, onChange, onRefreshQuote }: {
+export function reviewDelegate(delegation: Group["delegation"], fees?: GroupFees | null) {
+  if (fees?.feePaymentToken === "token") {
+    return fees.needsAuthorization ? WALLETCHAN_OFFICIAL_DELEGATE : undefined;
+  }
+  return delegation?.needsAuth ? delegation.delegate : undefined;
+}
+
+export function GroupGas({ group, signer, busy, single, onChange, onRefreshQuote, initialFeeToken, onMaxFeeChange }: {
+  initialFeeToken?: FeePaymentTokenId;
+  onMaxFeeChange?: (token: FeePaymentTokenId) => void;
   group: Group;
   signer: Signer;
   busy: boolean;
@@ -34,12 +44,12 @@ export function GroupGas({ group, signer, busy, single, onChange, onRefreshQuote
   const { chainId, batchTx, delegation, transactions, legs } = group;
   const { networksInfo } = useNetworks();
   const [requestId] = useState(() => crypto.randomUUID());
-  const [token, setToken] = useState<FeePaymentTokenId>("native");
+  const [token, setToken] = useState<FeePaymentTokenId>(initialFeeToken ?? "native");
   const [quote, setQuote] = useState<FeePaymentQuoteSummary | null>(null);
   const [valid, setValid] = useState(false);
   const [estimates, setEstimates] = useState<GasEstimate[] | null>(null);
   const [summary, setSummary] = useState<NativeFeePaymentSummary | null>(null);
-  const delegate = delegation?.needsAuth ? delegation.delegate : undefined;
+  const delegate = reviewDelegate(delegation);
   const gasCalls = useMemo(() => transactions.map(({ tx, origin }) => ({ tx, label: origin })), [transactions]);
   const wrapped = useMemo(() => batchTx ? {
     tx: { ...(delegation ? omitOuterValueForEip7702(batchTx) : batchTx), from: signer.fromAddress, chainId },
@@ -83,6 +93,10 @@ export function GroupGas({ group, signer, busy, single, onChange, onRefreshQuote
           feePaymentToken={token} feePaymentQuote={quote}
           onFeePaymentTokenChange={(next) => {
             if (next === token) return;
+            if (onMaxFeeChange && (next === "native") !== native) {
+              onMaxFeeChange(next);
+              return;
+            }
             setToken(next);
             setQuote(null);
             setValid(false);

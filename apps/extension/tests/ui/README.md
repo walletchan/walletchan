@@ -12,3 +12,5 @@ production-backed preview/runtime QA harness.
 
 `scripts/run-security-tests.mjs` discovers these `*.test.ts` files recursively,
 so structural UI regressions are part of the extension release gate.
+
+- `feeTier.test.ts` covers Base share boundaries and progress between ranks.

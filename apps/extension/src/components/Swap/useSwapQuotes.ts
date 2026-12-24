@@ -23,6 +23,7 @@ import type { DestinationNativeInfo } from "./swapViewTypes";
 import { to0xToken } from "./swapViewUtils";
 
 interface UseSwapQuotesOptions {
+  rank?: number;
   sellToken: PortfolioToken | null;
   buyTokenAddress: string;
   sellTokenAmount: string;
@@ -34,6 +35,7 @@ interface UseSwapQuotesOptions {
 }
 
 export function useSwapQuotes({
+  rank,
   sellToken,
   buyTokenAddress,
   sellTokenAmount,
@@ -168,6 +170,7 @@ export function useSwapQuotes({
       clearTimeout(timer);
     };
   }, [
+    rank,
     sellToken,
     buyTokenAddress,
     sellTokenAmount,

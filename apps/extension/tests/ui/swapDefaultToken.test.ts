@@ -91,3 +91,24 @@ test("Bunker swap starts on its deployed chain even when that network has no swa
     assert.equal(resolveInitialSwapChainId(1, undefined, chainId), chainId);
   }
 });
+
+test("Swap takes the highest-value holding on the first funded pin", () => {
+  const holdings = [
+    token("ETH", 1, 1000), token("USDC", 8453, 5),
+    token("ETH", 42161, 200), token("DAI", 8453, 15),
+  ];
+  assert.equal(pickDefaultSwapSellToken(holdings, undefined, undefined, [8453, 42161]), holdings[3]);
+  assert.equal(pickDefaultSwapSellToken(holdings, undefined, undefined, [42161, 8453]), holdings[2]);
+});
+
+test("Swap skips ineligible, missing and empty pins before falling back to portfolio value", () => {
+  const holdings = [
+    token("ETH", 1, 100), token("ETH", 10, 0, "0"), token("ETH", 42161, 500),
+    token("USDC", 8453, 20), token("NOPE", 999999, 900),
+  ];
+  const eligible = new Set([1, 10, 8453, 999999]);
+  const pins = [42161, 999999, 137, 10];
+  assert.equal(pickDefaultSwapSellToken(holdings, undefined, eligible, [...pins, 8453]), holdings[3]);
+  assert.equal(pickDefaultSwapSellToken(holdings, undefined, eligible, pins), holdings[0]);
+  assert.equal(pickDefaultSwapSellToken(holdings, 1, eligible, [8453]), holdings[0]);
+});

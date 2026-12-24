@@ -1,3 +1,5 @@
+import type { FeePaymentOption } from "@/chrome/feePayment/capabilities";
+
 export function formatTokenAmount(
   baseUnits: string,
   decimals: number,
@@ -22,5 +24,16 @@ export interface NativeFeePaymentSummary {
   /** Unrounded display cost when all calls are priced. Never used for signing. */
   estimatedUsd?: number | null;
   balance: string;
+  rawBalance?: string;
   insufficient: boolean;
+}
+
+/** Sort only the display copy. Automatic fee selection still follows catalog order. */
+export function orderedFeeOptions(options: readonly FeePaymentOption[], nativeBalance?: string) {
+  const rank = (option: FeePaymentOption) => {
+    const balance = option.id === "native" ? nativeBalance ?? option.balance : option.balance;
+    if (!balance || !/^(?:[0-9]+|0x[0-9a-f]+)$/iu.test(balance)) return 1;
+    return BigInt(balance) > 0n ? 0 : 2;
+  };
+  return [...options].sort((a, b) => rank(a) - rank(b));
 }

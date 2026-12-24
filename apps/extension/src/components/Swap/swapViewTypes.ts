@@ -24,6 +24,10 @@ export type PreparedSwapTxEntry = Omit<SwapTxEntry, "tx"> & {
 };
 
 export interface SwapConfirmationProps {
+  firmQuote?: SwapQuoteResponse;
+  repricing?: boolean;
+  initialFeeToken?: "native" | `0x${string}`;
+  onMaxFeeChange?: (token: "native" | `0x${string}`) => void;
   /** Render only the shared swap overview and calls inside a Bunker review. */
   embedded?: boolean;
   transactionDetails?: ReactNode;
@@ -116,6 +120,7 @@ export interface SwapConfirmationProps {
 }
 
 export interface SwapViewProps {
+  onStake: () => void;
   rescueAccount?: import("@/chrome/types").Account;
   resumeSwap?: import("./useBunkerSwapPresentation").BunkerSwapResume;
   onRefreshBunkerSwap?: (context: import("@/chrome/safeBunker/swapContext").BunkerSwapContext) => void;

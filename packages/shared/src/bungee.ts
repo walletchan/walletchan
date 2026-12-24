@@ -152,6 +152,7 @@ export interface BungeeQuoteResponse {
   isPremiumFee?: boolean;
   /** Added by our server proxy. */
   feeBps?: string;
+  feeTierFallback?: boolean;
 }
 
 export interface BungeeStatusEntry {

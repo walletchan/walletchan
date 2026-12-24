@@ -5,7 +5,7 @@ import { balanceSliderLabel } from "../shared/balanceSlider";
 import type { PreparedSwapPlan } from "../Swap/swapViewTypes";
 
 export const MAX_INPUTS = 10;
-export type InputAsset = { token: PortfolioToken; amount: string };
+export type InputAsset = { token: PortfolioToken; amount: string; nativeMax?: boolean };
 export type Output = {
   chainId: number;
   address: string;
@@ -14,7 +14,7 @@ export type Output = {
   price: number;
   slippageBps: number;
 };
-export type Price = { buyAmount: string; indicative?: SwapQuoteResponse };
+export type Price = { buyAmount: string; zeroWalletFee?: boolean; indicative?: SwapQuoteResponse };
 export type Leg = InputAsset & { quote?: SwapQuoteResponse; transactions: PreparedSwapPlan["transactions"] };
 export type Group = Omit<PreparedSwapPlan, "quote"> & {
   chainId: number;
@@ -45,16 +45,13 @@ export function isFunded(token: PortfolioToken) {
     && units(token.balance, token.decimals) > 0n;
 }
 
-export function maxPortion(token: PortfolioToken) {
-  return token.contractAddress === "native" ? 95 : 100;
-}
-
 export function portion(token: PortfolioToken, percent: number) {
   return formatUnits(units(token.balance, token.decimals) * BigInt(percent) / 100n, token.decimals);
 }
 
-export function createInputAsset(token: PortfolioToken, amount = portion(token, maxPortion(token))): InputAsset {
-  return { token, amount };
+export function createInputAsset(token: PortfolioToken, amount?: string): InputAsset {
+  return { token, amount: amount ?? portion(token, 100),
+    ...(amount === undefined && token.contractAddress === "native" && { nativeMax: true }) };
 }
 
 /** Use one base unit per step for small, indivisible balances. Never convert a large balance to Number. */
@@ -71,14 +68,12 @@ export function balanceSlider({ token, amount }: InputAsset) {
   // Keep Home and End reachable for manually entered amounts near either endpoint.
   const percent = nearZero ? 0.1 : nearFull ? 99.9 : Number(step);
   const position = discrete ? Number(value) : percent;
-  const limit = discrete ? Number(balance * BigInt(maxPortion(token)) / 100n) : maxPortion(token);
   return {
     position,
     label: balanceSliderLabel(percent),
     percent,
     discretePercent: discrete && balance > 0n ? (step: number) => Math.round(step * 100 / Number(balance)) : undefined,
-    // A manually entered native amount can exceed the slider's gas reserve.
-    max: Math.max(limit, position),
+    max: discrete ? Number(balance) : 100,
     amountAt: (step: number) => discrete
       ? formatUnits(BigInt(step), token.decimals)
       : portion(token, step),
@@ -90,7 +85,6 @@ export function amountIssue({ token, amount }: InputAsset) {
   if (!value) return "Enter a valid amount";
   const balance = units(token.balance, token.decimals);
   if (value > balance) return "Insufficient balance";
-  if (token.contractAddress === "native" && value === balance) return "Leave some for gas";
   return null;
 }
 

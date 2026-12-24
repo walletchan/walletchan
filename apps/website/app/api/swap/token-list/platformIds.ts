@@ -16,6 +16,7 @@ export const PLATFORM_IDS: Readonly<Record<number, string>> = {
   4326: "megaeth",
   4663: "robinhood",
   5000: "mantle",
+  5042: "arc",
   43114: "avalanche",
   9745: "plasma",
   34443: "mode",

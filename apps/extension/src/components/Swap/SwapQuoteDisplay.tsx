@@ -1,3 +1,4 @@
+import { swapFeePercent } from "./quotedFee";
 import { useState } from "react";
 import { Box, HStack, Text, VStack, Icon, Collapse } from "@chakra-ui/react";
 import { formatUnits } from "viem";
@@ -72,14 +73,7 @@ export default function SwapQuoteDisplay({
     : false;
   const feeTokenDecimals = isFeeInBuyToken ? buyTokenDecimals : sellTokenDecimals;
   const feeTokenSymbol = isFeeInBuyToken ? buyTokenSymbol : sellTokenSymbol;
-  const feeBaseAmount = isFeeInBuyToken ? quote.buyAmount : quote.sellAmount;
-
-  const walletFeePercent = integratorFee
-    ? (
-        (parseFloat(integratorFee.amount) / parseFloat(feeBaseAmount)) *
-        100
-      ).toFixed(1)
-    : "0";
+  const walletFeePercent = swapFeePercent(quote);
   const sources = quote.route?.fills?.map((f) => f.source) ?? [];
   const uniqueSources = [...new Set(sources)];
 
@@ -150,22 +144,9 @@ export default function SwapQuoteDisplay({
               >
                 Wallet Fee
               </Text>
-              <VStack spacing={0} align="flex-end">
-                <Text fontSize="sm" fontWeight="500">
-                  {walletFeePercent}%
-                </Text>
-                {quote.isPremiumFee && (
-                  <Text
-                    fontSize="9px"
-                    fontWeight="800"
-                    textTransform="uppercase"
-                    color="chart.numeric"
-                    letterSpacing="0.5px"
-                  >
-                    ✨ sWCHAN Staker discount applied
-                  </Text>
-                )}
-              </VStack>
+              <Text fontSize="sm" fontWeight="500">
+                {walletFeePercent}%
+              </Text>
             </HStack>
             {(integratorFee || zeroExFee) && (
               <VStack spacing={0} align="stretch" pl={2}>

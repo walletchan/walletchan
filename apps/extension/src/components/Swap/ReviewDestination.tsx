@@ -11,7 +11,7 @@ import { useNetworks } from "@/contexts/NetworksContext";
 import { useAddressContact } from "@/hooks/useAddressContacts";
 import { getResolvedChainById } from "@/lib/chains";
 
-export function ReviewMinimum({ amount, label = "Minimum received" }: { amount: string; label?: string }) {
+export function ReviewMinimum({ amount, exactAmount, label = "Minimum received" }: { amount: string; exactAmount?: string; label?: string }) {
   return (
     <HStack
       px={3}
@@ -25,7 +25,7 @@ export function ReviewMinimum({ amount, label = "Minimum received" }: { amount: 
       <Text color="fg.secondary" fontWeight="600">
         {label}
       </Text>
-      <Text textAlign="right" fontWeight="600" sx={{ fontVariantNumeric: "tabular-nums" }}>
+      <Text title={exactAmount} textAlign="right" fontWeight="600" sx={{ fontVariantNumeric: "tabular-nums" }}>
         {amount}
       </Text>
     </HStack>

@@ -30,6 +30,8 @@ import Settings, { type SettingsTab } from "@/components/Settings";
 import PortfolioTabs from "@/components/PortfolioTabs";
 import TxDetailScreen from "@/components/TxDetailScreen";
 import { ScreenStack } from "@/components/ScreenTransition";
+import StakingScreen from "@/components/Staking/StakingScreen";
+import { WCHAN_SWAP } from "@/components/Staking/constants";
 import SwapView from "@/components/Swap/SwapView";
 import BridgeChainTokenModal from "@/components/Swap/BridgeChainTokenModal";
 import { ShieldPreview } from "./ShieldPreview";
@@ -176,12 +178,24 @@ function SwapPreview({
 }) {
   const effectiveWallet = scenario === "disabled" ? "viewOnly" : wallet;
   const account = getPreviewWallet(effectiveWallet);
+  const [screen, setScreen] = useState<"initial" | "staking" | "swap" | "buy">("initial");
+  if (screen === "staking") {
+    return (
+      <PreviewShell>
+        <StakingScreen fromAddress={account.address} accountId={account.accountId} accountType={account.accountType}
+          onBack={() => setScreen("swap")} onBuyWchan={() => setScreen("buy")} onTransactionInitiated={() => {}} />
+      </PreviewShell>
+    );
+  }
   return (
     <PreviewShell>
-      {(["quoted", "bridge-quoted", "price-impact-warning", "high-price-impact", "extreme-price-impact"].includes(scenario)) && (
+      {screen === "initial" && (["quoted", "bridge-quoted", "price-impact-warning", "high-price-impact", "extreme-price-impact"].includes(scenario)) && (
         <AutoConfigureSwap bridge={scenario === "bridge-quoted"} />
       )}
       <SwapView
+        onStake={() => setScreen("staking")}
+        initialSellToken={screen === "buy" ? WCHAN_SWAP.sell : undefined}
+        initialBuyToken={screen === "buy" ? WCHAN_SWAP.buy : undefined}
         fromAddress={account.address}
         accountId={account.accountId}
         accountType={account.accountType}

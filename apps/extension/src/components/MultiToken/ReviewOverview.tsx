@@ -1,3 +1,5 @@
+import { reviewedRate, summarizeRates } from "../Swap/quotedFee";
+import { ReviewedWalletFee, ZeroSwapFee } from "../Swap/ReviewedWalletFee";
 import { ArrowDownIcon } from "@chakra-ui/icons";
 import { Box, Center, HStack, Text } from "@chakra-ui/react";
 import { formatUnits } from "viem";
@@ -7,30 +9,29 @@ import { AddressActionsPopover } from "@/components/shared/LabeledAddressPopover
 import { ListSurface } from "@/components/ui";
 import { useNetworks } from "@/contexts/NetworksContext";
 import { getResolvedChainById } from "@/lib/chains";
+import { formatTokenAmount, formatMinimumAmount } from "@/lib/tokenFormatUtils";
 import { formatUsd } from "@/lib/currencyFormatUtils";
 import { AssetRow, type RowToken } from "./AssetRow";
 import { assetKey, impact, sharesSymbol, totalOutput, units } from "./model";
 import type { Review } from "./prepare";
 
-// Group the whole part only. Review amounts must retain every base unit.
-function exactAmount(value: string) {
-  const [whole, fraction] = value.split(".");
-  return BigInt(whole).toLocaleString("en-US") + (fraction ? "." + fraction : "");
-}
-
-function AmountRow({ token, network, amount, price, receiving }: {
+function AmountRow({ token, network, amount, price, receiving, feeOverride }: {
   token: RowToken;
   network: string;
   amount: string;
   price: number;
   receiving?: boolean;
+  feeOverride?: string;
 }) {
   return (
     <HStack px={3} py={2} spacing={3} sx={{ "@media (max-height: 600px)": { py: 1 } }}>
       <AssetRow token={token} network={network} wrap />
       <Box maxW="60%" textAlign="right" overflowWrap="anywhere" sx={{ fontVariantNumeric: "tabular-nums" }}>
-        <Text fontSize="md" fontWeight="700" color={receiving ? "chart.positive" : "fg.primary"}>
-          {receiving && "+"}{exactAmount(amount)}
+        {feeOverride === "0.00" ? <ZeroSwapFee /> : feeOverride && (
+          <Text fontSize="2xs" color="fg.secondary">{feeOverride}% swap fee</Text>
+        )}
+        <Text title={amount + " " + token.symbol} fontSize="md" fontWeight="700" color={receiving ? "chart.positive" : "fg.primary"}>
+          {receiving && "+"}{formatTokenAmount(amount, { thousandsSeparator: true })}
         </Text>
         {price > 0 && <Text fontSize="xs" color="fg.secondary">{formatUsd(Number(amount) * price)}</Text>}
       </Box>
@@ -47,6 +48,9 @@ export function ReviewOverview({ review, network, recipientChainId }: {
   const { groups, output, recipient } = review;
   const legs = groups.flatMap(group => group.legs);
   const quotes = legs.flatMap(leg => leg.quote ?? []);
+  const rates = legs.map(({ token, quote }) =>
+    output && quote ? reviewedRate(quote, token.chainId !== output.chainId) : null);
+  const sharedRate = summarizeRates(rates);
   const minimum = output && quotes.every(q => BigInt(q.minBuyAmount) > 0n)
     ? formatUnits(quotes.reduce((sum, q) => sum + BigInt(q.minBuyAmount), 0n), output.info.decimals)
     : null;
@@ -59,13 +63,14 @@ export function ReviewOverview({ review, network, recipientChainId }: {
         {usd !== null && <Text>{formatUsd(usd)}</Text>}
       </HStack>
       <ListSurface as="div">
-        {legs.map((leg) => {
+        {legs.map((leg, index) => {
           const { token, quote } = leg;
           const loss = output && quote ? impact(leg, quote.buyAmount, output) : null;
           const duplicate = token.contractAddress !== "native" && legs.some(other => sharesSymbol(token, other.token));
           return (
             <Box key={assetKey(token)} _notFirst={{ borderTopWidth: "1px", borderColor: "border.subtle" }}>
               <AmountRow token={token} network={network(token.chainId)} price={token.priceUsd}
+                feeOverride={sharedRate && rates[index] !== sharedRate ? rates[index] ?? undefined : undefined}
                 amount={formatUnits(units(leg.amount, token.decimals), token.decimals)} />
               {duplicate && (
                 <HStack px={3} pb={1} justify="space-between">
@@ -94,7 +99,9 @@ export function ReviewOverview({ review, network, recipientChainId }: {
             network={network(output.chainId)} price={output.price} receiving
             amount={formatUnits(BigInt(totalOutput(quotes)), output.info.decimals)} />
           <ReviewMinimum label="Minimum if all routes settle"
-            amount={minimum ? exactAmount(minimum) + " " + output.info.symbol : "Unavailable"} />
+            exactAmount={minimum ? minimum + " " + output.info.symbol : undefined}
+            amount={minimum ? formatMinimumAmount(minimum) + " " + output.info.symbol : "Unavailable"} />
+          {sharedRate && <ReviewedWalletFee rate={sharedRate} fallback={quotes.some(q => q.feeTierFallback)} />}
         </>}
         {recipient && <ReviewRecipient address={recipient} chainId={recipientChainId} />}
       </ListSurface>

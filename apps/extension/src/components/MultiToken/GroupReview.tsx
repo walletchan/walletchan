@@ -1,8 +1,7 @@
 import { useLayoutEffect, useState } from "react";
 import { Box, Checkbox, HStack, Text, VStack } from "@chakra-ui/react";
 import { formatUnits } from "viem";
-import { WALLETCHAN_OFFICIAL_DELEGATE } from "@/chrome/feePayment/constants";
-import type { GroupFees } from "./GroupGas";
+import { reviewDelegate, type GroupFees } from "./GroupGas";
 import { BatchCallsList } from "@/components/BatchCallsList";
 import { TransactionsDisclosure } from "../Swap/TransactionsDisclosure";
 import SmartAccountSetupBanner from "@/components/SmartAccountSetupBanner";
@@ -33,9 +32,7 @@ export function GroupReview({ group, review, fees, busy, sponsored, onRecipientC
   const { networksInfo } = useNetworks();
   const chain = getResolvedChainById(chainId, networksInfo);
   const tokenPaid = fees?.feePaymentToken === "token";
-  const delegate = tokenPaid
-    ? fees.needsAuthorization ? WALLETCHAN_OFFICIAL_DELEGATE : undefined
-    : delegation?.needsAuth ? delegation.delegate : undefined;
+  const delegate = reviewDelegate(delegation, fees);
   const value = transactions.reduce((sum, { tx }) => sum + BigInt(tx.value), 0n);
   const bridgeFee = output && chainId !== output.chainId
     ? value - legs.reduce((sum, { token, amount }) => token.contractAddress === "native"

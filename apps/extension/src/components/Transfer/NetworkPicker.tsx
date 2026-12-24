@@ -25,6 +25,7 @@ export function NetworkPicker({
 }: NetworkPickerProps) {
   return (
     <NetworkSelectorScreen
+      variant="transfer"
       title="Select send chain"
       networks={chainIds.map((chainId) => ({
         chainId,

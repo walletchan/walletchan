@@ -18,11 +18,12 @@ export function formatQuoteSummaryAmount(amount: string): string {
   }).format(value);
 }
 
-/** Highest-value funded token from the cached portfolio snapshot. */
+/** Prefer the first funded pin, then compare USD values within that rank. */
 export function pickDefaultSwapSellToken(
   tokens: readonly PortfolioToken[],
   chainId?: number,
   selectableChainIds?: ReadonlySet<number>,
+  pinnedIds: readonly number[] = [],
 ): PortfolioToken | null {
   const funded = tokens.filter(
     (token) =>
@@ -32,9 +33,13 @@ export function pickDefaultSwapSellToken(
       (token.valueUsd > 0 || parseFloat(token.balance || "0") > 0),
   );
   if (funded.length === 0) return null;
-  return funded.reduce((best, token) =>
-    token.valueUsd > best.valueUsd ? token : best,
-  );
+  const ranks = new Map(pinnedIds.map((id, index) => [id, index]));
+  return funded.reduce((best, token) => {
+    const rank = ranks.get(token.chainId) ?? pinnedIds.length;
+    const bestRank = ranks.get(best.chainId) ?? pinnedIds.length;
+    if (rank !== bestRank) return rank < bestRank ? token : best;
+    return token.valueUsd > best.valueUsd ? token : best;
+  });
 }
 
 export function resolveInitialSwapChainId(

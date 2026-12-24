@@ -1,3 +1,4 @@
+import SlippageSettings from "./SlippageSettings";
 import { Box, HStack, Text } from "@chakra-ui/react";
 import type { TokenInfo } from "@/chrome/swapApi";
 import LoadingDots from "@/components/LoadingDots";
@@ -15,6 +16,8 @@ interface BuyTokenCardProps {
   hasQuote: boolean;
   outputUsd: number;
   priceImpact: number | null;
+  slippageBps: number;
+  onSlippageChange: (bps: number) => void;
   onOpenChainPicker: () => void;
   onOpenTokenPicker: () => void;
 }
@@ -28,32 +31,21 @@ export function BuyTokenCard({
   hasQuote,
   outputUsd,
   priceImpact,
+  slippageBps,
+  onSlippageChange,
   onOpenChainPicker,
   onOpenTokenPicker,
 }: BuyTokenCardProps) {
+  const showImpact = hasQuote && buyTokenInfo && priceImpact !== null;
   const output = unifiedBuyAmount && buyTokenInfo
     ? formatOutputAmount(unifiedBuyAmount, buyTokenInfo.decimals)
     : "";
 
   return (
     <Box role="group" aria-label="You receive">
-      <HStack mb={1.5} justify="space-between" minH="22px">
-        <Text fontSize="sm" fontWeight="600" color="fg.secondary" flexShrink={0}>
-          You receive
-        </Text>
-        {hasQuote && buyTokenInfo && priceImpact !== null && (
-          <Text
-            minW={0}
-            textAlign="right"
-            fontSize="xs"
-            fontWeight="600"
-            color={priceImpact > 10 ? "chart.negative" : priceImpact > 3 ? "orange.500" : "fg.secondary"}
-          >
-            {priceImpact > 0
-              ? `${priceImpact.toFixed(2)}% price impact`
-              : `${Math.abs(priceImpact).toFixed(2)}% better than market`}
-          </Text>
-        )}
+      <HStack justify="space-between" mb={1} mt={-1}>
+        <Text fontSize="sm" fontWeight="600" color="fg.secondary">You receive</Text>
+        <SlippageSettings slippageBps={slippageBps} onSlippageChange={onSlippageChange} />
       </HStack>
       <AssetSelector
         chainId={buyChainId}
@@ -61,7 +53,7 @@ export function BuyTokenCard({
         onOpenChainPicker={onOpenChainPicker}
         onOpenTokenPicker={onOpenTokenPicker}
       >
-        <HStack position="relative" h="var(--asset-row-height, 50px)" minW={0}>
+        <HStack position="relative" h={showImpact ? "40px" : "var(--asset-row-height, 50px)"} minW={0}>
           <AdaptiveAmountInput
             aria-label="Estimated amount to receive"
             placeholder={quoteLoading ? "" : "0.0"}
@@ -81,11 +73,26 @@ export function BuyTokenCard({
             </Text>
           )}
           {quoteLoading && !unifiedBuyAmount && (
-            <Box position="absolute" left="50%" top="50%" transform="translate(-50%, -50%)" pointerEvents="none">
-              <LoadingDots />
-            </Box>
+            <HStack role="status" position="absolute" inset={0} justify="center" spacing={1.5} pointerEvents="none">
+              <LoadingDots color="fg.muted" />
+              <Text fontSize="xs" color="fg.muted" fontWeight="600">Finding the best route</Text>
+            </HStack>
           )}
         </HStack>
+        {showImpact && (
+          <Text
+            pb={2}
+            lineHeight="short"
+            textAlign="right"
+            fontSize="xs"
+            fontWeight="600"
+            color={priceImpact > 10 ? "chart.negative" : priceImpact > 3 ? "orange.500" : "fg.secondary"}
+          >
+            {priceImpact > 0
+              ? `${priceImpact.toFixed(2)}% price impact`
+              : `${Math.abs(priceImpact).toFixed(2)}% better than market`}
+          </Text>
+        )}
       </AssetSelector>
     </Box>
   );

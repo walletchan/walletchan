@@ -5,7 +5,7 @@ import {
   fetchWchanQuote,
   compareBestRoute,
 } from "../wchanRoute";
-import { resolveFeeBps } from "../feeResolver";
+import { appliedFee, resolveFeeBps } from "../feeResolver";
 import { resolveSwapFeeToken } from "../preferredFeeTokens";
 import { ZEROX_SWAP_SUPPORTED_CHAIN_IDS } from "../supportedChains";
 
@@ -41,7 +41,7 @@ async function fetch0xQuote(
 ): Promise<{ ok: boolean; data: Record<string, unknown> }> {
   const params = new URLSearchParams({ chainId, sellToken, buyToken, sellAmount, taker });
 
-  if (FEE_RECIPIENT) {
+  if (FEE_RECIPIENT && feeBps !== "0") {
     params.set("swapFeeRecipient", FEE_RECIPIENT);
     params.set("swapFeeBps", feeBps);
     params.set("swapFeeToken", feeToken);
@@ -149,7 +149,8 @@ export async function GET(request: NextRequest) {
   const slippageBpsNum = slippageBps && /^\d+$/.test(slippageBps) ? Number(slippageBps) : 100;
 
   // Resolve fee tier and preferred fee token
-  const { feeBps, isPremiumFee } = await resolveFeeBps(taker);
+  const fee = await resolveFeeBps(taker);
+  const { feeBps } = fee;
   const feeToken = resolveSwapFeeToken(chainIdParam, sellToken, buyToken);
 
   // -----------------------------------------------------------------------
@@ -189,7 +190,7 @@ export async function GET(request: NextRequest) {
       );
 
       if (best) {
-        return NextResponse.json({ ...best.data, isPremiumFee });
+        return NextResponse.json({ ...best.data, ...appliedFee(fee, !FEE_RECIPIENT || best.source === "wchan-v4") });
       }
 
       if (zeroXRes) {
@@ -225,7 +226,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(result.data, { status: 502 });
     }
 
-    return NextResponse.json({ ...result.data, isPremiumFee });
+    return NextResponse.json({ ...result.data, ...appliedFee(fee, !FEE_RECIPIENT) });
   } catch (error) {
     console.error("0x quote API error:", error);
     return NextResponse.json(

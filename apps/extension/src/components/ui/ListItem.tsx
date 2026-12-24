@@ -18,6 +18,8 @@ export type ListItemTone = "default" | "highlight";
 interface ListItemSharedProps
   extends Omit<FlexProps, "as" | "onClick" | "title"> {
   children: ReactNode;
+  /** Independent control over the trailing edge, outside the primary button. */
+  trailingAction?: ReactNode;
   density?: ListItemDensity;
   tone?: ListItemTone;
   isSelected?: boolean;
@@ -91,6 +93,7 @@ export const ListItem = forwardRef<HTMLElement, ListItemProps>(
       isSelected = false,
       isDisabled = false,
       children,
+      trailingAction,
       ...rest
     } = props as InternalListItemProps;
 
@@ -227,6 +230,8 @@ export const ListItem = forwardRef<HTMLElement, ListItemProps>(
     return (
       <Box
         as="li"
+        position={trailingAction ? "relative" : undefined}
+        data-group={trailingAction ? "" : undefined}
         w="full"
         m={0}
         p={0}
@@ -243,6 +248,7 @@ export const ListItem = forwardRef<HTMLElement, ListItemProps>(
         }}
       >
         {control}
+        {trailingAction}
       </Box>
     );
   },

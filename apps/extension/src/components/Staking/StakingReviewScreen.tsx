@@ -1,11 +1,11 @@
 import { BASESCAN_URL } from "@/constants/externalUrls";
 import { Box, Button, HStack, Text, VStack } from "@chakra-ui/react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { formatUnits } from "viem";
-import MultiTxGasEstimateDisplay from "@/components/MultiTxGasEstimateDisplay";
+import { GroupGas, reviewDelegate, type GroupFees } from "@/components/MultiToken/GroupGas";
+import { HardwareAccountSigningStatus } from "@/components/HardwareWallet/HardwareAccountSigningStatus";
 import SmartAccountSetupBanner from "@/components/SmartAccountSetupBanner";
 import { RequestChainContext } from "@/components/RequestConfirmation/EstimatedChangesHeading";
-import { omitOuterValueForEip7702 } from "@/chrome/batchTxHandlers";
 import { AppHeader, AppScreen, ScreenBody, StickyActionBar } from "@/components/ui";
 import { formatUsd } from "@/lib/currencyFormatUtils";
 import { formatStakingAmount } from "./model/stakingFormatting";
@@ -20,14 +20,14 @@ export function StakingReviewScreen(props: {
   priceUsd: number;
   submitting: boolean;
   onBack: () => void;
-  onConfirm: () => void;
-  onGasEstimates: (estimates: import("@/chrome/gasEstimation").GasEstimate[]) => void;
+  onConfirm: (fees: GroupFees) => void;
 }) {
-  const [gasValid, setGasValid] = useState(true);
-  const isLocalBatch = Boolean(props.plan.batchTx && props.plan.delegation);
-  const batchedTx = props.plan.batchTx
-    ? isLocalBatch ? omitOuterValueForEip7702(props.plan.batchTx) : props.plan.batchTx
-    : undefined;
+  const [fees, setFees] = useState<GroupFees | null>(null);
+  const onFees = useCallback((_: number, next: GroupFees) => setFees(next), []);
+  const { signer } = props.plan;
+  const isBatched = props.plan.transactions.length > 1 &&
+    (!!props.plan.batchTx || !!props.plan.bunkerRequestId || fees?.feePaymentToken === "token");
+  const delegate = reviewDelegate(props.plan.delegation, fees);
   const actionLabel = props.plan.action === "claim"
     ? "Claim rewards"
     : props.plan.action === "stake"
@@ -39,7 +39,7 @@ export function StakingReviewScreen(props: {
     : null;
 
   return (
-    <AppScreen h={props.embedded ? "auto" : undefined} stickyActionClearance={props.embedded ? "none" : "118px"}>
+    <AppScreen h={props.embedded ? "auto" : undefined} stickyActionClearance={props.embedded ? "none" : 4}>
       {!props.embedded && <AppHeader title={`Review ${props.plan.action}`} onBack={props.onBack} isBackDisabled={props.submitting} />}
       <ScreenBody pt={props.embedded ? 0 : 4}>
         <VStack align="stretch" spacing={4}>
@@ -65,17 +65,17 @@ export function StakingReviewScreen(props: {
             </HStack>
           </Box>
 
-          {props.plan.delegation?.needsAuth && (
+          {delegate && (
             <SmartAccountSetupBanner
-              delegate={props.plan.delegation.delegate}
-              onchainDelegate={props.plan.delegation.onchainDelegate}
+              delegate={delegate}
+              onchainDelegate={props.plan.delegation?.onchainDelegate ?? null}
               explorerUrl={BASESCAN_URL}
             />
           )}
 
           <Box>
             <Text mb={2} fontSize="xs" color="fg.secondary" fontWeight="600">
-              Transactions{props.plan.batchTx || props.accountType === "safeBunker" ? " · atomic batch" : props.plan.transactions.length > 1 ? " · sequential" : ""}
+              Transactions{isBatched ? " (batched)" : ""}
             </Text>
             <VStack align="stretch" spacing={0} bg="surface.raised" border="1px solid" borderColor="border.default" borderRadius="lg" overflow="hidden">
               {props.plan.transactions.map((entry, index) => (
@@ -92,35 +92,27 @@ export function StakingReviewScreen(props: {
             </VStack>
           </Box>
 
-          {(props.accountType === "ledger" || props.accountType === "keycardShell") && props.plan.transactions.length > 1 && (
+          {(props.accountType === "ledger" || props.accountType === "keycardShell") && props.plan.transactions.length > 1 && !isBatched && (
             <Text fontSize="xs" color="fg.secondary">
               Your {props.accountType === "ledger" ? "Ledger" : "Keycard Shell"} will ask you to review each transaction in order.
             </Text>
           )}
-
-          {!props.embedded && props.accountType !== "safeBunker" && <MultiTxGasEstimateDisplay
-            transactions={props.plan.transactions.map((entry) => ({
-              tx: {
-                ...entry.tx,
-                to: entry.tx.to || "0x0000000000000000000000000000000000000000",
-                data: entry.tx.data || "0x",
-                value: entry.tx.value || "0x0",
-              },
-              label: entry.origin,
-            }))}
-            accountType={props.accountType}
-            batchedTx={batchedTx ? { tx: { ...batchedTx, from: props.owner, chainId: STAKING_CHAIN_ID }, label: "Staking batch" } : undefined}
-            eip7702Delegate={props.plan.delegation?.needsAuth ? props.plan.delegation.delegate : undefined}
-            onGasEstimates={props.onGasEstimates}
-            onValidityChange={setGasValid}
-          />}
         </VStack>
       </ScreenBody>
-      {!props.embedded && <StickyActionBar primaryAction={
-        <Button variant="brand" onClick={props.onConfirm} isLoading={props.submitting} loadingText="Submitting…" isDisabled={!gasValid || props.submitting}>
-          Confirm {props.plan.action}
-        </Button>
-      } />}
+      {!props.embedded && signer && <StickyActionBar
+        summary={<GroupGas
+          group={{ ...props.plan, chainId: STAKING_CHAIN_ID, chainName: STAKING_CHAIN_NAME, legs: [] }}
+          signer={signer} single busy={props.submitting} onChange={onFees} onRefreshQuote={props.onBack}
+        />}
+        notice={props.submitting && <HardwareAccountSigningStatus accountType={signer.accountType} active />}
+        secondaryAction={<Button variant="secondary" onClick={props.onBack} isDisabled={props.submitting}>Back</Button>}
+        primaryAction={
+          <Button variant="brand" onClick={() => fees && props.onConfirm(fees)}
+            isLoading={props.submitting} loadingText="Submitting…" isDisabled={!fees?.valid || props.submitting}>
+            Confirm
+          </Button>
+        }
+      />}
     </AppScreen>
   );
 }

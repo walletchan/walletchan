@@ -123,7 +123,7 @@
     "@fontsource/anton": "5.2.7",
     "@fontsource/jetbrains-mono": "5.2.7",
     "@fontsource/outfit": "5.2.7",
-    "@metamask/delegation-deployments": "^1.4.0",
+    "@metamask/delegation-deployments": "^2.1.0",
     "@metamask/phishing-controller": "12.6.0",
     "@playwright/test": "^1.61.1",
     "@types/chrome": "^0.0.276",

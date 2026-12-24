@@ -9,11 +9,19 @@ feature-local hooks below. Keep it free of RPC/storage implementations.
 - `SwapFormScreen.tsx` lays out the form and sticky review action.
   Price-impact warnings use the shared `WarningAcknowledgementPopover` directly
   above that action; both the button and preparation handler require its checkbox.
+- `../Staking/FeeTiers.tsx` displays the account's Base vault share tier.
+  Inspecting a different tier only changes the drawer details.
+  Stake leaves Swap for the standalone staking screen. Back starts a new swap.
+  Buy WCHAN opens the same Base ETH → WCHAN pair as the wallet menu.
+  The fee row shows the tier schedule before quoting. Once quoted,
+  `quotedFee.ts` supplies the wallet rate to both the row and quote details.
+  Only the quote API determines the charged fee.
 - `SellTokenCard.tsx` owns sell amount, USD mode, balance, and the same compact
   amber rounded-square slider used by Send.
-- `BuyTokenCard.tsx` owns the read-only quoted output presentation.
-- `SwapQuoteSection.tsx` renders quote details, bridge recovery, ETA, warnings,
-  and slippage settings.
+- `BuyTokenCard.tsx` owns the read-only quoted output and the shared slippage
+  trigger. Presets and custom edits apply together on Apply or Enter. Closing
+  the drawer discards edits without requesting a quote.
+- `SwapQuoteSection.tsx` renders quote details, bridge recovery, ETA and warnings.
 - `SwapTokenControls.tsx` contains address actions and the direction icon.
 - `SwapConfirmation.tsx` reviews staged same-chain and bridge actions.
 - `ReviewDestination.tsx` shares exact minimum and recipient rows with multi-token reviews.
@@ -40,12 +48,13 @@ generic cached-token default to that verified set.
 
 Both cards use Send's shared asset selector above the amount and conversion.
 The pay card puts the compact slider between the amount and balance. The network button opens
-a searchable list ordered by portfolio value, followed by Ethereum and then
+a searchable list ordered by pins, then portfolio value, followed by Ethereum and then
 the remaining unfunded networks alphabetically. The token button opens holdings and
 catalog discovery for the selected network. The network browser is the shared
 wallet selector also used by Send and homepage portfolio filtering. A
-generic Swap entry starts from the highest-value funded token in the cached
-portfolio, while asset-row entry continues to honor its explicit token. The
+generic Swap entry chooses the highest-value holding on the first eligible
+pinned network with funds. If none qualifies, it uses the highest-value funded
+holding across eligible networks. Asset-row entry honors its explicit token. The
 asset-row token is seeded synchronously from the navigation payload so its
 symbol, logo, balance, and price render on the first Swap frame; catalog and
 onchain hydration refresh that same selected asset afterward. The

@@ -1,3 +1,4 @@
+import { hasZeroSwapFee } from "../Swap/quotedFee";
 import { useEffect, useState } from "react";
 import { BUNGEE_NATIVE_TOKEN } from "@walletchan/shared/bungee";
 import { NATIVE_TOKEN_ADDRESS } from "@/chrome/swapApi";
@@ -18,7 +19,7 @@ async function price(item: InputAsset, output: Output, fromAddress: string): Pro
       sellAmount, taker: fromAddress, slippageBps: output.slippageBps,
     });
     if (!response?.success || !response.data?.liquidityAvailable) throw Error("No swap route");
-    return { buyAmount: response.data.buyAmount, indicative: response.data };
+    return { buyAmount: response.data.buyAmount, indicative: response.data, zeroWalletFee: hasZeroSwapFee(response.data) };
   }
   const response = await chrome.runtime.sendMessage({
     type: "fetchBridgeQuote", userAddress: fromAddress, receiverAddress: fromAddress,
@@ -30,15 +31,15 @@ async function price(item: InputAsset, output: Output, fromAddress: string): Pro
   });
   const route = response?.success && getExecutableBridgeRoute(response.data);
   if (!route?.output?.amount) throw Error("No bridge route");
-  return { buyAmount: route.output.amount };
+  return { buyAmount: route.output.amount, zeroWalletFee: response.data.feeBps === "0" };
 }
 
 type Result = { price?: Price; error?: string };
-export function usePrices(items: InputAsset[], output: Output | null, fromAddress: string, enabled: boolean) {
+export function usePrices(items: InputAsset[], output: Output | null, fromAddress: string, enabled: boolean, rank?: number) {
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<{ key: string; results: Record<string, Result> }>({ key: "", results: {} });
   const key = JSON.stringify([items.map(({ token, amount }) => [assetKey(token), token.decimals, amount]),
-    output, fromAddress, enabled, revision]);
+    output, fromAddress, enabled, rank, revision]);
   // Clear synchronously so returning from the picker/review cannot reuse an old route.
   if (state.key !== key) setState({ key, results: {} });
   useEffect(() => {

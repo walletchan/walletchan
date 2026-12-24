@@ -1,3 +1,5 @@
+import { applyNativeMax } from "../Swap/nativeMax";
+import type { FeePaymentTokenId } from "@/chrome/feePayment/tokens";
 import { BUNGEE_NATIVE_TOKEN } from "@walletchan/shared/bungee";
 import { isAddress, zeroAddress } from "viem";
 import { isDirectSigningAccountType, type DirectSigningAccountType } from "@/chrome/accounts/accountTypePolicy";
@@ -21,9 +23,10 @@ export type Review = {
 };
 
 export async function prepare({
-  items, output, recipient, prices, signer, network, toast, rescue,
+  items, output, recipient, prices, signer, network, toast, rescue, feeToken = "native",
 }: {
   rescue?: boolean;
+  feeToken?: FeePaymentTokenId;
   items: InputAsset[];
   output: Output | null;
   recipient: string | null;
@@ -52,7 +55,7 @@ export async function prepare({
   }
   // A slow review or hardware prompt must never silently replace approved calldata.
   let expiresAt = output ? Date.now() + 90_000 : Infinity;
-  const rows = await Promise.all(items.map(async (item, index) => {
+  const buildLeg = async (item: InputAsset, index: number) => {
     const { token, amount } = item;
     const { chainId, symbol } = token;
     if (!output) {
@@ -78,7 +81,7 @@ export async function prepare({
     const plan = chainId !== output.chainId
       ? await prepareBridgeSwap({ ...options, sellChainId: chainId, buyChainId: output.chainId,
           resolvedBuyChainName: network(output.chainId) })
-      : indicativeQuote && await prepareSameChainSwap({ ...options, chainId, indicativeQuote });
+      : indicativeQuote && await prepareSameChainSwap({ ...options, chainId });
     if (!plan || !/^\d+$/.test(plan.quote.buyAmount) || BigInt(plan.quote.buyAmount) <= 0n ||
         !/^\d+$/.test(plan.quote.minBuyAmount) ||
         BigInt(plan.quote.sellAmount) !== units(amount, token.decimals)) {
@@ -86,8 +89,9 @@ export async function prepare({
     }
     expiresAt = Math.min(expiresAt, plan.expiresAt ?? Infinity);
     return { ...item, quote: plan.quote, transactions: plan.transactions };
-  }));
-  const groups = await Promise.all([...groupByNetwork(rows)].map(async ([chainId, legs]) => {
+  };
+  const rows = await Promise.all(items.map(buildLeg));
+  const groupLegs = async (chainId: number, legs: Group["legs"]): Promise<Group> => {
     const transactions = legs.flatMap((leg) => leg.transactions);
     const ids = transactions.flatMap((entry) => entry.bridge?.requestHash ?? []);
     if (new Set(ids).size !== ids.length) throw Error("Duplicate bridge route. Refresh quotes.");
@@ -95,6 +99,20 @@ export async function prepare({
     if (output) for (const entry of transactions) entry.reviewExpiresAt = expiresAt;
     const batch = rescue ? { batchTx: null, delegation: null } : await buildSwapBatchPlan({ transactions, chainId, ...signer });
     return { ...batch, chainId, chainName: network(chainId), transactions, legs };
+  };
+  const networks = groupByNetwork(rows);
+  const groups = await Promise.all([...networks].map(async ([chainId, legs]) => {
+    const group = await groupLegs(chainId, legs);
+    const native = legs.find(leg => leg.nativeMax && leg.token.contractAddress === "native");
+    if (!native || rescue) return group;
+    const adjusted = await applyNativeMax(group, native.amount, native.token.decimals,
+      networks.size > 1 || feeToken === "native", async amount => {
+        // Keep the other routes intact and encode the batch with the new native leg.
+        const next = await buildLeg({ token: native.token, amount }, rows.indexOf(native));
+        return groupLegs(chainId, legs.map(leg => leg === native ? next : leg));
+      });
+    if (!adjusted) throw Error("Could not update MAX on " + network(chainId));
+    return adjusted;
   }));
   return { groups, recipient, output, signer, expiresAt };
 }

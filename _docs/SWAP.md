@@ -16,7 +16,7 @@ User → SwapCard (UI) → useSwapQuote hook → /api/swap/price (Next.js route)
 
 ### Multi-chain support
 - The **website** swap page is Base-only (`SWAP_CHAIN_ID = 8453`)
-- The **extension** swap supports 17 EVM chains through 0x, including Robinhood Chain and Kinetiq Elysium (99901). Elysium was verified in the exact Swap API table on 2026-12-15; its CoinGecko token-list platform is `elysium-kinetiq`. Berachain (80094), Mantle (5000), Sonic (146), and Scroll (534352) are disabled following 0x's September 21, 2026 deprecation. These remain supported wallet networks. Blast and Mode remain usable as WalletChan networks but are not swap-eligible: neither is in that Swap API table (Mode appears only in 0x's separate Cross-Chain API table). The server-side price and quote routes share `api/swap/supportedChains.ts`; extension eligibility is derived from `isSwapSupported` flags in `chainRegistry.ts`.
+- The **extension** swap supports 18 EVM chains through 0x, including Arc (5042), Robinhood Chain and Kinetiq Elysium (99901). Elysium was verified in the exact Swap API table on 2026-12-15; its CoinGecko token-list platform is `elysium-kinetiq`. Berachain (80094), Mantle (5000), Sonic (146), and Scroll (534352) are disabled following 0x's September 21, 2026 deprecation. These remain supported wallet networks. Blast and Mode remain usable as WalletChan networks but are not swap-eligible: neither is in that Swap API table (Mode appears only in 0x's separate Cross-Chain API table). The server-side price and quote routes share `api/swap/supportedChains.ts`; extension eligibility is derived from `isSwapSupported` flags in `chainRegistry.ts`.
 
 ## 0x Integration
 
@@ -33,13 +33,9 @@ Uses **0x Swap API v2** with the **AllowanceHolder** flow (single-signature UX, 
 - `0x-version`: `v2`
 
 ### Fee Collection
-- **Flat fee**: 0.1% (10 bps) charged on the sell token
-- **Recipient**: `process.env.SWAP_FEE_RECIPIENT`
-- **Params**: `swapFeeRecipient`, `swapFeeBps` (resolved per-request), `swapFeeToken` = sellToken
-- Fee resolution is local and does not require an indexer or onchain call.
-- The previous staking-tier resolver is retained behind the disabled `STAKING_FEE_TIERS_ENABLED` flag for possible future use.
-- Fee params only added if `SWAP_FEE_RECIPIENT` env var is set
-- `swapFeeToken` is hardcoded to `sellToken` server-side (not from client)
+- The server reads the taker's Base vault shares on every price and quote request. See [wallet fee tiers](implementation/swaps.md#wallet-fee-tiers) for RPC fallback behavior.
+- 0x receives `swapFeeRecipient`, `swapFeeBps` and `swapFeeToken` only when `SWAP_FEE_RECIPIENT` is configured and the rate is positive. The server prefers stablecoins, then ETH/WETH, then the sell token.
+- Custom WCHAN routes have no wallet fee. The review screen uses the executable route's fee and approvals.
 
 ### Slippage
 - `slippageBps` passed from client → API routes → 0x API
@@ -169,8 +165,7 @@ Both defined in `apps/website/.env.local` (see `.env.local.example`).
 | Constant | Value | Location | Purpose |
 |---|---|---|---|
 | `SWAP_CHAIN_ID` | `8453` | `swap/constants.ts` | Base chain |
-| `FLAT_FEE_BPS` | `"10"` | `api/swap/feeResolver.ts` | Active 0.1% swap and bridge fee |
-| `STAKING_FEE_TIERS_ENABLED` | `false` | `api/swap/feeResolver.ts` | Keeps dormant staking tiers off and avoids indexer calls |
+| `feeTiers` | 40, 30, 20, 0 bps | `packages/shared/src/feeTiers.ts` | Swap and bridge rates by sWCHAN balance |
 | `NATIVE_TOKEN_ADDRESS` | `0xEeee...eEEeE` | `swap/constants.ts` | Native ETH placeholder for 0x |
 | `WETH_ADDRESS` | `0x4200...0006` | `swap/constants.ts` | WETH on Base |
 | `DEFAULT_SLIPPAGE_BPS` | `100` | `swap/constants.ts` | 1% default slippage |

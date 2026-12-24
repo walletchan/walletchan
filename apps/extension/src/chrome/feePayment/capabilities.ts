@@ -87,7 +87,7 @@ export function evaluateTokenFeePaymentEligibility(input: {
 
 export const evaluateUsdcFeePaymentEligibility = evaluateTokenFeePaymentEligibility;
 
-export function buildFundedFeePaymentTokenOptions(input: {
+export function buildFeePaymentTokenOptions(input: {
   feeTokens: readonly PimlicoFeeToken[];
   balances: readonly (bigint | undefined)[];
   eligibility: Pick<
@@ -95,18 +95,19 @@ export function buildFundedFeePaymentTokenOptions(input: {
     "available" | "unavailableReason" | "oneTimeUpgrade"
   >;
 }): FeePaymentOption[] {
-  return input.feeTokens.flatMap((token, index) => {
+  return input.feeTokens.map((token, index) => {
     const balance = input.balances[index];
-    if (balance === 0n) return [];
-    return [{
+    return {
       id: token.id,
       symbol: token.symbol,
       decimals: token.decimals,
       stablecoin: token.stablecoin,
       logoUrl: token.logoUrl,
       balance: balance?.toString(),
-      ...input.eligibility,
-    }];
+      ...(balance === 0n
+        ? { available: false, insufficientBalance: true, unavailableReason: `Balance 0 ${token.symbol}` }
+        : input.eligibility),
+    };
   });
 }
 
@@ -139,8 +140,10 @@ async function getOptionsForRequest(input: {
       feeTokens.map(token => token.address),
       owner,
     );
-    if (balances.every(balance => balance === 0n)) return { success: true, options };
-    if (input.hasDeployment || !getAccountTypeCapabilities(input.account.type).feeTokenExecution) {
+    if (balances.every(balance => balance === 0n)) {
+      // No token can pay, so skip the delegation RPC but keep the catalog visible.
+      eligibility = { available: false };
+    } else if (input.hasDeployment || !getAccountTypeCapabilities(input.account.type).feeTokenExecution) {
       eligibility = evaluateTokenFeePaymentEligibility({
         accountType: input.account.type,
         chainId: input.chainId,
@@ -160,7 +163,7 @@ async function getOptionsForRequest(input: {
     }
   }
 
-  options.push(...buildFundedFeePaymentTokenOptions({
+  options.push(...buildFeePaymentTokenOptions({
     feeTokens,
     balances,
     eligibility,

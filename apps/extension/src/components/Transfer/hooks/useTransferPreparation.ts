@@ -183,11 +183,11 @@ export function useTransferPreparation({
     setAmountFromSlider,
   ]);
 
-  const resetForSelection = (nextAmount = "", percent = 0) => {
+  const resetForSelection = (nextAmount = "", percent = 0, nativeMax = false) => {
     setAmount(nextAmount);
     setIsUsdMode(false);
     setSliderValue(percent);
-    setIsMaxSelected(false);
+    setIsMaxSelected(nativeMax);
     removeCalldata();
   };
 

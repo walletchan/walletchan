@@ -115,8 +115,10 @@ test("single, batch, cross-dapp, Safe, Swap, and internal-send reviews share the
   );
   assert.match(
     capabilitiesSource,
-    /options\.push\(\.\.\.buildFundedFeePaymentTokenOptions\(/u,
+    /options\.push\(\.\.\.buildFeePaymentTokenOptions\(/u,
   );
+  assert.match(source, /isDisabled=\{disabled \|\| options\.length === 0\}/u);
+  assert.match(source, /isDisabled: !option\.available/u);
   assert.match(transactionSummarySource, /<FeePaymentSelector/u);
   assert.match(batchSummarySource, /<FeePaymentSelector/u);
   assert.match(batchSummarySource, /requestKind=\{feePaymentRequestKind\}/u);

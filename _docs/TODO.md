@@ -26,12 +26,6 @@ Don't push anything to github though. Make sure to auto compact your context whe
       certificate for a different hostname on 2026-07-21. The RPC and chain ID
       remain live, so the hidden-by-default testnet entry is retained.
 
-## Portfolio API Follow-Ups
-
-- [ ] Remove `duneSimProvider` completely from the `/api/portfolio` provider
-      chain after Zerion has proven stable in production. It is currently kept
-      only as a temporary rollback/fallback path for the Dune SIM migration.
-
 ## ERC-7710 / ERC-7715 Delegated Permissions
 
 Design principle: raw ERC-7710 typed-data signing is not a dapp API. Dapps

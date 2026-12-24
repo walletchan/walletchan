@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { DELEGATOR_CONTRACTS } from "@metamask/delegation-deployments";
 
 import {
   MAINNET_CHAIN_REGISTRY,
@@ -7,6 +8,7 @@ import {
   CHAIN_TOKEN_IDS,
   COINGECKO_PLATFORM_IDS,
   DEFAULT_NETWORKS,
+  EIP_7702_DEFAULT_DELEGATE,
   EIP7702_DISCOVERY_CHAIN_IDS,
   EIP7702_SUPPORTED_CHAIN_IDS,
   ZEROX_SUPPORTED_CHAIN_IDS,
@@ -33,6 +35,7 @@ import {
 } from "../../src/lib/chainIcons";
 
 const DEFAULT_HIDDEN_CHAIN_NAMES = [
+  "Arc",
   "Blast",
   "Elysium",
   "Mantle",
@@ -70,7 +73,7 @@ test("a stored visible choice overrides the registry default", () => {
 });
 
 test("native testnets ship hidden with complete runtime metadata", () => {
-  assert.equal(TESTNET_CHAIN_REGISTRY.length, 26);
+  assert.equal(TESTNET_CHAIN_REGISTRY.length, 27);
 
   for (const testnet of TESTNET_CHAIN_REGISTRY) {
     assert.equal(testnet.isTestnet, true, `${testnet.name} should be a testnet`);
@@ -140,6 +143,7 @@ test("native testnet default-delegate flags match the live-verified deployment s
     421614,
     560048,
     763373,
+    5042002,
     11155111,
     11155420,
   ];
@@ -392,7 +396,7 @@ test("HyperEVM mainnet and testnet share the contrast-safe logo style", () => {
 
 test("swap support matches the API allowlist and 0x deprecations", () => {
   const expected = [
-    1, 10, 56, 130, 137, 143, 480, 999, 4217, 4663,
+    1, 10, 56, 130, 137, 143, 480, 999, 4217, 4663, 5042,
     8453, 9745, 42161, 43114, 57073, 59144, 99901,
   ];
   const registrySwapIds = MAINNET_CHAIN_REGISTRY.filter((chain) => chain.isSwapSupported)
@@ -427,6 +431,45 @@ test("Bunker chain visibility follows its bound chain, including hidden testnets
   }
   assert.deepEqual(getVisibleChains(undefined, "safeBunker"), []);
   assert.deepEqual(getVisibleChains(undefined, "safeBunker", 999999999), []);
+});
+
+test("Arc uses native 18-decimal USDC and only enables mainnet swaps", () => {
+  const arc = MAINNET_CHAIN_REGISTRY.find(({ chainId }) => chainId === 5042)!;
+  const testnet = TESTNET_CHAIN_REGISTRY.find(({ chainId }) => chainId === 5042002)!;
+  assert.deepEqual(arc.testnetChainIds, [testnet.chainId]);
+  assert.equal(arc.viemChain?.id, arc.chainId);
+  assert.deepEqual(arc.nativeCurrency, { name: "USDC", symbol: "USDC", decimals: 18 });
+  assert.deepEqual(testnet.nativeCurrency, arc.nativeCurrency);
+  assert.equal(testnet.icon, arc.icon);
+  assert.equal(CHAIN_TOKEN_IDS[5042], "usd-coin");
+  assert.equal(COINGECKO_PLATFORM_IDS[5042], "arc");
+  assert.equal(arc.isSwapSupported, true);
+  assert.equal(testnet.isSwapSupported, false);
+  assert.equal(arc.isBankrSupported, false);
+  for (const { chainId } of [arc, testnet]) {
+    assert.equal(
+      DELEGATOR_CONTRACTS["1.3.0"][chainId].EIP7702StatelessDeleGatorImpl,
+      EIP_7702_DEFAULT_DELEGATE,
+    );
+    assert.equal(EIP7702_SUPPORTED_CHAIN_IDS.has(chainId), true);
+    assert.equal(hasDefaultDelegateForChain(chainId), true);
+    assert.equal(KNOWN_CHAINS[chainId], undefined);
+  }
+});
+
+test("existing custom Arc networks retain their RPC and visibility after upgrade", () => {
+  const rpcUrl = "https://arc.example.org";
+  for (const hidden of [true, false]) {
+    const normalized = normalizeNetworksInfo({
+      "My Arc": { chainId: 5042, rpcUrl, hidden, isCustom: true },
+    });
+    assert.equal(normalized["My Arc"], undefined);
+    assert.equal(normalized.Arc.rpcUrl, rpcUrl);
+    assert.equal(normalized.Arc.hidden, hidden);
+    const arc = getResolvedChainById(5042, normalized);
+    assert.equal(arc?.isCustom, false);
+    assert.equal(arc?.isSwapSupported, true);
+  }
 });
 
 test("Kinetiq Elysium uses exact chain identity and account capability gates", () => {

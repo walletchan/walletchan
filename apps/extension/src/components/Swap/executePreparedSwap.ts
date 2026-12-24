@@ -7,6 +7,7 @@ import type {
 } from "./swapViewTypes";
 
 interface ExecutePreparedSwapOptions {
+  purpose?: "swap" | "staking";
   transactions: PreparedSwapTxEntry[];
   batchTx: { to: string; data: string; value: string } | null;
   delegation: PreparedDelegation | null;
@@ -21,6 +22,7 @@ interface ExecutePreparedSwapOptions {
 }
 
 export async function submitPreparedCalls({
+  purpose,
   transactions,
   batchTx,
   delegation,
@@ -68,7 +70,7 @@ export async function submitPreparedCalls({
     result = await new Promise((resolve) => {
       chrome.runtime.sendMessage(
         {
-          type: "executeSwapAtomicPK",
+          type: purpose === "staking" ? "executeStakingAtomicPK" : "executeSwapAtomicPK",
           reviewedDelegation: delegation,
           originalTransactions: transactions,
           chainId,
@@ -84,7 +86,7 @@ export async function submitPreparedCalls({
     result = await new Promise((resolve) => {
       chrome.runtime.sendMessage(
         {
-          type: "executeSwapBatch",
+          type: purpose === "staking" ? "executeStakingBatch" : "executeSwapBatch",
           batchTx,
           originalTransactions: transactions,
           chainId,
@@ -99,7 +101,7 @@ export async function submitPreparedCalls({
     result = await new Promise((resolve) => {
       chrome.runtime.sendMessage(
         {
-          type: "executeSwapDirect",
+          type: purpose === "staking" ? "executeStakingDirect" : "executeSwapDirect",
           transactions,
           chainName,
           accountId: accountLock?.accountId,

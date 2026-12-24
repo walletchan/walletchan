@@ -1,6 +1,8 @@
 import { CheckIcon } from "@chakra-ui/icons";
 import { Box } from "@chakra-ui/react";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { NetworkPin } from "./NetworkPin";
+import { useNetworkPins } from "./useNetworkPins";
 import ChainIcon from "@/components/ChainIcon";
 import SafeImage from "@/components/SafeImage";
 import {
@@ -28,6 +30,7 @@ interface NetworkSelectorScreenProps {
   selectedChainId: number | null;
   onSelect: (chainId: number | null) => void;
   onBack: () => void;
+  variant?: "default" | "transfer";
   includeAllNetworks?: boolean;
   allNetworksDescription?: string;
   search?: string;
@@ -88,6 +91,7 @@ export function NetworkSelectorScreen({
   selectedChainId,
   onSelect,
   onBack,
+  variant = "default",
   includeAllNetworks = false,
   allNetworksDescription = "Show the complete portfolio",
   search,
@@ -114,9 +118,11 @@ export function NetworkSelectorScreen({
     return () => window.removeEventListener("keydown", handleEscape);
   }, [onBack]);
 
+  const isTransfer = variant === "transfer";
+  const { pinnedIds, togglePin } = useNetworkPins(isTransfer);
   const sortedNetworks = useMemo(
-    () => sortNetworkSelectorOptions(networks),
-    [networks],
+    () => sortNetworkSelectorOptions(networks, pinnedIds),
+    [networks, pinnedIds],
   );
   const normalizedSearch = query.trim().toLowerCase();
   const filteredNetworks = normalizedSearch
@@ -136,6 +142,7 @@ export function NetworkSelectorScreen({
         <FullScreenPickerSearch
           ref={inputRef}
           label="Search networks"
+          hideLabel={isTransfer}
           placeholder="Search networks"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -151,13 +158,14 @@ export function NetworkSelectorScreen({
             <ListItem
               interactive
               isSelected={selectedChainId === null}
+              aria-pressed={selectedChainId === null}
               onClick={() => onSelect(null)}
             >
               <ListItemContent>
                 <ListItemTitle>All networks</ListItemTitle>
                 <ListItemDescription>{allNetworksDescription}</ListItemDescription>
               </ListItemContent>
-              {selectedChainId === null && (
+              {!isTransfer && selectedChainId === null && (
                 <ListItemActions aria-label="Selected">
                   <CheckIcon color="accent.highlight" boxSize={4} />
                 </ListItemActions>
@@ -172,6 +180,17 @@ export function NetworkSelectorScreen({
                 key={network.chainId}
                 interactive
                 isDisabled={!isSelectable}
+                {...(isTransfer && {
+                  pr: "48px",
+                  _groupHover: isSelectable ? { bg: "surface.raisedHover" } : undefined,
+                  trailingAction: isSelectable && (
+                    <NetworkPin
+                      name={network.name}
+                      pinned={pinnedIds.includes(network.chainId)}
+                      onToggle={() => togglePin(network.chainId)}
+                    />
+                  ),
+                })}
                 isSelected={isSelected}
                 aria-pressed={isSelected}
                 onClick={() => {
@@ -185,7 +204,7 @@ export function NetworkSelectorScreen({
                   <ListItemTitle>{network.name}</ListItemTitle>
                   {!isSelectable ? (
                     <ListItemDescription>{network.unavailableReason ?? "Safe not deployed"}</ListItemDescription>
-                  ) : network.nativeSymbol ? (
+                  ) : !isTransfer && network.nativeSymbol ? (
                     <ListItemDescription>
                       Native token · {network.nativeSymbol}
                     </ListItemDescription>
@@ -196,7 +215,7 @@ export function NetworkSelectorScreen({
                     {formatUsdCompact(network.balanceUsd ?? 0)}
                   </ListItemMeta>
                 )}
-                {isSelected && (
+                {!isTransfer && isSelected && (
                   <ListItemActions aria-label="Selected">
                     <CheckIcon color="accent.highlight" boxSize={4} />
                   </ListItemActions>

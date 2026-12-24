@@ -6,7 +6,7 @@ import { PimlicoClient } from "../feePayment/pimlicoClient";
 import { prepareTokenUserOperation } from "../feePayment/prepareUserOperation";
 import { getUserOperationMaxGas, createTokenApprovalCall, createTokenApprovalResetCall } from "../feePayment/paymaster";
 import { getPimlicoFeeToken, getPimlicoFeeTokens } from "../feePayment/tokens";
-import { buildFundedFeePaymentTokenOptions } from "../feePayment/capabilities";
+import { buildFeePaymentTokenOptions } from "../feePayment/capabilities";
 import type { FeePaymentCall } from "../feePayment/userOperation";
 import type { PackedUserOperationV07 } from "../feePayment/pimlicoTypes";
 import type { BunkerFeeReview, BunkerReview, BunkerState } from "./types";
@@ -80,7 +80,7 @@ export async function getBunkerFeePaymentOptions(accountId: string, requestId: s
   gate(); current();
   return { success: true, options: [{ id: "native", symbol: client.chain?.nativeCurrency.symbol ?? "Native", decimals: 18, available: true,
     balance: nativeBalance?.toString(), insufficientBalance: nativeBalance !== undefined && deposit !== undefined && (op.nativeMax ? nativeBalance === 0n : nativeBalance <= spend) && deposit === 0n },
-    ...buildFundedFeePaymentTokenOptions({ feeTokens: tokens, balances, eligibility: { available: true } })] };
+    ...buildFeePaymentTokenOptions({ feeTokens: tokens, balances, eligibility: { available: true } })] };
 }
 export async function prepareBunkerFeePaymentQuote(accountId: string, requestId: string, tokenId: unknown) {
   const current = captureBunkerAccess(); current();

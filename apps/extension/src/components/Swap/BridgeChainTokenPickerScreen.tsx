@@ -67,6 +67,7 @@ export function BridgeChainTokenPickerScreen({
   if (panel === "chains") {
     return (
       <NetworkSelectorScreen
+        variant="transfer"
         title={mode === "sell" ? "Select sell chain" : "Select receive chain"}
         networks={chains.map((chain) => ({
           chainId: chain.chainId,

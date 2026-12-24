@@ -8,31 +8,16 @@ import {
   DrawerFooter,
   DrawerHeader,
   DrawerOverlay,
-  FormControl,
-  FormHelperText,
-  FormLabel,
   HStack,
-  Icon,
   Input,
   InputGroup,
   InputRightElement,
   Text,
-  VStack,
   useDisclosure,
 } from "@chakra-ui/react";
+import { SettingsIcon } from "@chakra-ui/icons";
 import { SLIPPAGE_PRESETS } from "@/chrome/swapApi";
 import { useTheme } from "@/theme";
-
-function GearIcon(props: React.ComponentProps<typeof Icon>) {
-  return (
-    <Icon viewBox="0 0 20 20" {...props}>
-      <path
-        fill="currentColor"
-        d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z"
-      />
-    </Icon>
-  );
-}
 
 interface SlippageSettingsProps {
   slippageBps: number;
@@ -46,26 +31,15 @@ export default function SlippageSettings({
   const { tokens } = useTheme();
   const sheet = useDisclosure();
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
   const [customValue, setCustomValue] = useState("");
 
-  const displayPercent = (slippageBps / 100).toFixed(
-    slippageBps % 100 === 0 ? 0 : 1,
-  );
-  const isHighRisk = slippageBps > 1000;
-
-  const handlePresetClick = (bps: number) => {
-    onSlippageChange(bps);
-    setCustomValue((bps / 100).toString());
-  };
-
-  const handleCustomChange = (value: string) => {
-    if (value !== "" && !/^\d*\.?\d*$/.test(value)) return;
-    setCustomValue(value);
-    const amount = Number.parseFloat(value);
-    if (Number.isFinite(amount) && amount > 0 && amount <= 50) {
-      onSlippageChange(Math.round(amount * 100));
-    }
+  const displayPercent = slippageBps / 100;
+  const draft = Math.round(Number(customValue) * 100);
+  const valid = draft >= 1 && draft <= 5000;
+  const apply = () => {
+    if (!valid) return;
+    if (draft !== slippageBps) onSlippageChange(draft);
+    sheet.onClose();
   };
 
   return (
@@ -77,13 +51,13 @@ export default function SlippageSettings({
         variant="ghost"
         size="sm"
         minH="32px"
-        px={2}
+        px={1}
         color="fg.secondary"
         fontSize="xs"
         fontWeight="600"
-        rightIcon={<GearIcon boxSize={3.5} />}
+        rightIcon={<SettingsIcon boxSize={3.5} />}
         onClick={() => {
-          setCustomValue((slippageBps / 100).toString());
+          setCustomValue(String(displayPercent));
           sheet.onOpen();
         }}
       >
@@ -95,11 +69,11 @@ export default function SlippageSettings({
         onClose={sheet.onClose}
         placement="bottom"
         finalFocusRef={triggerRef}
-        initialFocusRef={inputRef}
         returnFocusOnClose
       >
         <DrawerOverlay />
         <DrawerContent
+          maxW="480px" mx="auto"
           borderTop={tokens.borders.thin}
           borderColor="border.default"
           borderTopRadius={tokens.radii.modal}
@@ -108,55 +82,42 @@ export default function SlippageSettings({
           <DrawerHeader px={4} pt={5} pb={1} pr={16}>
             <Text as="h2" fontSize="lg">Slippage tolerance</Text>
           </DrawerHeader>
-          <DrawerBody px={4} pt={2}>
-            <Text color="fg.secondary" fontSize="sm" lineHeight="1.45" mb={4}>
-              Your swap can complete at this percentage away from the quoted price.
+          <DrawerBody px={4} pt={1} pb={0}>
+            <HStack spacing={2}>
+              {SLIPPAGE_PRESETS.map(bps => {
+                const isSelected = draft === bps;
+                return (
+                  <Button key={bps} type="button" flex={1} minW={0} px={1}
+                    variant={isSelected ? "brand" : "outline"} aria-pressed={isSelected}
+                    onClick={() => setCustomValue(String(bps / 100))}>
+                    {bps / 100}%
+                  </Button>
+                );
+              })}
+              <InputGroup w="32%" minW="84px">
+                <Input
+                  aria-label="Custom tolerance" inputMode="decimal"
+                  textAlign="right" px={2} pr={7} h="44px" value={customValue}
+                  onFocus={event => event.target.select()}
+                  onChange={event => {
+                    const value = event.target.value;
+                    if (/^\d*\.?\d{0,2}$/.test(value)) setCustomValue(value);
+                  }}
+                  onKeyDown={event => { if (event.key === "Enter") apply(); }}
+                  isInvalid={!valid} aria-describedby="slippage-guidance"
+                />
+                <InputRightElement h="44px" w={7} pointerEvents="none" color="fg.secondary">%</InputRightElement>
+              </InputGroup>
+            </HStack>
+            <Text id="slippage-guidance" role="status" fontSize="xs" color="status.error.fg"
+              mt={!valid || draft > 1000 ? 2 : 0}>
+              {!valid ? "Enter 0.01% to 50%." : draft > 1000
+                ? "High slippage increases the risk of front-running and a worse price." : null}
             </Text>
-            <VStack align="stretch" spacing={4}>
-              <HStack spacing={2}>
-                {SLIPPAGE_PRESETS.map((bps) => {
-                  const isSelected = slippageBps === bps;
-                  return (
-                    <Button
-                      key={bps}
-                      type="button"
-                      flex={1}
-                      variant={isSelected ? "brand" : "outline"}
-                      aria-pressed={isSelected}
-                      onClick={() => handlePresetClick(bps)}
-                    >
-                      {bps / 100}%
-                    </Button>
-                  );
-                })}
-              </HStack>
-
-              <FormControl isInvalid={isHighRisk}>
-                <FormLabel>Custom tolerance</FormLabel>
-                <InputGroup>
-                  <Input
-                    ref={inputRef}
-                    inputMode="decimal"
-                    value={customValue}
-                    onChange={(event) => handleCustomChange(event.target.value)}
-                    aria-describedby="slippage-guidance"
-                  />
-                  <InputRightElement color="fg.secondary">%</InputRightElement>
-                </InputGroup>
-                <FormHelperText
-                  id="slippage-guidance"
-                  color={isHighRisk ? "status.error.fg" : "fg.secondary"}
-                >
-                  {isHighRisk
-                    ? "High tolerance increases front-running and unfavorable price risk."
-                    : "Choose between 0.01% and 50%."}
-                </FormHelperText>
-              </FormControl>
-            </VStack>
           </DrawerBody>
-          <DrawerFooter px={4} pb="calc(16px + env(safe-area-inset-bottom, 0px))">
-            <Button w="full" variant="brand" onClick={sheet.onClose}>
-              Done
+          <DrawerFooter px={4} pt={3} pb="calc(16px + env(safe-area-inset-bottom, 0px))">
+            <Button w="full" variant="brand" isDisabled={!valid} onClick={apply}>
+              Apply
             </Button>
           </DrawerFooter>
         </DrawerContent>

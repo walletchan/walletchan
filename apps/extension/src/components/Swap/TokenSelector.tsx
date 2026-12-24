@@ -207,6 +207,7 @@ export default function TokenSelector({
         <FullScreenPickerLayer>
           {panel === "chains" && networkOptions && onSelectChain ? (
             <NetworkSelectorScreen
+              variant="transfer"
               title="Select send chain"
               networks={networkOptions}
               selectedChainId={chainId}

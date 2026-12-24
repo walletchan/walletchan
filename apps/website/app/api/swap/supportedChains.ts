@@ -13,6 +13,7 @@ export const ZEROX_SWAP_SUPPORTED_CHAIN_IDS = new Set([
   "999",    // HyperEVM
   "4217",   // Tempo
   "4663",   // Robinhood Chain
+  "5042",   // Arc
   "8453",   // Base
   "9745",   // Plasma
   "42161",  // Arbitrum

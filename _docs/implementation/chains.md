@@ -8,6 +8,7 @@ The following chains are supported for transaction signing (listed in dropdown o
 | --- | ---: | --- | :---: | :---: | :---: |
 | Ethereum | 1 | https://ethereum-rpc.publicnode.com | ✅ | | ✅ |
 | Arbitrum | 42161 | https://arb1.arbitrum.io/rpc | ✅ | | ✅ |
+| Arc | 5042 | https://rpc.mainnet.arc.io | ✅ | | |
 | Avalanche | 43114 | https://api.avax.network/ext/bc/C/rpc | ✅ | | |
 | Base | 8453 | https://base.drpc.org | ✅ | ✅ | ✅ |
 | Berachain | 80094 | https://rpc.berachain.com | ✅ | | |
@@ -38,6 +39,15 @@ old built-in entries before the custom-network merge. The existing locked
 `ensureNetworksInfo` write persists the cleanup and replaces a retired
 selection with the first visible network. Explicit custom entries survive.
 The bridge excludes retired IDs even when the provider still lists them.
+
+Arc mainnet (`5042`) and Arc Testnet (`5042002`) ship hidden. Both use
+18-decimal native USDC. Mainnet uses CoinGecko price ID `usd-coin` and
+platform `arc`. The [0x Swap API](https://docs.0x.org/docs/introduction/supported-chains)
+supports mainnet. Socket lists Arc as a destination and allows sending once
+the network is visible. The bundled [Arc logo](https://media.socket.tech/networks/arc.svg)
+is shared by both networks. Both networks support [automatic EIP-7702 delegation](../7702.md#default-delegate)
+with MetaMask's v1.3.0 DeleGator. Bankr signing remains disabled pending
+verification. Gas is payable in native USDC.
 
 Elysium (Kinetiq) mainnet (`99901`) uses HYPE (18 decimals) and ships hidden;
 its current public testnet (`99801`) ships hidden with the same logo. Official
@@ -79,10 +89,9 @@ These flags apply only to the exact mainnet IDs.
 Robinhood Chain mainnet (`4663`) and its native testnet (`46630`) support
 WalletChan's automatic MetaMask v1.3 stateless DeleGator path for private-key
 and seed-phrase accounts. MetaMask added both networks to the upstream
-deployment map in `smart-accounts-kit` PR #277 on 2026-07-14. The published
-`@metamask/delegation-deployments` `1.4.0` package predates that merge, so the
-built-in registry pins the capability from the independent 2026-07-21 live
-verification: both RPCs expose the expected v1.3.0 contract at
+deployment map in `smart-accounts-kit` PR #277 on 2026-07-14. The installed
+deployment package includes both IDs. Live verification on 2026-07-21 confirmed
+both RPCs expose the expected v1.3.0 contract at
 `EIP_7702_DEFAULT_DELEGATE` and return `true` for the plain ERC-7821 batch-mode
 probe. Mainnet and testnet remain native-fee-only because authenticated Pimlico
 discovery returned no fee tokens for either chain.
@@ -114,7 +123,7 @@ Built-in chain metadata and user-customized chain state are intentionally split:
 - Edit Network exposes `This RPC allows sending txs from impersonated accounts` inside each endpoint's Add/Edit form, and manual Add Network exposes the same developer option under Advanced details. Send and Swap remain visible for impersonator accounts and stage their normal review screens. Without the selected endpoint's opt-in, confirmation stays disabled/reject-only. When enabled, a pinned single transaction or each reviewed sequential built-in-swap leg uses the standard `eth_sendTransaction` object (`from`, optional `to`, `data`, `value`, and reviewed gas fields) without a signature. The same exact selected-endpoint opt-in admits the existing bounded read-only provider proxy methods against that private RPC so dapp gas estimation and other transaction preflight can complete; it does not expand the proxy method allowlist. The fork RPC must already unlock or impersonate that address (for example Anvil auto/manual impersonation or a Tenderly Virtual TestNet admin RPC). The background rechecks the pinned account, active RPC, exact endpoint flag, provider authorization when applicable, and reset/effect lease at the irreversible boundary; endpoint changes are serialized against submission. Signatures, ERC-5792/cross-dapp batches, fee-token gas, EIP-7702/ERC-7715 authority, and normal public-RPC impersonator sends remain blocked.
 - Custom explorer navigation is normalized separately from RPC configuration. Dapp proposals require public HTTPS. Settings may additionally retain explicit loopback HTTP(S) for local development; unsafe legacy explorer values are ignored rather than rendered.
 - `src/contexts/NetworksContext.tsx` is a read-through mirror: it initializes via `ensureNetworksInfo` and subscribes to `chrome.storage.onChanged` for `networksInfo`, so long-lived sidepanels pick up chains added by other extension flows.
-- Registry entries may set `hiddenByDefault: true`. The default is applied only when that built-in chain has no stored `networksInfo` entry, so newly introduced chains do not trigger homepage balance RPC calls until enabled, while an existing user visibility choice remains authoritative. Blast, Elysium, Mantle, Mode, Scroll, Sonic, and every native testnet currently use this default. Settings → Chains presents separate Active and Hidden tabs; showing a testnet makes it available to local signers, Ledger, impersonator flows, provider switching, and other visible-chain consumers without a custom-chain form.
+- Registry entries may set `hiddenByDefault: true`. The default is applied only when that built-in chain has no stored `networksInfo` entry, so newly introduced chains do not trigger homepage balance RPC calls until enabled, while an existing user visibility choice remains authoritative. Arc, Blast, Elysium, Mantle, Mode, Scroll, Sonic, and every native testnet currently use this default. Settings → Chains presents separate Active and Hidden tabs; showing a testnet makes it available to local signers, Ledger, impersonator flows, provider switching, and other visible-chain consumers without a custom-chain form.
 
 **Important:** Do not read `CHAIN_REGISTRY` and `networksInfo` separately in components/handlers to rebuild chain lists or look up RPC/explorer/native currency data. That is what caused custom-chain support to drift across screens. New runtime chain logic should go through `src/lib/chains.ts`, and new network mutations should stay inside `src/chrome/network/` and use the shared repository/lock so stale popup snapshots cannot delete chains added by the background.
 

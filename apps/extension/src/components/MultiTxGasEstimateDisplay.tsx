@@ -923,7 +923,7 @@ function MultiTxGasEstimateDisplay({
       fiat: formatWeiToUsd(totalCostWei, nativePriceUsd) || null,
       estimatedUsd: !loading && validEstimates.length === toEstimate.length && nativePriceUsd && nativePriceUsd > 0
         ? Number(BigInt(totalCostWei)) / 1e18 * nativePriceUsd : null,
-      balance: formatEthCompact(seed.accountBalance || "0", sym),
+      rawBalance: seed.accountBalance, balance: formatEthCompact(seed.accountBalance || "0", sym),
       insufficient: anyInsufficient,
     };
   }, [anyInsufficient, firstEstimate, loading, nativePriceUsd, sym, totalCostWei, validEstimates.length, toEstimate.length]);

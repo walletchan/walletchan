@@ -130,12 +130,11 @@ Socket V3 returns string statuses (`PENDING`, `IN_PROGRESS`, `COMPLETED`, `FAILE
 
 ## Fee Collection
 
-- **Same flat fee as `/swap`** — `resolveFeeBps(taker)` from `apps/website/app/api/swap/feeResolver.ts` is reused server-side and returns 0.1% (10 bps) without an indexer or onchain lookup.
-- The previous staking-tier resolver remains available behind the disabled `STAKING_FEE_TIERS_ENABLED` flag for possible future use.
+- The bridge quote uses the same [wallet fee tiers](implementation/swaps.md#wallet-fee-tiers) as swaps, based on the sender's Base vault shares.
 - **`BUNGEE_FEE_RECIPIENT` is its own env var** — separate from `SWAP_FEE_RECIPIENT` because bridge/swap API fee recipients are whitelisted per affiliate id.
 - Fee params only attached when `BUNGEE_FEE_RECIPIENT` is set. Leaving it blank disables integrator fees on bridges entirely.
 - Socket returns output amounts already net of applicable fees.
-- The proxy adds `isPremiumFee` + `feeBps` to the response. `isPremiumFee` remains false while staking tiers are disabled.
+- The proxy returns the applied `feeBps` and retains `isPremiumFee` for older clients. With no recipient it returns zero bps.
 
 ## File Structure
 
@@ -222,7 +221,7 @@ All defined in `apps/website/.env.local` (see `.env.local.example`).
 
 The wallet extension's Swap surface (`apps/extension/src/components/Swap/SwapView.tsx`) accepts a different chain on the buy side via the `BuyChainMenu` picker. When `sellChainId !== buyChainId`, the surface flips to **bridge mode**:
 
-- **Quote**: extension calls the same proxy via a new `fetchBridgeQuote` background message → `https://walletchan.eth.sh/api/bridge/quote`. Same response shape, same `isPremiumFee` tier — no separate sWCHAN logic lives in the extension.
+- **Quote**: extension calls the same proxy via a new `fetchBridgeQuote` background message → `https://walletchan.eth.sh/api/bridge/quote`. The extension displays rank locally and uses the server rate for the final review.
 - **Build**: at confirm time, the extension re-quotes and uses the Socket-normalized `manualRoutes[0].approvalData` + `manualRoutes[0].txData` directly. There is no build-tx call in Socket V3.
 - **Execute**: bridge txs flow through the existing swap handlers — `executeSwapDirect` (PK / Seed / Ledger / Trezor, per-call gas tier override) or `executeSwapBatch` (Bankr atomic ERC-7821). The bridge call entry carries a `bridge` field on `SwapTxEntry`, which is persisted onto the `CompletedTransaction.bridge` shape.
 - **Route selection**: use `manualRoutes[0]`. The website proxy adapts Socket V3 `result.routes[]` into this legacy field and only includes routes with executable `txData.object`.

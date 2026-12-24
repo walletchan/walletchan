@@ -15,9 +15,10 @@ import { TrezorAvatar } from "@/components/Trezor/TrezorAvatar";
 interface FromAccountDisplayProps {
   address: string;
   chainId?: number;
+  avatarBadge?: React.ReactNode;
 }
 
-export function FromAccountDisplay({ address }: FromAccountDisplayProps) {
+export function FromAccountDisplay({ address, avatarBadge }: FromAccountDisplayProps) {
   const [fromAccount, setFromAccount] = useState<Account | null>(null);
   const addresses = useMemo(() => [address], [address]);
   const { identities } = useEnsIdentities(addresses);
@@ -42,50 +43,56 @@ export function FromAccountDisplay({ address }: FromAccountDisplayProps) {
     contact?.label || fromAccount?.displayName || ens?.name || truncateAddress(address);
   const hasResolvedName = !!(contact || fromAccount?.displayName || ens?.name);
 
+  const avatar = ens?.avatar ? (
+    <Image
+      src={cachedAvatar || ens.avatar}
+      alt="ENS avatar"
+      w="22px"
+      h="22px"
+      minW="22px"
+      borderRadius="full"
+      border="2px solid"
+      borderColor="border.default"
+      objectFit="cover"
+    />
+  ) : fromAccount?.type === "bankr" ? (
+    <Image
+      src="/bankr-icon.png"
+      alt="Bankr account"
+      w="20px"
+      h="20px"
+      minW="20px"
+      borderRadius="sm"
+      border="2px solid"
+      borderColor="border.default"
+    />
+  ) : fromAccount?.type === "keycardShell" ? <HardwareWalletAvatar brand={shellBrand} size={20} /> : fromAccount?.type === "ledger" ? (
+    <LedgerAvatar size={20} />
+  ) : fromAccount?.type === "gridplus" ? (
+    <GridPlusAvatar size={20} />
+  ) : fromAccount?.type === "trezor" ? (
+    <TrezorAvatar size={20} />
+  ) : (
+    <Image
+      src={blo(address as `0x${string}`)}
+      alt="Account avatar"
+      w="20px"
+      h="20px"
+      minW="20px"
+      borderRadius="sm"
+      border="2px solid"
+      borderColor="border.default"
+    />
+  );
+
   return (
-    <HStack spacing={1.5}>
-      {/* Avatar */}
-      {ens?.avatar ? (
-        <Image
-          src={cachedAvatar || ens.avatar}
-          alt="ENS avatar"
-          w="22px"
-          h="22px"
-          minW="22px"
-          borderRadius="full"
-          border="2px solid"
-          borderColor="border.default"
-          objectFit="cover"
-        />
-      ) : fromAccount?.type === "bankr" ? (
-        <Image
-          src="/bankr-icon.png"
-          alt="Bankr account"
-          w="20px"
-          h="20px"
-          minW="20px"
-          borderRadius="sm"
-          border="2px solid"
-          borderColor="border.default"
-        />
-      ) : fromAccount?.type === "keycardShell" ? <HardwareWalletAvatar brand={shellBrand} size={20} /> : fromAccount?.type === "ledger" ? (
-        <LedgerAvatar size={20} />
-      ) : fromAccount?.type === "gridplus" ? (
-        <GridPlusAvatar size={20} />
-      ) : fromAccount?.type === "trezor" ? (
-        <TrezorAvatar size={20} />
-      ) : (
-        <Image
-          src={blo(address as `0x${string}`)}
-          alt="Account avatar"
-          w="20px"
-          h="20px"
-          minW="20px"
-          borderRadius="sm"
-          border="2px solid"
-          borderColor="border.default"
-        />
-      )}
+    <HStack spacing={avatarBadge ? 3 : 1.5}>
+      {avatarBadge ? (
+        <Box position="relative">
+          {avatar}
+          {avatarBadge}
+        </Box>
+      ) : avatar}
       <VStack align="start" spacing={0} minW={0}>
         <Text fontSize="xs" color="text.primary" fontWeight="700" maxW="full" isTruncated>
           {displayName}

@@ -15,6 +15,7 @@ import TokenLogo from "@/components/TokenLogo";
 import { ActionSheet } from "@/components/ui";
 import {
   formatTokenAmount,
+  orderedFeeOptions,
   type NativeFeePaymentSummary,
 } from "@/components/feePaymentUi";
 
@@ -156,7 +157,7 @@ export function FeePaymentSelector({
             bg="surface.raised"
             color="fg.primary"
             fontSize="xs"
-            isDisabled={disabled || options.length < 2}
+            isDisabled={disabled || options.length === 0}
             rightIcon={<ChevronDownIcon />}
             _hover={{ bg: "surface.raisedHover" }}
             onClick={sheet.onOpen}
@@ -212,8 +213,7 @@ export function FeePaymentSelector({
         isOpen={sheet.isOpen}
         onClose={sheet.onClose}
         title="Pay network fee with"
-        description="Choose the asset used only for this transaction's network fee."
-        choices={options.map((option) => {
+        choices={orderedFeeOptions(options, nativeSummary?.rawBalance).map((option) => {
           const isSelectedToken = option.id === value;
           const optionBalance = isSelectedToken && formattedBalance
             ? formattedBalance
@@ -227,12 +227,20 @@ export function FeePaymentSelector({
             description: option.unavailableReason ??
               (option.id !== "native"
                 ? isSelectedToken && formattedMaximum
-                  ? `${sufficientBalance ? "" : "Insufficient balance · "}Up to ${formattedMaximum} ${option.symbol}${option.stablecoin ? ` (≈ $${formattedMaximum})` : ""} · Balance ${optionBalance ?? "—"}`
+                  ? <>
+                      {!sufficientBalance && "Insufficient balance · "}Up to {formattedMaximum} {option.symbol}
+                      {option.stablecoin && ` (≈ $${formattedMaximum})`}
+                      <br />Balance {optionBalance ?? "—"} {option.symbol}
+                    </>
                   : optionBalance
                     ? `Balance ${optionBalance} ${option.symbol}`
                     : "Balance unavailable"
                 : nativeSummary
-                  ? `${nativeSummary.insufficient ? "Insufficient balance · " : ""}${nativeSummary.amount}${nativeSummary.fiat ? ` · ${nativeSummary.fiat}` : ""} · Balance ${nativeSummary.balance}`
+                  ? <>
+                      {nativeSummary.insufficient && "Insufficient balance · "}{nativeSummary.amount}
+                      {nativeSummary.fiat && ` ${nativeSummary.fiat}`}
+                      <br />Balance {nativeSummary.balance}
+                    </>
                   : "Pay directly with the chain's native token"),
             isSelected: isSelectedToken,
             isDisabled: !option.available,

@@ -1,3 +1,4 @@
+import { WCHAN_SWAP } from "@/components/Staking/constants";
 import { BunkerAppSurface } from "@/app/BunkerAppSurfaces";
 import { useBunkerNavigation } from "@/app/hooks/useBunkerNavigation";
 import { useResolvedTransactionNavigation } from "@/app/hooks/useResolvedTransactionNavigation";
@@ -299,6 +300,7 @@ function App() {
   );
   const { safeRequestAccount, selectedSafeProposalId, setSelectedSafeProposalId, safeProposalEntryPoint, setSafeProposalEntryPoint, openSafeApprovals } =
     useSafeRequestNavigation({ setIsWalletUnlocked, setView });
+  const [stakingOrigin, setStakingOrigin] = useState<"swap" | "more">("more");
   const [swapInitialBuyToken, setSwapInitialBuyToken] = useState<
     { address: string; name: string; symbol: string; decimals: number; logoURI?: string } | undefined>();
   const [swapInitialSellToken, setSwapInitialSellToken] = useState<PortfolioToken | undefined>();
@@ -2475,10 +2477,18 @@ function App() {
   }
 
   // Swap view
+  const openStaking = (origin: "swap" | "more") => {
+    setSwapInitialBuyToken(undefined);
+    setSwapInitialSellToken(undefined);
+    setStakingOrigin(origin);
+    setView("staking");
+  };
+
   if (view === "swap") {
     return (
       <AppFeatureFrame isFullscreenTab={isFullscreenTab}>
             <SwapView rescueAccount={activeAccount?.compromised ? activeAccount : undefined} key={bunkerSwapResume?.requestId ?? "swap"} resumeSwap={bunkerSwapResume && bunkerSwapResume.accountId === activeAccount?.id ? bunkerSwapResume : undefined}
+              onStake={() => openStaking("swap")}
               fromAddress={address}
               accountId={activeAccount?.id}
               accountType={activeAccount?.type || "bankr"}
@@ -2514,15 +2524,25 @@ function App() {
     );
   }
 
+  const openWchanSwap = () => {
+    const baseName = getResolvedChainById(WCHAN_SWAP.sell.chainId, networksInfo)?.name ?? "Base";
+    setChainName(baseName);
+    chrome.storage.sync.set({ chainName: baseName });
+    setSwapInitialBuyToken(WCHAN_SWAP.buy);
+    setSwapInitialSellToken(WCHAN_SWAP.sell);
+    setView("swap");
+  };
+
   if (view === "staking") {
     return (
       <AppFeatureFrame isFullscreenTab={isFullscreenTab}>
             <StakingScreen
+              onBuyWchan={!activeSafeChainIds || activeSafeChainIds.has(WCHAN_SWAP.sell.chainId) ? openWchanSwap : undefined}
               bunkerAccount={activeAccount?.type === "safeBunker" ? activeAccount : undefined} isPopup={!isInSidePanel && !isFullscreenTab}
               fromAddress={address}
               accountId={activeAccount?.id}
               accountType={activeAccount?.type || "bankr"}
-              onBack={() => setView("more")}
+              onBack={() => setView(stakingOrigin)}
               onTransactionInitiated={() => {
                 setWalletHomeMode("public"); returnToActivity();
               }}
@@ -2557,7 +2577,7 @@ function App() {
               walletConnectSessionCount={walletConnectSessionCount}
               onBack={() => setView("main")}
               onWalletConnect={() => setView("walletConnect")}
-              onStake={() => setView("staking")}
+              onStake={() => openStaking("more")}
             />
       </AppFeatureFrame>
     );
@@ -3285,30 +3305,6 @@ function App() {
     );
   }
   // Main view
-  const openWchanSwap = () => {
-    const baseName = getResolvedChainById(8453, networksInfo)?.name ?? "Base";
-    setChainName(baseName);
-    chrome.storage.sync.set({ chainName: baseName });
-    setSwapInitialBuyToken({
-      address: "0xBa5ED0000e1CA9136a695f0a848012A16008B032",
-      name: "WalletChan",
-      symbol: "WCHAN",
-      decimals: 18,
-      logoURI: "/walletchan-icon.png",
-    });
-    setSwapInitialSellToken({
-      symbol: "ETH",
-      name: "Ether",
-      contractAddress: "native",
-      chainId: 8453,
-      decimals: 18,
-      balance: "0",
-      balanceFormatted: "0",
-      priceUsd: 0,
-      valueUsd: 0,
-    });
-    setView("swap");
-  };
   const walletModeToggle = privateHomeEnabled ? <WalletModeToggle mode={walletHomeMode} publicDappConnected={Boolean(activeDappContext?.connected)} onChange={setWalletHomeMode} /> : undefined;
   return (
     <Box bg="surface.base" h="100%" minH={0} display="flex" flexDirection="column">

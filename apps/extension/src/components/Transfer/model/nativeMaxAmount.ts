@@ -33,6 +33,12 @@ export function calculateNativeMaxAmount(
     return null;
   }
 
+  const reserve = nativeGasReserve(estimate);
+  if (reserve === null) return null;
+  return formatUnits(balanceUnits > reserve ? balanceUnits - reserve : 0n, decimals);
+}
+
+export function nativeGasReserve(estimate: GasEstimate): bigint | null {
   const gasLimit = parsePositiveBigInt(estimate.gasLimit);
   const estimatedCost = parsePositiveBigInt(estimate.estimatedCostWei);
   const feeCandidates = [
@@ -49,8 +55,5 @@ export function calculateNativeMaxAmount(
   const baseReserve = tierCost > estimatedCost ? tierCost : estimatedCost;
   if (baseReserve === 0n) return null;
 
-  const reserve =
-    (baseReserve * (100n + NATIVE_MAX_RESERVE_BUFFER_PERCENT) + 99n) / 100n;
-  const spendable = balanceUnits > reserve ? balanceUnits - reserve : 0n;
-  return formatUnits(spendable, decimals);
+  return (baseReserve * (100n + NATIVE_MAX_RESERVE_BUFFER_PERCENT) + 99n) / 100n;
 }
