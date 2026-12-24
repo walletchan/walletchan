@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SUPPORTED_CHAIN_IDS } from "./chains";
 import { alchemyProvider } from "./providers/alchemy";
-import { duneSimProvider } from "./providers/dune";
 import { zerionProvider } from "./providers/zerion";
 import { fillPortfolioLogos } from "./logoFallback";
 import { boundPortfolioResponse } from "./responsePolicy";
@@ -25,7 +24,6 @@ import {
  */
 const PROVIDERS: PortfolioProvider[] = [
   zerionProvider,
-  duneSimProvider,
   alchemyProvider,
 ];
 

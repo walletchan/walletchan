@@ -12,7 +12,7 @@ Token holdings are fetched via a provider-agnostic website API route:
   `tokens[]`/`defiPositions[]`, complete `totalValueUsd`, and truncation metadata
   (`tokenCount`, `omittedTokenCount`, `omittedTokenValueUsd`, and per-chain
   omitted value)
-- **Provider order**: Zerion primary, Dune SIM temporary fallback, Alchemy final token-only fallback
+- **Provider order**: Zerion primary, Alchemy token-only fallback
 
 Zerion is queried without `filter[chain_ids]` so balances and DeFi positions on
 new Zerion-supported EVM chains can appear without changing the WalletChan API.

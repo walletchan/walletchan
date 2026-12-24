@@ -15,9 +15,8 @@ function token(chainId: number, contractAddress = USDC, logoUrl?: string): Portf
 
 test("portfolio API enriches missing logos without altering balances, existing logos, totals, or summaries", async () => {
   const originalFetch = globalThis.fetch;
-  const originalEnv = { ZERION_API_KEY: process.env.ZERION_API_KEY, SIM_API_KEY: process.env.SIM_API_KEY, ALCHEMY_API_KEY: process.env.ALCHEMY_API_KEY };
+  const originalEnv = { ZERION_API_KEY: process.env.ZERION_API_KEY, ALCHEMY_API_KEY: process.env.ALCHEMY_API_KEY };
   process.env.ZERION_API_KEY = "";
-  process.env.SIM_API_KEY = "";
   process.env.ALCHEMY_API_KEY = "test";
   let lists = 0;
   globalThis.fetch = (async (input) => {
