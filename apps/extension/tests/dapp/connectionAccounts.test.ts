@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 import { normalizeDappOrigin, tabDappOrigin, senderDappOrigin } from "../../src/chrome/requests/dappPermissionStorage";
+import * as connectionMetadata from "../../src/chrome/dapp/connectionMetadata";
 import { matchesViewerDocument } from "../../src/chrome/dapp/onchainOrigin";
 
 // Run the real connection handlers with isolated storage/windowing boundaries.
@@ -36,6 +37,7 @@ function harness(type = "safe", capability = "observe") {
     notified: [] as string[],
   };
   const dependencies: Record<string, any> = {
+    "./connectionMetadata": connectionMetadata,
     "./onchainOrigin": { matchesViewerDocument },
     "../accountStorage": {
       getActiveAccount: async () => state.account,
@@ -102,7 +104,7 @@ function harness(type = "safe", capability = "observe") {
 }
 
 test("all account types can connect and expose only the selected address after approval", async (t) => {
-  for (const type of ["privateKey", "seedPhrase", "ledger", "trezor", "gridplus", "bankr", "impersonator", "safe"]) {
+  for (const type of ["privateKey", "seedPhrase", "ledger", "trezor", "gridplus", "bankr", "walletConnect", "impersonator", "safe"]) {
     await t.test(type, async () => {
       const { state, handlers } = harness(type);
       assert.deepEqual(await handlers.handleGetDappAccounts({ chainId: 1 }, sender), {
@@ -183,7 +185,7 @@ test("the open connection picker offers every account without a Safe capability 
     },
     fileName: "DappConnectionAccountSelector.tsx",
   }).outputText;
-  const accounts = ["privateKey", "seedPhrase", "ledger", "trezor", "gridplus", "bankr", "impersonator", "safe"]
+  const accounts = ["privateKey", "seedPhrase", "ledger", "trezor", "gridplus", "bankr", "walletConnect", "impersonator", "safe"]
     .map((type) => ({ id: type, type, address }));
   const rows: any[] = [];
   let draft: string[] = [];
@@ -246,7 +248,7 @@ test("viewer approval checks the current document for every account type", async
     if (original) Object.defineProperty(globalThis, "chrome", original);
     else Reflect.deleteProperty(globalThis, "chrome");
   });
-  for (const type of ["privateKey", "seedPhrase", "ledger", "trezor", "gridplus", "bankr", "impersonator", "safe"]) {
+  for (const type of ["privateKey", "seedPhrase", "ledger", "trezor", "gridplus", "bankr", "walletConnect", "impersonator", "safe"]) {
     await t.test(type, async () => {
       const { state, handlers } = harness(type);
       state.tabUrl = url;

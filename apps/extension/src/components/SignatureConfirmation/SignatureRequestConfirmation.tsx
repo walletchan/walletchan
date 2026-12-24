@@ -1,10 +1,13 @@
+import { WalletConnectStatus } from "@/components/RequestConfirmation/WalletConnectStatus";
+import { useWalletConnectReview } from "@/app/hooks/useWalletConnectReview";
+import { WalletConnectReconnectModal } from "@/components/AddAccount/WalletConnectReconnectModal";
 import { GridPlusReconnect, GRIDPLUS_DISCONNECTED } from "@/components/GridPlus/GridPlusReconnect";
 import { isDirectSigningAccountType } from "@/chrome/accounts/accountTypePolicy";
 import { isHardwareAccountType } from "@/chrome/hardware/accountCapabilities";
 import { browserFaviconForHostname } from "@/lib/browserFavicon";
 import { memo, useEffect, useMemo, useState } from "react";
 import { WarningTwoIcon } from "@chakra-ui/icons";
-import { Button, Spinner, VStack } from "@chakra-ui/react";
+import { Button, Spinner, Text, VStack } from "@chakra-ui/react";
 import type { PendingSignatureRequest } from "@/chrome/requests/pendingSignatureStorage";
 import { ClearSigningView } from "@/components/ClearSigning/ClearSigningView";
 import { CopyButton } from "@/components/CopyButton";
@@ -26,14 +29,8 @@ import { useIconChipBg, useStripTokens } from "@/theme";
 import { SignatureConfirmationScreen } from "./SignatureConfirmationScreen";
 import { SignatureDecisionSummary } from "./SignatureDecisionSummary";
 import { HardwareAccountSigningStatus } from "@/components/HardwareWallet/HardwareAccountSigningStatus";
-import {
-  RawSignatureData,
-  SignatureMessageData,
-} from "./SignatureMessageData";
-import {
-  formatSignatureData,
-  getMethodDisplayName,
-  getOriginHostname,
+import { RawSignatureData, SignatureMessageData } from "./SignatureMessageData";
+import { formatSignatureData, getMethodDisplayName, getOriginHostname,
   getSignatureIntent,
   getSignerAddress,
   isClearSigningTypedData,
@@ -43,7 +40,7 @@ interface SignatureRequestConfirmationProps {
   currentIndex: number;
   totalCount: number;
   isInSidePanel: boolean;
-  accountType?: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus" | "impersonator" | "safe";
+  accountType?: "walletConnect" | "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus" | "impersonator" | "safe";
   onBack: () => void;
   onCancelled: () => void;
   onRejectAll: () => void;
@@ -136,7 +133,8 @@ function SignatureRequestConfirmation({
     );
   }, [sigRequest.id, erc7710Delegation, clearSigningEligible]);
   const canSign = isDirectSigningAccountType(accountType);
-  const isLedgerWaiting = (isHardwareAccountType(accountType)) && isSubmitting;
+  const wallet = useWalletConnectReview("sig", sigRequest.id, accountType === "walletConnect");
+  const isLedgerWaiting = (isHardwareAccountType(accountType) || accountType === "walletConnect") && isSubmitting;
   const handleCancel = () => {
     if (isRejecting) return;
     setIsRejecting(true);
@@ -148,7 +146,7 @@ function SignatureRequestConfirmation({
   };
   const handleConfirm = async () => {
     if (!canSign || safeDecision.blocked || (siweOverrideRequired && !siweOverrideAcknowledged)) return;
-    setIsSubmitting(true);
+    wallet.begin(); setIsSubmitting(true);
     try {
       const [tab] = await chrome.tabs.query({
         active: true,
@@ -171,8 +169,11 @@ function SignatureRequestConfirmation({
           resolve,
         );
       });
+      if (wallet.settle(result.error)) return;
       if (result.success) {
         onConfirmed?.();
+      } else if (accountType === "walletConnect" && result.error?.startsWith("Reconnect ")) {
+        setDisconnected(sigRequest.id);
       } else if (accountType === "gridplus" && sigRequest.accountId && result.error === GRIDPLUS_DISCONNECTED) {
         setDisconnected(sigRequest.id);
       } else {
@@ -184,6 +185,7 @@ function SignatureRequestConfirmation({
         });
       }
     } catch (error) {
+      wallet.settle();
       toast({
         title: "Error",
         description:
@@ -316,6 +318,7 @@ function SignatureRequestConfirmation({
     .map((part) => part[0]?.toUpperCase())
     .join("") || "?";
   return (
+    <>
     <SignatureConfirmationScreen
       onBack={onBack}
       trailing={
@@ -380,13 +383,18 @@ function SignatureRequestConfirmation({
       }
       actionNotice={<VStack align="stretch" spacing={2}>
         <SafeRiskDecision decision={safeDecision} isDisabled={isSubmitting || isRejecting} />
+        {accountType === "walletConnect" && (isSubmitting || wallet.rejected ? <WalletConnectStatus rejected={wallet.rejected} /> : <Text fontSize="sm">Your connected wallet will ask you to sign.</Text>)}
         {accountType === "safe" ? <ViewOnlySigningNotice message="Safe message signing is not supported yet. Use an owner account to sign as that owner." /> : accountType === "impersonator" ? <ViewOnlySigningNotice /> : isHardwareAccountType(accountType) ? <HardwareAccountSigningStatus accountType={accountType} active={isLedgerWaiting} /> : null}
       </VStack>}
       isInteractionLocked={isLedgerWaiting}
-      confirmAction={disconnected === sigRequest.id && sigRequest.accountId ? <GridPlusReconnect key={sigRequest.id}
+      confirmAction={accountType === "gridplus" && disconnected === sigRequest.id && sigRequest.accountId ? <GridPlusReconnect key={sigRequest.id}
         accountId={sigRequest.accountId} onRecovered={() => setDisconnected(undefined)} /> : confirmButton}
       rejectAction={canSign || accountType === "safe" ? rejectButton : undefined}
     />
+      {accountType === "walletConnect" && disconnected === sigRequest.id && (
+        <WalletConnectReconnectModal key={sigRequest.id} request={sigRequest} onClose={() => setDisconnected(undefined)} />
+      )}
+    </>
   );
 }
 export default memo(SignatureRequestConfirmation);

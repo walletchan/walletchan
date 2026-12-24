@@ -1,3 +1,4 @@
+import WalletConnectLogoIcon from "@/components/WalletConnectLogoIcon";
 import { shellBrand } from "@/components/KeycardShell/brand";
 import { HardwareWalletLogo } from "@/components/HardwareWallet/HardwareWalletLogo";
 import { Box, Image, SimpleGrid, Text, VStack } from "@chakra-ui/react";
@@ -26,6 +27,7 @@ export function AccountTypeStep({ onChoose, onBack }: {
     ...(KEYCARD_SHELL_BUILD_ENABLED ? [{ title: "Keycard Shell", type: "keycardShell", group: "Connect", icon: <HardwareWalletLogo brand={shellBrand} variant="lettermark" h="24px" /> } as const] : []),
     { title: "Safe", type: "safe", group: "Connect", icon: <SafeIcon boxSize="24px" color="status.success.emphasis" /> },
     { title: "Bankr API", type: "bankr", group: "Connect", icon: <Image src="/bankr-icon.png" alt="" boxSize="32px" /> },
+    { title: "WalletConnect", type: "walletConnect", group: "Connect", icon: <WalletConnectLogoIcon boxSize="30px" /> },
     { title: "Seed Phrase", type: "seedPhrase", group: "Import", icon: <SeedIcon boxSize="20px" /> },
     { title: "Private Key", type: "privateKey", group: "Import", icon: <KeyIcon boxSize="20px" /> },
     { title: "View-only", type: "viewOnly", group: "Import", icon: <EyeIcon boxSize="20px" /> },

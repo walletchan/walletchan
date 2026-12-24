@@ -848,3 +848,26 @@ encryption and previous records are unchanged. No data migration is needed.
 ### GridPlus EIP-7702 opt-out
 
 Optional `accounts[*].eip7702Disabled?: boolean` is accepted only on GridPlus records. Absent/false means enabled; true disables that account’s 7702 execution on all chains. The exact GridPlus codec preserves booleans and rejects other values. No eager migration, new storage key, ciphertext rewrite or chain-specific record is needed: older records retain existing enabled behavior. Account rename/reorder/import paths preserve existing records. The trusted `gridPlusSet7702Enabled` route updates only the selected record under the shared account/secret locks. Disabling leaves existing delegation and permission grants installed onchain; revoke delegation remains available.
+
+### WalletConnect accounts
+
+New `accounts` rows of type `walletConnect` contain a `sessionBinding` digest
+of the remote session topic. Existing rows require no migration. Sign Client
+owns the session material in its SDK store under the `walletchan-signer-`
+prefix with the wallet reset namespace. Missing session data requires
+reconnection. Pending QR attempts are held in worker memory only.
+
+`walletConnectSignerFlights` is a local list of request kind, ID, account ID,
+worker generation and start time. Write it before consuming the pending
+review and remove it after result publication. A new worker reconciles
+older entries without resubmitting. Never persist private signing inputs in
+this list. An absent list means no interrupted operations.
+
+Remote batch prompts include `remoteMode`. Existing bundle rows may carry
+`remote` with outbound ID, account ID, session binding and call count until
+terminal status. A sequential bundle stores optional `remoteSequence`
+with the total call count and last submitted call fingerprint. Its
+`tracking` flag hands receipt reads to recovery after timeout or restart.
+Drop this field at settlement. History rows can carry a `remoteCallFingerprint` for receipt
+verification after calldata compaction. These additions are optional for
+existing records and require no migration.

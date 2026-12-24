@@ -19,6 +19,7 @@ test("Add account presents wallet types in the intended setup order", async () =
     'type: "ledger"',
     'type: "safe"',
     'type: "bankr"',
+    'type: "walletConnect"',
   ].map((entry) => source.indexOf(entry));
 
   assert.ok(positions.every((position) => position >= 0));

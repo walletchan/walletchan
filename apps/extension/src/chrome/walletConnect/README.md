@@ -7,7 +7,7 @@ compatibility family. Review implementation in this order:
    account, and metadata policy without SDK ownership. `signatureMethodPolicy.ts`
    rejects deprecated signature methods before pending-request preparation.
 2. `storage.ts`, `protocol.ts`, `outbox.ts` — durable remote-request claims,
-   first terminal responses, and replay/removal ordering.
+   batch submission tracking, first terminal responses, and replay/removal ordering.
 3. `pendingRequests.ts`, `batchRequests.ts`, `rpcRequests.ts` — transaction,
    signature, ERC-5792, and safe RPC method adapters.
 4. `requestRouter.ts` — claimed session-request dispatch after validation and
@@ -24,7 +24,7 @@ Storage key names, namespace rotation, SDK listener generation checks, and
 terminal-response persistence are compatibility boundaries. Folder moves must
 not alter them.
 
-Unresolved transaction, signature, and ERC-7715 permission routes are durable
+Unresolved transaction, batch, signature, and ERC-7715 permission routes are durable
 until the user decides or the WalletConnect session is explicitly terminated.
 Only pre-prompt intake claims and already-terminal response routes have bounded
 retention so abandoned transport metadata cannot consume capacity forever.

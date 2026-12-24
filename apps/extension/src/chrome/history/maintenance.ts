@@ -4,11 +4,23 @@ import {
   removeHistoryTransactions,
 } from "./database";
 import {
+  getTxById,
   getTxHistory,
   notifyTxHistoryUpdated,
   TX_HISTORY_LOCK_KEY,
   updateTxInHistory,
 } from "./repository";
+
+/** A declined wallet prompt never produced a transaction. Keep any broadcast record. */
+export async function discardRejectedWalletTransaction(id: string): Promise<void> {
+  await withStorageLock(TX_HISTORY_LOCK_KEY, async () => {
+    const tx = await getTxById(id);
+    if (tx?.accountType !== "walletConnect" || tx.txHash ||
+        (tx.status !== "processing" && !(tx.status === "failed" && tx.broadcastUncertain))) return;
+    await removeHistoryTransactions([id]);
+    notifyTxHistoryUpdated();
+  });
+}
 
 /** Fail abandoned processing entries without touching receipt-owned recovery. */
 export async function cleanupStaleProcessingTxs(
@@ -21,7 +33,9 @@ export async function cleanupStaleProcessingTxs(
     if (tx.status === "processing" && now - tx.createdAt > maxAgeMs) {
       await updateTxInHistory(tx.id, {
         status: "failed",
-        error: "Transaction timed out",
+        ...(tx.accountType === "walletConnect"
+          ? { broadcastUncertain: true, error: "Wallet response interrupted. Check your wallet before retrying." }
+          : { error: "Transaction timed out" }),
         completedAt: now,
       });
     }

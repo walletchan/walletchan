@@ -13,6 +13,7 @@ export function getWalletTypeLabel(
   account: Account,
   seedGroupMap: Map<string, string>,
 ) {
+  if (account.type === "walletConnect") return "WalletConnect";
   if (account.type === "bankr") return "Bankr API";
   if (account.type === "privateKey") return "Private key";
   if (account.type === "seedPhrase") {
@@ -29,6 +30,7 @@ export function getWalletTypeLabel(
 
 export function getAccountSettingsTypeLabel(account: Account): string {
   switch (account.type) {
+    case "walletConnect": return "WalletConnect";
     case "bankr":
       return "Bankr";
     case "privateKey":

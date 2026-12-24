@@ -17,6 +17,7 @@ export async function handleConfirmBatchTransaction(
   forceInclusion?: boolean,
   feePaymentToken?: "native" | "token",
   feePaymentQuoteId?: string,
+  reviewedRemoteMode?: string,
 ): Promise<{ success: boolean; error?: string }> {
   if (processingBundleIds.has(bundleId)) {
     return { success: false, error: "Bundle already being processed" };
@@ -26,6 +27,14 @@ export async function handleConfirmBatchTransaction(
   if (!pending) return { success: false, error: "Batch request not found" };
   if (pending.intakeStatus === "validating") {
     return { success: false, error: "Batch request is still being validated" };
+  }
+  if (pending.accountType === "walletConnect") {
+    if (forceInclusion || feePaymentToken === "token") return { success: false, error: "Unsupported payment mode" };
+    if (!reviewedRemoteMode || reviewedRemoteMode !== pending.remoteMode) {
+      return { success: false, error: "Wallet capabilities changed. Review the updated batch." };
+    }
+    const { confirmRemoteBatch } = await import("../walletConnectSigner/batch");
+    return confirmRemoteBatch(pending);
   }
   if (pending.privacyRagequitMeta) {
     if (forceInclusion || feePaymentToken === "token") {

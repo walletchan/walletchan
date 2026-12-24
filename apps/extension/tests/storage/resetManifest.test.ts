@@ -49,6 +49,7 @@ test("wallet reset local and sync manifests retain their exact released keys", (
     "pendingAddChainRequests",
     "dappPermissions",
     "pendingDappConnectionRequests",
+    "walletConnectSignerFlights",
     "walletConnectPendingRequests",
     "walletConnectChainId",
     "crossDappBatch",

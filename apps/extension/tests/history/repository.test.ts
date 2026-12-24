@@ -125,6 +125,16 @@ test("IndexedDB history migrates, compacts, pages, hydrates, and protects active
     assert.deepEqual((await repository.getTxHistoryPage({ limit: 1 })).items[0].sendTokens, selected);
     assert.deepEqual((await repository.getTxById("batch"))?.sendTokens, selected);
 
+    const remote = transaction("remote", { accountType: "walletConnect" });
+    await repository.addTxToHistory(remote);
+    await maintenance.discardRejectedWalletTransaction(remote.id);
+    assert.equal(await repository.getTxById(remote.id), null);
+    await repository.addTxToHistory({ ...remote, txHash: legacy.txHash, status: "pending" });
+    await maintenance.discardRejectedWalletTransaction(remote.id);
+    assert.equal((await repository.getTxById(remote.id))?.txHash, legacy.txHash);
+    await maintenance.discardRejectedWalletTransaction("older");
+    assert.equal((await repository.getTxById("older"))?.status, "processing");
+
     await maintenance.clearTxHistoryForAddresses([ADDRESS_A]);
     assert.deepEqual(await repository.getTxHistory(), []);
     await database.resetHistoryDatabaseConnectionForTests();

@@ -1,6 +1,7 @@
 import { WCHAN_SWAP } from "@/components/Staking/constants";
 import { BunkerAppSurface } from "@/app/BunkerAppSurfaces";
 import { useBunkerNavigation } from "@/app/hooks/useBunkerNavigation";
+import { holdsWalletReview } from "@/app/hooks/useWalletConnectReview";
 import { useResolvedTransactionNavigation } from "@/app/hooks/useResolvedTransactionNavigation";
 import { useSafeRequestNavigation } from "@/app/hooks/useSafeRequestNavigation";
 import { loadInitialSafeProposals } from "@/app/initialSafeRequests";
@@ -187,6 +188,10 @@ function App() {
   // User-assembled cross-dapp batch (Bankr/impersonator accounts only).
   // Single batch at a time, locked to the from + chainId of whatever was added first.
   const [crossDappBatch, setCrossDappBatch] = useState<CrossDappBatch | null>(null);
+  const [showSignedMessage, setShowSignedMessage] = useState(false);
+  useEffect(() => {
+    if (view !== "main") setShowSignedMessage(false);
+  }, [view]);
   const [activityTabTrigger, setActivityTabTrigger] = useState(0);
   const [holdingsTabTrigger, setHoldingsTabTrigger] = useState(0);
   const [homeScrollReset, setHomeScrollReset] = useState(0);
@@ -1174,9 +1179,12 @@ function App() {
           if (stillPresent && stillPresent !== selectedTxRequest) {
             setSelectedTxRequest(stillPresent);
           }
-          // If the currently selected tx was removed, clear it
+          // WalletConnect consumes the prompt before dispatch. Let the resolution
+          // hook check the matching signer flight before leaving this review.
+          const deferToSigner = view === "txConfirm" && selectedTxRequest?.accountType === "walletConnect" &&
+            !rejectingTxIdsRef.current.has(selectedTxRequest.id);
           if (
-            selectedTxRequest &&
+            selectedTxRequest && !deferToSigner &&
             !updated.find((r) => r.id === selectedTxRequest.id)
           ) {
             const wasUserRejected = rejectingTxIdsRef.current.delete(
@@ -1228,7 +1236,7 @@ function App() {
           setPendingSignatureRequests(updated);
           // If the currently selected sig was removed, clear it
           if (
-            selectedSignatureRequest &&
+            selectedSignatureRequest && !holdsWalletReview("sig", selectedSignatureRequest.id) &&
             !updated.find((r) => r.id === selectedSignatureRequest.id)
           ) {
             if (updated.length > 0) {
@@ -1241,7 +1249,7 @@ function App() {
               } else {
                 setSelectedSignatureRequest(null);
                 // Skip "main" routing when tx/batch/crossDappBatch requests
-                // remain — handleSignatureCancelled will navigate directly to
+                // remain — finishSignatureReview will navigate directly to
                 // the next view, avoiding a visible signatureConfirm→main→next
                 // intermediate slide.
                 const hasOtherPending =
@@ -1304,7 +1312,7 @@ function App() {
             setSelectedBatchRequest(stillPresent);
           }
           if (
-            selectedBatchRequest &&
+            selectedBatchRequest && !holdsWalletReview("batchTx", selectedBatchRequest.id) &&
             !updated.find((r) => r.id === selectedBatchRequest.id)
           ) {
             const wasUserRejected = rejectingBatchIdsRef.current.delete(
@@ -1943,7 +1951,7 @@ function App() {
     isFullscreenTab,
   ]);
 
-  const handleSignatureCancelled = useCallback(async () => {
+  const finishSignatureReview = useCallback(async (signedRemotely = false) => {
     // Pre-nav has already routed to an adjacent pending request; skip
     // fallback routing so we don't stack transitions.
     if (preNavigatedRef.current) {
@@ -1978,6 +1986,10 @@ function App() {
           setSelectedErc7715PermissionRequest(permissionReqs[0]);
           setView("erc7715PermissionConfirm");
         } else if (isInSidePanel || isFullscreenTab) {
+          if (signedRemotely) {
+            requestActivity();
+            setShowSignedMessage(true);
+          }
           setSelectedSignatureRequest(null);
           setView("main");
         } else {
@@ -1987,7 +1999,7 @@ function App() {
     }
   // Signature completion fallback routing reads the current pending-request helpers.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedSignatureRequest?.id, isInSidePanel, isFullscreenTab]);
+  }, [selectedSignatureRequest?.id, isInSidePanel, isFullscreenTab, requestActivity]);
 
   const handleErc7715PermissionCancelled = useCallback(async () => {
     if (preNavigatedRef.current) {
@@ -3155,10 +3167,10 @@ function App() {
                   setView("main");
                 }
               }}
-              onCancelled={handleSignatureCancelled}
+              onCancelled={() => finishSignatureReview()}
               onRejectAll={handleRejectAll}
               onBeforeCancel={navigateToAdjacentRequest}
-              onConfirmed={handleSignatureCancelled}
+              onConfirmed={() => finishSignatureReview(selectedSignatureRequest.accountType === "walletConnect")}
               onNavigate={(direction) => {
                 const currentIdx = combinedRequests.findIndex(
                   (r) =>
@@ -3490,6 +3502,7 @@ function App() {
                   ) : undefined
                 }
                 activityTabTrigger={activityTabTrigger}
+                initialActivityView={showSignedMessage ? "signatures" : "transactions"}
                 activitySupplement={activeAccount?.type === "safe" ? (filterChainId, onVisibilityChange) => (
                   <SafeHomeActivity
                     accountId={activeAccount.id}

@@ -1,3 +1,4 @@
+import { WalletConnectReconnectModal } from "@/components/AddAccount/WalletConnectReconnectModal";
 import { GridPlusReconnect, GRIDPLUS_DISCONNECTED } from "@/components/GridPlus/GridPlusReconnect";
 import { isHardwareAccountType } from "@/chrome/hardware/accountCapabilities";
 import { SponsoredConfirmationScreen } from "../Rescue/SponsoredCalls";
@@ -126,7 +127,7 @@ function TransactionConfirmation({
       transactionNonce.retry(); setFeePaymentQuote(null);
     },
   });
-  const isLedgerWaiting = (isHardwareAccountType(accountType)) && actions.state === "submitting";
+  const isLedgerWaiting = (isHardwareAccountType(accountType) || accountType === "walletConnect") && actions.state === "submitting";
   const reconnect = accountType === "gridplus" && actions.state === "error" && actions.error === GRIDPLUS_DISCONNECTED && txRequest.accountId;
   const replacementGasError = replacementGasSelectionError(
     replacement,
@@ -219,6 +220,7 @@ function TransactionConfirmation({
   );
 
   return (
+    <>
     <SponsoredConfirmationScreen
       title={screenTitle}
       onBack={onBack}
@@ -365,7 +367,7 @@ function TransactionConfirmation({
           onFeePaymentQuoteChange={setFeePaymentQuote}
         />
       }
-      actionNotice={!reconnect && (actions.error || review.simulationUnavailable || accountType === "impersonator" || isLedgerWaiting) ?
+      actionNotice={!reconnect && (actions.walletRejected || actions.error || review.simulationUnavailable || accountType === "impersonator" || isLedgerWaiting) ?
         <TransactionActionNotice actions={actions} accountType={accountType} simulationUnavailable={review.simulationUnavailable}
           canSendImpersonatedTransaction={canSendImpersonatedTransaction} hardwareWaiting={isLedgerWaiting} /> : undefined}
       sponsorship={rescueAccount && {
@@ -386,6 +388,10 @@ function TransactionConfirmation({
           : rejectButton
       }
     />
+      {accountType === "walletConnect" && actions.disconnected === txRequest.id && (
+        <WalletConnectReconnectModal key={txRequest.id} request={txRequest} onClose={actions.closeReconnect} />
+      )}
+    </>
   );
 }
 

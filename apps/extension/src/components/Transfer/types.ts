@@ -2,6 +2,7 @@ import type { PortfolioToken } from "@/chrome/portfolio/api";
 import type { Account } from "@/chrome/types";
 
 export type TransferAccountType =
+  | "walletConnect"
   | "bankr"
   | "privateKey"
   | "seedPhrase"

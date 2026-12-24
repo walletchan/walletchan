@@ -1,3 +1,4 @@
+import { useWalletConnectReview } from "@/app/hooks/useWalletConnectReview";
 import { useEffect, useRef, useState } from "react";
 import type { GasOverrides } from "@/chrome/txHandlers";
 import type { PendingTxRequest } from "@/chrome/requests/pendingTxStorage";
@@ -49,6 +50,8 @@ export function useTransactionActions({
   onRetryReview,
 }: UseTransactionActionsOptions) {
   const [state, setState] = useState<ConfirmationState>("ready");
+  const wallet = useWalletConnectReview("tx", txRequest.id, accountType === "walletConnect");
+  const [disconnected, setDisconnected] = useState<string>();
   const [error, setError] = useState("");
   const [isRejecting, setIsRejecting] = useState(false);
   const [isAddingToBatch, setIsAddingToBatch] = useState(false);
@@ -119,6 +122,7 @@ export function useTransactionActions({
   const handleConfirm = async () => {
     if (retryLocked.current || state === "submitting" || isRejecting) return;
     void playInteractionSound("transactionConfirm");
+    wallet.begin();
     setState("submitting");
     setError("");
     const isPrivacyOperation = !!(
@@ -130,6 +134,7 @@ export function useTransactionActions({
     const messageType =
       accountType === "impersonator" && canSendImpersonatedTransaction
         ? "confirmImpersonatedTransaction"
+        : accountType === "walletConnect" ? "confirmTransaction"
         : accountType === "keycardShell" ? "confirmTransactionAsyncKeycardShell"
         : accountType === "ledger"
         ? "confirmTransactionAsyncLedger"
@@ -175,6 +180,7 @@ export function useTransactionActions({
       },
       (result: { success: boolean; error?: string } | undefined) => {
         const transportError = chrome.runtime.lastError?.message;
+        if (wallet.settle(transportError || result?.error)) return setState("ready");
         if (!transportError && result?.success) {
           if (shouldForceInclusion) setState("forceInclusion");
           else if (isInSidePanel) onConfirmed();
@@ -182,6 +188,9 @@ export function useTransactionActions({
             setState("sent");
             setTimeout(() => window.close(), 1000);
           }
+        } else if (!transportError && accountType === "walletConnect" && txRequest.accountId && txRequest.accountAddress && result?.error?.startsWith("Reconnect ")) {
+          setDisconnected(txRequest.id);
+          setState("ready");
         } else {
           setError(transportError || result?.error || "Failed to submit transaction");
           setState("error");
@@ -216,6 +225,7 @@ export function useTransactionActions({
   };
 
   return {
+    walletRejected: wallet.rejected, disconnected, closeReconnect: () => setDisconnected(undefined),
     error,
     handleAddToBatch,
     handleConfirm,

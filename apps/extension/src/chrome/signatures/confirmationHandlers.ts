@@ -11,7 +11,8 @@ import {
   beginPendingRequestEffectLease,
   guardPendingRequestEffectLease,
 } from "../requests/pendingRequestResolution";
-import { removePendingSignatureRequest } from "../requests/pendingSignatureStorage";
+import { isWalletRejection } from "../walletConnectSigner/rejection";
+import { removePendingSignatureRequest, savePendingSignatureRequest } from "../requests/pendingSignatureStorage";
 import { revalidatePendingSignatureBeforeRelease } from "../requests/pendingSignatureRelease";
 import type { SignatureResult } from "../transactions/runtime";
 import {
@@ -40,6 +41,15 @@ export async function handleConfirmSignatureRequest(
   if (!preflight.ok) return preflight.result;
   const { account } = preflight.value;
 
+  if (account.type === "walletConnect") {
+    try {
+      const { prepareRemoteSignature } = await import("../walletConnectSigner/signature");
+      const sign = await prepareRemoteSignature(account, preflight.value.pending);
+      return executeSignature(sigId, preflight.value, sign);
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : "Wallet unavailable" };
+    }
+  }
   if (account.type !== "privateKey" && account.type !== "seedPhrase") {
     return {
       success: false,
@@ -89,16 +99,21 @@ export async function handleConfirmSignatureRequest(
     }
   }
 
-  return executeLocalSignature(sigId, preflight.value, privateKey);
+  const { method, params, chainId } = preflight.value.pending.signature;
+  return executeSignature(sigId, preflight.value, () => localSignatureRequest(privateKey, method, params, chainId));
 }
 
-async function executeLocalSignature(
+async function executeSignature(
   sigId: string,
   prepared: PreparedSignatureConfirmation,
-  privateKey: `0x${string}`,
+  sign: () => Promise<string>,
 ): Promise<SignatureResult> {
   const { pending, account } = prepared;
   try {
+    if (account.type === "walletConnect") {
+      const { beginFlight } = await import("../walletConnectSigner/flights");
+      await beginFlight("sig", sigId, account.id);
+    }
     await removePendingSignatureRequest(sigId);
 
     const authorization =
@@ -119,15 +134,16 @@ async function executeLocalSignature(
       let signature: string;
       try {
         effectGuard.beginEffect();
-        signature = await localSignatureRequest(
-          privateKey,
-          pending.signature.method,
-          pending.signature.params,
-          pending.signature.chainId,
-        );
+        signature = await sign();
         effectGuard.settleEffect();
       } catch (error) {
         effectGuard.settleEffect();
+        if (account.type === "walletConnect" && error instanceof Error && isWalletRejection(error.message)) {
+          const auth = await enforcePendingRequestAuthorizationAtConfirmation("signature", pending);
+          if (!auth.authorized) return { success: false, error: auth.error };
+          await savePendingSignatureRequest({ ...pending, accountId: account.id, accountType: account.type, accountAddress: account.address });
+          return { success: false, error: error.message };
+        }
         throw error;
       }
       const history = await prepareSignatureHistory(pendingSignatureHistoryEntry(pending, account));

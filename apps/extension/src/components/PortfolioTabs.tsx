@@ -65,6 +65,7 @@ interface PortfolioTabsProps {
   connectedDappChainId?: number | null;
   connectedDappTabId?: number | null;
   chainRelinkRequest?: PortfolioChainRelinkRequest | null;
+  initialActivityView?: "transactions" | "signatures";
   activityTabTrigger?: number;
   holdingsTabTrigger?: number;
   refreshTrigger?: number;
@@ -84,12 +85,12 @@ interface PortfolioTabsProps {
 /** Delay before refreshing balances after onchain tx confirmation (ms) */
 const POST_CONFIRM_REFRESH_DELAY = 3000;
 
-export default function PortfolioTabs({ address, accounts = [], connectedDappChainId = null, connectedDappTabId = null, chainRelinkRequest = null, activityTabTrigger = 0, holdingsTabTrigger = 0, refreshTrigger = 0, onTokenClick, onSwapClick, onRpcIssuesChange, onTransactionClick, modeToggle, quickActions, activitySupplement, onChainBalancesChange, onHideTokens }: PortfolioTabsProps) {
+export default function PortfolioTabs({ address, accounts = [], connectedDappChainId = null, connectedDappTabId = null, chainRelinkRequest = null, initialActivityView, activityTabTrigger = 0, holdingsTabTrigger = 0, refreshTrigger = 0, onTokenClick, onSwapClick, onRpcIssuesChange, onTransactionClick, modeToggle, quickActions, activitySupplement, onChainBalancesChange, onHideTokens }: PortfolioTabsProps) {
   // On (re)mount, default to whichever tab was most recently requested by the parent.
   // activityTabTrigger increments after a tx is initiated; holdingsTabTrigger
   // increments when the user backs out of send/swap without submitting.
   const [tabIndex, setTabIndex] = useState(activityTabTrigger > holdingsTabTrigger ? 2 : 0);
-  const activity = useActivityView(tabIndex === 2);
+  const activity = useActivityView(tabIndex === 2, initialActivityView);
   const tabIndexRef = useRef(tabIndex);
   tabIndexRef.current = tabIndex;
   const portfolioRootRef = useRef<HTMLDivElement>(null);

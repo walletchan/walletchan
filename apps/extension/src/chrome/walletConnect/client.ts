@@ -5,7 +5,7 @@ import {
   WALLETCHAN_SITE_URL,
 } from "@/constants/externalUrls";
 import type { WalletConnectProposalRejection } from "@/types/walletConnect";
-import { flushWalletConnectTerminalResponses } from "./outbox";
+import { flushWalletConnectTerminalResponses, watchBatchSubmissions } from "./outbox";
 import {
   cancelPendingRequestsForWalletConnectTopic,
   finalizeWalletConnectTopicTermination,
@@ -29,7 +29,7 @@ import { handleWalletConnectSessionProposal } from "./sessionProposal";
 type WalletKitInstance = Awaited<ReturnType<typeof WalletKit.init>>;
 
 const DEFAULT_PROJECT_ID = "56262dba600174595278ffdf73ceb06f";
-const PROJECT_ID =
+export const PROJECT_ID =
   import.meta.env.VITE_WALLETCONNECT_PROJECT_ID ||
   import.meta.env.VITE_WC_PROJECT_ID ||
   DEFAULT_PROJECT_ID;
@@ -45,10 +45,11 @@ let listenerRegistration:
       proposal: (proposal: any) => void;
       request: (request: any) => void;
       deleted: (event: any) => void;
+      stopWatchingBatches: () => void;
     }
   | undefined;
 
-async function getWalletConnectStorageNamespace(): Promise<
+export async function getWalletConnectStorageNamespace(): Promise<
   string | undefined
 > {
   const stored = await chrome.storage.local.get(
@@ -113,6 +114,7 @@ function broadcastProposalRejected(
 function detachWalletKitListeners(): void {
   if (!listenerRegistration) return;
   const current = listenerRegistration;
+  current.stopWatchingBatches();
   current.kit.off("session_proposal", current.proposal);
   current.kit.off("session_request", current.request);
   current.kit.off("session_delete", current.deleted);
@@ -158,7 +160,8 @@ function attachWalletKitListeners(
       }
     })();
   };
-  listenerRegistration = { kit, proposal, request, deleted };
+  const stopWatchingBatches = watchBatchSubmissions(kit, () => generation === walletConnectGeneration);
+  listenerRegistration = { kit, proposal, request, deleted, stopWatchingBatches };
   kit.on("session_proposal", proposal);
   kit.on("session_request", request);
   kit.on("session_delete", deleted);
@@ -172,6 +175,8 @@ export async function resetWalletConnectForWalletReset(): Promise<
   const operation = (async () => {
     walletConnectGeneration += 1;
     stopWalletConnectKeepalive();
+    const { resetSigner } = await import("../walletConnectSigner/pairing");
+    resetSigner();
 
     const currentKit = walletKit;
     detachWalletKitListeners();

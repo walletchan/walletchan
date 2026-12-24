@@ -2,6 +2,7 @@ import type { CrossDappBatch } from "@/chrome/crossDappBatch/storage";
 import type { PendingTxRequest } from "@/chrome/requests/pendingTxStorage";
 
 export type TransactionAccountType =
+  | "walletConnect"
   | "bankr"
   | "privateKey"
   | "seedPhrase"

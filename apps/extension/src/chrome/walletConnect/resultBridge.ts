@@ -55,7 +55,8 @@ export async function completeWalletConnectRequestIfNeeded(
       await rejectRoutedSessionRequest(
         kit,
         args,
-        /reject|cancel/i.test(error) ? 4001 : -32000,
+        pending.kind === "batch" && typeof result.code === "number"
+          ? result.code : /reject|cancel/i.test(error) ? 4001 : -32000,
         error,
       );
     }

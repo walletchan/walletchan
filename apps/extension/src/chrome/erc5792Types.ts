@@ -71,6 +71,9 @@ export interface PendingBatchTxRequest {
   chainName: string;
   chainId: number;
   timestamp: number;
+  remoteMode?: "atomic" | "native" | "sequential";
+  /** Confirmed prefix omitted from the remaining calls after a wallet rejection. */
+  remoteCompleted?: number;
   /**
    * Present only while intake is completing async authorization/capability
    * checks. The renderer may show the reviewed calls immediately, but every
@@ -78,7 +81,7 @@ export interface PendingBatchTxRequest {
    */
   intakeStatus?: "validating";
   /** Account type at time of request — determines atomic vs non-atomic path */
-  accountType?: "bankr" | "impersonator" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus";
+  accountType?: "walletConnect" | "bankr" | "impersonator" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus";
   /** Non-secret ciphertext-generation binding for Bankr signer requests. */
   bankrCredentialTag?: string;
   // SECURITY: trusted context captured at request arrival. Optional on the
@@ -123,6 +126,9 @@ export const BUNDLE_STATUS = {
 } as const;
 
 export interface BundleStatus {
+  /** Last submitted sequential call. Only restart/timeout hands polling to the bundle tracker. */
+  remoteSequence?: { count: number; fingerprint: string; tracking?: boolean };
+  remote?: { accountId: string; binding: string; id: string; count: number };
   id: string;
   chainId: number;
   status: number;

@@ -1,3 +1,4 @@
+import WalletConnectLogoIcon from "./WalletConnectLogoIcon";
 import { shellBrand } from "@/components/KeycardShell/brand";
 import { HardwareWalletLogo } from "@/components/HardwareWallet/HardwareWalletLogo";
 import { GridPlusLogo } from "@/components/GridPlus/GridPlusLogo";
@@ -21,6 +22,7 @@ import { TrezorLogo } from "@/components/Trezor/TrezorLogo";
 import { TREZOR_BUILD_ENABLED } from "@/app/buildFeatures";
 
 export type AccountType =
+  | "walletConnect"
   | "bankr"
   | "privateKey"
   | "seedPhrase"
@@ -94,6 +96,13 @@ const accountTypes = [
     icon: null,
     iconBg: "transparent",
     iconColor: "fg.primary",
+  },
+  {
+    type: "walletConnect" as const,
+    title: "WalletConnect",
+    icon: WalletConnectLogoIcon,
+    iconBg: "status.info.bg",
+    iconColor: "status.info.fg",
   },
 ];
 

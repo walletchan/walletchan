@@ -9,6 +9,7 @@ import {
   getActivityStatusModel,
   groupActivityByDate,
   isShieldActivityTransaction,
+  needsWalletConnectCheck,
 } from "../../src/components/Activity/activityModel";
 import { buildActivityAddressLabels, getBatchSendIdentity, isGroupedSwap } from "../../src/components/Activity/activityIdentityModel";
 import { isTransactionVisibleInActivityScope } from "../../src/components/Activity/activityScopeModel";
@@ -26,6 +27,15 @@ const transaction = (
     tx: { from: "0x0000000000000000000000000000000000000001" },
     ...overrides,
   }) as CompletedTransaction;
+
+test("only unresolved WalletConnect failures prompt a wallet check", () => {
+  const tx = transaction({ accountType: "walletConnect", status: "failed", broadcastUncertain: true });
+  assert.equal(needsWalletConnectCheck(tx), true);
+  assert.equal(needsWalletConnectCheck({ ...tx, broadcastUncertain: false }), false);
+  assert.equal(needsWalletConnectCheck({ ...tx, status: "pending" }), false);
+  assert.equal(needsWalletConnectCheck({ ...tx, status: "success" }), false);
+  assert.equal(needsWalletConnectCheck({ ...tx, accountType: "privateKey" }), false);
+});
 
 test("activity amount formatting stays compact without losing ordinary precision", () => {
   assert.equal(formatActivityAmount("1234.5000009"), "1,234.5");

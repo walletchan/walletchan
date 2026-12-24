@@ -34,6 +34,8 @@ export async function handleWalletConnectPair(uri: string) {
     return { success: false, error: "Enter a valid WalletConnect URI" };
   }
   try {
+    const { isOwnProposal } = await import("../walletConnectSigner/pairing");
+    if (isOwnProposal(trimmed)) return { success: false, error: "Scan this code with a different wallet" };
     const kit = await ensureWalletKit();
     await kit.core.pairing.pair({ uri: trimmed });
     return { success: true };

@@ -162,7 +162,7 @@ test("aged batches remain confirmable for Bankr, private-key, and seed accounts"
     const local = await server.ssrLoadModule("/src/chrome/batch/batchLocalConfirmation.ts");
     const bankr = await server.ssrLoadModule("/src/chrome/batch/batchBankrExecution.ts");
     const address = `0x${"11".repeat(20)}`;
-    const queue = (type: "bankr" | "privateKey" | "seedPhrase", id: string) => {
+    const queue = (type: "bankr" | "privateKey" | "seedPhrase" | "walletConnect", id: string) => {
       hooks.processing.clear();
       hooks.dispatched = [];
       hooks.account = { id: `${type}-account`, type, address };
@@ -203,6 +203,18 @@ test("aged batches remain confirmable for Bankr, private-key, and seed accounts"
         assert.equal(hooks.pending, null);
       });
     }
+
+    await t.test("a stale WalletConnect confirmation cannot dispatch the refreshed execution mode", async () => {
+      queue("walletConnect", "reconnected");
+      hooks.pending.remoteMode = "native";
+      const result = await bankr.handleConfirmBatchTransaction(
+        "reconnected", "", undefined, false, "native", undefined, "sequential",
+      );
+      assert.equal(result.success, false);
+      assert.match(result.error, /Review the updated batch/);
+      assert.equal(hooks.pending.remoteMode, "native");
+      assert.deepEqual(hooks.dispatched, []);
+    });
 
     await t.test("aged Bankr batch remains confirmable", async () => {
       queue("bankr", "aged-bankr");
