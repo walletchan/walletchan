@@ -86,6 +86,19 @@ async function readCurrentStore(): Promise<PortfolioHoldingsCacheStore> {
   );
 }
 
+/** Read and validate the shared store once for a multi-address view. */
+export async function getPortfolioHoldingsSnapshots(keys: string[]) {
+  const { entries } = await readCurrentStore();
+  const result = new Map<string, PortfolioHoldingsCacheSnapshot>();
+  for (const key of keys) {
+    const entry = entries[key];
+    if (entry && hasSnapshotContent(entry) && isFreshSnapshot(entry, Date.now())) {
+      result.set(key, entry);
+    }
+  }
+  return result;
+}
+
 export async function getPortfolioHoldingsSnapshot(
   cacheKey: string,
 ): Promise<PortfolioHoldingsCacheSnapshot | null> {

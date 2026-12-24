@@ -66,12 +66,13 @@ const SwapIcon = (props: IconProps) => (
 );
 
 interface TokenIdentityProps {
+  unified?: boolean;
   token: PortfolioToken;
   chainName: string;
   resolveLogo: (url: string | undefined) => string | undefined;
 }
 
-function TokenIdentity({ token, chainName, resolveLogo }: TokenIdentityProps) {
+export function TokenIdentity({ token, chainName, resolveLogo, unified }: TokenIdentityProps) {
   return (
     <ListItemMedia position="relative">
       <Flex
@@ -100,7 +101,7 @@ function TokenIdentity({ token, chainName, resolveLogo }: TokenIdentityProps) {
           </Text>
         )}
       </Flex>
-      <Flex
+      {!unified && <Flex
         position="absolute"
         right="-4px"
         bottom="-2px"
@@ -119,7 +120,7 @@ function TokenIdentity({ token, chainName, resolveLogo }: TokenIdentityProps) {
           size="10px"
           withChip
         />
-      </Flex>
+      </Flex>}
     </ListItemMedia>
   );
 }

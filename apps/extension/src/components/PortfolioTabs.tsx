@@ -12,27 +12,19 @@ import {
 import {
   Box,
   HStack,
-  Input,
-  InputGroup,
-  InputLeftElement,
-  InputRightElement,
   Text,
   IconButton,
   useDisclosure,
   Button,
   VStack,
 } from "@chakra-ui/react";
-import { ChevronDownIcon, CloseIcon, RepeatIcon, SearchIcon, WarningTwoIcon } from "@chakra-ui/icons";
+import { RepeatIcon, WarningTwoIcon } from "@chakra-ui/icons";
 import ActivityHistory from "@/components/SignatureHistory/ActivityHistory";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
 import type { CompletedTransaction } from "@/chrome/txHistoryStorage";
 import AddTokenModal from "@/components/AddTokenModal";
 import TokenHoldings, { type TokenHoldingsStateSnapshot } from "@/components/TokenHoldings";
-import ChainIcon from "@/components/ChainIcon";
-import { useNetworks } from "@/contexts/NetworksContext";
-import { getVisibleChains } from "@/lib/chains";
-import { NetworkSelectorScreen } from "@/components/shared/NetworkSelector";
-import { FullScreenPickerLayer } from "@/components/FullScreenPickerLayer";
+import { PortfolioFilters } from "@/components/Portfolio/PortfolioFilters";
 import {
   createPortfolioChainFilterState,
   manuallySelectPortfolioChain,
@@ -104,18 +96,12 @@ export default function PortfolioTabs({ address, accounts = [], connectedDappCha
   const addTokenModal = useDisclosure();
   const portfolioActions = useDisclosure();
   const portfolioActionsButtonRef = useRef<HTMLButtonElement>(null);
-  const { networksInfo } = useNetworks();
-  const visibleChains = getVisibleChains(networksInfo);
   const [chainFilterState, setChainFilterState] = useState(() =>
     createPortfolioChainFilterState(connectedDappChainId),
   );
   const filterChainId = chainFilterState.filterChainId;
-  const selectedChain = filterChainId !== null ? visibleChains.find((c) => c.chainId === filterChainId) : null;
-  const [isChainMenuOpen, setIsChainMenuOpen] = useState(false);
-  const [isAssetSearchOpen, setIsAssetSearchOpen] = useState(false);
   const [hasSupplementalActivity, setHasSupplementalActivity] = useState(false);
-  const [assetSearchQuery, setAssetSearchQuery] = useState("");
-  const assetSearchInputRef = useRef<HTMLInputElement>(null);
+  const [assetSearchQuery, setAssetSearchQuery] = useState<string | null>(null);
   const { unifyBalances, setUnifyBalances } = useUnifyPortfolioBalances();
   const { followDappNetwork, setFollowDappNetwork } = useFollowDappNetwork();
   const connectedDappChainIdRef = useRef(connectedDappChainId);
@@ -232,8 +218,7 @@ export default function PortfolioTabs({ address, accounts = [], connectedDappCha
 
   useEffect(() => {
     if (tabIndex === 0) return;
-    setIsAssetSearchOpen(false);
-    setAssetSearchQuery("");
+    setAssetSearchQuery(null);
   }, [tabIndex]);
 
   // Listen for balance-relevant tx updates from background and auto-refresh
@@ -304,96 +289,29 @@ export default function PortfolioTabs({ address, accounts = [], connectedDappCha
 
   const portfolioControls = (
     <VStack align="stretch" spacing={2} mt={tabIndex === 0 ? 1 : 0} mb={2}>
-      <HStack justify="space-between" align="center" minH="36px">
-        <Button
-          variant="ghost"
-          size="sm"
-          minH="36px"
-          h="36px"
-          px={2.5}
-          color="fg.primary"
-          _hover={{ bg: "surface.raisedHover" }}
-          _active={{ transform: "none", bg: "surface.raisedHover" }}
-          leftIcon={
-            selectedChain ? (
-              <ChainIcon
-                chainId={selectedChain.chainId}
-                chainName={selectedChain.name}
-                size="16px"
-                withChip
-              />
-            ) : undefined
-          }
-          rightIcon={<ChevronDownIcon />}
-          onClick={() => setIsChainMenuOpen(true)}
-        >
-          {selectedChain?.name ?? "All networks"}
-        </Button>
-
+      <PortfolioFilters
+        filterChainId={filterChainId}
+        chainTotals={holdingsState?.hideValue ? undefined : holdingsState?.chainTotals}
+        onSelect={selectPortfolioChain}
+        search={tabIndex === 0 && holdingsState ? "assets" : undefined}
+        query={assetSearchQuery}
+        onQuery={setAssetSearchQuery}
+      >
         {tabIndex === 2 && <ActivityViewMenu view={activity.view} onChange={activity.setView} />}
         {tabIndex < 2 && holdingsState && (
-          <HStack spacing={0} align="center">
-            {tabIndex === 0 && !isAssetSearchOpen && (
-              <IconButton
-                aria-label="Search assets"
-                icon={<SearchIcon boxSize="16px" />}
-                size="sm"
-                variant="ghost"
-                color="fg.secondary"
-                _hover={{ color: "fg.primary", bg: "surface.raisedHover" }}
-                _active={{ color: "fg.primary", bg: "surface.sunken" }}
-                onClick={() => {
-                  setIsAssetSearchOpen(true);
-                  window.requestAnimationFrame(() => assetSearchInputRef.current?.focus());
-                }}
-              />
-            )}
-            <IconButton
-              ref={portfolioActionsButtonRef}
-              aria-label="Open portfolio options"
-              icon={<PortfolioMenuIcon boxSize="18px" />}
-              size="sm"
-              variant="ghost"
-              color="fg.secondary"
-              _hover={{ color: "fg.primary", bg: "surface.raisedHover" }}
-              _active={{ color: "fg.primary", bg: "surface.sunken" }}
-              onClick={portfolioActions.onOpen}
-            />
-          </HStack>
-        )}
-      </HStack>
-
-      {tabIndex === 0 && isAssetSearchOpen && (
-        <InputGroup size="md" h="44px">
-          <InputLeftElement h="full" pointerEvents="none" color="fg.secondary">
-            <SearchIcon boxSize="16px" />
-          </InputLeftElement>
-          <Input
-            ref={assetSearchInputRef}
-            aria-label="Search assets by token name or symbol"
-            placeholder="Search token name or symbol"
-            value={assetSearchQuery}
-            h="full"
-            pr="44px"
-            onChange={(event) => setAssetSearchQuery(event.target.value)}
+          <IconButton
+            ref={portfolioActionsButtonRef}
+            aria-label="Open portfolio options"
+            icon={<PortfolioMenuIcon boxSize="18px" />}
+            size="sm"
+            variant="ghost"
+            color="fg.secondary"
+            _hover={{ color: "fg.primary", bg: "surface.raisedHover" }}
+            _active={{ color: "fg.primary", bg: "surface.sunken" }}
+            onClick={portfolioActions.onOpen}
           />
-          <InputRightElement h="full">
-            <IconButton
-              aria-label="Close asset search"
-              icon={<CloseIcon boxSize="10px" />}
-              size="sm"
-              variant="ghost"
-              color="fg.secondary"
-              _hover={{ color: "fg.primary", bg: "transparent" }}
-              _active={{ color: "fg.primary", bg: "transparent" }}
-              onClick={() => {
-                setAssetSearchQuery("");
-                setIsAssetSearchOpen(false);
-              }}
-            />
-          </InputRightElement>
-        </InputGroup>
-      )}
+        )}
+      </PortfolioFilters>
 
       {holdingsState?.apiUnavailable && tabIndex < 2 && (
         <HStack
@@ -543,7 +461,7 @@ export default function PortfolioTabs({ address, accounts = [], connectedDappCha
                 onStateChange={handleStateChange}
                 filterChainId={filterChainId}
                 onShowAllNetworks={showAllNetworks}
-                searchQuery={holdingsView === "assets" ? assetSearchQuery : ""}
+                searchQuery={holdingsView === "assets" ? assetSearchQuery ?? "" : ""}
                 onSnapshotsChanged={handleSnapshotsChanged}
                 unifyBalances={unifyBalances}
               />
@@ -603,26 +521,7 @@ export default function PortfolioTabs({ address, accounts = [], connectedDappCha
         onFollowDappNetworkChange={setFollowDappNetwork}
       />
 
-      {isChainMenuOpen && (
-        <FullScreenPickerLayer>
-          <NetworkSelectorScreen
-            title="Filter by network"
-            networks={visibleChains.map((chain) => ({
-              chainId: chain.chainId,
-              name: chain.name,
-              nativeSymbol: chain.nativeCurrency.symbol,
-              balanceUsd: holdingsState?.chainTotals.get(chain.chainId) ?? 0,
-            }))}
-            selectedChainId={filterChainId}
-            includeAllNetworks
-            onSelect={(chainId) => {
-              selectPortfolioChain(chainId);
-              setIsChainMenuOpen(false);
-            }}
-            onBack={() => setIsChainMenuOpen(false)}
-          />
-        </FullScreenPickerLayer>
-      )}
+
     </>
   );
 }

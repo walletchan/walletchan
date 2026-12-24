@@ -56,6 +56,7 @@ test("wallet reset local and sync manifests retain their exact released keys", (
     "pendingBridges",
     "chatHistory",
     "portfolioSnapshots",
+    "portfolioBundlesV1",
     "portfolioSnapshotsV2",
     "portfolioHoldingsCache",
     "hiddenPortfolioTokens",

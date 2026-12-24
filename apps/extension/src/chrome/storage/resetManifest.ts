@@ -1,5 +1,4 @@
 /** Exact storage manifest owned by the current wallet identity. */
-
 export const WALLET_LOCAL_STORAGE_KEYS = [
   "encryptedApiKey",
   "encryptedApiKeyVault",
@@ -45,6 +44,7 @@ export const WALLET_LOCAL_STORAGE_KEYS = [
   "pendingBridges",
   "chatHistory",
   "portfolioSnapshots",
+  "portfolioBundlesV1",
   "portfolioSnapshotsV2",
   "portfolioHoldingsCache",
   "hiddenPortfolioTokens",
