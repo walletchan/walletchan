@@ -11,7 +11,15 @@ import {
 
 const POLLING_INTERVAL = 30_000;
 
+export interface VaultSnapshot {
+  timestamp: number;
+  wethPerShare: string;
+  wethPriced: boolean;
+  tvlPriced: boolean;
+}
+
 export interface VaultData {
+  snapshot?: VaultSnapshot;
   totalApy: number;
   wchanApy: number;
   wethApy: number;
@@ -43,6 +51,7 @@ export function VaultDataProvider({ children }: { children: ReactNode }) {
       const data = await res.json();
 
       setVaultData({
+        snapshot: data.snapshot,
         totalApy: data.totalApy ?? 0,
         wchanApy: data.wchanApy ?? 0,
         wethApy: data.wethApy ?? 0,
@@ -51,6 +60,8 @@ export function VaultDataProvider({ children }: { children: ReactNode }) {
         sharePrice: data.sharePrice ?? "0",
       });
     } catch (error) {
+      // Keep the last public values but stop presenting them as a fresh snapshot.
+      setVaultData(previous => previous?.snapshot ? { ...previous, snapshot: undefined } : previous);
       console.error("Failed to fetch vault data:", error);
     } finally {
       setIsLoading(false);

@@ -33,34 +33,10 @@ import { erc20Abi, weth9Abi, wchanVaultAbi, dripRewardsAbi } from "./abi";
 import VaultStake from "./VaultStake";
 import VaultStats from "./VaultStats";
 import { useTokenData } from "../../contexts/TokenDataContext";
-import { WCHAN_VAULT_INDEXER_API_URL as VAULT_INDEXER_URL } from "../../constants";
+import { useVaultData } from "../../contexts/VaultDataContext";
+import { base } from "viem/chains";
 
 const POLL_MS = 5_000;
-
-const VAULT_INDEXER_CHAIN_ID = Number(
-  process.env.NEXT_PUBLIC_WCHAN_VAULT_INDEXER_CHAIN_ID || "0"
-);
-
-interface IndexerApyData {
-  wchanAPY: number;
-  wethDistributed: string;
-  totalStaked: string;
-  secondsElapsed: number;
-}
-
-function computeCurrentWethApy(
-  data: IndexerApyData,
-  ethPrice: number | null,
-  wchanPrice: number | null,
-): number | null {
-  if (!ethPrice || !wchanPrice || data.secondsElapsed <= 0) return null;
-  const wethUsd =
-    parseFloat(formatUnits(BigInt(data.wethDistributed || "0"), 18)) * ethPrice;
-  const stakedUsd =
-    parseFloat(formatUnits(BigInt(data.totalStaked || "0"), 18)) * wchanPrice;
-  if (stakedUsd === 0) return null;
-  return (wethUsd / stakedUsd) * (31_536_000 / data.secondsElapsed) * 100;
-}
 
 function formatUsd(value: number): string {
   if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(2)}M`;
@@ -727,7 +703,7 @@ function StreamInput({
 
 // ─── Main DripSection ───
 
-export default function DripSection() {
+export default function DripSection({ ethPrice }: { ethPrice: number | null }) {
   const toast = useToast();
   const { address, isConnected: isWalletConnected } = useAccount();
   const walletChainId = useChainId();
@@ -735,41 +711,8 @@ export default function DripSection() {
   const { tokenData } = useTokenData();
   const wchanPrice = tokenData?.priceRaw ?? null;
 
-  // Fetch mainnet ETH price for WETH APY calculation
-  const [ethPrice, setEthPrice] = useState<number | null>(null);
-  useEffect(() => {
-    const fetchEthPrice = async () => {
-      try {
-        const res = await fetch("/api/eth-price");
-        const data = await res.json();
-        if (data?.ethereum?.usd) setEthPrice(data.ethereum.usd);
-      } catch {
-        // silent
-      }
-    };
-    fetchEthPrice();
-    const interval = setInterval(fetchEthPrice, 30_000);
-    return () => clearInterval(interval);
-  }, []);
-
-  // Fetch current APY from vault indexer (7d)
-  const [indexerApy, setIndexerApy] = useState<IndexerApyData | null>(null);
-  useEffect(() => {
-    if (!VAULT_INDEXER_URL) return;
-    const fetchApy = async () => {
-      try {
-        const res = await fetch(`${VAULT_INDEXER_URL}/apy?window=7d`);
-        if (res.ok) setIndexerApy(await res.json());
-      } catch {
-        // silent
-      }
-    };
-    fetchApy();
-    const interval = setInterval(fetchApy, 30_000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const [selectedChainId, setSelectedChainId] = useState(8453);
+  const { vaultData, isLoading, refetchVaultData } = useVaultData();
+  const [selectedChainId, setSelectedChainId] = useState<number>(base.id);
   const chain = DRIP_CHAINS[selectedChainId]!;
   const isWrongChain = isWalletConnected && walletChainId !== selectedChainId;
   const getChainName = (id: number) => chains.find((c) => c.id === id)?.name ?? String(id);
@@ -876,20 +819,10 @@ export default function DripSection() {
       }
     : undefined;
 
-  // Current APYs from indexer (only when on the right chain)
-  const hasIndexer =
-    !!VAULT_INDEXER_URL && VAULT_INDEXER_CHAIN_ID === selectedChainId;
-  const currentWchanApy = useMemo(
-    () => (hasIndexer && indexerApy ? indexerApy.wchanAPY : null),
-    [hasIndexer, indexerApy],
-  );
-  const currentWethApy = useMemo(
-    () =>
-      hasIndexer && indexerApy
-        ? computeCurrentWethApy(indexerApy, ethPrice, wchanPrice)
-        : null,
-    [hasIndexer, indexerApy, ethPrice, wchanPrice],
-  );
+  // Only Base has an hourly snapshot. Keep live configuration estimates separate.
+  const metrics = selectedChainId === base.id && vaultData?.snapshot ? vaultData : null;
+  const currentWchanApy = metrics?.wchanApy ?? null;
+  const currentWethApy = metrics?.snapshot?.wethPriced ? metrics.wethApy : null;
 
   // canDrip check
   const { data: canDripData, refetch: refetchCanDrip } = useReadContract({
@@ -1148,48 +1081,8 @@ export default function DripSection() {
           </HStack>
         </Flex>
 
-        {/* Current net APY summary */}
-        {hasIndexer && (currentWchanApy !== null || currentWethApy !== null) && (
-          <Box
-            mb={4}
-            p={4}
-            bg="gray.50"
-            border="2px solid"
-            borderColor="bauhaus.border"
-          >
-            <Text
-              fontSize="xs"
-              fontWeight="bold"
-              textTransform="uppercase"
-              letterSpacing="widest"
-              color="gray.500"
-              mb={2}
-            >
-              Current Net APY (7d)
-            </Text>
-            <HStack spacing={4} align="baseline">
-              <Text fontWeight="black" fontSize="2xl" lineHeight="1" color="bauhaus.black">
-                {((currentWchanApy ?? 0) + (currentWethApy ?? 0)).toFixed(2)}%
-              </Text>
-              <HStack spacing={1}>
-                <Text fontSize="xs" fontWeight="700" color="gray.400" textTransform="uppercase">
-                  WCHAN
-                </Text>
-                <Text fontSize="xs" fontWeight="black" color="bauhaus.blue">
-                  {currentWchanApy !== null ? `${currentWchanApy.toFixed(2)}%` : "—"}
-                </Text>
-              </HStack>
-              <Text fontSize="xs" fontWeight="900" color="gray.400">+</Text>
-              <HStack spacing={1}>
-                <Text fontSize="xs" fontWeight="700" color="gray.400" textTransform="uppercase">
-                  WETH
-                </Text>
-                <Text fontSize="xs" fontWeight="black" color="bauhaus.red">
-                  {currentWethApy !== null ? `${currentWethApy.toFixed(2)}%` : "—"}
-                </Text>
-              </HStack>
-            </HStack>
-          </Box>
+        {selectedChainId === base.id && (
+          <VaultStats data={metrics} loading={isLoading} onRefresh={refetchVaultData} />
         )}
 
         {/* Two stream columns */}
@@ -1253,13 +1146,6 @@ export default function DripSection() {
             explorerUrl={explorerUrl}
             onSuccess={refetchAll}
           />
-
-        {/* Vault indexer stats */}
-        <VaultStats
-          selectedChainId={selectedChainId}
-          ethPrice={ethPrice}
-          wchanPrice={wchanPrice}
-        />
       </Box>
     </Box>
   );

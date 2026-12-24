@@ -3,9 +3,12 @@ import test from "node:test";
 import { NextRequest } from "next/server";
 
 test("paused vault returns zero fields, preserves prices and blocks sponsorship", async (t) => {
+  const previousMetrics = process.env.WCHAN_VAULT_METRICS_URL;
+  delete process.env.WCHAN_VAULT_METRICS_URL;
   const previous = process.env.NEXT_PUBLIC_WCHAN_VAULT_INDEXER_ENABLED;
   process.env.NEXT_PUBLIC_WCHAN_VAULT_INDEXER_ENABLED = "false";
   t.after(() => {
+    if (previousMetrics !== undefined) process.env.WCHAN_VAULT_METRICS_URL = previousMetrics;
     if (previous === undefined) delete process.env.NEXT_PUBLIC_WCHAN_VAULT_INDEXER_ENABLED;
     else process.env.NEXT_PUBLIC_WCHAN_VAULT_INDEXER_ENABLED = previous;
   });
