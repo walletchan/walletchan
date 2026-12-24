@@ -14,6 +14,7 @@ import {
   RepeatIcon,
   WarningIcon,
 } from "@chakra-ui/icons";
+import { needsWalletConnectCheck } from "@/components/Activity/activityModel";
 import type { CompletedTransaction } from "@/chrome/txHistoryStorage";
 import { CopyButton } from "@/components/CopyButton";
 
@@ -34,6 +35,8 @@ export default function TransactionError({
 }) {
   const isDropped = tx.status === "dropped";
   const uncertainBunker = !!tx.safeBunkerMeta && !!tx.broadcastUncertain;
+  const uncertainWallet = needsWalletConnectCheck(tx);
+  const showWarning = isDropped || uncertainBunker || uncertainWallet;
   return (
     <>
       {/* Error for failed txs. viem errors (e.g. HttpRequestError) render
@@ -69,14 +72,18 @@ export default function TransactionError({
                 align="center"
                 justify="center"
                 borderRadius="full"
-                bg={isDropped || uncertainBunker ? "status.warning.bg" : "status.error.bg"}
-                color={isDropped || uncertainBunker ? "status.warning.fg" : "status.error.fg"}
+                bg={showWarning ? "status.warning.bg" : "status.error.bg"}
+                color={showWarning ? "status.warning.fg" : "status.error.fg"}
               >
                 <WarningIcon boxSize="13px" aria-hidden />
               </Flex>
               <VStack spacing={0.5} align="stretch" minW={0} pt={0.5}>
                 <Text color="fg.primary" fontSize="sm" fontWeight="700">
-                  {uncertainBunker ? "Submission not acknowledged" : isDropped ? "Transaction dropped" : "Transaction failed"}
+                  {uncertainWallet
+                    ? "Transaction status unknown"
+                    : uncertainBunker
+                      ? "Submission not acknowledged"
+                      : isDropped ? "Transaction dropped" : "Transaction failed"}
                 </Text>
                 <Text
                   color="fg.secondary"

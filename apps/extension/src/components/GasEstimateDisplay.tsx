@@ -36,7 +36,7 @@ import type { NativeFeePaymentSummary } from "@/components/feePaymentUi";
 
 interface GasEstimateDisplayProps {
   txRequest: PendingTxRequest;
-  accountType?: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus" | "impersonator";
+  accountType?: "walletConnect" | "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus" | "impersonator";
   onGasOverrides?: (overrides: GasOverrides | null) => void;
   /**
    * Reports whether the current gas params are valid for broadcast. Bubbled

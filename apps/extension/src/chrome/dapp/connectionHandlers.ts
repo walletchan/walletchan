@@ -26,18 +26,7 @@ import { clearProviderRequestSurfaceHint } from "../windowing/providerRequestSur
 import { withDappAccountBinding } from "./accountRemovalPrivacy";
 import { isProviderSupportedAccount, resolveSiteAccounts, validateSiteSelection, notifySiteAccounts } from "./siteAccounts";
 
-function safeTitle(value: unknown): string | undefined {
-  if (typeof value !== "string") return undefined;
-  const title = value.trim().slice(0, 120);
-  return title || undefined;
-}
-
-function safeFavicon(value: unknown): string | null {
-  if (typeof value !== "string" || value.length > 16_384) return null;
-  if (/^https?:\/\//i.test(value)) return value;
-  if (/^data:image\/(?:png|gif|webp|jpeg);base64,/i.test(value)) return value;
-  return null;
-}
+import { safeTitle, safeFavicon } from "./connectionMetadata";
 
 async function accountForTab(tabId?: number) {
   return typeof tabId === "number" ? await getTabAccount(tabId) : await getActiveAccount();

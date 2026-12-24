@@ -101,45 +101,15 @@ export async function handleWalletConnectSendCalls(
     },
   );
 
-  if (account.type === "safe" || account.type === "safeBunker") {
-    await withWalletConnectPendingRoute({
-      id: bundleId,
-      kind: "batch",
-      topic: args.topic,
-      requestId: args.id,
-      method: "wallet_sendCalls",
-      timestamp: Date.now(),
-    }, intake, remoteClaimId);
-    return;
-  }
-
-  await intake();
-
-  const ackKey = `batchTxAck:${bundleId}`;
-  const storedAck = await chrome.storage.local.get(ackKey);
-  const ack = storedAck[ackKey]?.result as {
-    success: boolean;
-    id?: string;
-    error?: string;
-    code?: number;
-  } | undefined;
-  await chrome.storage.local.remove(ackKey).catch(() => undefined);
-
-  if (!ack) {
-    throw new Error("Failed to persist batch acknowledgement");
-  }
-
-  if (ack.success && ack.id) {
-    await respondSessionRequest(kit, args, { id: ack.id });
-    return;
-  }
-
-  await rejectSessionRequest(
-    kit,
-    args,
-    ack.code || -32000,
-    ack.error || "Failed to create batch request",
-  );
+  // Keep the remote request claimed through review, including worker restarts.
+  await withWalletConnectPendingRoute({
+    id: bundleId,
+    kind: "batch",
+    topic: args.topic,
+    requestId: args.id,
+    method: "wallet_sendCalls",
+    timestamp: Date.now(),
+  }, intake, remoteClaimId);
 }
 
 export async function handleWalletConnectGetCallsStatus(

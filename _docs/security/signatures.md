@@ -181,3 +181,24 @@ handleConfirmSignatureRequest*() → prepareSignatureConfirmation()
 ```
 
 ---
+
+## WalletConnect account authorization
+
+Only a trusted wallet UI with live master authority can import or replace a
+session binding. The approved CAIP-10 account, namespace, chain and method
+must match together. Check the current binding and session again at dispatch.
+The account stores a digest of the session topic. Neither a displayed wallet
+name nor an address supplied by the UI proves authority.
+
+Verify remote EOA signatures against the reviewed message and pinned address
+before the shared signature release checks. A remote transaction response
+can be lost after broadcast. Never replay the request automatically.
+
+WalletConnect batches must preserve the reviewed execution mode and reject
+mandatory capabilities the adapter cannot deliver. Before each call, verify
+the pinned session and revalidate the dapp permission. Poll remote status
+only for the saved binding. Master-approved reconnect can transfer pending
+batch IDs captured at account selection to the same account’s new session
+with a matching chain and status grant. Keep remote IDs out of dapp responses and verify
+receipts against the configured chain. Interrupted requests never resume by submitting
+another signature or transaction. A known hash permits read-only tracking.

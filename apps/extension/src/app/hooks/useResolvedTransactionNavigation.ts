@@ -1,3 +1,5 @@
+import { holdsWalletReview } from "./useWalletConnectReview";
+import type { Flight } from "@/chrome/walletConnectSigner/flights";
 import { useEffect, useRef } from "react";
 
 /** Recover durable request surfaces after another renderer resolves the request. */
@@ -19,10 +21,14 @@ export function useResolvedTransactionNavigation({
     const reconcile = async () => {
       const currentRevision = ++revision;
       try {
-        const stored = await chrome.storage.local.get("pendingTxRequests");
-        if (disposed || resolved || currentRevision !== revision) return;
+        // A remote transaction is removed from the actionable queue before
+        // dispatch. Read both records together, including on focus recovery.
+        const stored = await chrome.storage.local.get(["pendingTxRequests", "walletConnectSignerFlights"]);
+        if (disposed || resolved || currentRevision !== revision || holdsWalletReview("tx", requestId)) return;
         const pending = stored.pendingTxRequests as { id: string }[] | undefined;
         if (requestId && pending?.some((request) => request.id === requestId)) return;
+        const flights = stored.walletConnectSignerFlights as Flight[] | undefined;
+        if (flights?.some(flight => flight.kind === "tx" && flight.id === requestId)) return;
         resolved = true;
         onResolvedRef.current();
       } catch {
@@ -32,7 +38,7 @@ export function useResolvedTransactionNavigation({
     const onStorageChanged = (
       changes: Record<string, chrome.storage.StorageChange>, area: string,
     ) => {
-      if (area === "local" && changes.pendingTxRequests) void reconcile();
+      if (area === "local" && (changes.pendingTxRequests || changes.walletConnectSignerFlights)) void reconcile();
     };
     const onVisible = () => {
       if (document.visibilityState === "visible") void reconcile();

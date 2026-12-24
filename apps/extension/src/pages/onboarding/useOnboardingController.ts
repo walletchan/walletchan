@@ -24,6 +24,7 @@ import type {
 
 export function useOnboardingController() {
   const biometrics = useOnboardingBiometrics();
+  const [walletSelection, setWalletSelection] = useState<import("@/components/AddAccount/WalletConnectSetup").WalletConnectSelection | null>(null);
   const bunkerImport = useBunkerOnboardingSelection();
   const [step, setStep] = useState<OnboardingStep>("welcome");
   const [createNewWallet, setCreateNewWallet] = useState(false);
@@ -156,7 +157,8 @@ export function useOnboardingController() {
   }, []);
 
   useEffect(() => {
-    if (accountTypeChoice !== "safeBunker" || !isSubmitting) return;
+    const pairing = accountTypeChoice === "walletConnect" && (step === "walletConnect" || step === "password");
+    if (!pairing && (accountTypeChoice !== "safeBunker" || !isSubmitting)) return;
     const abandon = () => {
       bunkerImport.cancel();
       void chrome.runtime.sendMessage({ type: "rollbackOnboardingInitialization", initializationId: onboardingOwnerIdRef.current }).catch(() => undefined);
@@ -164,7 +166,7 @@ export function useOnboardingController() {
     window.addEventListener("pagehide", abandon);
     return () => window.removeEventListener("pagehide", abandon);
   // Owner-bound rollback is idempotent and preserves accounts that already committed.
-  }, [accountTypeChoice, isSubmitting, bunkerImport]);
+  }, [accountTypeChoice, step, isSubmitting, bunkerImport]);
 
   const resolveAddress = async (input: string): Promise<string | null> => {
     if (isAddress(input)) return input;
@@ -290,6 +292,10 @@ export function useOnboardingController() {
     setStep(ACCOUNT_SETUP_STEPS[choice]);
   };
   const clearCollectedSecrets = () => {
+    if (accountTypeChoice === "walletConnect" && !submittingRef.current) {
+      void chrome.runtime.sendMessage({ type: "rollbackOnboardingInitialization", initializationId: onboardingOwnerIdRef.current }).catch(() => undefined);
+    }
+    setWalletSelection(null);
     setPrivateKey(""); setDerivedAddress(null); setCollectedMnemonic("");
     setCollectedSeedIndices([0]); setSeedGroupName(""); setSeedAccountDisplayName("");
     setApiKey(""); setGridPlusSelection(null); setShellSelection(null); setLedgerSelection(null); setTrezorSelection(null); setSafeSelection(null); setPassword(""); setConfirmPassword("");
@@ -339,29 +345,23 @@ export function useOnboardingController() {
         shellSelection, ledgerSelection,
         trezorSelection, gridPlusSelection, safeSelection,
         resolveAddress,
+        walletSelection,
         importBunkers: async group => {
           setCollectedMnemonic(""); setPassword(""); setConfirmPassword(""); setStep("bunkerDiscovery");
           return selectBunkers(group);
         },
       });
-      setApiKey("");
-      setPrivateKey("");
+      clearCollectedSecrets();
       setViewOnlyAddress("");
-      setShellSelection(null); setLedgerSelection(null);
-      setTrezorSelection(null);
-      setGridPlusSelection(null);
-      setPassword("");
-      setConfirmPassword("");
-      setCollectedMnemonic("");
-      setCollectedSeedIndices([0]);
       await biometrics.enroll();
       setStep("success");
     } catch (error) {
-      if (accountTypeChoice === "safeBunker") {
+      if (accountTypeChoice === "safeBunker" || accountTypeChoice === "walletConnect") {
         setCollectedMnemonic(""); setPassword(""); setConfirmPassword("");
+        setWalletSelection(null);
         const status = await chrome.runtime.sendMessage({ type: "getOnboardingInitializationStatus", initializationId: onboardingOwnerIdRef.current }).catch(() => null);
         if (status?.configured) { clearCollectedSecrets(); setStep("success"); return; }
-        setStep(error instanceof BunkerOnboardingCancelled ? "accountType" : "safeBunker");
+        setStep(error instanceof BunkerOnboardingCancelled ? "accountType" : ACCOUNT_SETUP_STEPS[accountTypeChoice]);
         if (error instanceof BunkerOnboardingCancelled) { clearCollectedSecrets(); setErrors({}); return; }
       }
       setErrors({
@@ -377,7 +377,7 @@ export function useOnboardingController() {
   }
 
   return {
-    biometrics, bunkerImport, step, setStep, createNewWallet, handleCreateNew, handleChooseExisting, isCheckingSetup, accountTypeChoice, setAccountTypeChoice,
+    initializationId: onboardingOwnerIdRef.current, walletSelection, setWalletSelection, biometrics, bunkerImport, step, setStep, createNewWallet, handleCreateNew, handleChooseExisting, isCheckingSetup, accountTypeChoice, setAccountTypeChoice,
     apiKey, setApiKey, showApiKey, setShowApiKey, privateKey, setPrivateKey,
     derivedAddress, pkDisplayName, setPkDisplayName, walletAddress,
     setWalletAddress, bankrDisplayName, setBankrDisplayName, password,

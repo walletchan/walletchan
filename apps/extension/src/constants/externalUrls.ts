@@ -153,7 +153,6 @@ export const WALLETCHAN_EXTENSION_LICENSE_URL =
   `${WALLETCHAN_SOURCE_URL}/blob/master/apps/extension/LICENSE.md`;
 export const WALLETCHAN_THIRD_PARTY_NOTICES_URL =
   `${WALLETCHAN_SOURCE_URL}/blob/master/apps/extension/THIRD_PARTY_NOTICES.md`;
-export const TWITTER_URL = "https://x.com/apoorveth";
 export const WALLETCHAN_TWITTER_URL = "https://x.com/WalletChan_";
 
 // Bankr setup and terminal pages

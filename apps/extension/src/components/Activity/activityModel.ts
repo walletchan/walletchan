@@ -1,10 +1,6 @@
 import type { ClearSignedMeta, CompletedTransaction } from "@/chrome/txHistoryStorage";
 import { VIEM_CHAINS } from "@/constants/chainRegistry";
-import {
-  formatSmallBaseUnitLabel,
-  formatTokenDecimalAmount,
-  parseDecimalToBaseUnits,
-} from "@/lib/tokenAmountFormat";
+import { formatSmallBaseUnitLabel, formatTokenDecimalAmount, parseDecimalToBaseUnits } from "@/lib/tokenAmountFormat";
 import {
   formatActivityAddress,
   getActivitySwapIdentity,
@@ -276,6 +272,10 @@ export function getInternalSendSymbol(
 
 export function isShieldActivityTransaction(tx: CompletedTransaction): boolean {
   return getPrivacyTransactionIdentity(tx) !== null;
+}
+
+export function needsWalletConnectCheck(tx: CompletedTransaction): boolean {
+  return tx.accountType === "walletConnect" && tx.status === "failed" && !!tx.broadcastUncertain;
 }
 
 export function getActivityStatusModel(

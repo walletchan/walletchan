@@ -171,6 +171,8 @@ export function registerBackgroundLifecycle(
     startupEvent: chrome.runtime.onStartup,
     warn: (...args) => console.warn(...args),
   });
+  void import("../../walletConnectSigner/recovery").then(m => m.resumeSignerRequests())
+    .catch(() => console.warn("Could not restore connected wallet request status"));
   void resumePendingFeePaymentOperations().catch((error) =>
     console.warn("[fee-payment] recovery failed", error),
   );

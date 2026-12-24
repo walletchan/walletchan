@@ -8,12 +8,7 @@ import { getNextNonce, releaseUnusedNonce } from "../../forceInclusion/nonceMana
 import type { PinnedTxRequest } from "../../requests/pendingTxStorage";
 import { pinnedTxRequest } from "../../requests/pinnedRequest";
 import { addTxToHistory, updateTxInHistory } from "../../txHistoryStorage";
-import type {
-  BankrAccount,
-  PrivateKeyAccount,
-  SeedPhraseAccount,
-  GridPlusAccount,
-} from "../../types";
+import type { BankrAccount, PrivateKeyAccount, SeedPhraseAccount, GridPlusAccount } from "../../types";
 import { getUnlockedBankrApiKey } from "../bankrSession";
 import { getRpcUrl } from "../rpcConfig";
 import {
@@ -90,6 +85,11 @@ export async function handleExecuteSwapDirect(
       error:
         "Built-in swaps are not supported for this account. Use a swap dapp instead.",
     };
+  }
+
+  if (account.type === "walletConnect") {
+    const { executeRemoteSequence } = await import("../../walletConnectSigner/sequence");
+    return executeRemoteSequence(account, transactions, chainName, gasEstimates);
   }
 
   if (account.type === "ledger" || account.type === "keycardShell" || account.type === "trezor") {

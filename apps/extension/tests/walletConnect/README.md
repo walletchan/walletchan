@@ -8,6 +8,8 @@ This directory freezes the remote-session boundary:
   impersonator, and Bankr admission plus account-specific WalletConnect methods.
 - `requestSecurity.test.ts` covers bounded request validation, CAIP chain/method
   routing, terminal responses, pending-route locking, and queue limits.
+- `signerLifecycle.test.ts` and `remoteExecution.test.ts` cover reconnect,
+  mode changes, scoped status handoff and read-only receipt recovery.
 - `reset.test.ts` covers replacement-wallet namespace compatibility and ordered
   SDK/session/pairing teardown.
 - `telemetry.test.ts` runs the installed SDK artifacts in production mode to

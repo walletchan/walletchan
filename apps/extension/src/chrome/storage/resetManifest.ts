@@ -37,6 +37,7 @@ export const WALLET_LOCAL_STORAGE_KEYS = [
   "pendingAddChainRequests",
   "dappPermissions",
   "pendingDappConnectionRequests",
+  "walletConnectSignerFlights",
   "walletConnectPendingRequests",
   "walletConnectChainId",
   "crossDappBatch",
@@ -104,9 +105,7 @@ export function getStorageKeysWithPrefixes(
   items: Record<string, unknown>,
   prefixes: readonly string[],
 ): string[] {
-  return Object.keys(items).filter((key) =>
-    prefixes.some((prefix) => key.startsWith(prefix)),
-  );
+  return Object.keys(items).filter((key) => prefixes.some((prefix) => key.startsWith(prefix)));
 }
 
 export function getWalletLocalStorageKeysToRemove(

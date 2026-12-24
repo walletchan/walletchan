@@ -37,6 +37,7 @@
 | `erc7715PermissionGrants`  | No               | ERC-7715 grant records with returned context and signed ERC-7710 delegation. This is reusable public authority material and must stay origin/account/chain scoped in all listing UI/API paths. |
 | `dappPermissions`         | No               | Exact-origin grants list approved account IDs in order, with the site’s primary account first. Chrome-attested origin is authoritative; title/favicon are untrusted display metadata. |
 | `pendingDappConnectionRequests` | No          | Short-lived top-level `eth_requestAccounts` confirmations. Contains origin/tab/frame and public site metadata only; results use `dappConnectionResult:{id}`. |
+| `walletConnectSignerFlights` | No | Interrupted signer request IDs, account IDs, worker generation and timestamp. Cleared on wallet reset. |
 | `walletConnectPendingRequests` | No           | Bounded WalletConnect request claims/routes plus committed terminal JSON-RPC response metadata (`internal id → session topic/request id`). Never contains private keys, seed phrases, vault keys, or passwords. |
 | `walletConnectChainId`    | No               | WalletConnect-specific active chain ID |
 | `walletConnectStorageNamespace` | No          | WalletConnect SDK identity epoch. Reset rotates and retains it so a replacement wallet cannot reopen the previous SDK store. |

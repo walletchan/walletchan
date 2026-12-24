@@ -5,7 +5,7 @@ import { assertRescueWindowClosed } from "../rescue/policy";
 export const BACKGROUND_ACCOUNT_MANAGEMENT_MESSAGE_TYPES = [
   "migrateFromLegacy",
   "addBankrAccount",
-  "addKeycardShellAccounts",
+  "walletConnectAccount", "addKeycardShellAccounts",
   "addImpersonatorAccount",
   "previewSeedAddresses",
   "addSeedPhraseGroup",
@@ -78,9 +78,7 @@ function errorMessage(error: unknown, fallback: string): string {
 function broadcastAccountsUpdated(
   dependencies: BackgroundAccountManagementDependencies,
 ): void {
-  void dependencies
-    .sendRuntimeMessage({ type: "accountsUpdated" })
-    .catch(() => {});
+  void dependencies.sendRuntimeMessage({ type: "accountsUpdated" }).catch(() => {});
 }
 
 async function addBankrAccount(
@@ -243,6 +241,7 @@ async function removeAccount(
     };
   }
   const operationAuthEpoch = dependencies.getAuthCeremonyEpoch();
+  let removedBinding: string | undefined;
   let removedAddress: string | null = null;
   try {
     const result = await dependencies.withSponsoredTransferOperation(() =>
@@ -252,6 +251,7 @@ async function removeAccount(
           const account = await dependencies.getAccountById(message.accountId);
           if (!account) throw new Error("Account not found");
           assertRescueWindowClosed(account);
+          if (account.type === "walletConnect") removedBinding = account.sessionBinding;
           removedAddress = account.address;
           if (await dependencies.hasUnresolvedSponsoredTransferIntent(account.address)) {
             throw new Error(
@@ -284,17 +284,13 @@ async function removeAccount(
       }),
     );
     if (result?.success && removedAddress) {
+      const binding = removedBinding;
+      if (binding) void import("../walletConnectSigner/pairing").then(m => m.disconnectUnused(binding)).catch(() => {});
       await dependencies.clearTxHistoryForAddresses([removedAddress]).catch(() => undefined);
     }
     return result;
   } catch (error) {
-    return {
-      success: false,
-      error: errorMessage(
-        error,
-        "Failed to disconnect sites before account removal",
-      ),
-    };
+    return { success: false, error: errorMessage(error, "Failed to disconnect sites before account removal") };
   }
 }
 
@@ -313,6 +309,10 @@ export function createBackgroundAccountManagementMessageRouter(
           return { handled: true, keepChannelOpen: false };
         }
         void dependencies.migrateFromLegacyStorage().then(migrated => sendResponse({ migrated }));
+        return HANDLED_ASYNC;
+      case "walletConnectAccount":
+        void import("../walletConnectSigner/setup").then(m => m.setup(message, sender, dependencies))
+          .then(sendResponse, error => sendResponse({ success: false, error: errorMessage(error, "Connection failed") }));
         return HANDLED_ASYNC;
       case "addKeycardShellAccounts":
         if (!dependencies.isTrustedWalletUiSender(sender)) {

@@ -9,6 +9,7 @@ const disabled = new Set<string>(typeof __GRIDPLUS_DISABLED_FEATURES__ === "unde
 const enabled = (feature: keyof AccountTypeCapabilities) => GRIDPLUS_BUILD_ENABLED && !disabled.has(feature);
 
 export type AccountSigningTransport =
+  | "walletConnect"
   | "bankr"
   | "local"
   | "ledger" | "keycardShell"
@@ -50,6 +51,29 @@ export interface AccountTypeCapabilities {
  * authority-bearing behavior is chosen explicitly.
  */
 export const ACCOUNT_TYPE_CAPABILITIES = {
+  walletConnect: {
+    signingTransport: "walletConnect",
+    customEvmChains: false,
+    personalSign: true,
+    typedDataSign: true,
+    rawEthSign: false,
+    erc5792Batch: true,
+    crossDappBatch: false,
+    eip7702: false,
+    erc7715: false,
+    feeTokenExecution: false,
+    sponsoredTransfer: false,
+    forceInclusion: false,
+    directSwap: true,
+    safeOwner: false,
+    safeNativeExecution: false,
+    privacyPoolsSingleTransaction: false,
+    privacyPoolsMultiExit: false,
+    approvalCleanupMutation: false,
+    transactionReplacement: false,
+    customNonce: false,
+    agentPasswordSigning: true,
+  },
   bankr: {
     signingTransport: "bankr",
     customEvmChains: false,

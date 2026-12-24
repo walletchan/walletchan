@@ -72,6 +72,15 @@ export async function handleWalletGetCapabilities(
     );
   };
 
+  if (account?.type === "walletConnect" && !account.compromised) {
+    const { atomicChains } = await import("../walletConnectSigner/capabilities");
+    const ids = chains.map(c => c.chainId).filter(id => ALLOWED_CHAIN_IDS.has(id) && shouldEmit(id, toHexChainId(id)));
+    for (const id of await atomicChains(account, ids).catch(() => [])) {
+      capabilities[toHexChainId(id)] = { ...ATOMIC_SUPPORTED_CAP };
+    }
+    return capabilities;
+  }
+
   if (account?.type === "safeBunker" && shouldEmit(account.chainId, toHexChainId(account.chainId))) capabilities[toHexChainId(account.chainId)] = { ...ATOMIC_SUPPORTED_CAP };
 
   if (account?.type === "bankr") {

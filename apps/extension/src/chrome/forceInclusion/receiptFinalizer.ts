@@ -24,6 +24,8 @@ export async function checkAndFinalizeReceipt(
   try {
     const receipt = await fetchReceipt(rpcUrl, txHash);
     if (receipt) {
+      const verified = await (await import("../walletConnectSigner/receipt")).verifyRemoteReceipt(txId, txHash, rpcUrl);
+      if (verified !== true) return verified;
       notFoundCounts.delete(txId);
       return applyReceiptToHistory(txId, txHash, chainId, receipt, { rpcUrl });
     }

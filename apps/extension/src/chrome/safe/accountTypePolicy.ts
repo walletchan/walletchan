@@ -16,6 +16,7 @@ interface SafeAccountTypePolicy {
  * compilation until its Safe capabilities are chosen deliberately.
  */
 export const SAFE_ACCOUNT_TYPE_POLICY = {
+  walletConnect: { ownerSigningPath: null, executionSigningPath: null, feeTokenExecution: false },
   bankr: {
     ownerSigningPath: "bankr",
     executionSigningPath: null,

@@ -236,6 +236,7 @@ export function createBackgroundBatchRequestMessageRouter(
                 message.forceInclusion,
                 validatedFeePaymentToken(message.feePaymentToken, message.forceInclusion),
                 message.feePaymentQuoteId,
+                ...(message.reviewedRemoteMode ? [message.reviewedRemoteMode] : []),
               ),
             fallback: "Failed to confirm batch transaction",
           },

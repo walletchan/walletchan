@@ -3,6 +3,7 @@ import { Button, Spinner } from "@chakra-ui/react";
 import { SimulationFailureConfirmButton } from "@/components/RequestConfirmation/SimulationFailureConfirmButton";
 
 interface ConfirmActionProps {
+  remote?: boolean;
   customConfirm: boolean;
   confirmDisabledReason: string | null;
   simulationReverted: boolean;
@@ -13,7 +14,7 @@ interface ConfirmActionProps {
 }
 
 export function ConfirmAction({
-  customConfirm,
+  remote, customConfirm,
   confirmDisabledReason,
   simulationReverted,
   gasEstimateFailed,
@@ -25,6 +26,7 @@ export function ConfirmAction({
     <SimulationFailureConfirmButton
       disabledReason={confirmDisabledReason}
       isDisabled={!!confirmDisabledReason}
+      loadingText={remote ? "Waiting" : undefined}
       isLoading={submitting}
       label={customConfirm ? "Confirm batch" : "Confirm"}
       onConfirm={onConfirm}

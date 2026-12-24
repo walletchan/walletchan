@@ -180,6 +180,9 @@ importers:
       '@walletconnect/core':
         specifier: 2.23.9
         version: 2.23.9(patch_hash=cbkqboa3eah6vycuyx2ulwdgxu)(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@3.25.76)
+      '@walletconnect/sign-client':
+        specifier: 2.23.9
+        version: 2.23.9(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@3.25.76)
       '@walletconnect/utils':
         specifier: 2.23.9
         version: 2.23.9(typescript@5.9.3)(zod@3.25.76)

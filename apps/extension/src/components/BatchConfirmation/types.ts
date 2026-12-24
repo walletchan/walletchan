@@ -14,7 +14,7 @@ export interface BatchTransactionConfirmationProps {
   totalCount: number;
   isInSidePanel: boolean;
   rescueAccount?: import("@/chrome/types").Account;
-  accountType?: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus" | "impersonator";
+  accountType?: "walletConnect" | "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus" | "impersonator";
   accountAddress: string;
   onBack: () => void;
   onConfirmed: () => void;

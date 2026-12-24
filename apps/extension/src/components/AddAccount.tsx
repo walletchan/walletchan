@@ -32,6 +32,7 @@ import {
 import { isAddress } from "@ethersproject/address";
 import { validateAndDeriveAddress } from "@/utils/privateKeyUtils";
 import { LocalAccountBiometricGateStatus } from "@/components/AddAccount/LegacyBiometricUpgradeNotice";
+import { WalletConnectSetup } from "./AddAccount/WalletConnectSetup";
 import { AddAccountTypeSelectionScreen } from "@/components/AddAccount/AddAccountTypeSelectionScreen";
 import { AddAccountActionBar } from "@/components/AddAccount/AddAccountActionBar";
 import { PrivateKeyAccountSection } from "@/components/AddAccount/PrivateKeyAccountSection";
@@ -442,6 +443,7 @@ function AddAccount({
       />
     );
   }
+  if (accountType === "walletConnect") return <WalletConnectSetup onBack={() => setAccountType(null)} onAdded={onAccountAdded} />;
   if (!accountType) {
     return (
       <AddAccountTypeSelectionScreen

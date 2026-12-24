@@ -32,11 +32,12 @@ export async function getBundleStatus(
 export async function updateBundleStatus(
   bundleId: string,
   updates: Partial<BundleStatus>,
+  matches?: (bundle: BundleStatus) => boolean,
 ): Promise<void> {
   return withStorageLock(BUNDLE_STATUS_LOCK_KEY, async () => {
     const statuses = await getBundleStatuses();
     const index = statuses.findIndex((status) => status.id === bundleId);
-    if (index === -1) return;
+    if (index === -1 || (matches && !matches(statuses[index]))) return;
     statuses[index] = { ...statuses[index], ...updates };
     await chrome.storage.local.set({ [STORAGE_KEY]: statuses });
   });

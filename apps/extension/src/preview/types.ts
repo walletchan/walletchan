@@ -47,7 +47,7 @@ export type PreviewWalletType =
 
 export interface PreviewWallet {
   accountId: string;
-  accountType: Exclude<Account["type"], "ledger" | "keycardShell" | "trezor" | "gridplus" | "safe" | "safeBunker">;
+  accountType: Exclude<Account["type"], "walletConnect" | "ledger" | "keycardShell" | "trezor" | "gridplus" | "safe" | "safeBunker">;
   address: `0x${string}`;
   displayName: string;
   createdAt: number;

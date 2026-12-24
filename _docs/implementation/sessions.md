@@ -376,6 +376,7 @@ passkey sessions must not restore merely because `getCachedPassword()` is null:
 | `addKeycardShellAccounts`          | Require master access before deriving and saving the selected public accounts |
 | `confirmTransactionAsyncKeycardShell` | Restore the signing session before opening the transaction QR |
 | `confirmSignatureRequest`          | Restore the signing session before opening a Keycard Shell message or typed data QR |
+| `walletConnectAccount` | Import or reconnect an external wallet with master authorization |
 | `addPrivateKeyAccount`             | Add new private key account              |
 | `addSeedPhraseGroup`               | Generate/import seed phrase              |
 | `deriveSeedAccount`                | Derive new account from seed phrase      |

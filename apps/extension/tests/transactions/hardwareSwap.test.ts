@@ -70,7 +70,7 @@ test("hardware swaps reuse each signer and stop unsent legs safely", async (t) =
     resolve: { alias: { "@": path.join(root, "src") } },
     plugins: [{ name: "hardware-swap-boundaries", enforce: "pre",
       resolveId(source, importer) {
-        if (importer?.endsWith("/swaps/hardwareDirect.ts") && source in mocks) return `\0hardware-swap:${Object.keys(mocks).indexOf(source)}`;
+        if ((importer?.endsWith("/swaps/hardwareDirect.ts") || importer?.endsWith("/swaps/prerequisite.ts")) && source in mocks) return `\0hardware-swap:${Object.keys(mocks).indexOf(source)}`;
       },
       load(id) { if (id.startsWith("\0hardware-swap:")) return "const s = globalThis.__hardwareSwap;" + mocks[Object.keys(mocks)[Number(id.slice(15))]]; },
     }],

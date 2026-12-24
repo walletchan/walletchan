@@ -4,6 +4,7 @@
 
 /** New types also require an explicit row in accounts/accountTypePolicy.ts. */
 export type AccountType =
+  | "walletConnect"
   | "bankr"
   | "privateKey"
   | "seedPhrase"
@@ -36,6 +37,11 @@ export interface BaseAccount {
   rescueWindows?: Record<number, { payer: string; expires: number; requestId?: string }>;
   displayName?: string; // Optional display name (ENS or custom)
   createdAt: number;    // Timestamp
+}
+
+export interface WalletConnectAccount extends BaseAccount {
+  type: "walletConnect";
+  sessionBinding: string;
 }
 
 export interface BankrAccount extends BaseAccount {
@@ -120,6 +126,7 @@ export interface SafeBunkerAccount extends BaseAccount {
 }
 
 export type Account =
+  | WalletConnectAccount
   | BankrAccount
   | PrivateKeyAccount
   | SeedPhraseAccount

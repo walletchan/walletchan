@@ -36,7 +36,7 @@ export type PendingRequestLifecycleContext = {
   walletConnect?: WalletConnectRequestIdentity;
   trustedInternal?: true;
   accountType?:
-    | "bankr"
+    | "walletConnect" | "bankr"
     | "privateKey"
     | "seedPhrase"
     | "ledger" | "keycardShell"

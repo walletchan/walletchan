@@ -92,6 +92,29 @@ export async function markPendingBatchTxRequestReady(
   });
 }
 
+/** Refresh the review in place. Never recreate a rejected or consumed request. */
+export async function refreshRemoteBatchModes(
+  accountId: string, address: string, supportsNative: (chainId: number) => boolean | undefined,
+) {
+  await withStorageLock(STORAGE_LOCK_KEY, async () => {
+    const requests = await getPendingBatchTxRequests();
+    let changed = false;
+    for (const row of requests) {
+      if (row.accountType !== "walletConnect" || row.accountId !== accountId ||
+          row.accountAddress?.toLowerCase() !== address.toLowerCase() || !row.remoteMode ||
+          row.params.atomicRequired || row.remoteCompleted || row.intakeStatus) continue;
+      const native = supportsNative(row.chainId);
+      if (native === undefined) continue;
+      const next = native ? "native" : "sequential";
+      if (row.remoteMode !== next) {
+        row.remoteMode = next;
+        changed = true;
+      }
+    }
+    if (changed) await chrome.storage.local.set({ [STORAGE_KEY]: requests });
+  });
+}
+
 /** Persist one reviewed calldata edit for every downstream signer path. */
 export async function updateCallInPendingBatchTxRequest(
   bundleId: string,

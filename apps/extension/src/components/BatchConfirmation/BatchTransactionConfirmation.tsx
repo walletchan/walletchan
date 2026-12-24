@@ -1,3 +1,4 @@
+import { WalletConnectReconnectModal } from "../AddAccount/WalletConnectReconnectModal";
 import { GridPlusReconnect, GRIDPLUS_DISCONNECTED } from "@/components/GridPlus/GridPlusReconnect";
 import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
 import { SponsoredConfirmationScreen } from "../Rescue/SponsoredCalls";
@@ -11,7 +12,7 @@ import { useDappOriginFormatter } from "@/hooks/useDappOriginDisplay";
 import { getResolvedChainById } from "@/lib/chains";
 import { isDarkThemeId, useIconChipBg, useStripTokens, useTheme } from "@/theme";
 import { omitOuterValueForEip7702 } from "@/chrome/batchTxHandlers";
-import { ViewOnlySigningNotice } from "@/components/shared/ViewOnlySigningNotice";
+import { batchSignerNotice } from "./BatchSignerNotice";
 import { CopyButton } from "@/components/CopyButton";
 import type { FeePaymentQuoteSummary } from "@/components/FeePaymentSelector";
 import { EstimatedChangesHeading } from "@/components/RequestConfirmation/EstimatedChangesHeading";
@@ -75,7 +76,8 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
     singleDirect: accountType === "gridplus" && calls.length === 1 && !customConfirmHandler && feePaymentToken === "native" });
   const isLocalSigningAccount = supportsEoa7702Execution(accountType);
   const isAtomic7702 = !!rescueAccount || batchPlan.strategy === "atomic-7702";
-  const isNonAtomic = isLocalSigningAccount && !isAtomic7702 && (accountType !== "gridplus" || calls.length === 1);
+  const remote = accountType === "walletConnect";
+  const isNonAtomic = remote ? batchRequest.remoteMode !== "atomic" : isLocalSigningAccount && !isAtomic7702 && (accountType !== "gridplus" || calls.length === 1);
   const resolvedChainName = resolvedChain?.name ?? chainName;
   const originHostname = formatOrigin(origin).hostname ?? getOriginHostname(origin);
   const isInternalWalletChan = origin === "WalletChan" || origin === "Cross-Dapp Batch" ||
@@ -117,7 +119,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
     if (entry.protocol !== "op-stack") return null;
     return { l1ChainId: entry.l1ChainId, l1ChainName: entry.l1ChainName };
   }, [chainId, accountType, isAtomic7702, isPrivacyRagequitBatch]);
-  const allowFeePaymentSelection = allowsBatchFeePaymentSelection({
+  const allowFeePaymentSelection = !remote && allowsBatchFeePaymentSelection({
     customConfirmation: !!customConfirmHandler,
     requestKind: feePaymentRequestKind,
     privacyRagequit: isPrivacyRagequitBatch,
@@ -157,7 +159,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
   const isCalldataMalformed = !!malformedCallInfo;
   const hasDeploymentCall = calls.some((call) => !call.to);
   const reconnect = accountType === "gridplus" && actions.state === "error" && actions.error === GRIDPLUS_DISCONNECTED && batchRequest.accountId;
-  const canSplitBatch = accountType !== "gridplus" && !isPrivacyRagequitBatch && !isIntakeValidating && isNonAtomic && !customConfirmHandler
+  const canSplitBatch = !remote && accountType !== "gridplus" && !isPrivacyRagequitBatch && !isIntakeValidating && isNonAtomic && !customConfirmHandler
     && !review.forceInclusion && calls.length > 0;
   const { canBatchAccount, unsupportedHardware, canConfirmBatch } =
     getBatchConfirmationAccountPolicy(accountType, !!customConfirmHandler);
@@ -171,7 +173,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
     }
     return null;
   }, [crossDappBatch, fromAddress, chainId]);
-  const showAddToBatch = !rescueAccount && !isPrivacyRagequitBatch && !isIntakeValidating && canBatchAccount && !customConfirmHandler && !!onAddedToBatch
+  const showAddToBatch = !remote && !rescueAccount && !isPrivacyRagequitBatch && !isIntakeValidating && canBatchAccount && !customConfirmHandler && !!onAddedToBatch
     && !batchPlan.unavailable && !isNonAtomic && !hasDeploymentCall && !isValueMalformed && !encodingError;
   const approvalCleanupRequestBlockedReason = isPrivacyRagequitBatch
     ? "Public exit calls cannot be changed."
@@ -195,9 +197,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
   if (actions.state === "forceInclusion" && forceInclusionInfo) {
     return (
       <ForceInclusionState
-        txId={batchRequest.id}
-        chainId={chainId}
-        info={forceInclusionInfo}
+        txId={batchRequest.id} chainId={chainId} info={forceInclusionInfo}
         isInSidePanel={isInSidePanel}
         onConfirmed={onConfirmed}
         onSent={() => actions.setState("sent")}
@@ -258,7 +258,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
             stripBg={stripBg}
             stripFg={stripFg}
             onNavigate={onNavigate}
-            onRejectAll={onRejectAll}
+            isDisabled={remote && actions.state === "submitting"} onRejectAll={onRejectAll}
           />
         ) : undefined}
         outcome={<><RequestIdentity compact={!!rescueAccount && !batchRequest.trustedInternal}
@@ -302,7 +302,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
             onClearSigningAction={review.recordClearSigningAction}
           />}
           actionSummary={batchActionSummary}
-          state={actions.state}
+          state={remote && actions.state === "submitting" ? "ready" : actions.state}
           error={reconnect ? "" : actions.error}
           warnings={<RequestWarnings
             borders={tokens.borders}
@@ -362,13 +362,8 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
           onFeePaymentTokenChange={setFeePaymentToken}
           onFeePaymentQuoteChange={setFeePaymentQuote}
         />}
-        actionNotice={
-          accountType === "impersonator" && !customConfirmHandler
-            ? <ViewOnlySigningNotice />
-            : unsupportedHardware && !customConfirmHandler
-              ? <ViewOnlySigningNotice message="Batch transactions are not supported with this hardware account." />
-              : undefined
-        }
+        actionNotice={batchSignerNotice(batchRequest, actions.state === "submitting", remote,
+          accountType === "impersonator" && !customConfirmHandler, unsupportedHardware && !customConfirmHandler, actions.walletRejected)}
         sponsorship={rescueAccount && {
           source: rescueAccount, chainId: chainId, target: requestTarget(batchRequest), onSubmitted: onConfirmed,
           allowForward: !batchRequest.trustedInternal, simulationReverted: review.simulationReverted,
@@ -381,11 +376,14 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
           authorizingDelegation={!rescueAccount && batchPlan.needsAuthorization}
           confirmDisabledReason={confirmDisabledReason}
           simulationReverted={review.simulationReverted} gasEstimateFailed={review.anyTxMayRevert}
-          submitting={actions.state === "submitting"}
+          remote={remote} submitting={actions.state === "submitting"}
           onConfirm={actions.handleConfirm}
         /> : rejectAction}
         rejectAction={canConfirmBatch ? rejectAction : undefined}
       />
+      {accountType === "walletConnect" && actions.disconnected === batchRequest.id && (
+        <WalletConnectReconnectModal key={batchRequest.id} request={batchRequest} onClose={actions.closeReconnect} />
+      )}
       <SplitBatchModal isOpen={review.splitModal.isOpen}
         callCount={calls.length}
         splitting={actions.splitting}

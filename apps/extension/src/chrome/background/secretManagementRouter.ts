@@ -85,6 +85,7 @@ async function confirmSignatureRequest(
           message.allowUnsafeSiwe === true,
         );
       } else if (
+        pinnedType === "walletConnect" ||
         pinnedType === "privateKey" ||
         pinnedType === "seedPhrase"
       ) {
@@ -126,6 +127,10 @@ async function confirmSignatureRequest(
         if (!existing[resultKey]) {
           await dependencies.writeResultToStorage(resultKey, result);
         }
+      }
+      if (pinnedType === "walletConnect") {
+        const { finishFlight } = await import("../walletConnectSigner/flights");
+        await finishFlight("sig", sigId).catch(() => {});
       }
       return result;
     },

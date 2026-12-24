@@ -50,10 +50,46 @@ patch and test whenever upgrading WalletConnect Core.
 **Supported request behavior:**
 
 - `eth_sendTransaction` uses the same confirmation screens and Bankr/PK/Seed signing paths as injected dapp transactions.
-- ERC-5792 batching is supported over WalletConnect through `wallet_getCapabilities`, `wallet_sendCalls`, `wallet_getCallsStatus`, and `wallet_showCallsStatus`. `wallet_sendCalls` responds with the bundle id only after the pending request and status are durably queued and the live session is revalidated; the response is persisted before relay delivery so a delivery retry returns the same bundle id without enqueueing a second batch. The dapp polls `wallet_getCallsStatus` just like the injected-provider route. Each inner call's native `value` is normalized through `transactionValidation.ts` before the batch is stored; malformed values return a `batchTxAck` error and older malformed pending batches are blocked in the confirmation UI.
+- ERC-5792 batching is supported over WalletConnect through `wallet_getCapabilities`, `wallet_sendCalls`, `wallet_getCallsStatus`, and `wallet_showCallsStatus`. For signing accounts, `wallet_sendCalls` keeps a durable response route while the user reviews the batch. The first submitted hash or receipt releases the bundle ID. Rejecting before submission returns 4001. WalletKit initialization reconciles outstanding routes against stored bundle status and replays undelivered responses. Safe and Safe Bunker keep their proposal acknowledgement paths. The dapp polls `wallet_getCallsStatus` just like the injected-provider route. Each inner call's native `value` is normalized through `transactionValidation.ts` before the batch is stored; malformed values return a `batchTxAck` error and older malformed pending batches are blocked in the confirmation UI.
 - `personal_sign`, `eth_signTypedData_v3`, and `eth_signTypedData_v4` use the same signature confirmation screens. EIP-712 validation/sanitization is shared with the injected-provider path.
 - `eth_sign` and deprecated `eth_signTypedData` v1 are rejected.
 - `eth_accounts`, `eth_requestAccounts`, `eth_chainId`, `net_version`, `wallet_switchEthereumChain`, and a small read-only RPC allowlist are answered directly in the background.
 - WalletConnect chain selection is shared across all WC sessions, not per browser tab. Injected dapps continue to use their existing per-tab content-script chain state.
 
 **Security model:** WalletConnect is a transport only. Request account binding is still pinned at arrival (`accountId`, `accountAddress`, `accountType`), and confirm-time signing resolves the pinned account rather than the currently active account. Private-key, seed-phrase, Ledger, and Bankr accounts approve sessions through their normal confirmation/signing paths. Ledger advertises only single transactions and its supported personal/EIP-712 signatures; ERC-5792 and delegated-permission methods remain excluded. Verified Safe accounts advertise single transactions and ERC-5792 batching, which remain pending until Safe execution produces the result expected by the dapp; EOA-style message signing and delegated permissions are excluded. View-only impersonator accounts cannot approve sessions or sign requests.
+
+## WalletConnect accounts
+
+Add account → WalletConnect shows a QR for an external wallet. This is the
+client role. Keep it separate from the WalletKit dapp bridge above.
+`chrome/walletConnectSigner/pairing.ts` initializes Sign Client on demand
+under a separate prefix derived from the wallet reset namespace. The private
+account channel carries QR setup and import. Saving an existing remote
+address replaces its binding while retaining the account ID. Removing the
+last account using a session disconnects it on a best-effort basis.
+
+The existing pending request routes forward single transactions and personal
+or V3/V4 signatures. A missing session before dispatch leaves the review
+pending for reconnection. The external wallet broadcasts transactions.
+Never submit the returned hash to a local broadcaster. Raw signing, Safe
+ownership and delegation remain disabled here.
+
+Remote swaps and bridges use ordered approvals. Wait for each prerequisite
+receipt and compare the actual transaction with the reviewed call before
+requesting another. Preserve partial Activity and stop if the quote expires,
+a call fails or the response is ambiguous.
+
+For ERC-5792, require both send and status grants for native execution.
+Only advertise verified atomic support. The account, chain and method must
+match. Reject required upgrades and unsupported mandatory capabilities.
+Use sequential sends only when atomicity is optional and native execution
+is unavailable. Never retry via another transport after dispatch. On reconnect, refresh the execution mode for unsubmitted reviews and
+require confirmation of the displayed mode. Partially submitted batches
+stay sequential. A known hash stays pending across timeouts and restarts
+until the configured chain returns a matching transaction and receipt.
+Stop before any unsent calls. Report partial completion if calls remain.
+
+Expose only the local ID and origin-scoped status to the dapp. Reconnect
+can send pending batch IDs to the replacement session for status checks.
+Require the same account and a status grant on the bundle chain. Recovery
+never submits calls.

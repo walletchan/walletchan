@@ -3,7 +3,7 @@ export const ACCOUNT_CHANNEL = "walletchan-private-account";
 export const ACCOUNT_CHANNEL_TIMEOUT = 150_000;
 const privateTypes = new Set([
   "initializeOnboardingCredential", "gridPlusCompleteOnboarding", "gridPlusPair", "gridPlusReconnect",
-  "addKeycardShellAccounts", "addPrivateKeyAccount", "addSeedPhraseGroup", "previewSeedAddresses", "saveSeedPhraseOnly", "addBankrAccount",
+  "walletConnectAccount", "addKeycardShellAccounts", "addPrivateKeyAccount", "addSeedPhraseGroup", "previewSeedAddresses", "saveSeedPhraseOnly", "addBankrAccount",
 ]);
 
 export function isPrivateAccountMessage(message: unknown): message is Record<string, unknown> {
