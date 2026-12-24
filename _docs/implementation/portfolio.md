@@ -3,7 +3,14 @@
 ## Portfolio Bundle
 
 More opens `#portfolio-bundle` behind the full-tab wallet unlock gate.
-Only the selected bundle refreshes. Its renderer hydrates matching Home cache
+Creating and editing bundles is unrestricted. Before mounting the overview
+or refreshing holdings, the wallet checks for one Legend or higher member.
+The worker checks vault balances individually on Base, stopping at the first
+qualifying member in the overview. The editor checks all selected candidates
+for badges. The RPC still sees request timing and IP. Results are shared in
+worker memory for up to one minute. Stakes are never combined. A locked or unverified bundle shows synthetic
+data, skips holdings and history, and stays editable. Returning from staking
+rechecks the selected bundle. Only the selected bundle refreshes. Its renderer hydrates matching Home cache
 entries in one read, then requests individual addresses serially, waiting three
 seconds after each response or eight after an Alchemy fallback. HTTP 429 stops
 the queue and defers retries for 30 seconds. The cooldown survives bundle

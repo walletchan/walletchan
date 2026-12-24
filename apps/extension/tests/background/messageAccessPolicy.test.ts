@@ -269,6 +269,7 @@ test("delegated routers run after the audience gate and before unknown handling"
 
 test("previously implicit data and credential routes are explicitly wallet-UI-only", () => {
   for (const type of [
+    "getBundleRanks",
     "getCachedApiKey",
     "fetchSwapPrice",
     "fetchSwapQuote",

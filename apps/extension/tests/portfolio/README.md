@@ -2,6 +2,7 @@
 
 This directory freezes the portfolio display-state boundary:
 
+- `bundleAccess.test.ts` checks account eligibility, Safe owners, partial failures and individual stake thresholds.
 - `bundles.test.ts` covers membership, history, cached balances, refresh pacing,
   cancellation, network filters, position search and token distribution.
 - `architecture.test.ts` enforces the single source folder, 400-line ceiling,

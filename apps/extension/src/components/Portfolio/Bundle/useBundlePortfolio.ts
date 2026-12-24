@@ -10,10 +10,9 @@ import { useHoldingsChainKey } from "../Holdings/useHoldingsChainKey";
 import { aggregateBundle } from "./model";
 import { refreshMembers, type Progress, type BundleSession } from "./refresh";
 
-export function useBundlePortfolio(bundle: Bundle, session: BundleSession) {
+export function useBundlePortfolio(bundle: Bundle, session: BundleSession, attempt: number, refresh: () => void) {
   const { networksInfo } = useNetworks();
   const chainKey = useHoldingsChainKey();
-  const [attempt, setAttempt] = useState(0);
   const [historyError, setHistoryError] = useState(false);
   const [state, setState] = useState<Progress>({
     data: new Map(),
@@ -24,7 +23,6 @@ export function useBundlePortfolio(bundle: Bundle, session: BundleSession) {
   const members = bundle.addresses.join();
   const id = bundle.id;
   const model = useMemo(() => aggregateBundle(state.data), [state.data]);
-  const refresh = () => setAttempt((n) => n + 1);
 
   useEffect(() => {
     if (!networksInfo) return;
@@ -86,6 +84,6 @@ export function useBundlePortfolio(bundle: Bundle, session: BundleSession) {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [state]);
-  return { model, ...state, refresh, historyError };
+  }, [state, refresh]);
+  return { model, ...state, historyError };
 }

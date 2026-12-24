@@ -1,3 +1,5 @@
+import { useBundleRanks } from "./Portfolio/Bundle/useBundleRanks";
+import { StakeRank } from "./Staking/FeeTiers";
 import { useVisibleIdentityAddresses } from "@/hooks/useVisibleIdentityAddresses";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Box, Button, Flex, IconButton, Text } from "@chakra-ui/react";
@@ -73,6 +75,9 @@ export default function DappConnectionAccountSelector({
   const [isPickerOpen, setIsPickerOpen] = useState(Boolean(siteEditor) || bundle === "new");
   const [draft, setDraft] = useState<string[]>(() => isPickerOpen ? selected.map(a => a.id) : []);
   const [saving, setSaving] = useState(false);
+  const { access } = useBundleRanks(bundle && isPickerOpen
+    ? accounts.filter(a => draft.includes(a.id)).map(a => a.address)
+    : [], true);
   const account = selected[0];
   const open = () => {
     setDraft(selected.map((a) => a.id));
@@ -276,6 +281,9 @@ export default function DappConnectionAccountSelector({
                     }
                     actions={
                       <>
+                        {access?.ranks[candidate.address.toLowerCase()] !== undefined && (
+                          <StakeRank index={access.ranks[candidate.address.toLowerCase()]} />
+                        )}
                         <CopyButton value={candidate.address} />
                         <IconButton
                           as="a"

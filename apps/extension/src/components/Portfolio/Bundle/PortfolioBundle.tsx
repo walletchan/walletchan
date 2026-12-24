@@ -9,13 +9,18 @@ import { EmptyBundle } from "./EmptyBundle";
 import { BundleEditor } from "./BundleEditor";
 import { useBundleOwner } from "./BundleOwner";
 import { BundleSelector } from "./BundleSelector";
-import { BundleOverview } from "./BundleOverview";
+import { BundleAccess } from "./BundleAccess";
 import { createBundleSession } from "./refresh";
 
-export default function PortfolioBundle({ accounts }: { accounts: Account[] }) {
+export default function PortfolioBundle({ accounts, initialId, onStake }: {
+  accounts: Account[];
+  initialId?: string;
+  onStake: (account: Account, id: string) => Promise<void>;
+}) {
   const [items, setItems] = useState<Bundle[]>();
+  const [revision, setRevision] = useState(0);
   const [error, setError] = useState(false);
-  const [selected, setSelected] = useState<string>();
+  const [selected, setSelected] = useState<string | undefined>(initialId);
   const [editor, setEditor] = useState<Bundle | "new">();
   const [session] = useState(createBundleSession);
   const walletAccounts = useMemo(
@@ -44,7 +49,9 @@ export default function PortfolioBundle({ accounts }: { accounts: Account[] }) {
         .catch(() => setError(true));
     };
     const changed = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
-      if (area === "local" && changes[BUNDLE_KEY]) load();
+      if (area !== "local") return;
+      if (changes[BUNDLE_KEY]) load();
+      if (changes.accounts || changes.safeAccounts) setRevision(n => n + 1);
     };
     chrome.storage.onChanged.addListener(changed);
     load();
@@ -52,7 +59,7 @@ export default function PortfolioBundle({ accounts }: { accounts: Account[] }) {
       version++;
       chrome.storage.onChanged.removeListener(changed);
     };
-  }, []);
+  }, [revision]);
   function back() {
     if (editor) setEditor(undefined);
     else window.location.replace(chrome.runtime.getURL("index.html"));
@@ -84,7 +91,10 @@ export default function PortfolioBundle({ accounts }: { accounts: Account[] }) {
             bundle={editor === "new" ? undefined : editor}
             accounts={walletAccounts}
             onDone={(id) => {
+              // Wait for the saved membership before authorizing any overview.
+              setItems(undefined);
               setSelected(id);
+              setRevision(n => n + 1);
               setEditor(undefined);
             }}
           />
@@ -103,8 +113,11 @@ export default function PortfolioBundle({ accounts }: { accounts: Account[] }) {
                 Edit
               </Button>
             </HStack>
-            <BundleOverview
-              key={bundle.id + bundle.addresses.join()}
+            <BundleAccess
+              key={JSON.stringify([bundle.id, bundle.addresses, revision])}
+              accounts={accounts}
+              onStake={account => onStake(account, bundle.id)}
+              onEdit={() => setEditor(bundle)}
               bundle={bundle}
               session={session}
               ownerIdentity={ownerIdentity}

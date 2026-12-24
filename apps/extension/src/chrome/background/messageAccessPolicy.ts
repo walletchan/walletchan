@@ -225,6 +225,7 @@ export const WALLET_UI_MESSAGE_TYPES = [
   "checkTokenAllowance",
   "getTokenBalanceWei",
   "checkPermit2Allowance",
+  "getBundleRanks",
   "getWchanStakingState",
   "getWchanVaultApy",
 
