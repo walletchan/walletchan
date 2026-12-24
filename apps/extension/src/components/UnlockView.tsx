@@ -46,6 +46,7 @@ interface UnlockViewProps {
   pendingRequestLabel?: string;
   sidePanelSupported: boolean;
   sidePanelMode: boolean;
+  isFullscreenTab?: boolean;
   passwordInputRef: React.RefObject<HTMLInputElement>;
   onPasswordChange: (password: string) => void;
   onTogglePassword: () => void;
@@ -127,6 +128,7 @@ export default function UnlockView({
   pendingRequestLabel,
   sidePanelSupported,
   sidePanelMode,
+  isFullscreenTab,
   passwordInputRef,
   onPasswordChange,
   onTogglePassword,
@@ -164,6 +166,7 @@ export default function UnlockView({
         <DisplayModeMenu
           sidePanelSupported={sidePanelSupported}
           sidePanelMode={sidePanelMode}
+          isFullscreenTab={isFullscreenTab}
           onToggleSidePanel={onToggleSidePanel}
           onOpenFullscreen={onOpenFullscreen}
         />

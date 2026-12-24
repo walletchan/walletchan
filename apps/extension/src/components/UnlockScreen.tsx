@@ -21,7 +21,7 @@ import {
   finishPasskeyPrompt,
 } from "@/components/passkeyPromptGate";
 import { playInteractionSound } from "@/sounds/soundManager";
-import { detectExtensionSurface } from "@/app/extensionSurface";
+import { detectExtensionSurface, type ExtensionSurface } from "@/app/extensionSurface";
 import { usePendingSafeProposalCount } from "@/components/SafeAccount/usePendingSafeProposalCount";
 import { formatPendingUnlockRequestLabel } from "@/components/pendingUnlockRequestLabel";
 
@@ -64,7 +64,7 @@ function UnlockScreen({
   const [error, setError] = useState("");
   const [sidePanelSupported, setSidePanelSupported] = useState(false);
   const [sidePanelMode, setSidePanelMode] = useState(false);
-  const [isInSidePanel, setIsInSidePanel] = useState(false);
+  const [surface, setSurface] = useState<ExtensionSurface>();
   const [isResetting, setIsResetting] = useState(false);
   const [mode, setMode] = useState<"unlock" | "setupBiometric">("unlock");
   const [passkeyStatus, setPasskeyStatus] = useState<PasskeyUnlockStatus | null>(null);
@@ -130,7 +130,7 @@ function UnlockScreen({
         sidePanelSupported: supported,
         sidePanelPreferenceEnabled,
       });
-      setIsInSidePanel(surface === "sidepanel");
+      setSurface(surface);
 
       const [biometricSupported, biometricStatus] = await Promise.all([
         isPasskeyUnlockSupported(),
@@ -215,9 +215,8 @@ function UnlockScreen({
   };
 
   const openFullScreen = async () => {
-    // Open extension in a new tab
     const tab = await chrome.tabs.create({ url: chrome.runtime.getURL("index.html") });
-    if (isInSidePanel) {
+    if (surface === "sidepanel") {
       const closed = await closeSidePanelForWindow(tab.windowId);
       if (!closed) {
         window.close();
@@ -408,6 +407,7 @@ function UnlockScreen({
       pendingRequestLabel={pendingRequestLabel}
       sidePanelSupported={sidePanelSupported}
       sidePanelMode={sidePanelMode}
+      isFullscreenTab={surface === "fullscreen-tab"}
       passwordInputRef={passwordInputRef}
       onPasswordChange={(nextPassword) => {
         setPassword(nextPassword);

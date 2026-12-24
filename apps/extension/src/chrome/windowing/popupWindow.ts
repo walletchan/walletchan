@@ -106,7 +106,15 @@ export async function openPopupWindowWith(
   } catch {
     targetWindow = null;
   }
-  await createPopupWindowWith(popupUrl, targetWindow, dependencies);
+  try {
+    await createPopupWindowWith(popupUrl, targetWindow, dependencies);
+  } catch (error) {
+    // A partially offscreen browser can place the popup outside the display.
+    if (!targetWindow || !(error instanceof Error) || !/invalid value for bounds/i.test(error.message)) {
+      throw error;
+    }
+    await createPopupWindowWith(popupUrl, null, dependencies);
+  }
 }
 
 export function openOrFocusRequestPopup(

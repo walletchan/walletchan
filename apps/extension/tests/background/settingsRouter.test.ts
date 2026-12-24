@@ -232,3 +232,16 @@ test("detached popup route responds only after the injected opener completes", a
   assert.deepEqual(await capture.response, { success: true });
   assert.deepEqual(events, ["opened"]);
 });
+
+test("display mode and popup failures return a response so the wallet tab stays open", async () => {
+  const fail = async () => { throw new Error("Unavailable"); };
+  const route = createBackgroundSettingsMessageRouter(
+    { ...TEST_ENVIRONMENT, openPopupWindow: fail },
+    { getSidePanelMode: fail },
+  );
+  for (const type of ["getSidePanelMode", "openPopupWindow"]) {
+    const capture = responseCapture();
+    route({ type }, capture.sendResponse);
+    assert.deepEqual(await capture.response, { success: false });
+  }
+});

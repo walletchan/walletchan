@@ -1,20 +1,15 @@
-import { BookUserIcon } from "./shared/BookUserIcon";
-import { Box, Flex, Icon } from "@chakra-ui/react";
+import { Box, Divider, Flex, Icon } from "@chakra-ui/react";
 import {
   ChevronRightIcon,
   ExternalLinkIcon,
-  LinkIcon,
 } from "@chakra-ui/icons";
 import {
   REVOKE_CASH_URL,
   revokeCashAddressUrl,
 } from "@/constants/externalUrls";
 import { FromAccountDisplay } from "@/components/FromAccountDisplay";
-import ConnectedDappsView from "@/components/ConnectedDappsView";
 import WalletConnectLogoIcon from "@/components/WalletConnectLogoIcon";
 import { GlobeIcon } from "@/components/Settings/icons";
-import { useState } from "react";
-import AddressBookScreen from "@/components/AddressBook/AddressBookScreen";
 import { StakeRank } from "@/components/Staking/FeeTiers";
 import { useSwapFeeTier } from "@/components/Staking/hooks/useSwapFeeTier";
 import {
@@ -134,31 +129,23 @@ export default function MoreActionsView({
   fromAddress,
   walletConnectSessionCount = 0,
 }: MoreActionsViewProps) {
-  const [showConnectedDapps, setShowConnectedDapps] = useState(false);
-  const [showAddressBook, setShowAddressBook] = useState(false);
-  const tier = useSwapFeeTier(showConnectedDapps || showAddressBook ? "" : fromAddress);
+  const tier = useSwapFeeTier(fromAddress);
   const isFirefox =
     typeof navigator !== "undefined" && /Firefox/.test(navigator.userAgent);
 
   const secondaryActions: MoreAction[] = [
-    {
-      title: "Address book",
-      detail: "Label frequently used addresses",
-      icon: <BookUserIcon />,
-      iconBg: "accent.secondary",
-      iconColor: "accentFg.secondary",
-      external: false,
-      onClick: () => setShowAddressBook(true),
-    },
-    {
-      title: "Connected dapps",
-      detail: "Manage approved sites",
-      icon: <LinkIcon boxSize={5} />,
-      iconBg: "accent.highlight",
-      iconColor: "accentFg.highlight",
-      external: false,
-      onClick: () => setShowConnectedDapps(true),
-    },
+    ...(!isFirefox
+      ? [
+          {
+            title: "WalletChan Browser",
+            detail: "Search and Browse Dapps",
+            icon: <GlobeIcon boxSize={5} />,
+            iconBg: "chart.positive",
+            iconColor: "surface.base",
+            onClick: () => openExternal(chrome.runtime.getURL("browse.html")),
+          },
+        ]
+      : []),
     {
       title: "WalletConnect",
       detail:
@@ -176,27 +163,6 @@ export default function MoreActionsView({
       external: false,
       onClick: onWalletConnect,
     },
-    ...(!isFirefox
-      ? [
-          {
-            title: "WalletChan Browser",
-            detail: "Search and Browse Dapps",
-            icon: <GlobeIcon boxSize={5} />,
-            iconBg: "chart.positive",
-            iconColor: "surface.base",
-            onClick: () => openExternal(chrome.runtime.getURL("browse.html")),
-          },
-        ]
-      : []),
-    {
-      title: "Rescue funds",
-      detail: "For compromised wallets",
-      icon: <RescueIcon />,
-      iconBg: "accent.highlight",
-      iconColor: "accentFg.highlight",
-      external: false,
-      onClick: onRescue,
-    },
     {
       title: "Revoke approvals",
       detail: "revoke.cash",
@@ -208,15 +174,16 @@ export default function MoreActionsView({
           fromAddress ? revokeCashAddressUrl(fromAddress) : REVOKE_CASH_URL,
         ),
     },
+    {
+      title: "Rescue funds",
+      detail: "For compromised wallets",
+      icon: <RescueIcon />,
+      iconBg: "accent.highlight",
+      iconColor: "accentFg.highlight",
+      external: false,
+      onClick: onRescue,
+    },
   ];
-
-  if (showConnectedDapps) {
-    return <ConnectedDappsView onBack={() => setShowConnectedDapps(false)} />;
-  }
-
-  if (showAddressBook) {
-    return <AddressBookScreen onBack={() => setShowAddressBook(false)} />;
-  }
 
   return (
     <AppScreen>
@@ -226,7 +193,7 @@ export default function MoreActionsView({
         trailing={fromAddress ? <FromAccountDisplay address={fromAddress} /> : undefined}
       />
       <ScreenBody pt={4} pb={6}>
-        <ScreenSection title="WalletChan">
+        <ScreenSection>
           <ListSurface>
             <ListItem interactive onClick={onStake}>
               <ListItemMedia>
@@ -243,7 +210,8 @@ export default function MoreActionsView({
             </ListItem>
           </ListSurface>
         </ScreenSection>
-        <ScreenSection title="Tools" mt={5}>
+        <Divider my={4} borderColor="border.default" opacity={1} />
+        <ScreenSection>
           <ListSurface>
             {secondaryActions.map((action) => (
               <ActionListRow key={action.title} action={action} />

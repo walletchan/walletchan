@@ -1,6 +1,7 @@
 import { DATA_SETTINGS_ENTRIES, renderDataSettingsRow } from "./dataSettingsRegistry";
 import { Badge } from "@chakra-ui/react";
-import { InfoOutlineIcon } from "@chakra-ui/icons";
+import { BookUserIcon } from "../shared/BookUserIcon";
+import { InfoOutlineIcon, LinkIcon } from "@chakra-ui/icons";
 import { SettingsRow } from "./SettingsRow";
 import { PrivacyRecoverySettingsRow } from "./PrivacyRecoverySettingsRow";
 import {
@@ -12,35 +13,9 @@ import {
   LinkChainIcon,
   ShieldIcon,
   GlobeIcon,
-  SpeakerIcon,
 } from "./icons";
-export type LeafId =
-  | "about"
-  | "appearance"
-  | "sounds"
-  | "changePassword"
-  | "agentPassword"
-  | "biometricUnlock"
-  | "privacyRecovery"
-  | "autoLock"
-  | "chains"
-  | "ensBrowsing"
-  | "clearSigning"
-  | "activityHistory"
-  | "clearSignatureHistory"
-  | "clearTxHistory"
-  | "resetNonce"
-  | "clearChatHistory";
-
-export type LeafGroup = "security" | "data" | null;
-
-export interface LeafEntry {
-  id: LeafId;
-  title: string;
-  subtitle: string;
-  keywords: string[];
-  group: LeafGroup;
-}
+import type { LeafEntry, LeafId, RowContext } from "./types";
+export type { LeafEntry, LeafId, LeafGroup, RowContext, ActionLeafId, NavigableLeafId } from "./types";
 
 export const LEAF_ENTRIES: readonly LeafEntry[] = [
   {
@@ -53,15 +28,11 @@ export const LEAF_ENTRIES: readonly LeafEntry[] = [
   {
     id: "appearance",
     title: "Appearance",
-    subtitle: "Choose theme and visual style",
-    keywords: ["theme", "color", "dark", "light", "bauhaus", "midnight", "style"],
-    group: null,
-  },
-  {
-    id: "sounds",
-    title: "Sounds",
-    subtitle: "Control subtle interaction sounds",
-    keywords: ["sound", "audio", "mute", "interaction", "feedback", "sparkle"],
+    subtitle: "Choose theme and sounds",
+    keywords: [
+      "theme", "color", "dark", "light", "bauhaus", "midnight", "style",
+      "audio", "mute", "interaction", "feedback", "sparkle",
+    ],
     group: null,
   },
   {
@@ -91,6 +62,20 @@ export const LEAF_ENTRIES: readonly LeafEntry[] = [
     subtitle: "Back up or restore your Shield phrase",
     keywords: ["shield", "privacy", "recovery", "backup", "restore", "phrase"],
     group: "security",
+  },
+  {
+    id: "addressBook",
+    title: "Address book",
+    subtitle: "Label frequently used addresses",
+    keywords: ["contacts", "recipient", "saved addresses"],
+    group: null,
+  },
+  {
+    id: "connectedDapps",
+    title: "Connected dapps",
+    subtitle: "Manage approved sites",
+    keywords: ["permissions", "disconnect", "websites", "connections"],
+    group: null,
   },
   {
     id: "chains",
@@ -149,19 +134,6 @@ export function filterLeaves(query: string): LeafEntry[] {
   });
 }
 
-export type ActionLeafId = "resetNonce" | "clearChatHistory";
-export type NavigableLeafId = Exclude<LeafId, ActionLeafId>;
-export interface RowContext {
-  isDarkTheme: boolean;
-  chainStripBg: string;
-  chainStripFg: string;
-  passwordType: "master" | "agent" | null;
-  isAgentPasswordEnabled: boolean;
-  isPasskeyUnlockEnabled: boolean;
-  onNavigate: (id: NavigableLeafId) => void;
-  onAction: (id: ActionLeafId) => void;
-}
-
 export function renderLeafRow(id: LeafId, ctx: RowContext) {
   switch (id) {
     case "about":
@@ -184,26 +156,11 @@ export function renderLeafRow(id: LeafId, ctx: RowContext) {
         <SettingsRow
           key={id}
           title="Appearance"
-          subtitle="Choose theme and visual style"
+          subtitle="Choose theme and sounds"
           icon={<PaletteIcon boxSize={5} />}
           iconBg="accent.secondary"
           iconColor="accentFg.secondary"
           cornerAccent="secondary"
-          showChevron
-          onClick={() => ctx.onNavigate(id)}
-        />
-      );
-
-    case "sounds":
-      return (
-        <SettingsRow
-          key={id}
-          title="Sounds"
-          subtitle="Control subtle interaction sounds"
-          icon={<SpeakerIcon boxSize={5} />}
-          iconBg="accent.highlight"
-          iconColor="accentFg.highlight"
-          cornerAccent="highlight"
           showChevron
           onClick={() => ctx.onNavigate(id)}
         />
@@ -318,6 +275,36 @@ export function renderLeafRow(id: LeafId, ctx: RowContext) {
           key={id}
           title="Auto-Lock"
           icon={<ClockIcon boxSize={5} />}
+          iconBg="accent.highlight"
+          iconColor="accentFg.highlight"
+          cornerAccent="highlight"
+          showChevron
+          onClick={() => ctx.onNavigate(id)}
+        />
+      );
+
+    case "addressBook":
+      return (
+        <SettingsRow
+          key={id}
+          title="Address book"
+          subtitle="Label frequently used addresses"
+          icon={<BookUserIcon />}
+          iconBg="accent.secondary"
+          iconColor="accentFg.secondary"
+          cornerAccent="secondary"
+          showChevron
+          onClick={() => ctx.onNavigate(id)}
+        />
+      );
+
+    case "connectedDapps":
+      return (
+        <SettingsRow
+          key={id}
+          title="Connected dapps"
+          subtitle="Manage approved sites"
+          icon={<LinkIcon boxSize={5} />}
           iconBg="accent.highlight"
           iconColor="accentFg.highlight"
           cornerAccent="highlight"

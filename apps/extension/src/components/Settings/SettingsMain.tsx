@@ -1,9 +1,7 @@
 import type { ChangeEvent, ReactNode, RefObject } from "react";
 import {
-  Box,
   Button,
   FormControl,
-  FormLabel,
   IconButton,
   Input,
   InputGroup,
@@ -23,6 +21,7 @@ import {
   ListSurface,
   ScreenBody,
 } from "@/components/ui";
+import { SettingsViewport } from "./SettingsScreenFrame";
 import { SettingsRowListProvider } from "./SettingsRow";
 
 interface SettingsMainProps {
@@ -54,14 +53,7 @@ export function SettingsMain({
   };
 
   return (
-    <Box
-      flex="1 1 auto"
-      minH={0}
-      mx={-4}
-      my={-4}
-      w="calc(100% + 2rem)"
-      h="calc(100% + 2rem)"
-    >
+    <SettingsViewport>
       <AppScreen>
         <AppHeader
           title="Settings"
@@ -78,7 +70,6 @@ export function SettingsMain({
             mx="auto"
           >
             <FormControl>
-              <FormLabel htmlFor="settings-search">Search settings</FormLabel>
               <InputGroup>
                 <InputLeftElement pointerEvents="none" h="full">
                   <Search2Icon color="fg.muted" />
@@ -86,6 +77,7 @@ export function SettingsMain({
                 <Input
                   ref={searchInputRef}
                   id="settings-search"
+                  aria-label="Search settings"
                   type="search"
                   placeholder="Search by name or feature"
                   value={query}
@@ -136,6 +128,6 @@ export function SettingsMain({
           </VStack>
         </ScreenBody>
       </AppScreen>
-    </Box>
+    </SettingsViewport>
   );
 }

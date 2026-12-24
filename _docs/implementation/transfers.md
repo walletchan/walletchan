@@ -39,7 +39,7 @@ proposal approval/execution or infer payees from its outer execution history.
 
 #### Address Contact Book
 
-More → Address book manages the optional local-only `addressContacts` list.
+Settings → Address book manages the optional local-only `addressContacts` list.
 The trusted-UI `contactBookRouter.ts` exposes bounded create, label-update,
 delete, and exact-permutation reorder operations; mutations broadcast
 `addressContactsUpdated`, and wallet reset removes the key. Address display

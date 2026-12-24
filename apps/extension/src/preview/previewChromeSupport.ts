@@ -222,3 +222,21 @@ export function unknownPreviewMessage(
   else logger.warn(error, message);
   return { success: false, error };
 }
+
+export function previewSitePermissions(environment: PreviewEnvironment, message: {
+  type: string; origin?: string; accountIds?: string[]; previous?: string[];
+}) {
+  const sites = environment.dappPermissions;
+  if (message.type === "getDappPermissions") return { success: true, permissions: structuredClone(sites) };
+  const index = sites.findIndex(site => site.origin === message.origin);
+  if (index < 0) return { success: false };
+  if (message.type === "revokeDappPermission") {
+    sites.splice(index, 1);
+    return { success: true, revoked: true };
+  }
+  if (!message.accountIds?.length || JSON.stringify(sites[index].accountIds) !== JSON.stringify(message.previous)) {
+    return { success: false };
+  }
+  sites[index].accountIds = [...message.accountIds];
+  return { success: true };
+}

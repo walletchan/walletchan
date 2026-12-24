@@ -146,7 +146,6 @@ export const IPFS_GATEWAY = "https://ipfs.io/ipfs/";
 
 // WalletChan pages, source, license notices, and social links
 export const WALLETCHAN_STAKE_URL = `${WALLETCHAN_SITE_URL}/stake`;
-export const WALLETCHAN_OS_URL = `${WALLETCHAN_SITE_URL}/os`;
 export const WALLETCHAN_MIGRATE_URL = `${WALLETCHAN_SITE_URL}/migrate`;
 export const WALLETCHAN_SOURCE_URL =
   "https://github.com/walletchan/walletchan";

@@ -12,7 +12,7 @@ feature-local hooks below. Keep it free of RPC/storage implementations.
 - `../Staking/FeeTiers.tsx` displays the account's Base vault share tier.
   Inspecting a different tier only changes the drawer details.
   Stake leaves Swap for the standalone staking screen. Back starts a new swap.
-  Buy WCHAN opens the same Base ETH → WCHAN pair as the wallet menu.
+  Buy WCHAN opens the Base ETH → WCHAN pair.
   The fee row shows the tier schedule before quoting. Once quoted,
   `quotedFee.ts` supplies the wallet rate to both the row and quote details.
   Only the quote API determines the charged fee.

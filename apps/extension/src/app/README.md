@@ -15,7 +15,8 @@ models, but they never import the `App.tsx` composition root itself.
 - `lazyScreens.ts` owns route-level lazy imports and idle chunk preloading.
 - `hooks/useRuntimeMessaging.ts` owns service-worker wake/retry messaging and
   the reconnecting renderer keepalive port.
-- `extensionSurface.ts` opens Rescue in the current wallet tab from More or
+- `extensionSurface.ts` returns fullscreen tabs to the saved display mode after
+  the replacement opens. It opens Rescue in the current wallet tab from More or
   the compromised account banner. Popups and side panels launch a full tab
   before dismissing the original surface. While the URL carries `#rescue`,
   leave approval prompts, request pings and startup hints to other wallet

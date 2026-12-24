@@ -34,6 +34,7 @@ import {
   previewIncreaseAllowanceSimulationResult,
   previewSimulationResult,
   unknownPreviewMessage,
+  previewSitePermissions,
   type PreviewChromeLogger,
 } from "./previewChromeSupport";
 
@@ -208,6 +209,10 @@ export function responseForPreviewMessage(
       };
     case "getAccounts":
       return environment.accounts.map((account) => ({ ...account }));
+    case "getDappPermissions":
+    case "updateDappAccounts":
+    case "revokeDappPermission":
+      return previewSitePermissions(environment, message);
     case "getAddressContacts":
       return environment.contacts.map((contact) => ({ ...contact }));
     case "createAddressContact": {

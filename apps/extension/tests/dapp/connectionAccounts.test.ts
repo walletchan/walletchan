@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
-import { tabDappOrigin, senderDappOrigin } from "../../src/chrome/requests/dappPermissionStorage";
+import { normalizeDappOrigin, tabDappOrigin, senderDappOrigin } from "../../src/chrome/requests/dappPermissionStorage";
 import { matchesViewerDocument } from "../../src/chrome/dapp/onchainOrigin";
 
 // Run the real connection handlers with isolated storage/windowing boundaries.
@@ -32,6 +32,8 @@ function harness(type = "safe", capability = "observe") {
     pending: [] as any[],
     results: new Map<string, any>(),
     prompts: 0,
+    cancelled: [] as string[][],
+    notified: [] as string[],
   };
   const dependencies: Record<string, any> = {
     "./onchainOrigin": { matchesViewerDocument },
@@ -41,8 +43,13 @@ function harness(type = "safe", capability = "observe") {
       clearTabAccount: async () => {},
     },
     "../requests/dappPermissionStorage": {
-      tabDappOrigin, senderDappOrigin,
-      getDappPermission: async () => state.permission && { accountIds: state.ids },
+      normalizeDappOrigin, tabDappOrigin, senderDappOrigin,
+      getDappPermission: async () => state.permission && { origin, approvedAt: 7, accountIds: state.ids },
+      replaceDappAccounts: async (site: string, previous: string[], next: string[]) => {
+        if (!state.permission || site !== origin || JSON.stringify(previous) !== JSON.stringify(state.ids)) return false;
+        state.ids = next;
+        return true;
+      },
       getPendingDappConnectionRequests: async () => state.pending,
       savePendingDappConnectionRequest: async (request: any) => state.pending.push(request),
       removePendingDappConnectionRequests: async (predicate: (request: any) => boolean) => {
@@ -58,8 +65,15 @@ function harness(type = "safe", capability = "observe") {
       openExtensionPopup: async () => { state.prompts++; },
     },
     "./accountScope": { tabHasDappAccountScope: async () => false },
-    "../requests/pendingDappRequestLifecycle": {},
-    "../requests/pendingRequestLifecycle": {},
+    "../requests/pendingDappRequestLifecycle": {
+      cancelPendingRequestsForDappOrigin: async (site: string, keep: string[]) => {
+        assert.equal(site, origin);
+        state.cancelled.push(keep);
+      },
+    },
+    "../requests/pendingRequestLifecycle": {
+      beginDappOriginRevocation: () => {}, finishDappOriginRevocation: () => {},
+    },
     "../windowing/providerRequestSurface": { clearProviderRequestSurfaceHint: () => {} },
     "./accountRemovalPrivacy": { withDappAccountBinding: (work: () => unknown) => work() },
     "../safe/accountRepository": {
@@ -71,6 +85,7 @@ function harness(type = "safe", capability = "observe") {
   dependencies["../accounts/selectionStorage"] = dependencies["../accountStorage"];
   dependencies["./siteAccounts"] = {};
   new Function("require", "exports", siteAccountsCode)((id: string) => dependencies[id], dependencies["./siteAccounts"]);
+  dependencies["./siteAccounts"].notifySiteAccounts = async (site: string) => state.notified.push(site);
   const exports: any = {};
   new Function("require", "exports", "chrome", compiled)(
     (id: string) => {
@@ -299,7 +314,9 @@ test("an origin grant migrates once, selects only approved accounts and rejects 
   assert.deepEqual(db.dappPermissions[origin].accountIds, ["a"]);
   assert.equal(db.dappPermissions[closed], undefined);
   assert.deepEqual(db.dappPermissions[second].accountIds, ["b"]);
-  assert.equal(await replaceDappAccounts(origin, ["a"], ["a", "b"]), true);
+  db.dappPermissions[origin].approvedAt = 42;
+  assert.equal(await replaceDappAccounts(origin, ["a"], ["a", "b"], 41), false);
+  assert.equal(await replaceDappAccounts(origin, ["a"], ["a", "b"], 42), true);
   await selectSiteAccount(7, "c");
   assert.deepEqual(events, []);
   assert.equal((await siteRequestAccount(origin))?.id, "a");
@@ -310,4 +327,33 @@ test("an origin grant migrates once, selects only approved accounts and rejects 
   assert.equal((await siteRequestAccount(origin, db.accounts[0].address))?.id, "a");
   assert.equal(await replaceDappAccounts(origin, ["a", "b"], ["c"]), false);
   assert.equal(await siteRequestAccount(second, address), null);
+});
+
+test("Settings edits only a current grant, preserves site order and cancels removed accounts", async () => {
+  const { state, handlers } = harness("privateKey");
+  state.permission = true;
+  state.ids = ["second"];
+  state.additional.push({ id: "second", type: "ledger", address: "0x" + "2".repeat(40) });
+  state.tabUrl = "https://unrelated.example";
+  const update = handlers.handleUpdateDappAccounts;
+  const edit = { source: "settings", origin, approvedAt: 7, previous: ["second"], accountIds: ["second", "selected"] };
+  await assert.rejects(update({ ...edit, source: undefined, tabId: 7 }));
+  await assert.rejects(update({ ...edit, source: undefined }));
+  await assert.rejects(update({ ...edit, origin: state.tabUrl }));
+  await assert.rejects(update({ ...edit, approvedAt: 6 }));
+  await assert.rejects(update({ ...edit, tabId: 7 }));
+  for (const accountIds of [[], ["unknown"], ["second", "second"]]) {
+    await assert.rejects(update({ ...edit, accountIds }));
+  }
+  assert.deepEqual(await update(edit), { success: true });
+  assert.deepEqual(state.ids, ["second", "selected"]);
+  await assert.rejects(update(edit));
+  assert.deepEqual(state.cancelled, []);
+  await update({ ...edit, previous: state.ids, accountIds: ["selected"] });
+  assert.deepEqual(state.ids, ["selected"]);
+  assert.deepEqual(state.cancelled, [["selected"]]);
+  assert.deepEqual(state.notified, [origin, origin]);
+  state.permission = false;
+  await assert.rejects(update({ ...edit, previous: state.ids }));
+  assert.equal(state.permission, false);
 });

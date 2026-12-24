@@ -140,3 +140,54 @@ export async function openWalletTab(
   }
   if (source) window.close();
 }
+
+export interface FullscreenReturnTarget {
+  tabId: number;
+  windowId: number;
+  mode: "panel" | "popup";
+}
+
+/** Resolve on opening the menu so the selection can open the panel synchronously. */
+export async function getFullscreenReturnTarget(): Promise<FullscreenReturnTarget> {
+  const [tab, preference] = await Promise.all([
+    chrome.tabs.getCurrent(),
+    chrome.runtime.sendMessage({ type: "getSidePanelMode" }),
+  ]);
+  if (tab?.id == null || typeof preference?.enabled !== "boolean") {
+    throw new Error("Could not determine the wallet display mode");
+  }
+  return { tabId: tab.id, windowId: tab.windowId, mode: preference.enabled ? "panel" : "popup" };
+}
+
+export async function returnFromFullscreen({ tabId, windowId, mode }: FullscreenReturnTarget) {
+  if (mode === "panel") {
+    await chrome.sidePanel.open({ windowId });
+    if (chrome.runtime.getContexts) {
+      // An accepted open request can precede creation of the panel document.
+      await new Promise(resolve => setTimeout(resolve, 600));
+      const panels = await chrome.runtime.getContexts({
+        contextTypes: ["SIDE_PANEL" as chrome.runtime.ContextType],
+      });
+      // Chromium also reports window-scoped side panels with WINDOW_ID_NONE.
+      if (!panels.some(panel => panel.windowId === windowId || panel.windowId === chrome.windows.WINDOW_ID_NONE)) {
+        throw new Error("Side panel did not open");
+      }
+    }
+  } else {
+    const response = await chrome.runtime.sendMessage({ type: "openPopupWindow" });
+    if (!response?.success) throw new Error("Popup did not open");
+  }
+
+  const current = await chrome.tabs.getCurrent();
+  if (current?.id !== tabId || current.windowId !== windowId) {
+    throw new Error("Wallet tab moved");
+  }
+  if (mode === "panel") {
+    const tabs = await chrome.tabs.query({ windowId });
+    // Closing the last tab would also tear down the new side panel.
+    if (!tabs.some(tab => tab.id !== tabId)) {
+      await chrome.tabs.create({ windowId, active: false });
+    }
+  }
+  await chrome.tabs.remove(tabId);
+}

@@ -1,3 +1,4 @@
+import type { DappPermission } from "@/chrome/requests/dappPermissionStorage";
 import { previewGridPlusAccount } from "./gridPlusFixtures";
 import type { Account, SeedGroup } from "@/chrome/types";
 import type { AddressContact } from "@/chrome/contactBook/repository";
@@ -40,6 +41,7 @@ export type PreviewStorageRecord = Record<string, unknown>;
 export interface PreviewEnvironment {
   parsed: ParsedPreviewState;
   accounts: Account[];
+  dappPermissions: DappPermission[];
   contacts: AddressContact[];
   activeAccount: Account;
   seedGroups: SeedGroup[];
@@ -208,6 +210,12 @@ export function createPreviewEnvironment(href: string): PreviewEnvironment {
   return {
     parsed,
     accounts,
+    dappPermissions: [
+      { origin: "https://app.uniswap.org", hostname: "app.uniswap.org", favicon: previewAssets.dapps.uniswap,
+        accountIds: accounts.slice(1, 4).map(a => a.id), approvedAt: PREVIEW_EPOCH_MS, lastConnectedAt: Date.now() - 300000 },
+      { origin: "https://app.aave.com", hostname: "app.aave.com", favicon: previewAssets.dapps.aave,
+        accountIds: [accounts[0].id], approvedAt: PREVIEW_EPOCH_MS, lastConnectedAt: Date.now() - 86400000 },
+    ],
     contacts: [
       {
         address: "0xb06a00000000000000000000000000000000dac2",

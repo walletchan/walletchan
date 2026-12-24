@@ -136,7 +136,7 @@ retain same-page navigation. Their
 hover/focus actions can create a non-secret favorite or disconnect the exact
 origin through `ens-revoke-connected-dapp`. That mutation is also restricted to
 the exact top-level launcher and delegates to the same complete revocation
-lifecycle as More → Connected dapps, including pending-request cancellation,
+lifecycle as Settings → Connected dapps, including pending-request cancellation,
 tab account cleanup, page notification, and permission-change broadcast.
 Favoriting adds a normalized HTTP(S) `launchUrl` to the existing bookmark
 record; permission revocation never deletes that bookmark, so it remains until

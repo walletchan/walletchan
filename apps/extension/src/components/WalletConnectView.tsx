@@ -214,8 +214,8 @@ export default function WalletConnectView({
 
   return (
     <AppScreen>
-      <AppHeader title="Connected apps" onBack={onBack} />
-      <ScreenBody pb={6}>
+      <AppHeader title="WalletConnect" onBack={onBack} />
+      <ScreenBody pt={4} pb={6}>
       <VStack spacing={4} align="stretch">
         <AccountNetworkControls
           accounts={accounts}
@@ -230,10 +230,7 @@ export default function WalletConnectView({
           onAddChain={onAddChain}
         />
 
-        <ScreenSection
-          title="Connect a new app"
-          description="Paste a WalletConnect URI. Valid links can connect immediately when pasted."
-        >
+        <ScreenSection title="Connect a new app">
         <Box
           bg="surface.raised"
           borderWidth="1px"
@@ -252,21 +249,12 @@ export default function WalletConnectView({
               >
                 <WalletConnectLogoIcon />
               </Box>
-              <Box minW={0}>
-                <Text
-                  color="text.primary"
-                  fontSize="sm"
-                  fontWeight="650"
-                  lineHeight="1.1"
-                >
-                  WalletConnect
-                </Text>
-                <Text color="text.secondary" fontSize="xs" fontWeight="600">
-                  WalletConnect URI
-                </Text>
-              </Box>
+              <Text as="label" htmlFor="walletconnect-uri" color="fg.primary" fontSize="sm" fontWeight="600">
+                WalletConnect URI
+              </Text>
             </HStack>
             <Textarea
+              id="walletconnect-uri"
               ref={uriInputRef}
               value={uri}
               onChange={(event) => setUri(event.target.value)}
@@ -286,7 +274,6 @@ export default function WalletConnectView({
               fontFamily="mono"
               bg="surface.raised"
               color="fg.primary"
-              aria-label="WalletConnect URI"
             />
             <Button
               leftIcon={<LinkIcon />}
