@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { amountIssue, assetKey, balanceSlider, createInputAsset, groupByNetwork, impact, isFunded, portion, sharesSymbol, totalGasUsd, totalOutput, units } from "../../src/components/MultiToken/model";
+import { formatMinimumAmount, formatTokenAmount } from "../../src/lib/tokenFormatUtils";
 import type { PortfolioToken } from "../../src/chrome/portfolio/api";
 
 const token: PortfolioToken = {
@@ -9,10 +10,21 @@ const token: PortfolioToken = {
   balanceFormatted: "9P", valueUsd: 0, priceUsd: 1,
 };
 
+test("review amounts use compact swap precision and never round a guaranteed minimum up", () => {
+  const grouped = { thousandsSeparator: true };
+  assert.equal(formatTokenAmount("8.309960696360551087", grouped), "8.30996");
+  assert.equal(formatTokenAmount("6669.056288", grouped), "6,669.06");
+  assert.equal(formatTokenAmount("12.622608641785164", grouped), "12.6226");
+  assert.equal(formatMinimumAmount("12.601039653339428329"), "12.601");
+  assert.equal(formatMinimumAmount("12.999999999999999999"), "12.9999");
+  assert.equal(formatMinimumAmount("0.000000000000000001"), "< 0.000001");
+  assert.equal(formatMinimumAmount("9007199254740993.99"), "9,007,199,254,740,993");
+});
+
 test("preselected pay tokens use picker portions only when no amount was entered", () => {
   const eth = { ...token, contractAddress: "native", decimals: 18, balance: "1" };
   assert.equal(createInputAsset(token).amount, token.balance);
-  assert.equal(createInputAsset(eth).amount, "0.95");
+  assert.equal(createInputAsset(eth).amount, eth.balance);
   assert.equal(createInputAsset(eth, "0.123456789012345678").amount, "0.123456789012345678");
   assert.equal(createInputAsset(token, "").amount, "");
 });
@@ -26,8 +38,8 @@ test("decimal entry never rounds into a transfer or loses a base unit", () => {
   assert.equal(amountIssue({ token, amount: ".000001" }), null);
   assert.equal(amountIssue({ token, amount: "9007199254740993.000002" }), "Insufficient balance");
   const native = { ...token, contractAddress: "native", decimals: 18, balance: "1.000000000000000001" };
-  assert.equal(portion(native, 95), "0.95");
-  assert.equal(amountIssue({ token: native, amount: native.balance }), "Leave some for gas");
+  assert.equal(portion(native, 100), native.balance);
+  assert.equal(amountIssue({ token: native, amount: native.balance }), null);
   assert.equal(isFunded({ ...token, contractAddress: "0x" + "0".repeat(40) }), false);
   assert.equal(isFunded({ ...token, balance: "0" }), false);
 });
@@ -36,7 +48,7 @@ test("percentage sliders round-trip exact portions, including low precision bala
   for (const asset of [token, { ...token, decimals: 0, balance: "101" },
     { ...token, contractAddress: "native", decimals: 18, balance: "1.000000000000000001" }]) {
     const slider = balanceSlider({ token: asset, amount: "" });
-    assert.equal(slider.max, asset.contractAddress === "native" ? 95 : 100);
+    assert.equal(slider.max, 100);
     for (let i = 0; i <= slider.max; i++) {
       const amount = slider.amountAt(i);
       assert.equal(units(amount, asset.decimals), units(asset.balance, asset.decimals) * BigInt(i) / 100n);
@@ -104,7 +116,7 @@ test("firm approvals stay with each swap or bridge and batch once per source net
         if (id === "\0balances") return `export const fetchOnchainBalances = async (_, tokens) => ({
           tokens, verifiedTokenKeys: new Set(tokens.map(t => t.chainId + "-" + t.contractAddress.toLowerCase())),
         });`;
-        if (id === "\0batch") return 'export { encodeBatchCalls } from "/src/chrome/batch/batchTxEncoding.ts";';
+        if (id === "\0batch") return 'export { encodeBatchCalls, omitOuterValueForEip7702 } from "/src/chrome/batch/batchTxEncoding.ts";';
       },
     }],
   });
@@ -121,6 +133,8 @@ test("firm approvals stay with each swap or bridge and batch once per source net
     const reads: number[] = [];
     let badRoute = false;
     let localValue = "0";
+    const estimates: any[] = [];
+    const gas = { gasLimit: "100", maxFeePerGas: "10", estimatedCostWei: "1000", accountBalance: "1000000000000000000" };
     let bridgeValue = "0";
     let expiresAt: number | undefined;
     Object.assign(globalThis, { chrome: { runtime: { sendMessage(message: any, callback: (result: any) => void) {
@@ -132,6 +146,12 @@ test("firm approvals stay with each swap or bridge and batch once per source net
         return callback({ success: true, ...value });
       };
       switch (message.type) {
+        case "estimateGas":
+          estimates.push(message);
+          return Promise.resolve(gas);
+        case "estimateBatchGasSequential":
+          estimates.push(message);
+          return Promise.resolve(message.calls.map(() => gas));
         case "getDelegationStatus":
           reads.push(message.chainId);
           if (message.accountId === "grid-off") return ok({ delegate: null, needsAuthorization: false });
@@ -141,13 +161,13 @@ test("firm approvals stay with each swap or bridge and batch once per source net
         case "fetchSwapQuote": return ok({ data: {
           sellAmount: message.sellAmount, buyAmount: "1200000", minBuyAmount: "1100000",
           sellToken: message.sellToken, buyToken: message.buyToken, issues: { allowance: { spender } },
-          transaction: { to: spender, data: "0x12345678", value: localValue, gas: "200000" },
+          transaction: { to: spender, data: "0x12345678", value: localValue === "input" ? message.sellAmount : localValue, gas: "200000" },
         } });
-        case "fetchBridgeQuote": return ok({ data: { result: { manualRoutes: [{
+        case "fetchBridgeQuote": return ok({ data: { feeBps: "40", feeTierFallback: true, result: { manualRoutes: [{
           quoteId: message.inputToken, expiresAt, output: { amount: "1200000", minAmountOut: "1100000",
             token: { address: destination, chainId: 1, decimals: 6 } },
           approvalData: /^0xe{40}$/i.test(message.inputToken) ? null : { amount: message.inputAmount, tokenAddress: badRoute ? spender : message.inputToken, spenderAddress: spender },
-          txData: { to: spender, chainId: message.originChainId, data: message.rescue ? "0x12345678" + recipient.slice(2) : "0xabcd", value: bridgeValue },
+          txData: { to: spender, chainId: message.originChainId, data: message.rescue ? "0x12345678" + recipient.slice(2) : "0xabcd", value: bridgeValue === "input" ? String(BigInt(message.inputAmount) + 99n) : bridgeValue },
         }] } } });
         default: throw Error("Unexpected message " + message.type);
       }
@@ -170,6 +190,16 @@ test("firm approvals stay with each swap or bridge and batch once per source net
       assert.ok(group.transactions[0].tx.data.startsWith("0x095ea7b3"));
       assert.equal(BigInt("0x" + group.transactions[0].tx.data.slice(-64)), 1250000n);
     }
+    assert.equal(groups[0].legs[0].quote.feeBps, "40");
+    assert.equal(groups[0].legs[0].quote.feeTierFallback, true);
+    const { prepareSameChainSwap } = await server.ssrLoadModule("/src/components/Swap/prepareSameChainSwap.ts");
+    const single = await prepareSameChainSwap({
+      sellToken: token, sellTokenAmount: "1.25", chainId: token.chainId, buyTokenAddress: destination,
+      buyTokenInfo: token, fromAddress, accountType: "ledger", slippageBps: 50, toast: options.toast,
+      indicativeQuote: { issues: { allowance: { spender: destination } } },
+    });
+    assert.equal(single.transactions.length, 2);
+    assert.equal(single.transactions[0].tx.data.slice(34, 74), spender.slice(2));
     const { buildSwapBatchPlan } = await server.ssrLoadModule("/src/components/Swap/swapBatchPlan.ts");
     for (const accountId of ["grid-off", "grid-on"]) {
       const signer = { fromAddress, accountId, accountType: "gridplus" };
@@ -182,6 +212,56 @@ test("firm approvals stay with each swap or bridge and batch once per source net
         assert.equal(!!plan.delegation?.needsAuth, accountId === "grid-on");
       }
     }
+    const max = createInputAsset({ ...token, contractAddress: "native", balance: "1", decimals: 18, symbol: "ETH" });
+    const send = { ...options, output: null, recipient, items: [max, items[0]] };
+    const atomic = await prepare(send);
+    assert.equal(estimates.length, 2);
+    assert.equal(estimates[0].tx.value, "0x0");
+    assert.equal(estimates[0].eip7702AuthCount, 1);
+    assert.equal(atomic.groups[0].legs[0].amount, "0.9999999999999989");
+    assert.equal(BigInt(atomic.groups[0].transactions[0].tx.value), 10n ** 18n - 1100n);
+    const paid = await prepare({ ...send, feeToken: spender });
+    assert.equal(paid.groups[0].legs[0].amount, "1");
+    assert.equal(estimates.length, 2);
+    const sequential = await prepare({ ...send, signer: { ...options.signer, accountType: "ledger", accountId: "grid-off" } });
+    assert.equal(estimates[2].calls.length, 2);
+    assert.equal(sequential.groups[0].legs[0].amount, "0.9999999999999978");
+    localValue = bridgeValue = "input";
+    const routes = await prepare({ ...options, items: [max, { ...max, token: { ...max.token, chainId: 1 } }] });
+    assert.equal(estimates.length, 8);
+    assert.equal(routes.groups[0].legs[0].amount, "0.999999999999998801");
+    assert.equal(routes.groups[1].legs[0].amount, "0.9999999999999989");
+    for (const group of routes.groups) {
+      assert.equal(BigInt(group.transactions[0].tx.value), 10n ** 18n - 1100n);
+      assert.equal(BigInt(group.legs[0].quote.sellAmount), units(group.legs[0].amount, 18));
+    }
+    localValue = bridgeValue = "0";
+    const { applyNativeMax } = await server.ssrLoadModule("/src/components/Swap/nativeMax.ts");
+    const plan = (value: bigint) => ({
+      transactions: [{ tx: { from: fromAddress, chainId: 1, to: spender, data: "0xabcd", value: String(value) } }],
+      batchTx: null, delegation: null,
+    });
+    const full = 10n ** 18n;
+    const swapPlan = plan(full);
+    const rebuilt = await applyNativeMax(swapPlan, "1", 18, true,
+      async (amount: string) => plan(units(amount, 18)));
+    assert.equal(rebuilt.transactions[0].tx.value, String(full - 1100n));
+    assert.equal(await applyNativeMax(swapPlan, "1", 18, false, assert.fail), swapPlan);
+    const bridgePlan = plan(full + 99n);
+    const tokenGas = await applyNativeMax(bridgePlan, "1", 18, false,
+      async (amount: string) => plan(units(amount, 18) + 99n));
+    assert.equal(tokenGas.transactions[0].tx.value, String(full));
+    const changed = await applyNativeMax(bridgePlan, "1", 18, true, async (amount: string) => {
+      gas.gasLimit = "200";
+      return plan(units(amount, 18) + 100n);
+    });
+    assert.equal(BigInt(changed.transactions[0].tx.value), full - 2200n);
+    gas.gasLimit = "100";
+    let drift = 99n;
+    await assert.rejects(applyNativeMax(bridgePlan, "1", 18, false,
+      async (amount: string) => plan(units(amount, 18) + ++drift)), /fees keep changing/);
+    assert.equal(drift, 101n);
+    await assert.rejects(applyNativeMax(plan(1000n), "0.000000000000001", 18, true, assert.fail), /Insufficient/);
     const previousReads = reads.length;
     const rescueItems = items.map(item => ({ ...item, token: {
       ...item.token, chainId: item.token.chainId === 8453 ? 56 : item.token.chainId,

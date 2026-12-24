@@ -43,11 +43,9 @@ export function AutoSelectFeePayment({ symbol }: { symbol: "USDC" }) {
       }
 
       if (phase.current === "settle") {
-        const bodyText = document.body.innerText;
         const quoteReady = document.querySelector("[data-token-fee-summary]")?.textContent?.includes(`0.12 ${symbol}`);
-        const sheetClosed = !bodyText.includes(
-          "Choose the asset used only for this transaction's network fee.",
-        );
+        const sheetClosed = !Array.from(document.querySelectorAll('[role="dialog"] h2'))
+          .some(heading => heading.textContent?.trim() === "Pay network fee with");
         if (!quoteReady || !sheetClosed) return;
         phase.current = "done";
         setDone(true);

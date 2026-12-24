@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { reviewedRate, summarizeRates, hasZeroSwapFee, swapFeePercent, bridgeFeePercent, bridgeExtraValue } from "../../src/components/Swap/quotedFee";
 
 const readSwapSource = (file: string) =>
   readFile(new URL(`../../src/components/Swap/${file}`, import.meta.url), "utf8");
@@ -42,7 +43,8 @@ test("Swap uses a compact amber wallet-sized intent form", async () => {
   assert.match(buy, /<AdaptiveAmountInput[\s\S]*?isReadOnly/u);
   assert.match(fields, /containerType: "inline-size"[\s\S]*?_readOnly=\{\{ color: "fg\.primary"/u);
   assert.match(buy, /hasQuote && outputUsd > 0[\s\S]*?formatUsd\(outputUsd\)/u);
-  assert.match(buy, /quoteLoading && !unifiedBuyAmount[\s\S]*?left="50%"[\s\S]*?transform="translate\(-50%, -50%\)"/u);
+  assert.match(buy, /formatUsd\(outputUsd\)[\s\S]*?<\/HStack>\s*\{showImpact &&[\s\S]*?textAlign="right"[\s\S]*?better than market[\s\S]*?<\/AssetSelector>/u);
+  assert.match(buy, /quoteLoading && !unifiedBuyAmount[\s\S]*?role="status"[\s\S]*?justify="center"[\s\S]*?<LoadingDots[\s\S]*?Finding the best route/u);
   assert.match(form, /_disabled=\{\{[\s\S]*?bg: "surface\.raised"[\s\S]*?_hover:/u);
   assert.match(form, /onClick=\{props\.onFlip\}[\s\S]*?isDisabled=\{props\.isSubmitting\}/u);
   assert.doesNotMatch(form, /isDisabled=\{!props\.buyTokenInfo\}/u);
@@ -134,8 +136,13 @@ test("Swap keeps custom slippage behind a compact settings control", async () =>
     readSwapSource("useSwapSlippage.ts"),
   ]);
 
-  assert.match(section, /Finding the best route/u);
-  assert.match(section, /<SlippageSettings/u);
+  assert.doesNotMatch(section, /Finding the best route/u);
+  assert.doesNotMatch(section, /<SlippageSettings/u);
+  assert.match(await readSwapSource("BuyTokenCard.tsx"), /You receive[\s\S]*?<SlippageSettings[\s\S]*?<\/HStack>/u);
+  for (const file of ["SwapFormScreen.tsx", "../MultiToken/MultiTokenFlow.tsx"]) {
+    assert.match(await readSwapSource(file), /<BuyTokenCard[\s\S]*?<FeeRankTrigger[^>]*onStake=\{props.onStake\}/u);
+  }
+  assert.match(await readSwapSource("../Staking/FeeTiers.tsx"), /onClick=\{onOpen\}[\s\S]*?<FeeTierDrawer/u);
   assert.match(settings, /Slippage \{displayPercent\}%/u);
   assert.match(settings, /Custom tolerance/u);
   assert.match(settings, /SLIPPAGE_PRESETS\.map/u);
@@ -211,4 +218,75 @@ test("asset-row Swap renders its sell token before portfolio hydration", async (
     data,
     /const \[sellToken, setSellToken\] = useState<PortfolioToken \| null>\(null\)/u,
   );
+});
+
+test("Swap displays the active account tier and keeps tier selection out of confirmation", async () => {
+  const [form, preview, confirmation] = await Promise.all([
+    readSwapSource("SwapFormScreen.tsx"),
+    readSwapSource("../Staking/FeeTiers.tsx"),
+    readSwapSource("SwapConfirmation.tsx"),
+  ]);
+  assert.match(await readSwapSource("SwapView.tsx"), /useSwapFeeTier\(multiple \? "" : fromAddress\)/u);
+  assert.match(preview, /onClick=\{onStake\}/u);
+  assert.match(form, /onStake=\{props.onStake\}/u);
+  assert.match(preview, /aria-current=\{selected/u);
+  assert.doesNotMatch(preview, /chrome\.|localStorage|fetch\(|onSubmit/u);
+  assert.doesNotMatch(confirmation, /FeeTierDrawer|rankIndex/u);
+  for (const index of [0, 1, 2, 3]) {
+    const art = await readFile(new URL(`../../public/fee-ranks/${index}.webp`, import.meta.url));
+    assert.equal(art.toString("ascii", 8, 12), "WEBP");
+  }
+});
+
+test("Swap and bridge rows use the quoted rate including zero and fractional percentages", () => {
+  const quote = { sellAmount: "20000", buyAmount: "4000", buyToken: "0xAB" };
+  const fee = (token: string) => ({ integratorFee: { amount: "10", token, type: "volume" } });
+  assert.equal(swapFeePercent({ ...quote, fees: fee("0xab") }), "0.25");
+  assert.equal(swapFeePercent({ ...quote, fees: fee("0xcd") }), "0.05");
+  assert.equal(swapFeePercent({ ...quote, fees: {} }), "0.00");
+  assert.equal(bridgeFeePercent({ feeBps: "30" }), "0.30");
+  assert.equal(bridgeFeePercent({ feeBps: "0" }), "0.00");
+  assert.equal(bridgeFeePercent({}), null);
+});
+
+test("Bridge Fee excludes native principal and preserves extra native payments", () => {
+  const amount = "4190710000000000";
+  const eth = { token: { address: "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE" }, amount };
+  assert.equal(bridgeExtraValue(amount, eth), 0n);
+  assert.equal(bridgeExtraValue("0x" + (BigInt(amount) + 123n).toString(16), eth), 123n);
+  assert.equal(bridgeExtraValue("1", eth), 0n);
+  assert.equal(bridgeExtraValue(amount, { ...eth, amount: "" }), 0n);
+  assert.equal(bridgeExtraValue("invalid", eth), 0n);
+  const usdc = { token: { address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913" }, amount: "6470000" };
+  assert.equal(bridgeExtraValue("123", usdc), 123n);
+  assert.equal(bridgeExtraValue("0", usdc), 0n);
+});
+
+test("multi-token swaps display the account tier without a route rate override", async () => {
+  const form = await readSwapSource("../MultiToken/MultiTokenFlow.tsx");
+  assert.match(form, /<FeeRankTrigger tier=\{tier\} onStake=\{props.onStake\} \/>/u);
+});
+
+test("zero fee labels follow each quote, including custom WCHAN and wrapped native routes", () => {
+  assert.equal(hasZeroSwapFee({ fees: {} }), true);
+  const quote = (amount: string) => ({ fees: { integratorFee: { amount, token: "0xab", type: "volume" } } });
+  assert.equal(hasZeroSwapFee(quote("0")), true);
+  assert.equal(hasZeroSwapFee(quote("1")), false);
+  assert.equal(hasZeroSwapFee(quote("")), false);
+});
+
+test("multi-swap review summarizes the firm rate and identifies only exempt legs", () => {
+  const quote = { feeBps: "30", fees: {}, buyToken: "0xab", buyAmount: "1000", sellAmount: "2000" };
+  const free = reviewedRate(quote, false);
+  const bridge = reviewedRate(quote, true);
+  const paid = reviewedRate({ ...quote,
+    fees: { integratorFee: { token: "0xab", amount: "3", type: "volume" } },
+  }, false);
+  assert.equal(free, "0.00");
+  assert.equal(paid, "0.30");
+  assert.equal(summarizeRates([free, paid]), "0.30");
+  assert.equal(summarizeRates([bridge, paid]), "0.30");
+  assert.equal(summarizeRates([free, free]), "0.00");
+  assert.equal(summarizeRates([null, paid]), null);
+  assert.equal(summarizeRates([]), null);
 });

@@ -10,7 +10,6 @@ import ChainIcon from "@/components/ChainIcon";
 import SafeImage from "@/components/SafeImage";
 import type { BungeeQuoteResponse } from "@walletchan/shared/bungee";
 import BridgeQuoteDisplay from "./BridgeQuoteDisplay";
-import SlippageSettings from "./SlippageSettings";
 import SwapQuoteDisplay from "./SwapQuoteDisplay";
 import { getExecutableBridgeRoute } from "./bridgeRouteUtils";
 import type {
@@ -35,7 +34,6 @@ interface SwapQuoteSectionProps {
   sourceNativePriceUsd?: number;
   accountType: SwapAccountType;
   onUseDestinationNative: () => void;
-  onSlippageChange: (value: number) => void;
 }
 
 export function SwapQuoteSection({
@@ -55,7 +53,6 @@ export function SwapQuoteSection({
   sourceNativePriceUsd,
   accountType,
   onUseDestinationNative,
-  onSlippageChange,
 }: SwapQuoteSectionProps) {
   const bridgeRoute = getExecutableBridgeRoute(bridgeQuote);
   const routeName = bridgeRoute?.routeDetails?.name ?? "Best route";
@@ -120,31 +117,14 @@ export function SwapQuoteSection({
           </HStack>
         )}
 
-      <HStack justify="space-between" minH="32px" spacing={2}>
-        {quoteLoading ? (
-          <Text fontSize="xs" color="fg.muted" fontWeight="600">
-            Finding the best route…
+      {!quoteLoading && isBridge && bridgeRoute && (
+        <HStack spacing={1.5} color="fg.secondary" minW={0}>
+          <TimeIcon boxSize={3} />
+          <Text fontSize="xs" fontWeight="600" noOfLines={1}>
+            {routeName}{estimatedTime ? ` · ~${estimatedTime}` : ""}
           </Text>
-        ) : isBridge && bridgeRoute ? (
-          <HStack spacing={1.5} color="fg.secondary" minW={0}>
-            <TimeIcon boxSize={3} />
-            <Text fontSize="xs" fontWeight="600" noOfLines={1}>
-              {routeName}{estimatedTime ? ` · ~${estimatedTime}` : ""}
-            </Text>
-          </HStack>
-        ) : quote ? (
-          <Text fontSize="xs" color="fg.secondary" fontWeight="600">
-            Best available route
-          </Text>
-        ) : (
-          <Box />
-        )}
-        <SlippageSettings
-          slippageBps={slippageBps}
-          onSlippageChange={onSlippageChange}
-        />
-      </HStack>
-
+        </HStack>
+      )}
       {quote && buyTokenInfo && sellToken && !isBridge && (
         <SwapQuoteDisplay
           quote={quote}

@@ -1,3 +1,4 @@
+import type { FeePaymentTokenId } from "@/chrome/feePayment/tokens";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Box, Button, HStack, Text, VStack } from "@chakra-ui/react";
 import { ChevronDownIcon } from "@chakra-ui/icons";
@@ -16,7 +17,11 @@ import { ReviewOverview } from "./ReviewOverview";
 import { impact, totalGasUsd } from "./model";
 import type { Review } from "./prepare";
 
-export function ReviewScreen({ review, network, onBack, onDone, allowed }: {
+export function ReviewScreen({ review, network, onBack, onDone, allowed,
+  initialFeeToken, onMaxFeeChange, repricing }: {
+  initialFeeToken?: FeePaymentTokenId;
+  onMaxFeeChange?: (token: FeePaymentTokenId) => void;
+  repricing?: boolean;
   review: Review;
   network: (id: number) => string;
   onBack: () => void;
@@ -32,7 +37,7 @@ export function ReviewScreen({ review, network, onBack, onDone, allowed }: {
   const [progress, setProgress] = useState(0);
   const [expired, setExpired] = useState(Date.now() >= expiresAt);
   const [failure, setFailure] = useState("");
-  const busy = progress > 0 && !failure;
+  const busy = !!repricing || (progress > 0 && !failure);
   const started = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -62,7 +67,8 @@ export function ReviewScreen({ review, network, onBack, onDone, allowed }: {
   const ready = !expired && allowed && !decision.blocked && groups.every(({ chainId }) =>
     fees[chainId]?.valid && (!review.recipient || recipients[chainId] === "ready"));
   const gasEditor = (group: Review["groups"][number]) => (
-    <GroupGas group={group} signer={signer} busy={!!progress || expired} single={single}
+    <GroupGas group={group} signer={signer} busy={!!progress || expired || !!repricing} single={single}
+      initialFeeToken={initialFeeToken} onMaxFeeChange={onMaxFeeChange}
       onChange={onChange} onRefreshQuote={onBack} />
   );
   const submit = async () => {
@@ -94,6 +100,8 @@ export function ReviewScreen({ review, network, onBack, onDone, allowed }: {
       <Text color="status.error.emphasis" fontWeight="600">{failure}</Text>
       <Text mt={1}>Stopped at network {progress} of {groups.length}. Check Activity before trying again.</Text>
     </Box>
+  ) : repricing ? (
+    <Text role="status" fontSize="xs">Updating MAX for the selected gas token…</Text>
   ) : busy ? (
     <Box role="status">
       <HardwareAccountSigningStatus accountType={signer.accountType} active />
@@ -125,7 +133,7 @@ export function ReviewScreen({ review, network, onBack, onDone, allowed }: {
           {groups.map(group => (
             <VStack key={group.chainId} align="stretch" spacing={1}>
               <GroupReview group={group} review={review} fees={fees[group.chainId]}
-                onRecipientChange={onRecipientChange} busy={!!progress} />
+                onRecipientChange={onRecipientChange} busy={busy || !!progress} />
               {!single && gasEditor(group)}
             </VStack>
           ))}
@@ -169,7 +177,7 @@ export function ReviewScreen({ review, network, onBack, onDone, allowed }: {
       confirmAction={failure ? <Button variant="brand" onClick={onDone}>View Activity</Button> :
         expired && !busy ? <Button variant="brand" onClick={onBack}>Refresh quotes</Button> :
         <Button variant="brand" onClick={submit} isDisabled={!ready || busy} isLoading={busy}
-          loadingText={"Submitting " + progress + " of " + groups.length}>
+          loadingText={repricing ? "Updating amounts…" : "Submitting " + progress + " of " + groups.length}>
           {output ? "Confirm swap" : "Confirm send"}
         </Button>}
     />

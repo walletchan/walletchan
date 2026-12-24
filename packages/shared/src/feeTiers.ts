@@ -1,0 +1,11 @@
+const unit = 10n ** 18n;
+export const feeTiers = [
+  { id: "rookie", minimum: 0n, bps: 40 },
+  { id: "elite", minimum: 50_000_000n * unit, bps: 30 },
+  { id: "legend", minimum: 500_000_000n * unit, bps: 20 },
+  { id: "god-tier", minimum: 1_000_000_000n * unit, bps: 0 },
+] as const;
+
+export function feeTierIndex(shares: bigint) {
+  return feeTiers.reduce<number>((best, tier, i) => shares >= tier.minimum ? i : best, 0);
+}

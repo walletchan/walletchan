@@ -1,3 +1,4 @@
+import { orderedFeeOptions } from "../../src/components/feePaymentUi";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { automaticFeeToken } from "../../src/components/FeePayment/model/automaticFeeToken";
@@ -51,4 +52,13 @@ test("known native insufficiency selects the first funded token without a gas qu
   assert.equal(automaticFeeToken([native, token("1")], false, true), null);
   assert.equal(automaticFeeToken([{ ...native, insufficientBalance: undefined }, token("1")], false, false), null);
   assert.equal(automaticFeeToken([{ ...native, insufficientBalance: false }, token("1")], false, false), null);
+});
+
+test("picker shows funded balances first without changing the automatic selection order", () => {
+  const native: FeePaymentOption = { ...token(undefined), id: "native", symbol: "ETH" };
+  const zero = token("0", false), first = token("1"), second = token("200"), unknown = token(undefined);
+  const options = [native, zero, first, unknown, second];
+  assert.deepEqual(orderedFeeOptions(options, "0"), [first, second, unknown, native, zero]);
+  assert.deepEqual(orderedFeeOptions(options, "1"), [native, first, second, unknown, zero]);
+  assert.deepEqual(options, [native, zero, first, unknown, second]);
 });

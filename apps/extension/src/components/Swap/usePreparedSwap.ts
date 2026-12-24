@@ -1,3 +1,5 @@
+import { applyNativeMax } from "./nativeMax";
+import type { FeePaymentTokenId } from "@/chrome/feePayment/tokens";
 import { useRef, useState } from "react";
 import { formatUnits } from "viem";
 import { useSwapPriceImpactDecision } from "./useSwapPriceImpactDecision";
@@ -25,6 +27,7 @@ interface UsePreparedSwapOptions {
   buyTokenLogoURI?: string;
   buyTokenPriceUsd: number;
   sellTokenAmount: string;
+  nativeMax: boolean;
   quote: SwapQuoteResponse | null;
   isBridge: boolean;
   fromAddress: string;
@@ -80,7 +83,8 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
   const impactBlockedRef = useRef(impactReview.decision.blocked);
   impactBlockedRef.current = impactReview.decision.blocked;
 
-  const stagePlan = async () => {
+  const [initialFeeToken, setInitialFeeToken] = useState<FeePaymentTokenId>("native");
+  const stagePlan = async (feeToken: FeePaymentTokenId = "native") => {
     if (submittingRef.current) return;
     const { sellToken, buyTokenInfo } = options;
     if (!sellToken || !buyTokenInfo) return;
@@ -111,25 +115,27 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
         buyTokenInfo,
         buyTokenAddress: options.buyTokenAddress,
         buyTokenLogoURI: options.buyTokenLogoURI,
-        sellTokenAmount: options.sellTokenAmount,
         fromAddress: options.fromAddress,
         accountId: options.accountId,
         accountType: options.accountType,
         slippageBps: options.slippageBps,
         toast,
       };
-      const plan = options.isBridge
-        ? await prepareBridgeSwap({
-            ...common,
+      const build = (sellTokenAmount: string) => options.isBridge
+        ? prepareBridgeSwap({
+            ...common, sellTokenAmount,
             sellChainId: options.sellChainId,
             buyChainId: options.buyChainId,
             resolvedBuyChainName: options.resolvedBuyChainName,
           })
-        : await prepareSameChainSwap({
-            ...common,
-            indicativeQuote: options.quote!,
+        : prepareSameChainSwap({
+            ...common, sellTokenAmount,
             chainId: options.sellChainId,
           });
+      let plan = await build(options.sellTokenAmount);
+      if (plan && options.nativeMax && submissionKind === "walletExecution" && !options.rescueRecipient) {
+        plan = await applyNativeMax(plan, options.sellTokenAmount, sellToken.decimals, feeToken === "native", build);
+      }
       if (!plan) {
         setShowConfirmation(false);
         return;
@@ -137,6 +143,7 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
 
       setSwapGasEstimates(null);
       setSwapGasValid(true);
+      setInitialFeeToken(feeToken);
       setPreparedTransactions(plan.transactions);
       setPreparedBatchTx(plan.batchTx);
       setPreparedAccountLock(
@@ -240,6 +247,7 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
 
   return {
     isSubmitting,
+    repricing: isSubmitting && showConfirmation && !activeRequestRef.current,
     showConfirmation,
     preparedTransactions,
     preparedBatchTx,
@@ -252,6 +260,7 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
     swapGasValid,
     setSwapGasEstimates,
     setSwapGasValid,
+    initialFeeToken,
     stagePlan,
     confirm,
     cancel,

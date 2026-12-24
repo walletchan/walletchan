@@ -163,12 +163,14 @@ catalog. It opens on all networks and preselects a funded Swap source or a
 Send asset with an entered amount. Filters preserve selection. Users select
 2–10 inputs. Back restores the draft. Removing down to one returns to the
 ordinary editor with the remaining chain, asset and precise amount.
-New ERC-20 selections start at full balance.
-New native selections start at 95% to leave room for fees. The review checks
-actual gas estimates. A previously entered amount is retained. Each row has
-a percentage slider synchronized with the typed amount. Pointer drags snap
+New selections start at the full balance unless an amount was already entered.
+The balance button and slider endpoint select MAX. Before review, each source
+network with native MAX reserves the buffered cost of its batch or sequential
+calls and any additional native bridge payments. Only the native leg needs
+a new quote. Changing the gas asset rebuilds the review. Manual amounts stay
+exact. Each row has a percentage slider synchronized with the typed amount. Pointer drags snap
 at quarter balances. Keyboard arrows adjust one percentage point at a time.
-The slider stops at 95% for native assets and 100% for ERC-20s. Balances
+The slider reaches 100% for both native assets and ERC-20s. Balances
 below 100 base units move one base unit at a time.
 
 Send resolves one address. Lookalike and chain-qualified recipient gates apply

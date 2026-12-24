@@ -11,6 +11,7 @@ export function useSwapAmount(sellToken: PortfolioToken | null, initialAmount = 
   const sellBalance = sellToken ? parseFloat(sellToken.balance) : 0;
   const [sliderValue, setSliderValue] = useState(() => balanceSliderPosition(parseFloat(initialAmount), sellBalance));
   const sellTokenAmount = useMemo(() => {
+    if (isMaxMode && sellToken?.contractAddress === "native") return sellToken.balance;
     if (!sellAmount) return "";
     const amount = parseFloat(sellAmount);
     if (Number.isNaN(amount) || amount <= 0) return "";
@@ -62,6 +63,11 @@ export function useSwapAmount(sellToken: PortfolioToken | null, initialAmount = 
 
   const toggleMode = () => {
     if (!hasPrice || !sellToken) return;
+    if (isMaxMode && sellToken.contractAddress === "native") {
+      setSellAmount(isUsdMode ? sellToken.balance : (sellBalance * sellToken.priceUsd).toFixed(2));
+      setIsUsdMode(!isUsdMode);
+      return;
+    }
     const amount = parseFloat(sellAmount);
     if (sellAmount && !Number.isNaN(amount) && amount > 0) {
       setSellAmount(

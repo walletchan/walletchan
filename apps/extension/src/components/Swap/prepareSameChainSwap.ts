@@ -19,7 +19,6 @@ interface PrepareSameChainSwapOptions {
   buyTokenAddress: string;
   buyTokenLogoURI?: string;
   sellTokenAmount: string;
-  indicativeQuote: SwapQuoteResponse;
   fromAddress: string;
   accountId?: string;
   accountType: SwapAccountType;
@@ -36,7 +35,6 @@ export async function prepareSameChainSwap({
   buyTokenAddress,
   buyTokenLogoURI,
   sellTokenAmount,
-  indicativeQuote,
   fromAddress,
   accountId,
   accountType,
@@ -118,7 +116,7 @@ export async function prepareSameChainSwap({
     firm.buyToken.toLowerCase() !== buyTokenAddress.toLowerCase())) {
     throw Error("Quote does not match the selected pair");
   }
-  const issues = deferBatch ? firm.issues : indicativeQuote.issues;
+  const issues = firm.issues;
   const allowanceSpender = issues?.allowance?.spender;
   if (sellToken.contractAddress !== "native" && allowanceSpender) {
     const allowanceResponse = await new Promise<{
@@ -158,7 +156,7 @@ export async function prepareSameChainSwap({
   }
 
   const permit2Approval = issues?.permit2Approval;
-  if (deferBatch && permit2Approval && (!allowanceSpender ||
+  if (permit2Approval && (!allowanceSpender ||
       permit2Approval.token.toLowerCase() !== sellToken.contractAddress.toLowerCase())) {
     throw Error("Check the Permit2 approval for " + sellToken.symbol);
   }

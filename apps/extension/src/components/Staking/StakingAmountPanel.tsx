@@ -16,7 +16,7 @@ import {
 import { formatUnits } from "viem";
 import { formatUsd } from "@/lib/currencyFormatUtils";
 import { BALANCE_SLIDER_SNAP_POINTS, snapBalanceSliderValue, useSliderValueSound } from "@/sounds/useSliderValueSound";
-import { formatStakingAmount } from "./model/stakingFormatting";
+import { formatStakingAmount, formatStakingBalance } from "./model/stakingFormatting";
 import type { StakingMode } from "./types";
 
 export function StakingAmountPanel(props: {
@@ -44,8 +44,7 @@ export function StakingAmountPanel(props: {
       : formatUsd(Number(formatUnits(props.tokenAmount, 18)) * props.priceUsd)
     : null;
   const modeSwitchLabel = convertedAmount ?? (props.isUsdMode ? symbol : "$—");
-  const suffixWidth = hasPrice ? (props.isUsdMode ? "166px" : "140px") : "62px";
-  const inputPadding = hasPrice ? (props.isUsdMode ? "170px" : "144px") : "66px";
+  const suffixWidth = hasPrice ? (props.isUsdMode ? 112 : 88) : 40;
 
   return (
     <Box
@@ -61,9 +60,21 @@ export function StakingAmountPanel(props: {
         <Text as="label" htmlFor="staking-amount" fontSize="sm" color="fg.secondary" fontWeight="600">
           WCHAN Amount
         </Text>
-        <Text fontSize="xs" color="fg.secondary" fontFamily="mono">
-          Balance {formatStakingAmount(props.balance)}
-        </Text>
+        <Box
+          as="button"
+          type="button"
+          aria-label={`Use full ${symbol} balance`}
+          fontSize="xs"
+          fontFamily="mono"
+          color="fg.secondary"
+          disabled={props.balance === 0n || props.disabled}
+          onClick={() => props.onPercentageChange(100)}
+          _hover={{ color: "accent.secondary" }}
+          _focusVisible={{ color: "accent.secondary" }}
+          _disabled={{ cursor: "default", color: "fg.secondary" }}
+        >
+          {formatStakingBalance(props.balance)}
+        </Box>
       </HStack>
       <InputGroup isolation="isolate">
         {props.isUsdMode && (
@@ -84,44 +95,30 @@ export function StakingAmountPanel(props: {
           fontSize="lg"
           minH="54px"
           pl={props.isUsdMode ? "28px" : undefined}
-          pr={inputPadding}
+          pr={`${suffixWidth + 6}px`}
           isInvalid={props.insufficient}
           isDisabled={props.disabled}
         />
-        <InputRightElement w={suffixWidth} h="calc(100% - 6px)" top="3px" right="3px">
-          <HStack spacing={1} justify="flex-end" w="full">
-            <Button
-              aria-label={props.isUsdMode ? `Enter amount in ${symbol}` : "Enter amount in USD"}
-              size="xs"
-              variant="ghost"
-              minW={0}
-              maxW={props.isUsdMode ? "112px" : "88px"}
-              h="full"
-              px={1}
-              fontSize="xs"
-              color="fg.secondary"
-              fontWeight="600"
-              title={modeSwitchLabel}
-              onClick={props.onToggleMode}
-              isDisabled={!hasPrice || props.disabled}
-              _hover={{ color: "accent.secondary", bg: "surface.sunken" }}
-            >
-              <Text minW={0} overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
-                {modeSwitchLabel}
-              </Text>
-            </Button>
-            <Button
-              size="xs"
-              variant="ghost"
-              color="accent.secondary"
-              h="full"
-              px={1.5}
-              onClick={() => props.onPercentageChange(100)}
-              isDisabled={props.balance === 0n || props.disabled}
-            >
-              MAX
-            </Button>
-          </HStack>
+        <InputRightElement w={`${suffixWidth}px`} justifyContent="flex-end" h="calc(100% - 6px)" top="3px" right="3px">
+          <Button
+            aria-label={props.isUsdMode ? `Enter amount in ${symbol}` : "Enter amount in USD"}
+            size="xs"
+            variant="ghost"
+            minW={0}
+            h="full"
+            px={1}
+            fontSize="xs"
+            color="fg.secondary"
+            fontWeight="600"
+            title={modeSwitchLabel}
+            onClick={props.onToggleMode}
+            isDisabled={!hasPrice || props.disabled}
+            _hover={{ color: "accent.secondary", bg: "surface.sunken" }}
+          >
+            <Text minW={0} overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
+              {modeSwitchLabel}
+            </Text>
+          </Button>
         </InputRightElement>
       </InputGroup>
 

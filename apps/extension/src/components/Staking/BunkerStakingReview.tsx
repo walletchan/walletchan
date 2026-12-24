@@ -10,13 +10,12 @@ export function BunkerStakingReview({ account, plan, priceUsd, onBack, onSubmitt
   onBack: () => void; onSubmitted: () => void; isPopup?: boolean;
 }) {
   if (!plan.bunkerRequestId) return null;
-  const label = plan.action === "claim" ? "Claim rewards" : plan.action === "stake" ? "Stake WCHAN" : "Unstake WCHAN";
   return <BunkerAccountScreen key={plan.bunkerRequestId} account={account} initialRequestId={plan.bunkerRequestId}
     isPopup={isPopup} rejectOnBack onBack={onBack} onSubmitted={onSubmitted}
-    presentation={{ title: `Confirm ${plan.action}`, confirmLabel: label, rejectLabel: "Cancel", blocked: false,
+    presentation={{ title: `Review ${plan.action}`, confirmLabel: "Confirm", rejectLabel: "Back", blocked: false,
       content: estimated => <VStack align="stretch" spacing={4}>
         <StakingReviewScreen embedded plan={plan} owner={account.address} accountType="safeBunker" priceUsd={priceUsd}
-          submitting={false} onBack={onBack} onConfirm={() => {}} onGasEstimates={() => {}} />
+          submitting={false} onBack={onBack} onConfirm={() => {}} />
         {estimated}
       </VStack> }} />;
 }

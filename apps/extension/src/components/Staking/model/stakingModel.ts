@@ -1,6 +1,6 @@
 import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
 import { encodeFunctionData, formatUnits, parseUnits } from "viem";
-import type { SwapTxEntry } from "@/chrome/txHandlers";
+import type { PreparedSwapTxEntry } from "@/components/Swap/swapViewTypes";
 import { stakingErc20Abi, wchanVaultAbi } from "@/chrome/staking/abi";
 import { PENALTY_DURATION_SECONDS, STAKING_ADDRESSES, STAKING_CHAIN_ID } from "../constants";
 import type { StakingAccountType, StakingMode, StakingState } from "../types";
@@ -53,7 +53,7 @@ export function buildStakingTransactions(input: {
   amount: bigint;
   owner: string;
   allowance: bigint;
-}): SwapTxEntry[] {
+}): PreparedSwapTxEntry[] {
   const owner = input.owner as `0x${string}`;
   const vaultAddress = STAKING_ADDRESSES.wchanVault as `0x${string}`;
   const tokenAddress = STAKING_ADDRESSES.wchan as `0x${string}`;
@@ -71,7 +71,7 @@ export function buildStakingTransactions(input: {
     }), owner, "redeem")];
   }
 
-  const transactions: SwapTxEntry[] = [];
+  const transactions: PreparedSwapTxEntry[] = [];
   if (input.allowance < input.amount) {
     transactions.push(entry("Approve WCHAN for staking", tokenAddress, encodeFunctionData({
       abi: stakingErc20Abi,
@@ -100,7 +100,7 @@ export function shouldBatchStakingTransactions(input: {
   );
 }
 
-function entry(origin: string, to: `0x${string}`, data: `0x${string}`, from: `0x${string}`, functionName: string): SwapTxEntry {
+function entry(origin: string, to: `0x${string}`, data: `0x${string}`, from: `0x${string}`, functionName: string): PreparedSwapTxEntry {
   return {
     tx: { from, to, data, value: "0x0", chainId: STAKING_CHAIN_ID },
     origin,

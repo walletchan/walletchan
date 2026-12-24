@@ -1,3 +1,6 @@
+import type { FeeTier } from "../Staking/model/feeTier";
+import { bridgeFeePercent, swapFeePercent } from "./quotedFee";
+import { FeeRankTrigger, RankAvatarBadge } from "../Staking/FeeTiers";
 import { Box, Button, HStack, IconButton, VStack } from "@chakra-ui/react";
 import { WarningTwoIcon } from "@chakra-ui/icons";
 import { SwapPriceImpactNotice } from "./SwapPriceImpactNotice";
@@ -22,6 +25,8 @@ import type {
 } from "./swapViewTypes";
 
 interface SwapFormScreenProps {
+  tier: FeeTier;
+  onStake: () => void;
   recipientField?: React.ReactNode;
   fromAddress: string;
   accountType: SwapAccountType;
@@ -72,6 +77,10 @@ interface SwapFormScreenProps {
 }
 
 export function SwapFormScreen(props: SwapFormScreenProps) {
+  const { tier } = props;
+  const quotedFee = props.isBridge
+    ? props.bridgeQuote && bridgeFeePercent(props.bridgeQuote)
+    : props.quote && swapFeePercent(props.quote);
   return (
     <AppScreen>
       <AppHeader
@@ -79,7 +88,8 @@ export function SwapFormScreen(props: SwapFormScreenProps) {
         onBack={props.onBack}
         trailing={
           props.fromAddress ? (
-            <FromAccountDisplay chainId={props.sellChainId} address={props.fromAddress} />
+            <FromAccountDisplay chainId={props.sellChainId} address={props.fromAddress}
+              avatarBadge={tier && <RankAvatarBadge index={tier.index} />} />
           ) : undefined
         }
       />
@@ -152,6 +162,8 @@ export function SwapFormScreen(props: SwapFormScreenProps) {
             </HStack>
 
             <BuyTokenCard
+              slippageBps={props.slippageBps}
+              onSlippageChange={props.onSlippageChange}
               buyTokenInfo={props.buyTokenInfo}
               buyTokenLogoURI={props.buyTokenLogoURI}
               buyChainId={props.buyChainId}
@@ -165,6 +177,7 @@ export function SwapFormScreen(props: SwapFormScreenProps) {
             />
           </Box>
 
+          <FeeRankTrigger tier={tier} quotedFee={quotedFee} onStake={props.onStake} />
           {props.recipientField}
           <SwapQuoteSection
             quote={props.quote}
@@ -183,7 +196,6 @@ export function SwapFormScreen(props: SwapFormScreenProps) {
             sourceNativePriceUsd={props.sourceNativePriceUsd}
             accountType={props.accountType}
             onUseDestinationNative={props.onUseDestinationNative}
-            onSlippageChange={props.onSlippageChange}
           />
         </VStack>
       </ScreenBody>

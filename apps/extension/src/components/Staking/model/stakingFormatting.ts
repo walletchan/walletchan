@@ -1,5 +1,10 @@
 import { formatUnits } from "viem";
 
+export function formatStakingBalance(value: bigint): string {
+  const hundredths = (value + 5n * 10n ** 15n) / 10n ** 16n;
+  return `${(hundredths / 100n).toLocaleString("en-US")}.${String(hundredths % 100n).padStart(2, "0")}`;
+}
+
 export function formatStakingAmount(value: bigint, maximumFractionDigits = 4): string {
   const number = Number(formatUnits(value, 18));
   if (!Number.isFinite(number) || number === 0) return "0";

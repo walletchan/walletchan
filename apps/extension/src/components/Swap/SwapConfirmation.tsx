@@ -1,3 +1,5 @@
+import { reviewedRate } from "./quotedFee";
+import { ReviewedWalletFee } from "./ReviewedWalletFee";
 import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
 import { useMemo, useState, memo } from "react";
 import {
@@ -57,6 +59,7 @@ const ArrowDownIcon = (props: React.ComponentProps<typeof Icon>) => (
 );
 
 function SwapConfirmation({
+  firmQuote,
   requestId, embedded = false, transactionDetails, destinationDetails,
   transactions,
   sellToken,
@@ -78,7 +81,7 @@ function SwapConfirmation({
   eip7702Delegate,
   eip7702OnchainDelegate,
   onConfirm,
-  onCancel, onRefreshQuote,
+  onCancel, onRefreshQuote, repricing, initialFeeToken = "native", onMaxFeeChange,
   isSubmitting,
   onGasEstimates,
   onValidityChange,
@@ -88,6 +91,7 @@ function SwapConfirmation({
 }: SwapConfirmationProps) {
   const config = getChainConfig(chainId);
   const isBridge = !!bridgeMeta;
+  const rate = firmQuote && reviewedRate(firmQuote, isBridge);
   const destChainConfig = bridgeMeta
     ? getChainConfig(bridgeMeta.destinationChainId)
     : null;
@@ -109,7 +113,7 @@ function SwapConfirmation({
   const isDarkTheme = isDarkThemeId(themeId);
   const [expandedCalls, setExpandedCalls] = useState<Set<number>>(new Set());
   const [decodedFunctionNames, setDecodedFunctionNames] = useState<Record<number, string>>({});
-  const [feePaymentToken, setFeePaymentToken] = useState<"native" | `0x${string}`>("native");
+  const [feePaymentToken, setFeePaymentToken] = useState<"native" | `0x${string}`>(initialFeeToken);
   const [feePaymentQuote, setFeePaymentQuote] = useState<FeePaymentQuoteSummary | null>(null);
   const sourceNativeSymbol =
     getNativeAssetMeta(chainId, networksInfo)?.symbol ?? "ETH";
@@ -393,6 +397,8 @@ function SwapConfirmation({
             </HStack>
           </HStack>
 
+          {rate && <ReviewedWalletFee rate={rate} fallback={firmQuote?.feeTierFallback} />}
+
           {/* Bridge route / est. time row (only in bridge mode) */}
           {isBridge && (bridgeMeta!.routeName || bridgeMeta!.estimatedTime) && (
             <HStack
@@ -643,11 +649,17 @@ function SwapConfirmation({
       </VStack>
     </Box>
     {!embedded && accountType !== "safeBunker" && <SwapConfirmationActions
-      requestId={requestId} isSubmitting={isSubmitting} onRefreshQuote={onRefreshQuote}
+      requestId={requestId} isSubmitting={isSubmitting} repricing={repricing} onRefreshQuote={onRefreshQuote}
       gasTransactions={gasTransactions} fromAddress={fromAddress} accountId={accountId}
       accountType={accountType} chainId={chainId} isBatched={isBatched}
       gasBatchedTx={gasBatchedTx} eip7702Delegate={eip7702Delegate} feePaymentToken={feePaymentToken}
-      feePaymentQuote={feePaymentQuote} setFeePaymentToken={setFeePaymentToken} setFeePaymentQuote={setFeePaymentQuote}
+      feePaymentQuote={feePaymentQuote} setFeePaymentToken={(next) => {
+        if (onMaxFeeChange && (next === "native") !== (feePaymentToken === "native")) {
+          onMaxFeeChange(next);
+        } else {
+          setFeePaymentToken(next);
+        }
+      }} setFeePaymentQuote={setFeePaymentQuote}
       onGasEstimates={onGasEstimates} onValidityChange={onValidityChange} impactReview={impactReview}
       isBridge={isBridge} onConfirm={onConfirm} isConfirmDisabled={isConfirmDisabled}
       isNativeGasValid={isNativeGasValid} onCancel={onCancel} titleLabel={titleLabel}

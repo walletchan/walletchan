@@ -1,5 +1,7 @@
 import { DRIP_ADDRESSES } from "@walletchan/contract-addresses";
-import { isAddress } from "viem";
+import { isAddress, type ContractFunctionParameters } from "viem";
+import { MULTICALL3_ADDRESS } from "../simulation/constants";
+import { rpcFailureReason } from "../network/rpcDiagnostics";
 import { createSwapPublicClient } from "../swap/rpcClient";
 import { stakingErc20Abi, wchanVaultAbi } from "./abi";
 
@@ -18,9 +20,11 @@ export interface WchanStakingState {
 
 export async function getWchanStakingState(input: {
   owner: unknown;
+  balanceOnly?: boolean;
+  previewOnly?: boolean;
   previewMode?: unknown;
   previewAmount?: unknown;
-}): Promise<WchanStakingState> {
+}): Promise<WchanStakingState | Pick<WchanStakingState, "stakedBalance"> | Pick<WchanStakingState, "previewAmount">> {
   if (typeof input.owner !== "string" || !isAddress(input.owner)) {
     throw new Error("A valid staking account address is required");
   }
@@ -30,34 +34,44 @@ export async function getWchanStakingState(input: {
   const client = await createSwapPublicClient(BASE_CHAIN_ID);
   if (!client) throw new Error("Base RPC is not configured");
 
-  const common = { chainId: BASE_CHAIN_ID } as const;
-  const [wchanBalance, stakedBalance, allowance, penaltyBps, lastDepositTimestamp, earnedWeth] =
-    await Promise.all([
-      client.readContract({ ...common, address: addresses.wchan, abi: stakingErc20Abi, functionName: "balanceOf", args: [owner] }),
-      client.readContract({ ...common, address: addresses.wchanVault, abi: wchanVaultAbi, functionName: "balanceOf", args: [owner] }),
-      client.readContract({ ...common, address: addresses.wchan, abi: stakingErc20Abi, functionName: "allowance", args: [owner, addresses.wchanVault] }),
-      client.readContract({ ...common, address: addresses.wchanVault, abi: wchanVaultAbi, functionName: "getPenaltyBps", args: [owner] }),
-      client.readContract({ ...common, address: addresses.wchanVault, abi: wchanVaultAbi, functionName: "lastDepositTimestamp", args: [owner] }),
-      client.readContract({ ...common, address: addresses.wchanVault, abi: wchanVaultAbi, functionName: "earned", args: [owner] }),
-    ]);
+  const vault = { address: addresses.wchanVault, abi: wchanVaultAbi } as const;
+  const token = { address: addresses.wchan, abi: stakingErc20Abi } as const;
+  const shares = { ...vault, functionName: "balanceOf", args: [owner] } as const;
+  if (input.balanceOnly) return { stakedBalance: (await client.readContract(shares)).toString() };
 
-  const preview: bigint | null = previewAmount === null
-    ? null
-    : await client.readContract(
-        previewMode === "stake"
-          ? { ...common, address: addresses.wchanVault, abi: wchanVaultAbi, functionName: "previewDeposit", args: [previewAmount] }
-          : { ...common, address: addresses.wchanVault, abi: wchanVaultAbi, functionName: "previewRedeemNet", args: [previewAmount, owner] },
-      ) as bigint;
+  const preview: ContractFunctionParameters | null = previewAmount === null ? null : previewMode === "stake"
+    ? { ...vault, functionName: "previewDeposit", args: [previewAmount] } as const
+    : { ...vault, functionName: "previewRedeemNet", args: [previewAmount, owner] } as const;
+  if (input.previewOnly) {
+    return { previewAmount: preview ? asDecimal(await client.readContract(preview)) : null };
+  }
 
-  return {
-    wchanBalance: wchanBalance.toString(),
-    stakedBalance: stakedBalance.toString(),
-    allowance: allowance.toString(),
-    penaltyBps: penaltyBps.toString(),
-    lastDepositTimestamp: lastDepositTimestamp.toString(),
-    earnedWeth: earnedWeth.toString(),
-    previewAmount: preview?.toString() ?? null,
-  };
+  // All reads take an explicit owner or amount, so Multicall3 can be the caller.
+  const contracts: ContractFunctionParameters[] = [
+    { ...token, functionName: "balanceOf", args: [owner] },
+    shares,
+    { ...token, functionName: "allowance", args: [owner, addresses.wchanVault] },
+    { ...vault, functionName: "getPenaltyBps", args: [owner] },
+    { ...vault, functionName: "lastDepositTimestamp", args: [owner] },
+    { ...vault, functionName: "earned", args: [owner] },
+    ...(preview ? [preview] : []),
+  ];
+  const values = await client.multicall({
+    contracts, multicallAddress: MULTICALL3_ADDRESS, allowFailure: false,
+  }).catch(error => {
+    // Support forks without Multicall3, but never multiply a provider outage.
+    if (rpcFailureReason(error)) throw error;
+    return Promise.all(contracts.map(contract => client.readContract(contract)));
+  });
+  const [wchanBalance, stakedBalance, allowance, penaltyBps, lastDepositTimestamp, earnedWeth, output] =
+    values.map(asDecimal);
+  return { wchanBalance, stakedBalance, allowance, penaltyBps, lastDepositTimestamp, earnedWeth,
+    previewAmount: output ?? null };
+}
+
+function asDecimal(value: unknown): string {
+  if (typeof value !== "bigint") throw new Error("Invalid staking result");
+  return value.toString();
 }
 
 function parsePreviewAmount(value: unknown): bigint | null {

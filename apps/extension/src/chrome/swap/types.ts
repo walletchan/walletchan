@@ -55,6 +55,8 @@ export interface SwapQuoteResponse {
   };
   /** True when the taker qualifies for reduced premium fees (sWCHAN staker). */
   isPremiumFee?: boolean;
+  feeTierFallback?: boolean;
+  feeBps?: string;
 }
 
 export interface SwapPriceParams {

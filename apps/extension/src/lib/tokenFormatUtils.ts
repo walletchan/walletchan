@@ -51,3 +51,13 @@ export function formatTokenAmountFromBase(
 ): string {
   return formatTokenAmount(formatUnits(BigInt(amountBase), decimals), opts);
 }
+
+// A guaranteed minimum must never round up. Keep whole units and truncate
+// the fractional part to the review's six significant digits / six decimals.
+export function formatMinimumAmount(amount: string): string {
+  const [whole, fraction = ""] = amount.split(".");
+  const places = whole === "0" ? 6 : Math.max(0, 6 - whole.length);
+  const digits = fraction.slice(0, places).replace(/0+$/, "");
+  if (whole === "0" && !digits && /[1-9]/.test(fraction)) return "< 0.000001";
+  return BigInt(whole).toLocaleString("en-US") + (digits ? "." + digits : "");
+}

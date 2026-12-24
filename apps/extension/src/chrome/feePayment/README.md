@@ -19,7 +19,8 @@ Implemented modules:
 - `chainState.ts` owns delegation, nonce, balance, and allowance reads.
   It batches catalog balances only for review and retains unknown balances on RPC failure.
 - `capabilities.ts` gates pinned single/ERC-5792/cross-dapp/Safe-execution
-  requests and account types.
+  requests and account types. It keeps zero balances visible as disabled options
+  and skips the delegation read when every catalog balance is zero.
 - `crossDappRequest.ts` resolves the active assembled batch and projects its
   exact ordered calls from background-owned storage.
 - `quotes.ts` owns short-lived exact-call quote pinning and one-time consume.

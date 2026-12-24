@@ -9,11 +9,19 @@ feature-local hooks below. Keep it free of RPC/storage implementations.
 - `SwapFormScreen.tsx` lays out the form and sticky review action.
   Price-impact warnings use the shared `WarningAcknowledgementPopover` directly
   above that action; both the button and preparation handler require its checkbox.
+- `../Staking/FeeTiers.tsx` displays the account's Base vault share tier.
+  Inspecting a different tier only changes the drawer details.
+  Stake leaves Swap for the standalone staking screen. Back starts a new swap.
+  Buy WCHAN opens the same Base ETH → WCHAN pair as the wallet menu.
+  The fee row shows the tier schedule before quoting. Once quoted,
+  `quotedFee.ts` supplies the wallet rate to both the row and quote details.
+  Only the quote API determines the charged fee.
 - `SellTokenCard.tsx` owns sell amount, USD mode, balance, and the same compact
   amber rounded-square slider used by Send.
-- `BuyTokenCard.tsx` owns the read-only quoted output presentation.
-- `SwapQuoteSection.tsx` renders quote details, bridge recovery, ETA, warnings,
-  and slippage settings.
+- `BuyTokenCard.tsx` owns the read-only quoted output and the shared slippage
+  trigger. Presets and custom edits apply together on Apply or Enter. Closing
+  the drawer discards edits without requesting a quote.
+- `SwapQuoteSection.tsx` renders quote details, bridge recovery, ETA and warnings.
 - `SwapTokenControls.tsx` contains address actions and the direction icon.
 - `SwapConfirmation.tsx` reviews staged same-chain and bridge actions.
 - `ReviewDestination.tsx` shares exact minimum and recipient rows with multi-token reviews.

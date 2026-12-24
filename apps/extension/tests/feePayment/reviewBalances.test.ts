@@ -66,11 +66,14 @@ test("review skips fee delegation only when balances are all zero and rechecks b
     if (!review.success) assert.fail(review.error);
     return review.options;
   };
-  assert.deepEqual((await options()).map(item => item.id), ["native"]);
+  const unfunded = await options();
+  assert.deepEqual(unfunded.map(item => item.id), ["native", ...tokens]);
+  assert.equal(unfunded[0].available, true);
+  assert.ok(unfunded.slice(1).every(item => !item.available && item.balance === "0"));
   assert.deepEqual(methods.splice(0), ["eth_call"]);
   funded = true;
   const available = await options();
-  assert.deepEqual(available.map(item => item.id), ["native", tokens[0]]);
+  assert.deepEqual(available.map(item => item.id), ["native", ...tokens]);
   assert.equal(available[1].balance, "123");
   assert.equal(available[1].available, true);
   assert.equal(available[1].oneTimeUpgrade, true);

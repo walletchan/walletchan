@@ -4,7 +4,7 @@ import { balanceSlider, type InputAsset } from "./model";
 export function AmountSlider({ item, network, update }: {
   item: InputAsset;
   network: string;
-  update: (amount: string) => void;
+  update: (amount: string, max: boolean) => void;
 }) {
   const { position, discretePercent, max, amountAt } = balanceSlider(item);
   if (!max) return null;
@@ -14,7 +14,7 @@ export function AmountSlider({ item, network, update }: {
       sliderValue={position}
       max={max}
       discretePercent={discretePercent}
-      onSliderChange={(step) => update(step ? amountAt(step) : "")}
+      onSliderChange={(step) => update(step ? amountAt(step) : "", step === max)}
     />
   );
 }

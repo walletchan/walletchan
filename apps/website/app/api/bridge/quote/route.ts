@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAddress } from "viem";
-import { resolveFeeBps } from "../../swap/feeResolver";
+import { appliedFee, resolveFeeBps } from "../../swap/feeResolver";
 import { BUNGEE_API_URL, bungeeHeaders } from "../bungee";
 
 /** Bungee whitelists fee recipients per affiliate, so this is decoupled from
@@ -74,7 +74,7 @@ function routeLogo(route: Record<string, unknown>): string | undefined {
   );
 }
 
-function normalizeSocketQuote(data: unknown, isPremiumFee: boolean, feeBps: string) {
+function normalizeSocketQuote(data: unknown) {
   const root = asObject(data);
   const result = asObject(root?.result);
   const routes = Array.isArray(result?.routes) ? result.routes : [];
@@ -139,8 +139,6 @@ function normalizeSocketQuote(data: unknown, isPremiumFee: boolean, feeBps: stri
       quoteExpiry: manualRoutes[0]?.quoteExpiry,
       routes,
     },
-    isPremiumFee,
-    feeBps,
   };
 }
 
@@ -195,7 +193,8 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const { feeBps, isPremiumFee } = await resolveFeeBps(userAddress);
+  const fee = await resolveFeeBps(userAddress);
+  const { feeBps } = fee;
 
   const params = new URLSearchParams({
     userOps: "tx",
@@ -209,7 +208,7 @@ export async function GET(request: NextRequest) {
     slippage,
   });
 
-  if (FEE_RECIPIENT) {
+  if (FEE_RECIPIENT && feeBps !== "0") {
     params.set("feeBps", feeBps);
     params.set("feeTakerAddress", FEE_RECIPIENT);
   }
@@ -229,7 +228,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(data, { status: 502 });
     }
 
-    return NextResponse.json(normalizeSocketQuote(data, isPremiumFee, feeBps));
+    return NextResponse.json({ ...normalizeSocketQuote(data), ...appliedFee(fee, !FEE_RECIPIENT) });
   } catch (error) {
     console.error("Socket quote API error:", error);
     return NextResponse.json(

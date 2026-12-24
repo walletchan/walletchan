@@ -44,3 +44,13 @@ test("fresh Base settings use the verified replacement and preserve the visible 
   assert.equal(normalized["Base"].rpcUrl, replacement);
   assert.equal(normalized["Base"].hidden ?? false, false);
 });
+
+test("hidden Base keeps its default or custom RPC for vault reads", async t => {
+  const before = globalThis.chrome;
+  t.after(() => { globalThis.chrome = before; });
+  for (const rpcUrl of [replacement, "https://custom.example/rpc"]) {
+    const networksInfo = { Base: { chainId: 8453, hidden: true, rpcUrl } };
+    globalThis.chrome = { storage: { sync: { get: async () => ({ networksInfo }) } } } as unknown as typeof chrome;
+    assert.equal(await getStoredRpcUrl(8453), rpcUrl);
+  }
+});

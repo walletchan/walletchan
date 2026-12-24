@@ -559,7 +559,7 @@ function GasEstimateDisplay({
     return {
       amount: formatCompactFee(displayCostWei, symbol),
       fiat: formatWeiToUsd(displayCostWei, estimate.nativePriceUsd) || null,
-      balance: formatEthCompact(estimate.accountBalance || "0", symbol),
+      rawBalance: estimate.accountBalance, balance: formatEthCompact(estimate.accountBalance || "0", symbol),
       insufficient: estimate.insufficientBalance === true,
     };
   }, [displayCostWei, estimate]);

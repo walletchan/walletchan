@@ -1,4 +1,8 @@
-import { hasAccountTypeCapability, supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
+import { cachedShares, clearShares } from "./hooks/rankBalance";
+import { ChevronRightIcon } from "@chakra-ui/icons";
+import { RankAvatarBadge, StakingTierRow } from "./FeeTiers";
+import { feeTier } from "./model/feeTier";
+import { hasAccountTypeCapability } from "@/chrome/hardware/accountCapabilities";
 import { BunkerStakingReview } from "./BunkerStakingReview";
 import { STAKING_CHAIN_ID } from "./constants";
 import { useMemo, useState } from "react";
@@ -24,6 +28,10 @@ import { StakingReviewScreen } from "./StakingReviewScreen";
 import type { StakingMode, StakingScreenProps } from "./types";
 
 export default function StakingScreen(props: StakingScreenProps) {
+  return <AccountStakingScreen key={props.fromAddress} {...props} />;
+}
+
+function AccountStakingScreen(props: StakingScreenProps) {
   const [mode, setMode] = useState<StakingMode>("stake");
   const [amount, setAmount] = useState("");
   const [isUsdMode, setIsUsdMode] = useState(false);
@@ -35,19 +43,23 @@ export default function StakingScreen(props: StakingScreenProps) {
     [amount, isUsdMode, priceUsd],
   );
   const requestedAmount = useMemo(() => parseStakingAmount(tokenAmount), [tokenAmount]);
-  const staking = useStakingState(props.fromAddress, mode, requestedAmount);
-  const balance = activeBalance(staking.state, mode);
-  const parsedAmount = isMaxMode && balance > 0n ? balance : requestedAmount;
-  const sliderValue = percentageFromAmount(parsedAmount, balance);
-  const insufficient = Boolean(parsedAmount && parsedAmount > balance);
+  const onSubmitted = () => {
+    clearShares();
+    props.onTransactionInitiated();
+  };
   const controller = useStakingController({
     owner: props.fromAddress,
     accountId: props.accountId,
     accountType: props.accountType,
     bunkerChainId: props.bunkerAccount?.chainId,
-    state: staking.state,
-    onTransactionInitiated: props.onTransactionInitiated,
+    onTransactionInitiated: onSubmitted,
   });
+  const staking = useStakingState(props.fromAddress, mode, requestedAmount, !!controller.plan);
+  const tier = feeTier(staking.state?.stakedBalance ?? cachedShares(props.fromAddress));
+  const balance = activeBalance(staking.state, mode);
+  const parsedAmount = isMaxMode && balance > 0n ? balance : requestedAmount;
+  const sliderValue = percentageFromAmount(parsedAmount, balance);
+  const insufficient = Boolean(parsedAmount && parsedAmount > balance);
   const isImpersonator = props.accountType === "impersonator";
   const unavailableBunker = props.accountType === "safeBunker" && props.bunkerAccount?.chainId !== STAKING_CHAIN_ID;
   const unsupportedHardware = props.accountType === "trezor" ||
@@ -56,7 +68,7 @@ export default function StakingScreen(props: StakingScreenProps) {
 
   if (controller.plan && props.accountType === "safeBunker" && props.bunkerAccount) {
     return <BunkerStakingReview account={props.bunkerAccount} plan={controller.plan} priceUsd={priceUsd}
-      isPopup={props.isPopup} onBack={controller.cancel} onSubmitted={props.onTransactionInitiated} />;
+      isPopup={props.isPopup} onBack={controller.cancel} onSubmitted={onSubmitted} />;
   }
   if (controller.plan) {
     return (
@@ -68,7 +80,6 @@ export default function StakingScreen(props: StakingScreenProps) {
         submitting={controller.submitting}
         onBack={controller.cancel}
         onConfirm={controller.confirm}
-        onGasEstimates={controller.setGasEstimates}
       />
     );
   }
@@ -102,34 +113,36 @@ export default function StakingScreen(props: StakingScreenProps) {
     !isImpersonator &&
     !unsupportedHardware && !unavailableBunker && !controller.submitting,
   );
-  const needsApproval = Boolean(
-    mode === "stake" &&
-    parsedAmount &&
-    staking.state &&
-    staking.state.allowance < parsedAmount,
-  );
-  const canBatchApproval = needsApproval && (props.accountType === "safeBunker" ||
-    props.accountType === "bankr" ||
-    (supportsEoa7702Execution(props.accountType) && controller.delegate)
-  );
 
   return (
     <AppScreen stickyActionClearance="118px">
       <AppHeader
         title="Stake WCHAN"
         onBack={controller.submitting ? undefined : props.onBack}
-        trailing={props.fromAddress ? <FromAccountDisplay chainId={STAKING_CHAIN_ID} address={props.fromAddress} /> : undefined}
+        trailing={props.fromAddress ? <FromAccountDisplay chainId={STAKING_CHAIN_ID} address={props.fromAddress}
+          avatarBadge={tier && <RankAvatarBadge index={tier.index} />} /> : undefined}
       />
       <ScreenBody pt={4}>
         <VStack align="stretch" spacing={4}>
+          <StakingTierRow apy={apy} tier={tier} />
           <StakingBalanceSummary
             state={staking.state}
-            apy={apy}
             loading={staking.loading}
             claiming={controller.submitting}
-            onClaim={() => !isImpersonator && !unsupportedHardware && !unavailableBunker && controller.prepare("claim", 0n)}
+            onClaim={() => !isImpersonator && !unsupportedHardware && !unavailableBunker && controller.prepare("claim", 0n, staking.state)}
             claimDisabled={isImpersonator || unsupportedHardware || unavailableBunker}
           />
+
+          {props.onBuyWchan && !unavailableBunker && (
+            <Button variant="ghost" w="full" justifyContent="space-between" px={3} h="42px"
+              border="none" borderRadius="lg" bg="surface.raised" color="fg.primary"
+              _hover={{ bg: "accent.highlight", color: "accentFg.highlight" }}
+              _active={{ bg: "accent.highlight", color: "accentFg.highlight" }}
+              rightIcon={<ChevronRightIcon boxSize={5} />} isDisabled={controller.submitting}
+              onClick={props.onBuyWchan}>
+              Buy WCHAN
+            </Button>
+          )}
 
           <HStack
             role="tablist"
@@ -186,23 +199,6 @@ export default function StakingScreen(props: StakingScreenProps) {
 
           <StakingConditions mode={mode} state={staking.state} />
 
-          {needsApproval && (
-            <HStack px={1} spacing={2} align="flex-start">
-              <Box boxSize="7px" mt="5px" borderRadius="full" bg={canBatchApproval ? "chart.positive" : "accent.highlight"} flexShrink={0} />
-              <Text fontSize="xs" color="fg.secondary">
-                {canBatchApproval
-                  ? "Approval and staking will be submitted in batch."
-                  : props.accountType === "keycardShell"
-                    ? "Scan and approve each transaction on your Keycard Shell in order."
-                  : props.accountType === "ledger"
-                    ? "Approval and staking will be reviewed on your Ledger and broadcast in order."
-                    : unsupportedHardware
-                      ? `Built-in staking is unavailable for ${hardwareName} accounts.`
-                    : "Approval and staking will be broadcast sequentially."}
-              </Text>
-            </HStack>
-          )}
-
           {unavailableBunker && <Text fontSize="xs" color="fg.secondary">Staking requires a Bunker on Base.</Text>}
 
           {staking.error && (
@@ -234,7 +230,7 @@ export default function StakingScreen(props: StakingScreenProps) {
         primaryAction={
           <Button
             variant="brand"
-            onClick={() => parsedAmount && controller.prepare(mode, parsedAmount)}
+            onClick={() => parsedAmount && controller.prepare(mode, parsedAmount, staking.state)}
             isLoading={controller.submitting}
             isDisabled={!canReview}
           >

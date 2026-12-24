@@ -247,6 +247,8 @@ export async function prepareBridgeSwap({
     allowanceTarget: approval?.spenderAddress ?? "",
     issues: {},
     fees: {},
+    feeBps: freshQuote.data?.feeBps,
+    feeTierFallback: freshQuote.data?.feeTierFallback,
     route: { fills: [] },
   } as SwapQuoteResponse;
 

@@ -3,7 +3,11 @@
 `contractReads.ts` is the only staking RPC boundary. It validates the trusted
 UI's owner and bounded decimal preview amount, resolves the extension's
 configured Base RPC through the existing hardened transport, and performs only
-the fixed vault/token read calls declared in `abi.ts`.
+the fixed vault/token read calls declared in `abi.ts`. Rank and preview requests
+each read one contract method. Full snapshots batch six reads and an optional
+preview through Multicall3. These methods are independent of the caller address.
+Forks without Multicall3 can use direct reads. Transport errors and rate limits
+do not trigger a retry of each method.
 
 `vaultMetrics.ts` is the fixed WalletChan API boundary for the website's
 canonical 7-day WCHAN, WETH, and total APY projection. It enforces the shared

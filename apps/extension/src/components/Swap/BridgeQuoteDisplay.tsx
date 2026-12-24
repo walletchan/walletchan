@@ -1,3 +1,4 @@
+import { bridgeExtraValue, bridgeFeePercent } from "./quotedFee";
 import { useState } from "react";
 import { Box, HStack, Text, VStack, Icon, Collapse } from "@chakra-ui/react";
 import { formatUnits } from "viem";
@@ -96,28 +97,8 @@ export default function BridgeQuoteDisplay({
   })();
 
   const routeName = route.routeDetails?.name ?? "Bungee";
-  const gasUsd = route.gasFee
-    ? "feesInUsd" in route.gasFee
-      ? route.gasFee.feesInUsd
-      : route.gasFee.feeInUsd
-    : undefined;
-  const walletFeePercent = quote.feeBps
-    ? (parseInt(quote.feeBps, 10) / 100).toFixed(2)
-    : null;
-
-  // Bridge protocol fee = msg.value on the source tx. For LayerZero / Stargate
-  // routes this funds destination-chain message delivery and is paid in the
-  // source chain's native token. Socket returns it under `txData.value`.
-  const protocolFeeWei = (() => {
-    const raw = route.txData?.value;
-    if (!raw) return 0n;
-    try {
-      const v = BigInt(raw);
-      return v > 0n ? v : 0n;
-    } catch {
-      return 0n;
-    }
-  })();
+  const walletFeePercent = bridgeFeePercent(quote);
+  const protocolFeeWei = bridgeExtraValue(route.txData?.value, quote.result.input);
   const protocolFeeNative =
     protocolFeeWei > 0n ? formatUnits(protocolFeeWei, 18) : null;
   const protocolFeeUsd = (() => {
@@ -128,13 +109,9 @@ export default function BridgeQuoteDisplay({
     if (usd < 0.01) return "<$0.01";
     return `$${usd.toFixed(2)}`;
   })();
-  const protocolFeeDisplay = (() => {
-    if (!protocolFeeNative) return null;
-    const num = parseFloat(protocolFeeNative);
-    if (num === 0) return null;
-    const trimmed = num.toFixed(6).replace(/\.?0+$/, "");
-    return `${trimmed} ${sourceNativeSymbol ?? "ETH"}`;
-  })();
+  const protocolFeeDisplay = protocolFeeWei > 0n
+    ? `${formatAmount(protocolFeeWei.toString(), 18)} ${sourceNativeSymbol ?? "ETH"}`
+    : null;
 
   return (
     <Box
@@ -202,22 +179,9 @@ export default function BridgeQuoteDisplay({
               >
                 Wallet Fee
               </Text>
-              <VStack spacing={0} align="flex-end">
-                <Text fontSize="sm" fontWeight="500">
-                  {walletFeePercent}%
-                </Text>
-                {quote.isPremiumFee && (
-                  <Text
-                    fontSize="9px"
-                    fontWeight="800"
-                    textTransform="uppercase"
-                    color="chart.numeric"
-                    letterSpacing="0.5px"
-                  >
-                    ✨ sWCHAN Staker discount applied
-                  </Text>
-                )}
-              </VStack>
+              <Text fontSize="sm" fontWeight="500">
+                {walletFeePercent}%
+              </Text>
             </HStack>
           )}
 
@@ -262,21 +226,6 @@ export default function BridgeQuoteDisplay({
                   </Text>
                 )}
               </VStack>
-            </HStack>
-          )}
-
-          {gasUsd !== undefined && gasUsd > 0 && (
-            <HStack justify="space-between">
-              <Text
-                fontSize="xs"
-                fontWeight="600"
-                color="fg.secondary"
-              >
-                Gas (est.)
-              </Text>
-              <Text fontSize="xs" fontWeight="700">
-                ${gasUsd.toFixed(2)}
-              </Text>
             </HStack>
           )}
         </VStack>
