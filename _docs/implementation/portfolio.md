@@ -1,5 +1,27 @@
 # Portfolio and asset metadata
 
+## Portfolio Bundle
+
+More opens `#portfolio-bundle` behind the full-tab wallet unlock gate.
+Only the selected bundle refreshes. Its renderer hydrates matching Home cache
+entries in one read, then requests individual addresses serially, waiting three
+seconds after each response or eight after an Alchemy fallback. HTTP 429 stops
+the queue and defers retries for 30 seconds. The cooldown survives bundle
+switches within a tab. Recent results are reused for one minute. A visible
+view refreshes five minutes after completion. Switching or leaving cancels
+the queue. Bundle responses never displace Home’s RPC-verified snapshots.
+Each address contributes public API holdings including signed positions and
+omitted token value. No additional RPC discovery runs for custom assets.
+Complete refreshes record at most one hourly point, retained for eight days.
+Changing members resets the series. Renaming preserves it.
+
+The editor selects wallet accounts by address. Previously saved addresses
+remain in the bundle after wallet removal until explicitly removed. Owner
+rows use local labels, cached ENS profiles and cached avatar images. Missing
+accounts fall back to a blockie and shortened address. Token distribution
+uses token USD value only, grouping holdings beyond the largest eleven and
+omitted value into Other. The first-use preview uses synthetic data.
+
 ## Token Holdings & Transfers
 
 ### Portfolio API

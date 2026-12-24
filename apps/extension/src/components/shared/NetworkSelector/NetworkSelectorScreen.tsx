@@ -142,7 +142,7 @@ export function NetworkSelectorScreen({
         <FullScreenPickerSearch
           ref={inputRef}
           label="Search networks"
-          hideLabel={isTransfer}
+          hideLabel={isTransfer || includeAllNetworks}
           placeholder="Search networks"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -153,7 +153,7 @@ export function NetworkSelectorScreen({
         <FullScreenPickerLoading label="Loading networks" />
       ) : filteredNetworks.length > 0 ||
         (includeAllNetworks && !normalizedSearch) ? (
-        <FullScreenPickerGroup label="Networks">
+        <FullScreenPickerGroup label={includeAllNetworks ? null : "Networks"}>
           {includeAllNetworks && !normalizedSearch && (
             <ListItem
               interactive

@@ -1,7 +1,10 @@
 import { sendPrivateAccountMessage } from "../lib/privateAccountMessage";
 import { accountTypeTitles } from "./AddAccount/model/accountTypeTitles";
 import { SafeBunkerDraftScreen } from "./SafeBunker/SafeBunkerDraftScreen";
-import { etherscanAddressUrl } from "@/constants/externalUrls";
+import { EyeIcon } from "@/components/shared/AccountTypeIcons";
+import { LabeledAddressPopover } from "@/components/shared/LabeledAddressPopover";
+import { truncateAddress } from "@/lib/addressUtils";
+import { ETHERSCAN_URL } from "@/constants/externalUrls";
 import { useState, useEffect, memo, useMemo, useCallback } from "react";
 import {
   Box,
@@ -12,6 +15,7 @@ import {
   FormControl,
   FormLabel,
   FormErrorMessage,
+  FormHelperText,
   InputGroup,
   InputRightElement,
   IconButton,
@@ -24,9 +28,6 @@ import SeedAddressPicker from "@/components/SeedAddressPicker";
 import {
   ViewIcon,
   ViewOffIcon,
-  CopyIcon,
-  CheckIcon,
-  ExternalLinkIcon,
 } from "@chakra-ui/icons";
 import { isAddress } from "@ethersproject/address";
 import { validateAndDeriveAddress } from "@/utils/privateKeyUtils";
@@ -85,7 +86,7 @@ function AddAccount({
     ensureMnemonicAccess,
   } = useLocalAccountBiometricGate();
   const [pickingGroupId, setPickingGroupId] = useState<string | null>(null);
-  const [impersonatorCopied, setImpersonatorCopied] = useState(false);
+
   const [errors, setErrors] = useState<{
     privateKey?: string;
     bankrAddress?: string;
@@ -102,7 +103,7 @@ function AddAccount({
     isLoadingExtras: impersonatorIsLoadingExtras,
     isValid: impersonatorIsValid,
     error: impersonatorResolverError,
-  } = useAddressResolver(impersonatorAddress);
+  } = useAddressResolver(impersonatorAddress.trim());
   const cachedImpersonatorAvatar = useCachedAvatarSrc(impersonatorAvatar);
 
   // Check existing accounts and seed groups on mount
@@ -291,8 +292,7 @@ function AddAccount({
         }
 
         toast({
-          title: "Account added",
-          description: "Impersonator (view-only) account has been added",
+          title: "View-only account added",
           status: "success",
           duration: 2000,
         });
@@ -463,6 +463,12 @@ function AddAccount({
   const isLocalAccount =
     accountType === "privateKey" || accountType === "seedPhrase";
 
+  const addressError = errors.impersonatorAddress || (
+    impersonatorAddress.trim() && !impersonatorIsResolving && !impersonatorIsValid
+      ? impersonatorResolverError || "Enter a valid address or name."
+      : undefined
+  );
+
   return (
     <AppScreen>
       <AppHeader
@@ -481,7 +487,7 @@ function AddAccount({
         }}
       />
       <ScreenBody pt={5}>
-        <VStack spacing={6} align="stretch">
+        <VStack spacing={6} align="stretch" minH={accountType === "impersonator" ? "100%" : undefined}>
           {isLocalAccount && (
             <LocalAccountBiometricGateStatus
               needsUpgrade={needsBiometricUpgrade}
@@ -503,161 +509,81 @@ function AddAccount({
           )}
 
           {accountType === "impersonator" && (
-          <ScreenSection
-            title="Address to follow"
-            description="View balances & Connect to dapps as this address"
-          >
-            <FormControl isInvalid={!!errors.impersonatorAddress}>
-              <HStack justify="flex-end" align="center" mb={impersonatorAddress ? 1 : 0}>
-                {/* Resolution status */}
-                {impersonatorAddress &&
-                  (impersonatorIsResolving || impersonatorIsLoadingExtras) && (
-                    <HStack spacing={1}>
-                      <Spinner size="xs" color="accent.secondary" />
-                      <Text
-                        fontSize="xs"
-                        color="text.tertiary"
-                        fontWeight="700"
-                      >
-                        Resolving...
-                      </Text>
-                    </HStack>
-                  )}
-                {impersonatorAddress &&
-                  !impersonatorIsResolving &&
-                  impersonatorIsValid &&
-                  isResolvableName(impersonatorAddress) &&
-                  impersonatorResolvedAddress && (
-                    <HStack spacing={0.5}>
-                      {impersonatorAvatar && (
-                        <Image
-                          src={cachedImpersonatorAvatar || impersonatorAvatar}
-                          alt="avatar"
-                          boxSize="14px"
-                          borderRadius="full"
-                          border="1px solid"
-                          borderColor="border.default"
+            <>
+              <FormControl isInvalid={!!addressError}>
+                <HStack mb={2} minH="34px" justify="space-between">
+                  <FormLabel m={0} fontSize="sm" fontWeight="600" color="fg.primary">Address</FormLabel>
+                  <HStack spacing={1} minW={0}>
+                    {(impersonatorIsResolving || impersonatorIsLoadingExtras) && (
+                      <Spinner size="xs" role="status" aria-label="Resolving address" />
+                    )}
+                    {impersonatorIsValid && impersonatorResolvedAddress && (
+                      <>
+                        {impersonatorAvatar && (
+                          <Image
+                            src={cachedImpersonatorAvatar || impersonatorAvatar}
+                            alt=""
+                            boxSize="20px"
+                            rounded="full"
+                          />
+                        )}
+                        <LabeledAddressPopover
+                          addressOnly
+                          chainId={1}
+                          address={impersonatorResolvedAddress}
+                          explorer={ETHERSCAN_URL}
+                          label={impersonatorResolvedName || truncateAddress(impersonatorResolvedAddress)}
+                          maxW="min(44vw, 180px)"
                         />
-                      )}
-                      <Text
-                        fontSize="xs"
-                        color="text.tertiary"
-                        fontFamily="mono"
-                        fontWeight="700"
-                      >
-                        {impersonatorResolvedAddress.slice(0, 6)}...
-                        {impersonatorResolvedAddress.slice(-4)}
-                      </Text>
-                      <IconButton
-                        aria-label="Copy address"
-                        icon={
-                          impersonatorCopied ? (
-                            <CheckIcon boxSize="10px" />
-                          ) : (
-                            <CopyIcon boxSize="10px" />
-                          )
-                        }
-                        size="xs"
-                        variant="ghost"
-                        minW="18px"
-                        h="18px"
-                        color={
-                          impersonatorCopied
-                            ? "accent.highlight"
-                            : "text.tertiary"
-                        }
-                        onClick={async () => {
-                          await navigator.clipboard.writeText(
-                            impersonatorResolvedAddress,
-                          );
-                          setImpersonatorCopied(true);
-                          setTimeout(() => setImpersonatorCopied(false), 2000);
-                        }}
-                        _hover={{ color: "accent.secondary", bg: "surface.sunken" }}
-                      />
-                      <IconButton
-                        aria-label="View on explorer"
-                        icon={<ExternalLinkIcon boxSize="10px" />}
-                        size="xs"
-                        variant="ghost"
-                        minW="18px"
-                        h="18px"
-                        color="text.tertiary"
-                        onClick={() =>
-                          window.open(
-                            etherscanAddressUrl(impersonatorResolvedAddress),
-                            "_blank",
-                            "noopener,noreferrer",
-                          )
-                        }
-                        _hover={{ color: "accent.secondary", bg: "surface.sunken" }}
-                      />
-                    </HStack>
-                  )}
-                {impersonatorAddress &&
-                  !impersonatorIsResolving &&
-                  impersonatorIsValid &&
-                  !isResolvableName(impersonatorAddress) &&
-                  impersonatorResolvedName && (
-                    <HStack spacing={0.5}>
-                      {impersonatorAvatar && (
-                        <Image
-                          src={cachedImpersonatorAvatar || impersonatorAvatar}
-                          alt="avatar"
-                          boxSize="14px"
-                          borderRadius="full"
-                          border="1px solid"
-                          borderColor="border.default"
-                        />
-                      )}
-                      <Text
-                        fontSize="xs"
-                        color="text.tertiary"
-                        fontWeight="700"
-                      >
-                        {impersonatorResolvedName}
-                      </Text>
-                    </HStack>
-                  )}
-              </HStack>
-              <Input
-                aria-label="Address or name"
-                placeholder="0x..., ENS, Basename, .wei, .gwei, or .mega"
-                value={impersonatorAddress}
-                onChange={(e) => {
-                  setImpersonatorAddress(e.target.value);
-                  if (errors.impersonatorAddress)
-                    setErrors((prev) => ({
-                      ...prev,
-                      impersonatorAddress: undefined,
-                    }));
-                }}
-                fontFamily="mono"
-                isInvalid={
-                  !!impersonatorAddress &&
-                  !impersonatorIsResolving &&
-                  !impersonatorIsValid
-                }
-              />
-              {impersonatorAddress &&
-                !impersonatorIsResolving &&
-                !impersonatorIsValid &&
-                !errors.impersonatorAddress && (
-                  <Text
-                    fontSize="xs"
-                    color="chart.negative"
-                    fontWeight="700"
-                    mt={1}
-                  >
-                    {impersonatorResolverError || "Invalid address or name"}
-                  </Text>
+                      </>
+                    )}
+                  </HStack>
+                </HStack>
+                <Input
+                  aria-label="Address or name"
+                  placeholder="0x… or name"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={impersonatorAddress}
+                  onChange={(e) => {
+                    setImpersonatorAddress(e.target.value);
+                    if (errors.impersonatorAddress)
+                      setErrors((prev) => ({ ...prev, impersonatorAddress: undefined }));
+                  }}
+                  fontFamily={impersonatorAddress.startsWith("0x") ? "mono" : "body"}
+                />
+                <FormErrorMessage fontSize="xs">{addressError}</FormErrorMessage>
+                {!addressError && (
+                  <FormHelperText mt={2} fontSize="xs" color="fg.secondary">
+                    Supports ENS, Basenames, .wei, .gwei and .mega
+                  </FormHelperText>
                 )}
-              <FormErrorMessage color="chart.negative" fontWeight="700">
-                {errors.impersonatorAddress}
-              </FormErrorMessage>
-            </FormControl>
-          </ScreenSection>
-        )}
+              </FormControl>
+              <FormControl>
+                <HStack justify="space-between" mb={2}>
+                  <FormLabel m={0} fontSize="sm" fontWeight="600" color="fg.primary">Account name</FormLabel>
+                  <Text fontSize="xs" color="fg.secondary">Optional</Text>
+                </HStack>
+                <Input
+                  aria-label="Account name"
+                  placeholder={impersonatorIsValid && isResolvableName(impersonatorAddress.trim())
+                    ? impersonatorAddress.trim()
+                    : "My wallet"}
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                />
+              </FormControl>
+              <HStack align="start" spacing={3} mt="auto">
+                <Box bg="status.success.bg" color="status.success.fg" p={2} rounded="lg">
+                  <EyeIcon boxSize={5} aria-hidden />
+                </Box>
+                <Text fontSize="sm" color="fg.secondary">
+                  You can view balances and connect to dapps. This account can’t sign messages or approve transactions.
+                </Text>
+              </HStack>
+            </>
+          )}
 
           {accountType === "bankr" && (
           <ScreenSection
@@ -724,7 +650,7 @@ function AddAccount({
           </ScreenSection>
         )}
 
-          {accountType !== "seedPhrase" &&
+          {accountType !== "seedPhrase" && accountType !== "impersonator" &&
             (!isLocalAccount || needsBiometricUpgrade === false) && (
             <ScreenSection
               title="Account name"
@@ -741,19 +667,6 @@ function AddAccount({
             </ScreenSection>
           )}
 
-          {accountType === "impersonator" && (
-            <Box
-              p={3}
-              bg="status.warning.bg"
-              border="1px solid"
-              borderColor="status.warning.border"
-              borderRadius="md"
-            >
-              <Text fontSize="sm" color="status.warning.fg" fontWeight="600">
-                View-only accounts cannot approve transactions or signatures.
-              </Text>
-            </Box>
-          )}
         </VStack>
       </ScreenBody>
 

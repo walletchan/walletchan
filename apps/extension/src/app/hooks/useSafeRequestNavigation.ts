@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import type { SafeAccount } from "@/chrome/types";
 import { useThemedToast } from "@/hooks/useThemedToast";
-import { isRescueTab } from "../extensionSurface";
+import { walletToolRoute } from "../extensionSurface";
 import { getSafeRequestAccount } from "../initialSafeRequests";
 
 /** Renderer navigation only; Safe signing authority stays in the background. */
@@ -26,7 +26,7 @@ export function useSafeRequestNavigation({
         setSafeRequestAccount(account);
       } else setSafeRequestAccount(null);
       const unlocked = !!await chrome.runtime.sendMessage({ type: "isWalletUnlocked" });
-      if (isRescueTab()) return;
+      if (walletToolRoute()) return;
       setIsWalletUnlocked(unlocked);
       setSelectedSafeProposalId(proposalId);
       setSafeProposalEntryPoint(entryPoint);

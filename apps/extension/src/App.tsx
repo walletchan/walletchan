@@ -46,7 +46,7 @@ import {
   MoreActionsView,
   PendingTxList,
   preloadApprovalRequestScreen,
-  QRCodeModal, RescueFunds,
+  QRCodeModal, RescueFunds, PortfolioBundle,
   Settings,
   SignatureRequestConfirmation,
   SwapView,
@@ -115,7 +115,7 @@ import CrossDappBatchRequestScreen from "@/app/screens/CrossDappBatchRequestScre
 import {
   applyExtensionSurfaceClass,
   detectExtensionSurface,
-  isRescueTab,
+  walletToolRoute,
   openWalletTab,
   type ExtensionSurface,
 } from "@/app/extensionSurface";
@@ -676,11 +676,11 @@ function App() {
 
   const openInFullscreenTab = () => openWalletTab("index.html", walletSurface);
   // A same-tab hash change doesn't remount the wallet.
-  const [rescueOpen, setRescueOpen] = useState(isRescueTab);
+  const [toolRoute, setToolRoute] = useState(walletToolRoute);
   useEffect(() => {
-    const syncRescue = () => setRescueOpen(isRescueTab());
-    window.addEventListener("hashchange", syncRescue);
-    return () => window.removeEventListener("hashchange", syncRescue);
+    const syncToolRoute = () => setToolRoute(walletToolRoute());
+    window.addEventListener("hashchange", syncToolRoute);
+    return () => window.removeEventListener("hashchange", syncToolRoute);
   }, []);
   const openRescue = () => {
     if (isFullscreenTab) setView("main");
@@ -719,7 +719,7 @@ function App() {
 
   useEffect(() => {
     const init = async () => {
-      const approvalRequestHintPromise = rescueOpen ? null : takeInitialApprovalRequestHint();
+      const approvalRequestHintPromise = toolRoute ? null : takeInitialApprovalRequestHint();
       const apiKeyConfigured = await hasEncryptedApiKey();
       setHasApiKey(apiKeyConfigured);
 
@@ -797,7 +797,7 @@ function App() {
       const hasUnannouncedBatchRequest = batchRequests.some((request) =>
         batchRequestSoundGateRef.current.claim(request.id),
       );
-      if (!rescueOpen && (
+      if (!toolRoute && (
         requests.length > 0 ||
         sigRequests.length > 0 ||
         permissionRequests.length > 0 ||
@@ -903,7 +903,7 @@ function App() {
         }
       } else if (!isUnlocked) {
         setView("unlock");
-      } else if (rescueOpen) {
+      } else if (toolRoute) {
         setView("main");
       } else if (requests.length > 0) {
         // Auto-open newest (last) pending transaction request
@@ -957,8 +957,8 @@ function App() {
   useEffect(() => {
     const routeRequest = async (open: () => void | Promise<void>) => {
       const unlocked = await checkLockState();
-      // The user can enter Rescue while the worker checks the session.
-      if (isRescueTab()) return;
+      // The user can open a full-tab tool while the worker checks the session.
+      if (walletToolRoute()) return;
       setIsWalletUnlocked(unlocked);
       if (unlocked) await open();
       else setView("unlock");
@@ -984,7 +984,7 @@ function App() {
       sendResponse: (response?: any) => void,
     ): boolean | undefined => {
       // Keep account and session sync active, but leave approvals to other surfaces.
-      if (isRescueTab() && (
+      if (walletToolRoute() && (
         message.type === "ping" || message.type === "newSafeProposalRequest" ||
         (typeof message.type === "string" && message.type.startsWith("newPending"))
       )) return;
@@ -1077,7 +1077,7 @@ function App() {
               type: "getTabAccount",
               tabId: connectionRequest.tabId,
             });
-            if (isRescueTab()) return;
+            if (walletToolRoute()) return;
             if (requestAccount) setActiveAccount(requestAccount);
           }
           setPendingDappConnectionRequest(connectionRequest);
@@ -1599,7 +1599,7 @@ function App() {
     // Clear conversation ID if not returning to chat
     setReturnToConversationId(null);
 
-    if (isRescueTab()) {
+    if (walletToolRoute()) {
       setView("main");
       return;
     }
@@ -1674,7 +1674,7 @@ function App() {
   }, [requestActivity]);
 
   const { bunkerRequestAccount, bunkerRequestId, bunkerInitialView, bunkerInitialError, pendingBunkerRequests, openPendingBunker, openBunker, handleBunkerSubmitted, bunkerSwapResume, handleBunkerSwapRefresh } = useBunkerNavigation({
-    suspendRequests: rescueOpen, unlocked: isWalletUnlocked, accounts, view, setView, onSelectAccount: handleAccountSwitch,
+    suspendRequests: !!toolRoute, unlocked: isWalletUnlocked, accounts, view, setView, onSelectAccount: handleAccountSwitch,
     onActivity: () => { setWalletHomeMode("public"); returnToActivity(); },
   });
   // Before rejection, move to Activity for replacements or an adjacent prompt.
@@ -2188,8 +2188,10 @@ function App() {
     );
   }
 
-  if (view === "main" && isWalletUnlocked && rescueOpen) {
-    return <Suspense fallback={null}><RescueFunds accounts={accounts} /></Suspense>;
+  if (view === "main" && isWalletUnlocked && toolRoute) {
+    return <Suspense fallback={null}>{toolRoute === "#portfolio-bundle"
+      ? <PortfolioBundle accounts={accounts} />
+      : <RescueFunds accounts={accounts} />}</Suspense>;
   }
 
   if (view === "settings") {
@@ -2572,6 +2574,10 @@ function App() {
       <AppFeatureFrame isFullscreenTab={isFullscreenTab}>
             <MoreActionsView
               onRescue={openRescue}
+              onBundle={() => {
+                if (isFullscreenTab) setView("main");
+                return openWalletTab("index.html#portfolio-bundle", walletSurface);
+              }}
               fromAddress={address}
               walletConnectSessionCount={walletConnectSessionCount}
               onBack={() => setView("main")}

@@ -55,6 +55,7 @@ interface DappConnectionAccountSelectorProps {
   accounts: Account[];
   selected: Account[];
   gear?: boolean;
+  bundle?: "new" | "edit";
   siteEditor?: { stale: boolean; header: ReactNode; onClose: () => void };
   onSave: (ids: string[]) => void | Promise<void>;
   chainId?: number;
@@ -64,12 +65,13 @@ export default function DappConnectionAccountSelector({
   accounts,
   selected,
   gear,
+  bundle,
   siteEditor,
   onSave,
   chainId,
 }: DappConnectionAccountSelectorProps) {
-  const [isPickerOpen, setIsPickerOpen] = useState(Boolean(siteEditor));
-  const [draft, setDraft] = useState<string[]>(() => siteEditor ? selected.map(a => a.id) : []);
+  const [isPickerOpen, setIsPickerOpen] = useState(Boolean(siteEditor) || bundle === "new");
+  const [draft, setDraft] = useState<string[]>(() => isPickerOpen ? selected.map(a => a.id) : []);
   const [saving, setSaving] = useState(false);
   const account = selected[0];
   const open = () => {
@@ -86,7 +88,7 @@ export default function DappConnectionAccountSelector({
     accounts,
     chainId,
     {
-      resolveAddresses: [...selected.slice(0, 4).map((a) => a.address), ...visibleAddresses],
+      resolveAddresses: bundle ? [] : [...selected.slice(0, 4).map((a) => a.address), ...visibleAddresses],
       priorityAddress: account?.address,
     },
   );
@@ -134,7 +136,7 @@ export default function DappConnectionAccountSelector({
     }
   };
 
-  if (!account && !siteEditor) return null;
+  if (!account && !siteEditor && !bundle) return null;
   return (
     <>
       {siteEditor ? null : gear ? (
@@ -171,7 +173,11 @@ export default function DappConnectionAccountSelector({
               }}
               onClick={open}
             >
-              {selected.length > 1 ? (
+              {!account ? (
+                <ListItemContent>
+                  <ListItemTitle>Choose wallet accounts</ListItemTitle>
+                </ListItemContent>
+              ) : selected.length > 1 ? (
                 <>
                   <ConnectedAccountAvatars selected={selected} getEnsAvatar={getEnsAvatar} />
                   <ListItemContent>
@@ -230,7 +236,8 @@ export default function DappConnectionAccountSelector({
                   w="full"
                   variant="brand"
                   isLoading={saving}
-                  isDisabled={!draft.length || siteEditor?.stale}
+                  type="button"
+                  isDisabled={(!bundle && !draft.length) || siteEditor?.stale}
                   onClick={save}
                 >
                   Save
@@ -240,13 +247,13 @@ export default function DappConnectionAccountSelector({
             onBack={() => {
               if (!saving) closePicker();
             }}
-            backLabel={siteEditor ? "Back to connected dapps" : gear ? "Back to wallet" : "Back to connection request"}
+            backLabel={bundle ? "Back to bundle" : siteEditor ? "Back to connected dapps" : gear ? "Back to wallet" : "Back to connection request"}
           >
             {siteEditor?.header}
             <FullScreenPickerGroup
-              label={siteEditor ? "Accounts" : null}
-              trailing={siteEditor && <Text fontSize="sm" color="fg.secondary">{draft.length} selected</Text>}
-              description={siteEditor ? undefined : "Choose the accounts this site can see"}
+              label={siteEditor || bundle ? "Accounts" : null}
+              trailing={(siteEditor || bundle) && <Text fontSize="sm" color="fg.secondary">{draft.length} selected</Text>}
+              description={siteEditor || bundle ? undefined : "Choose the accounts this site can see"}
             >
               {accounts.map((candidate) => {
                 return (

@@ -10,7 +10,7 @@ import { LedgerAvatar } from "@/components/Ledger/LedgerAvatar";
 import { TrezorAvatar } from "@/components/Trezor/TrezorAvatar";
 import { SafeIcon } from "@/components/shared/AccountTypeIcons";
 
-function BlockieAvatar({ address, size }: { address: string; size: number }) {
+export function BlockieAvatar({ address, size }: { address: string; size: number }) {
   return (
     <Image
       src={blo(address as `0x${string}`)}

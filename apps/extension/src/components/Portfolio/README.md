@@ -5,6 +5,8 @@ shared `components/` root. The historical
 `components/TokenHoldings.tsx` import is a policy-free compatibility facade for
 `Holdings/TokenHoldings.tsx` and its public prop/state types.
 
+- `PortfolioFilters.tsx` shares the network picker and search controls between Home and Portfolio Bundle.
+- `Bundle/` owns the full-tab address editor, paced refresh, aggregate model and expandable balances.
 - `Holdings/` owns the assets/DeFi holdings controller, cache adapter, derived
   display model, rows, and list presentation.
 - `PortfolioOptionsSheet.tsx` owns the compact portfolio action and preference

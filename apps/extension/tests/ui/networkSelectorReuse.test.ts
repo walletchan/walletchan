@@ -27,9 +27,13 @@ test("network pickers reuse the shared selector or its ordering model", async ()
   for (const picker of [swap, send, tokenSelector, await readSource("components/MultiToken/AssetPicker.tsx")]) {
     assert.match(picker, /<NetworkSelectorScreen\s+variant="transfer"/u);
   }
-  assert.doesNotMatch(homepage, /variant="transfer"/u);
-  assert.match(homepage, /<NetworkSelectorScreen/u);
-  assert.match(homepage, /includeAllNetworks/u);
+  const filters = await readSource("components/Portfolio/PortfolioFilters.tsx");
+  const bundle = await readSource("components/Portfolio/Bundle/BundleOverview.tsx");
+  assert.match(homepage, /<PortfolioFilters/u);
+  assert.match(bundle, /<PortfolioFilters/u);
+  assert.doesNotMatch(filters, /variant="transfer"/u);
+  assert.match(filters, /<NetworkSelectorScreen/u);
+  assert.match(filters, /includeAllNetworks/u);
   assert.match(dappDock, /sortNetworkSelectorOptions\(chains\)/u);
   assert.match(dappDock, /isDisabled=\{!isSelectable\}/u);
   assert.match(dappDock, /Safe not deployed/u);
