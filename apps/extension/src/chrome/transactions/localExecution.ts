@@ -216,11 +216,8 @@ export async function processLocalTransactionInBackground(
           privacyDirectUnshieldAuthorization ?? null,
         );
         if (refillDeadline !== undefined) {
-          const { getGasClient } = await import("../gas/client");
-          const client = await getGasClient(pending.tx.chainId);
-          if (!client) throw Error("The transaction network is unavailable.");
-          if (await client.getTransactionCount({address:account.address as `0x${string}`,blockTag:"pending"}) !== nonce)
-            throw Error("The account nonce changed. Review the transaction again.");
+          // The pre-signed adapter checks the pending nonce before entering
+          // this one-shot effect callback, including after any read retries.
           if ((await getStoredResolvedChainById(pending.tx.chainId))?.rpcUrl !== rpcUrl)
             throw Error("The network RPC changed after confirmation.");
           if (latestAccount.compromised) throw Error("The signing account is marked as compromised.");

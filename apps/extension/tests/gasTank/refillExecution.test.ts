@@ -87,6 +87,7 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   const now=Date.now;
   t.after(()=>{Date.now=now;});
   let destinationNetwork = "0xa4b1";
+  let finalNonceFailures = 0;
   let staleBalance = false, staleNonce = false, rpcDown = false;
   let beforeRefill=1n, spend=0n, nativeRefund=false, noRefundHash=false;
   let tokenRefund = false, wrongRefund = false;
@@ -145,6 +146,11 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
     if (u.origin===rpc && method==="eth_getBalance" && params[1]==="latest") {
       if (rpcDown) return new Response("Service unavailable",{status:503});
       if (staleBalance) return reply("0x0");
+    }
+    if (u.origin===rpc && method==="eth_getTransactionCount" && finalNonceFailures &&
+        (harness.stores.session[alarm] as any)?.step==="broadcasting") {
+      if (--finalNonceFailures) return new Response("Unavailable",{status:503});
+      return reply("0x3");
     }
     if (u.origin===rpc && staleNonce && method==="eth_getTransactionCount") return reply("0x3");
     switch(method){
@@ -297,7 +303,7 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   staleBalance=true;
   await resumeRefills(wake);
   assert.deepEqual(recreated,[alarm]);
-  for(let i=0;i<200 && !((harness.stores.session[alarm] as any)?.meta?.destinationTxHash);i++) await new Promise(r=>setTimeout(r,10));
+  for(let i=0;i<1000 && !((harness.stores.session[alarm] as any)?.meta?.destinationTxHash);i++) await new Promise(r=>setTimeout(r,10));
   assert.equal((await getTxById(pending.id))?.gasTank?.destinationTxHash,destination);
   const deliveredChecks=checks;
   for(const failure of ["nonce","rpc"]) {
@@ -311,9 +317,11 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
     assert.equal(checks,deliveredChecks);
   }
   rpcDown=false;
-  for(let i=0;i<300 && harness.stores.session[alarm];i++) await new Promise(r=>setTimeout(r,20));
+  finalNonceFailures=3; // exhaust the transport retry, then return a lagging pending nonce
+  for(let i=0;i<800 && harness.stores.session[alarm];i++) await new Promise(r=>setTimeout(r,20));
   assert.equal(signed.length,1,JSON.stringify({unknown,stage:(await getTxById(pending.id))?.gasTank?.stage}));
   assert.equal(await recoverTransactionAddress({serializedTransaction:signed[0]}),owner.address);
+  assert.equal(finalNonceFailures,0);
   assert.equal(signed[0],checkpoint.signedCalls[0]);
   unlock();
   assert.equal(harness.stores.local.gasTankSeedId,"other");

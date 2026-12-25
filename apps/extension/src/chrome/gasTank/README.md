@@ -73,6 +73,10 @@ preSigned.ts signs local calls, including reviewed EIP-7702 setup and each
 sequential swap leg, before initiating the refill. The worker reconstructs
 the approved envelopes, recovers the signer and hands the original executors
 a one-use adapter that can only broadcast those exact bytes in order.
+For single sends and later swap legs, the adapter retries unavailable or
+lagging pending nonce reads before invoking the effect callback. It releases
+the wallet lock during backoff, rechecks the deadline and checkpoint on each
+attempt, and never retries a broadcast.
 hardware.ts reuses the raw device signer for single EIP-1559 requests before
 funding. The worker verifies the reviewed bytes and signer again at delivery.
 Only the session job holds signed bytes. Its broadcasting checkpoint removes

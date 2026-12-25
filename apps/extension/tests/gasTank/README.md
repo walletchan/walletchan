@@ -70,3 +70,7 @@ distinguish nonce, gas fee and RPC changes from an expired approval.
 refillExecution.test.ts covers failed queue writes, recovery after stale
 balance and nonce reads, and RPC outages after delivery. Retries preserve
 the deadline and consume the original signed transaction once.
+
+baseRecovery.test.ts and baseSessionRecovery.test.ts cover lost Base receipts
+after restart and in the original session. refillExecution.test.ts also forces
+an HTTP failure and a stale nonce immediately before broadcast.

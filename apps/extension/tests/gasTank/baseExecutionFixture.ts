@@ -13,7 +13,7 @@ const tank = "0x6564dC6dD4d02A0Dd13bE03E9C9AFE4442a9762F";
 const source = "0x"+"34".repeat(32);
 
 
-export async function exerciseBase(t:import("node:test").TestContext, device:boolean, rejectOriginal = false, lostReceipt = false) {
+export async function exerciseBase(t:import("node:test").TestContext, device:boolean, rejectOriginal = false, lostReceipt: false | "restart" | "session" = false) {
   const pending = { id:"refill-test", accountId:"a", accountAddress:owner.address, accountType:device?"ledger":"privateKey",
     tx:{from:owner.address,chainId:8453,to:"0xCD8a6B04d43c9f12E1319603Ab73881A30dF7a21",value:"0x0",data:"0xabcdef01"},
     trustedInternal:true, origin:"WalletChan", chainName:"Base", favicon:null, timestamp:Date.now() };
@@ -244,7 +244,7 @@ export async function exerciseBase(t:import("node:test").TestContext, device:boo
     const now=Date.now;
     Date.now=()=>(checkpoint.validBefore+30)*1000;
     t.after(()=>{ Date.now=now; });
-    await chrome.storage.session.remove(alarm);
+    if (lostReceipt === "restart") await chrome.storage.session.remove(alarm);
     await recoverRefill(alarm);
     const recovered=await getTxById(pending.id);
     assert.equal(recovered?.gasTank?.sourceTxHash,source,JSON.stringify(reads));

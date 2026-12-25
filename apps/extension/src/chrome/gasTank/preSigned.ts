@@ -101,16 +101,23 @@ export async function approvedSigner(job:Plan & {expiresAt:number}, source:Sourc
           BigInt(tx.maxPriorityFeePerGas!) !== item.maxPriorityFeePerGas ||
           (authorization ? tx.authorizationList?.length !== 1 || tx.authorizationList[0] !== authorization : tx.authorizationList)) changed();
       const raw = signed[index++];
-      return withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY,async () => {
+      const attempt = () => withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY,async () => {
         const chain = await getStoredResolvedChainById(tx.chainId);
         if (!chain || chain.rpcUrl !== rpc || chain.isCustom || (chain.hidden && tx.chainId !== BASE)) changed();
         await requireOrdinarySigner(address,item.chainId);
-        // The previous leg may have taken most of the approval window to settle.
-        if (item.nonce !== job.nonce && await source.client.getTransactionCount({
-          address:address as Hex, blockTag:"pending",
-        }) !== item.nonce) throw Error("Swap nonce changed");
         await checkCheckpoint();
         if (Date.now() >= job.expiresAt) throw Error("Review expired");
+        // Only a missing or lagging read can return null. No effect callback
+        // or broadcast has run at that point. Never retry a send error.
+        if (!job.group || item.nonce !== job.nonce) {
+          const current = await source.client.getTransactionCount({
+            address:address as Hex, blockTag:"pending",
+          }).catch(() => undefined);
+          if (current === undefined || current < item.nonce) return null;
+          if (current !== item.nonce) throw Error("The account nonce changed. Review the transaction again.");
+          await checkCheckpoint();
+          if (Date.now() >= job.expiresAt) throw Error("Review expired");
+        }
         const commit = await before({serializedTransaction:raw,transactionHash:keccak256(raw)});
         commit?.();
         if (Date.now() >= job.expiresAt) throw Error("Review expired");
@@ -118,6 +125,16 @@ export async function approvedSigner(job:Plan & {expiresAt:number}, source:Sourc
           supportsSyncSend:!authorization && !!CHAIN_REGISTRY.find(c=>c.chainId===item.chainId)?.supportsSyncSend});
         return {...result,signedGasLimit:item.gas};
       });
+      // Release the wallet lock between attempts. Never extend the approval.
+      let delay = 600;
+      for (;;) {
+        const result = await attempt();
+        if (result !== null) return result;
+        const remaining = job.expiresAt - Date.now();
+        if (remaining <= 0) throw Error("Review expired");
+        await new Promise(resolve => setTimeout(resolve, Math.min(delay, remaining)));
+        delay = Math.min(delay * 2, 4000);
+      }
     },
   };
 }
