@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildPortfolioChartPath } from "../../src/components/portfolioChartPath";
+import { buildPortfolioChartPath, smoothPortfolioChartPoints } from "../../src/components/portfolioChartPath";
 
 test("keeps curve handles inside tightly clustered timestamp segments", () => {
   const path = buildPortfolioChartPath([
@@ -46,4 +46,23 @@ test("falls back to a straight segment for duplicate x positions", () => {
     ]),
     "M 10 20 L 10 40",
   );
+});
+
+test("softens short spikes and dips without moving timestamps or changing raw values", () => {
+  const raw = [20, 20, 50, 20, 20, 20, 20, 0, 20, 20].map(
+    (y, x) => ({ x, y }),
+  );
+  const points = smoothPortfolioChartPoints(raw);
+  assert.deepEqual(points.map(p => p.x), raw.map(p => p.x));
+  assert.deepEqual(points[0], raw[0]);
+  assert.deepEqual(points.at(-1), raw.at(-1));
+  assert.ok(points[2].y > 20 && points[2].y < 35);
+  assert.ok(points[7].y > 10 && points[7].y < 20);
+  assert.equal(raw[2].y, 50);
+  assert.equal(raw[7].y, 0);
+});
+
+test("preserves sustained levels separated by recording gaps", () => {
+  const points = [0, 1, 2, 90, 91, 100].map(x => ({ x, y: x < 90 ? 10 : 40 }));
+  assert.deepEqual(smoothPortfolioChartPoints(points), points);
 });
