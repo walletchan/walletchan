@@ -1,6 +1,5 @@
 import { ReceiptLayoutContext, useReceiptLayout } from "@/app/receiptLayout";
 import { useSubmittedTransaction } from "@/app/hooks/useSubmittedTransaction";
-import { isHardwareAccountType } from "@/chrome/hardware/accountCapabilities";
 import { GasTankHome } from "@/components/GasTank/GasTankHome";
 import { WCHAN_SWAP } from "@/components/Staking/constants";
 import { BunkerAppSurface } from "@/app/BunkerAppSurfaces";
@@ -182,6 +181,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
   const [pendingAddChainRequest, setPendingAddChainRequest] = useState<PendingAddChainRequest | null>(null);
   const [pendingDappConnectionRequest, setPendingDappConnectionRequest] = useState<PendingDappConnectionRequest | null>(null);
   const [activeDappContext, setActiveDappContext] = useState<ActiveDappConnectionContext | null>(null);
+  const [portfolioFilterChainId, setPortfolioFilterChainId] = useState<number | null>(null);
   const [homeChainBalances, setHomeChainBalances] = useState<ReadonlyMap<number, number>>(new Map());
   const [homeChainBalancesHidden, setHomeChainBalancesHidden] = useState(false);
   const {
@@ -2193,7 +2193,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
           stakingBundle.current = id;
           openStaking("main");
         }} />
-      : <RescueFunds accounts={accounts} />}</Suspense>;
+      : <RescueFunds accounts={accounts} activeAccountId={activeAccount?.id} />}</Suspense>;
   }
 
   if (view === "settings") {
@@ -3325,9 +3325,9 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
         flexDirection="column"
       >
         <AppHeaderBar
-          gasTank={walletHomeMode === "public" && (renderGasTank?.(homeChainBalancesHidden) ??
-            (passwordType === "master" && (activeAccount?.type === "seedPhrase" || activeAccount?.type === "privateKey" || (activeAccount && isHardwareAccountType(activeAccount.type))) && !activeAccount.compromised &&
-              <GasTankHome accounts={accounts} accountId={activeAccount.id} hidden={homeChainBalancesHidden} />))}
+          gasTank={renderGasTank?.(homeChainBalancesHidden) ??
+            <GasTankHome accounts={accounts} activeAccount={activeAccount} master={passwordType === "master"}
+              privateMode={walletHomeMode !== "public"} hidden={homeChainBalancesHidden} />}
           isAgentSession={passwordType === "agent"}
           canChat={walletHomeMode === "public" && activeAccount?.type === "bankr"}
           sidePanelSupported={sidePanelSupported}
@@ -3442,7 +3442,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
               accounts={accounts}
               activeAccount={activeAccount}
               selectedChain={selectedChain}
-              preferredExplorerChainId={connectedDappChainId}
+              preferredExplorerChainId={connectedDappChainId ?? portfolioFilterChainId ?? undefined}
               visibleChains={visibleChains}
               onAccountSelect={handleAccountSwitch}
               onAddAccount={() => setView("addAccount")}
@@ -3480,6 +3480,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
                     : null
                 }
                 chainRelinkRequest={portfolioChainRelinkRequest}
+                onChainFilterChange={setPortfolioFilterChainId}
                 onChainBalancesChange={handleHomeChainBalancesChange}
                 onHideTokens={() => setView("hideTokens")}
                 modeToggle={walletModeToggle}

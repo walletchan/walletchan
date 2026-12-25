@@ -1,6 +1,8 @@
 # Gas Tank UI
 
-GasTankHome shows the assigned balance or just the pump for an unassigned account.
+GasTankHome always shows the pump. Only eligible public accounts show their assigned balance.
+With master access, an unassigned or unsupported account opens the shared tank without changing the wallet selection.
+Agent sessions and wallets without an eligible account can open the guide.
 TankSeeds handles the first top-up. useTankSeeds observes local registry and seed changes.
 TankSwitcher and GasTankSettings share TankList and TankEditor. Display-only balance
 reads identify the tank without switching the viewed tank or granting refill access.

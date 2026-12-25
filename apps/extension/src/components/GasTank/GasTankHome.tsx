@@ -5,6 +5,7 @@ import { tankKey, type NamedTank } from "@/chrome/gasTank/registry";
 import { TankSwitcher } from "./TankSwitcher";
 import { TankEditor } from "./TankEditor";
 import { AccountsRow, TankAccounts } from "./TankAccounts";
+import { eligibleTankAccount } from "@/constants/gasTank";
 import type { Account } from "@/chrome/types";
 import { storedRefillSize } from "@/chrome/gasTank/refillPreference";
 import { RefillAmount, RefillSetting } from "./RefillAmount";
@@ -26,13 +27,49 @@ function focusDetailHeading(heading: HTMLHeadingElement | null) {
   heading?.focus({ preventScroll: true });
 }
 
-export function GasTankHome(props: HomeProps) {
+export function GasTankHome({ accounts, activeAccount, master, privateMode, hidden }: {
+  accounts: Account[]; activeAccount: Account | null; master: boolean; privateMode: boolean; hidden: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const eligible = eligibleTankAccount(activeAccount);
+  // The worker needs an eligible account for shared tank reads. Only the
+  // selected account's own assignment may appear in the header.
+  const reader = eligible ? activeAccount : accounts.find(eligibleTankAccount);
+  if (master && reader) {
+    return <ManagedTank accounts={accounts} accountId={reader.id} hidden={hidden}
+      assignedAddress={eligible && !privateMode ? activeAccount.address : undefined} />;
+  }
+  const close = () => setOpen(false);
+  return <>
+    <GasTankShortcut hidden={hidden} onOpen={() => setOpen(true)} />
+    <Modal isOpen={open} onClose={close} size="full" motionPreset="none">
+      <ModalOverlay />
+      <ModalContent my={0} h="100%" maxW="480px" aria-label="Gas Tank">
+        <AppScreen>
+          <AppHeader title="Gas Tank" onBack={close} />
+          <ScreenBody>
+            <Stack spacing={4}>
+              {!master && (
+                <Text fontSize="sm" color="fg.secondary">
+                  Unlock with your master password to manage Gas Tank.
+                </Text>
+              )}
+              <GasTankGuide />
+            </Stack>
+          </ScreenBody>
+        </AppScreen>
+      </ModalContent>
+    </Modal>
+  </>;
+}
+
+function ManagedTank({ assignedAddress, ...props }: HomeProps & { assignedAddress?: string }) {
   const seeds = useTankSeeds();
   const [open, setOpen] = useState(false);
   const [topUpFor, setTopUpFor] = useState<string>();
   const [withdrawFor, setWithdrawFor] = useState<string>();
   const [creating, setCreating] = useState(false);
-  const address = props.accounts.find(a => a.id === props.accountId)?.address.toLowerCase();
+  const address = assignedAddress?.toLowerCase();
   const grant = address && seeds.registry?.grants?.[address];
   const assigned = grant && seeds.tanks.find(t => tankKey(t) === tankKey(grant));
   // A different window may change the global selection. Keep the original

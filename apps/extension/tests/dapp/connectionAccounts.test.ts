@@ -188,6 +188,7 @@ test("the open connection picker offers every account without a Safe capability 
   const accounts = ["privateKey", "seedPhrase", "ledger", "trezor", "gridplus", "bankr", "walletConnect", "impersonator", "safe"]
     .map((type) => ({ id: type, type, address }));
   const rows: any[] = [];
+  let saveButton!: { isDisabled?: boolean; onClick: () => Promise<void> };
   let draft: string[] = [];
   const effects: (() => void)[] = [];
   let stateIndex = 0;
@@ -220,22 +221,40 @@ test("the open connection picker offers every account without a Safe capability 
       return new Proxy({}, { get: (_target, name) => name });
     },
     exports,
-    (type: string, props: any) => { if (type === "AccountPickerRow") rows.push(props); },
+    (type: string, props: any) => {
+      if (type === "AccountPickerRow") rows.push(props);
+      if (type === "Button") saveButton = props;
+    },
     () => 0,
     { addEventListener: () => {} },
     { Fragment: "Fragment" },
   );
-  exports.default({ accounts, selected: [accounts[0]], chainId: 1,
+  let disconnected = false;
+  const selected = [accounts[6], accounts[2]];
+  const ordered = [...selected, ...accounts.filter(account => !selected.includes(account))];
+  const render = () => exports.default({ accounts, selected, chainId: 1, gear: true,
+    onEmpty: () => { disconnected = true; },
     onSave: () => assert.fail("Toggling a row must not save") });
+  render();
   // Running mount effects would fail if the picker still needed a Safe RPC.
   for (const effect of effects) effect();
-  assert.equal(rows.length, accounts.length);
+  assert.deepEqual(rows.map(row => row.account), ordered);
   for (const row of rows) {
     assert.equal(row.isDisabled, false, row.account.type);
     assert.equal(row.statusLabel, undefined, row.account.type);
     row.onSelect();
   }
-  assert.deepEqual(draft, accounts.map((account) => account.id));
+  assert.deepEqual(draft, ordered.map((account) => account.id));
+  for (const row of rows) row.onSelect();
+  assert.deepEqual(draft, []);
+  stateIndex = 0;
+  rows.length = 0;
+  render();
+  assert.deepEqual(rows.map(row => row.account), ordered);
+  assert.ok(!saveButton.isDisabled);
+  assert.equal(disconnected, false);
+  await saveButton.onClick();
+  assert.equal(disconnected, true);
 });
 
 test("viewer approval checks the current document for every account type", async (t) => {

@@ -189,7 +189,7 @@ async function verifyUpgrade(page: Page, id: string, before: Awaited<ReturnType<
     await page.getByRole("heading", { name: "Signature request", exact: true }).waitFor();
     await page.getByRole("button", { name: "Reject", exact: true }).click();
   }
-  await page.getByRole("button", { name: "Lock wallet", exact: true }).first().waitFor();
+  await page.getByRole("button", { name: "Choose account", exact: true }).first().waitFor();
   await ok(page, { type: "privacyEnsureInitialized" });
   for (const account of [before.local, ...before.seed.accounts]) await signFixture(page, account, `master-${cycle}`);
   await signFixture(page, before.local, `unicode-${cycle}`, "漢".repeat(524_000));

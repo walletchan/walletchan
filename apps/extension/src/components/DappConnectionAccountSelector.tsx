@@ -59,6 +59,7 @@ interface DappConnectionAccountSelectorProps {
   gear?: boolean;
   bundle?: "new" | "edit";
   siteEditor?: { stale: boolean; header: ReactNode; onClose: () => void };
+  onEmpty?: () => void | Promise<void>;
   onSave: (ids: string[]) => void | Promise<void>;
   chainId?: number;
 }
@@ -70,6 +71,7 @@ export default function DappConnectionAccountSelector({
   bundle,
   siteEditor,
   onSave,
+  onEmpty,
   chainId,
 }: DappConnectionAccountSelectorProps) {
   const [isPickerOpen, setIsPickerOpen] = useState(Boolean(siteEditor) || bundle === "new");
@@ -114,6 +116,11 @@ export default function DappConnectionAccountSelector({
     const focusFrame = requestAnimationFrame(() => {
       pickerRef.current?.querySelector<HTMLElement>("[data-screen-heading]")?.focus();
     });
+    return () => cancelAnimationFrame(focusFrame);
+  }, [isPickerOpen]);
+
+  useEffect(() => {
+    if (!isPickerOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!saving && event.key === "Escape") {
         event.preventDefault();
@@ -123,7 +130,6 @@ export default function DappConnectionAccountSelector({
     document.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      cancelAnimationFrame(focusFrame);
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [closePicker, isPickerOpen, saving]);
@@ -132,7 +138,8 @@ export default function DappConnectionAccountSelector({
     setSaving(true);
     setSaveError(null);
     try {
-      await onSave(draft);
+      if (!draft.length && onEmpty) await onEmpty();
+      else await onSave(draft);
       closePicker();
     } catch {
       setSaveError("Couldn’t save accounts. Try again.");
@@ -142,6 +149,14 @@ export default function DappConnectionAccountSelector({
   };
 
   if (!account && !siteEditor && !bundle) return null;
+
+  // Use the saved order so toggling a checkbox never moves the row under the pointer.
+  let pickerAccounts = accounts;
+  if (isPickerOpen && !bundle) {
+    const selectedIds = new Set(selected.map(a => a.id));
+    pickerAccounts = [...selected, ...accounts.filter(a => !selectedIds.has(a.id))];
+  }
+
   return (
     <>
       {siteEditor ? null : gear ? (
@@ -228,13 +243,13 @@ export default function DappConnectionAccountSelector({
                   <Text role="alert" mb={2} color="chart.negative" fontSize="sm">
                     Access changed. Go back and reopen this site.
                   </Text>
-                ) : siteEditor && !draft.length ? (
-                  <Text mb={2} color="fg.secondary" fontSize="sm">
-                    Select an account or use Remove access in Connected dapps.
-                  </Text>
-                ) : saveError && (
+                ) : saveError ? (
                   <Text role="alert" mb={2} color="chart.negative" fontSize="sm">
                     {saveError}
+                  </Text>
+                ) : !draft.length && onEmpty && (
+                  <Text mb={2} color="fg.secondary" fontSize="sm">
+                    {gear || siteEditor ? "Saving will disconnect this site." : "Saving will decline this connection request."}
                   </Text>
                 )}
                 <Button
@@ -242,7 +257,7 @@ export default function DappConnectionAccountSelector({
                   variant="brand"
                   isLoading={saving}
                   type="button"
-                  isDisabled={(!bundle && !draft.length) || siteEditor?.stale}
+                  isDisabled={(!bundle && !onEmpty && !draft.length) || siteEditor?.stale}
                   onClick={save}
                 >
                   Save
@@ -260,7 +275,7 @@ export default function DappConnectionAccountSelector({
               trailing={(siteEditor || bundle) && <Text fontSize="sm" color="fg.secondary">{draft.length} selected</Text>}
               description={siteEditor || bundle ? undefined : "Choose the accounts this site can see"}
             >
-              {accounts.map((candidate) => {
+              {pickerAccounts.map((candidate) => {
                 return (
                   <AccountPickerRow
                     key={candidate.id}

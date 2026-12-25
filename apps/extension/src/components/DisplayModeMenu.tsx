@@ -53,7 +53,8 @@ export default function DisplayModeMenu({
         setTarget(await getFullscreenReturnTarget());
       } catch {
         toast({ title: "Couldn’t read the wallet display mode", status: "error" });
-        return;
+        if (!onLock) return;
+        setTarget(undefined);
       }
     }
     options.onOpen();
@@ -74,14 +75,14 @@ export default function DisplayModeMenu({
   if (onChat) {
     choices.push({ id: "chat", label: "Chat with WalletChan", icon: <ChatIcon boxSize="18px" aria-hidden="true" /> });
   }
-  if (isFullscreenTab) {
-    const panel = target?.mode === "panel";
+  if (isFullscreenTab && target) {
+    const panel = target.mode === "panel";
     choices.push({
       id: "return",
       label: panel ? "Open in Side Panel" : "Open in Popup",
       icon: panel ? <SidePanelIcon /> : <ExternalLinkIcon aria-hidden="true" />,
     });
-  } else {
+  } else if (!isFullscreenTab) {
     if (sidePanelSupported) {
       choices.push({
         id: "panel",

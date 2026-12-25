@@ -89,6 +89,13 @@ export async function review(page, save) {
   await button("Reject").click();
   await expect(page.getByText("Request rejected")).toBeVisible();
 
+  await page.evaluate(() => window.showCompromisedAccounts());
+  await button("Get started").click();
+  await expect(page.getByText("Gas wallet", { exact: true })).toBeVisible();
+  await button("Choose account").click();
+  await page.getByRole("button", { name: /^Old wallet/ }).press("Enter");
+  await expect(page.getByText("Old wallet", { exact: true })).toBeVisible();
+
   await page.clock.install();
   await page.evaluate(() => window.showPendingReceipt());
   await expect(page.getByText("Inclusion unverified · checking again…")).toBeVisible();

@@ -145,30 +145,41 @@ async function testNetworkRoundTrip(page: Page, worker: Worker): Promise<string>
   const walletChain = await worker.evaluate(async () =>
     (await chrome.storage.sync.get("chainName")).chainName,
   );
+  const firstExplorer = async () => {
+    await page.getByLabel(/View active address on Etherscan/).hover();
+    const title = page.getByText("View address on", { exact: true });
+    const name = await title.locator("..").getByRole("link").filter({ hasText: /\S/ }).first().innerText();
+    await page.mouse.move(1, 1);
+    await title.waitFor({ state: "hidden" });
+    return name;
+  };
+  const original = await firstExplorer();
   await page.getByRole("button", { name: "All networks", exact: true }).click();
   await page.getByRole("heading", { name: "Filter by network", exact: true }).waitFor();
-  await page.getByRole("button", { name: /^Ethereum\b/ }).click();
-  const ethereum = page.getByRole("button").filter({ hasText: /^Ethereum$/ });
-  await ethereum.waitFor();
-  await ethereum.click();
+  await page.getByRole("button", { name: /^Base\b/ }).first().click();
+  const base = page.getByRole("button").filter({ hasText: /^Base$/ });
+  await base.waitFor();
+  if (await firstExplorer() !== "Base") throw new Error("Assets filter did not prioritize Base");
+  await base.click();
   await page.getByRole("heading", { name: "Filter by network", exact: true }).waitFor();
   await page.getByRole("button", { name: /^All networks\b/ }).click();
   await page.getByRole("button", { name: "All networks", exact: true }).waitFor();
+  if (await firstExplorer() !== original) throw new Error("All networks did not restore explorer order");
   const walletChainAfter = await worker.evaluate(async () =>
     (await chrome.storage.sync.get("chainName")).chainName,
   );
   if (walletChainAfter !== walletChain) throw new Error("Portfolio filtering changed the wallet signing network");
-  return "All networks → Ethereum → All networks";
+  return "All networks → Base → All networks";
 }
 
 async function testAccountSwitching(page: Page) {
   await page.getByRole("button", { name: "Choose account" }).click();
   await page.getByRole("heading", { name: "Choose account" }).waitFor();
-  await page.getByRole("button", { name: "Add account", exact: true }).click();
+  await page.getByTitle("Add account", { exact: true }).click();
   await page.getByRole("heading", { name: "Add account" }).waitFor();
   await page.getByRole("button", { name: /View-only/ }).click();
   await page
-    .getByPlaceholder("0x..., ENS, Basename, .wei, .gwei, or .mega")
+    .getByPlaceholder("0x… or name")
     .fill(WATCH_ADDRESS);
   await page.getByPlaceholder("My wallet").fill("QA watch account");
   await page.getByRole("button", { name: "Add account", exact: true }).click();
@@ -177,25 +188,31 @@ async function testAccountSwitching(page: Page) {
   });
 
   await page.getByRole("button", { name: "Choose account" }).click();
-  await page
-    .getByRole("button")
-    .filter({ hasText: "QA watch account" })
-    .first()
-    .click();
+  const watch = page.getByRole("button", { name: /^QA watch account.*View only/ });
+  const row = page.locator("[data-identity-address]").filter({ has: watch });
+  await row.locator('[data-list-item-slot="media"] img').hover();
+  await page.getByRole("tooltip", { name: "View only" }).waitFor();
+  if ((await row.innerText()).includes("View only") || (await row.boundingBox())!.height > 60) {
+    throw new Error("View-only account should use a compact row with an avatar badge");
+  }
+  await watch.press("Enter");
   await page.getByRole("button", { name: "Choose account" }).waitFor();
   const selected = await page.evaluate(() => chrome.runtime.sendMessage({ type: "getActiveAccount" }));
   if (selected?.type !== "impersonator" || selected.address.toLowerCase() !== WATCH_ADDRESS.toLowerCase()) {
     throw new Error("View-only account selection did not persist");
   }
+  await page.getByRole("button", { name: "Gas Tank", exact: true }).click();
+  const tank = page.getByRole("dialog", { name: "Gas Tank", exact: true });
+  await tank.getByRole("button", { name: "Top up", exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await tank.waitFor({ state: "hidden" });
   // View-only accounts retain Send/Swap review entrypoints; the background
   // separately enforces the no-signing policy covered by the security suite.
 
   await page.getByRole("button", { name: "Choose account" }).click();
   await page
-    .getByRole("button")
-    .filter({ hasText: /^.*Private key.*$/i })
-    .first()
-    .click();
+    .getByRole("button", { name: /Private key/i })
+    .press("Enter");
   await waitForHome(page);
 }
 
@@ -266,6 +283,7 @@ async function run(): Promise<DailyUseResult> {
     await page.getByRole("button", { name: "Back" }).click();
     await waitForHome(page);
 
+    await page.getByRole("button", { name: "Quick actions", exact: true }).click();
     await page.getByRole("button", { name: "Lock wallet" }).click();
     await page.getByRole("heading", { name: "WalletChan", exact: true }).waitFor();
     await page.getByLabel("Enter password to unlock", { exact: true }).fill(PASSWORD);

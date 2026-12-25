@@ -78,6 +78,12 @@ function mount(screen) {
   );
 }
 mount(<RescueFunds accounts={[source, payer]} />);
+window.showCompromisedAccounts = () => mount(
+  <RescueFunds
+    accounts={[{ ...source, compromised: true }, { ...payer, compromised: true }]}
+    activeAccountId={payer.id}
+  />
+);
 window.showUnsupportedRequest = () => mount(
   <SponsoredConfirmationScreen
     sponsorship={{ source: { ...source, compromised: true }, chainId: 324, target: { kind: "transaction", id: "test" } }}
