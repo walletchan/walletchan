@@ -1,3 +1,7 @@
+// Only a failed read or a lagging chain view can defer a funded send.
+// Authorization, simulation and plan errors must never enter this path.
+export class RefillReadPending extends Error {}
+
 // Only wallet-authored text crosses from RPC/provider failures to the UI.
 const reasons = new Map<string,string>([
   ["Swap simulation failed","The swap would fail. Check the amounts and gas limit."],

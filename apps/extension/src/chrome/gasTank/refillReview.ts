@@ -1,5 +1,5 @@
 import { isHardwareAccountType } from "../hardware/accountCapabilities";
-import { unavailableSimulation } from "./errors";
+import { RefillReadPending, unavailableSimulation } from "./errors";
 import { authorizeCross } from "./crossDapp";
 import { simulateSequence } from "./sequence";
 import { maximumGasCost, type GroupGas, canRefill as eligible, refillCoverage, groupValue, type GroupReview } from "@/constants/gasTank";
@@ -21,10 +21,6 @@ import { baseGasCap, verifyBaseQuote } from "./baseQuote";
 import { BASE } from "./policy";
 import { relayQuote } from "./relay";
 import { refillSize } from "./refillPreference";
-
-// Only a failed read or a lagging chain view can defer a funded send.
-// Authorization, simulation and plan errors must never enter this path.
-export class RefillReadPending extends Error {}
 
 export async function validateOriginal(p: PendingTxRequest, gas: GroupGas, nonce: number | undefined,
   refill: bigint, funded: boolean, group?:Group, reviewedRpc?: string) {

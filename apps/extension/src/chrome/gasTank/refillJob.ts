@@ -9,7 +9,7 @@ import { maximumGasCost, type GroupGas as GasOverrides } from "@/constants/gasTa
 import { formatUnits, type Hex } from "viem";
 import { assertCurrentMasterAuthorization } from "../masterAuthorization";
 import { validatePendingRequestAuthorization } from "../requests/pendingRequestLifecycle";
-import { tankError } from "./errors";
+import { RefillReadPending, tankError } from "./errors";
 import { observeRefill } from "./refillSettlement";
 import { clearUnsent, checkpoint, observations, tankBusy, type Observation } from "./refillJournal";
 import { reconcileDetached } from "./detachedRefill";
@@ -29,7 +29,7 @@ import { basePricing, prepareBaseRefill } from "./baseRefill";
 import { BASE } from "./policy";
 import { PREFIX } from "./execute";
 import { postPermit } from "./relay";
-import { consumeRefill, RefillReadPending, validateOriginal } from "./refillReview";
+import { consumeRefill, validateOriginal } from "./refillReview";
 import { assertTank, authorizeRefill, checkRefillSource } from "./snapshot";
 
 import { REFILL_ALARM_MINUTES, refillKey as keyFor, REFILL_PREFIX as prefix } from "./refillKey";
@@ -319,8 +319,12 @@ export async function acceptRefill(id: string, pending: PendingTxRequest, gas: G
         // A failed queue write leaves the request available for another review.
         // If removal committed before a later effect failed, resolve its caller.
         try {
-          if (group?.review.kind !== "crossDapp" && !await stillPending(pending.id,group))
+          if (group?.review.kind === "crossDapp") {
+            // failCross leaves callers alone if the draft is still staged.
+            await failOriginal(pending.id,"Request handoff failed",observation(job));
+          } else if (!await stillPending(pending.id,group)) {
             await failOriginal(pending.id,"Request handoff failed",{batch:group?.review.kind === "batch"});
+          }
         } finally {
           await discardUnbroadcastTx(pending.id,{tank:tank.address,started});
         }

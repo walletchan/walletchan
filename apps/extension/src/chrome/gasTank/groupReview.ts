@@ -1,4 +1,4 @@
-import { tankError } from "./errors";
+import { RefillReadPending, tankError } from "./errors";
 import { getAddress } from "viem";
 import { crossRequest } from "./crossDapp";
 import { isTankBatchSigner, reviewGas, groupValue, type GroupReview } from "@/constants/gasTank";
@@ -70,6 +70,7 @@ export async function validateGroup(group: Group, rpcUrl:string) {
   if (!review.delegation) return;
   const current = await resolveActiveDelegate({accountId:batch.accountId!, accountAddress:getAddress(batch.accountAddress!) as `0x${string}`,
     chainId:batch.chainId, rpcUrl});
+  if (current.onchainReadFailed || current.capabilityReadFailed) throw new RefillReadPending("Delegation RPC read failed");
   if (!matchesDelegationReview(review.delegation,current)) throw Error("Delegation changed");
   return review.delegation.needsAuth ? getAddress(review.delegation.delegate) : undefined;
 }

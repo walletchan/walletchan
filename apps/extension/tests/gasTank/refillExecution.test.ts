@@ -78,6 +78,7 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   unlock();
   t.after(()=>cache.clearInMemoryAuthCache());
   const {EIP_7702_DEFAULT_DELEGATE:delegate}=await import("../../src/constants/chainRegistry");
+  let delegationOutage=false, failedReads=0;
   let nativeBatch: "changed" | "stable" | undefined;
   let ownerReads = 0, capabilityReads = 0;
   let sequential=false, nonceDrift=false, revertFirst=false, nextDraft:unknown;
@@ -152,6 +153,10 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
       case "eth_getBalance":return reply(funded?toHex(BigInt(quote.details.currencyOut.amount)-spend):toHex(beforeRefill));
       case "eth_getTransactionCount":return reply(sequential && signed.length ? (nonceDrift ? "0x6" : "0x5") : "0x4");
       case "eth_getCode":
+        if (delegationOutage && funded && params[0].toLowerCase()===owner.address.toLowerCase()) {
+          failedReads++;
+          return Response.json({jsonrpc:"2.0",id,error:{code:-32602,message:"Unavailable"}});
+        }
         if (nativeBatch && params[0].toLowerCase() === owner.address.toLowerCase()) {
           ownerReads++;
           return reply(nativeBatch === "changed" && ownerReads > 1 ? "0x" : "0xef0100" + delegate.slice(2));
@@ -588,8 +593,15 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
     assert.equal((await confirmGroup(id,review.quoteId!,changed,[gas as any])).success,false);
     assert.equal(permits.length,0);
     if(kind==="bridge") bridgeWaitStarted=now();
+    delegationOutage=kind==="batch";
     const accepted=await confirmGroup(id,review.quoteId!,group,[gas as any]);
     assert.ok(accepted.success,JSON.stringify({kind,accepted,unknown}));
+    if (kind==="batch") {
+      for(let i=0;i<300 && !failedReads;i++) await new Promise(r=>setTimeout(r,10));
+      assert.ok(failedReads);
+      assert.equal(signed.length,0);
+      delegationOutage=false;
+    }
     assert.equal((await confirmGroup(id,review.quoteId!,group,[gas as any])).success,false);
     for(let i=0;i<1200 && harness.stores.session[alarm];i++) await new Promise(r=>setTimeout(r,20));
     if(kind==="bridge") {
@@ -653,9 +665,9 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   sequential=false; revertFirst=false; expireAfterApproval=false;
   const {handleConfirmCrossDappBatch}=await import("../../src/chrome/crossDappBatch/confirmation");
   const originalAccounts=harness.stores.local.accounts;
-  for(const signer of ["privateKey","seedPhrase","disconnected"]) {
+  for(const signer of ["badgeFailure","privateKey","seedPhrase","disconnected"]) {
     const disconnect=signer==="disconnected";
-    const accountType=disconnect ? "seedPhrase" : signer;
+    const accountType=signer==="privateKey" ? signer : "seedPhrase";
     await chrome.storage.local.set({accounts:accountType==="privateKey"
       ? [{id:"a",type:"privateKey",address:owner.address}] : originalAccounts});
     resetNonce(owner.address,42161);
@@ -685,6 +697,21 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
     assert.equal((await handleConfirmCrossDappBatch("",[gas as any],"native",undefined,payment)).success,false);
     assert.equal(permits.length,0);
     await chrome.storage.local.set({crossDappBatch:snapshot});
+    if (signer==="badgeFailure") {
+      const remove=chrome.storage.local.remove;
+      chrome.storage.local.remove=(async (keys:string|string[])=>{
+        await remove.call(chrome.storage.local,keys);
+        if (keys==="crossDappBatch") throw Error("Post-removal failure");
+      }) as typeof remove;
+      try {
+        assert.equal((await handleConfirmCrossDappBatch("",[gas as any],"native",undefined,payment)).success,false);
+      } finally { chrome.storage.local.remove=remove; }
+      assert.equal(permits.length,0);
+      assert.equal(harness.stores.local.crossDappBatch,undefined);
+      assert.equal((harness.stores.local.bundleStatuses as any)[0].status,400);
+      assert.equal((harness.stores.local.deliveries as any)[0].response.error.message,"Request handoff failed");
+      continue;
+    }
     nextDraft={...snapshot,createdAt:createdAt+1,entries:[]};
     const accepted=await handleConfirmCrossDappBatch("",[gas as any],"native",undefined,payment);
     assert.ok(accepted.success,JSON.stringify({accepted,unknown}));
