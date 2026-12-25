@@ -10,37 +10,40 @@ interface Props {
   onSelect: (id: string) => void;
 }
 
-export function BundleSelector({ bundles, current, ownerAvatar, onSelect }: Props) {
-  function label({ name, addresses }: Bundle) {
-    return (
-      <HStack flex={1} minW={0} spacing={3} textAlign="left">
-        <Flex flexShrink={0} aria-hidden="true">
-          {addresses.slice(0, 4).map((address, index) => (
-            <Box
-              key={address}
-              ml={index ? "-10px" : 0}
-              rounded="full"
-              overflow="hidden"
-              borderWidth="2px"
-              borderColor="surface.raised"
-              bg="surface.raised"
-            >
-              {ownerAvatar(address)}
-            </Box>
-          ))}
-        </Flex>
-        <Box minW={0}>
-          <Text isTruncated fontSize="sm" fontWeight="semibold" lineHeight="short" title={name}>
-            {name}
-          </Text>
-          <Text fontSize="xs" fontWeight="normal" color="text.secondary" lineHeight="short">
-            {addresses.length} {addresses.length === 1 ? "address" : "addresses"}
-          </Text>
-        </Box>
-      </HStack>
-    );
-  }
+export function BundleLabel({ bundle: { name, addresses }, ownerAvatar }: {
+  bundle: Bundle;
+  ownerAvatar: OwnerIdentity;
+}) {
+  return (
+    <HStack flex={1} minW={0} spacing={3} textAlign="left">
+      <Flex flexShrink={0} aria-hidden="true">
+        {addresses.slice(0, 4).map((address, index) => (
+          <Box
+            key={address}
+            ml={index ? "-10px" : 0}
+            rounded="full"
+            overflow="hidden"
+            borderWidth="2px"
+            borderColor="surface.raised"
+            bg="surface.raised"
+          >
+            {ownerAvatar(address)}
+          </Box>
+        ))}
+      </Flex>
+      <Box minW={0}>
+        <Text isTruncated fontSize="sm" fontWeight="semibold" lineHeight="short" title={name}>
+          {name}
+        </Text>
+        <Text fontSize="xs" fontWeight="normal" color="text.secondary" lineHeight="short">
+          {addresses.length} {addresses.length === 1 ? "address" : "addresses"}
+        </Text>
+      </Box>
+    </HStack>
+  );
+}
 
+export function BundleSelector({ bundles, current, ownerAvatar, onSelect }: Props) {
   return (
     <Menu matchWidth isLazy placement="bottom-start">
       <MenuButton
@@ -54,7 +57,7 @@ export function BundleSelector({ bundles, current, ownerAvatar, onSelect }: Prop
         sx={{ "& > span": { minWidth: 0 } }}
       >
         <HStack>
-          {label(current)}
+          <BundleLabel bundle={current} ownerAvatar={ownerAvatar} />
           <ChevronDownIcon boxSize={5} />
         </HStack>
       </MenuButton>
@@ -70,7 +73,7 @@ export function BundleSelector({ bundles, current, ownerAvatar, onSelect }: Prop
               py={2}
               gap={2}
             >
-              {label(bundle)}
+              <BundleLabel bundle={bundle} ownerAvatar={ownerAvatar} />
               {bundle.id === current.id && <CheckIcon boxSize={3.5} color="accent.highlight" />}
             </MenuItem>
           ))}

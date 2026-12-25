@@ -48,6 +48,7 @@ import type { RpcHealthReport } from "@/types";
 
 interface PortfolioTabsProps {
   address: string;
+  activeAccount?: import("@/chrome/types").Account | null;
   accounts?: import("@/chrome/types").Account[];
   /**
    * Chain selected by the active connected dapp, or null when there is no
@@ -78,7 +79,7 @@ interface PortfolioTabsProps {
 /** Delay before refreshing balances after onchain tx confirmation (ms) */
 const POST_CONFIRM_REFRESH_DELAY = 3000;
 
-export default function PortfolioTabs({ address, accounts = [], connectedDappChainId = null, connectedDappTabId = null, chainRelinkRequest = null, initialActivityView, activityTabTrigger = 0, holdingsTabTrigger = 0, refreshTrigger = 0, onTokenClick, onSwapClick, onRpcIssuesChange, onTransactionClick, modeToggle, quickActions, activitySupplement, onChainFilterChange, onChainBalancesChange, onHideTokens }: PortfolioTabsProps) {
+export default function PortfolioTabs({ address, activeAccount, accounts = [], connectedDappChainId = null, connectedDappTabId = null, chainRelinkRequest = null, initialActivityView, activityTabTrigger = 0, holdingsTabTrigger = 0, refreshTrigger = 0, onTokenClick, onSwapClick, onRpcIssuesChange, onTransactionClick, modeToggle, quickActions, activitySupplement, onChainFilterChange, onChainBalancesChange, onHideTokens }: PortfolioTabsProps) {
   // On (re)mount, default to whichever tab was most recently requested by the parent.
   // activityTabTrigger increments after a tx is initiated; holdingsTabTrigger
   // increments when the user backs out of send/swap without submitting.
@@ -357,6 +358,7 @@ export default function PortfolioTabs({ address, accounts = [], connectedDappCha
       <VStack ref={portfolioRootRef} align="stretch" spacing={2}>
         <Profiler id="portfolio-balance-chart" onRender={logPortfolioProfiler}>
           <PortfolioBalanceChart
+            account={activeAccount?.address.toLowerCase() === address.toLowerCase() ? activeAccount : undefined}
             address={address}
             totalValueUsd={holdingsState?.totalValueUsd ?? 0}
             loading={!holdingsState || holdingsState.loading}

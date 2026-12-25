@@ -1,11 +1,12 @@
 import { isAddress } from "viem";
+import { appendSnapshot, type HoldingsSnapshot } from "./snapshotHistory";
 
 export const BUNDLE_KEY = "portfolioBundlesV1";
 export interface Bundle {
   id: string;
   name: string;
   addresses: string[];
-  history: { timestamp: number; totalValueUsd: number }[];
+  history: HoldingsSnapshot[];
 }
 
 export function normalizeAddresses(addresses: string[]) {
@@ -55,7 +56,6 @@ export function saveBundle(id: string, name: string, addresses: string[], creati
   });
 }
 
-const HOUR = 3600000;
 export function appendPoint(
   items: Bundle[],
   id: string,
@@ -65,9 +65,7 @@ export function appendPoint(
 ) {
   const current = items.find((b) => b.id === id && b.addresses.join() === members);
   if (!current || !Number.isFinite(totalValueUsd)) return;
-  const last = current.history.at(-1);
-  if (last && timestamp - last.timestamp < HOUR) return;
-  const history = current.history.filter((p) => p.timestamp >= timestamp - 8 * 24 * HOUR);
-  history.push({ timestamp, totalValueUsd });
+  const history = appendSnapshot(current.history, { timestamp, totalValueUsd });
+  if (!history) return;
   return items.map((b) => (b === current ? { ...b, history } : b));
 }

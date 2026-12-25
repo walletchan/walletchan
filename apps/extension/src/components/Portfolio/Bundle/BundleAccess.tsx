@@ -1,5 +1,7 @@
+import { BlockieAvatar } from "@/components/AccountIdentity";
+import { BundleSkeleton } from "./BundleSkeleton";
 import { useCallback, useState, type ComponentProps } from "react";
-import { Box, Button, Divider, HStack, Icon, Spinner, Text, VStack } from "@chakra-ui/react";
+import { Box, Button, Divider, HStack, Icon, Text, VStack } from "@chakra-ui/react";
 import { keyframes } from "@emotion/react";
 import { EditIcon } from "@chakra-ui/icons";
 import { feeTiers } from "@walletchan/shared/feeTiers";
@@ -76,7 +78,7 @@ export function BundleAccess({ accounts, onStake, onEdit, onDemo, ...props }: Pr
   const refresh = useCallback(async (force: RefreshAttempt["force"] = false) => {
     if (await check()) setAttempt({ force });
   }, [check]);
-  if (access === undefined) return <Spinner alignSelf="center" label="Checking tier" />;
+  if (access === undefined) return <BundleSkeleton stage="tier" />;
   if (access === null) return (
     <BundlePreview>
       <Text role="alert">Couldn’t verify your tier.</Text>
@@ -133,6 +135,7 @@ function UnlockActions({ accounts, eligible, onStake, onEdit, inline }: UnlockPr
 
 export function BundleDemo({ onBack, ...actions }: UnlockProps & { onBack: () => void }) {
   const [demo] = useState(() => createDemoBundle());
+  const [hideValue, setHideValue] = useState(false);
   return (
     <AppScreen maxW="640px" mx="auto">
       <AppHeader title="Demo bundle" onBack={onBack} trailing={<Text fontSize="xs" color="fg.secondary">Sample data</Text>} />
@@ -141,6 +144,9 @@ export function BundleDemo({ onBack, ...actions }: UnlockProps & { onBack: () =>
           <BundleContent
             bundle={demo.bundle}
             model={demo.model}
+            hideValue={hideValue}
+            toggleHideValue={() => setHideValue(value => !value)}
+            ownerAvatar={address => <BlockieAvatar address={address} size={28} />}
             ownerIdentity={address => <BundleOwnerIdentity address={address} name={demo.names.get(address)} />}
           />
         </VStack>

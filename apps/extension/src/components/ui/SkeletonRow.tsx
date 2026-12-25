@@ -13,6 +13,7 @@ export interface SkeletonRowProps extends BoxProps {
   density?: ListItemDensity;
   showMedia?: boolean;
   showMeta?: boolean;
+  skeletonColors?: { startColor: string; endColor: string };
 }
 
 /** Loading placeholder that preserves the same geometry as a ListItem. */
@@ -23,6 +24,7 @@ export const SkeletonRow = forwardRef<HTMLElement, SkeletonRowProps>(
       density = "default",
       showMedia = true,
       showMeta = true,
+      skeletonColors,
       ...rest
     },
     ref,
@@ -34,6 +36,7 @@ export const SkeletonRow = forwardRef<HTMLElement, SkeletonRowProps>(
     const skeletonProps = {
       startColor: "surface.sunken",
       endColor: "surface.raisedHover",
+      ...skeletonColors,
       animation,
     };
 

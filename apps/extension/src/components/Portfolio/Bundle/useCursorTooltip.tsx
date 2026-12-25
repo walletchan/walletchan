@@ -93,5 +93,5 @@ export function useCursorTooltip<T>(items: T[], enabled = true) {
       </Portal>
     );
   }
-  return { item, bind, renderTooltip };
+  return { item, bind, renderTooltip, dismiss: () => setActive(null) };
 }

@@ -22,8 +22,10 @@ failures after five minutes. The age label reflects the oldest member. Switching
 the queue. Bundle responses never displace Home’s RPC-verified snapshots.
 Each address contributes public API holdings including signed positions and
 omitted token value. No additional RPC discovery runs for custom assets.
-Complete refreshes record at most one hourly point, retained for eight days.
-Changing members resets the series. Renaming preserves it.
+Complete refreshes record at most one hourly point. Bundles share the account
+retention policy of eight days of detail and daily history through 400 days.
+Two points in the recent chart window enable the chart and heatmap. The
+heatmap reads the selected bundle’s entire retained series. Changing members resets the series. Renaming preserves it.
 
 The editor selects wallet accounts by address. Previously saved addresses
 remain in the bundle after wallet removal until explicitly removed. Owner
@@ -285,7 +287,8 @@ Important constraints:
 - `recordSnapshot(address, totalValueUsd, options?)` is called from `TokenHoldings.tsx` after each portfolio load (preferring onchain enhanced value, falling back to API-only)
 - Hidden-token visibility changes call `recordSnapshot(..., { force: true })` to append the current visible total immediately while preserving prior chart history
 - Snapshots are deduplicated by default: skipped if the last snapshot for the address is <1 hour old unless `force` is set
-- Entries older than 8 days are pruned on each write
+- On each address write keep eight days of detail for Home and the last point per older UTC day (also the first after gaps) through 400 days. The heatmap sums observed daily balance changes (including transfers), using the preceding day’s close or the same day’s first point after gaps. Missing comparisons stay blank. No backfill or key migration.
+- With values hidden, the heatmap keeps the same colors and shows percentages only, including hover details and accessible labels. Each period uses its tracked change divided by the first comparable opening balance. Nonpositive openings have no percentage. The account identity remains visible.
 - Addresses are normalized to lowercase
 
 **Storage shape:**

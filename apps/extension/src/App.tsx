@@ -61,6 +61,7 @@ import {
   WatchAssetConfirmation,
 } from "@/app/lazyScreens";
 import { resolveSendEntryToken } from "@/components/Transfer/model/sendEntry";
+import { BundleLoadingScreen } from "@/components/Portfolio/Bundle/BundleSkeleton";
 import LoadingFallback from "@/app/LoadingFallback";
 import AppFeatureFrame from "@/app/AppFeatureFrame";
 import { isArcBrowser } from "@/app/isArcBrowser";
@@ -2127,12 +2128,8 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
   }, []);
 
   if (isLoading) {
-    return (
-      <AppBootstrapTransition
-        isLoading
-        showRequestSkeleton={isApprovalRequestLoading}
-      />
-    );
+    if (toolRoute === "#portfolio-bundle") return <BundleLoadingScreen />;
+    return <AppBootstrapTransition isLoading showRequestSkeleton={isApprovalRequestLoading} />;
   }
 
   if (manualLockStatus !== "idle") {
@@ -2186,7 +2183,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
   }
 
   if (view === "main" && isWalletUnlocked && toolRoute) {
-    return <Suspense fallback={null}>{toolRoute === "#portfolio-bundle"
+    return <Suspense fallback={toolRoute === "#portfolio-bundle" ? <BundleLoadingScreen /> : null}>{toolRoute === "#portfolio-bundle"
       ? <PortfolioBundle accounts={accounts} onStake={async (account) => {
           await handleAccountSwitch(account);
           openStaking("main");
@@ -3468,8 +3465,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
             {/* Portfolio balance, primary actions, assets, positions, and activity */}
             {walletHomeMode === "public" && address && (
               <SubmittingBatch.Provider value={submittingBatch}>
-              <PortfolioTabs
-                address={address}
+              <PortfolioTabs address={address} activeAccount={activeAccount}
                 accounts={accounts}
                 connectedDappChainId={connectedDappChainId ?? null}
                 connectedDappTabId={

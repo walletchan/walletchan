@@ -1,3 +1,5 @@
+import { BundleLabel } from "./BundleSelector";
+import { BundleSkeleton } from "./BundleSkeleton";
 import { useCursorTooltip } from "./useCursorTooltip";
 import type { OwnerIdentity } from "./ShareTooltip";
 import { TokenDistribution } from "./TokenDistribution";
@@ -40,15 +42,16 @@ interface Props {
   refresh: (force?: RefreshAttempt["force"]) => void;
   session: BundleSession;
   ownerIdentity: OwnerIdentity;
+  ownerAvatar: OwnerIdentity;
 }
 
-export function BundleOverview({ bundle, session, ownerIdentity, attempt, refresh }: Props) {
+export function BundleOverview({ bundle, session, ownerIdentity, ownerAvatar, attempt, refresh }: Props) {
   const { model, data, pending, failed, fetchedAt, historyError } = useBundlePortfolio(bundle, session, attempt, refresh);
   const { hideValue, toggleHideValue } = usePortfolioValueVisibility();
   const checked = bundle.addresses.length - pending;
   return (
     <BundleContent
-      bundle={bundle} model={model} ownerIdentity={ownerIdentity}
+      bundle={bundle} model={model} ownerIdentity={ownerIdentity} ownerAvatar={ownerAvatar}
       hasData={data.size > 0} pending={pending} hideValue={hideValue}
       toggleHideValue={toggleHideValue} onRefresh={() => refresh(true)} fetchedAt={fetchedAt}
       status={
@@ -119,6 +122,7 @@ interface ContentProps {
   bundle: Bundle;
   model: ReturnType<typeof useBundlePortfolio>["model"];
   ownerIdentity: OwnerIdentity;
+  ownerAvatar: OwnerIdentity;
   hasData?: boolean;
   pending?: number;
   hideValue?: boolean;
@@ -129,7 +133,7 @@ interface ContentProps {
 }
 
 export function BundleContent({
-  bundle, model, ownerIdentity, hasData = true, pending = 0, hideValue = false,
+  bundle, model, ownerIdentity, ownerAvatar, hasData = true, pending = 0, hideValue = false,
   toggleHideValue, onRefresh, fetchedAt, status,
 }: ContentProps) {
   const [positions, setPositions] = useState(false);
@@ -215,22 +219,30 @@ export function BundleContent({
     );
   }
 
+  const balance = (
+    <Box>
+      <PortfolioBalanceChart
+        address={bundle.id}
+        snapshots={bundle.history}
+        bundleIdentity={<BundleLabel bundle={bundle} ownerAvatar={ownerAvatar} />}
+        totalValueUsd={model.total}
+        loading={!!pending}
+        hideValue={hideValue}
+        onToggleHideValue={toggleHideValue}
+        onRefresh={onRefresh}
+        fetchedAt={fetchedAt}
+        refreshTrigger={0}
+      />
+      {status}
+    </Box>
+  );
+  if (pending && !hasData) {
+    return <>{balance}<BundleSkeleton stage="balances" hidden={hideValue} /></>;
+  }
+
   return (
     <>
-      <Box>
-        <PortfolioBalanceChart
-          address={bundle.id}
-          snapshots={bundle.history}
-          totalValueUsd={model.total}
-          loading={!!pending}
-          hideValue={hideValue}
-          onToggleHideValue={toggleHideValue}
-          onRefresh={onRefresh}
-          fetchedAt={fetchedAt}
-          refreshTrigger={0}
-        />
-        {status}
-      </Box>
+      {balance}
       {!hideValue && model.tokenTotal > 0 && (
         <TokenDistribution model={model} ownerIdentity={ownerIdentity} />
       )}
