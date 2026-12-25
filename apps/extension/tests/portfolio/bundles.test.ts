@@ -347,3 +347,78 @@ test("switching cancels the wait but preserves cooldown, including after a 429",
   await retry;
   assert.deepEqual(calls, [a, b, b]);
 });
+
+test("bundle reopen reuses balances for six hours and reload bypasses fresh entries", async (t) => {
+  const { readBundleBalances } = await import("../../src/chrome/portfolio/bundleCache");
+  const sixHours = 6 * 60 * 60 * 1000;
+  const now = Date.now();
+  t.mock.timers.enable({ apis: ["Date"], now });
+  const globals = globalThis as Record<string, unknown>;
+  const original = globals.chrome;
+  t.after(() => {
+    if (original === undefined) delete globals.chrome;
+    else globals.chrome = original;
+  });
+  const data = result();
+  const entries = {
+    [a]: { timestamp: now - sixHours + 1, data },
+    [b]: { timestamp: now - 60_000, data },
+    invalid: { timestamp: now, data: {} },
+    future: { timestamp: now + 1, data },
+  };
+  globals.chrome = { storage: { local: { get: async () => ({ portfolioBundleBalancesV1: entries }) } } };
+  const session = createBundleSession();
+  session.recent = await readBundleBalances(Object.keys(entries));
+  assert.deepEqual([...session.recent.keys()], [a, b]);
+  const calls: string[] = [];
+  const states: Progress[] = [];
+  const run = (force = false) => refreshMembers(
+    [a, b], new Map(), session, new AbortController().signal,
+    async address => { calls.push(address); return data; },
+    state => states.push(state), 0, force,
+  );
+  await run();
+  assert.equal(calls.length, 0);
+  assert.equal(states.at(-1)?.fetchedAt, entries[a].timestamp);
+  assert.equal(states.at(-1)?.refreshed, false);
+  t.mock.timers.tick(1);
+  assert.deepEqual([...(await readBundleBalances([a, b])).keys()], [b]);
+  await run();
+  assert.deepEqual(calls, [a]);
+  assert.equal(states.at(-1)?.fetchedAt, entries[b].timestamp);
+  await run(true);
+  assert.deepEqual(calls, [a, a, b]);
+  assert.equal(states.at(-1)?.fetchedAt, now + 1);
+});
+
+test("demo charts, contributions and positions use consistent local sample data", async () => {
+  const { createDemoBundle } = await import("../../src/components/Portfolio/Bundle/demo");
+  const now = Date.now();
+  const { model, bundle, names } = createDemoBundle(now);
+  for (const address of bundle.addresses) {
+    assert.match(address, /^0x[a-f0-9]{40}$/);
+    assert.ok(names.has(address));
+  }
+  assert.deepEqual(bundle.history.at(-1), { timestamp: now, totalValueUsd: model.total });
+  assert.ok(model.tokenTotal > 0 && model.positionTotal > 0);
+  const { tokenShares } = await import("../../src/components/Portfolio/Bundle/distribution");
+  const cards = tokenShares(model.rows, model.omitted, model);
+  assert.ok(cards.some(card => card.symbol === "WCHAN" && card.isWchan && card.valueUsd === 1400));
+  assert.ok(!cards.some(card => card.symbol === "UNI"));
+  const usdc = cards.filter(card => card.symbol === "USDC");
+  assert.equal(usdc.length, 1);
+  assert.equal(usdc[0].valueUsd, 4350);
+  assert.equal(usdc[0].wallets?.length, 3);
+  const row = model.rows.find(row => row.kind === "aggregate" && row.symbol === "USDC");
+  assert.ok(row?.kind === "aggregate");
+  assert.deepEqual(row.tokens.map(token => token.chainId), [1, 42161]);
+  assert.ok([...model.contributions.values()].some(owners => owners.length > 1));
+  for (const token of model.mergedTokens) assert.match(token.logoUrl!, /^\/((chainIcons|preview-assets)\/|walletchan-icon\.png$)/);
+  for (const { position } of model.positions) {
+    assert.match(position.protocolLogo!, /^\/preview-assets\//);
+    assert.equal(position.siteUrl, undefined);
+    const supplied = [...position.assets, ...position.rewardAssets].reduce((sum, a) => sum + a.valueUsd, 0);
+    const debt = position.borrowAssets?.reduce((sum, a) => sum + a.valueUsd, 0) ?? 0;
+    assert.equal(position.valueUsd, supplied - debt);
+  }
+});

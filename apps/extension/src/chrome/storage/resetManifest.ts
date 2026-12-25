@@ -47,6 +47,7 @@ export const WALLET_LOCAL_STORAGE_KEYS = [
   "chatHistory",
   "portfolioSnapshots",
   "portfolioBundlesV1",
+  "portfolioBundleBalancesV1",
   "portfolioSnapshotsV2",
   "portfolioHoldingsCache",
   "hiddenPortfolioTokens",

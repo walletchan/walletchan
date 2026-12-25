@@ -12,11 +12,12 @@ import {
 import { ChevronDownIcon, CloseIcon, SearchIcon } from "@chakra-ui/icons";
 import ChainIcon from "@/components/ChainIcon";
 import { useNetworks } from "@/contexts/NetworksContext";
-import { getVisibleChains } from "@/lib/chains";
+import { getResolvedChains, getVisibleChains } from "@/lib/chains";
 import { NetworkSelectorScreen } from "@/components/shared/NetworkSelector";
 import { FullScreenPickerLayer } from "@/components/FullScreenPickerLayer";
 
 interface Props {
+  networkIds?: number[];
   filterChainId: number | null;
   chainTotals?: ReadonlyMap<number, number>;
   onSelect: (chainId: number | null) => void;
@@ -27,6 +28,7 @@ interface Props {
 }
 
 export function PortfolioFilters({
+  networkIds,
   filterChainId,
   chainTotals,
   onSelect,
@@ -36,7 +38,9 @@ export function PortfolioFilters({
   children,
 }: Props) {
   const { networksInfo } = useNetworks();
-  const visibleChains = getVisibleChains(networksInfo);
+  const visibleChains = networkIds
+    ? getResolvedChains(undefined).filter(chain => networkIds.includes(chain.chainId))
+    : getVisibleChains(networksInfo);
   const selectedChain = visibleChains.find((chain) => chain.chainId === filterChainId);
   const [isChainMenuOpen, setIsChainMenuOpen] = useState(false);
   const positions = search === "positions";

@@ -214,3 +214,13 @@ test("a clean storage snapshot performs no writes", async () => {
   });
   assert.deepEqual(operations, []);
 });
+
+test("bundle cache pruning keeps balances within the six-hour reuse window", async () => {
+  const fresh = { timestamp: NOW - 6 * HOUR + 1 };
+  values.portfolioBundleBalancesV1 = {
+    fresh,
+    expired: { timestamp: NOW - 6 * HOUR - 1 },
+  };
+  await pruneNonCriticalStorageCaches();
+  assert.deepEqual(values.portfolioBundleBalancesV1, { fresh });
+});

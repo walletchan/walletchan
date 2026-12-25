@@ -1,8 +1,10 @@
+import { BASE_CHAIN_ID, WCHAN_TOKEN_ADDRESS } from "@walletchan/shared/contracts";
 import type { AssetDisplayRow } from "../Holdings/types";
 
 import { tokenKey, type aggregateBundle } from "./model";
 
 export interface Share {
+  isWchan?: boolean;
   wallets?: { address: string; valueUsd: number }[];
   logoUrl?: string;
   symbol: string;
@@ -36,6 +38,8 @@ export function tokenShares(
       other += row.valueUsd;
     } else {
       shares.push({
+        isWchan: row.kind === "token" && row.token.chainId === BASE_CHAIN_ID &&
+          row.token.contractAddress.toLowerCase() === WCHAN_TOKEN_ADDRESS.toLowerCase(),
         symbol: row.kind === "aggregate" ? row.symbol : row.token.symbol,
         logoUrl:
           row.kind === "aggregate" ? row.tokens.find((t) => t.logoUrl)?.logoUrl : row.token.logoUrl,

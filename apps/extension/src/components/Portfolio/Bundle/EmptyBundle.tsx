@@ -53,7 +53,7 @@ export function BundlePreview({ children }: { children: React.ReactNode }) {
       </VStack>
       <VStack
         position="absolute"
-        top="min(40%, 32vh)"
+        top="clamp(235px, 32vh, 45%)"
         left="50%"
         transform="translate(-50%, -50%)"
         bg="surface.raised"

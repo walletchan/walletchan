@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fetchPortfolio, type PortfolioResponse } from "@/chrome/portfolio/api";
+import { BUNDLE_TTL, readBundleBalances, saveBundleBalance } from "@/chrome/portfolio/bundleCache";
+import { fetchPortfolio, type DecodedPortfolioResponse } from "@/chrome/portfolio/api";
 import { appendPoint, updateBundles, type Bundle } from "@/chrome/portfolio/bundles";
 import { getPortfolioHoldingsSnapshots } from "@/chrome/portfolio/holdingsCache";
 import { getHiddenPortfolioTokenKeys } from "@/chrome/portfolio/hiddenTokens";
@@ -8,9 +9,9 @@ import { useNetworks } from "@/contexts/NetworksContext";
 import { holdingsCacheKey } from "../Holdings/cache";
 import { useHoldingsChainKey } from "../Holdings/useHoldingsChainKey";
 import { aggregateBundle } from "./model";
-import { refreshMembers, type Progress, type BundleSession } from "./refresh";
+import { refreshMembers, type Progress, type BundleSession, type RefreshAttempt } from "./refresh";
 
-export function useBundlePortfolio(bundle: Bundle, session: BundleSession, attempt: number, refresh: () => void) {
+export function useBundlePortfolio(bundle: Bundle, session: BundleSession, attempt: RefreshAttempt, refresh: (force?: RefreshAttempt["force"]) => void) {
   const { networksInfo } = useNetworks();
   const chainKey = useHoldingsChainKey();
   const [historyError, setHistoryError] = useState(false);
@@ -31,12 +32,21 @@ export function useBundlePortfolio(bundle: Bundle, session: BundleSession, attem
     const addresses = members.split(",");
     const keys = addresses.map((a) => holdingsCacheKey(a, chainKey));
     const load = async () => {
-      const [store, hidden] = await Promise.all([
+      const [store, hidden, balances] = await Promise.all([
         getPortfolioHoldingsSnapshots(keys).catch(() => new Map()),
         getHiddenPortfolioTokenKeys(),
+        readBundleBalances(addresses).catch(() => new Map<string, never>()),
       ]);
       if (signal.aborted) return;
-      const cached = new Map<string, PortfolioResponse>(previous.current);
+      const visible = (result: DecodedPortfolioResponse) => {
+        const holdings = filterRetiredHoldings(result.tokens, result, networksInfo);
+        const { visibleTokens } = finalizePortfolioTokens(holdings.tokens, hidden, networksInfo);
+        return { ...result, ...holdings, tokens: visibleTokens };
+      };
+      for (const [address, entry] of balances) {
+        session.recent.set(address, { data: visible(entry.data), timestamp: entry.timestamp });
+      }
+      const cached = new Map(previous.current);
       keys.forEach((key, i) => {
         const entry = store.get(key);
         if (entry && !cached.has(addresses[i])) cached.set(addresses[i], entry);
@@ -47,15 +57,16 @@ export function useBundlePortfolio(bundle: Bundle, session: BundleSession, attem
         session,
         signal,
         async (address) => {
-          const result = await fetchPortfolio(address, signal);
-          const holdings = filterRetiredHoldings(result.tokens, result, networksInfo);
-          const { visibleTokens } = finalizePortfolioTokens(holdings.tokens, hidden, networksInfo);
-          return { ...result, ...holdings, tokens: visibleTokens };
+          const result = await fetchPortfolio(address, signal, { forceRefresh: attempt.force !== false });
+          await saveBundleBalance(address, result, signal).catch(() => {});
+          return visible(result);
         },
         (progress) => {
           previous.current = progress.data;
           setState(progress);
         },
+        undefined,
+        attempt.force,
       );
     };
     void load().catch(() => {
@@ -65,7 +76,7 @@ export function useBundlePortfolio(bundle: Bundle, session: BundleSession, attem
   }, [members, session, chainKey, networksInfo, attempt]);
 
   useEffect(() => {
-    if (state.pending || state.failed.length || !state.data.size) return;
+    if (state.pending || state.failed.length || !state.refreshed) return;
     setHistoryError(false);
     void updateBundles((items) => appendPoint(items, id, members, model.total, Date.now())).catch(() =>
       setHistoryError(true),
@@ -74,11 +85,13 @@ export function useBundlePortfolio(bundle: Bundle, session: BundleSession, attem
 
   useEffect(() => {
     if (state.pending) return;
-    const next = Date.now() + 300_000;
+    const next = state.failed.length || !state.fetchedAt
+      ? Date.now() + 300_000
+      : state.fetchedAt + BUNDLE_TTL;
     const check = () => {
-      if (!document.hidden && Date.now() >= next) refresh();
+      if (!document.hidden && Date.now() >= next) refresh(state.failed.length ? state.failed : false);
     };
-    const timer = window.setTimeout(check, 300_000);
+    const timer = window.setTimeout(check, Math.max(0, next - Date.now()));
     document.addEventListener("visibilitychange", check);
     return () => {
       window.clearTimeout(timer);

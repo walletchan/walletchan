@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useMemo, useSyncExternalStore } from "react";
 import type { Account } from "@/chrome/types";
 import { AccountAvatar, BlockieAvatar } from "@/components/AccountIdentity";
 import { ListItemContent, ListItemDescription, ListItemTitle } from "@/components/ui";
@@ -40,17 +40,27 @@ export function useBundleOwner(accounts: Account[]) {
 
   function ownerIdentity(address: string) {
     const account = byAddress.get(address);
-    const short = truncateAddress(address);
-    const name = account ? getDisplayName(account) : short;
     return (
-      <>
-        {ownerAvatar(address)}
-        <ListItemContent title={address}>
-          <ListItemTitle isTruncated>{name}</ListItemTitle>
-          {name !== short && <ListItemDescription>{short}</ListItemDescription>}
-        </ListItemContent>
-      </>
+      <BundleOwnerIdentity address={address} name={account ? getDisplayName(account) : undefined}
+        avatar={ownerAvatar(address)} />
     );
   }
   return { ownerIdentity, ownerAvatar };
+}
+
+export function BundleOwnerIdentity({ address, name, avatar }: {
+  address: string;
+  name?: string;
+  avatar?: ReactNode;
+}) {
+  const short = truncateAddress(address);
+  return (
+    <>
+      {avatar ?? <BlockieAvatar address={address} size={28} />}
+      <ListItemContent title={address}>
+        <ListItemTitle isTruncated>{name ?? short}</ListItemTitle>
+        {name && name !== short && <ListItemDescription>{short}</ListItemDescription>}
+      </ListItemContent>
+    </>
+  );
 }

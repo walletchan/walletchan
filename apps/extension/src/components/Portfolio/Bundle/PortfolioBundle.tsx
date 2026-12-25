@@ -9,19 +9,21 @@ import { EmptyBundle } from "./EmptyBundle";
 import { BundleEditor } from "./BundleEditor";
 import { useBundleOwner } from "./BundleOwner";
 import { BundleSelector } from "./BundleSelector";
-import { BundleAccess } from "./BundleAccess";
+import { BundleAccess, BundleDemo } from "./BundleAccess";
 import { createBundleSession } from "./refresh";
 
-export default function PortfolioBundle({ accounts, initialId, onStake }: {
+export default function PortfolioBundle({ accounts, onStake }: {
   accounts: Account[];
-  initialId?: string;
-  onStake: (account: Account, id: string) => Promise<void>;
+  onStake: (account: Account) => Promise<void>;
 }) {
   const [items, setItems] = useState<Bundle[]>();
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState(false);
-  const [selected, setSelected] = useState<string | undefined>(initialId);
+  const [selected, setSelected] = useState<string | undefined>(
+    () => new URLSearchParams(window.location.search).get("bundleId") ?? undefined,
+  );
   const [editor, setEditor] = useState<Bundle | "new">();
+  const [demo, setDemo] = useState<{ id: string; eligible: string[] }>();
   const [session] = useState(createBundleSession);
   const walletAccounts = useMemo(
     () => [
@@ -33,6 +35,25 @@ export default function PortfolioBundle({ accounts, initialId, onStake }: {
   );
   const { ownerIdentity, ownerAvatar } = useBundleOwner(walletAccounts);
   const bundle = items?.find((b) => b.id === selected) ?? items?.[0];
+
+  useEffect(() => {
+    const previousTitle = document.title;
+    document.title = bundle ? `${bundle.name} - WalletChan Bundles` : "Bundles - WalletChan";
+    return () => {
+      document.title = previousTitle;
+    };
+  }, [bundle?.name]);
+
+  useEffect(() => {
+    // Keep a bookmarked ID intact until storage has resolved the selection.
+    if (!items) return;
+    const url = new URL(window.location.href);
+    if (bundle) url.searchParams.set("bundleId", bundle.id);
+    else url.searchParams.delete("bundleId");
+    if (url.href !== window.location.href) {
+      window.history.replaceState(window.history.state, "", url);
+    }
+  }, [items, bundle]);
 
   useEffect(() => {
     let version = 0;
@@ -60,6 +81,13 @@ export default function PortfolioBundle({ accounts, initialId, onStake }: {
       chrome.storage.onChanged.removeListener(changed);
     };
   }, [revision]);
+  if (demo && bundle?.id === demo.id) {
+    return (
+      <BundleDemo accounts={accounts} eligible={demo.eligible} onStake={onStake}
+        onBack={() => setDemo(undefined)}
+        onEdit={() => { setDemo(undefined); setEditor(bundle); }} />
+    );
+  }
   function back() {
     if (editor) setEditor(undefined);
     else window.location.replace(chrome.runtime.getURL("index.html"));
@@ -116,7 +144,8 @@ export default function PortfolioBundle({ accounts, initialId, onStake }: {
             <BundleAccess
               key={JSON.stringify([bundle.id, bundle.addresses, revision])}
               accounts={accounts}
-              onStake={account => onStake(account, bundle.id)}
+              onDemo={eligible => setDemo({ id: bundle.id, eligible })}
+              onStake={onStake}
               onEdit={() => setEditor(bundle)}
               bundle={bundle}
               session={session}

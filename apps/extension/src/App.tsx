@@ -327,7 +327,6 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
   const [stakingOrigin, setStakingOrigin] = useState<"swap" | "more" | "main">("more");
   const [swapRetry, setSwapRetry] = useState<RetryForm>();
   useEffect(() => { if (view !== "swap") setSwapRetry(undefined); }, [view]);
-  const stakingBundle = useRef<string>();
   const [swapInitialBuyToken, setSwapInitialBuyToken] = useState<
     { address: string; name: string; symbol: string; decimals: number; logoURI?: string } | undefined>();
   const [swapInitialSellToken, setSwapInitialSellToken] = useState<PortfolioToken | undefined>();
@@ -2188,9 +2187,8 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
 
   if (view === "main" && isWalletUnlocked && toolRoute) {
     return <Suspense fallback={null}>{toolRoute === "#portfolio-bundle"
-      ? <PortfolioBundle accounts={accounts} initialId={stakingBundle.current} onStake={async (account, id) => {
+      ? <PortfolioBundle accounts={accounts} onStake={async (account) => {
           await handleAccountSwitch(account);
-          stakingBundle.current = id;
           openStaking("main");
         }} />
       : <RescueFunds accounts={accounts} activeAccountId={activeAccount?.id} />}</Suspense>;

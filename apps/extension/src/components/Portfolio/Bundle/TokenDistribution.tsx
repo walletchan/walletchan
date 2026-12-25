@@ -55,7 +55,7 @@ export function ShareMap({
   const { ref, tiles: layout } = useTileLabels(shares, total);
   const tiles = layout.map((tile) => ({
     ...tile,
-    color:
+    color: tile.isWchan ? "accent.highlight" :
       (tile.logoUrl && iconColors.get(tile.logoUrl)) ||
       (tile.symbol === "Other" ? "#525a66" : colors[(tile.index + offset) % colors.length]),
   }));
@@ -70,7 +70,7 @@ export function ShareMap({
         aria-label="Token distribution"
       >
         {tiles.map(
-          ({ symbol, x, y, width, height, label, small, color, inline, showValue, font }, i) => (
+          ({ symbol, isWchan, x, y, width, height, label, small, color, inline, showValue, font }, i) => (
             <Box
               key={i}
               position="absolute"
@@ -93,7 +93,7 @@ export function ShareMap({
                 direction={inline ? "row" : "column"}
                 gap={inline ? 1 : 0}
                 bg={color}
-                color="white"
+                color={isWchan ? "accentFg.highlight" : "white"}
               >
                 {!small && (
                   <>
