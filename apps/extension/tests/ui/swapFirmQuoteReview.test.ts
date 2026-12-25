@@ -133,6 +133,7 @@ test("expired local reviews require refresh even when the tab timer was suspende
     await h.render().stagePlan();
     const old = h.render();
     assert.equal(old.quoteExpired, false);
+    assert.equal(old.noteRequestId, old.preparedRequestId);
     assert.equal(h.timer()?.delay, 90_000);
     now += 90_000;
     if (bridge) h.timer()?.run(); // The swap case simulates a background tab with a delayed timer.
@@ -141,6 +142,8 @@ test("expired local reviews require refresh even when the tab timer was suspende
     assert.equal(h.render().quoteExpired, true);
     await h.render().stagePlan();
     assert.equal(h.render().quoteExpired, false);
+    assert.notEqual(h.render().preparedRequestId, old.preparedRequestId);
+    assert.equal(h.render().noteRequestId, old.noteRequestId);
     await h.render().confirm("native", null);
     assert.equal(h.counts().executions, 1);
   }
@@ -226,4 +229,13 @@ test("Bunker review stages one unsigned request and never uses Safe proposals or
   review = h.render();
   await review.confirm("native", null);
   assert.equal(h.counts().proposals + h.counts().executions, 0, "only Bunker confirmation may release a signature");
+});
+
+test("a new swap after cancelling has its own note", async () => {
+  const h = harness();
+  await h.render().stagePlan();
+  const review = h.render();
+  review.cancel();
+  await h.render().stagePlan();
+  assert.notEqual(h.render().noteRequestId, review.noteRequestId);
 });

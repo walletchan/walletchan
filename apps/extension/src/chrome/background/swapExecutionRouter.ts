@@ -1,3 +1,4 @@
+import { attachSwapNote } from "../history/notes";
 import { tankError } from "../gasTank/errors";
 /** Trusted-UI transport for direct Bankr and local swap execution. */
 export const BACKGROUND_SWAP_EXECUTION_MESSAGE_TYPES = [
@@ -40,6 +41,13 @@ export function createBackgroundSwapExecutionMessageRouter(
 ) => BackgroundSwapExecutionRouteResult {
   return (message, sendResponse) => {
     const accountLock = { accountId: message?.accountId, fromAddress: message?.fromAddress };
+    const respond = async (result: any) => {
+      if (message?.noteRequestId && message.type.startsWith("executeSwap")) {
+        // Annotation failures must never turn an accepted submission into a retry.
+        await attachSwapNote(message.noteRequestId, result?.txIds?.at(-1)).catch(() => {});
+      }
+      sendResponse(result);
+    };
     switch (message?.type) {
       case "gasTankFunding": {
         const run = async () => (await import("../gasTank/funding")).handleFunding(message);
@@ -52,7 +60,7 @@ export function createBackgroundSwapExecutionMessageRouter(
           if (message.group?.kind !== "swap") throw Error("Invalid swap review");
           const {confirmGroup} = await import("../gasTank/groupReview");
           return confirmGroup(message.requestId,message.gasTankQuoteId,message.group,message.gasEstimates);
-        }).then(sendResponse, () => sendResponse({success:false,error:"Refresh the swap."}));
+        }).then(respond, () => sendResponse({success:false,error:"Refresh the swap."}));
         return HANDLED_ASYNC;
       case "executeSwapDirect":
         dependencies
@@ -64,10 +72,8 @@ export function createBackgroundSwapExecutionMessageRouter(
               accountLock,
             ),
           )
-          .then(sendResponse)
-          .catch((error) => sendResponse(executionError(error)));
+          .then(respond, (error) => sendResponse(executionError(error)));
         return HANDLED_ASYNC;
-
       case "executeStakingDirect":
         dependencies
           .runInternalIrreversibleOperation(() =>
@@ -79,10 +85,8 @@ export function createBackgroundSwapExecutionMessageRouter(
               { allowImpersonator: false },
             ),
           )
-          .then(sendResponse)
-          .catch((error) => sendResponse(executionError(error)));
+          .then(respond, (error) => sendResponse(executionError(error)));
         return HANDLED_ASYNC;
-
       case "executeSwapBatch":
       case "executeStakingBatch":
         dependencies
@@ -95,10 +99,8 @@ export function createBackgroundSwapExecutionMessageRouter(
               accountLock,
             ),
           )
-          .then(sendResponse)
-          .catch((error) => sendResponse(executionError(error)));
+          .then(respond, (error) => sendResponse(executionError(error)));
         return HANDLED_ASYNC;
-
       case "executeSwapAtomicPK":
       case "executeStakingAtomicPK":
         dependencies
@@ -112,8 +114,7 @@ export function createBackgroundSwapExecutionMessageRouter(
               reviewedDelegation: message.reviewedDelegation,
             }),
           )
-          .then(sendResponse)
-          .catch((error) => sendResponse(executionError(error)));
+          .then(respond, (error) => sendResponse(executionError(error)));
         return HANDLED_ASYNC;
 
       case "executeSwapWithFeeToken":
@@ -128,8 +129,7 @@ export function createBackgroundSwapExecutionMessageRouter(
               accountLock,
             }),
           )
-          .then(sendResponse)
-          .catch((error) => sendResponse(executionError(error)));
+          .then(respond, (error) => sendResponse(executionError(error)));
         return HANDLED_ASYNC;
 
       default:

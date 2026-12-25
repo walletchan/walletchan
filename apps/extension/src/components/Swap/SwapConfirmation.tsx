@@ -33,6 +33,7 @@ import { useNetworks } from "@/contexts/NetworksContext";
 import { getNativeAssetMeta } from "@/lib/chains";
 // Share theme-aware call accents with batch confirmation.
 import { CALL_ACCENTS, CALL_ACCENT_FGS } from "@/components/BatchCallsList";
+import { TransactionNote } from "../shared/TransactionNote";
 import { AppHeader } from "@/components/ui";
 import type { FeePaymentQuoteSummary } from "@/components/FeePaymentSelector";
 import { SwapConfirmationActions } from "./SwapConfirmationActions";
@@ -60,7 +61,7 @@ const ArrowDownIcon = (props: React.ComponentProps<typeof Icon>) => (
 
 function SwapConfirmation({
   firmQuote, refillDelegation,
-  requestId, embedded = false, transactionDetails, destinationDetails,
+  requestId, noteRequestId = requestId, embedded = false, transactionDetails, destinationDetails,
   transactions,
   sellToken,
   sellAmount,
@@ -208,6 +209,9 @@ function SwapConfirmation({
     <Box h={embedded ? "auto" : "100%"} display="flex" flexDirection="column" bg="surface.base">
     {!embedded && <AppHeader
       title={titleLabel}
+      trailing={accountType !== "safe" && (
+        <TransactionNote key={noteRequestId} id={noteRequestId} target="request" review />
+      )}
       onBack={onCancel}
       isBackDisabled={isSubmitting}
     />}

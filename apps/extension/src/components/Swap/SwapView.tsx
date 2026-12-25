@@ -227,6 +227,7 @@ function SwapView({
     const Review = rescueAccount || prepared.preparedTransactions.some(entry => entry.rescueOutput) ? RescueSwapConfirmation : accountType === "safeBunker" ? BunkerSwapConfirmation : SwapConfirmation;
     return (
       <Review rescueAccount={rescueAccount} onRefreshBunkerSwap={onRefreshBunkerSwap} bunkerAccount={bunkerAccount} isPopup={isPopup} onSwapInitiated={onSwapInitiated}
+        noteRequestId={prepared.noteRequestId}
         requestId={prepared.preparedRequestId} key={prepared.preparedRequestId}
         refillDelegation={prepared.prepared7702}
         transactions={prepared.preparedTransactions}

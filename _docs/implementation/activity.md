@@ -45,6 +45,10 @@ on first insert, including separate calls and cross-dapp submissions. Later
 edits update only that row and Activity JSON includes the note. Neither the
 signing payload nor the dapp response includes it. Older rows need no migration.
 
+Swap and bridge reviews keep the same draft across quote refreshes. When execution
+creates new IDs, the worker attaches the note to the resulting swap or bridge
+history entry. Separate token approval rows keep their own notes.
+
 Grouped Send entries share a stack of up to three token logos across Activity and
 transaction details. The Activity subtitle and summary list token symbols
 in send order. Older entries use available

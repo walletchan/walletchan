@@ -150,6 +150,33 @@ test("IndexedDB history migrates, compacts, pages, hydrates, and protects active
     assert.deepEqual((await repository.getTxHistoryPage({ limit: 1 })).items[0].sendTokens, selected);
     assert.deepEqual((await repository.getTxById("batch"))?.sendTokens, selected);
 
+    const { createBackgroundSwapExecutionMessageRouter } = await import("../../src/chrome/background/swapExecutionRouter");
+    await repository.addTxToHistory(transaction("approval"));
+    for (const type of ["executeSwapDirect", "executeSwapBatch", "executeSwapAtomicPK", "executeSwapWithFeeToken"]) {
+      const noteRequestId = "review-" + type;
+      const actionId = "submitted-" + type;
+      await transactionNote(noteRequestId, "request", "Gas budget");
+      await repository.addTxToHistory(transaction(actionId, type === "executeSwapDirect"
+        ? { bridge: { sourceChainId: 1, destinationChainId: 8453, destinationChainName: "Base" } }
+        : { swapMeta: { sellTokenSymbol: "USDC", buyTokenSymbol: "ETH", sellTokenLogo: null, buyTokenLogo: null } }));
+      const result = { success: true, txIds: ["approval", actionId] };
+      const execute = async () => result;
+      const route = createBackgroundSwapExecutionMessageRouter({
+        runInternalIrreversibleOperation: run => run(),
+        handleExecuteSwapDirect: execute, handleExecuteSwapBatch: execute,
+        handleExecuteSwapAtomicPK: execute, handleExecuteSwapWithFeeToken: execute,
+      });
+      const submit = () => new Promise(resolve => route({ type, noteRequestId }, resolve));
+      assert.deepEqual(await submit(), result);
+      assert.equal((await repository.getTxById(actionId))?.note, "Gas budget");
+      await transactionNote(actionId, "history", "Updated from Activity");
+      await submit();
+      assert.equal((await repository.getTxById(actionId))?.note, "Updated from Activity");
+      result.txIds = ["approval"];
+      await submit();
+      assert.equal((await repository.getTxById("approval"))?.note, undefined);
+    }
+
     const remote = transaction("remote", { accountType: "walletConnect" });
     await repository.addTxToHistory(remote);
     await maintenance.discardRejectedWalletTransaction(remote.id);

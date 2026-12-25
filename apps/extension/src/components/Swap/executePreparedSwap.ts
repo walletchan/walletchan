@@ -15,6 +15,7 @@ interface ExecutePreparedSwapOptions {
   accountLock: PreparedAccountLock | null;
   gasEstimates: GasEstimate[] | null;
   feePaymentRequestId: string;
+  noteRequestId?: string;
   feePaymentToken: "native" | "token";
   feePaymentQuoteId: string | null;
   chainId: number;
@@ -30,6 +31,7 @@ export async function submitPreparedCalls({
   accountLock,
   gasEstimates,
   feePaymentRequestId,
+  noteRequestId,
   feePaymentToken,
   feePaymentQuoteId,
   chainId,
@@ -40,7 +42,7 @@ export async function submitPreparedCalls({
     if (purpose === "staking" || feePaymentToken !== "native" || feePaymentQuoteId || !accountLock ||
         !!batchTx !== !!delegation) throw Error("Review the swap again");
     return await chrome.runtime.sendMessage({
-      type:"executeSwapWithGasTank", requestId:feePaymentRequestId, gasTankQuoteId, gasEstimates,
+      noteRequestId, type:"executeSwapWithGasTank", requestId:feePaymentRequestId, gasTankQuoteId, gasEstimates,
       group:{kind:"swap",entries:transactions,accountId:accountLock.accountId,from:accountLock.fromAddress,
         chainId,delegation:delegation ?? undefined,sequential:!batchTx && transactions.length > 1},
     }) as typeof result;
@@ -49,7 +51,7 @@ export async function submitPreparedCalls({
     result = await new Promise((resolve) => {
       chrome.runtime.sendMessage(
         {
-          type: "executeSwapWithFeeToken",
+          noteRequestId, type: "executeSwapWithFeeToken",
           requestId: feePaymentRequestId,
           quoteId: feePaymentQuoteId,
           originalTransactions: transactions,
@@ -80,6 +82,7 @@ export async function submitPreparedCalls({
     result = await new Promise((resolve) => {
       chrome.runtime.sendMessage(
         {
+          noteRequestId,
           type: purpose === "staking" ? "executeStakingAtomicPK" : "executeSwapAtomicPK",
           reviewedDelegation: delegation,
           originalTransactions: transactions,
@@ -96,6 +99,7 @@ export async function submitPreparedCalls({
     result = await new Promise((resolve) => {
       chrome.runtime.sendMessage(
         {
+          noteRequestId,
           type: purpose === "staking" ? "executeStakingBatch" : "executeSwapBatch",
           batchTx,
           originalTransactions: transactions,
@@ -111,6 +115,7 @@ export async function submitPreparedCalls({
     result = await new Promise((resolve) => {
       chrome.runtime.sendMessage(
         {
+          noteRequestId,
           type: purpose === "staking" ? "executeStakingDirect" : "executeSwapDirect",
           transactions,
           chainName,

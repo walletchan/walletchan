@@ -50,3 +50,17 @@ export async function transactionNote(id: string, target: "request" | "history" 
   }
   return note;
 }
+
+// Swap handlers assign fresh history IDs. A partial sequence can end on an
+// approval, and a slow signer can leave time for an edit in Activity.
+export async function attachSwapNote(requestId: string, txId?: string) {
+  if (!txId || typeof requestId !== "string") return;
+  const note = await initialHistoryNote(requestId);
+  if (!note) return;
+  await withStorageLock(TX_HISTORY_LOCK_KEY, async () => {
+    const row = await readHistoryTransaction(txId, false);
+    if (!row || (!row.swapMeta && !row.bridge) || "note" in row) return;
+    const updated = await updateHistoryTransaction(txId, { note });
+    if (updated) notifyTxHistoryUpdated(updated, ["note"]);
+  });
+}

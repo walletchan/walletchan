@@ -52,9 +52,10 @@ test("hardware plans stay sequential, native-funded and account-bound", async ()
     try {
       const result = await executePreparedSwap({ transactions, batchTx: null, delegation: null,
         accountLock: { accountId: "hardware", fromAddress: "0xfrom" }, gasEstimates: [{ gasLimit: "100000", maxFeePerGas: "200", maxPriorityFeePerGas: "10" }],
-        feePaymentRequestId: "review", feePaymentToken: "native", feePaymentQuoteId: null, chainId: 8453, chainName: "base", toast: (toast: unknown) => toasts.push(toast) });
+        noteRequestId: "original-review", feePaymentRequestId: "review", feePaymentToken: "native", feePaymentQuoteId: null, chainId: 8453, chainName: "base", toast: (toast: unknown) => toasts.push(toast) });
       assert.equal(result.txId, "approval");
       assert.equal(messages[0].type, "executeSwapDirect");
+      assert.equal(messages[0].noteRequestId, "original-review");
       assert.equal(messages[0].accountId, "hardware");
       assert.equal(messages[0].fromAddress, "0xfrom");
       assert.equal(messages[0].gasEstimates[0].gasLimit, "100000");
