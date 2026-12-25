@@ -2,6 +2,7 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
+export const BUNDLE_TTL = 6 * HOUR;
 export const CACHE_PRUNE_INTERVAL_MS = 6 * HOUR;
 
 const CLEAR_SIGNING_SCHEMA_VERSION = 3;
@@ -18,6 +19,7 @@ const PREFIX_CACHE_RULES = [
 ] as const;
 
 const OBJECT_CACHE_RULES = [
+  { key: "portfolioBundleBalancesV1", timestampKey: "timestamp", ttlMs: BUNDLE_TTL },
   { key: "coingeckoMarketCache", timestampKey: "fetchedAt", ttlMs: 5 * MINUTE },
   { key: "coingeckoSearchCache", timestampKey: "fetchedAt", ttlMs: 1 * DAY },
   {

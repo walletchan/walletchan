@@ -1,7 +1,8 @@
 import { useCursorTooltip } from "./useCursorTooltip";
 import type { OwnerIdentity } from "./ShareTooltip";
 import { TokenDistribution } from "./TokenDistribution";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { keyframes } from "@emotion/react";
 import { Box, Button, HStack, Text } from "@chakra-ui/react";
 import { ChevronDownIcon, ChevronRightIcon } from "@chakra-ui/icons";
 import type { Bundle } from "@/chrome/portfolio/bundles";
@@ -25,20 +26,112 @@ import { useVisibleHoldingLogos } from "../Holdings/useVisibleHoldingLogos";
 import type { AssetDisplayRow } from "../Holdings/types";
 import { PortfolioFilters } from "../PortfolioFilters";
 import { filterBundlePositions, filterBundleTokens, tokenKey } from "./model";
-import type { BundleSession } from "./refresh";
+import type { BundleSession, RefreshAttempt } from "./refresh";
 import { useBundlePortfolio } from "./useBundlePortfolio";
+
+const balanceSweep = keyframes`
+  from { transform: translateX(-75%); }
+  to { transform: translateX(75%); }
+`;
 
 interface Props {
   bundle: Bundle;
-  attempt: number;
-  refresh: () => void;
+  attempt: RefreshAttempt;
+  refresh: (force?: RefreshAttempt["force"]) => void;
   session: BundleSession;
   ownerIdentity: OwnerIdentity;
 }
 
 export function BundleOverview({ bundle, session, ownerIdentity, attempt, refresh }: Props) {
-  const { model, data, pending, failed, historyError } = useBundlePortfolio(bundle, session, attempt, refresh);
+  const { model, data, pending, failed, fetchedAt, historyError } = useBundlePortfolio(bundle, session, attempt, refresh);
   const { hideValue, toggleHideValue } = usePortfolioValueVisibility();
+  const checked = bundle.addresses.length - pending;
+  return (
+    <BundleContent
+      bundle={bundle} model={model} ownerIdentity={ownerIdentity}
+      hasData={data.size > 0} pending={pending} hideValue={hideValue}
+      toggleHideValue={toggleHideValue} onRefresh={() => refresh(true)} fetchedAt={fetchedAt}
+      status={
+        <Box fontSize="xs" color="fg.secondary" mt={2} role="status" _empty={{ display: "none" }}>
+          {pending ? (
+            <Box>
+              <HStack justify="space-between" mb={2}>
+                <Text>Refreshing balances</Text>
+                <Text sx={{ fontVariantNumeric: "tabular-nums" }}>
+                  {checked} of {bundle.addresses.length} accounts
+                </Text>
+              </HStack>
+              <Box
+                role="progressbar"
+                aria-label="Bundle balances checked"
+                aria-valuemin={0}
+                aria-valuemax={bundle.addresses.length}
+                aria-valuenow={checked}
+                display="flex"
+                h="5px"
+                rounded="full"
+                bg="border.default"
+                overflow="hidden"
+              >
+                <Box
+                  h="full"
+                  bg="accent.highlight"
+                  rounded="full"
+                  w={`${(checked / bundle.addresses.length) * 100}%`}
+                  transition="width 200ms ease-out"
+                />
+                <Box
+                  flex="1"
+                  overflow="hidden"
+                  sx={{
+                    "@media (prefers-reduced-motion: no-preference)": {
+                      "&::after": {
+                        content: '""',
+                        display: "block",
+                        height: "100%",
+                        background: "linear-gradient(90deg, transparent 25%, currentColor 50%, transparent 75%)",
+                        opacity: 0.4,
+                        animation: `${balanceSweep} 1.6s linear infinite`,
+                      },
+                    },
+                  }}
+                />
+              </Box>
+            </Box>
+          ) : failed.length ? (
+            <Text>
+              {data.size < bundle.addresses.length ? "Incomplete balance" : "Showing cached balances"} ·
+              Couldn’t refresh {failed.map(truncateAddress).join(", ")}.{" "}
+              <Button variant="link" size="xs" onClick={() => refresh(failed)}>
+                Retry
+              </Button>
+            </Text>
+          ) : historyError ? (
+            <Text>Couldn’t save chart history.</Text>
+          ) : null}
+        </Box>
+      }
+    />
+  );
+}
+
+interface ContentProps {
+  bundle: Bundle;
+  model: ReturnType<typeof useBundlePortfolio>["model"];
+  ownerIdentity: OwnerIdentity;
+  hasData?: boolean;
+  pending?: number;
+  hideValue?: boolean;
+  toggleHideValue?: () => void;
+  onRefresh?: () => void;
+  fetchedAt?: number;
+  status?: ReactNode;
+}
+
+export function BundleContent({
+  bundle, model, ownerIdentity, hasData = true, pending = 0, hideValue = false,
+  toggleHideValue, onRefresh, fetchedAt, status,
+}: ContentProps) {
   const [positions, setPositions] = useState(false);
   const [chainId, setChainId] = useState<number | null>(null);
   const [query, setQuery] = useState<string | null>(null);
@@ -61,7 +154,7 @@ export function BundleOverview({ bundle, session, ownerIdentity, attempt, refres
   const resolveLogo = useVisibleHoldingLogos(rows, logos);
   const usd = (value: number) => formatUsd(value, { hide: hideValue });
   const amount = (value: number) => (hideValue ? null : formatTokenBalance(String(value)));
-  const checked = bundle.addresses.length - pending;
+
   const count = positions ? defi.positions.length : tokens.rows.length;
 
   function renderRow(row: AssetDisplayRow, nested = false): JSX.Element {
@@ -132,50 +225,11 @@ export function BundleOverview({ bundle, session, ownerIdentity, attempt, refres
           loading={!!pending}
           hideValue={hideValue}
           onToggleHideValue={toggleHideValue}
-          onRefresh={refresh}
+          onRefresh={onRefresh}
+          fetchedAt={fetchedAt}
           refreshTrigger={0}
         />
-        <Box fontSize="xs" color="fg.secondary" mt={2} role="status" _empty={{ display: "none" }}>
-          {pending ? (
-            <Box>
-              <HStack justify="space-between" mb={2}>
-                <Text>Refreshing balances</Text>
-                <Text sx={{ fontVariantNumeric: "tabular-nums" }}>
-                  {checked} of {bundle.addresses.length} accounts
-                </Text>
-              </HStack>
-              <Box
-                role="progressbar"
-                aria-label="Bundle balances checked"
-                aria-valuemin={0}
-                aria-valuemax={bundle.addresses.length}
-                aria-valuenow={checked}
-                h="5px"
-                rounded="full"
-                bg="border.default"
-                overflow="hidden"
-              >
-                <Box
-                  h="full"
-                  bg="accent.highlight"
-                  rounded="full"
-                  w={`${(checked / bundle.addresses.length) * 100}%`}
-                  transition="width 200ms ease-out"
-                />
-              </Box>
-            </Box>
-          ) : failed.length ? (
-            <Text>
-              {data.size < bundle.addresses.length ? "Incomplete balance" : "Showing cached balances"} ·
-              Couldn’t refresh {failed.map(truncateAddress).join(", ")}.{" "}
-              <Button variant="link" size="xs" onClick={refresh}>
-                Retry
-              </Button>
-            </Text>
-          ) : historyError ? (
-            <Text>Couldn’t save chart history.</Text>
-          ) : null}
-        </Box>
+        {status}
       </Box>
       {!hideValue && model.tokenTotal > 0 && (
         <TokenDistribution model={model} ownerIdentity={ownerIdentity} />
@@ -197,7 +251,7 @@ export function BundleOverview({ bundle, session, ownerIdentity, attempt, refres
             }}
           >
             {label}{" "}
-            {data.size > 0 && !hideValue && (
+            {hasData && !hideValue && (
               <Text as="span" ml={1} isTruncated>
                 {usd(index ? defi.positionTotal : tokens.tokenTotal)}
               </Text>
@@ -206,6 +260,7 @@ export function BundleOverview({ bundle, session, ownerIdentity, attempt, refres
         ))}
       </HStack>
       <PortfolioFilters
+        networkIds={onRefresh ? undefined : Array.from(model.chainTotals.keys())}
         filterChainId={chainId}
         chainTotals={hideValue ? undefined : model.chainTotals}
         onSelect={(id) => {
@@ -235,7 +290,7 @@ export function BundleOverview({ bundle, session, ownerIdentity, attempt, refres
         </ListSurface>
       ) : (
         !pending &&
-        data.size > 0 && (
+        hasData && (
           <Text textAlign="center" color="fg.secondary">
             No {positions ? "positions" : "tokens"} found
           </Text>

@@ -1,4 +1,5 @@
 import { PortfolioRequestError, type PortfolioResponse } from "@/chrome/portfolio/api";
+import { BUNDLE_TTL } from "@/chrome/portfolio/bundleCache";
 
 // Shared by successive selections and retries in the same bundle tab.
 export function createBundleSession() {
@@ -25,10 +26,14 @@ const REQUEST_GAP = 3_000;
 const FALLBACK_GAP = 8_000;
 const RATE_LIMIT_GAP = 30_000;
 
+export type RefreshAttempt = { force: boolean | readonly string[] };
+
 export interface Progress {
   data: Map<string, PortfolioResponse>;
   failed: string[];
   pending: number;
+  fetchedAt?: number;
+  refreshed?: boolean;
 }
 
 /** One serial queue per selected bundle. Reuse successful members on switch or retry. */
@@ -40,18 +45,27 @@ export async function refreshMembers(
   fetchOne: (address: string) => Promise<PortfolioResponse>,
   publish: (progress: Progress) => void,
   spacing = REQUEST_GAP,
+  force: RefreshAttempt["force"] = false,
 ) {
   const { recent } = session;
   const data = new Map(cached);
   const failed: string[] = [];
+  const timestamps = new Map<string, number>();
   const queue = addresses.filter((address) => {
     const hit = recent.get(address);
     if (!hit) return true;
     data.set(address, hit.data);
-    return Date.now() - hit.timestamp >= 60_000;
+    timestamps.set(address, hit.timestamp);
+    const age = Date.now() - hit.timestamp;
+    const requested = typeof force === "boolean" ? force : force.includes(address);
+    return requested || age < 0 || age >= BUNDLE_TTL;
   });
   let pending = queue.length;
-  const emit = () => publish({ data: new Map(data), failed: [...failed], pending });
+  let refreshed = false;
+  const emit = () => publish({
+    data: new Map(data), failed: [...failed], pending, refreshed,
+    fetchedAt: timestamps.size === addresses.length ? Math.min(...timestamps.values()) : undefined,
+  });
   if (signal.aborted) return;
   emit();
   for (const address of queue) {
@@ -69,8 +83,11 @@ export async function refreshMembers(
       if (result.source === "alchemy") gap = FALLBACK_GAP;
       data.set(address, result);
       recent.delete(address);
-      recent.set(address, { data: result, timestamp: Date.now() });
-      if (recent.size > 32) recent.delete(recent.keys().next().value!);
+      const timestamp = Date.now();
+      timestamps.set(address, timestamp);
+      refreshed = true;
+      recent.set(address, { data: result, timestamp });
+      while (recent.size > 32) recent.delete(recent.keys().next().value!);
     } catch (error) {
       if (signal.aborted) return;
       failed.push(address);

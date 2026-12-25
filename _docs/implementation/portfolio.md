@@ -9,13 +9,16 @@ The worker checks vault balances individually on Base, stopping at the first
 qualifying member in the overview. The editor checks all selected candidates
 for badges. The RPC still sees request timing and IP. Results are shared in
 worker memory for up to one minute. Stakes are never combined. A locked or unverified bundle shows synthetic
-data, skips holdings and history, and stays editable. Returning from staking
+data, skips holdings and history, and stays editable. Explore demo data unmounts the rank check and uses local sample holdings,
+packaged artwork and synthetic chart history. The demo footer opens the real
+account picker or editor for the selected bundle. Returning from staking
 rechecks the selected bundle. Only the selected bundle refreshes. Its renderer hydrates matching Home cache
 entries in one read, then requests individual addresses serially, waiting three
 seconds after each response or eight after an Alchemy fallback. HTTP 429 stops
 the queue and defers retries for 30 seconds. The cooldown survives bundle
-switches within a tab. Recent results are reused for one minute. A visible
-view refreshes five minutes after completion. Switching or leaving cancels
+switches within a tab. Successful address responses are reused across tabs for six hours.
+Manual reload bypasses the cache. A visible view refreshes every six hours and retries
+failures after five minutes. The age label reflects the oldest member. Switching or leaving cancels
 the queue. Bundle responses never displace Home’s RPC-verified snapshots.
 Each address contributes public API holdings including signed positions and
 omitted token value. No additional RPC discovery runs for custom assets.

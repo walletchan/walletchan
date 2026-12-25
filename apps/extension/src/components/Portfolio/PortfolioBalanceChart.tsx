@@ -29,6 +29,7 @@ interface PortfolioBalanceChartProps {
   hideValue: boolean;
   onToggleHideValue?: () => void;
   onRefresh?: () => void | Promise<void>;
+  fetchedAt?: number;
   modeToggle?: ReactNode;
   refreshTrigger: number;
 }
@@ -48,6 +49,20 @@ const refreshRotation = keyframes`
   to { transform: rotate(360deg); }
 `;
 
+function BalanceAge({ fetchedAt }: { fetchedAt: number }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const minutes = Math.floor((now - fetchedAt) / 60_000);
+  return (
+    <Text fontSize="xs" color="fg.secondary" title={new Date(fetchedAt).toLocaleString()}>
+      Fetched {minutes < 1 ? "just now" : `${minutes} min${minutes === 1 ? "" : "s"} ago`}
+    </Text>
+  );
+}
+
 function PortfolioBalanceChart({
   snapshots,
   address,
@@ -56,6 +71,7 @@ function PortfolioBalanceChart({
   hideValue,
   onToggleHideValue,
   onRefresh,
+  fetchedAt,
   modeToggle,
   refreshTrigger,
 }: PortfolioBalanceChartProps) {
@@ -129,7 +145,7 @@ function PortfolioBalanceChart({
           </Text>
           {modeToggle}
         </HStack>
-        <HStack mt={0.5} spacing={2} align="center">
+        <HStack mt={0.5} spacing={2} align="center" flexWrap={fetchedAt ? "wrap" : undefined}>
           {loading && !totalValueUsd ? (
             <Skeleton h="34px" w="150px" />
           ) : (
@@ -219,6 +235,7 @@ function PortfolioBalanceChart({
               />
             </HStack>
           )}
+          {fetchedAt != null && <BalanceAge fetchedAt={fetchedAt} />}
         </HStack>
       </Box>
 
