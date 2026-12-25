@@ -157,7 +157,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
   const hasDeploymentCall = calls.some((call) => !call.to);
   const reconnect = accountType === "gridplus" && actions.state === "error" && actions.error === GRIDPLUS_DISCONNECTED && batchRequest.accountId;
   const canSplitBatch = !remote && accountType !== "gridplus" && !isPrivacyRagequitBatch && !isIntakeValidating && isNonAtomic && !customConfirmHandler
-    && !review.forceInclusion && calls.length > 0;
+    && !review.forceInclusion && calls.length > 1;
   const { canBatchAccount, unsupportedHardware, canConfirmBatch } =
     getBatchConfirmationAccountPolicy(accountType, !!customConfirmHandler);
   const addToBatchDisabledReason = useMemo(() => {
@@ -171,7 +171,8 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
     return null;
   }, [crossDappBatch, fromAddress, chainId]);
   const showAddToBatch = !remote && !rescueAccount && !isPrivacyRagequitBatch && !isIntakeValidating && canBatchAccount && !customConfirmHandler && !!onAddedToBatch
-    && !batchPlan.unavailable && !isNonAtomic && !hasDeploymentCall && !isValueMalformed && !encodingError;
+    && (batchPlan.editingStrategy === "atomic-7702" || batchPlan.editingStrategy === "atomic-bankr")
+    && !hasDeploymentCall && !isValueMalformed && !encodingError;
   const approvalCleanupRequestBlockedReason = isPrivacyRagequitBatch
     ? "Public exit calls cannot be changed."
     : isIntakeValidating
@@ -185,7 +186,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
             : null;
   const approvalCleanup = createBatchApprovalCleanup({
     accountType,
-    batchStrategy: batchPlan.strategy,
+    batchStrategy: batchPlan.editingStrategy,
     requestBlockedReason: approvalCleanupRequestBlockedReason,
     bundleId: batchRequest.id,
     handler: approvalCleanupHandler,
@@ -321,7 +322,9 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
             chainId={chainId}
             isNonAtomic={isNonAtomic}
             isAtomic7702={isAtomic7702}
-            outerEncodedBatch={outerEncodedBatch}
+            outerEncodedBatch={showAddToBatch && isNonAtomic && calls.length === 1
+              ? { to: calls[0].to!, data: calls[0].data ?? "0x", value: calls[0].value ?? "0x0" }
+              : outerEncodedBatch}
             forceInclusion={review.forceInclusion}
             forceInclusionInfo={rescueAccount ? null : forceInclusionInfo}
             showAddToBatch={showAddToBatch}

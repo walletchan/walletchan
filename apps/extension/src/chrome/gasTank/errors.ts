@@ -23,6 +23,7 @@ const reasons = new Map<string,string>([
   ["Relay unavailable","Relay couldn’t quote this refill. Try again."],
   ["Base unavailable","Check your Base RPC in network settings."],
   ["Unexpected network","Your Base RPC returned the wrong network."],
+  ["Endpoint changed","The network RPC changed after confirmation."],
   ["Network changed","Check the selected network and its RPC."],
   ["Network unavailable","Gas Tank is unavailable on this network."],
   ["Invalid network","Check the source network and Base RPC."],

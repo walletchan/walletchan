@@ -22,6 +22,8 @@ Review this domain in dependency order:
    `txHistoryUpdated` broadcasts.
 6. `maintenance.ts` — stale-processing failure and full/per-address cleanup.
    `discard.ts` checks whether a rejected send can safely leave history.
+   Restore pending Gas Tank withdrawals from the matching UserOperation journal.
+   Conditional writes check the saved status under the history lock.
    Force-inclusion entries remain owned by receipt-based recovery.
 7. `rpc.ts` — bounded receipt/balance/block reads, balance retry policy, and
    same-block sibling-cost correction. `transactionLookup.ts` shares in-flight

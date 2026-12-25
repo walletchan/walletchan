@@ -66,7 +66,7 @@ export function useBatchPlan(args: {
     if (accountType === "bankr") return commit({ ...LOADING, strategy: "atomic-bankr" });
     if (accountType === "impersonator") return commit({ ...LOADING, strategy: "view-only" });
     const fallback: BatchPlan = { ...LOADING, strategy: "auto-sequential" };
-    if (!supportsEoa7702Execution(accountType) || !accountId || singleDirect) return commit(fallback);
+    if (!supportsEoa7702Execution(accountType) || !accountId || (singleDirect && accountType === "gridplus")) return commit(fallback);
 
     let cancelled = false;
     function read(retry: boolean) {
@@ -95,5 +95,8 @@ export function useBatchPlan(args: {
 
   const plan = resolved?.key === key ? resolved.plan : LOADING;
   const unavailable = accountType === "gridplus" && !singleDirect && plan.strategy === "auto-sequential";
-  return { ...plan, unavailable, retry: () => setAttempt(n => n + 1) };
+  // One native call can execute immediately, but adding calls requires a
+  // separate delegation capability check. Never apply it to this direct send.
+  const execution: BatchPlan = singleDirect ? { ...LOADING, strategy: "auto-sequential" } : plan;
+  return { ...execution, editingStrategy: plan.strategy, unavailable, retry: () => setAttempt(n => n + 1) };
 }

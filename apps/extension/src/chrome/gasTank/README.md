@@ -57,7 +57,9 @@ the server and submits directly to Relay. refillJob.ts holds a session-only
 checkpoint and reuses localExecution.ts for the original call. While approval
 is live, a worker timer rechecks pending delivery every 0.6–4 seconds. The
 30-second alarm recovers interrupted checks. Neither path replays a permit
-or extends a reviewed quote. A paused send keeps its validation error and
+or extends a reviewed quote. After delivery, refillReview.ts distinguishes
+read failures and stale lower nonces or balances from permanent mismatches.
+Only the former retry within the approval window, before broadcast. A paused send keeps its validation error and
 is distinct from a failed refill. refillKey.ts
 defines the alarm and journal key shared with history and withdrawals.
 
@@ -83,7 +85,10 @@ restoreResult.ts restores saved hashes to pending result routes without
 replaying a transaction. Pending ERC-5792 statuses retain the submitted hash
 and chain even after the tank becomes available. Receipt completion and
 startup reconcile these records against terminal Activity. Public authorization nonces and deadlines allow
-finalized Base reads to distinguish expired unused permits. detachedRefill.ts can reconcile Activity
+finalized Base reads to distinguish expired unused permits. A Base refill also
+retains the EntryPoint nonce so withdrawalRecovery.ts can locate a missing
+receipt after finality. The same UserOperation, paymaster and debit checks
+apply to the recovered receipt. detachedRefill.ts can reconcile Activity
 after a browser restart without recreating an approval. The session job
 survives lock. A submitted refill can finish without vault access until
 the earlier of two minutes or the route deadline. The wallet enforces

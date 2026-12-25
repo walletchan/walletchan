@@ -18,7 +18,7 @@ export interface BatchTransactionConfirmationProps {
   accountType?: "walletConnect" | "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus" | "impersonator";
   accountAddress: string;
   onBack: () => void;
-  onConfirmed: (submission?: Submission) => void;
+  onConfirmed: (submission?: Submission, remoteHistoryId?: string) => void;
   onRejected: () => void;
   onRejectAll: () => void;
   /** Runs before the background reject message so navigation never flashes home. */

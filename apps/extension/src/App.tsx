@@ -2896,13 +2896,14 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
                   setView("main");
                 }
               }}
-              onConfirmed={() => {
+              onConfirmed={(_, remoteHistoryId) => {
                 const id = selectedBatchRequest.id;
                 if (requestNavigation.current.visibleRequest !== id) return;
                 const next = requestNavigation.current.pendingBatchRequests.find(request => request.id !== id);
                 if (next) { setSelectedBatchRequest(next); return; }
                 if (selectedBatchRequest.privacyRagequitMeta) openPrivateActivity();
-                openSubmittedTransaction(id, undefined, true);
+                if (batchAccountType === "walletConnect") openSubmittedTransaction(remoteHistoryId);
+                else openSubmittedTransaction(id, undefined, true);
                 setSelectedBatchRequest(null);
               }}
               onRejected={() => {

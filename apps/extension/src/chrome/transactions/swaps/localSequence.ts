@@ -26,6 +26,7 @@ export async function prepareLocalSwap(
   chainName: string,
   account: PrivateKeyAccount | SeedPhraseAccount | GridPlusAccount,
   chainId: number,
+  checkReview: () => void,
   gasEstimates?: SwapGasOverride[],
   refill?: RefilledSequence,
 ): Promise<PreparedLocalSwap[]> {
@@ -46,6 +47,9 @@ export async function prepareLocalSwap(
       });
       const nonce = await getNextNonce(fromAddress, chainId);
       prepared.push({ txId, pending, nonce });
+      // The nonce RPC may have outlived the quote. Release the reservation
+      // before creating any Activity entries for an expired request.
+      if (index === 0) checkReview();
       if (refill && nonce !== refill.nonce + index) throw Error("Swap nonce changed");
       if (refill && index === transactions.length - 1) continue; // Refill already owns the final Activity row.
       const gasOverride = gasEstimates?.[index];

@@ -31,6 +31,16 @@ export async function resolveWithdrawal(record: PendingUserOperation,
   const proof = record.withdrawal;
   if (!proof || record.family !== "transaction" || record.chainId !== BASE ||
       !record.txId.startsWith("tank-withdrawal:") || Date.now() <= proof.validUntil * 1000) return;
+  return resolveFinalizedOperation(record,proof,client);
+}
+
+// Shared receipt discovery only. A refill uses the signed Permit2 deadline,
+// never an absent bundler response, as its threshold for checking finality.
+export async function resolveFinalizedOperation(
+  record: Pick<PendingUserOperation,"sender" | "userOperationHash">,
+  proof: NonNullable<PendingUserOperation["withdrawal"]>,
+  client = () => getGasClient(BASE),
+): Promise<"unused" | "superseded" | UserOperationReceipt | undefined> {
   const rpc = await client();
   if (!rpc || await rpc.getChainId() !== BASE) return;
   const block = await rpc.getBlock({blockTag:"finalized"});

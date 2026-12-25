@@ -86,6 +86,7 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   const now=Date.now;
   t.after(()=>{Date.now=now;});
   let destinationNetwork = "0xa4b1";
+  let staleBalance = false, staleNonce = false, rpcDown = false;
   let beforeRefill=1n, spend=0n, nativeRefund=false, noRefundHash=false;
   let tokenRefund = false, wrongRefund = false;
   let quote:any, funded=false, checks=0, refund=0n;
@@ -140,6 +141,11 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
     const {method,params,id}=JSON.parse(String(init?.body));
     const reply=(result:unknown)=>Response.json({jsonrpc:"2.0",id,result});
     reads.push(method);
+    if (u.origin===rpc && method==="eth_getBalance" && params[1]==="latest") {
+      if (rpcDown) return new Response("Service unavailable",{status:503});
+      if (staleBalance) return reply("0x0");
+    }
+    if (u.origin===rpc && staleNonce && method==="eth_getTransactionCount") return reply("0x3");
     switch(method){
       case "eth_chainId":return reply(u.origin===rpc?destinationNetwork:"0x2105");
       case "eth_getTransactionByHash":return reply({hash:params[0],blockHash:source,from:tank,to:owner.address,value:toHex(BigInt(quote.details.currencyOut.amount))});
@@ -215,7 +221,7 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   refusals = [422];
   await Promise.all([getGasTankBalance("a"), estimateBalance(client,42161,owner.address)]);
   reads.length = 0;
-  const q=await quoteRefill(pending.id, undefined, "2000000000000");
+  let q=await quoteRefill(pending.id, undefined, "2000000000000");
   assert.equal(outputs.length, 2);
   assert.ok(BigInt(outputs[1]) > BigInt(outputs[0]));
   assert.equal(await refillSize(), "0.25");
@@ -234,6 +240,20 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   destinationNetwork = "0xa4b1";
   reads.length = 0;
   beforeRefill=0n; // A smaller balance still covers this request with the quoted refill.
+  const set = chrome.storage.local.set;
+  chrome.storage.local.set = (async (values: Record<string,unknown>) => {
+    if (Array.isArray(values.pendingTxRequests) && !values.pendingTxRequests.length) throw Error("Queue write failed");
+    return set.call(chrome.storage.local,values);
+  }) as typeof set;
+  try { assert.equal((await submit()).success,false); }
+  finally { chrome.storage.local.set = set; }
+  assert.equal((harness.stores.local.pendingTxRequests as any[])[0].id,pending.id);
+  assert.ok(!await getTxById(pending.id));
+  assert.equal(harness.stores.session[alarm],undefined);
+  assert.deepEqual(harness.stores.local.gasTankObservations,{});
+  assert.equal(permits.length,0);
+  refusals=[422];
+  q=await quoteRefill(pending.id, undefined, "2000000000000");
   const result = await submit(); assert.equal(result.success,true, JSON.stringify({result,unknown}));
   await saveRefillSize("0.50");
   assert.ok(reads.includes("eth_chainId"), "confirmation checks the live network");
@@ -269,8 +289,23 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   const wake={getAll:async()=>[],create:async(name:string)=>{recreated.push(name);}} as unknown as typeof chrome.alarms;
   assert.equal(checkpoint.tankSeedId, "s");
   await chrome.storage.local.set({seedGroups:[{id:"s",accountCount:1},{id:"other",accountCount:0}],gasTankSeedId:"other"});
+  staleBalance=true;
   await resumeRefills(wake);
   assert.deepEqual(recreated,[alarm]);
+  for(let i=0;i<200 && !((harness.stores.session[alarm] as any)?.meta?.destinationTxHash);i++) await new Promise(r=>setTimeout(r,10));
+  assert.equal((await getTxById(pending.id))?.gasTank?.destinationTxHash,destination);
+  const deliveredChecks=checks;
+  for(const failure of ["nonce","rpc"]) {
+    staleBalance=false;
+    staleNonce=failure==="nonce";
+    rpcDown=failure==="rpc";
+    await recoverRefill(alarm);
+    assert.equal((await getTxById(pending.id))?.status,"processing",failure);
+    assert.equal((harness.stores.session[alarm] as any)?.expiresAt,checkpoint.expiresAt);
+    assert.equal(signed.length,0);
+    assert.equal(checks,deliveredChecks);
+  }
+  rpcDown=false;
   for(let i=0;i<300 && harness.stores.session[alarm];i++) await new Promise(r=>setTimeout(r,20));
   assert.equal(signed.length,1,JSON.stringify({unknown,stage:(await getTxById(pending.id))?.gasTank?.stage}));
   assert.equal(await recoverTransactionAddress({serializedTransaction:signed[0]}),owner.address);
@@ -310,7 +345,7 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
       job.step="prepared";
       await chrome.storage.local.set({pendingTxRequests:[job.pending]});
     }
-    await addTxToHistory({id:job.pending.id,tx:pending.tx,chainId:42161,chainName:"Arbitrum",origin:"WalletChan",
+    await addTxToHistory({id:job.pending.id,tx:{...pending.tx,nonce:checkpoint.nonce},chainId:42161,chainName:"Arbitrum",origin:"WalletChan",
       status:"processing",createdAt:Date.now(),favicon:null,gasTank:job.meta});
     await chrome.storage.local.set({gasTankObservations:{[alarm]:{...durable[alarm],id:job.pending.id,step:job.step}}});
     await chrome.storage.session.set({[alarm]:job});

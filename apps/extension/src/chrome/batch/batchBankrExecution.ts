@@ -18,7 +18,7 @@ export async function handleConfirmBatchTransaction(
   feePaymentToken?: "native" | "token",
   feePaymentQuoteId?: string,
   reviewedRemoteMode?: string,
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; error?: string; remoteHistoryId?: string }> {
   if (processingBundleIds.has(bundleId)) {
     return { success: false, error: "Bundle already being processed" };
   }

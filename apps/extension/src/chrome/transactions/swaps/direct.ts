@@ -110,11 +110,14 @@ export async function handleExecuteSwapDirect(
   if (refill && rpcUrl !== refill.rpcUrl) throw Error("Swap network changed");
   const checkReview = swapReviewGuard(transactions);
   const assertCurrent = () => { checkReview(); refill?.assertCurrent(); };
+  // Resolving the signer and network can outlive an otherwise valid review.
+  checkReview();
   const prepared = await prepareLocalSwap(
     transactions,
     chainName,
     account,
     chainId,
+    checkReview,
     gasEstimates,
     refill,
   );

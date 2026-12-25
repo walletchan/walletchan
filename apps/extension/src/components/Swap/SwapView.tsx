@@ -250,6 +250,7 @@ function SwapView({
         batchedTx={prepared.preparedBatchTx ?? undefined}
         eip7702Delegate={prepared.prepared7702?.needsAuth ? prepared.prepared7702.delegate : undefined}
         eip7702OnchainDelegate={prepared.prepared7702?.needsAuth ? prepared.prepared7702.onchainDelegate : undefined}
+        submissionError={prepared.quoteExpired ? "Quote expired." : undefined}
         onConfirm={prepared.confirm}
         onCancel={prepared.cancel} onRefreshQuote={() => { void prepared.stagePlan(prepared.initialFeeToken); }}
         initialFeeToken={prepared.initialFeeToken}

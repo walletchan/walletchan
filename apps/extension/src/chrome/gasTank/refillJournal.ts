@@ -10,7 +10,7 @@ export type Observation = {
   internal?: boolean; validBefore?: number; authorizationNonce?: string;
   sequenceLength?: number; leg?: number;
   id: string; batch?: boolean; tank: Hex; requestId: Hex; before: string; debit: string;
-  baseOp?: Hex; baseMaxFee?: string; step: "prepared" | "submitted" | "broadcasting";
+  baseOp?: Hex; baseNonce?: Hex; baseMaxFee?: string; step: "prepared" | "submitted" | "broadcasting";
 };
 const storageKey = "gasTankObservations";
 export async function observations(): Promise<Record<string,Observation>> {

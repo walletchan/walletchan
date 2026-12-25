@@ -32,8 +32,11 @@ For ordinary single transactions Ledger, Keycard Shell, Trezor and GridPlus
 sign on the device before the refill. Keep the signing surface open through
 approval. Once the request enters Activity, the device can disconnect.
 The worker rechecks nonce, fees and authorization after delivery and
-broadcasts the exact approved bytes. Unlock before the two-minute deadline
-if the wallet locks. A browser restart discards the approval.
+broadcasts the exact approved bytes. Locking the wallet keeps the signed request
+available until its original deadline. A browser restart discards the approval.
+After delivery, a failed RPC read or lagging balance or nonce triggers another
+check within that deadline. The worker never replays the refill. A failed
+queue handoff removes the unsent Activity row so the prompt can be retried.
 
 Local seed and imported-key accounts can select Gas Tank on supported mainnets for
 ordinary transactions, WalletConnect sends, swaps, bridges and single or

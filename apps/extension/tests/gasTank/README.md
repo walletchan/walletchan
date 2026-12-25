@@ -1,5 +1,6 @@
 # Gas Tank tests
 
+baseRecovery.test.ts covers missing Pimlico receipts after restart without replay.
 baseExecutionFixture.ts drives the Base batch with synthetic RPC and device responses.
 baseExecution.test.ts uses an imported key. hardwareExecution.test.ts checks
 device rejection, pre-signing, session-only recovery, expiry, changed fields
@@ -65,3 +66,7 @@ the original nonce and probe ERC-7821 support once per confirmation.
 The bridge case in refillExecution.test.ts continues without a UI or alarm after
 a transient Relay outage and delivery beyond ten seconds. Recovery cases
 distinguish nonce, gas fee and RPC changes from an expired approval.
+
+refillExecution.test.ts covers failed queue writes, recovery after stale
+balance and nonce reads, and RPC outages after delivery. Retries preserve
+the deadline and consume the original signed transaction once.

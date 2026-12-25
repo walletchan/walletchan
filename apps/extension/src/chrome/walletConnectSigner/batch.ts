@@ -42,6 +42,8 @@ export async function confirmRemoteBatch(pending: PendingBatchTxRequest) {
     return { success: false, error: "Batch progress changed. Check Activity." };
   }
   let submitted: BundleStatus["remoteSequence"];
+  // Native/atomic phone batches may never produce a local transaction row.
+  let remoteHistoryId: string | undefined;
   let consumed = false;
   const lease = beginPendingRequestEffectLease("batchTransaction", id);
   if (!lease) return { success: false, error: "Wallet reset in progress" };
@@ -92,11 +94,12 @@ export async function confirmRemoteBatch(pending: PendingBatchTxRequest) {
           await updateBundleStatus(id, { receipts: [...receipts] });
         },
       });
+      remoteHistoryId = result.txIds?.at(-1);
       if (result.error) throw new Error(result.error);
       await updateBundleStatus(id, { status: BUNDLE_STATUS.CONFIRMED, remoteSequence: undefined, completedAt: Date.now() });
     }
     await writeResultToStorage("batchTxResult:" + id, { success: true, txHash: hashes.at(-1) }).then(() => finishFlight("batchTx", id)).catch(() => {});
-    return { success: true };
+    return { success: true, remoteHistoryId };
   } catch (cause) {
     let error = cause instanceof Error ? cause.message : "Connected wallet unavailable";
     if (submitted && hashes.length > receipts.length) {
@@ -109,7 +112,7 @@ export async function confirmRemoteBatch(pending: PendingBatchTxRequest) {
       void trackRemoteBundle(id);
       await writeResultToStorage("batchTxResult:" + id, { success: true, txHash });
       await finishFlight("batchTx", id);
-      return { success: true };
+      return { success: true, remoteHistoryId };
     }
     if (consumed && isWalletRejection(error)) {
       try {

@@ -73,7 +73,7 @@ async function checkedReceipt(chainId:number, hash:Hex) {
 }
 
 export async function observeRefill(job:Observation, meta:GasTankHistoryMeta, chainId:number, sender:string) {
-  const status = await (job.baseOp ? baseStatus(job.baseOp,job.tank,job.id) : relayStatus(job.requestId))
+  const status = await (job.baseOp ? baseStatus(job.baseOp,job.tank,job.id,job.baseNonce,job.validBefore) : relayStatus(job.requestId))
     .catch(error => { if (!job.validBefore || Date.now() <= job.validBefore*1000) throw error; return null; });
   if (!status?.source && !meta.sourceTxHash) {
     if (await expiredUnused(job)) {

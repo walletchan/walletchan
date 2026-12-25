@@ -50,7 +50,7 @@ export async function checkSplit(p:import("../requests/pendingTxStorage").Pendin
     throw Error("Split batch changed");
 }
 
-export async function failOriginal(id:string, error:string, observation?:Pick<Observation,"batch"|"route"|"step">) {
+export async function failOriginal(id:string, error:string, observation?:Partial<Pick<Observation,"batch"|"route"|"step">>) {
   const {batch,route} = observation ?? {};
   if (route) return failCross(route,error,observation?.step === "prepared" ? id : undefined);
   // A restart may land after the history insert but before takeRequest.

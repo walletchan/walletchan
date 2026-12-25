@@ -26,7 +26,7 @@ interface UseBatchActionsOptions {
     tankPayment?: import("@/constants/gasTank").TankPayment,
   ) => Submission;
   customRejectHandler?: () => Promise<void>;
-  onConfirmed: (submission?: Submission) => void;
+  onConfirmed: (submission?: Submission, remoteHistoryId?: string) => void;
   onRejected: () => void;
   onBeforeReject?: () => void;
   onAddedToBatch?: () => void;
@@ -152,7 +152,7 @@ export function useBatchActions({
         feePaymentToken: feePaymentToken === "native" ? "native" : "token",
         ...(feePaymentQuoteId ? { feePaymentQuoteId } : {}),
       },
-      (result: { success: boolean; error?: string } | undefined) => {
+      (result: { success: boolean; error?: string; remoteHistoryId?: string } | undefined) => {
         awaitingBatchSubmission.delete(batchRequest.id);
         const transportError = chrome.runtime.lastError?.message;
         if (wallet.settle(transportError || result?.error)) return setState("ready");
@@ -160,7 +160,7 @@ export function useBatchActions({
           if (forceInclusion && accountType === "bankr") {
             setState("forceInclusion");
           } else if (isInSidePanel) {
-            onConfirmed();
+            onConfirmed(undefined, result.remoteHistoryId);
           } else {
             setState("sent");
             setTimeout(() => window.close(), 1000);

@@ -1,3 +1,4 @@
+import { getPendingUserOperations } from "../feePayment/pendingOperations";
 import { MAX_BATCH_CALLS } from "../provider/limits";
 import { observations } from "../gasTank/refillJournal";
 import { refillKey } from "../gasTank/refillKey";
@@ -17,6 +18,14 @@ export async function cleanupStaleProcessingTxs(
   const now = Date.now();
   for (const tx of history) {
     if (tx.forceInclusionMeta) continue;
+    if (tx.status === "processing" && tx.id.startsWith("tank-withdrawal:") && !tx.txHash && tx.chainId === 8453) {
+      const op = (await getPendingUserOperations()).find(r => r.family === "transaction" && r.txId === tx.id &&
+        r.chainId === tx.chainId && r.sender.toLowerCase() === tx.tx.from.toLowerCase());
+      if (op && (!tx.userOperationHash || tx.userOperationHash === op.userOperationHash)) {
+        await updateTxInHistory(tx.id,{status:"pending",userOperationHash:op.userOperationHash,broadcastUncertain:true},"processing");
+        continue;
+      }
+    }
     if (tx.gasTank?.tank && tx.status === "processing") {
       const key = refillKey(tx.gasTank.tank);
       if ((await chrome.storage.session?.get(key))?.[key]?.pending?.id === tx.id || (await observations())[key]?.id === tx.id) continue;
@@ -28,7 +37,7 @@ export async function cleanupStaleProcessingTxs(
           ? { broadcastUncertain: true, error: "Wallet response interrupted. Check your wallet before retrying." }
           : { error: "Transaction timed out" }),
         completedAt: now,
-      });
+      }, "processing");
     }
   }
 }

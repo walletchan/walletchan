@@ -183,7 +183,7 @@ without re-reading the reusable signed delegation context.
 
 | Key               | Shape                       | Description                                                                                                      | Introduced |
 | ----------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------- |
-| `gasTankObservations` | record by tank | Receipt-only refill checkpoints with transaction ID, tank, request or operation hash, pre-refill native balance, USDC debit, Base fee limit, optional approved refund chain, recipient and currency, step and optional batch result flag, cross-dapp result IDs or swap step index and count. Prevents duplicate spending across restarts. Removed on settlement or wallet reset. | next |
+| `gasTankObservations` | record by tank | Receipt-only refill checkpoints with transaction ID, tank, request or operation hash, pre-refill native balance, USDC debit, Base fee limit, optional Base EntryPoint nonce (`baseNonce`), optional approved refund chain, recipient and currency, step and optional batch result flag, cross-dapp result IDs or swap step index and count. Prevents duplicate spending across restarts. Removed on settlement or wallet reset. | next |
 | `gasTankSeedId` | string | Active seed group ID. Optional, local and cleared by wallet reset. Missing or stale IDs use the first present group. No migration of keys, funds or history. Pending refill jobs retain their approved group ID in session storage. | next |
 | `gasTankSmallRefill` | boolean | Legacy fallback when no USD minimum is saved. True selects $0.50, absent or false selects $1.00. Cleared on wallet reset. | next |
 | `gasTankRefillUsd` | string | Device-local minimum refill in USD, saved with two decimal places. Cleared on wallet reset. | next |
@@ -268,8 +268,11 @@ Database `walletchan-history` version 4 is the authoritative transaction-history
 
 Gas Tank refills (next) add optional `gasTank` presentation data to the
 original transaction. The active session can also hold an accepted batch
-snapshot or ordered swap calls with per-step gas limits. Only result IDs
-and progress survive in the refill journal after session loss.
+snapshot or ordered swap calls with per-step gas limits. After session loss,
+only public settlement evidence and result routing survive. New Base refill
+records include the EntryPoint nonce to locate the finalized operation if
+Pimlico loses its receipt. Older observations remain readable and still
+require the bundler receipt for a landed refill. Never infer a missing nonce.
 The Activity record holds the refill stage, dollar amounts, native units,
 tank address, expiry indicator, original broadcast time and available source, destination and refund hashes.
 The wallet transaction hash continues to refer exclusively to the original

@@ -207,6 +207,10 @@ test("the open connection picker offers every account without a Safe capability 
   new Function("require", "exports", "element", "requestAnimationFrame", "document", "React", pickerCode)(
     (id: string) => {
       if (id === "react") return hooks;
+      if (id.endsWith("useBundleRanks")) return { useBundleRanks: (addresses: string[]) => {
+        assert.deepEqual(addresses, []);
+        return { access: undefined };
+      } };
       if (id.endsWith("useAccountIdentityLabels")) return { useAccountIdentityLabels: () => identities };
       if (id.endsWith("useVisibleIdentityAddresses")) return { useVisibleIdentityAddresses: () => [] };
       if (id.endsWith("useSeedGroupMap")) return { useSeedGroupMap: () => ({}) };

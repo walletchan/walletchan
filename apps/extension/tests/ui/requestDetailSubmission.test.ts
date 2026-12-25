@@ -21,6 +21,7 @@ function setup() {
     vm.runInNewContext(code, { exports, chrome, setTimeout() {}, require: (id: string) => modules[id] });
     return exports;
   }
+  modules["@/chrome/walletConnectSigner/rejection"] = load("chrome/walletConnectSigner/rejection");
   const review = load("app/hooks/useWalletConnectReview");
   modules["./useWalletConnectReview"] = modules["@/app/hooks/useWalletConnectReview"] = review;
   const navigation = load("app/hooks/useResolvedTransactionNavigation");
@@ -91,4 +92,59 @@ test("rejection navigation matches both family and ID and clears stale selection
   assert.ok(!navigateAdjacentRequest(items.slice(0,1),"crossDappBatchConfirm",selected,setters,change));
   assert.ok(!navigateAdjacentRequest(items,"txConfirm",{...selected,tx:"missing"},setters,change));
   assert.deepEqual(writes, []);
+});
+
+test("remote batch navigation uses the phone sequence row or immediate Activity fallback", async () => {
+  for (const remoteHistoryId of ["remote-uuid", undefined]) {
+    const h = setup();
+    const targets: unknown[] = [];
+    await h.submit({accountType: "walletConnect", isLocalSigningAccount: false,
+      onConfirmed: (submission?: unknown, id?: string) => targets.push([submission, id])});
+    assert.equal(h.navigation.awaitingBatchSubmission.has("bundle"), true);
+    h.reply({success: true, remoteHistoryId});
+    assert.deepEqual(targets, [[undefined, remoteHistoryId]]);
+    assert.equal(h.navigation.awaitingBatchSubmission.has("bundle"), false);
+  }
+  const app = readFileSync(new URL("../../src/App.tsx", import.meta.url), "utf8");
+  assert.match(app, /if \(batchAccountType === "walletConnect"\) openSubmittedTransaction\(remoteHistoryId\)/);
+});
+
+test("one-call direct execution stays independent from atomic staging and cleanup", () => {
+  const source = readFileSync(new URL("../../src/hooks/useBatchPlan.ts", import.meta.url), "utf8");
+  const code = ts.transpileModule(source, {compilerOptions:{
+    target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS,
+  }}).outputText;
+  for (const accountType of ["privateKey", "seedPhrase"]) {
+    const exports: Record<string, any> = {};
+    let resolved: unknown;
+    let reply!: (result: unknown) => void;
+    const react = {
+      useEffect: (effect: () => void) => effect(),
+      useState: (initial: unknown) => [initial ?? resolved, (next: unknown) => { resolved = next; }],
+    };
+    const chrome = {runtime: {sendMessage(_message: unknown, callback: typeof reply) { reply = callback; }}};
+    vm.runInNewContext(code, {exports, chrome, require: (id: string) => id === "react" ? react :
+      {supportsEoa7702Execution: () => true}});
+    const read = (chainId: number, singleDirect = true) => exports.useBatchPlan({
+      accountType, accountId: "local", chainId, requestId: "one", singleDirect,
+    });
+    assert.equal(read(1).strategy, "auto-sequential");
+    assert.equal(read(1).editingStrategy, "loading");
+    reply({success: true, delegate: "0x1234", needsAuthorization: true});
+    const eligible = read(1);
+    assert.equal(eligible.editingStrategy, "atomic-7702");
+    assert.equal(eligible.strategy, "auto-sequential");
+    assert.equal(eligible.delegate, null);
+    assert.equal(eligible.needsAuthorization, false);
+    assert.equal(read(2).editingStrategy, "loading");
+    reply({success: false});
+    assert.equal(read(2).editingStrategy, "auto-sequential");
+    assert.equal(read(1, false).strategy, "loading");
+    reply({success: true, delegate: "0x1234", needsAuthorization: true});
+    assert.equal(read(1, false).strategy, "atomic-7702");
+  }
+  const screen = readFileSync(new URL("../../src/components/BatchConfirmation/BatchTransactionConfirmation.tsx", import.meta.url), "utf8");
+  assert.match(screen, /const canSplitBatch = [^;]*calls.length > 1/);
+  assert.match(screen, /const showAddToBatch = [^;]*editingStrategy === "atomic-7702"/);
+  assert.match(screen, /batchStrategy: batchPlan.editingStrategy/);
 });

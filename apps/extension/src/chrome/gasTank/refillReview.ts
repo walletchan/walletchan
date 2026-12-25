@@ -22,8 +22,12 @@ import { BASE } from "./policy";
 import { relayQuote } from "./relay";
 import { refillSize } from "./refillPreference";
 
+// Only a failed read or a lagging chain view can defer a funded send.
+// Authorization, simulation and plan errors must never enter this path.
+export class RefillReadPending extends Error {}
+
 export async function validateOriginal(p: PendingTxRequest, gas: GroupGas, nonce: number | undefined,
-  refill: bigint, funded: boolean, group?:Group) {
+  refill: bigint, funded: boolean, group?:Group, reviewedRpc?: string) {
   await checkSplit(p);
   const pinned = await resolvePinnedAccount(p);
   const { tx } = p;
@@ -35,16 +39,24 @@ export async function validateOriginal(p: PendingTxRequest, gas: GroupGas, nonce
       !authorized)
     throw Error("Request changed");
   const [chain, client] = await Promise.all([getStoredResolvedChainById(tx.chainId), getGasClient(tx.chainId)]);
-  if (!client || !chain || (chain.hidden && tx.chainId !== BASE) || chain.isCustom || await client.getChainId() !== tx.chainId)
+  if (reviewedRpc && chain && chain.rpcUrl !== reviewedRpc) throw Error("Endpoint changed");
+  const read = async <T>(request: Promise<T>) => {
+    try { return await request; }
+    catch (error) {
+      if (!funded) throw error;
+      throw new RefillReadPending("RPC read failed");
+    }
+  };
+  if (!client || !chain || (chain.hidden && tx.chainId !== BASE) || chain.isCustom || await read(client.getChainId()) !== tx.chainId)
     throw Error("Network changed");
   const address = getAddress(tx.from);
   const [balance, current, block, code] = await Promise.all([
-    client.getBalance({address}),
-    client.getTransactionCount({address, blockTag: "pending"}),
-    client.getBlock({ blockTag: "latest" }),
+    read(client.getBalance({address})),
+    read(client.getTransactionCount({address, blockTag: "pending"})),
+    read(client.getBlock({ blockTag: "latest" })),
     group && validateGroup(group, chain.rpcUrl).then(async delegate => {
       if (!delegate) return;
-      const bytecode = await client.getCode({address:delegate});
+      const bytecode = await read(client.getCode({address:delegate}));
       if (!bytecode || bytecode === "0x") throw Error("Delegate unavailable");
       return bytecode;
     }),
@@ -55,12 +67,18 @@ export async function validateOriginal(p: PendingTxRequest, gas: GroupGas, nonce
   const sequential = group?.review.kind === "swap" && group.review.sequential === true;
   if (sequential !== !!gas.legs) throw Error("Gas plan changed");
   const maximum = maximumGasCost(gas);
-  // Only count the approved refill before delivery. Afterwards it is already in the balance.
-  if (refillCoverage(balance,value,funded ? 0n : refill,gas,maximum))
-    throw Error(balance < value || value < 0n ? "Insufficient transfer balance" : "Refill no longer applicable");
-  if (nonce !== undefined && current !== nonce) throw Error("Nonce changed");
   if (limit < 21000n || fee <= 0n || tip < 0n || fee < (block.baseFeePerGas ?? 0n) + tip)
     throw Error("Gas fee changed");
+  if (nonce !== undefined && current !== nonce) {
+    if (funded && current < nonce) throw new RefillReadPending("Nonce changed");
+    throw Error("Nonce changed");
+  }
+  // After delivery the RPC may still return the pre-refill balance. Never
+  // add a presumed credit to a live read or submit until it covers the fee.
+  if (refillCoverage(balance,value,funded ? 0n : refill,gas,maximum)) {
+    if (funded && value >= 0n) throw new RefillReadPending("Refill no longer applicable");
+    throw Error(balance < value || value < 0n ? "Insufficient transfer balance" : "Refill no longer applicable");
+  }
   if (gas.legs && group) await simulateSequence(client,group,gas.legs,block.baseFeePerGas ?? 0n);
   else await client.call({ account: address, to: getAddress(tx.to!), data: (tx.data || "0x") as `0x${string}`,
     value:transfer, gas: limit, maxFeePerGas: fee, maxPriorityFeePerGas: tip,

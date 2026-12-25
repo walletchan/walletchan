@@ -56,12 +56,12 @@ export async function addTxToHistory(
 /** Recovery-facing name for the repository's idempotent add primitive. */
 export const addTxToHistoryIfAbsent = addTxToHistory;
 export async function updateTxInHistory(
-  txId: string,
-  updates: Partial<CompletedTransaction>,
+  txId: string, updates: Partial<CompletedTransaction>,
+  expectedStatus?: CompletedTransaction["status"],
 ): Promise<void> {
   return withStorageLock(TX_HISTORY_LOCK_KEY, async () => {
     const current = await readHistoryTransaction(txId, true);
-    if (!current) return;
+    if (!current || (expectedStatus && current.status !== expectedStatus)) return;
     updates = reconcileRefillStage(current, updates);
     const protectedUpdates = Object.prototype.hasOwnProperty.call(updates, "gasData")
       ? {

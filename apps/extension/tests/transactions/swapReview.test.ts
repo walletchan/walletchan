@@ -51,6 +51,7 @@ test("reviewed swaps stop at the irreversible boundary", async (t) => {
     export const attachClearSignedMetaToHistory = () => {}, processingBundleIds = new Set(),
       activeAbortControllers = new Map(), assertLocalAccountEffectBinding = () => {};
     export const fetchNonceFromRpc = async () => {
+      s.onNonceRead?.();
       if (s.failNonce && s.rows.length) throw Error("Nonce unavailable");
       return {nonce: 8};
     };
@@ -242,6 +243,17 @@ test("reviewed swaps stop at the irreversible boundary", async (t) => {
         assert.equal(s.sent.length, 0);
         assert.equal(await next(), 8);
         assert.ok(s.rows.slice(s.failUpdate ? 1 : 0).every((row: any) => row.status === "failed"));
+      }
+    });
+    await t.test(type + " expiry during preparation creates no Activity row or nonce gap", async () => {
+      for (const duringRead of [false, true]) {
+        const plan = reset(type);
+        if (duringRead) s.onNonceRead = expire;
+        else expire();
+        await assert.rejects(direct(plan.originalTransactions, "Base"), /expired/);
+        assert.equal(s.signs, 0);
+        assert.deepEqual(s.rows, []);
+        assert.equal(await next(), 8);
       }
     });
     await t.test(type + " rechecks after local signing and releases unused nonces", async () => {

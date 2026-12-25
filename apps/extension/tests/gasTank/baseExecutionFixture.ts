@@ -13,7 +13,7 @@ const tank = "0x6564dC6dD4d02A0Dd13bE03E9C9AFE4442a9762F";
 const source = "0x"+"34".repeat(32);
 
 
-export async function exerciseBase(t:import("node:test").TestContext, device:boolean, rejectOriginal = false) {
+export async function exerciseBase(t:import("node:test").TestContext, device:boolean, rejectOriginal = false, lostReceipt = false) {
   const pending = { id:"refill-test", accountId:"a", accountAddress:owner.address, accountType:device?"ledger":"privateKey",
     tx:{from:owner.address,chainId:8453,to:"0xCD8a6B04d43c9f12E1319603Ab73881A30dF7a21",value:"0x0",data:"0xabcdef01"},
     trustedInternal:true, origin:"WalletChan", chainName:"Base", favicon:null, timestamp:Date.now() };
@@ -94,7 +94,17 @@ export async function exerciseBase(t:import("node:test").TestContext, device:boo
       case "eth_getCode": return reply(code);
       case "eth_chainId": return reply("0x2105");
       case "eth_getTransactionCount": return reply(params[0].toLowerCase() === tank.toLowerCase() ? nonce : "0x4");
-      case "eth_call": return reply(toHex(params[0].data.startsWith("0x70a08231") ? balance :
+      case "eth_getLogs":
+        assert.equal(params[0].fromBlock,"0x100");
+        return reply([{address:ENTRY_POINT_V07,transactionHash:source,blockNumber:"0x100",removed:false,
+          topics:[toEventSelector("UserOperationEvent(bytes32,address,address,uint256,bool,uint256,uint256)"),
+            getPackedUserOperationHash(sent,8453),padHex(tank),padHex(PAYMASTER)],
+          data:encodeAbiParameters(parseAbiParameters("uint256,bool,uint256,uint256"),[0n,true,1n,1n])}]);
+      case "eth_call":
+        if (lostReceipt && funded && params[0].to.toLowerCase()===ENTRY_POINT_V07.toLowerCase())
+          return reply(toHex(params[1]==="0x100" ? 1n : 0n,{size:32}));
+        if (lostReceipt && funded) return reply("0x"+"ff".repeat(32)); // used Permit2 bitmap
+        return reply(toHex(params[0].data.startsWith("0x70a08231") ? balance :
         params[0].data.startsWith("0xdd62ed3e") ? allowance : 0n, { size: 32 }));
       case "pimlico_getTokenQuotes": return reply({ quotes: [{
         token: USDC, paymaster: PAYMASTER, postOpGas: "0x64", exchangeRate: "0xde0b6b3a7640000",
@@ -111,12 +121,13 @@ export async function exerciseBase(t:import("node:test").TestContext, device:boo
         sent = params[0];
         return reply(getPackedUserOperationHash(sent, 8453));
       case "eth_getUserOperationReceipt":
+        if (lostReceipt) return reply(null);
         if (!funded) throw Error("Mock disconnect");
         return reply({userOpHash:getPackedUserOperationHash(sent,8453),sender:tank,nonce,success:!failedRefill,
           actualGasCost:"0x1",actualGasUsed:"0x1",receipt:{transactionHash:source}});
       case "eth_getBalance":return reply(toHex(nativeBalance + (funded ? BigInt(quote.details.currencyOut.amount) : 0n)));
       case "eth_getStorageAt":return reply(toHex(0n,{size:32}));
-      case "eth_getBlockByNumber":return reply({baseFeePerGas:"0x1",number:"0x100",transactions:[]});
+      case "eth_getBlockByNumber":return reply({baseFeePerGas:"0x1",timestamp:toHex(Math.floor(Date.now()/1000)),number:"0x100",transactions:[]});
       case "eth_getTransactionReceipt":
         if(params[0]===source) return reply({status:"0x1",transactionHash:source,logs:[{
           address:USDC,topics:[toEventSelector("Transfer(address,address,uint256)"),
@@ -228,6 +239,24 @@ export async function exerciseBase(t:import("node:test").TestContext, device:boo
   }
   await cache.clearAllAuthState();
   funded=true;
+  assert.equal(durable[alarm].baseNonce,sent.nonce);
+  if (lostReceipt) {
+    const now=Date.now;
+    Date.now=()=>(checkpoint.validBefore+30)*1000;
+    t.after(()=>{ Date.now=now; });
+    await chrome.storage.session.remove(alarm);
+    await recoverRefill(alarm);
+    const recovered=await getTxById(pending.id);
+    assert.equal(recovered?.gasTank?.sourceTxHash,source,JSON.stringify(reads));
+    assert.equal(recovered?.gasTank?.baseGasUsd,"0.0001");
+    assert.equal(recovered?.gasTank?.stage,"paused");
+    assert.equal(recovered?.status,"failed");
+    assert.equal(signed.length,0);
+    assert.equal(broadcasts,1);
+    assert.deepEqual(harness.stores.local.gasTankObservations,{});
+    assert.deepEqual(harness.stores.local.pendingUserOperations,[]);
+    return;
+  }
   await Promise.all([recoverRefill(alarm),recoverRefill(alarm)]);
   assert.equal(signed.length,1,JSON.stringify({unknown,stage:(await getTxById(pending.id))?.gasTank?.stage}));
   assert.equal(await recoverTransactionAddress({serializedTransaction:signed[0]}),owner.address);
@@ -256,7 +285,7 @@ export async function exerciseBase(t:import("node:test").TestContext, device:boo
       if(mode==="data") job.pending.tx.data="0x12345678";
       if(mode==="missing") delete job.deviceApproval;
       failedRefill=mode==="failed";
-      await addTxToHistory({id,tx:job.pending.tx,chainId:8453,chainName:"Base",origin:"WalletChan",
+      await addTxToHistory({id,tx:{...job.pending.tx,nonce:checkpoint.nonce},chainId:8453,chainName:"Base",origin:"WalletChan",
         status:"processing",createdAt:Date.now(),favicon:null,gasTank:job.meta});
       await chrome.storage.local.set({gasTankObservations:{[alarm]:{...durable[alarm],id}}});
       await chrome.storage.session.set({[alarm]:job});

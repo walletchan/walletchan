@@ -21,7 +21,7 @@ import { processLocalTransactionInBackground, type LocalSigningAccount } from ".
 import { approvedSigner, signLocalRefill } from "./preSigned";
 import { processingTxIds } from "../transactions/runtime";
 import { withStorageLock } from "../storageLock";
-import { addTxToHistory, getTxById, updateTxInHistory } from "../txHistoryStorage";
+import { addTxToHistory, discardUnbroadcastTx, getTxById, updateTxInHistory } from "../txHistoryStorage";
 import type { GasTankHistoryMeta } from "../history/gasTankTypes";
 import { withdrawalState } from "./review";
 import { clearTankBalance, readTankUsdc } from "./balance";
@@ -29,7 +29,7 @@ import { basePricing, prepareBaseRefill } from "./baseRefill";
 import { BASE } from "./policy";
 import { PREFIX } from "./execute";
 import { postPermit } from "./relay";
-import { consumeRefill, validateOriginal } from "./refillReview";
+import { consumeRefill, RefillReadPending, validateOriginal } from "./refillReview";
 import { assertTank, authorizeRefill, checkRefillSource } from "./snapshot";
 
 import { REFILL_ALARM_MINUTES, refillKey as keyFor, REFILL_PREFIX as prefix } from "./refillKey";
@@ -62,15 +62,15 @@ type Job = {
   deviceApproval?: Hex;
   signedCalls?: Hex[];
   validBefore?: number; authorizationNonce?: string; leg?: number; group?: Group; pending: PendingTxRequest; gas: GasOverrides; nonce: number; rpcUrl: string;
-  baseOp?: Hex; baseMaxFee?: string; debit: string; before: string; expiresAt: number; started: number; requestId: Hex;
+  baseOp?: Hex; baseNonce?: Hex; baseMaxFee?: string; debit: string; before: string; expiresAt: number; started: number; requestId: Hex;
   meta: GasTankHistoryMeta & { tank: Hex; wei: string };
   step: "prepared" | "submitted" | "broadcasting";
 };
 function observation(job:Job):Observation {
-  const {requestId,before,debit,baseOp,baseMaxFee,step} = job;
+  const {requestId,before,debit,baseOp,baseNonce,baseMaxFee,step} = job;
   const review = job.group?.review;
   const route = review?.kind === "crossDapp" ? createCrossDappBatchResultRoute(review.snapshot) : undefined;
-  return {refund:job.refund,internal:review?.kind === "swap",validBefore:job.validBefore,authorizationNonce:job.authorizationNonce,id:job.pending.id,route,sequenceLength:job.gas.legs?.length,leg:job.leg,batch:job.group?.review.kind === "batch",tank:job.meta.tank,requestId,before,debit,baseOp,baseMaxFee,step};
+  return {refund:job.refund,internal:review?.kind === "swap",validBefore:job.validBefore,authorizationNonce:job.authorizationNonce,id:job.pending.id,route,sequenceLength:job.gas.legs?.length,leg:job.leg,batch:job.group?.review.kind === "batch",tank:job.meta.tank,requestId,before,debit,baseOp,baseNonce,baseMaxFee,step};
 }
 async function save(job:Job) {
   await checkpoint(observation(job));
@@ -153,12 +153,14 @@ async function reconcile(job: Job, lease: PendingRequestEffectLease) {
   let source;
   try {
     await checkCheckpoint();
-    source = await validateOriginal(pending,job.gas,job.nonce,BigInt(meta.wei),true,job.group);
+    if (row.tx.nonce !== undefined && row.tx.nonce !== job.nonce + (job.gas.legs?.length ?? 1) - 1)
+      throw Error("Nonce changed");
+    source = await validateOriginal(pending,job.gas,job.nonce,BigInt(meta.wei),true,job.group,job.rpcUrl);
   } catch (error) {
     if (Date.now() >= job.expiresAt) return stop(job,true);
+    if (error instanceof RefillReadPending) return schedulePoll(job);
     return stop(job,true,tankError(error,"Couldn’t verify the transaction after refill."));
   }
-  if (source.rpcUrl !== job.rpcUrl) return stop(job,true,"The network RPC changed after confirmation.");
   const raw = job.deviceApproval;
   const device = isHardwareAccountType(source.account.type);
   const signer = !device && !raw && job.signedCalls
@@ -298,7 +300,7 @@ export async function acceptRefill(id: string, pending: PendingTxRequest, gas: G
     const job: Job = {
       refund:q.refundCurrency ? {chainId:intent.chainId,recipient:intent.recipient,currency:q.refundCurrency} : undefined,
       tankSeedId: tank.group, deviceApproval:device?.raw, signedCalls, validBefore:q.validBefore,authorizationNonce:q.authorizationNonce,group, pending, gas, nonce:source.nonce, rpcUrl: source.rpcUrl, before:String(source.balance),
-      baseOp:batch?.hash, baseMaxFee:batch?.maxFee.toString(), debit:String(q.amount-q.gasCap), started, expiresAt: Math.min(started + APPROVAL_MS,group?.deadline ?? Infinity), requestId:q.requestId, step:"prepared",
+      baseOp:batch?.hash, baseNonce:batch?.nonce, baseMaxFee:batch?.maxFee.toString(), debit:String(q.amount-q.gasCap), started, expiresAt: Math.min(started + APPROVAL_MS,group?.deadline ?? Infinity), requestId:q.requestId, step:"prepared",
       meta: { stage:"refilling", refillUsd:intent.usd, relayFeeUsd:formatUnits(q.fee,6),
         tank:tank.address, wei:intent.wei } };
     const lease = beginPendingRequestEffectLease(family(group),pending.id);
@@ -311,7 +313,19 @@ export async function acceptRefill(id: string, pending: PendingTxRequest, gas: G
         chainId:intent.chainId, chainName:pending.chainName, origin:pending.origin, favicon:pending.favicon,
         parentBundleId:pending.parentBundleId,bundleIndex:pending.bundleIndex,
         accountId:pending.accountId, accountType:pending.accountType, gasTank:job.meta, functionName});
-      await takeRequest(pending.id,group);
+      try {
+        await takeRequest(pending.id,group);
+      } catch (error) {
+        // A failed queue write leaves the request available for another review.
+        // If removal committed before a later effect failed, resolve its caller.
+        try {
+          if (group?.review.kind !== "crossDapp" && !await stillPending(pending.id,group))
+            await failOriginal(pending.id,"Request handoff failed",{batch:group?.review.kind === "batch"});
+        } finally {
+          await discardUnbroadcastTx(pending.id,{tank:tank.address,started});
+        }
+        throw error;
+      }
     } catch (error) {
       lease.release();
       await forget(job);

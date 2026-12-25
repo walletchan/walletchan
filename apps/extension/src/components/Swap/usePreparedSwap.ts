@@ -1,6 +1,6 @@
 import { applyNativeMax } from "./nativeMax";
 import type { FeePaymentTokenId } from "@/chrome/feePayment/tokens";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatUnits } from "viem";
 import { useSwapPriceImpactDecision } from "./useSwapPriceImpactDecision";
 import type { GasEstimate } from "@/chrome/gasEstimation";
@@ -66,6 +66,16 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
   const [swapGasEstimates, setSwapGasEstimates] =
     useState<GasEstimate[] | null>(null);
   const [swapGasValid, setSwapGasValid] = useState(true);
+
+  const deadline = preparedTransactions?.reduce(
+    (earliest, entry) => Math.min(earliest, entry.reviewExpiresAt ?? Infinity), Infinity,
+  ) ?? Infinity;
+  const [expiredId, setExpiredId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!showConfirmation || !preparedRequestId || !Number.isFinite(deadline) || options.rescueRecipient) return;
+    const timer = setTimeout(() => setExpiredId(preparedRequestId), Math.max(0, deadline - Date.now()));
+    return () => clearTimeout(timer);
+  }, [showConfirmation, preparedRequestId, deadline, options.rescueRecipient]);
 
   const preparedSellAmount = preparedQuote && options.sellToken
     ? formatUnits(BigInt(preparedQuote.sellAmount), options.sellToken.decimals)
@@ -199,6 +209,11 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
     if (submittingRef.current || !preparedTransactions?.length || !preparedRequestId ||
       activeRequestRef.current !== preparedRequestId || impactBlockedRef.current) return;
     if (options.rescueRecipient || preparedTransactions.some(entry => entry.rescueOutput) || options.accountType === "safeBunker") return; // These reviews own signing and submission.
+    // Timers can be delayed in a background tab.
+    if (Date.now() >= deadline || expiredId === preparedRequestId) {
+      setExpiredId(preparedRequestId);
+      return;
+    }
     submittingRef.current = true;
     setIsSubmitting(true);
     try {
@@ -257,6 +272,8 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
 
   return {
     isSubmitting,
+    quoteExpired: !isSubmitting && !!preparedRequestId && !options.rescueRecipient &&
+      (expiredId === preparedRequestId || Date.now() >= deadline),
     repricing: isSubmitting && showConfirmation && !activeRequestRef.current,
     showConfirmation,
     preparedTransactions,

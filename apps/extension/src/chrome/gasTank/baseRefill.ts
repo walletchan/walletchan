@@ -11,6 +11,7 @@ import { baseGasCap, verifyBaseQuote } from "./baseQuote";
 import { tankCredit } from "./fundingProof";
 import { BASE, PAYMASTER, USDC } from "./policy";
 import { refillKey } from "./refillKey";
+import { resolveFinalizedOperation } from "./withdrawalRecovery";
 import { observations } from "./refillJournal";
 import type { RefillReview } from "./refillReview";
 import { withdrawalClient, withdrawalState, type Review } from "./review";
@@ -42,7 +43,7 @@ export async function prepareBaseRefill(q: RefillReview, basePermit: Hex,
   const userOperation = await signReviewedWithdrawal({tank, raw, intent, expiresAt, basePermit, amount, balance,
     allowance, prepared, needsAuthorization, eoaNonce, rpcUrl:state.chain.rpcUrl});
   return {
-    hash:getPackedUserOperationHash(userOperation,BASE), maxFee:prepared.maximumTokenCost,
+    nonce:userOperation.nonce, hash:getPackedUserOperationHash(userOperation,BASE), maxFee:prepared.maximumTokenCost,
     submit: (beforeBroadcast: () => Promise<() => void>) => submitUserOperationRecoverably({
       client,userOperation,beforeBroadcast,
       record:{version:1,family:"gasTankRefill",txId:q.pending.id,sender:tank.address,chainId:BASE},
@@ -50,8 +51,14 @@ export async function prepareBaseRefill(q: RefillReview, basePermit: Hex,
   };
 }
 
-export async function baseStatus(hash:Hex, sender:Address, id:string) {
-  const bundlerReceipt = await withdrawalClient().getUserOperationReceipt(hash);
+export async function baseStatus(hash:Hex, sender:Address, id:string, nonce?:Hex, validUntil?:number) {
+  let bundlerReceipt = await withdrawalClient().getUserOperationReceipt(hash).catch(() => null);
+  if (!bundlerReceipt && nonce && validUntil && Date.now() > validUntil * 1000) {
+    const result = await resolveFinalizedOperation({sender,userOperationHash:hash},{nonce,validUntil});
+    // Permit2 remains authoritative for unused authorizations. Only an exact
+    // EntryPoint match supplies a candidate for receipt and debit verification.
+    if (typeof result === "object") bundlerReceipt = result;
+  }
   if (!bundlerReceipt) return {failed:false};
   // Verify the EntryPoint event and tank debit against the very same RPC receipt.
   const client = await getGasClient(BASE);

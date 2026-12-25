@@ -20,7 +20,13 @@ function harness(accountType = "privateKey", isBridge = false) {
   let failRefresh = false;
   let buyAmount = "80";
   let sellAmount = "100";
+  let timer: { run: () => void; delay: number } | undefined;
   const react = {
+    useEffect(effect: () => void | (() => void)) {
+      const index = cursor++;
+      slots[index]?.();
+      slots[index] = effect();
+    },
     useRef(value: unknown) {
       const index = cursor++;
       return slots[index] ??= { current: value };
@@ -58,7 +64,9 @@ function harness(accountType = "privateKey", isBridge = false) {
     vm.runInNewContext(ts.transpileModule(source, {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     }).outputText, {
-      exports, crypto: { randomUUID },
+      setTimeout(run: () => void, delay: number) { return timer = { run, delay }; },
+      clearTimeout() { timer = undefined; },
+      exports, Date, crypto: { randomUUID },
       require: (name: string) => {
         assert.ok(name in mocks, `Unexpected dependency: ${name}`);
         return mocks[name];
@@ -87,7 +95,7 @@ function harness(accountType = "privateKey", isBridge = false) {
     return result;
   };
   return {
-    render, options,
+    render, options, timer: () => timer,
     quote(buy: string, sell = "100") { buyAmount = buy; sellAmount = sell; },
     failRefresh() { failRefresh = true; },
     counts: () => ({ executions, proposals, preparations }),
@@ -115,6 +123,28 @@ for (const account of ["privateKey", "seedPhrase", "bankr", "ledger", "trezor", 
     assert.equal(h.counts().executions + h.counts().proposals, 1, "consumed review cannot submit twice");
   });
 }
+
+test("expired local reviews require refresh even when the tab timer was suspended", async t => {
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  for (const bridge of [false, true]) {
+    const h = harness(bridge ? "seedPhrase" : "privateKey", bridge);
+    h.quote("99");
+    await h.render().stagePlan();
+    const old = h.render();
+    assert.equal(old.quoteExpired, false);
+    assert.equal(h.timer()?.delay, 90_000);
+    now += 90_000;
+    if (bridge) h.timer()?.run(); // The swap case simulates a background tab with a delayed timer.
+    await old.confirm("native", null);
+    assert.equal(h.counts().executions, 0);
+    assert.equal(h.render().quoteExpired, true);
+    await h.render().stagePlan();
+    assert.equal(h.render().quoteExpired, false);
+    await h.render().confirm("native", null);
+    assert.equal(h.counts().executions, 1);
+  }
+});
 
 test("bridge refresh resets acknowledgement even for identical amounts and rejects stale callbacks", async () => {
   const h = harness("seedPhrase", true);

@@ -165,12 +165,25 @@ test("withdrawal pins the exact transfer, authority and fee before one recoverab
   assert.equal(history.rows[0].status, "pending");
   const {resumePendingFeePaymentOperations}=await import("../../src/chrome/feePayment/recovery");
   const {getPendingUserOperations}=await import("../../src/chrome/feePayment/pendingOperations");
-  assert.equal((await getPendingUserOperations())[0].withdrawal?.validUntil,expiry);
+  const [record] = await getPendingUserOperations();
+  assert.equal(record.withdrawal?.validUntil,expiry);
+  // Simulate closing the browser after dispatch but before the pending row is written.
+  const {cleanupStaleProcessingTxs,updateTxInHistory,getTxById} = await import("../../src/chrome/txHistoryStorage");
+  await updateTxInHistory(record.txId,{status:"processing",userOperationHash:undefined,createdAt:clock-310000});
+  await cleanupStaleProcessingTxs();
+  const restored = await getTxById(record.txId);
+  assert.equal(restored?.status,"pending");
+  assert.equal(restored?.userOperationHash,record.userOperationHash);
+  assert.equal(restored?.broadcastUncertain,true);
+  // A stale startup sweep must not regress a newer journal or receipt update.
+  await updateTxInHistory(record.txId,{status:"failed"},"processing");
+  assert.equal((await getTxById(record.txId))?.status,"pending");
   await resumePendingFeePaymentOperations(true);
   assert.equal((await getPendingUserOperations()).length,1);
   clock=(expiry+10)*1000;
   await resumePendingFeePaymentOperations(true);
   assert.deepEqual(await getPendingUserOperations(),[]);
+  assert.equal((await getTxById(record.txId))?.error,"Withdrawal expired before execution");
   const after=await handleWithdrawal({accountId:"a",action:"history"});
   assert.ok("rows" in after && after.rows?.[0].status==="failed");
   assert.equal(broadcasts,1);
