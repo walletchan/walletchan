@@ -221,6 +221,7 @@ export function decodeSafeProposal(value: unknown): SafeProposalRecord {
       : raw.purpose === "rejection"
         ? "rejection"
         : (() => { throw new Error("Invalid Safe proposal purpose"); })(),
+    ...(typeof raw.note === "string" && raw.note && { note: raw.note.slice(0, 2000) }),
     createdAt: integer(raw.createdAt, "creation time", 1),
     updatedAt: integer(raw.updatedAt, "update time", 1),
     executionAt: raw.executionAt === undefined ? undefined : integer(raw.executionAt, "execution time", 1),
@@ -417,8 +418,8 @@ export async function replaceUnsignedSafeProposal(id: string, replacement: SafeP
       throw new Error("An identical Safe proposal already uses this nonce");
     }
     const next = [...records];
-    next[index] = decoded;
-    return { records: next, result: decoded };
+    next[index] = { ...decoded, note: current.note };
+    return { records: next, result: next[index] };
   });
 }
 
@@ -463,8 +464,8 @@ export async function replaceUnsignedSafeProposalCalls(
       throw new Error("An identical Safe proposal already exists");
     }
     const next = [...records];
-    next[index] = decoded;
-    return { records: next, result: decoded };
+    next[index] = { ...decoded, note: current.note };
+    return { records: next, result: next[index] };
   });
 }
 export async function updateSafeProposal(id: string, updater: (record: SafeProposalRecord) => SafeProposalRecord) {

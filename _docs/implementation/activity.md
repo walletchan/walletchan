@@ -39,6 +39,12 @@ Completed transactions (confirmed or failed) are stored persistently and display
 
 **See**: `src/chrome/history/types.ts` for the released `CompletedTransaction` interface and `TxStatus` type; `src/chrome/txHistoryStorage.ts` remains the compatibility import path. Each entry tracks the transaction params, origin, chain, status (processing/success/failed), timestamps, and result (txHash or error).
 
+Optional `note` text belongs to the history row. The wallet UI saves review notes
+by request ID in session storage. Each submitted row snapshots its request note
+on first insert, including separate calls and cross-dapp submissions. Later
+edits update only that row and Activity JSON includes the note. Neither the
+signing payload nor the dapp response includes it. Older rows need no migration.
+
 Grouped Send entries share a stack of up to three token logos across Activity and
 transaction details. The Activity subtitle and summary list token symbols
 in send order. Older entries use available

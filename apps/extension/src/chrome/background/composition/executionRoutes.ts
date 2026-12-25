@@ -2,6 +2,7 @@
 import { clearAllNonces } from "../../forceInclusion/nonceManager";
 import { checkPendingTxReceipt as checkPendingTxReceiptFn } from "../../forceInclusion/receiptPoller";
 import { queueAssetChangesBackfill } from "../../receiptEnrichment";
+import { transactionNote } from "../../history/notes";
 import { getSendRecipientReferences } from "../../history/sendRecipientReferences";
 import { getTransactionCalldata, resolveHistoryNftMetadata } from "../../history/detailResolution";
 import { getPendingTxRequestById } from "../../requests/pendingTxStorage";
@@ -104,6 +105,7 @@ export function composeExecutionRoutes(pending: PendingResolutionComposition) {
       getTxHistoryPage,
       getSendRecipientReferences,
       getTxHistoryItem: getTxById,
+      transactionNote,
       getTransactionCalldata,
       resolveHistoryNftMetadata,
       queueAssetChangesBackfill,

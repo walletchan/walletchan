@@ -79,7 +79,7 @@ async function refresh(id: string) {
       txHash: receipt.transactionHash, status: receipt.status === "0x1" ? "success" : "failed",
       chainId, chainName: "Chain " + chainId, origin: bundle.origin ?? "WalletConnect", favicon: null,
       createdAt: bundle.createdAt, completedAt: Date.now(), functionName: "WalletConnect batch",
-    });
+    }, id);
   }
   await updateBundleStatus(id, {
     status: result.status, atomic: result.atomic, receipts, txHashes: result.hashes,

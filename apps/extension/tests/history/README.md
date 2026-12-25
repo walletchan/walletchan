@@ -5,7 +5,7 @@ These tests mirror `src/chrome/history/`:
 - `architecture.test.ts` protects compatibility-facade identities, one-way
   dependencies, root clutter, and per-module audit budgets.
 - `repository.test.ts` protects the released `txHistory` key and shape,
-  newest-first 50-entry cap, serialized updates, notifications, stale-entry
+  newest-first 50-entry cap, serialized updates, notes on legacy and batch rows, notifications, stale-entry
   policy, case-insensitive per-account cleanup, and compact grouped Send
   icons from stored hints or older receipts.
 - `assetExtraction.test.ts` protects fungible Transfer-log filtering, numeric

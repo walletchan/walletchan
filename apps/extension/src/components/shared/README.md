@@ -4,6 +4,7 @@ This folder contains reusable wallet-aware presentation used across more than
 one feature, including account-type iconography, private-key entry UI, and the
 label-first address disclosure shared by transaction and approval surfaces.
 
+`TransactionNote.tsx` and `useDetailNote.tsx` share the note editor between request headers and transaction details.
 `AssetSelector.tsx` pairs separate token and network buttons in Send and Swap.
 `AmountControls.tsx` places the compact slider between amount and balance in Send and Swap. Multi-token rows reuse the same slider with their own limits and exact steps.
 `AdaptiveBalance.tsx` formats the balance and exposes the exact amount on hover or focus.

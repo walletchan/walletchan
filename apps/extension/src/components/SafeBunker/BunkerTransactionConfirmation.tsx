@@ -1,3 +1,4 @@
+import { ReviewActions } from "../shared/TransactionNote";
 import { useBunkerSwapPresentation } from "@/components/Swap/useBunkerSwapPresentation";
 import type { BunkerSwapContext } from "@/chrome/safeBunker/swapContext";
 import { useNativePriceUsd } from "./useNativePriceUsd";
@@ -190,7 +191,9 @@ export function BunkerTransactionConfirmation({ account, view, operation, onBack
         try { for (const item of queue) { await bunkerCommand({ type: "rejectSafeBunkerRequest", accountId: account.id, requestId: item.id }); rejected.push(item.id); } }
         finally { if (rejected.length) onRejected(rejected); }
       }, "rejectAll") : undefined} />}
-    trailing={<CopyButton label="Copy transaction JSON" value={JSON.stringify(displayedOperation.calls, null, 2)} />}
+    trailing={<ReviewActions id={operation.id}>
+      <CopyButton label="Copy transaction JSON" value={JSON.stringify(displayedOperation.calls, null, 2)} />
+    </ReviewActions>}
     outcome={<RequestIdentity origin={origin} originHostname={hostname} favicon={null} iconChipBg={iconChipBg}
       isInternalWalletChan={operation.kind === "recovery" || origin === "WalletChan"} labelOverride={operation.kind === "recovery" ? "Owner rotation" : undefined} originInitials="SAFE" />}
     financialImpactTitle={presentation ? null : <EstimatedChangesHeading chainId={view.chainId} chainName={view.chainName} />}

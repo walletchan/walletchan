@@ -8,6 +8,7 @@ export const ACTIVITY_WALLET_UI_MESSAGE_TYPES = [
   "getTxHistoryPage",
   "getSendRecipientReferences",
   "getTxHistoryItem",
+  "transactionNote",
   "getTransactionCalldata",
   "resolveHistoryNftMetadata",
   "getProcessingTxs",

@@ -1,5 +1,6 @@
 import {
   Button,
+  HStack,
   IconButton,
   Modal,
   ModalBody,
@@ -19,6 +20,7 @@ export interface TxDetailViewProps {
   isOpen: boolean;
   onClose: () => void;
   title: string;
+  trailing?: ReactNode;
   children: ReactNode;
 }
 
@@ -32,12 +34,13 @@ export default function TxDetailView({
   isOpen,
   onClose,
   title,
+  trailing,
   children,
 }: TxDetailViewProps) {
   if (presentation === "screen") {
     return (
       <AppScreen>
-        <AppHeader title={title} onBack={onClose} />
+        <AppHeader title={title} trailing={trailing} onBack={onClose} />
         <ScreenBody py={3}>{children}</ScreenBody>
       </AppScreen>
     );
@@ -59,16 +62,19 @@ export default function TxDetailView({
           justifyContent="space-between"
         >
           {title}
-          <IconButton
-            aria-label="Close"
-            icon={<CloseIcon boxSize="12px" />}
-            size="sm"
-            variant="ghost"
-            minW="36px"
-            h="36px"
-            onClick={onClose}
-            _hover={{ bg: "bg.muted" }}
-          />
+          <HStack spacing={1}>
+            {trailing}
+            <IconButton
+              aria-label="Close"
+              icon={<CloseIcon boxSize="12px" />}
+              size="sm"
+              variant="ghost"
+              minW="36px"
+              h="36px"
+              onClick={onClose}
+              _hover={{ bg: "bg.muted" }}
+            />
+          </HStack>
         </ModalHeader>
 
         <ModalBody px={4} py={3}>

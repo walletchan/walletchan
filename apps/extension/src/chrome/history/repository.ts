@@ -1,3 +1,5 @@
+import { notifyTxHistoryUpdated, TX_HISTORY_LOCK_KEY } from "./notifications";
+import { initialHistoryNote } from "./notes";
 import { reconcileRefillStage } from "./refillPolicy";
 import { withStorageLock } from "../storageLock";
 import {
@@ -10,22 +12,7 @@ import type { TxHistoryCursor, TxHistoryPage } from "./queryTypes";
 
 /** Legacy key retained only as the idempotent IndexedDB migration source. */
 export const TX_HISTORY_KEY = "txHistory";
-export const TX_HISTORY_LOCK_KEY = `history:indexeddb`;
-export function notifyTxHistoryUpdated(
-  updatedTx?: CompletedTransaction,
-  changedKeys?: string[],
-): void {
-  const message: Record<string, unknown> = { type: "txHistoryUpdated" };
-  if (updatedTx) {
-    message.txId = updatedTx.id;
-    message.ownerAddress = updatedTx.tx.from.toLowerCase();
-    message.chainId = updatedTx.chainId;
-  }
-  if (changedKeys) message.changedKeys = changedKeys;
-  chrome.runtime.sendMessage(message).catch(() => {
-    // Open extension views are optional.
-  });
-}
+export { notifyTxHistoryUpdated, TX_HISTORY_LOCK_KEY } from "./notifications";
 
 /** Compatibility read for recovery and settings; Activity uses cursor pages. */
 export async function getTxHistory(): Promise<CompletedTransaction[]> {
@@ -44,10 +31,14 @@ export async function getTxHistoryPage(options: {
 
 export async function addTxToHistory(
   tx: CompletedTransaction,
+  requestId = tx.id,
 ): Promise<CompletedTransaction> {
   return withStorageLock(TX_HISTORY_LOCK_KEY, async () => {
     const existing = await readHistoryTransaction(tx.id, true);
     if (existing) return existing;
+    // An unavailable session must never block publication of a transaction.
+    const note = tx.note ?? await initialHistoryNote(requestId).catch(() => undefined);
+    if (note) tx = { ...tx, note };
     await putHistoryTransaction(tx);
     notifyTxHistoryUpdated(tx);
     return tx;

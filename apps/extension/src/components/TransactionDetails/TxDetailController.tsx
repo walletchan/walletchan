@@ -1,3 +1,4 @@
+import { useDetailNote } from "../shared/useDetailNote";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { VStack } from "@chakra-ui/react";
 import type { CompletedTransaction } from "@/chrome/txHistoryStorage";
@@ -61,6 +62,7 @@ export function TxDetailController({
   onUnshield,
   presentation = "modal",
 }: TxDetailControllerProps) {
+  const note = useDetailNote(tx.id, tx.note);
   const { networksInfo } = useNetworks();
   const resolvedChain = getResolvedChainById(tx.chainId, networksInfo);
   const config = getChainConfig(tx.chainId);
@@ -274,7 +276,7 @@ export function TxDetailController({
       presentation={presentation}
       isOpen={isOpen}
       onClose={onClose}
-      title="Transaction details"
+      title="Transaction details" trailing={note.header}
     >
       <VStack spacing={5} align="stretch">
         <StatusHeader
@@ -283,7 +285,7 @@ export function TxDetailController({
           explorerBase={explorerBase}
           onViewExplorer={handleViewOnExplorer}
         />
-
+        {note.row}
         <BunkerOwnerRotation tx={tx} explorer={explorerBase} />
 
         {!preview.submitted && actions}

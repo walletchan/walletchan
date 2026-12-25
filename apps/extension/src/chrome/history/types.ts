@@ -120,6 +120,8 @@ export interface GasData {
 export interface CompletedTransaction {
   gasTank?: import("./gasTankTypes").GasTankHistoryMeta;
   id: string;
+  /** Local user annotation, never part of the signed transaction. */
+  note?: string;
   status: TxStatus;
   tx: TransactionParams;
   origin: string;

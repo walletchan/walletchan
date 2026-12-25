@@ -12,6 +12,7 @@ import { getResolvedChainById } from "@/lib/chains";
 import { useIconChipBg, useStripTokens } from "@/theme";
 import { AdvancedDetails } from "./AdvancedDetails";
 import { RejectActionButton } from "./ConfirmationActions";
+import { ReviewActions } from "../shared/TransactionNote";
 import { CopyButton } from "./CopyButton";
 import type { FeePaymentQuoteSummary } from "@/components/FeePaymentSelector";
 import { QueueNavigation } from "./QueueNavigation";
@@ -222,24 +223,25 @@ function TransactionConfirmation({
       title={screenTitle}
       onBack={onBack}
       trailing={
-        <CopyButton
-          label="Copy transaction JSON"
-          value={JSON.stringify(
-            {
-              from: tx.from,
-              to: tx.to || null,
-              value: review.parsedTxValue.ok
-                ? review.parsedTxValue.wei.toString()
-                : String(tx.value ?? ""),
-              data: tx.data || "0x",
-              ...(usesEditableNonce && transactionNonce.nonce !== null
-                ? { nonce: transactionNonce.nonce }
-                : {}),
-            },
-            null,
-            2,
-          )}
-        />
+        <ReviewActions id={txRequest.id}>
+          <CopyButton
+            label="Copy transaction JSON"
+            value={JSON.stringify(
+              {
+                from: tx.from,
+                to: tx.to || null,
+                value: review.parsedTxValue.ok
+                  ? review.parsedTxValue.wei.toString()
+                  : String(tx.value ?? ""),
+                data: tx.data || "0x",
+                ...(usesEditableNonce && transactionNonce.nonce !== null
+                  ? { nonce: transactionNonce.nonce }
+                  : {}),
+              },
+              null, 2,
+            )}
+          />
+        </ReviewActions>
       }
       navigation={
         totalCount > 1 ? (

@@ -87,7 +87,7 @@ export async function processSequentialLocalBatch(
         createdAt: pending.timestamp,
         accountType: account.type as "privateKey" | "seedPhrase" | "gridplus",
         functionName: fnName,
-      });
+      }, bundleId);
 
       // Snapshot clear-signed summary for the per-call activity row.
       attachClearSignedMetaToHistory(
