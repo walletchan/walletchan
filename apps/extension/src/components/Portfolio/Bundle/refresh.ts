@@ -22,8 +22,8 @@ function pause(ms: number, signal: AbortSignal) {
   });
 }
 
-const REQUEST_GAP = 3_000;
-const FALLBACK_GAP = 8_000;
+const REQUEST_GAP = 2_000;
+const MAX_JITTER = 500;
 const RATE_LIMIT_GAP = 30_000;
 
 export type RefreshAttempt = { force: boolean | readonly string[] };
@@ -44,7 +44,7 @@ export async function refreshMembers(
   signal: AbortSignal,
   fetchOne: (address: string) => Promise<PortfolioResponse>,
   publish: (progress: Progress) => void,
-  spacing = REQUEST_GAP,
+  spacing?: number,
   force: RefreshAttempt["force"] = false,
 ) {
   const { recent } = session;
@@ -74,13 +74,11 @@ export async function refreshMembers(
     if (wait > 0) await pause(wait, signal);
     if (signal.aborted) return;
     // Even a cancelled request may already have reached the server.
-    session.nextRequestAt = Date.now() + spacing;
-    let gap = spacing;
+    let gap = spacing ?? REQUEST_GAP + Math.floor(Math.random() * (MAX_JITTER + 1));
+    session.nextRequestAt = Date.now() + gap;
     try {
       const result = await fetchOne(address);
       if (signal.aborted) return;
-      // The API can return HTTP 200 via Alchemy when Zerion is throttled.
-      if (result.source === "alchemy") gap = FALLBACK_GAP;
       data.set(address, result);
       recent.delete(address);
       const timestamp = Date.now();

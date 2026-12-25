@@ -305,8 +305,10 @@ test("position filters combine networks with protocol, type, name and all asset 
   assert.equal(model.chainTotals.get(8453), -12);
 });
 
-test("even slow responses get a full pause, and fallback extends it", async (t) => {
+test("Zerion and Alchemy each get a fresh 2–2.5 second pause after the response", async (t) => {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });
+  const samples = [0, 0.9999];
+  t.mock.method(Math, "random", () => samples.shift() ?? 0);
   const calls: number[] = [];
   const pending: number[] = [];
   const run = refreshMembers(
@@ -319,19 +321,19 @@ test("even slow responses get a full pause, and fallback extends it", async (t) 
     (state) => pending.push(state.pending),
   );
   await Promise.resolve();
-  t.mock.timers.tick(2999);
+  t.mock.timers.tick(1999);
   await Promise.resolve();
   assert.equal(calls.length, 1);
   t.mock.timers.tick(1);
   await Promise.resolve();
   await Promise.resolve();
-  assert.deepEqual(calls, [1000, 8000]);
-  t.mock.timers.tick(7999);
+  assert.deepEqual(calls, [1000, 7000]);
+  t.mock.timers.tick(2499);
   await Promise.resolve();
   assert.equal(calls.length, 2);
   t.mock.timers.tick(1);
   await run;
-  assert.deepEqual(calls, [1000, 8000, 16000]);
+  assert.deepEqual(calls, [1000, 7000, 9500]);
   assert.deepEqual(pending, [3, 2, 1, 0]);
 });
 
@@ -352,7 +354,7 @@ test("switching cancels the wait but preserves cooldown, including after a 429",
   await first;
   const second = run(new AbortController().signal);
   assert.deepEqual(calls, [a]);
-  t.mock.timers.tick(3000);
+  t.mock.timers.tick(2500);
   await second;
   const retry = run(new AbortController().signal);
   t.mock.timers.tick(29999);
