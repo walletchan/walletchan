@@ -26,11 +26,13 @@ import { hasUnresolvedSafeExecution } from "./executionPolicy";
 import { reconcileSafeProposalNonceQueue } from "./proposalNonceReconciliation";
 import { replayCancelledSafeProposalRoutes } from "./proposalLifecycle";
 import { getSafeProposalNoncePosition } from "./proposalNonce";
+import { isPendingSafeProposal } from "./proposalStatus";
 
 const STORAGE_KEY = "safeSyncState";
 const LOCK_KEY = "walletchan:safe-sync";
 const MAX_MARKERS = 1_000;
 const INTERVAL_MS = 2 * 60_000;
+const IDLE_VERIFICATION_MS = 24 * 60 * 60_000;
 const ALARM_NAME = "walletchan-safe-sync";
 const STALE_EFFECT_MS = 5 * 60_000;
 
@@ -53,12 +55,24 @@ function decode(value: unknown): SyncState {
   return { version: 1, lastSuccessfulSync: parseMap((value as any).lastSuccessfulSync), notificationMarkers: parseMap((value as any).notificationMarkers) };
 }
 
-async function updateSyncState(mutator: (state: SyncState) => SyncState) {
+async function readSyncState(): Promise<SyncState> {
+  const stored = await chrome.storage.local.get(STORAGE_KEY);
+  try {
+    return decode(stored[STORAGE_KEY]);
+  } catch {
+    // A damaged scheduling cache cannot block proposal or execution recovery.
+    return decode(undefined);
+  }
+}
+
+async function recordVerification(key: string) {
   return withStorageLock(LOCK_KEY, async () => {
-    const stored = await chrome.storage.local.get(STORAGE_KEY);
-    const next = mutator(decode(stored[STORAGE_KEY]));
-    await chrome.storage.local.set({ [STORAGE_KEY]: next });
-    return next;
+    const current = await readSyncState();
+    const entries = Object.entries({ ...current.lastSuccessfulSync, [key]: Date.now() })
+      .sort((a, b) => b[1] - a[1]).slice(0, MAX_MARKERS);
+    await chrome.storage.local.set({
+      [STORAGE_KEY]: { ...current, lastSuccessfulSync: Object.fromEntries(entries) },
+    });
   });
 }
 
@@ -100,10 +114,29 @@ async function syncSafeRecords(
   accounts: Account[],
   accountId?: string,
 ): Promise<void> {
+  const { lastSuccessfulSync } = await readSyncState();
+  const proposals = await getSafeProposals();
   for (const safe of safes) {
     for (const snapshot of Object.values(safe.chains)) {
       const key = `${snapshot.chainId}:${safe.address}`;
       try {
+        // Service data can trigger verification, never authorize an action.
+        // A service outage must not suppress local reconciliation or the daily check.
+        const page = fetchSafePendingTransactions(snapshot.chainId, safe.address).then(raw =>
+          raw && typeof raw === "object" && "results" in raw &&
+          Array.isArray(raw.results) && raw.results.length <= 100 ? raw.results : null,
+        ).catch(() => null);
+        const age = Date.now() - lastSuccessfulSync[key];
+        const fresh = age >= 0 && age < (accountId ? INTERVAL_MS : IDLE_VERIFICATION_MS);
+        const pending = proposals.some(item => item.safeAccountId === safe.accountId &&
+          item.chainId === snapshot.chainId && isPendingSafeProposal(item));
+        // The service also returns unexecuted alternatives at already consumed nonces.
+        if (fresh && !pending) {
+          const incoming = (await page)?.some(item => Number.isSafeInteger(item?.nonce) &&
+            BigInt(item.nonce) >= BigInt(snapshot.nonce));
+          if (!incoming) continue;
+        }
+
         const live = withDerivedSafeCapability(await verifySafeOnchainState({
           chainId: snapshot.chainId,
           safeAddress: safe.address,
@@ -142,9 +175,12 @@ async function syncSafeRecords(
           liveNonce: live.nonce,
           threshold: live.threshold,
         });
-        const raw = await fetchSafePendingTransactions(snapshot.chainId, safe.address) as any;
-        if (!Array.isArray(raw?.results) || raw.results.length > 100) throw new Error("Invalid Safe proposal page");
-        for (const item of raw.results) {
+        // Only a completed on-chain check advances this clock. Empty service
+        // polls must never postpone the daily configuration check.
+        await recordVerification(key).catch(() => undefined);
+        const results = await page;
+        if (!results) continue;
+        for (const item of results) {
           const remote = await validateServiceTransaction({ value: item, safeAccountId: safe.accountId, snapshot: live, safeAddress: safe.address });
           const previous = await getSafeProposal(remote.id);
           const merged = previous
@@ -167,7 +203,6 @@ async function syncSafeRecords(
             snapshots: [{ ...live, transactionService: "supported" }],
           });
         }
-        await updateSyncState((current) => ({ ...current, lastSuccessfulSync: { ...current.lastSuccessfulSync, [key]: Date.now() } }));
       } catch {
         // Service/RPC outages never delete or downgrade locally durable data.
       }
@@ -216,7 +251,7 @@ export function syncSafeAccount(accountId: string): Promise<void> {
   if (!accountId || accountId.length > 128) {
     return Promise.reject(new Error("Invalid Safe account ID"));
   }
-  if (fullSync) return fullSync;
+  // A background pass may skip this Safe under its longer idle TTL.
   const existing = accountSyncs.get(accountId);
   if (existing) return existing;
 
@@ -242,8 +277,13 @@ export function startSafeSync(): void {
     .then(() => replayCancelledSafeProposalRoutes())
     .then(() => reconcilePendingSafeExecutions())
     .catch(() => undefined);
-  void syncSafeAccounts().catch(() => undefined);
-  chrome.alarms.create(ALARM_NAME, { periodInMinutes: INTERVAL_MS / 60_000 });
+  // MV3 wakes for unrelated events. Preserve the alarm instead of restarting
+  // the two-minute schedule and running a discovery pass on every wake.
+  void chrome.alarms.get(ALARM_NAME).then(async alarm => {
+    if (alarm?.periodInMinutes === INTERVAL_MS / 60_000) return;
+    await chrome.alarms.create(ALARM_NAME, { periodInMinutes: INTERVAL_MS / 60_000 });
+    await syncSafeAccounts();
+  }).catch(() => undefined);
   chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === ALARM_NAME) {
       void syncSafeAccounts().catch(() => undefined);
