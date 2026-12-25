@@ -135,6 +135,10 @@ function PositionAssetLine({
 }
 
 export interface DefiPositionRowProps {
+  rowProps?: Pick<
+    React.HTMLAttributes<HTMLElement>,
+    "tabIndex" | "aria-describedby" | "onPointerEnter" | "onPointerMove" | "onPointerLeave" | "onFocus" | "onBlur"
+  >;
   position: DefiPosition;
   hideValue: boolean;
   formatUsd: (value: number) => string;
@@ -142,6 +146,7 @@ export interface DefiPositionRowProps {
 }
 
 export function DefiPositionRow({
+  rowProps,
   position,
   hideValue,
   formatUsd,
@@ -158,7 +163,7 @@ export function DefiPositionRow({
   const safeSiteUrl = sanitizeExternalNavigationUrl(position.siteUrl);
 
   return (
-    <ListItem align="stretch" px={4} py={3}>
+    <ListItem {...rowProps} align="stretch" px={4} py={3}>
       <VStack w="full" align="stretch" spacing={2}>
         <HStack spacing={3} align="center">
           <ListItemMedia position="relative">

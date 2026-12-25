@@ -76,7 +76,7 @@ function expectedRouteKind(
   if (kind === "transaction") return "transaction";
   if (kind === "signature") return "signature";
   if (kind === "erc7715Permission") return "erc7715Permission";
-  // wallet_sendCalls is acknowledged immediately and has no deferred route.
+  // Batch metadata also covers previously acknowledged bundles and split calls.
   return null;
 }
 

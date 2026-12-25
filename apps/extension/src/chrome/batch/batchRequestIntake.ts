@@ -98,16 +98,9 @@ export async function handleWalletSendCalls(
       });
       return;
     }
-    if (!params.calls || params.calls.length === 0) {
-      await writeResultToStorage(`batchTxAck:${bundleId}`, {
-        success: false, error: "No calls provided", code: -32602,
-      });
-      return;
-    }
-    if (params.calls.some((call) => !call.to)) {
-      await writeResultToStorage(`batchTxAck:${bundleId}`, {
-        success: false, error: "Each call must have a 'to' address", code: -32602,
-      });
+    if (!params.calls?.length || params.calls.some(call => !call.to)) {
+      const error = params.calls?.length ? "Each call must have a 'to' address" : "No calls provided";
+      await writeResultToStorage(`batchTxAck:${bundleId}`, { success: false, error, code: -32602 });
       return;
     }
     const normalizedCalls = normalizeBatchCallValues(params.calls);
@@ -196,10 +189,8 @@ export async function handleWalletSendCalls(
       }),
     );
 
-    const authorizationSnapshot =
-      await capturePendingRequestAuthorizationCommitSnapshot(pendingRequest);
-    const initialAuthorization =
-      await validatePendingRequestAuthorization("batchTransaction", pendingRequest);
+    const authorizationSnapshot = await capturePendingRequestAuthorizationCommitSnapshot(pendingRequest);
+    const initialAuthorization = await validatePendingRequestAuthorization("batchTransaction", pendingRequest);
     if (!initialAuthorization.authorized || !authorizationSnapshot.isCurrent()) {
       await writeResultToStorage(`batchTxAck:${bundleId}`, {
         success: false,
@@ -211,6 +202,10 @@ export async function handleWalletSendCalls(
       return;
     }
 
+    if (account.type === "walletConnect") {
+      const { prepareRemoteBatch } = await import("../walletConnectSigner/capabilities");
+      if (!await prepareRemoteBatch(account, pendingRequest)) return;
+    }
     await savePendingBatchTxRequest(pendingRequest);
     // The pinned request is now safe to display. Publish/open it before any
     // network-backed atomic-capability check so a cold sidepanel can render
@@ -267,7 +262,7 @@ export async function handleWalletSendCalls(
       id: bundleId,
       chainId,
       status: BUNDLE_STATUS.PENDING,
-      atomic: isBankrAccount,
+      atomic: isBankrAccount || pendingRequest.remoteMode === "atomic",
       createdAt: Date.now(),
       origin: trustedOrigin,
       walletConnect,
@@ -301,7 +296,10 @@ export async function handleWalletSendCalls(
       return;
     }
 
-    await writeResultToStorage(`batchTxAck:${bundleId}`, { success: true, id: bundleId });
+    // Injected callers can poll immediately. WalletConnect waits for submission in its outbox.
+    if (!walletConnect) {
+      await writeResultToStorage(`batchTxAck:${bundleId}`, { success: true, id: bundleId });
+    }
     clearProviderRequestSurfaceHint(senderWindowId);
     chrome.runtime.sendMessage({
       type: "newPendingBatchTxRequest",

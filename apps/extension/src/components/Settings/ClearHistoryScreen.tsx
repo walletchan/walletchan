@@ -46,6 +46,7 @@ interface Props {
 
 function accountTypeLabel(account: Account): string {
   switch (account.type) {
+    case "walletConnect": return "WalletConnect";
     case "bankr":
       return "Bankr";
     case "privateKey":

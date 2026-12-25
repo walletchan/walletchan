@@ -89,6 +89,11 @@ export async function handleExecuteSwapDirect(
     };
   }
 
+  if (account.type === "walletConnect") {
+    const { executeRemoteSequence } = await import("../../walletConnectSigner/sequence");
+    return executeRemoteSequence(account, transactions, chainName, gasEstimates);
+  }
+
   if (account.type === "ledger" || account.type === "keycardShell" || account.type === "trezor") {
     return executeHardwareSwap(transactions, chainName, account, gasEstimates);
   }

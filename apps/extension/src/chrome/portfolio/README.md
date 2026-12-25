@@ -8,7 +8,7 @@ ordering must remain deterministic. Review the implementation in this order:
    byte-bounded API transport, runtime response/working-set ceilings, and pure
    catalog shapes/transforms.
 2. `hiddenTokens.ts`, `recentTokens.ts`, `holdingsCache.ts`,
-   `holdingsCachePolicy.ts`, `snapshotStorage.ts` — storage repositories and
+   `holdingsCachePolicy.ts`, `bundles.ts`, `snapshotStorage.ts` — storage repositories and
    pure size/LRU policy for optional display state.
 3. `onchainBalances.ts` — Multicall balance verification and RPC fallbacks.
 4. `catalogEnrichment.ts`, `tokenPageEnrichment.ts`, `tokenCatalog.ts` —

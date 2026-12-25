@@ -1,5 +1,6 @@
 import { EthereumRpcSetupStep } from "./onboarding/EthereumRpcSetupStep";
-import { BUNKER_ONBOARDING_STEPS } from "./onboarding/onboardingTypes";
+import { WalletConnectOnboardingStep } from "./onboarding/WalletConnectOnboardingStep";
+import { WALLET_CONNECT_STEPS, BUNKER_ONBOARDING_STEPS } from "./onboarding/onboardingTypes";
 import { BunkerOnboardingDiscoveryStep } from "./onboarding/BunkerOnboardingDiscoveryStep";
 import { SafeOnboardingStep } from "./onboarding/SafeOnboardingStep";
 import { WelcomeStep } from "./onboarding/WelcomeStep";
@@ -27,7 +28,7 @@ const OnboardingLayoutGroup = LayoutGroup as unknown as ComponentType<PropsWithC
 
 function Onboarding() {
   const {
-    step, bunkerImport, accountTypeChoice,
+    step, biometrics, initializationId, walletSelection, setWalletSelection, bunkerImport, accountTypeChoice,
     setStep,
     isCheckingSetup,
     createNewWallet,
@@ -75,11 +76,16 @@ function Onboarding() {
   if (setupRecoveryError) {
     return <OnboardingRecoveryError message={setupRecoveryError} />;
   }
-  if (step === "success") return <SuccessStep />;
+  if (step === "success") return <SuccessStep biometricSetupFailed={biometrics.setupFailed} />;
 
   if (step === "ethereumRpc") return <EthereumRpcSetupStep onBack={() => setStep("welcome")} />;
   if (step === "welcome") return <WelcomeStep onCreate={handleCreateNew} onImport={() => setStep("accountType")} onConfigureRpc={() => setStep("ethereumRpc")} />;
   if (step === "accountType") return <AccountTypeStep onChoose={handleChooseExisting} onBack={handleBack} />;
+
+  if (step === "walletConnect") {
+    return <WalletConnectOnboardingStep previous={walletSelection} initializationId={initializationId} onBack={handleBack} error={errors.password}
+      onCollect={selection => { setWalletSelection(selection); setErrors({}); setStep("password"); }} />;
+  }
 
   if (step === "gridplus" && GRIDPLUS_BUILD_ENABLED) return <HardwareSetupStep onBack={handleBack} onProgressStepClick={handleProgressStepClick} onCollect={async (selection) => { setGridPlusSelection(selection); setStep("password"); }} />;
   if (step === "bankrSetup") {
@@ -206,8 +212,13 @@ function Onboarding() {
   }
 
   return (
-    <PasswordStep steps={accountTypeChoice === "safeBunker" ? BUNKER_ONBOARDING_STEPS : undefined}
+    <PasswordStep
+      steps={accountTypeChoice === "safeBunker" ? BUNKER_ONBOARDING_STEPS : accountTypeChoice === "walletConnect" ? WALLET_CONNECT_STEPS : undefined}
       createNewWallet={createNewWallet}
+      checkingBiometrics={biometrics.checking}
+      enrollingBiometrics={biometrics.enrolling}
+      biometricUnlock={biometrics.enabled}
+      onBiometricUnlockChange={biometrics.setEnabled}
       password={password}
       confirmPassword={confirmPassword}
       showPassword={showPassword}

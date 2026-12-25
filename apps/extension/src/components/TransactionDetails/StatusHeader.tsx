@@ -6,6 +6,7 @@ import {
   WarningIcon,
 } from "@chakra-ui/icons";
 import { Button, HStack, Image, Spinner, Text, VStack } from "@chakra-ui/react";
+import { needsWalletConnectCheck } from "@/components/Activity/activityModel";
 import type { CompletedTransaction } from "@/chrome/txHistoryStorage";
 import { isBatchSend } from "@/chrome/history/sendTokens";
 import { SendTokenStack } from "@/components/Activity/SendTokenStack";
@@ -80,6 +81,15 @@ function getStatusPresentation(tx: CompletedTransaction) {
       label: tx.forceInclusionMeta ? "L1 + L2 confirmed" : "Confirmed",
       color: "status.success.emphasis",
       icon: CheckCircleIcon,
+      pending: false,
+    } as const;
+  }
+
+  if (needsWalletConnectCheck(tx)) {
+    return {
+      label: "Check wallet",
+      color: "status.warning.emphasis",
+      icon: WarningIcon,
       pending: false,
     } as const;
   }

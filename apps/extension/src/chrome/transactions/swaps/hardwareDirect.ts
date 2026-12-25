@@ -4,7 +4,7 @@ import { getAccountById } from "../../accountStorage";
 import { attachClearSignedMetaToHistory } from "../../clearSignedMetaSnapshot";
 import { getNextNonce, releaseUnusedNonce } from "../../forceInclusion/nonceManager";
 import { applyReceiptToHistory, startReceiptPolling } from "../../forceInclusion/receiptPoller";
-import { fetchReceipt } from "../../forceInclusion/receiptRpc";
+import { waitForPrerequisite } from "./prerequisite";
 import { ensureLedgerSigningSession } from "../../ledger/session";
 import { signAndBroadcastLedgerTransaction } from "../../ledger/signing";
 import { getAuthCeremonyEpoch, isCurrentAuthCeremonyEpoch } from "../../authTransition";
@@ -21,19 +21,6 @@ import type {
   SwapGasOverride,
   SwapTxEntry,
 } from "./types";
-
-// Hardware signers normally return only a hash. Own polling for prerequisites
-// until they settle or we hand them back to Activity without continuing.
-async function waitForPrerequisite(rpcUrl: string, hash: string) {
-  const deadline = Date.now() + 60_000;
-  while (Date.now() < deadline) {
-    const receipt = await fetchReceipt(rpcUrl, hash).catch(() => null);
-    if (Date.now() >= deadline) break;
-    if (receipt) return receipt;
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
-  }
-  return null;
-}
 
 /** Execute reviewed, ordered calls with one hardware device approval per leg. */
 export async function executeHardwareSwap(

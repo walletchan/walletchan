@@ -43,7 +43,7 @@ function harness(path: string, dependencies: (name: string) => any) {
 }
 function nodes(node: any): any[] {
   if (!node || typeof node !== "object") return [];
-  return [node, ...[node.props?.children].flat().flatMap(nodes)];
+  return [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)];
 }
 const group = { id: "source", name: "Seed", accountCount: 0, createdAt: 1 };
 
@@ -108,4 +108,16 @@ test("a partial import failure retains committed accounts and offers explicit co
   assert.equal(added.length, 0);
   nodes(tree).find(node => node.type === "Button" && node.props.children === "Continue with imported accounts").props.onClick();
   assert.equal(added[0][0], "imported");
+});
+
+test("WalletConnect is the last Connect choice during onboarding without hardware support", () => {
+  const h = harness("pages/onboarding/AccountTypeStep.tsx", name => {
+    if (name === "@/app/buildFeatures") return {};
+  });
+  const choices: string[] = [];
+  const tree = h.render("AccountTypeStep", { onChoose: (type: string) => choices.push(type) });
+  const card = nodes(tree).filter(node => node.props?.as === "button").at(-1);
+  assert.ok(card && nodes(card).some(child => child.props?.children === "WalletConnect"));
+  card.props.onClick();
+  assert.deepEqual(choices, ["walletConnect"]);
 });

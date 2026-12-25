@@ -14,6 +14,7 @@ interface AccountTypeCapabilities {
  * This does not grant feature, session, device, or transaction authorization.
  */
 export const ACCOUNT_TYPE_CAPABILITIES = {
+  walletConnect: { directSigner: true, forceInclusion: false, forceInclusionBatch: false },
   bankr: { directSigner: true, forceInclusion: "bankr", forceInclusionBatch: true },
   privateKey: { directSigner: true, forceInclusion: "raw", forceInclusionBatch: true },
   seedPhrase: { directSigner: true, forceInclusion: "raw", forceInclusionBatch: true },

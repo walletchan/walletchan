@@ -14,6 +14,7 @@ import {
 import type { Account, AccountType } from "../../src/chrome/types";
 
 const accountTypes: AccountType[] = [
+  "walletConnect",
   "bankr",
   "privateKey",
   "seedPhrase",

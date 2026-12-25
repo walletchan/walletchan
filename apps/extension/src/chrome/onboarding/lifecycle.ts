@@ -4,6 +4,7 @@ import {
   WALLET_SECRET_OPERATION_LOCK_KEY,
   withStorageLock,
 } from "../storageLock";
+import { cancelOnboardingPairing } from "../walletConnectSigner/onboarding";
 import { invalidateAuthCeremonies } from "../authTransition";
 import {
   ACTIVE_INITIALIZATION_TTL_MS,
@@ -168,6 +169,8 @@ export async function rollbackOnboardingInitialization(
 ): Promise<{ success: boolean }> {
   return withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {
     invalidateAuthCeremonies();
-    return { success: await rollbackMarkedInitialization(initializationId) };
+    const success = await rollbackMarkedInitialization(initializationId);
+    if (success) cancelOnboardingPairing(initializationId);
+    return { success };
   });
 }

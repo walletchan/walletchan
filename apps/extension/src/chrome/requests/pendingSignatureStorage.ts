@@ -32,7 +32,7 @@ export interface PendingSignatureRequest {
   // compiler forces these to be set at creation time.
   accountId?: string;
   accountAddress?: string;
-  accountType?: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus" | "impersonator" | "safe";
+  accountType?: "walletConnect" | "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus" | "impersonator" | "safe";
   /** Non-secret ciphertext-generation binding for Bankr signer requests. */
   bankrCredentialTag?: string;
   tabId?: number;

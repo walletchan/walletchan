@@ -37,6 +37,7 @@
 | `erc7715PermissionGrants`  | No               | ERC-7715 grant records with returned context and signed ERC-7710 delegation. This is reusable public authority material and must stay origin/account/chain scoped in all listing UI/API paths. |
 | `dappPermissions`         | No               | Exact-origin grants list approved account IDs in order, with the site’s primary account first. Chrome-attested origin is authoritative; title/favicon are untrusted display metadata. |
 | `pendingDappConnectionRequests` | No          | Short-lived top-level `eth_requestAccounts` confirmations. Contains origin/tab/frame and public site metadata only; results use `dappConnectionResult:{id}`. |
+| `walletConnectSignerFlights` | No | Interrupted signer request IDs, account IDs, worker generation and timestamp. Cleared on wallet reset. |
 | `walletConnectPendingRequests` | No           | Bounded WalletConnect request claims/routes plus committed terminal JSON-RPC response metadata (`internal id → session topic/request id`). Never contains private keys, seed phrases, vault keys, or passwords. |
 | `walletConnectChainId`    | No               | WalletConnect-specific active chain ID |
 | `walletConnectStorageNamespace` | No          | WalletConnect SDK identity epoch. Reset rotates and retains it so a replacement wallet cannot reopen the previous SDK store. |
@@ -50,6 +51,7 @@
 | `historyNftMetadataCache`  | No               | Best-effort 24-hour NFT display cache (500 entries/10 MiB). Never stores token URI; only public bounded fields and policy-approved HTTPS image URLs persist. |
 | `chatHistory`              | No               | Chat conversation history                               |
 | `hiddenPortfolioTokens`    | No               | Global list of ERC-20 token keys the user hid from portfolio totals. Contains public token metadata only. |
+| `portfolioBundlesV1` | No | Local names, public address groupings and aggregate USD history. Reset removes them. Only individual addresses go to the portfolio API. |
 | `portfolioSnapshotsV2`     | No               | Aggregate USD portfolio chart points keyed by public wallet address, with one-hour deduplication and eight-day retention. Legacy `portfolioSnapshots` data is purge-only because it may contain unrecoverable Tempo sentinel totals. |
 | `portfolioHoldingsCache`   | No               | Best-effort reset-aware Holdings display snapshot (`tokens`, DeFi rows, totals, omitted-value metadata, public token metadata, and RPC issue chain IDs). Optional and pruned; contains no credentials or signing material. V3 invalidates older unbounded entries and enforces four entries, 4 MiB total, and 1,000 tokens per snapshot; legacy DOM-localStorage mirrors are purged and never read. |
 | `ensAvatarImageCache`      | No               | Best-effort reset-aware cache containing only validated background-decoded/re-encoded raster data URLs plus timing/size metadata; original remote image bytes are not stored. Reset/onboarding invalidates in-flight old-wallet writes. |

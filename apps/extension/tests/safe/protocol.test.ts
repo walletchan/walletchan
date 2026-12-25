@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { concat, keccak256 } from "viem";
+import { computeDomainHash, computeMessageHash } from "../../src/lib/erc8213";
 import {
   getCanonicalMultiSendAddress,
   getSafeSingletonAllowlist,
@@ -50,6 +52,10 @@ test("Safe transaction hash fixture is deterministic and chain-bound", () => {
     baseHash,
     "0xd489f2391a8621d4b811b1f3c6bf5839150a11ecd96c2ab3e2e99bf21ea677f2",
   );
+  const domainHash = computeDomainHash(typedData);
+  const messageHash = computeMessageHash(typedData);
+  assert.ok(domainHash && messageHash);
+  assert.equal(keccak256(concat(["0x1901", domainHash, messageHash])), baseHash);
   assert.notEqual(
     computeSafeTransactionHash({
       chainId: 1,

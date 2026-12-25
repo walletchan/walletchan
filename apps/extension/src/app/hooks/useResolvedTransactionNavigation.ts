@@ -1,5 +1,7 @@
 import type { Submission } from "@/app/submittedTransaction";
 import type { CrossDappBatch } from "@/chrome/crossDappBatch/storage";
+import { holdsWalletReview } from "./useWalletConnectReview";
+import type { Flight } from "@/chrome/walletConnectSigner/flights";
 import { useEffect, useRef } from "react";
 
 // The confirming renderer owns navigation until the worker answers. Other
@@ -30,10 +32,14 @@ export function useResolvedTransactionNavigation({
     const reconcile = async () => {
       const currentRevision = ++revision;
       try {
-        const stored = await chrome.storage.local.get(["pendingTxRequests", "crossDappBatch"]);
-        if (disposed || resolved || currentRevision !== revision || awaitingNativeBroadcast.has(requestId)) return;
+        // A remote transaction is removed from the actionable queue before
+        // dispatch. Read the queue, flights and staged batch together, including on focus recovery.
+        const stored = await chrome.storage.local.get(["pendingTxRequests", "walletConnectSignerFlights", "crossDappBatch"]);
+        if (disposed || resolved || currentRevision !== revision || awaitingNativeBroadcast.has(requestId) || holdsWalletReview("tx", requestId)) return;
         const pending = stored.pendingTxRequests as { id: string }[] | undefined;
-        if (pending?.some((request) => request.id === requestId)) return;
+        if (requestId && pending?.some((request) => request.id === requestId)) return;
+        const flights = stored.walletConnectSignerFlights as Flight[] | undefined;
+        if (flights?.some(flight => flight.kind === "tx" && flight.id === requestId)) return;
         resolved = true;
         // Adding a revoke stages the original request before removing it from the queue.
         const batch = stored.crossDappBatch as CrossDappBatch | undefined;
@@ -51,7 +57,7 @@ export function useResolvedTransactionNavigation({
     const onStorageChanged = (
       changes: Record<string, chrome.storage.StorageChange>, area: string,
     ) => {
-      if (area === "local" && changes.pendingTxRequests) void reconcile();
+      if (area === "local" && (changes.pendingTxRequests || changes.walletConnectSignerFlights)) void reconcile();
     };
     const onVisible = () => {
       if (document.visibilityState === "visible") void reconcile();

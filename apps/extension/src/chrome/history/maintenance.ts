@@ -4,21 +4,10 @@ import { refillKey } from "../gasTank/refillKey";
 import { withStorageLock } from "../storageLock";
 import { clearHistoryDatabase, removeHistoryTransactions } from "./database";
 import {
-  getTxById, getTxHistory, notifyTxHistoryUpdated, TX_HISTORY_LOCK_KEY, updateTxInHistory,
+  getTxHistory, notifyTxHistoryUpdated, TX_HISTORY_LOCK_KEY, updateTxInHistory,
 } from "./repository";
 
-// Roll back only a provisional row owned by a definitively rejected send.
-// A submitted hash or a separately funded refill must survive for recovery.
-export async function discardUnbroadcastTx(txId: string): Promise<boolean> {
-  return withStorageLock(TX_HISTORY_LOCK_KEY, async () => {
-    const row = await getTxById(txId);
-    if (!row) return true;
-    if (row.status !== "processing" || row.txHash || row.broadcastUncertain || row.gasTank) return false;
-    await removeHistoryTransactions([txId]);
-    notifyTxHistoryUpdated();
-    return true;
-  });
-}
+export { discardUnbroadcastTx, discardRejectedWalletTransaction } from "./discard";
 
 /** Fail abandoned processing entries without touching receipt-owned recovery. */
 export async function cleanupStaleProcessingTxs(
@@ -35,7 +24,9 @@ export async function cleanupStaleProcessingTxs(
     if (tx.status === "processing" && now - tx.createdAt > maxAgeMs) {
       await updateTxInHistory(tx.id, {
         status: "failed",
-        error: "Transaction timed out",
+        ...(tx.accountType === "walletConnect"
+          ? { broadcastUncertain: true, error: "Wallet response interrupted. Check your wallet before retrying." }
+          : { error: "Transaction timed out" }),
         completedAt: now,
       });
     }

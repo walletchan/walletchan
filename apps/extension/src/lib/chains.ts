@@ -15,6 +15,7 @@ import { sanitizeCustomExplorerUrl } from "@/lib/externalNavigation";
 import { classifyPrivateNetworkHostname } from "@/lib/privateNetworkPolicy";
 
 export type ChainAccountType =
+  | "walletConnect"
   | "bankr"
   | "privateKey"
   | "seedPhrase"

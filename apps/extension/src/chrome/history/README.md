@@ -21,6 +21,7 @@ Review this domain in dependency order:
 5. `repository.ts` — the sole history read/add/update authority and compact
    `txHistoryUpdated` broadcasts.
 6. `maintenance.ts` — stale-processing failure and full/per-address cleanup.
+   `discard.ts` checks whether a rejected send can safely leave history.
    Force-inclusion entries remain owned by receipt-based recovery.
 7. `rpc.ts` — bounded receipt/balance/block reads, balance retry policy, and
    same-block sibling-cost correction. `transactionLookup.ts` shares in-flight

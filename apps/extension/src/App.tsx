@@ -6,6 +6,7 @@ import { WCHAN_SWAP } from "@/components/Staking/constants";
 import { BunkerAppSurface } from "@/app/BunkerAppSurfaces";
 import { useBunkerNavigation } from "@/app/hooks/useBunkerNavigation";
 import { awaitingBatchSubmission, awaitingDeviceBatch, awaitingNativeBroadcast, useResolvedTransactionNavigation } from "@/app/hooks/useResolvedTransactionNavigation";
+import { holdsWalletReview } from "@/app/hooks/useWalletConnectReview";
 import { useSafeRequestNavigation } from "@/app/hooks/useSafeRequestNavigation";
 import { loadInitialSafeProposals } from "@/app/initialSafeRequests";
 import {
@@ -50,7 +51,7 @@ import {
   MoreActionsView,
   PendingTxList,
   preloadApprovalRequestScreen,
-  QRCodeModal, RescueFunds,
+  QRCodeModal, RescueFunds, PortfolioBundle,
   Settings,
   SignatureRequestConfirmation,
   SwapView,
@@ -121,7 +122,7 @@ import CrossDappBatchRequestScreen from "@/app/screens/CrossDappBatchRequestScre
 import {
   applyExtensionSurfaceClass,
   detectExtensionSurface,
-  isRescueTab,
+  walletToolRoute,
   openWalletTab,
   type ExtensionSurface,
 } from "@/app/extensionSurface";
@@ -194,6 +195,10 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
   // User-assembled cross-dapp batch (Bankr/impersonator accounts only).
   // Single batch at a time, locked to the from + chainId of whatever was added first.
   const { crossDappBatch, setCrossDappBatch, submittingBatch, trackSubmission } = useCrossDappSubmission();
+  const [showSignedMessage, setShowSignedMessage] = useState(false);
+  useEffect(() => {
+    if (view !== "main") setShowSignedMessage(false);
+  }, [view]);
   const [activityTabTrigger, setActivityTabTrigger] = useState(0);
   const [holdingsTabTrigger, setHoldingsTabTrigger] = useState(0);
   const [homeScrollReset, setHomeScrollReset] = useState(0);
@@ -319,9 +324,10 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
   const { safeRequestAccount, selectedSafeProposalId, setSelectedSafeProposalId, safeProposalEntryPoint, setSafeProposalEntryPoint, openSafeApprovals, showSafeExecution } =
     useSafeRequestNavigation({ setIsWalletUnlocked, setView, persistent: isInSidePanel || isFullscreenTab,
       onActivity: () => { setWalletHomeMode("public"); requestActivity(); } });
-  const [stakingOrigin, setStakingOrigin] = useState<"swap" | "more">("more");
+  const [stakingOrigin, setStakingOrigin] = useState<"swap" | "more" | "main">("more");
   const [swapRetry, setSwapRetry] = useState<RetryForm>();
   useEffect(() => { if (view !== "swap") setSwapRetry(undefined); }, [view]);
+  const stakingBundle = useRef<string>();
   const [swapInitialBuyToken, setSwapInitialBuyToken] = useState<
     { address: string; name: string; symbol: string; decimals: number; logoURI?: string } | undefined>();
   const [swapInitialSellToken, setSwapInitialSellToken] = useState<PortfolioToken | undefined>();
@@ -698,11 +704,11 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
 
   const openInFullscreenTab = () => openWalletTab("index.html", walletSurface);
   // A same-tab hash change doesn't remount the wallet.
-  const [rescueOpen, setRescueOpen] = useState(isRescueTab);
+  const [toolRoute, setToolRoute] = useState(walletToolRoute);
   useEffect(() => {
-    const syncRescue = () => setRescueOpen(isRescueTab());
-    window.addEventListener("hashchange", syncRescue);
-    return () => window.removeEventListener("hashchange", syncRescue);
+    const syncToolRoute = () => setToolRoute(walletToolRoute());
+    window.addEventListener("hashchange", syncToolRoute);
+    return () => window.removeEventListener("hashchange", syncToolRoute);
   }, []);
   const openRescue = () => {
     if (isFullscreenTab) setView("main");
@@ -741,7 +747,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
 
   useEffect(() => {
     const init = async () => {
-      const approvalRequestHintPromise = rescueOpen ? null : takeInitialApprovalRequestHint();
+      const approvalRequestHintPromise = toolRoute ? null : takeInitialApprovalRequestHint();
       const apiKeyConfigured = await hasEncryptedApiKey();
       setHasApiKey(apiKeyConfigured);
 
@@ -819,7 +825,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
       const hasUnannouncedBatchRequest = batchRequests.some((request) =>
         batchRequestSoundGateRef.current.claim(request.id),
       );
-      if (!rescueOpen && (
+      if (!toolRoute && (
         requests.length > 0 ||
         sigRequests.length > 0 ||
         permissionRequests.length > 0 ||
@@ -925,7 +931,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
         }
       } else if (!isUnlocked) {
         setView("unlock");
-      } else if (rescueOpen) {
+      } else if (toolRoute) {
         setView("main");
       } else if (requests.length > 0) {
         // Auto-open newest (last) pending transaction request
@@ -979,8 +985,8 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
   useEffect(() => {
     const routeRequest = async (open: () => void | Promise<void>) => {
       const unlocked = await checkLockState();
-      // The user can enter Rescue while the worker checks the session.
-      if (isRescueTab()) return;
+      // The user can open a full-tab tool while the worker checks the session.
+      if (walletToolRoute()) return;
       setIsWalletUnlocked(unlocked);
       if (unlocked) await open();
       else setView("unlock");
@@ -1006,7 +1012,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
       sendResponse: (response?: any) => void,
     ): boolean | undefined => {
       // Keep account and session sync active, but leave approvals to other surfaces.
-      if (isRescueTab() && (
+      if (walletToolRoute() && (
         message.type === "ping" || message.type === "newSafeProposalRequest" ||
         (typeof message.type === "string" && message.type.startsWith("newPending"))
       )) return;
@@ -1099,7 +1105,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
               type: "getTabAccount",
               tabId: connectionRequest.tabId,
             });
-            if (isRescueTab()) return;
+            if (walletToolRoute()) return;
             if (requestAccount) setActiveAccount(requestAccount);
           }
           setPendingDappConnectionRequest(connectionRequest);
@@ -1201,7 +1207,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
           const reconcileRemoval =
             view === "txConfirm" &&
             selectedTxRequest &&
-            (isInSidePanel || isFullscreenTab || awaitingNativeBroadcast.has(selectedTxRequest.id)) &&
+            (isInSidePanel || isFullscreenTab || selectedTxRequest.accountType === "walletConnect" || awaitingNativeBroadcast.has(selectedTxRequest.id)) &&
             !rejectingTxIdsRef.current.has(selectedTxRequest.id);
           if (selectedTxRequest && !stillPresent && !reconcileRemoval) {
             const wasUserRejected = rejectingTxIdsRef.current.delete(
@@ -1253,7 +1259,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
           setPendingSignatureRequests(updated);
           // If the currently selected sig was removed, clear it
           if (
-            selectedSignatureRequest &&
+            selectedSignatureRequest && !holdsWalletReview("sig", selectedSignatureRequest.id) &&
             !updated.find((r) => r.id === selectedSignatureRequest.id)
           ) {
             if (updated.length > 0) {
@@ -1266,7 +1272,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
               } else {
                 setSelectedSignatureRequest(null);
                 // Skip "main" routing when tx/batch/crossDappBatch requests
-                // remain — handleSignatureCancelled will navigate directly to
+                // remain — finishSignatureReview will navigate directly to
                 // the next view, avoiding a visible signatureConfirm→main→next
                 // intermediate slide.
                 const hasOtherPending =
@@ -1329,7 +1335,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
             setSelectedBatchRequest(stillPresent);
           }
           if (
-            selectedBatchRequest &&
+            selectedBatchRequest && !holdsWalletReview("batchTx", selectedBatchRequest.id) &&
             !awaitingBatchSubmission.has(selectedBatchRequest.id) &&
             !updated.find((r) => r.id === selectedBatchRequest.id)
           ) {
@@ -1633,7 +1639,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
     // Clear conversation ID if not returning to chat
     setReturnToConversationId(null);
 
-    if (isRescueTab()) {
+    if (walletToolRoute()) {
       setView("main");
       return;
     }
@@ -1708,7 +1714,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
   }, [requestActivity]);
 
   const { bunkerRequestAccount, bunkerRequestId, bunkerInitialView, bunkerInitialError, pendingBunkerRequests, openPendingBunker, openBunker, handleBunkerSubmitted, bunkerSwapResume, handleBunkerSwapRefresh } = useBunkerNavigation({
-    suspendRequests: rescueOpen, unlocked: isWalletUnlocked, accounts, view, setView, onSelectAccount: handleAccountSwitch,
+    suspendRequests: !!toolRoute, unlocked: isWalletUnlocked, accounts, view, setView, onSelectAccount: handleAccountSwitch,
     onActivity: txId => { setWalletHomeMode("public"); openSubmittedTransaction(txId); },
   });
   // Before rejection, move to Activity for replacements or an adjacent prompt.
@@ -1931,7 +1937,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
     isFullscreenTab,
   ]);
 
-  const handleSignatureCancelled = useCallback(async () => {
+  const finishSignatureReview = useCallback(async (signedRemotely = false) => {
     // Pre-nav has already routed to an adjacent pending request; skip
     // fallback routing so we don't stack transitions.
     if (preNavigatedRef.current) {
@@ -1966,6 +1972,10 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
           setSelectedErc7715PermissionRequest(permissionReqs[0]);
           setView("erc7715PermissionConfirm");
         } else if (isInSidePanel || isFullscreenTab) {
+          if (signedRemotely) {
+            requestActivity();
+            setShowSignedMessage(true);
+          }
           setSelectedSignatureRequest(null);
           setView("main");
         } else {
@@ -1975,7 +1985,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
     }
   // Signature completion fallback routing reads the current pending-request helpers.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedSignatureRequest?.id, isInSidePanel, isFullscreenTab]);
+  }, [selectedSignatureRequest?.id, isInSidePanel, isFullscreenTab, requestActivity]);
 
   const handleErc7715PermissionCancelled = useCallback(async () => {
     if (preNavigatedRef.current) {
@@ -2176,8 +2186,14 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
     );
   }
 
-  if (view === "main" && isWalletUnlocked && rescueOpen) {
-    return <Suspense fallback={null}><RescueFunds accounts={accounts} /></Suspense>;
+  if (view === "main" && isWalletUnlocked && toolRoute) {
+    return <Suspense fallback={null}>{toolRoute === "#portfolio-bundle"
+      ? <PortfolioBundle accounts={accounts} initialId={stakingBundle.current} onStake={async (account, id) => {
+          await handleAccountSwitch(account);
+          stakingBundle.current = id;
+          openStaking("main");
+        }} />
+      : <RescueFunds accounts={accounts} />}</Suspense>;
   }
 
   if (view === "settings") {
@@ -2467,12 +2483,12 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
   }
 
   // Swap view
-  const openStaking = (origin: "swap" | "more") => {
+  function openStaking(origin: "swap" | "more" | "main") {
     setSwapInitialBuyToken(undefined);
     setSwapInitialSellToken(undefined);
     setStakingOrigin(origin);
     setView("staking");
-  };
+  }
 
   if (view === "swap") {
     const retry = swapRetry?.accountId === activeAccount?.id && swapRetry?.address?.toLowerCase() === address?.toLowerCase() ? swapRetry : undefined;
@@ -2566,6 +2582,10 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
       <AppFeatureFrame isFullscreenTab={isFullscreenTab}>
             <MoreActionsView
               onRescue={openRescue}
+              onBundle={() => {
+                if (isFullscreenTab) setView("main");
+                return openWalletTab("index.html#portfolio-bundle", walletSurface);
+              }}
               fromAddress={address}
               walletConnectSessionCount={walletConnectSessionCount}
               onBack={() => setView("main")}
@@ -3142,10 +3162,10 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
                   setView("main");
                 }
               }}
-              onCancelled={handleSignatureCancelled}
+              onCancelled={() => finishSignatureReview()}
               onRejectAll={handleRejectAll}
               onBeforeCancel={navigateToAdjacentRequest}
-              onConfirmed={handleSignatureCancelled}
+              onConfirmed={() => finishSignatureReview(selectedSignatureRequest.accountType === "walletConnect")}
               onNavigate={(direction) => {
                 const currentIdx = combinedRequests.findIndex(
                   (r) =>
@@ -3481,6 +3501,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
                   ) : undefined
                 }
                 activityTabTrigger={activityTabTrigger}
+                initialActivityView={showSignedMessage ? "signatures" : "transactions"}
                 activitySupplement={activeAccount?.type === "safe" ? (filterChainId, onVisibilityChange) => (
                   <SafeHomeActivity
                     accountId={activeAccount.id}

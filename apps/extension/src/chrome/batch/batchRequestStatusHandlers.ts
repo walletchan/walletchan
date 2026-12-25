@@ -38,7 +38,7 @@ export async function handleRejectBatchTransaction(
   await removePendingBatchTxRequest(bundleId);
 
   await updateBundleStatus(bundleId, {
-    status: BUNDLE_STATUS.OFFCHAIN_FAILURE,
+    status: pending.remoteCompleted ? BUNDLE_STATUS.PARTIAL_REVERT : BUNDLE_STATUS.OFFCHAIN_FAILURE,
     error: "User rejected batch transaction",
     completedAt: Date.now(),
   });
@@ -103,6 +103,10 @@ export async function handleWalletGetCallsStatus(
     };
   }
 
+  if ((status.remote || status.remoteSequence?.tracking) && status.status === BUNDLE_STATUS.PENDING) {
+    const { trackRemoteBundle } = await import("../walletConnectSigner/tracking");
+    void trackRemoteBundle(bundleId);
+  }
   return {
     version: "2.0.0",
     id: bundleId,

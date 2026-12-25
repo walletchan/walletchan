@@ -43,8 +43,10 @@ try {
   await receipt.close();
   console.log('Extension renderer: delayed submission opened transaction details');
 
-  for (const wallet of ['privateKey', 'seedPhrase', 'ledger', 'trezor', 'bankr', 'impersonator']) {
-    for (const scenario of ['storage', 'focus', 'staged', 'staged-focus', 'unrelated-batch', 'already-resolved', 'popup', 'selection-changed']) {
+  for (const wallet of ['privateKey', 'seedPhrase', 'ledger', 'trezor', 'bankr', 'impersonator', 'walletConnect']) {
+    const scenarios = ['storage', 'focus', 'staged', 'staged-focus', 'unrelated-batch', 'already-resolved', 'popup', 'selection-changed'];
+    if (wallet === 'walletConnect') scenarios.push('remote-signing');
+    for (const scenario of scenarios) {
       const page = await browser.newPage();
       await page.route('**/src/preview/index.tsx*', route => route.fulfill({
         contentType: 'application/javascript',
@@ -53,10 +55,11 @@ try {
           import ReactDOMClient from '/node_modules/.vite/deps/react-dom_client.js';
           import { useResolvedTransactionNavigation } from '/src/app/hooks/useResolvedTransactionNavigation.ts';
           let pending = ${scenario === 'already-resolved' ? '[]' : "[{id:'a', accountType:'" + wallet + "'}]"};
+          let flights = [];
           let crossDappBatch;
           const listeners = new Set();
           window.chrome = {storage: {local: {get: async keys => ({
-            pendingTxRequests: pending,
+            pendingTxRequests: pending, walletConnectSignerFlights: flights,
             crossDappBatch: keys.includes('crossDappBatch') ? crossDappBatch : undefined,
           })},
             onChanged: {addListener: fn => listeners.add(fn), removeListener: fn => listeners.delete(fn)}}};
@@ -70,6 +73,10 @@ try {
                 {txId: 'revoke', source: {kind: 'walletGenerated', parentTxId: parent}},
               ]};
               if (notify) for (const fn of listeners) fn({pendingTxRequests:{}}, 'local'); },
+            flights(value) {
+              flights = value;
+              for (const fn of listeners) fn({walletConnectSignerFlights:{}}, 'local');
+            },
             focus() { window.dispatchEvent(new Event('focus')); },
             changeSelection() { select('b'); },
           };
@@ -89,7 +96,17 @@ try {
         await expect(page.getByText('Activity:a', {exact: true})).toBeVisible();
       } else {
         await expect(page.getByText('Confirm:a', {exact: true})).toBeVisible();
-        if (scenario === 'selection-changed') {
+        if (scenario === 'remote-signing') {
+          await page.evaluate(() => {
+            window.qa.flights([{kind:'tx', id:'a'}]);
+            window.qa.remove();
+            window.qa.focus();
+          });
+          await page.waitForTimeout(100);
+          await expect(page.getByText('Confirm:a', {exact: true})).toBeVisible();
+          await page.evaluate(() => window.qa.flights([{kind:'sig', id:'a'}, {kind:'tx', id:'b'}]));
+          await expect(page.getByText('Activity:a', {exact: true})).toBeVisible();
+        } else if (scenario === 'selection-changed') {
           // A new request selection must reconcile independently of the old one.
           await page.evaluate(() => window.qa.changeSelection());
           await expect(page.getByText('Activity:b', {exact: true})).toBeVisible();

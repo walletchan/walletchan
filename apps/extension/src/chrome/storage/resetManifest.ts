@@ -1,5 +1,4 @@
 /** Exact storage manifest owned by the current wallet identity. */
-
 export const WALLET_LOCAL_STORAGE_KEYS = [
   "encryptedApiKey",
   "encryptedApiKeyVault",
@@ -39,6 +38,7 @@ export const WALLET_LOCAL_STORAGE_KEYS = [
   "pendingAddChainRequests",
   "dappPermissions",
   "pendingDappConnectionRequests",
+  "walletConnectSignerFlights",
   "walletConnectPendingRequests",
   "walletConnectChainId",
   "crossDappBatch",
@@ -46,6 +46,7 @@ export const WALLET_LOCAL_STORAGE_KEYS = [
   "pendingBridges",
   "chatHistory",
   "portfolioSnapshots",
+  "portfolioBundlesV1",
   "portfolioSnapshotsV2",
   "portfolioHoldingsCache",
   "hiddenPortfolioTokens",
@@ -104,9 +105,7 @@ export function getStorageKeysWithPrefixes(
   items: Record<string, unknown>,
   prefixes: readonly string[],
 ): string[] {
-  return Object.keys(items).filter((key) =>
-    prefixes.some((prefix) => key.startsWith(prefix)),
-  );
+  return Object.keys(items).filter((key) => prefixes.some((prefix) => key.startsWith(prefix)));
 }
 
 export function getWalletLocalStorageKeysToRemove(

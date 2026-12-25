@@ -98,8 +98,7 @@ export const WALLET_UI_MESSAGE_TYPES = [
   "ledgerConnect",
   "ledgerScan",
   "ledgerCancel",
-  "addLedgerAccounts",
-  "addKeycardShellAccounts",
+  "addLedgerAccounts", "addKeycardShellAccounts", "walletConnectAccount",
   "getLedgerDevices",
   "gridPlusSet7702Enabled", "gridPlusOnboardingBegin", "gridPlusCompleteOnboarding", "gridPlusBegin", "gridPlusReconnect", "gridPlusPair", "gridPlusScan", "gridPlusImport", "gridPlusCancel",
   "confirmTransactionAsyncGridPlus", "trezorConnect", "trezorScan", "trezorCancel", "addTrezorAccounts", "getTrezorDevices",
@@ -225,6 +224,7 @@ export const WALLET_UI_MESSAGE_TYPES = [
   "checkTokenAllowance",
   "getTokenBalanceWei",
   "checkPermit2Allowance",
+  "getBundleRanks",
   "getWchanStakingState",
   "getWchanVaultApy",
 
@@ -293,9 +293,7 @@ export type WalletUiMessageType = (typeof WALLET_UI_MESSAGE_TYPES)[number];
 export type BackgroundMessageAudience = "provider" | "wallet-ui";
 
 const providerMessageTypes: ReadonlySet<string> = new Set(PROVIDER_MESSAGE_TYPES);
-const walletUiMessageTypes: ReadonlySet<string> = new Set(
-  WALLET_UI_MESSAGE_TYPES,
-);
+const walletUiMessageTypes: ReadonlySet<string> = new Set(WALLET_UI_MESSAGE_TYPES);
 
 /** Returns null for unknown messages, which are never provider-reachable. */
 export function classifyBackgroundMessage(

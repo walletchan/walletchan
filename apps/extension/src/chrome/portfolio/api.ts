@@ -20,6 +20,12 @@ const PORTFOLIO_API_URL = WALLETCHAN_PORTFOLIO_API;
 const PORTFOLIO_TIMEOUT_MS = 15_000;
 const PORTFOLIO_RESPONSE_MAX_BYTES = 4 * 1024 * 1024;
 
+export class PortfolioRequestError extends Error {
+  constructor(readonly status: number, detail: string) {
+    super(`Portfolio fetch failed (${status}): ${detail.slice(0, 1_000)}`);
+  }
+}
+
 export async function fetchPortfolio(
   address: string,
   signal?: AbortSignal,
@@ -41,9 +47,7 @@ export async function fetchPortfolio(
   );
 
   if (!response.ok) {
-    throw new Error(
-      `Portfolio fetch failed (${response.status}): ${text.slice(0, 1_000)}`,
-    );
+    throw new PortfolioRequestError(response.status, text);
   }
 
   let payload: unknown;

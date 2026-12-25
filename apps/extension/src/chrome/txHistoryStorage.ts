@@ -1,6 +1,5 @@
 /**
  * Stable transaction-history compatibility facade.
- *
  * Storage authority, maintenance, enrichment, and record definitions live in
  * `history/`; this root path remains for released callers and type imports.
  */
@@ -34,6 +33,7 @@ export {
 } from "./history/repository";
 export {
   cleanupStaleProcessingTxs, discardUnbroadcastTx,
+  discardRejectedWalletTransaction,
   clearTxHistory,
   clearTxHistoryForAddresses,
 } from "./history/maintenance";

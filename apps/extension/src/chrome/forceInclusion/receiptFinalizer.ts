@@ -14,9 +14,7 @@ export function clearReceiptObservationState(txId: string): void {
   notFoundCounts.delete(txId);
 }
 export async function checkAndFinalizeReceipt(
-  txId: string,
-  txHash: string,
-  chainId: number,
+  txId: string, txHash: string, chainId: number,
   signedGasLimit?: bigint | string,
   receiptOnly = false,
 ): Promise<boolean | null> {
@@ -25,6 +23,8 @@ export async function checkAndFinalizeReceipt(
   try {
     const receipt = await fetchReceipt(rpcUrl, txHash);
     if (receipt) {
+      const verified = await (await import("../walletConnectSigner/receipt")).verifyRemoteReceipt(txId, txHash, rpcUrl);
+      if (verified !== true) return verified;
       notFoundCounts.delete(txId);
       return applyReceiptToHistory(txId, txHash, chainId, receipt, { rpcUrl, signedGasLimit });
     }
@@ -45,9 +45,7 @@ export async function checkAndFinalizeReceipt(
 }
 
 async function evaluateMissingTransaction(
-  txId: string,
-  txHash: string,
-  chainId: number,
+  txId: string, txHash: string, chainId: number,
   rpcUrl: string,
 ): Promise<boolean | null> {
   const tx = await getTxById(txId);
@@ -73,9 +71,7 @@ async function evaluateMissingTransaction(
 }
 
 async function markTransactionDropped(
-  txId: string,
-  txHash: string,
-  chainId: number,
+  txId: string, txHash: string, chainId: number,
 ): Promise<false> {
   await updateTxInHistory(txId, {
     status: "dropped",

@@ -113,14 +113,15 @@ export function bootstrapExtensionSurfaceClass(): void {
   }
 }
 
-/** Read the live route even in listeners registered before the user entered Rescue. */
-export function isRescueTab(): boolean {
-  return window.location.hash === "#rescue";
+/** Read the live route even in listeners registered before the user opened a full-tab tool. */
+export function walletToolRoute() {
+  const { hash } = window.location;
+  return hash === "#rescue" || hash === "#portfolio-bundle" ? hash : null;
 }
 
 /** Only dismiss the launching surface once its replacement exists. */
 export async function openWalletTab(
-  path: "index.html" | "index.html#rescue",
+  path: "index.html" | "index.html#rescue" | "index.html#portfolio-bundle",
   source: ExtensionSurface | undefined,
 ): Promise<void> {
   const url = chrome.runtime.getURL(path);

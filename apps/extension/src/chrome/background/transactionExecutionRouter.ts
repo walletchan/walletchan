@@ -53,16 +53,12 @@ export function createBackgroundTransactionExecutionMessageRouter(
             conflictResult: dependencies.pendingResolutionConflict,
             resolve: async () => {
               const pending = await dependencies.getPendingTxRequestById(txId);
-              if (!pending) {
-                return {
-                  success: false,
-                  error: "Transaction request not found",
-                };
-              }
-              const result = await dependencies.handleConfirmTransaction(
-                txId,
-                message.password,
-              );
+              if (!pending) return { success: false, error: "Transaction request not found" };
+              const result = pending.accountType === "walletConnect"
+                ? await import("../walletConnectSigner/transaction")
+                    .then(m => m.confirmRemoteTransaction(txId, message))
+                    .catch(error => ({ success: false, error: errorMessage(error, "Wallet unavailable") }))
+                : await dependencies.handleConfirmTransaction(txId, message.password);
               if (!(await dependencies.getPendingTxRequestById(txId))) {
                 const resultKey = `txResult:${txId}`;
                 const existingResult =
@@ -70,6 +66,10 @@ export function createBackgroundTransactionExecutionMessageRouter(
                 if (!existingResult[resultKey]) {
                   await dependencies.writeResultToStorage(resultKey, result);
                 }
+              }
+              if (pending.accountType === "walletConnect") {
+                const { finishFlight } = await import("../walletConnectSigner/flights");
+                await finishFlight("tx", txId).catch(() => {});
               }
               return result;
             },

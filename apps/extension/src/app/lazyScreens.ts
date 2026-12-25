@@ -2,6 +2,7 @@ import { createElement, lazy } from "react";
 import type { ProviderRequestSurfaceType } from "@/chrome/windowing/providerRequestSurface";
 import { TREZOR_BUILD_ENABLED } from "@/app/buildFeatures";
 
+export const PortfolioBundle = lazy(() => import("@/components/Portfolio/Bundle/PortfolioBundle"));
 export const RescueFunds = lazy(() => import("@/components/Rescue/RescueFunds"));
 export const Settings = lazy(() => import("@/components/Settings"));
 export const TransactionConfirmation = lazy(

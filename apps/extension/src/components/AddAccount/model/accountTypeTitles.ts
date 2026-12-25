@@ -7,6 +7,7 @@ export const accountTypeTitles: Record<AccountType, string> = {
   ledger: "Ledger",
   trezor: "Trezor",
   gridplus: "GridPlus",
+  walletConnect: "WalletConnect",
   bankr: "Bankr API",
   impersonator: "View-only account",
   safe: "Safe",

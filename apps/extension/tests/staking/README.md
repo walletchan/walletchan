@@ -5,7 +5,8 @@ boundary:
 
 - `readCounts.test.ts` counts mocked JSON-RPC requests, checks the Multicall3
   result mapping and fallback, and covers rank expiry, request sharing,
-  account isolation and invalidation.
+  account isolation and invalidation. Bundle tests verify single-address
+  payloads, pacing, cache expiry and rate-limit cooldown.
 - `architecture.test.ts` verifies the stable facade preserves the focused
   implementation identities, malformed owner/preview inputs fail before RPC,
   and remote APY values remain finite and bounded.

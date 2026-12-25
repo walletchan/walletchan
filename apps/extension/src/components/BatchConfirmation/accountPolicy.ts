@@ -9,7 +9,7 @@ export function getBatchConfirmationAccountPolicy(
   accountType: unknown,
   hasCustomConfirmHandler: boolean,
 ) {
-  const canBatchAccount = accountType === "bankr" ||
+  const canBatchAccount = accountType === "walletConnect" || accountType === "bankr" ||
     (supportsEoa7702Execution(accountType) && hasAccountTypeCapability(accountType, "erc5792Batch"));
   return {
     canBatchAccount,

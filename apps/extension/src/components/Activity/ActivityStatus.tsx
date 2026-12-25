@@ -2,7 +2,7 @@ import { refillStatus } from "./refillStatus";
 import { CheckIcon, WarningIcon } from "@chakra-ui/icons";
 import { Box, HStack, Icon, Spinner, Text } from "@chakra-ui/react";
 import type { CompletedTransaction } from "@/chrome/txHistoryStorage";
-import type { ActivityStatusModel } from "./activityModel";
+import { needsWalletConnectCheck, type ActivityStatusModel } from "./activityModel";
 
 interface ActivityStatusProps {
   tx: CompletedTransaction;
@@ -119,6 +119,7 @@ export default function ActivityStatus({ tx, model }: ActivityStatusProps) {
     case "dropped":
       return <ActivityStatusLabel label="Dropped" tone="warning" />;
     case "failed": {
+      if (needsWalletConnectCheck(tx)) return <ActivityStatusLabel label="Check wallet" tone="warning" />;
       let label = "Failed";
       if (model.isForceInclusion) {
         const l1Hash = tx.forceInclusionMeta!.l1TxHash;

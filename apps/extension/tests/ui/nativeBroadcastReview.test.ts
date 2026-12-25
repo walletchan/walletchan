@@ -36,6 +36,8 @@ test("native review keeps a rejected request mounted across queue removal and re
     vm.runInNewContext(code, { exports, chrome, window, document: window, require: (id: string) => modules[id] });
     return exports;
   }
+  const review = load("app/hooks/useWalletConnectReview");
+  modules["./useWalletConnectReview"] = modules["@/app/hooks/useWalletConnectReview"] = review;
   const navigation = load("app/hooks/useResolvedTransactionNavigation");
   modules["@/app/hooks/useResolvedTransactionNavigation"] = navigation;
   const { useTransactionActions } = load("components/TransactionConfirmation/useTransactionActions");

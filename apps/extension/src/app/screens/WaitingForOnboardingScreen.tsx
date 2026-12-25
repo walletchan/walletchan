@@ -1,5 +1,4 @@
-import { Box, Button, HStack, Image, Link, Text, VStack } from "@chakra-ui/react";
-import { TWITTER_URL } from "@/constants/externalUrls";
+import { Box, Button, Image, Text, VStack } from "@chakra-ui/react";
 
 interface WaitingForOnboardingScreenProps {
   isDarkTheme: boolean;
@@ -89,33 +88,6 @@ export default function WaitingForOnboardingScreen({
             <Button variant="secondary" size="sm" onClick={openOnboardingTab}>
               Open Setup Tab
             </Button>
-            <HStack spacing={1} justify="center" mt={4}>
-              <Text fontSize="sm" color="text.tertiary" fontWeight="500">
-                Built by
-              </Text>
-              <Link
-                display="flex"
-                alignItems="center"
-                gap={1}
-                color="accent.secondary"
-                fontWeight="700"
-                _hover={{ color: "accent.primary" }}
-                onClick={() => chrome.tabs.create({ url: TWITTER_URL })}
-              >
-                <Box
-                  as="svg"
-                  viewBox="0 0 24 24"
-                  w="14px"
-                  h="14px"
-                  fill="currentColor"
-                >
-                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-                </Box>
-                <Text fontSize="sm" textDecor="underline">
-                  @apoorveth
-                </Text>
-              </Link>
-            </HStack>
           </VStack>
         </Box>
       </Box>

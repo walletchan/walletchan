@@ -1,5 +1,6 @@
 import { useRefillChoice } from "../GasTank/useRefillChoice";
 import { FeeFundingContext } from "../FeePayment/FeePaymentSelector";
+import { WalletConnectReconnectModal } from "@/components/AddAccount/WalletConnectReconnectModal";
 import { GridPlusReconnect, GRIDPLUS_DISCONNECTED } from "@/components/GridPlus/GridPlusReconnect";
 import { isHardwareAccountType } from "@/chrome/hardware/accountCapabilities";
 import { SponsoredConfirmationScreen } from "../Rescue/SponsoredCalls";
@@ -62,12 +63,8 @@ function TransactionConfirmation({
   const replacement = txRequest.replacement;
   const isPrivacyShield = !!txRequest.privacyShieldMeta;
   const isPrivacyDirectUnshield = !!txRequest.privacyUnshieldMeta;
-  const [decodedFunctionName, setDecodedFunctionName] = useState<
-    string | undefined
-  >();
-  const [feePaymentToken, setFeePaymentToken] = useState<"native" | `0x${string}`>(
-    "native",
-  );
+  const [decodedFunctionName, setDecodedFunctionName] = useState<string>();
+  const [feePaymentToken, setFeePaymentToken] = useState<"native" | `0x${string}`>("native");
   const [feePaymentQuote, setFeePaymentQuote] =
     useState<FeePaymentQuoteSummary | null>(null);
   const canSendImpersonatedTransaction = useImpersonatedTransactionCapability({
@@ -130,12 +127,9 @@ function TransactionConfirmation({
       transactionNonce.retry(); setFeePaymentQuote(null);
     },
   });
-  const isLedgerWaiting = (isHardwareAccountType(accountType)) && actions.state === "submitting";
+  const isLedgerWaiting = (isHardwareAccountType(accountType) || accountType === "walletConnect") && actions.state === "submitting";
   const reconnect = accountType === "gridplus" && actions.state === "error" && actions.error === GRIDPLUS_DISCONNECTED && txRequest.accountId;
-  const replacementGasError = replacementGasSelectionError(
-    replacement,
-    review.gasOverrides,
-  );
+  const replacementGasError = replacementGasSelectionError(replacement, review.gasOverrides);
 
   if (actions.state === "forceInclusion" && review.forceInclusionInfo) {
     return (
@@ -223,6 +217,7 @@ function TransactionConfirmation({
   );
 
   return (
+    <>
     <SponsoredConfirmationScreen
       title={screenTitle}
       onBack={onBack}
@@ -370,7 +365,7 @@ function TransactionConfirmation({
           onFeePaymentQuoteChange={setFeePaymentQuote}
         /></FeeFundingContext.Provider>
       }
-      actionNotice={!reconnect && (actions.error || review.simulationUnavailable || accountType === "impersonator" || isLedgerWaiting) ?
+      actionNotice={!reconnect && (actions.walletRejected || actions.error || review.simulationUnavailable || accountType === "impersonator" || isLedgerWaiting) ?
         <TransactionActionNotice actions={actions} accountType={accountType} simulationUnavailable={review.simulationUnavailable}
           canSendImpersonatedTransaction={canSendImpersonatedTransaction} hardwareWaiting={isLedgerWaiting} /> : undefined}
       sponsorship={rescueAccount && {
@@ -381,7 +376,7 @@ function TransactionConfirmation({
         disabled: review.isValueMalformed || review.isCalldataMalformed || !review.splitState.ready ||
           actions.isRejecting || actions.isRetrying || review.simulationLoading || actions.state !== "ready",
       }}
-      submissionLabel={actions.state === "submitting" ? "Submitting transaction…" : undefined}
+      submissionLabel={accountType !== "walletConnect" && actions.state === "submitting" ? "Submitting transaction…" : undefined}
       confirmAction={reconnect ? <GridPlusReconnect key={txRequest.id} accountId={reconnect}
         onRecovered={() => void actions.handleRetry()} /> : <TransactionPrimaryAction actions={actions} accountType={accountType}
         canSendImpersonatedTransaction={canSendImpersonatedTransaction} rejectButton={rejectButton}
@@ -393,6 +388,10 @@ function TransactionConfirmation({
           : rejectButton
       }
     />
+      {accountType === "walletConnect" && actions.disconnected === txRequest.id && (
+        <WalletConnectReconnectModal key={txRequest.id} request={txRequest} onClose={actions.closeReconnect} />
+      )}
+    </>
   );
 }
 

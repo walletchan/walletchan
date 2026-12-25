@@ -9,7 +9,7 @@ function setup() {
   const chrome = { runtime: { sendMessage(_message: object, callback: typeof respond) { respond = callback; } } };
   const writes: unknown[] = [];
   const modules: Record<string, unknown> = {
-    react: { useState: (value: unknown) => [value, (next: unknown) => writes.push(next)] },
+    react: { useEffect: (effect: () => void) => effect(), useState: (value: unknown) => [value, (next: unknown) => writes.push(next)] },
     "@/sounds/soundManager": { playInteractionSound() {} },
   };
   function load(path: string) {
@@ -21,6 +21,8 @@ function setup() {
     vm.runInNewContext(code, { exports, chrome, setTimeout() {}, require: (id: string) => modules[id] });
     return exports;
   }
+  const review = load("app/hooks/useWalletConnectReview");
+  modules["./useWalletConnectReview"] = modules["@/app/hooks/useWalletConnectReview"] = review;
   const navigation = load("app/hooks/useResolvedTransactionNavigation");
   modules["@/app/hooks/useResolvedTransactionNavigation"] = navigation;
   const { useBatchActions } = load("components/BatchConfirmation/useBatchActions");

@@ -30,6 +30,7 @@ interface MoreActionsViewProps {
   onBack: () => void;
   onWalletConnect: () => void;
   onStake: () => void;
+  onBundle: () => void;
   onRescue: () => void;
   fromAddress: string;
   walletConnectSessionCount?: number;
@@ -125,6 +126,7 @@ export default function MoreActionsView({
   onBack,
   onWalletConnect,
   onStake,
+  onBundle,
   onRescue,
   fromAddress,
   walletConnectSessionCount = 0,
@@ -134,10 +136,22 @@ export default function MoreActionsView({
     typeof navigator !== "undefined" && /Firefox/.test(navigator.userAgent);
 
   const secondaryActions: MoreAction[] = [
+    {
+      title: "Portfolio Bundle",
+      detail: "Track multiple addresses",
+      icon: <Icon viewBox="0 0 24 24" boxSize={5} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+        <path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" />
+      </Icon>,
+      iconBg: "accent.secondary",
+      iconColor: "accentFg.secondary",
+      external: false,
+      onClick: onBundle,
+    },
     ...(!isFirefox
       ? [
           {
             title: "WalletChan Browser",
+            external: false,
             detail: "Search and Browse Dapps",
             icon: <GlobeIcon boxSize={5} />,
             iconBg: "chart.positive",
@@ -194,7 +208,7 @@ export default function MoreActionsView({
       />
       <ScreenBody pt={4} pb={6}>
         <ScreenSection>
-          <ListSurface>
+          <ListSurface borderColor="accent.highlight">
             <ListItem interactive onClick={onStake}>
               <ListItemMedia>
                 <Box as="img" src="/fee-ranks/3.webp"

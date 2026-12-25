@@ -31,6 +31,7 @@ interface OnboardingSubmissionInput {
   trezorSelection: TrezorAccountSelection | null;
   gridPlusSelection?: HardwareWalletAccountSelection | null;
   safeSelection?: SafeOnboardingSelection | null;
+  walletSelection?: import("@/components/AddAccount/WalletConnectSetup").WalletConnectSelection | null;
   importBunkers?: (group: SeedGroup) => Promise<RestoredBunkerSelection>;
   resolveAddress(input: string): Promise<string | null>;
 }
@@ -82,7 +83,10 @@ export async function submitOnboardingAccount(
       throw new Error("Connect your Trezor and select at least one account");
     }
 
-    if (input.accountType !== "gridplus") {
+    if (input.accountType === "walletConnect") {
+      if (!input.walletSelection?.addresses.length) throw new Error("Connect your wallet first");
+      initializationId = input.initializationOwnerId;
+    } else if (input.accountType !== "gridplus") {
       const initialization = await requireSuccess<{
         success: boolean;
         initializationId?: string;
@@ -153,6 +157,19 @@ export async function submitOnboardingAccount(
       }
       finalAddress = response.account.address;
       finalDisplayAddress = response.account.displayName || finalAddress;
+    } else if (input.accountType === "walletConnect") {
+      await initializeCredential("pk-only-mode");
+      const { id, addresses } = input.walletSelection!;
+      const { account } = await requireSuccess<{ success: boolean; account?: { type: string; id: string; address: string; displayName?: string } }>({
+        type: "walletConnectAccount", action: "save", initializationId, id, addresses,
+      }, "Reconnect your wallet to finish setup");
+      if (account?.type !== "walletConnect" || !account.id || account.address !== addresses[0]) {
+        throw new Error("WalletConnect account was not saved");
+      }
+      const accountId = account.id;
+      await requireSuccess({ type: "setActiveAccount", accountId }, "Could not select the connected account");
+      finalAddress = account.address;
+      finalDisplayAddress = account.displayName || finalAddress;
     } else if (input.accountType === "safeBunker") {
       await initializeCredential("pk-only-mode");
       const saved = await requireSuccess<{ success: boolean; group: SeedGroup }>({ type: "saveSeedPhraseOnly", generate: false, mnemonic: input.mnemonic }, "Could not save the Bunker phrase");

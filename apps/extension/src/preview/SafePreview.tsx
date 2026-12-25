@@ -1,3 +1,4 @@
+import { computeSafeTransactionHash } from "@/chrome/safe/transactionHash";
 import { Alert, AlertIcon, Badge, Box, Button, HStack, Text, VStack } from "@chakra-ui/react";
 import type { SafeChainSnapshot, SafeProposalRecord } from "@/chrome/safe/types";
 import type { SafeAccount } from "@/chrome/types";
@@ -226,6 +227,8 @@ export default function SafePreview({ scenario }: { scenario: string }) {
     );
   }
   const { proposal, snapshot } = scenarioFixture(scenario);
+  proposal.safeTxHash = computeSafeTransactionHash(proposal);
+  proposal.id = `${proposal.chainId}:${proposal.safeAddress}:${proposal.safeTxHash}`;
   const accounts = scenario === "ledger-owner-approval"
     ? [LEDGER_ACCOUNT, ...previewAccounts]
     : previewAccounts;

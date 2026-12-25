@@ -129,6 +129,7 @@ test("confirmation preserves all wallet authorities and final release races", as
                 .endsWith("/chrome/signatures/confirmationHandlers.ts")
             ) return null;
             return ({
+              "../walletConnectSigner/signature": "\0signature-confirmation-remote",
               "../localSigner": "\0signature-confirmation-local-signer",
               "../bankr/signing": "\0signature-confirmation-bankr-signer",
               "../sessionCache": "\0signature-confirmation-session",
@@ -139,6 +140,9 @@ test("confirmation preserves all wallet authorities and final release races", as
             if (id === "\0signature-trezor-signing") return `export const signTrezorSignatureRequest = (...args) => globalThis.__walletchanSignatureTestHooks.ledger(...args);`;
             if (id === "\0signature-ledger-session") return `export const ensureLedgerSigningSession = (...args) => globalThis.__walletchanSignatureTestHooks.ledgerSession(...args);`;
             if (id === "\0signature-ledger-signing") return `export const signLedgerSignatureRequest = (...args) => globalThis.__walletchanSignatureTestHooks.ledger(...args);`;
+            if (id === "\0signature-confirmation-remote") {
+              return "export const prepareRemoteSignature = async () => globalThis.__walletchanSignatureTestHooks.local";
+            }
             if (id === "\0signature-confirmation-local-signer") {
               return `export const handleSignatureRequest = (...args) => globalThis.__walletchanSignatureTestHooks.local(...args);`;
             }
@@ -195,7 +199,7 @@ test("confirmation preserves all wallet authorities and final release races", as
     };
 
     const queue = async (
-      type: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor" | "impersonator",
+      type: "walletConnect" | "bankr" | "privateKey" | "seedPhrase" | "ledger" | "trezor" | "impersonator",
       id: string,
       options: {
         signature?: {
@@ -240,6 +244,24 @@ test("confirmation preserves all wallet authorities and final release races", as
       await pendingStorage.savePendingSignatureRequest(pending);
       return { account, pending };
     };
+
+    await t.test("a wallet rejection keeps the signature pending until explicit retry", async () => {
+      reset();
+      const { pending } = await queue("walletConnect", "remote-sign");
+      hooks.local = async () => { throw new Error("Rejected in the connected wallet"); };
+      const result = await handlers.handleConfirmSignatureRequest(pending.id, "");
+      assert.equal(result.error, "Rejected in the connected wallet");
+      assert.deepEqual(await pendingStorage.getPendingSignatureRequestById(pending.id), pending);
+      assert.equal((await historyRepository.getSignatureHistory()).entries.length, 0);
+      const { finishFlight } = await viteServer!.ssrLoadModule("/src/chrome/walletConnectSigner/flights.ts");
+      await finishFlight("sig", pending.id);
+      hooks.local = async () => "0x" + "aa".repeat(65);
+      assert.equal((await handlers.handleConfirmSignatureRequest(pending.id, "")).success, true);
+      await finishFlight("sig", pending.id);
+      assert.equal((await pendingStorage.getPendingSignatureRequests()).length, 0);
+      assert.equal((await historyRepository.getSignatureHistory()).entries.length, 1);
+      await historyRepository.clearSignatureHistory();
+    });
 
     for (const [type, authority] of [
       ["privateKey", "master"],

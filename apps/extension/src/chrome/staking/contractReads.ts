@@ -1,3 +1,4 @@
+import { bundleClient, recentReads } from "./bundleRpc";
 import { DRIP_ADDRESSES } from "@walletchan/contract-addresses";
 import { isAddress, type ContractFunctionParameters } from "viem";
 import { MULTICALL3_ADDRESS } from "../simulation/constants";
@@ -81,4 +82,12 @@ function parsePreviewAmount(value: unknown): bigint | null {
   }
   const parsed = BigInt(value);
   return parsed > 0n ? parsed : null;
+}
+
+const cachedShares = recentReads<bigint>(60_000);
+
+export function readBundleShares(url: string, owner: `0x${string}`) {
+  return cachedShares(JSON.stringify([url, owner]), () => bundleClient(url).readContract({
+    address: addresses.wchanVault, abi: wchanVaultAbi, functionName: "balanceOf", args: [owner],
+  }));
 }

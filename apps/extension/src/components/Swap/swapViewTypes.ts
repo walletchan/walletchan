@@ -6,6 +6,7 @@ import type { SwapQuoteResponse, TokenInfo } from "@/chrome/swapApi";
 import type { SwapTxEntry } from "@/chrome/txHandlers";
 
 export type SwapAccountType =
+  | "walletConnect"
   | "bankr"
   | "privateKey"
   | "seedPhrase"

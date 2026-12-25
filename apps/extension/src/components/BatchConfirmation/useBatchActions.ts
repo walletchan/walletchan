@@ -1,5 +1,6 @@
 import type { Submission } from "@/app/submittedTransaction";
 import { awaitingBatchSubmission, awaitingDeviceBatch } from "@/app/hooks/useResolvedTransactionNavigation";
+import { useWalletConnectReview } from "@/app/hooks/useWalletConnectReview";
 import { useState } from "react";
 import type { GasEstimate } from "@/chrome/gasEstimation";
 import type { PendingBatchTxRequest } from "@/chrome/erc5792Types";
@@ -10,7 +11,7 @@ interface UseBatchActionsOptions {
   gasTank?: import("@/constants/gasTank").TankPayment;
   batchRequest: PendingBatchTxRequest;
   reviewedDelegation?: import("@/chrome/delegation/review").DelegationReview;
-  accountType?: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus" | "impersonator";
+  accountType?: "walletConnect" | "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus" | "impersonator";
   isInSidePanel: boolean;
   isLocalSigningAccount: boolean;
   cachedGasEstimates: GasEstimate[] | null;
@@ -52,6 +53,8 @@ export function useBatchActions({
   onSplitModalClose,
 }: UseBatchActionsOptions) {
   const [state, setState] = useState<ConfirmationState>("ready");
+  const wallet = useWalletConnectReview("batchTx", batchRequest.id, accountType === "walletConnect");
+  const [disconnected, setDisconnected] = useState<string>();
   const [error, setError] = useState("");
   const [isRejecting, setIsRejecting] = useState(false);
   const [isAddingToBatch, setIsAddingToBatch] = useState(false);
@@ -80,8 +83,19 @@ export function useBatchActions({
     }
   };
 
+  const handleSubmitError = (message?: string) => {
+    if (accountType === "walletConnect" && batchRequest.accountId && batchRequest.accountAddress && message?.startsWith("Reconnect ")) {
+      setDisconnected(batchRequest.id);
+      setState("ready");
+      return;
+    }
+    setError(message || "Failed to submit batch transaction");
+    setState("error");
+  };
+
   const handleConfirm = async () => {
     void playInteractionSound("transactionConfirm");
+    wallet.begin();
     setState("submitting");
     setError("");
 
@@ -94,12 +108,13 @@ export function useBatchActions({
       );
       // Cross-dapp submission already runs in the worker. Device signing and
       // popup success animations still need to keep this review mounted.
-      if (isInSidePanel && accountType !== "gridplus") {
+      if (isInSidePanel && accountType !== "gridplus" && accountType !== "walletConnect") {
         onConfirmed(submission);
         return;
       }
       if (isInSidePanel) awaitingDeviceBatch.set(batchRequest.id, submission);
       const result = await submission.finally(() => awaitingDeviceBatch.delete(batchRequest.id));
+      if (wallet.settle(result.error)) return setState("ready");
       if (result.success) {
         if (isInSidePanel) {
           onConfirmed(submission);
@@ -108,8 +123,7 @@ export function useBatchActions({
           setTimeout(() => window.close(), 1000);
         }
       } else {
-        setError(result.error || "Failed to submit batch transaction");
-        setState("error");
+        handleSubmitError(result.error);
       }
       return;
     }
@@ -126,6 +140,7 @@ export function useBatchActions({
       {
         type: messageType,
         ...gasTank,
+        ...(batchRequest.remoteMode ? { reviewedRemoteMode: batchRequest.remoteMode } : {}),
         bundleId: batchRequest.id,
         ...(reviewedDelegation ? { reviewedDelegation } : {}),
         password: "",
@@ -140,6 +155,7 @@ export function useBatchActions({
       (result: { success: boolean; error?: string } | undefined) => {
         awaitingBatchSubmission.delete(batchRequest.id);
         const transportError = chrome.runtime.lastError?.message;
+        if (wallet.settle(transportError || result?.error)) return setState("ready");
         if (!transportError && result?.success) {
           if (forceInclusion && accountType === "bankr") {
             setState("forceInclusion");
@@ -150,8 +166,7 @@ export function useBatchActions({
             setTimeout(() => window.close(), 1000);
           }
         } else {
-          setError(transportError || result?.error || "Failed to submit batch transaction");
-          setState("error");
+          handleSubmitError(transportError || result?.error);
         }
       },
     );
@@ -209,6 +224,7 @@ export function useBatchActions({
       if (busy) awaitingBatchSubmission.add(batchRequest.id);
       else awaitingBatchSubmission.delete(batchRequest.id);
     },
+    walletRejected: wallet.rejected, disconnected, closeReconnect: () => setDisconnected(undefined),
     state,
     setState,
     error,

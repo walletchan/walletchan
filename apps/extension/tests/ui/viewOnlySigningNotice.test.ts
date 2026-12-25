@@ -36,7 +36,10 @@ test("view-only signing prompts place one shared notice in the action bar", asyn
   assert.match(stickyActionBar, /\{notice &&[\s\S]*?\{notice\}[\s\S]*?<Grid/u);
   assert.match(confirmationScreen, /notice=\{actionNotice\}/u);
 
-  for (const prompt of [batch, signature, permission]) {
+  const batchNotice = await source("BatchConfirmation/BatchSignerNotice.tsx");
+  assert.match(batch, /actionNotice=\{batchSignerNotice\([\s\S]*?accountType === "impersonator" && !customConfirmHandler/u);
+  assert.match(batchNotice, /if \(viewOnly\) return <ViewOnlySigningNotice \/>/u);
+  for (const prompt of [signature, permission]) {
     assert.match(
       prompt,
       /accountType === "impersonator"[\s\S]*?<ViewOnlySigningNotice \/>/u,

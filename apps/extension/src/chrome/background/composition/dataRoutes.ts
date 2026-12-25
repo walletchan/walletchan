@@ -62,6 +62,7 @@ import {
   WALLET_SYNC_STORAGE_KEYS,
 } from "../../walletResetStorage";
 import { isTrustedWalletUiSender } from "../../trustedWalletUiSender";
+import { getBundleRanks } from "../../staking/bundleRanks";
 import { fetchWchanVaultApy, getWchanStakingState } from "../../staking";
 import {
   handleUnlockWallet,
@@ -126,6 +127,7 @@ export function composeDataRoutes(pending: PendingResolutionComposition) {
       checkTokenAllowance,
       getTokenBalanceWei,
       checkPermit2Allowance,
+      getBundleRanks,
       getWchanStakingState,
       fetchWchanVaultApy,
     });

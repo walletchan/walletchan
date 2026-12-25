@@ -2,7 +2,7 @@ import type { BatchStrategy } from "@/hooks/useBatchPlan";
 import { hasAccountTypeCapability } from "@/chrome/hardware/accountCapabilities";
 
 export type ApprovalCleanupAccountType =
-  | "bankr"
+  | "walletConnect" | "bankr"
   | "privateKey"
   | "seedPhrase"
   | "ledger" | "keycardShell"

@@ -1,8 +1,5 @@
 import type { TransactionParams } from "../bankr/submission";
-import type {
-  Erc7715PermissionRevokeMeta,
-  TransactionReplacementMeta,
-} from "../requests/pendingTxStorage";
+import type { Erc7715PermissionRevokeMeta, TransactionReplacementMeta } from "../requests/pendingTxStorage";
 import type { BridgeMeta, SwapMeta } from "./swapTypes";
 import type { ForceInclusionMeta } from "./forceInclusionTypes";
 import type { ClearSignedMeta } from "./clearSignedTypes";
@@ -144,9 +141,10 @@ export interface CompletedTransaction {
   erc20FeePayment?: { token: string; amountWei?: string };
   /** Signed bytes crossed the RPC boundary without an authoritative reply. */
   broadcastUncertain?: boolean;
+  remoteCallFingerprint?: string;
   error?: string;
   jobId?: string;
-  accountType?: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus" | "impersonator";
+  accountType?: "walletConnect" | "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus" | "impersonator";
   functionName?: string;
   gasData?: GasData;
   swapMeta?: SwapMeta;

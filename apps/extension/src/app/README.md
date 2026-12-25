@@ -23,11 +23,11 @@ models, but they never import the `App.tsx` composition root itself.
 - `hooks/useRuntimeMessaging.ts` owns service-worker wake/retry messaging and
   the reconnecting renderer keepalive port.
 - `extensionSurface.ts` returns fullscreen tabs to the saved display mode after
-  the replacement opens. It opens Rescue in the current wallet tab from More or
-  the compromised account banner. Popups and side panels launch a full tab
-  before dismissing the original surface. While the URL carries `#rescue`,
+  the replacement opens. It opens Portfolio Bundle or Rescue from More in the current
+  wallet tab. The compromised account banner also opens Rescue. Popups and side panels launch a full tab
+  before dismissing the original surface. While the URL carries `#rescue` or `#portfolio-bundle`,
   leave approval prompts, request pings and startup hints to other wallet
-  views. Account updates and wallet locking still apply to Rescue.
+  views. Account updates and wallet locking still apply to both tools.
 - `home/HomeAccountReminders` (exported by `HomeBackupReminder.tsx`) composes the
   existing backup reminder and `HomeBunkerRevertWarning`. The latter owns the
   account-ID-only local-storage subscription; App owns rotation navigation.

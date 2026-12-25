@@ -2,8 +2,7 @@
 export const BACKGROUND_BATCH_REQUEST_MESSAGE_TYPES = [
   "walletGetCapabilities",
   "walletSendCalls",
-  "walletGetCallsStatus",
-  "walletShowCallsStatus",
+  "walletGetCallsStatus", "walletShowCallsStatus",
   "getPendingBatchTxRequests",
   "confirmBatchTransactionAsync", "confirmBatchTransactionAsyncPK",
   "rejectBatchTransaction",
@@ -235,6 +234,7 @@ export function createBackgroundBatchRequestMessageRouter(
                 message.forceInclusion,
                 validatedFeePaymentToken(message.feePaymentToken, message.forceInclusion),
                 message.feePaymentQuoteId,
+                ...(message.reviewedRemoteMode ? [message.reviewedRemoteMode] : []),
               ),
             fallback: "Failed to confirm batch transaction",
           },

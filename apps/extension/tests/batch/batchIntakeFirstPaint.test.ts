@@ -225,6 +225,19 @@ test("batch review is published before slow intake work for every signing wallet
       });
     }
 
+    await t.test("WalletConnect leaves the remote request open when review becomes ready", async () => {
+      hooks.account = { id: "pk", address, type: "privateKey" };
+      hooks.events = [];
+      hooks.pending = null;
+      await handleWalletSendCalls(
+        { ...params, atomicRequired: false }, "wc-bundle", "https://wallet.example", null,
+        undefined, "https://wallet.example", undefined, undefined, hooks.account,
+        { topic: "wc", requestId: 42, method: "wallet_sendCalls" },
+      );
+      assert.ok(hooks.events.includes("ready"));
+      assert.equal(hooks.events.includes("ack"), false);
+    });
+
     await t.test("Bankr publishes before the remaining durable commit", async () => {
       hooks.account = { id: "bankr-account", address, type: "bankr" };
       hooks.events = [];

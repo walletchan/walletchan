@@ -5,7 +5,7 @@ import {
   type DeviceSessionId,
   type DiscoveredDevice,
 } from "@ledgerhq/device-management-kit";
-import { SignerEthBuilder } from "@ledgerhq/device-signer-kit-ethereum";
+import { buildLedgerSigner } from "./ledgerSignerFactory";
 import {
   webHidIdentifier,
   webHidTransportFactory,
@@ -70,7 +70,7 @@ export async function signTransaction(
 ): Promise<Signature> {
   return exclusive(async () => withSession(deviceId, dispatch, async ({ dmk, sessionId }) => {
     dispatch("signing");
-    const signer = new SignerEthBuilder({ dmk, sessionId }).build();
+    const signer = buildLedgerSigner(dmk, sessionId);
     const output = await runAction<Signature>(
       signer.signTransaction(withoutMasterPrefix(hdPath), hexToBytes(unsignedTx)), dispatch,
     );
@@ -84,7 +84,7 @@ export async function signMessage(
 ): Promise<Signature> {
   return exclusive(async () => withSession(deviceId, dispatch, async ({ dmk, sessionId }) => {
     dispatch("signing");
-    const signer = new SignerEthBuilder({ dmk, sessionId }).build();
+    const signer = buildLedgerSigner(dmk, sessionId);
     const output = await runAction<Signature>(
       signer.signMessage(withoutMasterPrefix(hdPath), hexToBytes(hex)), dispatch,
     );
@@ -101,7 +101,7 @@ export async function signTypedData(
 ): Promise<Signature> {
   return exclusive(async () => withSession(deviceId, dispatch, async ({ dmk, sessionId }) => {
     dispatch("signing");
-    const signer = new SignerEthBuilder({ dmk, sessionId }).build();
+    const signer = buildLedgerSigner(dmk, sessionId);
     const output = await runAction<Signature>(
       signer.signTypedData(withoutMasterPrefix(hdPath), typedData), dispatch,
     );
@@ -203,7 +203,7 @@ function firstAvailableDevices(dmk: DeviceManagementKit): Promise<DiscoveredDevi
 }
 
 async function getAddress(dmk: DeviceManagementKit, sessionId: DeviceSessionId, path: string) {
-  const signer = new SignerEthBuilder({ dmk, sessionId }).build();
+  const signer = buildLedgerSigner(dmk, sessionId);
   return runAction<{ address: `0x${string}`; publicKey: string }>(
     signer.getAddress(withoutMasterPrefix(path), { checkOnDevice: false }), () => undefined,
   );

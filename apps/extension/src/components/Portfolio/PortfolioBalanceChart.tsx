@@ -17,10 +17,12 @@ import {
 import { RepeatIcon, ViewIcon, ViewOffIcon } from "@chakra-ui/icons";
 import { keyframes } from "@emotion/react";
 import NumberFlow, { type Format } from "@number-flow/react";
+import type { PortfolioChartSnapshot } from "./usePortfolioChartSnapshots";
 import PortfolioChart from "@/components/PortfolioChart";
 import { formatUsd as formatUsdShared } from "@/lib/currencyFormatUtils";
 
 interface PortfolioBalanceChartProps {
+  snapshots?: ReadonlyArray<PortfolioChartSnapshot>;
   address: string;
   totalValueUsd: number;
   loading: boolean;
@@ -47,6 +49,7 @@ const refreshRotation = keyframes`
 `;
 
 function PortfolioBalanceChart({
+  snapshots,
   address,
   totalValueUsd,
   loading,
@@ -220,6 +223,7 @@ function PortfolioBalanceChart({
       </Box>
 
       <PortfolioChart
+        snapshots={snapshots}
         address={address}
         hideValue={hideValue}
         refreshTrigger={refreshTrigger}
