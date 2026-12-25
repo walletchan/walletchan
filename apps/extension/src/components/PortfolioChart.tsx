@@ -15,7 +15,7 @@ import { usePortfolioChartHoverMetrics } from "@/components/Portfolio/usePortfol
 import { isDarkThemeId, useTheme } from "@/theme";
 import { formatAbsoluteTimestamp } from "@/lib/timeFormatUtils";
 import PortfolioChartDither from "@/components/PortfolioChartDither";
-import { buildPortfolioChartPath } from "@/components/portfolioChartPath";
+import { buildPortfolioChartPath, smoothPortfolioChartPoints } from "@/components/portfolioChartPath";
 import { playInteractionSound } from "@/sounds/soundManager";
 
 interface PortfolioChartProps {
@@ -79,7 +79,7 @@ function PortfolioChart({
     const timeMax = snapshots[snapshots.length - 1].timestamp;
     const timeRange = timeMax - timeMin || 1;
 
-    const points = snapshots.map((s) => {
+    const rawPoints = snapshots.map((s) => {
       const x = ((s.timestamp - timeMin) / timeRange) * 100;
       const y =
         CHART_PADDING_TOP +
@@ -88,6 +88,7 @@ function PortfolioChart({
       return { x, y };
     });
 
+    const points = smoothPortfolioChartPoints(rawPoints);
     const path = buildPortfolioChartPath(points);
 
     const areaPath =

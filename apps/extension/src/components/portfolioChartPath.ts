@@ -3,10 +3,28 @@ export interface ChartPoint {
   y: number;
 }
 
-// Use the full monotone tangent so abrupt balance changes ease cleanly into
-// their neighbouring segments. Handles remain bounded to each real timestamp
-// interval, so the stronger rounding does not shift samples horizontally.
-const CURVE_STRENGTH = 1;
+// x is a percentage of the visible history. Limit smoothing to nearby
+// timestamps so a gap in recording doesn't blend unrelated balances.
+const SMOOTHING_RADIUS = 4.75;
+
+export function smoothPortfolioChartPoints(points: ChartPoint[]): ChartPoint[] {
+  return points.map((point, index) => {
+    if (index === 0 || index === points.length - 1) return point;
+
+    let weightedDelta = 0;
+    let totalWeight = 1;
+    for (const direction of [-1, 1]) {
+      for (let i = index + direction; points[i]; i += direction) {
+        const distance = Math.abs(points[i].x - point.x);
+        if (distance >= SMOOTHING_RADIUS) break;
+        const weight = 1 - distance / SMOOTHING_RADIUS;
+        weightedDelta += (points[i].y - point.y) * weight;
+        totalWeight += weight;
+      }
+    }
+    return { x: point.x, y: point.y + weightedDelta / totalWeight };
+  });
+}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -80,12 +98,12 @@ export function buildPortfolioChartPath(points: ChartPoint[]): string {
     const minY = Math.min(current.y, next.y);
     const maxY = Math.max(current.y, next.y);
     const control1Y = clamp(
-      current.y + tangents[index] * handleWidth * CURVE_STRENGTH,
+      current.y + tangents[index] * handleWidth,
       minY,
       maxY,
     );
     const control2Y = clamp(
-      next.y - tangents[index + 1] * handleWidth * CURVE_STRENGTH,
+      next.y - tangents[index + 1] * handleWidth,
       minY,
       maxY,
     );
