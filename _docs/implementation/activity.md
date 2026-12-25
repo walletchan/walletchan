@@ -49,6 +49,12 @@ Swap and bridge reviews keep the same draft across quote refreshes. When executi
 creates new IDs, the worker attaches the note to the resulting swap or bridge
 history entry. Separate token approval rows keep their own notes.
 
+Activity search runs locally within the selected account, network and view.
+All query words must match the same row, across fields including the displayed
+action, site, tokens, network, status, addresses, hash and full note. The list
+shows skeleton rows while it scans compact history pages for the next set of
+matches. Changing the query discards outstanding results.
+
 Grouped Send entries share a stack of up to three token logos across Activity and
 transaction details. The Activity subtitle and summary list token symbols
 in send order. Older entries use available

@@ -1,5 +1,8 @@
+import { ActivitySearchContext } from "../Activity/activitySearchContext";
+import { activityMatcher } from "../Activity/activitySearch";
+import { getSafeProposalPresentation } from "./safeProposalPresentation";
 import { Box } from "@chakra-ui/react";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useContext, useEffect, useMemo, useState } from "react";
 import type { SafeProposalRecord } from "@/chrome/safe/types";
 import { isUncommittedSafeRejection } from "@/chrome/safe/proposalRejectionPolicy";
 import type { Account } from "@/chrome/types";
@@ -10,7 +13,7 @@ import { ListSurface } from "@/components/ui";
 import { useNetworks } from "@/contexts/NetworksContext";
 import { useAddressContacts } from "@/hooks/useAddressContacts";
 import { useDappOriginFormatter } from "@/hooks/useDappOriginDisplay";
-import { getResolvedChainById } from "@/lib/chains";
+import { getResolvedChainById, getResolvedChains } from "@/lib/chains";
 import { SafeProposalActivityRow } from "./SafeProposalActivityRow";
 import { getSafeActivityTimestamp, getSafeProposalRequestOrigin } from "./safeProposalActivityModel";
 import { sortSafeProposalsByNonceDescending } from "./safeProposalOrdering";
@@ -67,23 +70,40 @@ export function SafeProposalActivity({
     ).sort((a, b) => getSafeActivityTimestamp(b) - getSafeActivityTimestamp(a)),
     [filterChainId, records, safeAccountId],
   );
-  const displayRecords = useMemo(() => visible.slice(0, 20), [visible]);
+  const addressLabels = useMemo(
+    () => buildActivityAddressLabels(accounts, contacts),
+    [accounts, contacts],
+  );
+
+  const query = useContext(ActivitySearchContext);
+  const displayRecords = useMemo(() => {
+    if (!query) return visible.slice(0, 20);
+    const matches = activityMatcher(query);
+    const chains = new Map(getResolvedChains(networksInfo).map(chain => [chain.chainId, chain]));
+    return visible.filter(proposal => {
+      const chain = chains.get(proposal.chainId);
+      const row = getSafeProposalPresentation(proposal, {
+        addressLabels, nativeSymbol: chain?.nativeCurrency.symbol, nativeDecimals: chain?.nativeCurrency.decimals,
+      });
+      return matches([
+        row.intent, row.context, row.status, proposal.note, chain?.name, proposal.chainId,
+        formatOrigin(getSafeProposalRequestOrigin(proposal.route.origin)).label, proposal.route.origin,
+        proposal.transactionHash, proposal.safeTxHash, proposal.safeAddress, proposal.transaction.to,
+        "Nonce #" + proposal.transaction.nonce, ...proposal.calls.map(call => call.to),
+      ]);
+    }).slice(0, 20);
+  }, [visible, query, networksInfo, addressLabels, formatOrigin]);
   const dateGroups = useMemo(
     () => groupActivityByDate(displayRecords.map((proposal) => ({
       ...proposal, createdAt: getSafeActivityTimestamp(proposal),
     })), new Date()),
     [displayRecords],
   );
-  const addressLabels = useMemo(
-    () => buildActivityAddressLabels(accounts, contacts),
-    [accounts, contacts],
-  );
-
   useEffect(() => {
-    onVisibilityChange?.(visible.length > 0);
-  }, [onVisibilityChange, visible.length]);
+    onVisibilityChange?.(displayRecords.length > 0);
+  }, [onVisibilityChange, displayRecords.length]);
 
-  if (visible.length === 0) return null;
+  if (displayRecords.length === 0) return null;
 
   return (
     <Box mb={3}>

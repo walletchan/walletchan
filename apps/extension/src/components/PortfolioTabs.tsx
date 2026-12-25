@@ -78,8 +78,9 @@ interface PortfolioTabsProps {
 }
 /** Delay before refreshing balances after onchain tx confirmation (ms) */
 const POST_CONFIRM_REFRESH_DELAY = 3000;
+const EMPTY_ACCOUNTS: import("@/chrome/types").Account[] = [];
 
-export default function PortfolioTabs({ address, activeAccount, accounts = [], connectedDappChainId = null, connectedDappTabId = null, chainRelinkRequest = null, initialActivityView, activityTabTrigger = 0, holdingsTabTrigger = 0, refreshTrigger = 0, onTokenClick, onSwapClick, onRpcIssuesChange, onTransactionClick, modeToggle, quickActions, activitySupplement, onChainFilterChange, onChainBalancesChange, onHideTokens }: PortfolioTabsProps) {
+export default function PortfolioTabs({ address, activeAccount, accounts = EMPTY_ACCOUNTS, connectedDappChainId = null, connectedDappTabId = null, chainRelinkRequest = null, initialActivityView, activityTabTrigger = 0, holdingsTabTrigger = 0, refreshTrigger = 0, onTokenClick, onSwapClick, onRpcIssuesChange, onTransactionClick, modeToggle, quickActions, activitySupplement, onChainFilterChange, onChainBalancesChange, onHideTokens }: PortfolioTabsProps) {
   // On (re)mount, default to whichever tab was most recently requested by the parent.
   // activityTabTrigger increments after a tx is initiated; holdingsTabTrigger
   // increments when the user backs out of send/swap without submitting.
@@ -107,6 +108,7 @@ export default function PortfolioTabs({ address, activeAccount, accounts = [], c
     onChainFilterChange?.(filterChainId);
   }, [filterChainId, onChainFilterChange]);
   const [hasSupplementalActivity, setHasSupplementalActivity] = useState(false);
+  const [activityQuery, setActivityQuery] = useState<string | null>(null);
   const [assetSearchQuery, setAssetSearchQuery] = useState<string | null>(null);
   const { unifyBalances, setUnifyBalances } = useUnifyPortfolioBalances();
   const { followDappNetwork, setFollowDappNetwork } = useFollowDappNetwork();
@@ -210,6 +212,7 @@ export default function PortfolioTabs({ address, activeAccount, accounts = [], c
   // The greater trigger is the parent's most recent explicit tab request.
   useEffect(() => {
     if (activityTabTrigger > holdingsTabTrigger) {
+      setActivityQuery(null);
       // An automatic switch must not replay a prior manual Activity offset.
       tabScrollPositionsRef.current.set(2, 0);
       selectTab(2);
@@ -223,8 +226,8 @@ export default function PortfolioTabs({ address, activeAccount, accounts = [], c
   }, [activityTabTrigger, holdingsTabTrigger, selectTab]);
 
   useEffect(() => {
-    if (tabIndex === 0) return;
-    setAssetSearchQuery(null);
+    if (tabIndex !== 0) setAssetSearchQuery(null);
+    if (tabIndex !== 2) setActivityQuery(null);
   }, [tabIndex]);
 
   // Listen for balance-relevant tx updates from background and auto-refresh
@@ -299,9 +302,9 @@ export default function PortfolioTabs({ address, activeAccount, accounts = [], c
         filterChainId={filterChainId}
         chainTotals={holdingsState?.hideValue ? undefined : holdingsState?.chainTotals}
         onSelect={selectPortfolioChain}
-        search={tabIndex === 0 && holdingsState ? "assets" : undefined}
-        query={assetSearchQuery}
-        onQuery={setAssetSearchQuery}
+        search={tabIndex === 2 ? "activity" : tabIndex === 0 && holdingsState ? "assets" : undefined}
+        query={tabIndex === 2 ? activityQuery : assetSearchQuery}
+        onQuery={tabIndex === 2 ? setActivityQuery : setAssetSearchQuery}
       >
         {tabIndex === 2 && <ActivityViewMenu view={activity.view} onChange={activity.setView} />}
         {tabIndex < 2 && holdingsState && (
@@ -484,6 +487,7 @@ export default function PortfolioTabs({ address, activeAccount, accounts = [], c
           >
             <Profiler id="portfolio-activity" onRender={logPortfolioProfiler}>
               <ActivityHistory
+                searchQuery={activityQuery?.trim() ?? ""}
                 view={activity.view}
                 supplement={activitySupplement?.(filterChainId, setHasSupplementalActivity)}
                 maxItems={10}

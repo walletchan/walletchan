@@ -1,3 +1,4 @@
+import { searchActivityPage, transactionMatcher } from "../../src/components/Activity/activitySearch";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -540,4 +541,38 @@ test("grouped Activity uses the output mark and preserves input identity when av
   assert.equal(isGroupedSwap(bridge), true);
   assert.equal(getActivityPresentation(bridge).intent, "Bridge 2 tokens → Base");
   assert.equal(getActivityPresentation(bridge).context, "ETH, USDT");
+});
+
+test("Activity matches words across displayed fields and untruncated note text", () => {
+  const row = transaction({ swapMeta: pair, note: "December\ntreasury rebalance", txHash: "0xabcdef" });
+  const matches = (query: string) => transactionMatcher(query, new Map(), () => ({
+    label: "app.example.com", resolvedName: "dex.eth",
+  }));
+  assert.ok(matches("SWAP usdc Base confirmed")(row));
+  assert.ok(matches("example.com December rebalance abcdef")(row));
+  assert.ok(matches("dex.eth 8453")(row));
+  assert.ok(!matches("swap usdc failed")(row));
+  assert.ok(matches("bridge base")(transaction({ bridge: arbToBase, chainName: "Arbitrum" })));
+});
+
+test("Activity scans older pages and resumes after the last match without losing the lookahead", async () => {
+  const rows = Array.from({ length: 110 }, (_, i) => transaction({ id: String(i), createdAt: 110 - i }));
+  const read = async (cursor: { id: string } | null) => {
+    const start = cursor ? Number(cursor.id) + 1 : 0;
+    const items = rows.slice(start, start + 100);
+    const last = items.at(-1)!;
+    return { items, hasMore: start + items.length < rows.length, nextCursor: { id: last.id, createdAt: last.createdAt } };
+  };
+  const matches = (row: CompletedTransaction) => Number(row.id) >= 100 && Number(row.id) % 2 === 0;
+  const first = await searchActivityPage(read, null, matches, () => true, 3);
+  assert.ok(first?.hasMore);
+  assert.deepEqual(first.items.map(row => row.id), ["100", "102", "104"]);
+  const next = await searchActivityPage(read, first.nextCursor, matches, () => true, 3);
+  assert.deepEqual(next?.items.map(row => row.id), ["106", "108"]);
+  assert.equal(next?.hasMore, false);
+  let current = true;
+  assert.equal(await searchActivityPage(async cursor => {
+    current = false;
+    return read(cursor);
+  }, null, () => assert.fail("obsolete page was searched"), () => current, 3), null);
 });
