@@ -54,7 +54,7 @@ try {
     await chrome.runtime.sendMessage({ type: "setSidePanelMode", enabled: false });
   }, proxyRpc);
   await page.goto(`chrome-extension://${extensionId}/index.html`);
-  await page.getByRole("button", { name: "Lock wallet" }).waitFor({ timeout: 30000 });
+  await page.getByRole("button", { name: "Choose account" }).waitFor({ timeout: 30000 });
   const warnings: string[] = [];
   page.on("console", message => { if (/Blocked aria-hidden|descendant retained focus/i.test(message.text())) warnings.push(message.text()); });
   const created = await page.evaluate(async () => {

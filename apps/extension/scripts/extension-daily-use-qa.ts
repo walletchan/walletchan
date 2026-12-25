@@ -164,11 +164,11 @@ async function testNetworkRoundTrip(page: Page, worker: Worker): Promise<string>
 async function testAccountSwitching(page: Page) {
   await page.getByRole("button", { name: "Choose account" }).click();
   await page.getByRole("heading", { name: "Choose account" }).waitFor();
-  await page.getByRole("button", { name: "Add account", exact: true }).click();
+  await page.getByTitle("Add account", { exact: true }).click();
   await page.getByRole("heading", { name: "Add account" }).waitFor();
   await page.getByRole("button", { name: /View-only/ }).click();
   await page
-    .getByPlaceholder("0x..., ENS, Basename, .wei, .gwei, or .mega")
+    .getByPlaceholder("0x… or name")
     .fill(WATCH_ADDRESS);
   await page.getByPlaceholder("My wallet").fill("QA watch account");
   await page.getByRole("button", { name: "Add account", exact: true }).click();
@@ -178,24 +178,25 @@ async function testAccountSwitching(page: Page) {
 
   await page.getByRole("button", { name: "Choose account" }).click();
   await page
-    .getByRole("button")
-    .filter({ hasText: "QA watch account" })
-    .first()
-    .click();
+    .getByRole("button", { name: /^QA watch account/ })
+    .press("Enter");
   await page.getByRole("button", { name: "Choose account" }).waitFor();
   const selected = await page.evaluate(() => chrome.runtime.sendMessage({ type: "getActiveAccount" }));
   if (selected?.type !== "impersonator" || selected.address.toLowerCase() !== WATCH_ADDRESS.toLowerCase()) {
     throw new Error("View-only account selection did not persist");
   }
+  await page.getByRole("button", { name: "Gas Tank", exact: true }).click();
+  const tank = page.getByRole("dialog", { name: "Gas Tank", exact: true });
+  await tank.getByRole("button", { name: "Top up", exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await tank.waitFor({ state: "hidden" });
   // View-only accounts retain Send/Swap review entrypoints; the background
   // separately enforces the no-signing policy covered by the security suite.
 
   await page.getByRole("button", { name: "Choose account" }).click();
   await page
-    .getByRole("button")
-    .filter({ hasText: /^.*Private key.*$/i })
-    .first()
-    .click();
+    .getByRole("button", { name: /Private key/i })
+    .press("Enter");
   await waitForHome(page);
 }
 
@@ -266,6 +267,7 @@ async function run(): Promise<DailyUseResult> {
     await page.getByRole("button", { name: "Back" }).click();
     await waitForHome(page);
 
+    await page.getByRole("button", { name: "Quick actions", exact: true }).click();
     await page.getByRole("button", { name: "Lock wallet" }).click();
     await page.getByRole("heading", { name: "WalletChan", exact: true }).waitFor();
     await page.getByLabel("Enter password to unlock", { exact: true }).fill(PASSWORD);

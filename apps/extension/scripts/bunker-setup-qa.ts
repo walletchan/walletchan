@@ -58,7 +58,7 @@ try {
     await chrome.runtime.sendMessage({ type: "setSidePanelMode", enabled: false });
   }, { rpc: proxyRpc, CHAINS: CHAIN_REGISTRY.map(({ name, chainId }) => ({ name, chainId })) });
   await page.goto(`chrome-extension://${extensionId}/index.html`);
-  await page.getByRole("button", { name: "Lock wallet" }).waitFor({ timeout: 30000 });
+  await page.getByRole("button", { name: "Choose account" }).waitFor({ timeout: 30000 });
   await page.getByRole("button", { name: "Choose account", exact: true }).click();
   await page.getByRole("button", { name: "Add account", exact: true }).first().click();
   await page.getByRole("button", { name: /Safe Bunker/ }).click();

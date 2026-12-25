@@ -227,7 +227,7 @@ Origin favicons retain the existing icon container and letter fallback. Missing 
 
 The main view (after unlock) shows:
 
-1. **Header**: Chat History button (Bankr accounts only), Lock button, Sidepanel toggle (if supported), Settings icon
+1. **Header**: Gas Tank, Chat when available, Settings, and Quick actions (hamburger menu)
 2. **Account Switcher**: Account avatar/name and a compact address utility row:
    - Truncated active-account address
    - QR button (opens the existing Receive modal)
@@ -250,7 +250,7 @@ accounts. Private Key accounts do not have access to the Bankr chat feature.
 
 ### Lock Wallet Button
 
-The header includes a lock icon button that allows users to manually lock the wallet:
+Choose **Quick actions → Lock wallet** from the Home header on any account, including when Gas Tank is hidden.
 
 - Clears the cached API key and password from memory
 - Redirects to the unlock screen

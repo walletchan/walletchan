@@ -1,6 +1,5 @@
 import { ReceiptLayoutContext, useReceiptLayout } from "@/app/receiptLayout";
 import { useSubmittedTransaction } from "@/app/hooks/useSubmittedTransaction";
-import { isHardwareAccountType } from "@/chrome/hardware/accountCapabilities";
 import { GasTankHome } from "@/components/GasTank/GasTankHome";
 import { WCHAN_SWAP } from "@/components/Staking/constants";
 import { BunkerAppSurface } from "@/app/BunkerAppSurfaces";
@@ -3325,9 +3324,9 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
         flexDirection="column"
       >
         <AppHeaderBar
-          gasTank={walletHomeMode === "public" && (renderGasTank?.(homeChainBalancesHidden) ??
-            (passwordType === "master" && (activeAccount?.type === "seedPhrase" || activeAccount?.type === "privateKey" || (activeAccount && isHardwareAccountType(activeAccount.type))) && !activeAccount.compromised &&
-              <GasTankHome accounts={accounts} accountId={activeAccount.id} hidden={homeChainBalancesHidden} />))}
+          gasTank={renderGasTank?.(homeChainBalancesHidden) ??
+            <GasTankHome accounts={accounts} activeAccount={activeAccount} master={passwordType === "master"}
+              privateMode={walletHomeMode !== "public"} hidden={homeChainBalancesHidden} />}
           isAgentSession={passwordType === "agent"}
           canChat={walletHomeMode === "public" && activeAccount?.type === "bankr"}
           sidePanelSupported={sidePanelSupported}

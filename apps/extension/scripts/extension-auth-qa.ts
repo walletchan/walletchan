@@ -62,7 +62,7 @@ async function openExtensionUi(
   await page.goto(`chrome-extension://${extensionId}/index.html`, {
     waitUntil: "domcontentloaded",
   });
-  await page.getByRole("button", { name: "Lock wallet" }).waitFor({
+  await page.getByRole("button", { name: "Choose account" }).waitFor({
     timeout: 20_000,
   });
   return page;
@@ -88,16 +88,25 @@ async function openSecurity(page: Page): Promise<void> {
   }
 }
 
+async function lockFromMenu(page: Page): Promise<void> {
+  const menu = page.getByRole("button", { name: "Quick actions", exact: true });
+  await menu.waitFor();
+  const lock = page.getByRole("button", { name: "Lock wallet", exact: true });
+  if (await lock.isVisible()) throw new Error("Lock wallet is visible outside Quick actions");
+  await menu.click();
+  await lock.click();
+}
+
 async function lockAndUnlock(
   page: Page,
   password: string,
   expectedAgentSession: boolean,
 ): Promise<void> {
-  await page.getByRole("button", { name: "Lock wallet" }).click();
+  await lockFromMenu(page);
   await page.getByRole("heading", { name: "WalletChan", exact: true }).waitFor();
   await page.getByLabel("Enter password to unlock", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Unlock", exact: true }).click();
-  await page.getByRole("button", { name: "Lock wallet" }).waitFor({
+  await page.getByRole("button", { name: "Choose account" }).waitFor({
     timeout: 20_000,
   });
   const agentMarker = page.getByLabel("Agent session");
@@ -240,7 +249,7 @@ async function runWallet(wallet: WalletType): Promise<AuthQaEvidence> {
     popup = await openExtensionUi(context, extensionId);
 
     console.log(`auth-qa [${wallet}]: wrong and master password unlock`);
-    await popup.getByRole("button", { name: "Lock wallet" }).click();
+    await lockFromMenu(popup);
     await popup.getByRole("heading", { name: "WalletChan", exact: true }).waitFor();
     const forgotPassword = popup.getByRole("button", { name: "Forgot password?" });
     if (await forgotPassword.count()) {
@@ -262,7 +271,7 @@ async function runWallet(wallet: WalletType): Promise<AuthQaEvidence> {
     }
     await popup.getByLabel("Enter password to unlock", { exact: true }).fill(MASTER_PASSWORD);
     await unlockButton.click();
-    await popup.getByRole("button", { name: "Lock wallet" }).waitFor();
+    await popup.getByRole("button", { name: "Choose account" }).waitFor();
 
     console.log(`auth-qa [${wallet}]: agent password setup`);
     await setAgentPassword(popup);

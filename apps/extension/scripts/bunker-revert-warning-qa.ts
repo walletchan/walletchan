@@ -55,7 +55,7 @@ try {
     await chrome.runtime.sendMessage({ type: "setSidePanelMode", enabled: false });
   }, proxyRpc);
   await page.goto(`chrome-extension://${extensionId}/index.html`);
-  await page.getByRole("button", { name: "Lock wallet" }).waitFor({ timeout: 30000 });
+  await page.getByRole("button", { name: "Choose account" }).waitFor({ timeout: 30000 });
   const created = await page.evaluate(async () => {
     const source = await chrome.runtime.sendMessage({ type: "saveSeedPhraseOnly", generate: true, mnemonic: "" });
     if (!source.success) throw new Error(source.error);
