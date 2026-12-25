@@ -18,8 +18,10 @@ type TruncationState =
 
 export default function MiddleTruncatedAddress({
   address,
+  fontSize = "sm",
 }: {
   address: string;
+  fontSize?: "xs" | "sm";
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const textRef = useRef<HTMLParagraphElement | null>(null);
@@ -60,7 +62,7 @@ export default function MiddleTruncatedAddress({
       .join(" ");
 
     setFont(nextFont);
-  }, []);
+  }, [fontSize]);
 
   useEffect(() => {
     if (!address) {
@@ -173,7 +175,7 @@ export default function MiddleTruncatedAddress({
       ref={containerRef}
       flex={1}
       minW={0}
-      fontSize="sm"
+      fontSize={fontSize}
       fontFamily="mono"
       color="inherit"
       align="center"

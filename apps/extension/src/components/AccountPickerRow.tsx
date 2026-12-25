@@ -1,5 +1,7 @@
 import { forwardRef, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Badge, Box, Flex, HStack, Text, Tooltip } from "@chakra-ui/react";
+import { EyeIcon, HardwareWalletIcon, KeyIcon, RobotIcon, SafeIcon, SeedIcon } from "./shared/AccountTypeIcons";
+import WalletConnectLogoIcon from "./WalletConnectLogoIcon";
 import { CheckIcon } from "@chakra-ui/icons";
 import type { Account } from "@/chrome/types";
 import { truncateAddress } from "@/lib/addressUtils";
@@ -22,7 +24,8 @@ interface AccountPickerRowProps {
   walletTypeLabel: string;
   isSelected: boolean;
   multiple?: boolean;
-  compact?: boolean;
+  layout?: "compact" | "switcher";
+  seedName?: string;
   isDisabled?: boolean;
   statusLabel?: string;
   actions?: ReactNode;
@@ -30,6 +33,21 @@ interface AccountPickerRowProps {
   isDragging?: boolean;
   style?: CSSProperties;
   onSelect: () => void;
+}
+
+// Branded avatars already identify their wallet unless replaced by an ENS image.
+// Bunker keeps its chain mark in the same corner.
+function accountMark(type: Account["type"], hasAvatar: boolean) {
+  switch (type) {
+    case "impersonator": return EyeIcon;
+    case "privateKey": return KeyIcon;
+    case "seedPhrase": return SeedIcon;
+    case "walletConnect": return WalletConnectLogoIcon;
+    case "safeBunker": return null;
+    case "safe": return hasAvatar ? SafeIcon : null;
+    case "bankr": return hasAvatar ? RobotIcon : null;
+    default: return hasAvatar ? HardwareWalletIcon : null;
+  }
 }
 
 /** Shared account-choice row used by the wallet and connection pickers. */
@@ -43,7 +61,8 @@ export const AccountPickerRow = forwardRef<HTMLElement, AccountPickerRowProps>(
       walletTypeLabel,
       isSelected,
       multiple,
-      compact = false,
+      layout,
+      seedName,
       isDisabled = false,
       statusLabel,
       actions,
@@ -55,7 +74,11 @@ export const AccountPickerRow = forwardRef<HTMLElement, AccountPickerRowProps>(
     ref,
   ) {
     const hasSecondaryIdentity = secondaryIdentity.toLowerCase() !== displayName.toLowerCase();
-    const inlineActions = compact ? !!leadingAction : hasSecondaryIdentity || account.compromised;
+    const switcher = layout === "switcher";
+    const compact = layout === "compact";
+    const inlineActions = switcher || (!compact && (hasSecondaryIdentity || !!account.compromised));
+    const Mark = switcher ? accountMark(account.type, !!ensAvatar) : null;
+    const name = switcher && !hasSecondaryIdentity ? walletTypeLabel : displayName;
     const shortAddress = truncateAddress(account.address);
     const secondaryName = secondaryIdentity.replace(shortAddress, "").trim();
     const titleRef = useRef<HTMLElement>(null);
@@ -74,13 +97,12 @@ export const AccountPickerRow = forwardRef<HTMLElement, AccountPickerRowProps>(
         observer.disconnect();
         document.fonts.removeEventListener("loadingdone", measure);
       };
-    }, [displayName, hasSecondaryIdentity, account.compromised, compact]);
+    }, [name, hasSecondaryIdentity, account.compromised, layout]);
 
     const rowActions = actions && (
       <ListItemActions
         position="relative"
-        ms={compact && inlineActions ? "auto" : undefined}
-        h={compact && inlineActions ? 4 : undefined}
+        h={switcher ? "20px" : undefined}
         pointerEvents="auto"
         sx={{ "&& > *:hover": { color: "accent.highlight", bg: "surface.raisedHover" } }}
       >
@@ -90,8 +112,8 @@ export const AccountPickerRow = forwardRef<HTMLElement, AccountPickerRowProps>(
 
     const selected = !multiple && isSelected && <CheckIcon boxSize={3} color="accent.secondary" flexShrink={0} />;
     const badge = account.compromised && (
-      <Badge variant="warning" rounded="full" textTransform="none"
-        fontSize={compact ? { base: "2xs", sm: "xs" } : "xs"} flexShrink={0}>
+      <Badge variant="warning" rounded="full" textTransform="none" borderWidth={switcher ? 0 : undefined}
+        fontSize={switcher ? "2xs" : compact ? { base: "2xs", sm: "xs" } : "xs"} flexShrink={0}>
         Compromised
       </Badge>
     );
@@ -104,7 +126,7 @@ export const AccountPickerRow = forwardRef<HTMLElement, AccountPickerRowProps>(
       </HStack>
     );
     const title = (
-      <Tooltip label={displayName} isDisabled={!isNameTruncated} hasArrow placement="top" openDelay={200}>
+      <Tooltip label={name} isDisabled={!isNameTruncated} hasArrow placement="top" openDelay={200}>
         <ListItemTitle
           ref={titleRef}
           minW={0}
@@ -113,7 +135,7 @@ export const AccountPickerRow = forwardRef<HTMLElement, AccountPickerRowProps>(
           pointerEvents="auto"
           onClick={isDisabled ? undefined : onSelect}
         >
-          {displayName}
+          {name}
         </ListItemTitle>
       </Tooltip>
     );
@@ -139,8 +161,8 @@ export const AccountPickerRow = forwardRef<HTMLElement, AccountPickerRowProps>(
         }
       >
         {leadingAction}
-        <Flex minW={0} flex={1} minH="64px" px={3} py={2.5} gap={3} align="center" position="relative"
-          sx={{ "@media (max-width: 340px)": { px: 2, gap: 2 } }}>
+        <Flex minW={0} flex={1} minH={switcher ? "56px" : "64px"} px={3} py={switcher ? 1.5 : 2.5} gap={3} align="center" position="relative"
+          sx={{ "@media (max-width: 340px)": switcher && leadingAction ? { pl: 0, pr: 2 } : { px: 2, gap: 2 } }}>
           <Box
             as="button"
             type="button"
@@ -165,23 +187,55 @@ export const AccountPickerRow = forwardRef<HTMLElement, AccountPickerRowProps>(
             </Flex>
           )}
           <ListItemMedia pointerEvents="none">
-            <AccountAvatar account={account} ensAvatar={ensAvatar} size={36} />
+            {switcher ? (
+              <Tooltip label={walletTypeLabel} placement="top" hasArrow openDelay={200}>
+                <Box position="relative" pointerEvents="auto"
+                  cursor="pointer" onClick={isDisabled ? undefined : onSelect}>
+                  <AccountAvatar account={account} ensAvatar={ensAvatar} size={32} />
+                  {Mark && (
+                    <Flex position="absolute" right="-3px" bottom="-3px" boxSize="18px" rounded="full"
+                      bg="surface.base" align="center" justify="center"
+                      color={account.type === "impersonator" ? "accent.secondary" : account.type === "seedPhrase" ? "status.warning.emphasis" : "fg.primary"}>
+                      <Mark boxSize="14px" aria-hidden />
+                    </Flex>
+                  )}
+                </Box>
+              </Tooltip>
+            ) : <AccountAvatar account={account} ensAvatar={ensAvatar} size={36} />}
           </ListItemMedia>
           <ListItemContent pointerEvents="none">
-            {compact ? (
+            {switcher ? (
+              <>
+                <HStack minW={0} spacing={1.5}>
+                  {title}
+                  {selected}
+                  {badge}
+                  {seedName && hasSecondaryIdentity && !account.compromised && (
+                    <HStack as="span" ml="auto" maxW="46%" minW={0} flexShrink={0} spacing={1}
+                      bg="surface.base" color="fg.secondary" px={1.5} rounded="md" fontSize="11px" lineHeight="18px"
+                      title={walletTypeLabel} pointerEvents="auto" position="relative" cursor="pointer" onClick={isDisabled ? undefined : onSelect}>
+                      <Text as="span" isTruncated>{seedName}</Text>
+                      {account.type === "seedPhrase" && <Text as="span" flexShrink={0}>· {account.derivationIndex + 1}</Text>}
+                    </HStack>
+                  )}
+                </HStack>
+                <HStack minW={0} spacing={1.5} color="fg.secondary">
+                  <MiddleTruncatedAddress address={account.address} fontSize="xs" />
+                  {rowActions}
+                </HStack>
+              </>
+            ) : compact ? (
               <>
                 <HStack minW={0} spacing={1.5}>
                   {title}
                   {hasSecondaryIdentity && badge}
                   {selected}
-                  {inlineActions && !hasSecondaryIdentity && rowActions}
                 </HStack>
                 <HStack spacing={1} minW={0} fontSize="xs" color="fg.secondary">
                   {hasSecondaryIdentity ? (
                     <>
                       {secondaryName && (
-                        <Text as="span" fontFamily="mono" isTruncated
-                          display={inlineActions ? { base: "none", sm: "inline" } : undefined}>
+                        <Text as="span" fontFamily="mono" isTruncated>
                           {secondaryName}
                         </Text>
                       )}
@@ -194,7 +248,6 @@ export const AccountPickerRow = forwardRef<HTMLElement, AccountPickerRowProps>(
                   ) : (
                     <>{walletType}{badge}</>
                   )}
-                  {inlineActions && hasSecondaryIdentity && rowActions}
                 </HStack>
               </>
             ) : (

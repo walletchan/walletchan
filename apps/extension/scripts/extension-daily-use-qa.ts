@@ -188,9 +188,14 @@ async function testAccountSwitching(page: Page) {
   });
 
   await page.getByRole("button", { name: "Choose account" }).click();
-  await page
-    .getByRole("button", { name: /^QA watch account/ })
-    .press("Enter");
+  const watch = page.getByRole("button", { name: /^QA watch account.*View only/ });
+  const row = page.locator("[data-identity-address]").filter({ has: watch });
+  await row.locator('[data-list-item-slot="media"] img').hover();
+  await page.getByRole("tooltip", { name: "View only" }).waitFor();
+  if ((await row.innerText()).includes("View only") || (await row.boundingBox())!.height > 60) {
+    throw new Error("View-only account should use a compact row with an avatar badge");
+  }
+  await watch.press("Enter");
   await page.getByRole("button", { name: "Choose account" }).waitFor();
   const selected = await page.evaluate(() => chrome.runtime.sendMessage({ type: "getActiveAccount" }));
   if (selected?.type !== "impersonator" || selected.address.toLowerCase() !== WATCH_ADDRESS.toLowerCase()) {

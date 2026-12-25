@@ -149,7 +149,9 @@ export default function AccountPickerScreen({
           if (isActive) activeAccountRowRef.current = node;
         }}
         account={account}
-        compact={selectionOnly || account.compromised}
+        layout={selectionOnly ? "compact" : "switcher"}
+        seedName={account.type === "seedPhrase" || account.type === "safeBunker"
+          ? seedGroupMap.get(account.seedGroupId) || "Seed phrase" : undefined}
         displayName={getDisplayName(account)}
         ensAvatar={getEnsAvatar(account)}
         secondaryIdentity={getSecondaryIdentity(account)}
