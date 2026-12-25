@@ -48,8 +48,8 @@ const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
-export function formatRelativeTime(timestamp: number): string {
-  const diff = Date.now() - timestamp;
+export function formatRelativeTime(timestamp: number, now = Date.now()): string {
+  const diff = now - timestamp;
   if (diff < MINUTE_MS) return "Just now";
   if (diff < HOUR_MS) {
     const mins = Math.floor(diff / MINUTE_MS);
