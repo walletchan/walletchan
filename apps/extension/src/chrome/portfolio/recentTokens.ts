@@ -1,3 +1,4 @@
+import { isPolygonPolAlias } from "@walletchan/shared/polygonPol";
 /**
  * Recently-received tokens cache.
  *
@@ -69,7 +70,7 @@ export async function getRecentReceivedTokens(): Promise<RecentReceivedTokenEntr
   let changed = false;
   for (const [key, entry] of Object.entries(bag)) {
     if (now - entry.addedAt < TTL_MS) {
-      live.push(entry);
+      if (!isPolygonPolAlias(entry.chainId, entry.contractAddress)) live.push(entry);
     } else {
       delete bag[key];
       changed = true;

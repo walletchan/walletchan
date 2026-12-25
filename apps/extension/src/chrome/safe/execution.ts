@@ -1,3 +1,4 @@
+import { isTransactionBroadcastRejected } from "../localSigning/broadcastRejection";
 import { ensureGridPlusSigningSession } from "../gridplus/client";
 import { signAndBroadcastGridPlusTransaction } from "../gridplus/signing";
 import { createPublicClient, getAddress, toHex } from "viem";
@@ -48,6 +49,7 @@ import { settleCompetingSafeProposals } from "./executionSettlement";
 import { validateSafeGasOverrides } from "./executionGas";
 import {
   buildSafeExecutionExecutor,
+  discardRejectedExecutorHistory,
   ensureSafeExecutorHistory,
   resumeSafeExecutorHistory,
   trackSafeExecutorBroadcast,
@@ -294,10 +296,16 @@ export async function executeSafeProposal(input: {
     return updated;
   } catch (error) {
     const current = await getSafeProposal(proposal.id).catch(() => null);
-    if (hardwareNonceReserved && !current?.serializedExecution) {
+    const rejected = isTransactionBroadcastRejected(error);
+    if (rejected && current?.transactionHash && current.effectClaim?.claimId === claimId) {
+      await discardRejectedExecutorHistory(proposal.id, current.transactionHash).catch(() => {
+        console.warn("[safe] could not remove rejected executor history");
+      });
+    }
+    if (hardwareNonceReserved && (rejected || !current?.serializedExecution)) {
       resetNonce(account.address, proposal.chainId);
     }
-    const recovered = await releaseSafeProposalEffect(proposal.id, claimId, current?.serializedExecution
+    const recovered = await releaseSafeProposalEffect(proposal.id, claimId, !rejected && current?.serializedExecution
       ? {
           state: "ambiguous",
           transactionHash: current.transactionHash,
@@ -307,6 +315,7 @@ export async function executeSafeProposal(input: {
         }
       : {
           state: "readyToExecute",
+          ...(rejected && { transactionHash: undefined, serializedExecution: undefined, executor: undefined, executionPreparedAt: undefined }),
           error: error instanceof Error ? error.message : "Safe execution failed",
         }).catch(() => null);
     if (recovered?.serializedExecution && recovered.transactionHash) {
@@ -325,6 +334,7 @@ export { validateSafeGasOverrides } from "./executionGas";
 export async function reconcileSafeExecution(id: string): Promise<SafeProposalRecord> {
   let proposal = await getSafeProposal(id);
   if (!proposal) throw new Error("Safe proposal not found");
+  if (proposal.effectClaim?.kind === "execute") return proposal;
   if (proposal.userOperationHash) {
     const { reconcileSafeFeePaymentExecution } = await import("./feePaymentExecution");
     return reconcileSafeFeePaymentExecution(id);

@@ -10,7 +10,9 @@ const unavailable = "Could not estimate gas for MAX. Retry or enter a smaller am
 async function estimatePlan({ transactions, batchTx, delegation }: Plan): Promise<GasEstimate[]> {
   const first = transactions[0].tx;
   const { from, chainId } = first;
-  if (!batchTx && transactions.length > 1) {
+  // Match SwapDecisionSummary even for a single leg: sequential simulation
+  // includes the review gas buffer and treats router gas as a floor.
+  if (!batchTx) {
     const results: GasEstimate[] = await chrome.runtime.sendMessage({
       type: "estimateBatchGasSequential", chainId, fromAddress: from,
       calls: transactions.map(({ tx: { to, data, value } }) => ({ to, data, value })),
@@ -22,9 +24,7 @@ async function estimatePlan({ transactions, batchTx, delegation }: Plan): Promis
         ? { ...estimate, gasLimit: gas } : estimate;
     });
   }
-  const tx = batchTx
-    ? { ...(delegation ? omitOuterValueForEip7702(batchTx) : batchTx), from, chainId }
-    : first;
+  const tx = { ...(delegation ? omitOuterValueForEip7702(batchTx) : batchTx), from, chainId };
   const estimate: GasEstimate = await chrome.runtime.sendMessage({
     type: "estimateGas", tx, accountAddress: from,
     ...(delegation?.needsAuth ? { eip7702Delegate: delegation.delegate, eip7702AuthCount: 1 } : {}),

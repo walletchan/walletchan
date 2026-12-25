@@ -1,8 +1,4 @@
-/**
- * Persistent storage for pending batch transaction requests (ERC-5792)
- * Mirrors pendingTxStorage.ts pattern
- */
-
+/** Persistent storage for pending ERC-5792 requests. */
 import type { PendingBatchTxRequest, PinnedBatchTxRequest } from "../erc5792Types";
 import { bindPendingBankrCredential } from "../bankr/credentialBinding";
 import { withStorageLock } from "../storageLock";
@@ -26,9 +22,7 @@ export async function getPendingBatchTxRequests(): Promise<PendingBatchTxRequest
   return data[STORAGE_KEY] || [];
 }
 
-export async function savePendingBatchTxRequest(
-  request: PinnedBatchTxRequest,
-): Promise<void> {
+export async function savePendingBatchTxRequest(request: PinnedBatchTxRequest): Promise<void> {
   const boundRequest = await bindPendingBatchTxRequestCredential(request);
   await withStorageLock(STORAGE_LOCK_KEY, async () => {
     const requests = await getPendingBatchTxRequests();
@@ -115,10 +109,21 @@ export async function refreshRemoteBatchModes(
   });
 }
 
+function editError(target: PendingBatchTxRequest) {
+  if (target.privacyRagequitMeta) return "Public exit calls cannot be changed";
+  if (target.intakeStatus === "validating") return "Batch request is still being validated";
+}
+
+async function saveCalls(requests: PendingBatchTxRequest[], index: number, calls: PendingBatchTxRequest["params"]["calls"]) {
+  const target = requests[index];
+  const next = [...requests];
+  next[index] = { ...target, params: { ...target.params, calls } };
+  await chrome.storage.local.set({ [STORAGE_KEY]: next });
+}
+
 /** Persist one reviewed calldata edit for every downstream signer path. */
 export async function updateCallInPendingBatchTxRequest(
-  bundleId: string,
-  callIndex: number,
+  bundleId: string, callIndex: number,
   newData: string,
 ): Promise<{ success: boolean; error?: string }> {
   return withStorageLock(STORAGE_LOCK_KEY, async () => {
@@ -127,12 +132,8 @@ export async function updateCallInPendingBatchTxRequest(
     if (idx === -1) return { success: false, error: "Batch not found" };
 
     const target = requests[idx];
-    if (target.privacyRagequitMeta) {
-      return { success: false, error: "Public exit calls cannot be changed" };
-    }
-    if (target.intakeStatus === "validating") {
-      return { success: false, error: "Batch request is still being validated" };
-    }
+    const error = editError(target);
+    if (error) return { success: false, error };
     const calls = target.params.calls ?? [];
     if (callIndex < 0 || callIndex >= calls.length) {
       return { success: false, error: "Call index out of range" };
@@ -144,13 +145,7 @@ export async function updateCallInPendingBatchTxRequest(
     const nextCalls = calls.map((c, i) =>
       i === callIndex ? { ...c, data: newData as `0x${string}` } : c,
     );
-    const updated: PendingBatchTxRequest = {
-      ...target,
-      params: { ...target.params, calls: nextCalls },
-    };
-    const next = [...requests];
-    next[idx] = updated;
-    await chrome.storage.local.set({ [STORAGE_KEY]: next });
+    await saveCalls(requests, idx, nextCalls);
     return { success: true };
   });
 }
@@ -161,8 +156,7 @@ export async function updateCallInPendingBatchTxRequest(
  * entirely — an empty batch is meaningless and we never want to ship one).
  */
 export async function removeCallFromPendingBatchTxRequest(
-  bundleId: string,
-  callIndex: number,
+  bundleId: string, callIndex: number,
 ): Promise<{ found: boolean; remainingCalls: number; error?: string }> {
   return withStorageLock(STORAGE_LOCK_KEY, async () => {
     const requests = await getPendingBatchTxRequests();
@@ -170,33 +164,15 @@ export async function removeCallFromPendingBatchTxRequest(
     if (idx === -1) return { found: false, remainingCalls: 0 };
 
     const target = requests[idx];
-    if (target.privacyRagequitMeta) {
-      return {
-        found: true,
-        remainingCalls: target.params.calls?.length ?? 0,
-        error: "Public exit calls cannot be changed",
-      };
-    }
-    if (target.intakeStatus === "validating") {
-      return {
-        found: true,
-        remainingCalls: target.params.calls?.length ?? 0,
-        error: "Batch request is still being validated",
-      };
-    }
+    const error = editError(target);
+    if (error) return { found: true, remainingCalls: target.params.calls?.length ?? 0, error };
     const calls = target.params.calls ?? [];
     if (callIndex < 0 || callIndex >= calls.length) {
       return { found: true, remainingCalls: calls.length };
     }
 
     const nextCalls = calls.filter((_, i) => i !== callIndex);
-    const updated: PendingBatchTxRequest = {
-      ...target,
-      params: { ...target.params, calls: nextCalls },
-    };
-    const next = [...requests];
-    next[idx] = updated;
-    await chrome.storage.local.set({ [STORAGE_KEY]: next });
+    await saveCalls(requests, idx, nextCalls);
     return { found: true, remainingCalls: nextCalls.length };
   });
 }

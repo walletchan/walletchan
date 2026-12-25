@@ -54,7 +54,7 @@ import { openHardwareSetupTab } from "@/app/hardwareSetupRoute";
 
 interface AddAccountProps {
   onBack: () => void;
-  onAccountAdded: (account: Account) => void;
+  onAccountAdded: (account: Account, txId?: string) => void;
   onOpenBiometricSettings: () => void;
 }
 
@@ -460,7 +460,7 @@ function AddAccount({
     );
   }
 
-  if (accountType === "safeBunker") return <SafeBunkerDraftScreen ensureMnemonicAccess={ensureMnemonicAccess} needsUpgrade={needsBiometricUpgrade} onOpenBiometricSettings={onOpenBiometricSettings} onBack={() => setAccountType(null)} onActivated={(accountId) => { void chrome.runtime.sendMessage({ type: "getAccounts" }).then((accounts: Account[]) => { const account = accounts.find((candidate) => candidate.id === accountId); if (account) onAccountAdded(account); }); }} />;
+  if (accountType === "safeBunker") return <SafeBunkerDraftScreen ensureMnemonicAccess={ensureMnemonicAccess} needsUpgrade={needsBiometricUpgrade} onOpenBiometricSettings={onOpenBiometricSettings} onBack={() => setAccountType(null)} onActivated={(accountId, txId) => { void chrome.runtime.sendMessage({ type: "getAccounts" }).then((accounts: Account[]) => { const account = accounts.find((candidate) => candidate.id === accountId); if (account) onAccountAdded(account, txId); }); }} />;
   if (accountType === "safe") return <SafeEntryScreen onBack={() => setAccountType(null)} onAccountAdded={onAccountAdded} />;
   const isLocalAccount =
     accountType === "privateKey" || accountType === "seedPhrase";

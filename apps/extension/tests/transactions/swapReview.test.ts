@@ -5,12 +5,12 @@ import { createServer } from "vite";
 import { encodeBatchCalls } from "../../src/chrome/batch/batchTxEncoding";
 import { reviewedBatchCalls, swapReviewGuard } from "../../src/chrome/transactions/swaps/review";
 
-const address = "0x" + "11".repeat(20);
-const delegate = "0x" + "aa".repeat(20);
+const address = "0x171A14aE53BADb20198DC390c7F944decA5Ff294";
+const delegate = "0xCD8a6B04d43c9f12E1319603Ab73881A30dF7a21";
 const chainId = 8453;
 const calls = ["A", "B"].map(symbol => ({
   origin: "Send " + symbol, favicon: null,
-  tx: { from: address, to: "0x" + "22".repeat(20), data: "0x", value: "0x1", chainId },
+  tx: { from: address, to: "0x74Ec2c8A6094bD732f5Ae413fd804B7558c329bE", data: "0x", value: "0x1", chainId },
 }));
 
 test("quote deadlines fail closed and the earliest expiry covers the entire group", (t) => {
@@ -30,7 +30,12 @@ test("reviewed swaps stop at the irreversible boundary", async (t) => {
   Object.assign(globalThis, { __swapReviewTest: s });
   const doubles = `
     const s = globalThis.__swapReviewTest;
-    export const BANKR_SUPPORTED_CHAIN_IDS = new Set([8453]), CHAIN_CONFIG = {};
+    export const isDirectSigningAccount = () => true, assertCurrentMasterAuthorization = () => {};
+    export const resolveTank = accountId => ({accountId,group:"seed", address:s.tank, epoch:"epoch"}), assertTank = () => {};
+    export const secureHttpTransport = () => () => ({config:{},request:async () => "0x" + s.chainId.toString(16)});
+    export const maxUint256 = (1n<<256n)-1n, BASE = 8453, USDC = "usdc";
+    export const fundingRoute = () => s.route;
+    export const BANKR_SUPPORTED_CHAIN_IDS = new Set([8453,42161]), CHAIN_CONFIG = {};
     export const getRpcUrl = () => "mock", getStoredResolvedChainById = () => ({ rpcUrl: "mock" });
     export const resolveLockedSwapAccount = () => ({ok:true, account:s.account}),
       resolveLocalSwapPrivateKey = () => "fixture", resolveSwapChain = getStoredResolvedChainById,
@@ -46,12 +51,17 @@ test("reviewed swaps stop at the irreversible boundary", async (t) => {
     export const attachClearSignedMetaToHistory = () => {}, processingBundleIds = new Set(),
       activeAbortControllers = new Map(), assertLocalAccountEffectBinding = () => {};
     export const fetchNonceFromRpc = async () => {
+      s.onNonceRead?.();
       if (s.failNonce && s.rows.length) throw Error("Nonce unavailable");
       return {nonce: 8};
     };
     export const addTxToHistory = async row => {
       s.rows.push(row);
       if (s.failWrite === s.rows.length) throw Error("Write failed");
+    };
+    export const discardUnbroadcastTx = async id => {
+      s.rows = s.rows.filter(row => row.id !== id);
+      return true;
     };
     export const updateTxInHistory = async (id, patch) => {
       if (s.failUpdate && id === s.rows[0].id) throw Error("History unavailable");
@@ -67,6 +77,7 @@ test("reviewed swaps stop at the irreversible boundary", async (t) => {
       s.signs++;
       s.afterSigning?.();
       await check();
+      if (s.rejection && s.sent.length === s.rejectAt) throw s.rejection;
       s.sent.push(tx);
       return { txHash: "hash", receipt: s.revert ? {status:"0x0"} : undefined, broadcastUncertain: s.uncertain };
     };
@@ -101,10 +112,14 @@ test("reviewed swaps stop at the irreversible boundary", async (t) => {
     optimizeDeps: { noDiscovery: true }, resolve: { alias: { "@": root + "src" } },
     plugins: [{ name: "swap-review-fixture", enforce: "pre",
       resolveId(id, importer) {
-        if (!importer?.match(/\/(swaps\/(direct|localBroadcast|atomic|batch|bankrLeg|feePayment)|batch\/batch(Atomic7702Execution|LocalCoordinator)|feePayment\/batchExecution|forceInclusion\/nonceManager|eoaExecution\/(signer|authorization))\.ts$/)) return;
+        if (importer?.endsWith("/gasTank/funding.ts")) {
+          if (/\/(atomic|batch|direct|feePayment|review|batchTxEncoding)$/.test(id)) return;
+          return "\0swap-review-effects";
+        }
+        if (!importer?.match(/\/(swaps\/(direct|localBroadcast|localSequence|atomic|batch|bankrLeg|feePayment)|batch\/batch(Atomic7702Execution|LocalCoordinator)|feePayment\/batchExecution|forceInclusion\/nonceManager|eoaExecution\/(signer|authorization))\.ts$/)) return;
         if (/\/(hardware\/accountCapabilities|eoaExecution\/(signer|authorization))$/.test(id)) return;
         if (id === "../../batchTxHandlers") return root + "src/chrome/batch/batchLocalCoordinator.ts";
-        if (/\/(review|localBroadcast|bankrLeg|historyMetadata|nonceManager|transactionNonce|batchAtomic7702Execution|batchTxEncoding|feePayment\/batchExecution)$/.test(id)) return;
+        if (/\/(review|broadcastRejection|localBroadcast|localSequence|bankrLeg|historyMetadata|nonceManager|transactionNonce|batchAtomic7702Execution|batchTxEncoding|feePayment\/batchExecution)$/.test(id)) return;
         return "\0swap-review-effects";
       },
       load(id) { if (id === "\0swap-review-effects") return doubles; },
@@ -133,6 +148,62 @@ test("reviewed swaps stop at the irreversible boundary", async (t) => {
   const expire = () => { now += 1000; };
   const next = () => nonce.peekNextNonce(address, chainId);
   const wrapped = encodeBatchCalls(reviewedBatchCalls(calls), address);
+  await t.test("an RPC refusal rolls back only unsent swaps and never replays an accepted approval", async () => {
+    const { TransactionBroadcastRejectedError } = await server.ssrLoadModule("/src/chrome/localSigning/broadcastRejection.ts");
+    for (const mode of ["atomic", "sequential", "partial"]) {
+      const args = reset();
+      s.rejection = new TransactionBroadcastRejectedError("Insufficient funds");
+      s.rejectAt = mode === "partial" ? 1 : 0;
+      const result = mode === "atomic" ? await atomic(args) : await direct(calls, "Base");
+      assert.match(result.error, /Insufficient funds/);
+      assert.equal(s.sent.length, s.rejectAt);
+      assert.equal(await next(), 8 + s.rejectAt);
+      if (mode === "partial") {
+        assert.equal(result.success, true);
+        assert.equal(s.rows[0].txHash, "hash");
+        assert.equal(s.rows[1].status, "failed");
+      } else {
+        assert.equal(result.success, false);
+        assert.equal(result.broadcastRejected, true);
+        assert.deepEqual(s.rows, []);
+        assert.deepEqual(s.polls, []);
+      }
+    }
+  });
+  await t.test("Gas Tank rejects stale delegation and batches the reviewed approval and bridge once", async () => {
+    const {handleFunding} = await server.ssrLoadModule("/src/chrome/gasTank/funding.ts");
+    for (const type of ["privateKey","seedPhrase","bankr"]) {
+      const {reviewedDelegation} = reset(type);
+      s.chainId = 42161;
+      s.tank = "0xa7be5d390c714637AF25C0b1A819bBc0384f1D29";
+      const bridge = {sourceChainId:42161,destinationChainId:8453,destinationChainName:"Base",receiverAddress:s.tank};
+      const entries = calls.map((call,i)=>({...call,origin:i ? "Gas Tank top up" : "Approve USDC",
+        tx:{...call.tx,chainId:42161,value:"0x0", data:i ? "0x12345678" : "0x095ea7b3"},
+        ...(i && {bridge, swapMeta:{tankFunding:{recipient:s.tank,kind:"bridge"}}})}));
+      s.route = {entries,kind:"bridge",output:"1999000",minimum:"1980000",expiresAt:now+90000};
+      const input = {chainId:42161,token:"usdc",amount:"2000000"};
+      const base = {accountId:"owner",payerId:"test",from:address};
+      const quote = () => handleFunding({...base,action:"quote",input});
+      const confirm = (id:string, extra={}) => handleFunding({...base,...input,action:"confirm",id,
+        output:s.route.output,minimum:s.route.minimum,batched:true,feeToken:"native",
+        ...(type !== "bankr" && {reviewedDelegation,gas:[{gasLimit:"300000",maxFeePerGas:"10",maxPriorityFeePerGas:"1"}]}),...extra});
+      if (type !== "bankr") {
+        const stale = await quote();
+        assert.equal((await confirm(stale.id,{reviewedDelegation:{...reviewedDelegation,delegate:address}})).success,false);
+        assert.equal(s.sent.length,0);
+      }
+      const accepted = await quote();
+      const result = await confirm(accepted.id);
+      assert.equal(result.success,true,result.error);
+      assert.equal(s.sent.length,1);
+      assert.equal(s.rows.length,1);
+      assert.equal(s.rows[0].tx.data,encodeBatchCalls(reviewedBatchCalls(entries),address).data);
+      assert.equal(s.rows[0].origin,"Gas Tank top up");
+      assert.equal(s.rows[0].bridge.receiverAddress,s.tank);
+      assert.equal(s.rows[0].swapMeta.tankFunding.recipient,s.tank);
+      assert.equal((await confirm(accepted.id)).success,false);
+    }
+  });
   await t.test("Bankr rejects a wrapper that differs from the reviewed calls", async () => {
     reset("bankr");
     for (const change of [{value:"0x3"}, {to:delegate}, {data:"0xabcd"}]) {
@@ -172,6 +243,17 @@ test("reviewed swaps stop at the irreversible boundary", async (t) => {
         assert.equal(s.sent.length, 0);
         assert.equal(await next(), 8);
         assert.ok(s.rows.slice(s.failUpdate ? 1 : 0).every((row: any) => row.status === "failed"));
+      }
+    });
+    await t.test(type + " expiry during preparation creates no Activity row or nonce gap", async () => {
+      for (const duringRead of [false, true]) {
+        const plan = reset(type);
+        if (duringRead) s.onNonceRead = expire;
+        else expire();
+        await assert.rejects(direct(plan.originalTransactions, "Base"), /expired/);
+        assert.equal(s.signs, 0);
+        assert.deepEqual(s.rows, []);
+        assert.equal(await next(), 8);
       }
     });
     await t.test(type + " rechecks after local signing and releases unused nonces", async () => {

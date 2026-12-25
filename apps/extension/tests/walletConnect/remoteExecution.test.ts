@@ -115,7 +115,9 @@ test("connected wallet execution, receipt ordering, partial rejection and restar
     assert.equal(restored.remoteCompleted, 1);
     assert.equal((await confirmRemoteBatch(batch)).success, false);
     assert.equal(count, 4);
-    assert.equal((await confirmRemoteBatch(restored)).success, true);
+    const resumed = await confirmRemoteBatch(restored);
+    assert.equal(resumed.success, true);
+    assert.equal(resumed.remoteHistoryId, activity[4].id);
     assert.equal(count, 6);
     assert.equal(status.receipts.length, 3);
     assert.equal(status.status, 200);
@@ -133,7 +135,9 @@ test("connected wallet execution, receipt ordering, partial rejection and restar
     assert.equal(writes.length, 0);
     assert.equal(restored.params.calls.length, 3);
     assert.equal(status.status, 100);
-    assert.equal((await confirmRemoteBatch(restored)).success, true);
+    const accepted = await confirmRemoteBatch(restored);
+    assert.equal(accepted.success, true);
+    assert.equal(accepted.remoteHistoryId, undefined);
     assert.equal(status.remote.id, "phone-id");
     assert.equal(status.atomic, true);
     assert.equal(count, 8);

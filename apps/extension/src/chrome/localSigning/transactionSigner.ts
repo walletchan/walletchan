@@ -32,12 +32,15 @@ export async function signAndBroadcastTransaction(
     customChainMeta,
   );
   await requireOrdinarySigner(account.address, tx.chainId);
-  const txParams: Parameters<typeof client.sendTransaction>[0] = {
+  const txParams: Parameters<typeof client.sendTransaction>[0] & { chainId: number } = {
     account,
     to: tx.to ? (tx.to as `0x${string}`) : undefined,
     data: tx.data as `0x${string}`,
     value: BigInt(tx.value || "0"),
     chain,
+    // viem checks the numeric field separately when deciding whether to
+    // call eth_fillTransaction. signTransaction still verifies the live chain.
+    chainId: chain.id,
   };
 
   if (tx.gas) txParams.gas = BigInt(tx.gas);

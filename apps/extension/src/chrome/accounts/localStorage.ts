@@ -1,5 +1,6 @@
 /** Private-key and view-only account metadata mutations. */
 
+import { eligibleTankAccount } from "@/constants/gasTank";
 import type { ImpersonatorAccount, PrivateKeyAccount } from "../types";
 import { withStorageLock } from "../storageLock";
 import {
@@ -97,6 +98,22 @@ export async function removeAccount(
   const remaining = await withStorageLock(ACCOUNTS_LOCK_KEY, async () => {
     const accounts = await getAccounts();
     const next = accounts.filter((account) => account.id !== accountId);
+    const removed = accounts.find(a => a.id === accountId);
+    const address = eligibleTankAccount(removed) ? removed.address.toLowerCase() : undefined;
+    if (address && !next.some(a => eligibleTankAccount(a) && a.address.toLowerCase() === address)) {
+      const {readRegistry} = await import("../gasTank/registry");
+      const registry = await readRegistry();
+      const grant = registry.grants?.[address];
+      if (grant) {
+        const {abortQuotes} = await import("../gasTank/permissions");
+        delete registry.grants![address];
+        registry.permissionVersion = crypto.randomUUID();
+        assertAccountStorageAuthorized(expectedAuthEpoch);
+        await chrome.storage.local.set({[ACCOUNTS_STORAGE_KEY]:next,gasTanks:registry});
+        abortQuotes([grant.revision]);
+        return next;
+      }
+    }
     assertAccountStorageAuthorized(expectedAuthEpoch);
     await saveAccounts(next);
     return next;

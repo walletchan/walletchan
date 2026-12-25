@@ -169,7 +169,7 @@ test("confirmed Shield transactions return to Private Activity", async () => {
   );
   assert.match(
     appSource,
-    /selectedTxRequest\?\.privacyShieldMeta[\s\S]*?openPrivateActivity\(\)/,
+    /selectedTxRequest\.privacyShieldMeta[\s\S]*?openPrivateActivity\(\)/,
   );
   assert.match(
     appSource,
@@ -184,7 +184,11 @@ test("confirmed Shield transactions return to Private Activity", async () => {
   assert.match(privateHomeSource, /onClick=\{\(\) => onTabChange\(item\)\}/);
   assert.match(
     appSource,
-    /onUnshieldSubmitted=\{\(\) => \{[\s\S]*?openPrivateActivity\(\);[\s\S]*?setView\("main"\)/,
+    /onUnshieldSubmitted=\{openSubmittedUnshield\}/,
+  );
+  assert.match(
+    await readFile(new URL("../../src/app/hooks/useSubmittedTransaction.ts", import.meta.url), "utf8"),
+    /const openSubmittedUnshield[\s\S]*?openPrivateActivity\(\);[\s\S]*?open\(null, operation\)/,
   );
   assert.match(
     privateHomeSource,

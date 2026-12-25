@@ -11,7 +11,7 @@ export async function authorizePendingLocalBatchBroadcast(
   const snapshot = expectedAccount.type === "gridplus" ? await capturePendingRequestAuthorizationCommitSnapshot(pending) : undefined;
   const latestAccount = await getAccountById(expectedAccount.id);
   if (
-    !latestAccount ||
+    !latestAccount || latestAccount.compromised ||
     latestAccount.type !== expectedAccount.type ||
     latestAccount.address.toLowerCase() !==
       expectedAccount.address.toLowerCase()

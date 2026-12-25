@@ -1,4 +1,5 @@
-import { useRef, useState, type ReactNode } from "react";
+import { rescueWindowMessage } from "@/chrome/rescue/windowMessage";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { WarningTwoIcon } from "@chakra-ui/icons";
 import {
   AlertDialog,
@@ -20,6 +21,18 @@ export function CompromisedSetting({ account, identity, updated }: {
 }) {
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState("");
+  const [retryAt, setRetryAt] = useState(0);
+  useEffect(() => {
+    if (!confirm || !retryAt) return;
+    const tick = () => {
+      const message = rescueWindowMessage(retryAt);
+      setError(message);
+      if (!message) setRetryAt(0);
+    };
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [confirm, retryAt]);
   const [busy, setBusy] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const removing = !!account.compromised;
@@ -35,7 +48,10 @@ export function CompromisedSetting({ account, identity, updated }: {
         accountId: account.id,
         enabled: !removing,
       });
-      if (!response?.success) return setError(response?.error || "Could not change this setting.");
+      if (!response?.success) {
+        if (Number.isFinite(response?.retryAt)) setRetryAt(response.retryAt);
+        return setError(response?.error || "Could not change this setting.");
+      }
       await updated();
       setConfirm(false);
     } catch {
@@ -74,7 +90,7 @@ export function CompromisedSetting({ account, identity, updated }: {
             <Button ref={cancelRef} flex={1} px={2} fontSize="sm" variant="secondary" isDisabled={busy} onClick={close}>
               Cancel
             </Button>
-            <Button flex={1.35} minW="max-content" px={3} fontSize="sm" variant="brand" isLoading={busy} onClick={change}>
+            <Button flex={1.35} minW="max-content" px={3} fontSize="sm" variant="brand" isLoading={busy} isDisabled={!!retryAt} onClick={change}>
               {removing ? "Remove flag" : "Mark account"}
             </Button>
           </AlertDialogFooter>

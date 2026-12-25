@@ -42,6 +42,7 @@ function SwapView({
   // global/per-tab dapp chain. Keep this prop for the stable public shape.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   onChainChange: _onChainChange,
+  retry,
   initialBuyToken: providedInitialBuyToken,
   initialSellToken: providedInitialSellToken,
 }: SwapViewProps) {
@@ -50,7 +51,7 @@ function SwapView({
   const initialSwapChainId = resolveInitialSwapChainId(initialChainId, initialSellToken, bunkerAccount?.chainId);
   const [multiple, setMultiple] = useState(false);
   const [sellChainId, setSellChainId] = useState(initialSwapChainId);
-  const [buyChainId, setBuyChainId] = useState(initialSwapChainId);
+  const [buyChainId, setBuyChainId] = useState(retry?.buyChainId ?? initialSwapChainId);
   const [picker, setPicker] = useState<{ side: "sell" | "buy"; panel: "chains" | "tokens" } | null>(null);
   const { networksInfo } = useNetworks();
   const isBridge = sellChainId !== buyChainId;
@@ -81,13 +82,13 @@ function SwapView({
     setBuyChainId(cachedTopToken.chainId);
     setSellToken(cachedTopToken);
   }, [holdingsAllChains, initialSellToken, selectableChainIds, sellToken, setSellToken, pinnedIds, networksInfo, accountType, bunkerAccount?.chainId]);
-  const amount = useSwapAmount(sellToken, resumeSwap ? formatUnits(BigInt(resumeSwap.context.sell.amount), resumeSwap.context.sell.decimals) : undefined);
+  const amount = useSwapAmount(sellToken, resumeSwap ? formatUnits(BigInt(resumeSwap.context.sell.amount), resumeSwap.context.sell.decimals) : retry?.amount);
   const buyToken = useBuyTokenData({
     buyChainId,
     holdingsAllChains,
     initialBuyToken,
   });
-  const { slippageBps, setSlippageBps } = useSwapSlippage(resumeSwap?.context.slippageBps);
+  const { slippageBps, setSlippageBps } = useSwapSlippage(resumeSwap?.context.slippageBps ?? retry?.slippageBps);
   const destination = useRescueRecipient(rescueAccount, buyChainId, sellChainId);
   const tier = useSwapFeeTier(multiple ? "" : fromAddress);
   const quotes = useSwapQuotes({
@@ -227,6 +228,7 @@ function SwapView({
     return (
       <Review rescueAccount={rescueAccount} onRefreshBunkerSwap={onRefreshBunkerSwap} bunkerAccount={bunkerAccount} isPopup={isPopup} onSwapInitiated={onSwapInitiated}
         requestId={prepared.preparedRequestId} key={prepared.preparedRequestId}
+        refillDelegation={prepared.prepared7702}
         transactions={prepared.preparedTransactions}
         sellToken={sellToken}
         firmQuote={prepared.preparedQuote}
@@ -248,6 +250,7 @@ function SwapView({
         batchedTx={prepared.preparedBatchTx ?? undefined}
         eip7702Delegate={prepared.prepared7702?.needsAuth ? prepared.prepared7702.delegate : undefined}
         eip7702OnchainDelegate={prepared.prepared7702?.needsAuth ? prepared.prepared7702.onchainDelegate : undefined}
+        submissionError={prepared.quoteExpired ? "Quote expired." : undefined}
         onConfirm={prepared.confirm}
         onCancel={prepared.cancel} onRefreshQuote={() => { void prepared.stagePlan(prepared.initialFeeToken); }}
         initialFeeToken={prepared.initialFeeToken}

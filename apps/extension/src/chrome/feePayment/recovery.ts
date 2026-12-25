@@ -2,6 +2,7 @@ import {
   applyErc20FeeReceiptEnrichment,
   applyReceiptToHistory,
 } from "../forceInclusion/receiptPoller";
+import { WITHDRAWAL_ALARM } from "../gasTank/refillKey";
 import { BUNDLE_STATUS } from "../erc5792Types";
 import { toBundleReceipt } from "../receiptEnrichment";
 import { updateBundleStatus } from "../batch/bundleStatusStorage";
@@ -97,17 +98,46 @@ async function finalizeBatch(
   );
 }
 
-export async function resumePendingFeePaymentOperations(): Promise<void> {
+let recovering: Promise<void> | undefined;
+export function resumePendingFeePaymentOperations(withdrawalsOnly = false): Promise<void> {
+  if (recovering) return withdrawalsOnly ? recovering : recovering.then(() => resumePendingFeePaymentOperations());
+  recovering = recoverOperations(withdrawalsOnly).finally(() => { recovering = undefined; });
+  return recovering;
+}
+
+async function recoverOperations(withdrawalsOnly: boolean): Promise<void> {
   const records = await getPendingUserOperations();
+  const withdrawals = records.filter(r => r.family === "transaction" && r.txId.startsWith("tank-withdrawal:"));
+  if (withdrawals.length || withdrawalsOnly) {
+    if (!withdrawals.length) await chrome.alarms?.clear(WITHDRAWAL_ALARM);
+    else if (!withdrawalsOnly) {
+      const { scheduleWithdrawalRecovery } = await import("../gasTank/withdrawalRecovery");
+      await scheduleWithdrawalRecovery();
+    }
+  }
   await Promise.allSettled(
-    records.map(async (record) => {
+    (withdrawalsOnly ? withdrawals : records).map(async (record) => {
       const client = new PimlicoClient(
         `${WALLETCHAN_PIMLICO_PROXY_BASE}/${record.chainId}`,
         record.chainId,
       );
-      const receipt = await client.getUserOperationReceipt(
-        record.userOperationHash,
-      );
+      let receipt = await client.getUserOperationReceipt(record.userOperationHash).catch(() => null);
+      if (!receipt && record.withdrawal) {
+        const {resolveWithdrawal} = await import("../gasTank/withdrawalRecovery");
+        const result = await resolveWithdrawal(record);
+        if (result === "unused" || result === "superseded") {
+          const { getTxById } = await import("../txHistoryStorage");
+          const row = await getTxById(record.txId);
+          if (row && !row.txHash && (!row.userOperationHash || row.userOperationHash === record.userOperationHash)
+              && (row.status === "pending" || row.status === "processing")) {
+            await updateTxInHistory(record.txId, { status:"failed", broadcastUncertain:false,
+              completedAt:Date.now(), error: result === "unused" ? "Withdrawal expired before execution" : "Withdrawal replaced" });
+          }
+          await removePendingUserOperation(record.txId);
+          return;
+        }
+        receipt = result ?? null;
+      }
       if (!receipt) return;
       const verified = await verifyUserOperationReceiptOnchain({
         chainId: record.chainId,
@@ -122,7 +152,12 @@ export async function resumePendingFeePaymentOperations(): Promise<void> {
         receipt: verified.receipt,
         paymaster: verified.paymaster,
       };
-      if (record.family === "transaction") {
+      if (record.family === "gasTankRefill") {
+        // The refill alarm alone may resume the original transaction. After a
+        // browser restart there is no live authorization to broadcast it.
+        const { reconcileBaseHistory } = await import("../gasTank/baseRefill");
+        await reconcileBaseHistory(record.txId,record.sender,verified);
+      } else if (record.family === "transaction") {
         await finalizeTransaction(record, verifiedReceipt);
       } else if (record.family === "batchTransaction") {
         await finalizeBatch(record, verifiedReceipt);

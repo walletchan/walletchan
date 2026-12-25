@@ -91,7 +91,7 @@ function sanitizeSnapshot(
   const snapshot: PortfolioHoldingsCacheSnapshot = {
     tokens: bounded.tokens,
     defiPositions,
-    totalValueUsd: finiteSignedUsd(value.totalValueUsd),
+    totalValueUsd: finiteSignedUsd(value.totalValueUsd, bounded.removedPolUsd),
     omittedTokenCount: storedOmittedCount + bounded.omittedTokenCount,
     omittedTokenValueUsd:
       storedOmittedValue + bounded.omittedTokenValueUsd,

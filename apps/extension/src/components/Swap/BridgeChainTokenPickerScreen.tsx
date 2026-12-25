@@ -8,6 +8,7 @@ import type { TokenNavigation } from "./TokenPageControls";
 interface BridgeChainTokenPickerScreenProps {
   mode: "sell" | "buy";
   panel: "chains" | "tokens";
+  backLabel?: string;
   onBack: () => void;
   tokenSearch: string;
   onTokenSearchChange: (value: string) => void;
@@ -38,6 +39,7 @@ interface BridgeChainTokenPickerScreenProps {
 export function BridgeChainTokenPickerScreen({
   mode,
   panel,
+  backLabel = "Back to Swap / Bridge",
   onBack,
   tokenSearch,
   onTokenSearchChange,
@@ -94,7 +96,7 @@ export function BridgeChainTokenPickerScreen({
     <TokenPickerContent
       title={mode === "sell" ? "Pay with" : "Receive"}
       onBack={onBack}
-      backLabel="Back to Swap / Bridge"
+      backLabel={backLabel}
       chainId={currentChainId}
       chainName={currentChainName}
       onOpenNetworkPicker={onOpenChainPicker}

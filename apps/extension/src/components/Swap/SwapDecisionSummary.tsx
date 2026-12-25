@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { FeeFundingContext } from "../FeePayment/FeePaymentSelector";
 import { HStack, Text, VStack } from "@chakra-ui/react";
 import { useMemo, useState } from "react";
 import type { GasEstimate } from "@/chrome/gasEstimation";
@@ -26,6 +28,7 @@ interface SwapDecisionSummaryProps {
   requestId: string;
   transactions: SwapGasTransaction[];
   fromAddress: string;
+  showSigner?: boolean;
   accountId?: string;
   accountType: Exclude<SwapAccountType, "safeBunker">;
   chainId: number;
@@ -46,6 +49,7 @@ export function SwapDecisionSummary({
   requestId,
   transactions,
   fromAddress,
+  showSigner = true,
   accountId,
   accountType,
   chainId,
@@ -61,6 +65,8 @@ export function SwapDecisionSummary({
   onGasEstimates,
   onValidityChange,
 }: SwapDecisionSummaryProps) {
+  const funded = useContext(FeeFundingContext)?.choice.isSelected;
+  const [nativeLoading, setNativeLoading] = useState(true);
   const [feeOptionsLoading, setFeeOptionsLoading] = useState(true);
   const [nativeFeeSummary, setNativeFeeSummary] =
     useState<NativeFeePaymentSummary | null>(null);
@@ -75,14 +81,16 @@ export function SwapDecisionSummary({
 
   return (
     <VStack align="stretch" spacing={2}>
-      <HStack minW={0} justify="space-between" spacing={3}>
-        <Text color="fg.secondary" fontSize="xs" fontWeight="600" flexShrink={0}>
-          Signing with
-        </Text>
-        <HStack minW={0} justify="flex-end">
-          <FromAccountDisplay chainId={chainId} address={fromAddress} />
+      {showSigner && (
+        <HStack minW={0} justify="space-between" spacing={3}>
+          <Text color="fg.secondary" fontSize="xs" fontWeight="600" flexShrink={0}>
+            Signing with
+          </Text>
+          <HStack minW={0} justify="flex-end">
+            <FromAccountDisplay chainId={chainId} address={fromAddress} />
+          </HStack>
         </HStack>
-      </HStack>
+      )}
 
       <FeePaymentSelector
         txId={requestId}
@@ -94,7 +102,7 @@ export function SwapDecisionSummary({
         quote={feePaymentQuote}
         disabled={disabled}
         onExpiredRequestRetry={onRefreshQuote}
-        nativeSummary={nativeFeeSummary}
+        nativeLoading={nativeLoading} nativeSummary={nativeFeeSummary}
         onOptionsLoadingChange={setFeeOptionsLoading}
         onChange={onFeePaymentTokenChange}
         onQuoteChange={onFeePaymentQuoteChange}
@@ -113,8 +121,8 @@ export function SwapDecisionSummary({
           eip7702Delegate={eip7702Delegate}
           onGasEstimates={onGasEstimates}
           onValidityChange={onValidityChange}
-          onFeeSummaryChange={setNativeFeeSummary}
-          hideInsufficientBalanceWarning={feeOptionsLoading}
+          onLoadingChange={setNativeLoading} onFeeSummaryChange={setNativeFeeSummary}
+          hideInsufficientBalanceWarning={funded || feeOptionsLoading}
         />
       )}
     </VStack>

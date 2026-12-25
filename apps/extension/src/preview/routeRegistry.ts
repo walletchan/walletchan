@@ -1,3 +1,4 @@
+import { gasTankRoute } from "./gasTankRoute";
 import type {
   PreviewFidelity,
   PreviewRoute,
@@ -31,6 +32,7 @@ export const PREVIEW_ROUTE_REGISTRY: Record<
     label: "Home",
     defaultScenario: "default",
     scenarios: [
+      "gas-tank",
       "backup-pending",
       "default",
       "portfolio-loading",
@@ -90,6 +92,7 @@ export const PREVIEW_ROUTE_REGISTRY: Record<
       "impersonator-disabled",
       "readme-review",
       "readme-fees-usdc",
+      "gas-tank", "gas-tank-low", "gas-tank-unavailable", "gas-tank-expired",
     ],
     wallets: SIGNING_WALLETS,
     fidelity: "production",
@@ -146,6 +149,7 @@ export const PREVIEW_ROUTE_REGISTRY: Record<
       "error",
       "stress",
       "activity-selected",
+      "tank-refilling", "tank-broadcasting", "tank-arbitrum", "tank-pending", "tank-confirmed", "tank-paused", "tank-expired-swap", "tank-expired-bridge", "tank-delayed", "tank-locked", "tank-failed",
     ],
     wallets: ALL_WALLETS,
     fidelity: "composed",
@@ -200,6 +204,7 @@ export const PREVIEW_ROUTE_REGISTRY: Record<
     wallets: ALL_WALLETS,
     fidelity: "production",
   },
+  "gas-tank": gasTankRoute,
   shield: {
     label: "Shield",
     defaultScenario: "default",

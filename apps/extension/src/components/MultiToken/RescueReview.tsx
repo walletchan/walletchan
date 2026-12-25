@@ -24,7 +24,7 @@ export function RescueReview({
   network: (id: number) => string;
   allowed: boolean;
   onBack: () => void;
-  onDone: () => void;
+  onDone: (txId?: string) => void;
 }) {
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -52,14 +52,14 @@ export function RescueReview({
       disabled={decision.blocked || (!output && recipient !== "ready")}
       onBusyChange={setBusy}
       onSubmitted={({ accepted, txIds }) => {
-        if (!accepted || !txIds.length || index + 1 === groups.length) return onDone();
+        if (!accepted || !txIds.length || index + 1 === groups.length) return onDone(groups.length === 1 ? txIds.at(-1) : undefined);
         setBusy(false);
         setRecipient("checking");
         setIndex(index + 1);
       }}
       key={group.chainId}
       title={output ? "Review swap" : "Review send"}
-      onBack={index ? onDone : onBack}
+      onBack={index ? () => onDone() : onBack}
       isBackDisabled={busy}
       sectionSpacing={1}
       navigation={
@@ -113,14 +113,14 @@ export function RescueReview({
       rejectAction={
         !invalid &&
         !expired && (
-          <Button variant="secondary" fontSize="sm" px={2} isDisabled={busy} onClick={index ? onDone : onBack}>
+          <Button variant="secondary" fontSize="sm" px={2} isDisabled={busy} onClick={index ? () => onDone() : onBack}>
             {index ? "Stop here" : "Edit"}
           </Button>
         )
       }
       confirmAction={
         (invalid || expired) && (
-          <Button variant="secondary" fontSize="sm" px={2} isDisabled={busy} onClick={index ? onDone : onBack}>
+          <Button variant="secondary" fontSize="sm" px={2} isDisabled={busy} onClick={index ? () => onDone() : onBack}>
             {index ? "View Activity" : "Edit"}
           </Button>
         )

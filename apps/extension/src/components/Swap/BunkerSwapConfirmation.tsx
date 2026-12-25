@@ -6,7 +6,7 @@ import { SwapPriceImpactNotice } from "./SwapPriceImpactNotice";
 import type { SwapConfirmationProps } from "./swapViewTypes";
 
 /** One review/decision surface; the Bunker coordinator retains all signing authority. */
-export function BunkerSwapConfirmation(props: SwapConfirmationProps & { onSwapInitiated: () => void }) {
+export function BunkerSwapConfirmation(props: SwapConfirmationProps & { onSwapInitiated: (txId?: string) => void }) {
   const account = props.bunkerAccount;
   if (!account || account.id !== props.accountId || account.chainId !== props.chainId ||
     account.address.toLowerCase() !== props.fromAddress.toLowerCase() || props.bridgeMeta) {

@@ -4,18 +4,9 @@
     "name": "Ethereum",
     "icon": "/chainIcons/ethereum.svg",
     "rpcUrls": [
-      "https://eth.drpc.org"
+      "https://ethereum-rpc.publicnode.com"
     ],
     "explorer": "https://etherscan.io"
-  },
-  {
-    "id": 2741,
-    "name": "Abstract",
-    "icon": "/chainIcons/abstract.webp",
-    "rpcUrls": [
-      "https://api.mainnet.abs.xyz"
-    ],
-    "explorer": "https://abscan.org"
   },
   {
     "id": 42161,
@@ -25,6 +16,15 @@
       "https://arb1.arbitrum.io/rpc"
     ],
     "explorer": "https://arbiscan.io"
+  },
+  {
+    "id": 5042,
+    "name": "Arc",
+    "icon": "/chainIcons/arc.svg",
+    "rpcUrls": [
+      "https://rpc.mainnet.arc.io"
+    ],
+    "explorer": "https://explorer.arc.io"
   },
   {
     "id": 43114,
@@ -40,7 +40,7 @@
     "name": "Base",
     "icon": "/chainIcons/base.svg",
     "rpcUrls": [
-      "https://base.drpc.org"
+      "https://mainnet.base.org"
     ],
     "explorer": "https://basescan.org"
   },
@@ -54,15 +54,6 @@
     "explorer": "https://berascan.com"
   },
   {
-    "id": 81457,
-    "name": "Blast",
-    "icon": "/chainIcons/blast.svg",
-    "rpcUrls": [
-      "https://rpc.blast.io"
-    ],
-    "explorer": "https://blastscan.io"
-  },
-  {
     "id": 56,
     "name": "BNB Chain",
     "icon": "/chainIcons/bnb.svg",
@@ -70,6 +61,15 @@
       "https://bsc-dataseed.binance.org"
     ],
     "explorer": "https://bscscan.com"
+  },
+  {
+    "id": 99901,
+    "name": "Elysium",
+    "icon": "/chainIcons/elysium.png",
+    "rpcUrls": [
+      "https://rpc.elysium.kinetiq.xyz"
+    ],
+    "explorer": "https://elyscan.live"
   },
   {
     "id": 999,
@@ -193,7 +193,7 @@
     "name": "Tempo",
     "icon": "/chainIcons/tempo.webp",
     "rpcUrls": [
-      "https://rpc.presto.tempo.xyz"
+      "https://rpc.tempo.xyz"
     ],
     "explorer": "https://explore.mainnet.tempo.xyz"
   },

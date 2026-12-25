@@ -50,6 +50,8 @@ export const PRIVATE_RESCUE_ROUTES: Readonly<Partial<Record<number, {
 export const WALLETCHAN_PORTFOLIO_API = `${WALLETCHAN_API_BASE}/portfolio`;
 export const WALLETCHAN_NFT_API = `${WALLETCHAN_PORTFOLIO_API}/nfts`;
 export const WALLETCHAN_SWAP_API_BASE = `${WALLETCHAN_API_BASE}/swap`;
+export const GAS_TANK_QUOTE_URL = `${WALLETCHAN_API_BASE}/gas-tank/quote`;
+export const RELAY_API_BASE = "https://api.relay.link";
 export const WALLETCHAN_BRIDGE_API_BASE = `${WALLETCHAN_API_BASE}/bridge`;
 export const WALLETCHAN_SPONSORED_TRANSFER_API = `${WALLETCHAN_API_BASE}/sponsored-transfer`;
 export const WALLETCHAN_PREMIUM_STATUS_API = `${WALLETCHAN_API_BASE}/premium-status`;
@@ -251,7 +253,6 @@ export const BUILT_IN_CHAIN_URLS = {
   43114: { rpc: "https://api.avax.network/ext/bc/C/rpc", explorer: "https://snowtrace.io" },
   8453: { rpc: BASE_RECONCILIATION_RPCS[0], explorer: BASESCAN_URL },
   80094: { rpc: "https://rpc.berachain.com", explorer: "https://berascan.com" },
-  81457: { rpc: "https://rpc.blast.io", explorer: "https://blastscan.io" },
   56: { rpc: "https://bsc-dataseed.binance.org", explorer: "https://bscscan.com" },
   99901: { rpc: "https://rpc.elysium.kinetiq.xyz", explorer: "https://elyscan.live" },
   99801: { rpc: "https://testnet-rpc.elysium.kinetiq.xyz", explorer: "https://explorer-elysium-testnet.t.conduit.xyz" },
@@ -279,7 +280,6 @@ export const BUILT_IN_CHAIN_URLS = {
   43113: { rpc: "https://avalanche-fuji.drpc.org", explorer: "https://testnet.snowscan.xyz" },
   84532: { rpc: "https://base-sepolia.drpc.org", explorer: "https://sepolia.basescan.org" },
   80069: { rpc: "https://bepolia.rpc.berachain.com", explorer: "https://bepolia.beratrail.io" },
-  168587773: { rpc: "https://blast-sepolia.drpc.org", explorer: "https://testnet.blastscan.io" },
   97: { rpc: "https://bsc-testnet.drpc.org", explorer: "https://testnet.bscscan.com" },
   998: { rpc: "https://rpc.hyperliquid-testnet.xyz/evm", explorer: "https://testnet.hyperscan.com" },
   763373: { rpc: "https://rpc-gel-sepolia.inkonchain.com", explorer: "https://explorer-sepolia.inkonchain.com" },

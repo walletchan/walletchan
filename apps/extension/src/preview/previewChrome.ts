@@ -1,3 +1,4 @@
+import { previewWithdrawal, seedTankHistory, startTankRefill } from "./gasTankActivity";
 import { indexTokens, searchTokens } from "@/chrome/swap/tokenSearch";
 import { previewSignatureHistory } from "./signatureHistoryFixtures";
 import { previewSeedGroups, previewCreateSeedAccount, previewConfirmSeedBackup } from "./previewSeedBackup";
@@ -14,9 +15,9 @@ import extensionPackage from "../../package.json";
 import { previewAssets } from "./previewAssets";
 import { previewHistoryPage, previewSendRecipientReferences } from "./previewHistory";
 import { previewSafeAccountRecords, previewSafeProposals } from "./safeHomePreview";
-import { previewFee, previewSwapFee, previewTokenMetadata, previewTokenPrice, previewStakingState, previewVaultApy } from "./tokenMetadataFixtures";
+import { previewFee, previewSwapFee, previewTokenMetadata, previewPrice, previewStakingState, previewVaultApy } from "./tokenMetadataFixtures";
 import { PREVIEW_EPOCH_MS, previewCustomToken } from "./fixtures";
-import { getPreviewFeePaymentOptions, getPreviewFeePaymentQuote } from "./feePaymentFixtures";
+import { previewPaymentOptions, previewPaymentQuote } from "./feePaymentFixtures";
 import { previewShieldPortfolioResponse } from "./shieldFixtures";
 import {
   createPreviewEnvironment,
@@ -433,6 +434,7 @@ export function responseForPreviewMessage(
     }
     case "createOnboardingSeedAccount": return previewCreateSeedAccount(environment);
     case "confirmSeedBackup": return previewConfirmSeedBackup(environment, message);
+    case "quoteGasTankRefill": case "gasTankFunding": case "getGasTankBalance": case "gasTankWithdrawal": return previewWithdrawal(environment, message);
     case "getSeedGroups":
       return previewSeedGroups(environment);
     case "generateMnemonic":
@@ -685,9 +687,7 @@ export function responseForPreviewMessage(
       return { success: true, data: message.query ? searchTokens(indexTokens(tokens), message.query) : tokens };
     }
     case "fetchNativePrice":
-      return { success: true, priceUsd: message.chainId === 8453 ? 1749.69 : 3600 };
-    case "fetchTokenPrice":
-      return { success: true, priceUsd: previewTokenPrice(message.address) };
+    case "fetchTokenPrice": return { success: true, priceUsd: previewPrice(route, scenario, message) };
     case "getWchanStakingState":
       return { success: true, data: previewStakingState(message.balanceOnly) };
     case "getWchanVaultApy":
@@ -904,10 +904,8 @@ export function responseForPreviewMessage(
     }
     case "getTransactionNonce":
       return { success: true, nonce: 42 };
-    case "getFeePaymentOptions":
-      return getPreviewFeePaymentOptions();
-    case "prepareFeePaymentQuote":
-      return getPreviewFeePaymentQuote();
+    case "getFeePaymentOptions": return previewPaymentOptions(message.txId);
+    case "prepareFeePaymentQuote": return previewPaymentQuote(message.requestId);
     case "prepareTransactionReplacement":
       return { success: true, txRequest: { id: "preview-replacement" } };
     case "confirmTransactionAsync":
@@ -977,6 +975,7 @@ export function createPreviewChrome(
   options: CreatePreviewChromeOptions = {},
 ) {
   const environment = createPreviewEnvironment(href);
+  seedTankHistory(environment);
   const storageListeners = new Set<StorageListener>();
   const runtimeMessageListeners = new Set<(...args: unknown[]) => void>();
   const schedule = options.schedule ?? ((callback) => queueMicrotask(callback));
@@ -1035,6 +1034,7 @@ export function createPreviewChrome(
         postMessage: () => {},
       }),
       sendMessage: (message: any, callback?: (response: any) => void) => {
+        if (startTankRefill(environment, message.type, runtimeMessageListeners)) return Promise.resolve();
         if (shouldHoldRuntimeResponse(message)) {
           return new Promise<never>(() => {});
         }

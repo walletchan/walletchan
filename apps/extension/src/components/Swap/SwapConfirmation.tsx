@@ -59,7 +59,7 @@ const ArrowDownIcon = (props: React.ComponentProps<typeof Icon>) => (
 );
 
 function SwapConfirmation({
-  firmQuote,
+  firmQuote, refillDelegation,
   requestId, embedded = false, transactionDetails, destinationDetails,
   transactions,
   sellToken,
@@ -82,7 +82,7 @@ function SwapConfirmation({
   eip7702OnchainDelegate,
   onConfirm,
   onCancel, onRefreshQuote, repricing, initialFeeToken = "native", onMaxFeeChange,
-  isSubmitting,
+  isSubmitting, submissionError,
   onGasEstimates,
   onValidityChange,
   isNativeGasValid = true,
@@ -649,7 +649,8 @@ function SwapConfirmation({
       </VStack>
     </Box>
     {!embedded && accountType !== "safeBunker" && <SwapConfirmationActions
-      requestId={requestId} isSubmitting={isSubmitting} repricing={repricing} onRefreshQuote={onRefreshQuote}
+      submissionError={submissionError} requestId={requestId} isSubmitting={isSubmitting} repricing={repricing} onRefreshQuote={onRefreshQuote}
+      transactions={transactions} refillDelegation={refillDelegation}
       gasTransactions={gasTransactions} fromAddress={fromAddress} accountId={accountId}
       accountType={accountType} chainId={chainId} isBatched={isBatched}
       gasBatchedTx={gasBatchedTx} eip7702Delegate={eip7702Delegate} feePaymentToken={feePaymentToken}

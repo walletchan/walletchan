@@ -11,6 +11,8 @@ Review this domain in dependency order:
    consumers retain the same import surface.
 2. `gasDataPolicy.ts` — pure update policy that protects a tagged,
    fee-bearing force-inclusion L1 receipt from later L2 enrichment writes.
+   `refillPolicy.ts` preserves a delivered refill when the original transaction
+   is mined, replaced or dropped. `gasTankTypes.ts` holds its display metadata.
 3. `assetTransferParser.ts` — pure ERC-20, ERC-721, and ERC-1155 Transfer-log
    recognition and numeric coercion.
 4. `recordCodec.ts` and `database.ts` — durable compaction, IndexedDB stores,
@@ -19,9 +21,14 @@ Review this domain in dependency order:
 5. `repository.ts` — the sole history read/add/update authority and compact
    `txHistoryUpdated` broadcasts.
 6. `maintenance.ts` — stale-processing failure and full/per-address cleanup.
+   `discard.ts` checks whether a rejected send can safely leave history.
+   Restore pending Gas Tank withdrawals from the matching UserOperation journal.
+   Conditional writes check the saved status under the history lock.
    Force-inclusion entries remain owned by receipt-based recovery.
 7. `rpc.ts` — bounded receipt/balance/block reads, balance retry policy, and
-   same-block sibling-cost correction.
+   same-block sibling-cost correction. `transactionLookup.ts` shares in-flight
+   transaction reads by endpoint and hash. Only the gas limit survives the
+   lookup, in memory for up to one minute.
 8. `nativeDelta.ts` — pure fee and sibling-cost removal from block-level native
    balance deltas. `nativeGasPayerPolicy.ts` shares observed-account gas-payer
    attribution between initial enrichment and detail backfill.
@@ -93,7 +100,9 @@ calldata to details. The signed envelope stays out of history.
   ERC-20-only snapshots are lazily upgraded to parser version 2; current snapshots
   remain immutable on ordinary chains, while Flashblocks chains are
   revalidated once per mounted details view because preconfirmed receipt fee
-  fields may differ from the sealed canonical receipt.
+  fields may differ from the sealed canonical receipt. If a sealed receipt is
+  already being processed, `receiptWork.ts` lets details wait for that write
+  and retry incomplete extraction without repeating a successful one.
 - A `gasData.feeSource: "forceInclusionL1"` record is authoritative for a
   force-inclusion entry. Later L2 receipt and asset reconciliation may update
   other fields but cannot replace that paid L1 fee.
@@ -102,3 +111,7 @@ calldata to details. The signed envelope stays out of history.
   block. Gas data and asset changes must use that same settled receipt.
 - Receipt logs stored in `BundleReceipt` remain limited to address, topics, and
   data. Raw provider receipt fields must not leak into that released shape.
+
+refillRetry.ts projects a single unsent Gas Tank swap or bridge into editable
+inputs only for its original seed account. Missing history, ambiguous sends
+and grouped routes have no automatic form restore.

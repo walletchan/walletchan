@@ -71,6 +71,7 @@ test("last seed account copy names both destructive outcomes", () => {
   assert.equal(review.title, "Remove account and seed phrase?");
   assert.equal(review.warningTitle, "Your seed phrase will also be deleted.");
   assert.match(review.warningDescription ?? "", /cannot restore this account/u);
+  assert.match(review.warningDescription ?? "", /Gas Tanks.*permissions/u);
   assert.equal(review.actionLabel, "Continue");
 
   const final = getAccountRemovalCopy(

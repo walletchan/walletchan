@@ -1,3 +1,4 @@
+import { normalizePolygonPol } from "@walletchan/shared/polygonPol";
 import { NextRequest, NextResponse } from "next/server";
 import { SUPPORTED_CHAIN_IDS } from "./chains";
 import { alchemyProvider } from "./providers/alchemy";
@@ -71,7 +72,7 @@ export async function GET(request: NextRequest) {
     ]);
 
     const { result: providerResult, source } = providerOutcome;
-    const tokens = [...providerResult.tokens];
+    const { tokens } = normalizePolygonPol([...providerResult.tokens]);
     const defiPositions = [...providerResult.defiPositions];
 
     // Inject WCHAN wallet balance from RPC if the active provider didn't return it.

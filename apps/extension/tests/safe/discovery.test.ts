@@ -161,16 +161,16 @@ test("Ledger accounts can discover Safes without entering an EOA signing path", 
 test("visible custom networks use their configured RPC when Safe supports the chain", async () => {
   const chains = await getSafeEligibleChains(undefined, {
     getServices: async () => [{
-      chainId: 5042,
-      chainName: "Arc",
-      shortName: "arc",
-      transactionService: "https://api.safe.global/tx-service/arc",
+      chainId: 987654321,
+      chainName: "Example Network",
+      shortName: "example",
+      transactionService: "https://safe.example/tx-service/example",
       publicRpcUrl: "https://safe-public.example",
       isTestnet: false,
     }],
     getNetworksInfo: async () => ({
-      "My Arc": {
-        chainId: 5042,
+      "My Network": {
+        chainId: 987654321,
         rpcUrl: "https://user-rpc.example",
         isCustom: true,
       },
@@ -178,9 +178,9 @@ test("visible custom networks use their configured RPC when Safe supports the ch
   });
 
   assert.deepEqual(chains, [{
-    chainId: 5042,
-    name: "My Arc",
-    shortName: "arc",
+    chainId: 987654321,
+    name: "My Network",
+    shortName: "example",
     rpcUrl: "https://user-rpc.example",
     isTestnet: false,
   }]);

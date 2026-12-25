@@ -17,7 +17,6 @@ Force inclusion is available for OP Stack chains that have a portal contract def
 | Base | 8453 | Ethereum | 1 |
 | Unichain | 130 | Ethereum | 1 |
 | Optimism | 10 | Ethereum | 1 |
-| Blast | 81457 | Ethereum | 1 |
 | Zora | 7777777 | Ethereum | 1 |
 | Worldchain | 480 | Ethereum | 1 |
 | Base Sepolia | 84532 | Sepolia | 11155111 |

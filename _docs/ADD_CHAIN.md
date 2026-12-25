@@ -114,9 +114,17 @@ Follow `.agents/skills/walletchan-chain-research/SKILL.md` and
 7. Put a readable chain-name comment beside each hardcoded address and extend
    catalog/proxy tests so normalized address-set drift fails CI.
 
-If no approved token returns a live quote, the chain remains native-only.
+If no approved token returns a live quote, leave Pimlico token payment disabled.
 Never infer token-paid gas support from a ticker, token deployment, static
 support table, or another chain.
+
+### Gas Tank refills
+
+Check [Relay Gas Tank support](../.agents/skills/walletchan-chain-research/references/walletchan-fields.md#relay-gas-tank-refills)
+for every built-in mainnet independently of Pimlico and Bungee. Verify the
+shared settlement ID, destination refund asset and router with a live $0.50
+quote through the local proxy and the extension validator. Cover the observed
+route in tests and report any unsupported or unverified destination.
 
 ## Step 4: Build and test
 

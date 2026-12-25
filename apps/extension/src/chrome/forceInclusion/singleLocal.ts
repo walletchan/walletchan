@@ -1,3 +1,4 @@
+import { isTransactionBroadcastRejected } from "../localSigning/broadcastRejection";
 import { estimateSingleL2Gas } from "./singleGasEstimation";
 import { writeResultToStorage } from "../transactions/runtime";
 import { createWalletClient, type Hash, type TransactionReceipt } from "viem";
@@ -218,6 +219,7 @@ export async function processForceInclusionLocal(
       progress,
     );
   } catch (error: any) {
+    if (isTransactionBroadcastRejected(error)) effectGuard.settleEffect();
     effectGuard.releaseIfSafe();
     if (submittedHash) {
       // The pre-send history already owns recovery. Never turn a bookkeeping
@@ -231,7 +233,7 @@ export async function processForceInclusionLocal(
     const message =
       error?.shortMessage || error?.message || "Force inclusion failed";
     await progress("error", { error: message });
-    if (historyInitialized) await writeSingleForceInclusionFailure(txId, message);
+    if (historyInitialized) await writeSingleForceInclusionFailure(txId, message, isTransactionBroadcastRejected(error));
     lifecycle?.failed(message);
   }
 }

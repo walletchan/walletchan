@@ -21,21 +21,21 @@ export function useAssetChangeData({
   tx: CompletedTransaction;
 }) {
     const reconciledReceiptRef = useRef<string | null>(null);
-    // Source-chain native USD price for the Value + Transaction Fee rows.
-    // Fetched lazily once the modal opens. Almost every recorded tx has a
-    // non-zero gas fee, so we don't bother gating on value/fee here — the
-    // single CoinGecko call covers both rows.
+    // Share one source-chain price across Value, Transaction Fee and native changes.
     const [nativePriceUsd, setNativePriceUsd] = useState<number | null>(null);
     useEffect(() => {
       if (!isOpen) return;
+      let cancelled = false;
+      setNativePriceUsd(null);
       chrome.runtime.sendMessage(
         { type: "fetchNativePrice", chainId: tx.chainId },
         (res) => {
-          if (res?.success && typeof res.priceUsd === "number" && res.priceUsd > 0) {
+          if (!cancelled && res?.success && typeof res.priceUsd === "number" && res.priceUsd > 0) {
             setNativePriceUsd(res.priceUsd);
           }
         },
       );
+      return () => { cancelled = true; };
     }, [isOpen, tx.chainId]);
 
     const bridgeDestinationChainId = tx.bridge?.destinationChainId;
@@ -262,7 +262,7 @@ export function useAssetChangeData({
       };
       const collect = (record: AssetChangeRecord | undefined, chainId: number) => {
         if (!record) return;
-        if (record.nativeDelta) addReq(chainId, "native");
+        if (record.nativeDelta && chainId !== tx.chainId) addReq(chainId, "native");
         for (const t of record.erc20Transfers) addReq(chainId, t.token);
       };
       collect(sourceAssetChanges, tx.chainId);
@@ -323,7 +323,7 @@ export function useAssetChangeData({
         addressOrNative: string | "native",
       ): string | null => {
         const key = `${chainId}-${addressOrNative === "native" ? "native" : addressOrNative.toLowerCase()}`;
-        const price = tokenPricesUsd[key];
+        const price = addressOrNative === "native" && chainId === tx.chainId ? nativePriceUsd : tokenPricesUsd[key];
         if (!price || price <= 0) return null;
         let bi: bigint;
         try {
@@ -340,7 +340,7 @@ export function useAssetChangeData({
         if (usd <= 0) return null;
         return usd < 0.01 ? "<$0.01" : `$${usd.toFixed(2)}`;
       },
-      [tokenPricesUsd],
+      [tokenPricesUsd, tx.chainId, nativePriceUsd],
     );
 
     // Format a wei-amount as `$N.NN`, returning null when the price is missing

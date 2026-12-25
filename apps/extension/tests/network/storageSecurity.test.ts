@@ -259,12 +259,12 @@ test("custom network storage rejects unsafe or malformed metadata", async () => 
       "ledger",
       "impersonator",
     ] as const;
-    const hiddenTestnets = [84532, 421614, 43113, 168587773] as const;
+    const hiddenTestnets = [84532, 421614, 43113, 11155420] as const;
     const canonicalNames = [
       "Base Sepolia",
       "Arbitrum Sepolia",
       "Avalanche Fuji",
-      "Blast Sepolia",
+      "Optimism Sepolia",
     ] as const;
     for (const [index, accountType] of walletTypes.entries()) {
       const chainId = hiddenTestnets[index];

@@ -1,3 +1,4 @@
+import type { Submission } from "@/app/submittedTransaction";
 import type { CrossDappBatch } from "@/chrome/crossDappBatch/storage";
 import type { GasEstimate } from "@/chrome/gasEstimation";
 import type { PendingBatchTxRequest } from "@/chrome/erc5792Types";
@@ -17,7 +18,7 @@ export interface BatchTransactionConfirmationProps {
   accountType?: "walletConnect" | "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus" | "impersonator";
   accountAddress: string;
   onBack: () => void;
-  onConfirmed: () => void;
+  onConfirmed: (submission?: Submission, remoteHistoryId?: string) => void;
   onRejected: () => void;
   onRejectAll: () => void;
   /** Runs before the background reject message so navigation never flashes home. */
@@ -40,7 +41,8 @@ export interface BatchTransactionConfirmationProps {
     gasEstimates?: GasEstimate[] | null,
     feePaymentToken?: "native" | "token",
     feePaymentQuoteId?: string,
-  ) => Promise<{ success: boolean; error?: string }>;
+    tankPayment?: import("@/constants/gasTank").TankPayment,
+  ) => Submission;
   /** Opts a custom batch transport into the shared fee-token selector. */
   feePaymentRequestKind?: FeePaymentRequestKind;
   /** Cross-dapp batches own their rejection message. */

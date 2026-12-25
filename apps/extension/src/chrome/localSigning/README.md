@@ -8,7 +8,8 @@ effect order:
 3. `messageSigner.ts` — signer-address checks, personal signing, and EIP-712.
 4. `client.ts` — chain resolution and bounded RPC transport construction.
 5. `transactionSigner.ts` — transaction/EIP-7702 preparation and signing intent.
-6. `transactionBroadcast.ts` — wallet-operation lock, final authorization hook,
+6. `broadcastRejection.ts` — classify raw-send failures and map definite rejections to safe wallet copy.
+7. `transactionBroadcast.ts` — wallet-operation lock, final authorization hook,
    sign-once raw-RPC effect, and ambiguous-outcome handling.
 
 Message/key helpers must not access Chrome storage or network transports.

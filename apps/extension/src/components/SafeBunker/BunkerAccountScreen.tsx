@@ -11,7 +11,7 @@ import { bunkerCommand } from "./transport";
 import { isPendingBunkerRequest, selectBunkerRequest } from "./requestQueue";
 import { BunkerTransactionConfirmation, type BunkerReviewPresentation } from "./BunkerTransactionConfirmation";
 
-export function BunkerAccountScreen({ account, initialRequestId, initialView, initialError = "", onBack, onSubmitted, isPopup = false, rejectOnBack = false, presentation, onRefreshSwap }: { onRefreshSwap?: (context: BunkerSwapContext) => void; presentation?: BunkerReviewPresentation; isPopup?: boolean; rejectOnBack?: boolean; account: SafeBunkerAccount; initialRequestId?: string | null; initialView?: BunkerAccountView | null; initialError?: string; onBack: () => void; onSubmitted: () => void }) {
+export function BunkerAccountScreen({ account, initialRequestId, initialView, initialError = "", onBack, onSubmitted, isPopup = false, rejectOnBack = false, presentation, onRefreshSwap }: { onRefreshSwap?: (context: BunkerSwapContext) => void; presentation?: BunkerReviewPresentation; isPopup?: boolean; rejectOnBack?: boolean; account: SafeBunkerAccount; initialRequestId?: string | null; initialView?: BunkerAccountView | null; initialError?: string; onBack: () => void; onSubmitted: (txId?: string) => void }) {
   const seedView = initialView?.id === account.id && initialView.draftId === account.bunkerId &&
     initialView.chainId === account.chainId && initialView.seedGroupId === account.seedGroupId &&
     initialView.safeAddress.toLowerCase() === account.address.toLowerCase() ? initialView : null;
@@ -30,7 +30,11 @@ export function BunkerAccountScreen({ account, initialRequestId, initialView, in
     if (!alive.current || completed.current) return;
     completed.current = true;
     if (isPopup && acknowledged) setCompletion("sent");
-    else { setCompletion("leaving"); onSubmitted(); }
+    else {
+      const id = presented.current?.id;
+      setCompletion("leaving");
+      onSubmitted(id ? `bunker:${account.id}:${id}` : undefined);
+    }
   };
   useEffect(() => {
     if (completion !== "sent") return;

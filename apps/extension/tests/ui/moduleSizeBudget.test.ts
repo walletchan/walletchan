@@ -21,7 +21,6 @@ const transitionalBudgets: Record<string, number> = {
   "components/EditDelegateScreen.tsx": 586,
   "components/Erc7715PermissionConfirmation/Erc7715PermissionEditableControls.tsx": 907,
   "components/GasEstimateDisplay.tsx": 791,
-  "components/HomeDappDock.tsx": 436,
   "components/MultiTxGasEstimateDisplay.tsx": 1_443,
   "components/PortfolioTabs.tsx": 630,
   "components/ScreenTransition.tsx": 548,

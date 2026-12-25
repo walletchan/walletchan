@@ -1,3 +1,4 @@
+import type { Submission } from "@/app/submittedTransaction";
 import { useMemo, memo } from "react";
 import { useToast } from "@chakra-ui/react";
 import type {
@@ -29,7 +30,7 @@ interface CrossDappBatchConfirmationProps {
   totalCount: number;
   isInSidePanel: boolean;
   onBack: () => void;
-  onConfirmed: () => void;
+  onConfirmed: (submission?: Submission) => void;
   onRejected: () => void;
   onRejectAll: () => void;
   onBeforeReject?: () => void;
@@ -107,20 +108,23 @@ function CrossDappBatchConfirmation({
     gasEstimates?: GasEstimate[] | null,
     feePaymentToken: "native" | "token" = "native",
     feePaymentQuoteId?: string,
-  ): Promise<{ success: boolean; error?: string }> =>
+    tankPayment?: import("@/constants/gasTank").TankPayment,
+  ): Submission =>
     new Promise((resolve) => {
       chrome.runtime.sendMessage(
         {
           type: "confirmCrossDappBatch",
+          ...(tankPayment ? {tankPayment} : {}),
           password: "",
           ...(gasEstimates ? { gasEstimates } : {}),
           feePaymentToken,
           ...(feePaymentQuoteId ? { feePaymentQuoteId } : {}),
         },
-        (result: { success: boolean; error?: string }) => {
+        (result: Awaited<Submission> | undefined) => {
+          const transportError = chrome.runtime.lastError?.message;
           if (!result?.success) {
             toast({
-              title: result?.error || "Failed to ship batch",
+              title: result?.error || transportError || "Couldn’t confirm batch submission",
               status: "error",
               duration: 4000,
               isClosable: true,
@@ -235,6 +239,7 @@ function CrossDappBatchConfirmation({
   return (
     <BatchTransactionConfirmation
       batchRequest={syntheticBatchRequest}
+      crossDappBatch={batch}
       currentIndex={currentIndex}
       totalCount={totalCount}
       isInSidePanel={isInSidePanel}

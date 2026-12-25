@@ -12,6 +12,7 @@ export type PreviewRoute =
   | "portfolio"
   | "tx-detail"
   | "swap"
+  | "gas-tank"
   | "shield"
   | "swap-picker"
   | "components"

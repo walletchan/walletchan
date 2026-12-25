@@ -9,7 +9,9 @@ import { PrivacyShieldIcon } from "@/components/shared/PrivacyShieldIcon";
 import { SafeIcon } from "@/components/shared/AccountTypeIcons";
 import { isBatchSend } from "@/chrome/history/sendTokens";
 import { SendTokenStack } from "./SendTokenStack";
-import { isGroupedSwap } from "./activityIdentityModel";
+import { Fuel } from "../GasTank/Fuel";
+import TokenLogo from "../TokenLogo";
+import { approvalToken, isGroupedSwap } from "./activityIdentityModel";
 import {
   getInternalSendSymbol,
   isShieldActivityTransaction,
@@ -199,6 +201,18 @@ export default function ActivityMedia({
         <ChainBadge tx={tx} />
       </Box>
     );
+  }
+
+  const approval = approvalToken(tx);
+  if (tx.swapMeta?.tankFunding || approval) {
+    return <Box position="relative" flexShrink={0} boxSize="32px">
+      <Box display="flex" alignItems="center" justifyContent="center" boxSize="full" borderRadius="full"
+        color="accent.highlight" bg="surface.sunken">
+        {tx.swapMeta?.tankFunding ? <Fuel /> :
+          <TokenLogo {...approval} size="28px" />}
+      </Box>
+      {!tx.bridge && <ChainBadge tx={tx} />}
+    </Box>;
   }
 
   if (tx.swapMeta) {

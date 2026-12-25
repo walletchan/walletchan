@@ -15,17 +15,21 @@ export async function isProviderSupportedAccount(account: Account | null) {
   return isSafeFeatureEnabled("injectedDapp") && !!(await getSafeAccountRecord(account.id));
 }
 
-export async function resolveSiteAccounts(ids: string[] = []) {
+export async function resolveSiteAccounts(ids: string[] = [], tabId?: number) {
   if (!Array.isArray(ids) || !ids.length) return [];
+  // A fresh tab snapshots the global choice. Existing tabs keep their own
+  // selection. Only reorder IDs the origin already has permission to use.
+  const wallet = ids.length > 1 && typeof tabId === "number" ? await getTabAccount(tabId) : null;
+  const ordered = wallet ? primaryFirst(ids, wallet.id) : ids;
   const accounts = new Map((await getAccounts()).map((account) => [account.id, account]));
-  const selected = ids.map((id) => accounts.get(id)).filter((a): a is Account => !!a);
+  const selected = ordered.map((id) => accounts.get(id)).filter((a): a is Account => !!a);
   const supported = await Promise.all(selected.map(isProviderSupportedAccount));
   return selected.filter((_, index) => supported[index]);
 }
 
-export async function siteRequestAccount(origin: string, from?: unknown) {
+export async function siteRequestAccount(origin: string, from?: unknown, tabId?: number) {
   const grant = await getDappPermission(origin);
-  const accounts = await resolveSiteAccounts(grant?.accountIds);
+  const accounts = await resolveSiteAccounts(grant?.accountIds, from == null ? tabId : undefined);
   if (from === undefined || from === null) return accounts[0] ?? null;
   return (
     accounts.find((a) => typeof from === "string" && a.address.toLowerCase() === from.toLowerCase()) ??
@@ -49,12 +53,20 @@ function primaryFirst(ids: string[], id: string) {
   return ids.includes(id) ? [id, ...ids.filter((other) => other !== id)] : ids;
 }
 
-export async function selectSiteAccount(tabId: number, accountId: string) {
+export async function selectSiteAccount(tabId: number, accountId: string, previous?: string) {
   const tab = await chrome.tabs.get(tabId).catch(() => null);
   const origin = tabDappOrigin(tab?.url);
   if (!origin) return;
   const ids = (await getDappPermission(origin))?.accountIds;
-  if (!ids?.includes(accountId) || ids[0] === accountId) return;
+  if (!ids || ids.length < 2) return;
+  if (!ids.includes(accountId) || ids[0] === accountId) {
+    // This tab may have been showing a different primary even though the
+    // stored grant order hasn't changed. Refresh only the affected page.
+    if (previous && previous !== ids[0] && ids.includes(previous)) {
+      await chrome.tabs.sendMessage(tabId, { type: "dappAccountsChanged" }).catch(() => {});
+    }
+    return;
+  }
   if (await replaceDappAccounts(origin, ids, primaryFirst(ids, accountId))) {
     await notifySiteAccounts(origin);
   }

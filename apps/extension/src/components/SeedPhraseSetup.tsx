@@ -244,9 +244,9 @@ function SeedPhraseSetup({
       const count = response.accounts?.length ?? indices.length;
       toast({
         title: "Seed phrase imported",
-        description: count === 1 ? "1 account derived" : `${count} accounts derived`,
+        description: `${count === 1 ? "1 account derived" : count + " accounts derived"}. Recover Gas Tanks in Settings → Gas Tank.`,
         status: "success",
-        duration: 2000,
+        duration: 5000,
       });
       onComplete(response.account);
     } catch (err) {

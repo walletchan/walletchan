@@ -1,8 +1,5 @@
 import type { TransactionParams } from "../bankr/submission";
-import type {
-  Erc7715PermissionRevokeMeta,
-  TransactionReplacementMeta,
-} from "../requests/pendingTxStorage";
+import type { Erc7715PermissionRevokeMeta, TransactionReplacementMeta } from "../requests/pendingTxStorage";
 import type { BridgeMeta, SwapMeta } from "./swapTypes";
 import type { ForceInclusionMeta } from "./forceInclusionTypes";
 import type { ClearSignedMeta } from "./clearSignedTypes";
@@ -121,6 +118,7 @@ export interface GasData {
  * entries written by earlier extension versions continue to decode as-is.
  */
 export interface CompletedTransaction {
+  gasTank?: import("./gasTankTypes").GasTankHistoryMeta;
   id: string;
   status: TxStatus;
   tx: TransactionParams;

@@ -14,7 +14,7 @@ interface UseSponsoredTransferOptions {
   token: PortfolioToken | null;
   fromAddress: string;
   accountType: TransferAccountType;
-  onTransferInitiated: (sponsored?: boolean) => void;
+  onTransferInitiated: (sponsored?: boolean, txId?: string) => void;
 }
 
 export function useSponsoredTransfer({
@@ -105,7 +105,7 @@ export function useSponsoredTransfer({
         }
         acknowledgeTransfer(result.intentId);
         intentRef.current = null;
-        onTransferInitiated(true);
+        onTransferInitiated(true, result.txId);
         return;
       }
       if (result.hasUnresolved || !result.success) {
@@ -187,7 +187,7 @@ export function useSponsoredTransfer({
       }
       acknowledgeTransfer(result.intentId);
       intentRef.current = null;
-      onTransferInitiated(true);
+      onTransferInitiated(true, result.txId);
     } else if (result.retryReady) {
       setFailure(null);
     } else {

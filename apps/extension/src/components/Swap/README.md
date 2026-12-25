@@ -143,3 +143,7 @@ batch planning until all firm calls for a network are ready. See
   price-impact consent and uses the shared rescue payer footer.
   Both preparation helpers request the alternate recipient and carry the
   worker quote pin for the sponsored transaction.
+
+Gas Tank Retry restores the reviewed amount, assets, networks and slippage.
+The ordinary form refreshes balances and quotes. No previously prepared
+transaction, signature, approval or fee choice is restored.

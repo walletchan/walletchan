@@ -186,7 +186,7 @@ test("uncertain sponsored UI uses a dedicated status action and never the normal
     "acknowledgeTransfer(result.intentId)",
   );
   const clearIndex = completed.indexOf("intentRef.current = null");
-  const navigateIndex = completed.indexOf("onTransferInitiated(true)");
+  const navigateIndex = completed.indexOf("onTransferInitiated(true, result.txId)");
   assert.ok(ackIndex >= 0);
   assert.ok(clearIndex > ackIndex);
   assert.ok(navigateIndex > ackIndex);
@@ -260,7 +260,7 @@ test("all successful sponsored submissions return the stored intent id and dispa
   assert.ok(
     submitSuccess.indexOf("intentRef.current = null") > ackIndex,
   );
-  assert.ok(submitSuccess.indexOf("onTransferInitiated(true)") > ackIndex);
+  assert.ok(submitSuccess.indexOf("onTransferInitiated(true, result.txId)") > ackIndex);
   assert.doesNotMatch(submitSuccess, /await acknowledgeTransfer/);
 
   const ackHelperStart = uiSource.indexOf(

@@ -32,7 +32,7 @@ export {
   updateTxInHistory,
 } from "./history/repository";
 export {
-  cleanupStaleProcessingTxs,
+  cleanupStaleProcessingTxs, discardUnbroadcastTx,
   discardRejectedWalletTransaction,
   clearTxHistory,
   clearTxHistoryForAddresses,

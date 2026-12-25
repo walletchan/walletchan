@@ -240,6 +240,7 @@ export type DelegateSource =
 
 export interface DelegateResolution {
   onchainReadFailed?: boolean;
+  capabilityReadFailed?: boolean;
   /** The delegate address to use, or null if no 7702 path is available. */
   delegate: Address | null;
   /** Where the delegate came from. */
@@ -316,6 +317,7 @@ export async function resolveActiveDelegate(params: {
     // can always reject.
     if (chainHasDefault) {
       return {
+        ...(!probe.ok && { capabilityReadFailed: true }),
         delegate: EIP_7702_DEFAULT_DELEGATE,
         source: "default",
         needsAuthorization: true,
@@ -327,6 +329,7 @@ export async function resolveActiveDelegate(params: {
     // (we don't know where MM DeleGator is deployed). Fall back to
     // auto-sequential and let the user resolve via Account Settings.
     return {
+      ...(!probe.ok && { capabilityReadFailed: true }),
       delegate: null,
       source: "none",
       needsAuthorization: false,

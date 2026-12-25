@@ -10,6 +10,7 @@ export type UnlockReturnTarget =
   | { view: "settings"; tab: SettingsTab }
   | { view: "settingsAddChain" }
   | { view: "accountSettings"; subView: AccountSettingsSubView }
+  | { view: "txDetail" }
   | { view: "privacyAction" };
 
 export const UNLOCK_SUCCESS_HOLD_MS = 500;

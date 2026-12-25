@@ -1,3 +1,4 @@
+import { lookupHistoryGasLimit } from "../history/transactionLookup";
 import type { GasData } from "../txHistoryStorage";
 import { fetchRpcResult } from "../network/rpcClient";
 import { buildHistoryGasData } from "../history/receiptGasData";
@@ -52,13 +53,8 @@ export async function buildReceiptGasData(
     gasLimit = BigInt(signedGasLimit).toString();
   } else if (rpcUrl) {
     try {
-      const transaction = (await fetchRpcResult(
-        rpcUrl,
-        "eth_getTransactionByHash",
-        [txHash],
-        { allowPrivateWithoutOrigin: true },
-      )) as { gas?: string } | null;
-      if (transaction?.gas) gasLimit = BigInt(transaction.gas).toString();
+      const gas = await lookupHistoryGasLimit(rpcUrl, txHash);
+      if (gas) gasLimit = BigInt(gas).toString();
     } catch {
       // Gas-limit enrichment is non-critical.
     }

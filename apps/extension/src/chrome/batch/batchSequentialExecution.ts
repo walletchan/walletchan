@@ -1,3 +1,4 @@
+import { isTransactionBroadcastRejected } from "../localSigning/broadcastRejection";
 import { eoaExecutionSigner, type EoaSigningMaterial } from "../eoaExecution/signer";
 /** Sequential PK/seed batch execution state machine. */
 import type { BundleReceipt, ERC5792Call, PendingBatchTxRequest } from "../erc5792Types";
@@ -198,7 +199,7 @@ export async function processSequentialLocalBatch(
           txHash: result.txHash,
           broadcastUncertain: result.broadcastUncertain === true,
         });
-        startReceiptPolling(item.txId, result.txHash, chainId);
+        startReceiptPolling(item.txId, result.txHash, chainId, result.signedGasLimit);
       }
 
       const broadcastUncertain = isBroadcastOutcomeUncertain(result);
@@ -226,6 +227,7 @@ export async function processSequentialLocalBatch(
         break;
       }
     } catch (error) {
+      if (isTransactionBroadcastRejected(error)) effectGuard.settleEffect();
       const errorMessage = error instanceof Error ? error.message : "Unknown error";
       resetNonce(fromAddr, chainId);
 

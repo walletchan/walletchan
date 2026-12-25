@@ -137,6 +137,15 @@ test("receipt reconciliation distinguishes dropped transactions from failures", 
       assert.equal(hooks.advances.length, 1);
     });
 
+    await t.test("fast receipt-only checks skip nonce and drop classification", async () => {
+      reset();
+      hooks.latestNonce = 8n;
+      assert.equal(await finalizer.checkAndFinalizeReceipt("pending", hash, 1, undefined, true), null);
+      assert.equal(hooks.latestNonceReads, 0);
+      assert.equal(hooks.updates.length, 0);
+      assert.equal(await finalizer.checkAndFinalizeReceipt("pending", hash, 1), false);
+    });
+
     await t.test("one missing observation is not enough while the nonce is live", async () => {
       reset();
       assert.equal(

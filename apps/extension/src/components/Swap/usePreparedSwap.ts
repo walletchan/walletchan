@@ -1,6 +1,6 @@
 import { applyNativeMax } from "./nativeMax";
 import type { FeePaymentTokenId } from "@/chrome/feePayment/tokens";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatUnits } from "viem";
 import { useSwapPriceImpactDecision } from "./useSwapPriceImpactDecision";
 import type { GasEstimate } from "@/chrome/gasEstimation";
@@ -38,7 +38,7 @@ interface UsePreparedSwapOptions {
   chainName: string;
   resolvedBuyChainName: string;
   slippageBps: number;
-  onSwapInitiated: () => void;
+  onSwapInitiated: (txId?: string) => void;
   onSafeProposalCreated?: (proposalId: string) => void;
 }
 
@@ -66,6 +66,16 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
   const [swapGasEstimates, setSwapGasEstimates] =
     useState<GasEstimate[] | null>(null);
   const [swapGasValid, setSwapGasValid] = useState(true);
+
+  const deadline = preparedTransactions?.reduce(
+    (earliest, entry) => Math.min(earliest, entry.reviewExpiresAt ?? Infinity), Infinity,
+  ) ?? Infinity;
+  const [expiredId, setExpiredId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!showConfirmation || !preparedRequestId || !Number.isFinite(deadline) || options.rescueRecipient) return;
+    const timer = setTimeout(() => setExpiredId(preparedRequestId), Math.max(0, deadline - Date.now()));
+    return () => clearTimeout(timer);
+  }, [showConfirmation, preparedRequestId, deadline, options.rescueRecipient]);
 
   const preparedSellAmount = preparedQuote && options.sellToken
     ? formatUnits(BigInt(preparedQuote.sellAmount), options.sellToken.decimals)
@@ -132,6 +142,7 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
             ...common, sellTokenAmount,
             chainId: options.sellChainId,
           });
+      const reviewLimit = Date.now() + 90_000;
       let plan = await build(options.sellTokenAmount);
       if (plan && options.nativeMax && submissionKind === "walletExecution" && !options.rescueRecipient) {
         plan = await applyNativeMax(plan, options.sellTokenAmount, sellToken.decimals, feeToken === "native", build);
@@ -144,7 +155,15 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
       setSwapGasEstimates(null);
       setSwapGasValid(true);
       setInitialFeeToken(feeToken);
-      setPreparedTransactions(plan.transactions);
+      const { expiresAt, quote, transactions } = plan;
+      setPreparedTransactions((options.accountType !== "seedPhrase" && options.accountType !== "privateKey") ? transactions : transactions.map(entry => ({
+        ...entry,
+        reviewExpiresAt: Math.min(entry.reviewExpiresAt ?? Infinity, expiresAt ?? Infinity, reviewLimit),
+        ...(entry.swapMeta && !options.rescueRecipient && { refillRetry: {
+          sell: sellToken.contractAddress, sellDecimals: sellToken.decimals, amount: quote.sellAmount,
+          buy: options.buyTokenAddress, buyDecimals: buyTokenInfo.decimals, slippageBps: options.slippageBps,
+        }}),
+      })));
       setPreparedBatchTx(plan.batchTx);
       setPreparedAccountLock(
         options.accountId
@@ -185,10 +204,16 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
   const confirm = async (
     feePaymentToken: "native" | `0x${string}`,
     feePaymentQuoteId: string | null,
+    gasTankQuoteId?:string,
   ) => {
     if (submittingRef.current || !preparedTransactions?.length || !preparedRequestId ||
       activeRequestRef.current !== preparedRequestId || impactBlockedRef.current) return;
     if (options.rescueRecipient || preparedTransactions.some(entry => entry.rescueOutput) || options.accountType === "safeBunker") return; // These reviews own signing and submission.
+    // Timers can be delayed in a background tab.
+    if (Date.now() >= deadline || expiredId === preparedRequestId) {
+      setExpiredId(preparedRequestId);
+      return;
+    }
     submittingRef.current = true;
     setIsSubmitting(true);
     try {
@@ -206,7 +231,7 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
         return;
       }
 
-      const succeeded = await executePreparedSwap({
+      const submitted = await executePreparedSwap({
         transactions: preparedTransactions,
         batchTx: preparedBatchTx,
         delegation: prepared7702,
@@ -214,14 +239,14 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
         gasEstimates: swapGasEstimates,
         feePaymentRequestId: preparedRequestId,
         feePaymentToken: feePaymentToken === "native" ? "native" : "token",
-        feePaymentQuoteId,
+        feePaymentQuoteId, gasTankQuoteId,
         chainId: options.sellChainId,
         chainName: options.chainName,
         toast,
       });
-      if (succeeded) {
+      if (submitted) {
         activeRequestRef.current = null;
-        options.onSwapInitiated();
+        options.onSwapInitiated(submitted.txId);
       }
     } catch (error) {
       toast({ title: "Error", description: error instanceof Error ? error.message : "Swap failed",
@@ -247,6 +272,8 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
 
   return {
     isSubmitting,
+    quoteExpired: !isSubmitting && !!preparedRequestId && !options.rescueRecipient &&
+      (expiredId === preparedRequestId || Date.now() >= deadline),
     repricing: isSubmitting && showConfirmation && !activeRequestRef.current,
     showConfirmation,
     preparedTransactions,

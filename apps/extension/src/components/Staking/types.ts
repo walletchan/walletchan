@@ -36,5 +36,5 @@ export interface StakingScreenProps {
   accountType: StakingAccountType;
   onBuyWchan?: () => void;
   onBack: () => void;
-  onTransactionInitiated: () => void;
+  onTransactionInitiated: (txId?: string) => void;
 }

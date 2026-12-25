@@ -78,8 +78,13 @@ export async function removeSeedGroup(
       throw new Error("This seed phrase is used by Safe Bunker accounts");
     const groups = await getSeedGroups();
     const filtered = groups.filter((group) => group.id !== seedGroupId);
+    const {gasTanks} = await chrome.storage.local.get("gasTanks");
+    if (gasTanks) {
+      const {removeTankGroup} = await import("../gasTank/seedIdentity");
+      removeTankGroup(gasTanks,seedGroupId);
+    }
     assertAccountStorageAuthorized(expectedAuthEpoch);
-    await chrome.storage.local.set({ [SEED_GROUPS_KEY]: filtered });
+    await chrome.storage.local.set({ [SEED_GROUPS_KEY]: filtered, ...(gasTanks && {gasTanks}) });
   });
 }
 

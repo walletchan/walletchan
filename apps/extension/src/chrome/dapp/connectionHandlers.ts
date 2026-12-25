@@ -2,8 +2,7 @@ import { clearTabAccount, getActiveAccount, getTabAccount } from "../accountStor
 import {
   normalizeDappOrigin,
   replaceDappAccounts,
-  getDappPermission,
-  getDappPermissions,
+  getDappPermission, getDappPermissions,
   getPendingDappConnectionRequests,
   grantDappPermission,
   tabDappOrigin,
@@ -18,10 +17,7 @@ import { openExtensionPopup, writeResultToStorage } from "../txHandlers";
 import { matchesViewerDocument } from "./onchainOrigin";
 import { tabHasDappAccountScope } from "./accountScope";
 import { cancelPendingRequestsForDappOrigin } from "../requests/pendingDappRequestLifecycle";
-import {
-  beginDappOriginRevocation,
-  finishDappOriginRevocation,
-} from "../requests/pendingRequestLifecycle";
+import { beginDappOriginRevocation, finishDappOriginRevocation } from "../requests/pendingRequestLifecycle";
 import { clearProviderRequestSurfaceHint } from "../windowing/providerRequestSurface";
 import { withDappAccountBinding } from "./accountRemovalPrivacy";
 import { isProviderSupportedAccount, resolveSiteAccounts, validateSiteSelection, notifySiteAccounts } from "./siteAccounts";
@@ -54,7 +50,7 @@ export async function handleGetDappAccounts(
   }
   const origin = senderDappOrigin(sender);
   const permission = origin && await getDappPermission(origin);
-  const accounts = await resolveSiteAccounts(permission ? permission.accountIds : []);
+  const accounts = await resolveSiteAccounts(permission ? permission.accountIds : [], sender.tab?.id);
   return {
     success: true,
     accounts: accounts.map(account => account.address),
@@ -93,7 +89,7 @@ export async function handleRequestDappConnection(
     await touchDappPermission(origin, { title, favicon });
     await writeResultToStorage(`dappConnectionResult:${requestId}`, {
       success: true,
-      accounts: (await resolveSiteAccounts(permission.accountIds)).map(a => a.address),
+      accounts: (await resolveSiteAccounts(permission.accountIds, sender.tab?.id)).map(a => a.address),
     });
     broadcastPermissionsChanged(origin);
     return;

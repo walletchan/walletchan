@@ -1,0 +1,287 @@
+{
+  "steps": [
+    {
+      "id": "approve"
+    },
+    {
+      "id": "authorize",
+      "action": "Sign authorization",
+      "description": "Sign to approve transfer of USDC",
+      "kind": "signature",
+      "status": "incomplete",
+      "data": {
+        "sign": {
+          "signatureKind": "eip712",
+          "domain": {
+            "name": "Permit2",
+            "chainId": 8453,
+            "verifyingContract": "0x000000000022D473030F116dDEE9F6B43aC78BA3"
+          },
+          "types": {
+            "PermitBatchWitnessTransferFrom": [
+              {
+                "name": "permitted",
+                "type": "TokenPermissions[]"
+              },
+              {
+                "name": "spender",
+                "type": "address"
+              },
+              {
+                "name": "nonce",
+                "type": "uint256"
+              },
+              {
+                "name": "deadline",
+                "type": "uint256"
+              },
+              {
+                "name": "witness",
+                "type": "RelayerWitness"
+              }
+            ],
+            "TokenPermissions": [
+              {
+                "name": "token",
+                "type": "address"
+              },
+              {
+                "name": "amount",
+                "type": "uint256"
+              }
+            ],
+            "RelayerWitness": [
+              {
+                "name": "relayer",
+                "type": "address"
+              },
+              {
+                "name": "msgValue",
+                "type": "uint256"
+              },
+              {
+                "name": "refundTo",
+                "type": "address"
+              },
+              {
+                "name": "nftRecipient",
+                "type": "address"
+              },
+              {
+                "name": "metadata",
+                "type": "bytes"
+              },
+              {
+                "name": "call3Values",
+                "type": "Call3Value[]"
+              }
+            ],
+            "Call3Value": [
+              {
+                "name": "target",
+                "type": "address"
+              },
+              {
+                "name": "allowFailure",
+                "type": "bool"
+              },
+              {
+                "name": "value",
+                "type": "uint256"
+              },
+              {
+                "name": "callData",
+                "type": "bytes"
+              }
+            ]
+          },
+          "value": {
+            "permitted": [
+              {
+                "token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+                "amount": "507628"
+              }
+            ],
+            "nonce": "46654037030801",
+            "deadline": 1798134818,
+            "spender": "0x5567954cd026cebfe486062cb75848e0f1c12e58",
+            "witness": {
+              "relayer": "0xDa81c8897625046E33E54E6683B89824368975Ba",
+              "msgValue": "0",
+              "refundTo": "0xDdAEff69e817D2363Be77F26778e8F5dd23240c3",
+              "nftRecipient": "0xDdAEff69e817D2363Be77F26778e8F5dd23240c3",
+              "metadata": "0xf4b19adf0d147d524187fe5d96ac30496af77846bb5b269ea009fa812431897100",
+              "call3Values": [
+                {
+                  "target": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+                  "allowFailure": false,
+                  "value": "0",
+                  "callData": "0x095ea7b3000000000000000000000000c87de04e2ec1f4282dff2933a2d58199f688fc3d000000000000000000000000000000000000000000000000000000000007beec"
+                },
+                {
+                  "target": "0xC87De04e2EC1F4282dFF2933A2D58199f688fC3d",
+                  "allowFailure": false,
+                  "value": "0",
+                  "callData": "0x3f0bde25b240939e398d2c31b0757d009222de99c6e461d3de150000000000000000000000000007beec0000000000000000000120ba96d703a707939e398d2c31b0757d009222de99c6e461d3de150729e2a4716d9f7dd17858d5d504426d228697f7833589fcd6edb6e08f4c7c32d4f71b54bda02913eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee331c12605938d2a9ab893c495cfd5f4e875e331342000000000000000000000000000000000000062bfd1fc5e25a8f55c2e849492ad7966ea8a0dd9e440402f91923a534db050669059201ff"
+                },
+                {
+                  "target": "0x0729e2a4716d9f7dd17858d5d504426d228697f7",
+                  "allowFailure": false,
+                  "value": 0,
+                  "callData": "0xa6bd8c960000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ddaeff69e817d2363be77f26778e8f5dd23240c300000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000000021f4b19adf0d147d524187fe5d96ac30496af77846bb5b269ea009fa81243189710000000000000000000000000000000000000000000000000000000000000000"
+                }
+              ]
+            }
+          },
+          "primaryType": "PermitBatchWitnessTransferFrom"
+        }
+      },
+      "check": {
+        "endpoint": "/intents/status/v3?requestId=0x1798134218af900ae962b5bb64877fa69403ca69d5ef781425d741d0fda91b4f",
+        "method": "GET"
+      }
+    }
+  ],
+  "requestId": "0x1798134218af900ae962b5bb64877fa69403ca69d5ef781425d741d0fda91b4f",
+  "details": {
+    "operation": "swap",
+    "sender": "0xda81c8897625046e33e54e6683b89824368975ba",
+    "recipient": "0xddaeff69e817d2363be77f26778e8f5dd23240c3",
+    "currencyIn": {
+      "currency": {
+        "chainId": 8453,
+        "address": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+        "symbol": "USDC",
+        "name": "USD Coin",
+        "decimals": 6,
+        "metadata": {
+          "logoURI": "https://coin-images.coingecko.com/coins/images/6319/large/usdc.png?1696506694",
+          "verified": true
+        }
+      },
+      "amount": "507628",
+      "amountFormatted": "0.507628",
+      "amountUsd": "0.507518",
+      "minimumAmount": "507628"
+    },
+    "currencyOut": {
+      "currency": {
+        "chainId": 8453,
+        "address": "0x0000000000000000000000000000000000000000",
+        "symbol": "ETH",
+        "name": "Ether",
+        "decimals": 18,
+        "metadata": {
+          "logoURI": "https://assets.relay.link/icons/1/light.png",
+          "verified": true
+        }
+      },
+      "amount": "316000000000000",
+      "amountFormatted": "0.000316",
+      "amountUsd": "0.499760",
+      "minimumAmount": "316000000000000"
+    },
+    "totalImpact": {
+      "usd": "-0.007758",
+      "percent": "-1.53"
+    },
+    "swapImpact": {
+      "usd": "-0.007758",
+      "percent": "-1.53"
+    },
+    "rate": "0.0006316976556962501",
+    "slippageTolerance": {
+      "total": "100",
+      "origin": {
+        "usd": "0.000000",
+        "value": "0",
+        "percent": "0.00"
+      },
+      "destination": {
+        "usd": "0",
+        "value": "0",
+        "percent": "0"
+      }
+    },
+    "timeEstimate": 0.2,
+    "userBalance": "0",
+    "isFixedRate": false,
+    "marketRateCharge": null,
+    "route": {
+      "origin": {
+        "inputCurrency": {
+          "currency": {
+            "chainId": 8453,
+            "address": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+            "symbol": "USDC",
+            "name": "USD Coin",
+            "decimals": 6,
+            "metadata": {
+              "logoURI": "https://coin-images.coingecko.com/coins/images/6319/large/usdc.png?1696506694",
+              "verified": true
+            }
+          },
+          "amount": "507628",
+          "amountFormatted": "0.507628",
+          "amountUsd": "0.507518",
+          "minimumAmount": "507628"
+        },
+        "outputCurrency": {
+          "currency": {
+            "chainId": 8453,
+            "address": "0x0000000000000000000000000000000000000000",
+            "symbol": "ETH",
+            "name": "Ether",
+            "decimals": 18,
+            "metadata": {
+              "logoURI": "https://assets.relay.link/icons/1/light.png",
+              "verified": true
+            }
+          },
+          "amount": "316000000000000",
+          "amountFormatted": "0.000316",
+          "amountUsd": "0.499760",
+          "minimumAmount": "316000000000000"
+        },
+        "router": "nordstern"
+      },
+      "destination": {
+        "inputCurrency": {
+          "currency": {
+            "chainId": 8453,
+            "address": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+            "symbol": "USDC",
+            "name": "USD Coin",
+            "decimals": 6,
+            "metadata": {
+              "logoURI": "https://coin-images.coingecko.com/coins/images/6319/large/usdc.png?1696506694",
+              "verified": true
+            }
+          },
+          "amount": "507628",
+          "amountFormatted": "0.507628",
+          "amountUsd": "0.507518",
+          "minimumAmount": "507628"
+        },
+        "outputCurrency": {
+          "currency": {
+            "chainId": 8453,
+            "address": "0x0000000000000000000000000000000000000000",
+            "symbol": "ETH",
+            "name": "Ether",
+            "decimals": 18,
+            "metadata": {
+              "logoURI": "https://assets.relay.link/icons/1/light.png",
+              "verified": true
+            }
+          },
+          "amount": "316000000000000",
+          "amountFormatted": "0.000316",
+          "amountUsd": "0.499760",
+          "minimumAmount": "316000000000000"
+        },
+        "router": "nordstern"
+      }
+    }
+  }
+}

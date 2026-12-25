@@ -7,7 +7,7 @@ import type { PreparedStakingPlan } from "./types";
 /** Staking uses the same Bunker execution/rotation boundary as Send and Swap. */
 export function BunkerStakingReview({ account, plan, priceUsd, onBack, onSubmitted, isPopup }: {
   account: SafeBunkerAccount; plan: PreparedStakingPlan; priceUsd: number;
-  onBack: () => void; onSubmitted: () => void; isPopup?: boolean;
+  onBack: () => void; onSubmitted: (txId?: string) => void; isPopup?: boolean;
 }) {
   if (!plan.bunkerRequestId) return null;
   return <BunkerAccountScreen key={plan.bunkerRequestId} account={account} initialRequestId={plan.bunkerRequestId}

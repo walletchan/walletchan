@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { createServer, type ViteDevServer } from "vite";
 
 type Hooks = {
-  mode: "success" | "account-race" | "safe-fault" | "ambiguous-fault" | "history-fault";
+  mode: "success" | "rejected" | "account-race" | "safe-fault" | "ambiguous-fault" | "history-fault";
   liveAccount: any;
   processing: Set<string>;
   active: Map<string, AbortController>;
@@ -28,7 +28,7 @@ test("local execution revalidates immediately before one broadcast", async (t) =
     value: {
       runtime: { lastError: undefined, getURL: (path: string) => path },
       storage: {
-        local: { async set(value: any) { Object.assign(storage, value); } },
+        local: { async get() { return storage; }, async set(value: any) { Object.assign(storage, value); } },
         sync: { async get() { return {}; } },
       },
     },
@@ -61,7 +61,7 @@ test("local execution revalidates immediately before one broadcast", async (t) =
         name: "local-transaction-execution-boundaries",
         enforce: "pre",
         resolveId(source, importer) {
-          if (!importer || !["/chrome/transactions/localExecution.ts", "/chrome/eoaExecution/delegation.ts", "/chrome/eoaExecution/signer.ts"].some((suffix) => importer.split("?", 1)[0].endsWith(suffix))) return null;
+          if (!importer || !["/chrome/transactions/localExecution.ts", "/chrome/transactions/nativeReview.ts", "/chrome/eoaExecution/delegation.ts", "/chrome/eoaExecution/signer.ts"].some((suffix) => importer.split("?", 1)[0].endsWith(suffix))) return null;
           if (
             source === "@/lib/chains" ||
             source.endsWith("/src/lib/chains.ts")
@@ -73,6 +73,7 @@ test("local execution revalidates immediately before one broadcast", async (t) =
             "../gasEstimation": "\0local-execution-gas",
             "../localSigner": "\0local-execution-signer",
             "../forceInclusion/nonceManager": "\0local-execution-nonce",
+            "../requests/pendingTxStorage": "\0local-execution-pending",
             "../requests/pendingRequestLifecycle": "\0local-execution-lifecycle",
             "./runtime": "\0local-execution-runtime",
             "./displayMetadata": "\0local-execution-display",
@@ -102,6 +103,7 @@ test("local execution revalidates immediately before one broadcast", async (t) =
             };`;
           }
           if (id === "\0local-execution-signer") return `
+            import { TransactionBroadcastRejectedError } from "/src/chrome/localSigning/broadcastRejection.ts";
             export const signEip7702Authorization = async (_key, params) => {
               globalThis.__walletchanLocalTxExecution.authorizationNonces.push(params.nonce);
               return {};
@@ -116,6 +118,7 @@ test("local execution revalidates immediately before one broadcast", async (t) =
               }
               await args[4]();
               hooks.events.push("rpc");
+              if (hooks.mode === "rejected") throw new TransactionBroadcastRejectedError("Insufficient funds");
               if (hooks.mode === "ambiguous-fault") throw new Error("socket closed after write");
               return { txHash: "0x${"ab".repeat(32)}", signedGasLimit: "21000" };
             };`;
@@ -129,7 +132,11 @@ test("local execution revalidates immediately before one broadcast", async (t) =
               return nonce;
             };
             export const resetNonce = (...args) => globalThis.__walletchanLocalTxExecution.resets.push(args);`;
+          if (id === "\0local-execution-pending") return `
+            export const getPendingTxRequestById = async () => null;
+            export const savePendingTxRequest = async pending => globalThis.__walletchanLocalTxExecution.updates.push(["restore", pending]);`;
           if (id === "\0local-execution-lifecycle") return `
+            export const validatePendingRequestAuthorization = async () => ({ authorized: true });
             export const enforcePendingRequestAuthorizationAtConfirmation = async () => {
               globalThis.__walletchanLocalTxExecution.events.push("authorize");
               return { authorized: true };
@@ -144,6 +151,10 @@ test("local execution revalidates immediately before one broadcast", async (t) =
           if (id === "\0local-execution-failure") return `
             export const handleTransactionFailure = async (_id, _pending, error) => globalThis.__walletchanLocalTxExecution.failures.push(error);`;
           if (id === "\0local-execution-history") return `
+            export const discardUnbroadcastTx = async id => {
+              globalThis.__walletchanLocalTxExecution.updates.push(["discard", id]);
+              return true;
+            };
             export const addTxToHistory = async (...args) => globalThis.__walletchanLocalTxExecution.updates.push(["add", ...args]);
             export const updateTxInHistory = async (...args) => {
               if (globalThis.__walletchanLocalTxExecution.mode === "history-fault") throw new Error("history unavailable");
@@ -213,7 +224,7 @@ test("local execution revalidates immediately before one broadcast", async (t) =
       hooks.processing.add(id);
       const lease = resolution.beginPendingRequestEffectLease("transaction", id);
       assert.ok(lease);
-      await execution.processLocalTransactionInBackground(
+      return execution.processLocalTransactionInBackground(
         id,
         pending(id, type, delegated),
         hooks.liveAccount,
@@ -222,7 +233,7 @@ test("local execution revalidates immediately before one broadcast", async (t) =
         { gasLimit: "0x5208", maxFeePerGas: "0x10", maxPriorityFeePerGas: "0x2" },
         lease,
         undefined,
-        nonce,
+        nonce, undefined, undefined, undefined, undefined, () => {},
       );
     };
     const resetResult = () => resolution.runWalletResetAgainstPendingResolutions({
@@ -300,6 +311,29 @@ test("local execution revalidates immediately before one broadcast", async (t) =
       await execute("pk-safe-fault", "privateKey");
       assert.deepEqual(hooks.events, ["clear", "nonce", "authorize", "signed"]);
       assert.deepEqual(hooks.failures, ["preparation failed"]);
+      assert.equal(await resetResult(), "allowed");
+    });
+
+    await t.test("a definite rejection restores the pinned review without resolving the dapp", async () => {
+      reset("privateKey", "rejected");
+      const error = await execute("pk-rejected", "privateKey");
+      assert.equal(error, "Insufficient funds");
+      const [discard, restore] = hooks.updates.slice(-2);
+      assert.deepEqual(discard, ["discard", "pk-rejected"]);
+      assert.equal(restore[0], "restore");
+      assert.equal(restore[1].id, "pk-rejected");
+      assert.equal(restore[1].accountAddress, address);
+      assert.equal(hooks.results.length + hooks.polls.length + hooks.failures.length, 0);
+      assert.equal(hooks.resets.length, 1);
+      assert.equal(hooks.processing.size, 0);
+      assert.equal(await resetResult(), "allowed");
+    });
+
+    await t.test("a terminal result prevents restoration after rejection", async () => {
+      reset("seedPhrase", "rejected");
+      storage["txResult:terminal"] = { success: false };
+      assert.equal(await execute("terminal", "seedPhrase"), "Insufficient funds");
+      assert.ok(!hooks.updates.some(([kind]) => kind === "restore"));
       assert.equal(await resetResult(), "allowed");
     });
 

@@ -2,6 +2,7 @@ import type { Address, StateOverride } from "viem";
 import { getNativeCurrencySymbol } from "@/constants/chainRegistry";
 import { convertLegacyGasPriceToEip1559 } from "../gasFeeNormalization";
 import { RpcEndpointError, rpcFailureReason } from "../network/rpcDiagnostics";
+import { estimateBalance } from "./reviewBalance";
 import { estimateFees } from "./feeEstimator";
 import { fetchNativePrice, getGasClient } from "./client";
 import {
@@ -92,7 +93,7 @@ export async function estimateGas(
   const [delegateCode, fees, balance, nativePriceUsd] = await Promise.all([
     delegateCodePromise,
     estimateFees(client, tx.chainId).catch(() => null),
-    client.getBalance({ address: from }),
+    estimateBalance(client, tx.chainId, from),
     fetchNativePrice(tx.chainId),
   ]);
   if (!fees && !dappMaxFee && !dappGasPrice) throw new RpcEndpointError("unavailable");

@@ -36,7 +36,6 @@ const STATIC_ZERION_CHAIN_IDS: Record<string, number> = {
   ink: 57073,
   linea: 59144,
   berachain: 80094,
-  blast: 81457,
   scroll: 534352,
   zora: 7777777,
 };

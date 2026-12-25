@@ -14,9 +14,9 @@ async function fetchChains(): Promise<BungeeChain[]> {
     if (!response.ok || !data.success) {
       throw new Error("Failed to load bridge chains");
     }
-    cachedChains = [...(data.result ?? [])].sort((a, b) =>
-      (a.name ?? "").localeCompare(b.name ?? ""),
-    );
+    cachedChains = (data.result ?? [])
+      .filter(({ chainId }) => chainId !== 81457 && chainId !== 168587773)
+      .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
     return cachedChains;
   })().finally(() => {
     inFlight = null;

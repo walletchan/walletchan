@@ -1,11 +1,12 @@
 import { useRef, useState } from "react";
 import { Icon, IconButton, useDisclosure } from "@chakra-ui/react";
-import { ChatIcon, ExternalLinkIcon, HamburgerIcon } from "@chakra-ui/icons";
+import { ChatIcon, ExternalLinkIcon, HamburgerIcon, LockIcon } from "@chakra-ui/icons";
 import { ActionSheet } from "@/components/ui";
 import { useThemedToast } from "@/hooks/useThemedToast";
 import { getFullscreenReturnTarget, returnFromFullscreen, type FullscreenReturnTarget } from "@/app/extensionSurface";
 
 interface DisplayModeMenuProps {
+  onLock?: () => void;
   onChat?: () => void;
   sidePanelSupported: boolean;
   sidePanelMode: boolean;
@@ -33,6 +34,7 @@ const FullscreenIcon = () => (
 );
 
 export default function DisplayModeMenu({
+  onLock,
   onChat,
   sidePanelSupported,
   sidePanelMode,
@@ -90,6 +92,10 @@ export default function DisplayModeMenu({
     choices.push({ id: "fullscreen", label: "Open in fullscreen tab", icon: <FullscreenIcon /> });
   }
 
+  if (onLock) {
+    choices.push({ id: "lock", label: "Lock wallet", icon: <LockIcon boxSize="18px" aria-hidden="true" /> });
+  }
+
   return (
     <>
       <IconButton
@@ -112,6 +118,7 @@ export default function DisplayModeMenu({
         choices={choices}
         onSelect={(id) => {
           if (id === "return" && target) void returnToWallet(target);
+          if (id === "lock") onLock?.();
           if (id === "chat") onChat?.();
           if (id === "panel") onToggleSidePanel();
           if (id === "fullscreen") onOpenFullscreen();

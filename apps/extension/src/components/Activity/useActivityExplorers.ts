@@ -16,7 +16,7 @@ function exactTransactionHash(value: string | undefined): string | null {
 }
 
 export function useActivityExplorers(
-  tx: CompletedTransaction,
+  tx: Pick<CompletedTransaction, "chainId" | "txHash" | "bridge" | "forceInclusionMeta" | "status">,
 ): ActivityExplorerState {
   const { networksInfo } = useNetworks();
   const sourceExplorer =

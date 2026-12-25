@@ -23,6 +23,5 @@ export const PLATFORM_IDS: Readonly<Record<number, string>> = {
   57073: "ink",
   59144: "linea",
   80094: "berachain",
-  81457: "blast",
   534352: "scroll",
 };

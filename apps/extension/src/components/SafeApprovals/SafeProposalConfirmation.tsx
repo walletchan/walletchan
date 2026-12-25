@@ -75,7 +75,7 @@ export function SafeProposalConfirmation({
   onRejected?: () => void;
   onOpenProposal: (proposalId: string) => void;
   onReload: () => Promise<void>;
-  onExecutionSubmitted: () => void;
+  onExecutionSubmitted: (proposalId: string) => void;
 }) {
   const iconChipBg = useIconChipBg();
   const [ownerAccountId, setOwnerAccountId] = useState<string | null>(null);
@@ -173,7 +173,9 @@ export function SafeProposalConfirmation({
     onReload,
   });
   const error = actionError ?? reviewError;
-  const displayRequestView = isRequestView || submissionLocked;
+  // A submitted Safe execution still needs polling, but its decision is complete.
+  // Keep the review stable until the submit handler returns, then show Activity details.
+  const displayRequestView = (submissionLocked && busy) || (isRequestView && !executionPending);
   const selectedAccount = primaryActionKind === "execute"
     ? selectedExecutor
     : (operation === "approve" || operation === "signAndExecute")
@@ -230,7 +232,9 @@ export function SafeProposalConfirmation({
         : primaryActionKind === "execute" && feePaymentToken !== "native" && !feePaymentQuote?.quoteId
           ? "Choose a current fee-token quote"
           : null;
-  const primaryAction = !displayRequestView ? undefined : primaryActionKind || submissionLocked || missingOwner ? (
+  const primaryAction = executionPending && !displayRequestView ? (
+    <Button variant="brand" isDisabled>Confirming onchain…</Button>
+  ) : !displayRequestView ? undefined : primaryActionKind || submissionLocked || missingOwner ? (
     <SafeProposalPrimaryAction
       isPreparing={preparingCombined}
       eligible={combinedEligible} combined={combined}
@@ -246,17 +250,13 @@ export function SafeProposalConfirmation({
           setSubmissionLocked(true);
         }
         const submitted = await handleConfirm({ allowSimulationFailure: simulationReverted, signAndExecute: combined });
-        if (executing && submitted) onExecutionSubmitted();
+        if (executing && submitted) onExecutionSubmitted(proposal.id);
         else if (executing) setSubmissionLocked(false);
       })()}
       onOffchain={selectOffchain} onCombined={selectCombined}
       requestKind={proposal.calls.length > 1 ? "batch" : "transaction"}
       simulationFailed={shouldConfirmSimulationFailure({ simulationReverted })}
     />
-  ) : executionPending ? (
-    <Button variant="brand" isDisabled>
-      Confirming onchain…
-    </Button>
   ) : proposal.state === "ambiguous" ? (
     <Button
       variant="secondary"

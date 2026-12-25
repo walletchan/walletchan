@@ -1,3 +1,4 @@
+import { WalletBalanceIcon } from "./shared/WalletBalanceIcon";
 import { DappAccountStatus } from "./DappAccountStatus";
 import type { Account } from "@/chrome/types";
 import { useMemo, useRef, useState } from "react";
@@ -12,7 +13,6 @@ import {
   DrawerHeader,
   DrawerOverlay,
   HStack,
-  Icon,
   Input,
   InputGroup,
   InputLeftElement,
@@ -61,24 +61,6 @@ function SiteMark({ label, src, fallbackSrc }: {
   label: string; src?: string | null; fallbackSrc?: string | null;
 }) {
   return <DappSiteIcon src={src} fallbackSrc={fallbackSrc} label={label} />;
-}
-// Lucide `wallet-minimal`, ISC licensed: https://lucide.dev/icons/wallet-minimal
-function WalletBalanceIcon() {
-  return (
-    <Icon
-      viewBox="0 0 24 24"
-      boxSize="12px"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M17 14h.01" />
-      <path d="M7 7h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14" />
-    </Icon>
-  );
 }
 export default function HomeDappDock({
   context, accounts, activeAccount,

@@ -25,6 +25,7 @@ Implementations belong in named audit domains. Current domains include:
   page-local read-only RPC fast path;
 - `delegation/` for EIP-7702 status/probing, custom-delegate mirror storage,
   authority policy, and construction/queueing of pinned Set/Revoke requests;
+- [`gasTank/`](gasTank/README.md) for Base USDC funding, master-only withdrawals and verified Relay refills;
 - `background/` for message-channel adapters only;
 - `ensBrowsing/` for ENS/IPFS resolution and bounded remote content.
 - `provider/` for effect-free external envelope, payload-cap, metadata, chain,

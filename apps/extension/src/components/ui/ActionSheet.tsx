@@ -41,6 +41,8 @@ export interface ActionSheetChoice {
   /** Uses the error intent for an explicitly destructive action. */
   isDestructive?: boolean;
   isDisabled?: boolean;
+  /** Keep the reason readable and an optional recovery action independently clickable. */
+  unavailable?: { reason: ReactNode; action?: ReactNode };
 }
 
 export interface ActionSheetProps {
@@ -52,6 +54,7 @@ export interface ActionSheetProps {
   footer?: ReactNode;
   /** Compact menus retain 44px targets while reducing surrounding whitespace. */
   density?: "comfortable" | "compact";
+  selectionTone?: "secondary" | "highlight";
   /**
    * Two through six simple choices. Longer, searchable, or grouped sets belong
    * in a full-screen picker. Kept as an array so mapped domain data needs no
@@ -85,6 +88,7 @@ export const ActionSheet = forwardRef<HTMLElement, ActionSheetProps>(
       description,
       footer,
       density = "comfortable",
+      selectionTone = "secondary",
       choices,
       onSelect,
       finalFocusRef,
@@ -94,6 +98,27 @@ export const ActionSheet = forwardRef<HTMLElement, ActionSheetProps>(
     ref,
   ) {
     const { tokens } = useTheme();
+    const selectedBg = selectionTone === "highlight"
+      ? "color-mix(in srgb, var(--chakra-colors-accent-highlight) 9%, transparent)"
+      : "surface.accentTint";
+    // Retry is a sibling of the disabled choice. Tint their shared row once.
+    const choiceBg = (choice: ActionSheetChoice) =>
+      choice.unavailable?.action ? "transparent" : selectedBg;
+    const selectionMark = (choice: ActionSheetChoice) => choice.isSelected && (
+      <Box
+        as="span"
+        color={selectionTone === "highlight" || choice.selectionVariant === "indicator-only"
+          ? "accent.highlight" : "accent.secondary"}
+        display="inline-flex"
+        alignItems="center"
+        justifyContent="center"
+        boxSize={selectionTone === "highlight" ? "14px" : "24px"}
+        flexShrink={0}
+      >
+        <CheckIcon aria-hidden="true" boxSize="14px" />
+        <VisuallyHidden>Selected</VisuallyHidden>
+      </Box>
+    );
     const isCompact = density === "compact";
     const prefersReducedMotion = usePrefersReducedMotion();
     useSheetTransitionSound(isOpen);
@@ -193,11 +218,19 @@ export const ActionSheet = forwardRef<HTMLElement, ActionSheetProps>(
                     pb={choice.group && choice.group !== choices[index + 1]?.group && index < choices.length - 1 ? isCompact ? 1 : 2 : 0}
                     mb={choice.group && choice.group !== choices[index + 1]?.group && index < choices.length - 1 ? isCompact ? 1 : 2 : 0}
                   >
+                    <Box
+                      display={choice.unavailable?.action ? "flex" : "contents"}
+                      alignItems="center"
+                      bg={choice.unavailable?.action && hasHighlightedSelection(choice) ? selectedBg : undefined}
+                      borderRadius={tokens.radii.button}
+                    >
                     <Button
                       type="button"
                       variant="ghost"
                       w="full"
                       h="auto"
+                      minW={choice.unavailable ? 0 : undefined}
+                      flex={choice.unavailable ? "1" : undefined}
                       minH={choice.description ? "64px" : isCompact ? "44px" : "56px"}
                       px={3}
                       py={isCompact ? 2 : 3}
@@ -208,18 +241,18 @@ export const ActionSheet = forwardRef<HTMLElement, ActionSheetProps>(
                         choice.isDestructive && tokens.colorMode !== "dark"
                           ? "status.error.bg"
                           : hasHighlightedSelection(choice)
-                            ? "surface.accentTint"
+                            ? choiceBg(choice)
                             : "transparent"
                       }
                       whiteSpace="normal"
-                      isDisabled={choice.isDisabled}
+                      isDisabled={choice.isDisabled || !!choice.unavailable}
                       data-selected={choice.isSelected ? "true" : undefined}
                       data-destructive={choice.isDestructive ? "true" : undefined}
                       _hover={{
                         bg: choice.isDestructive
                           ? "status.error.bg"
                           : hasHighlightedSelection(choice)
-                            ? "surface.accentTint"
+                            ? choiceBg(choice)
                             : "surface.raisedHover",
                         color: choice.isDestructive ? "status.error.fg" : "fg.primary",
                       }}
@@ -227,7 +260,7 @@ export const ActionSheet = forwardRef<HTMLElement, ActionSheetProps>(
                         bg: choice.isDestructive
                           ? "status.error.bg"
                           : hasHighlightedSelection(choice)
-                            ? "surface.accentTint"
+                            ? choiceBg(choice)
                             : "surface.sunken",
                         color: choice.isDestructive ? "status.error.fg" : "fg.primary",
                       }}
@@ -238,7 +271,7 @@ export const ActionSheet = forwardRef<HTMLElement, ActionSheetProps>(
                       _disabled={{
                         color: choice.isDestructive ? "status.error.fg" : "fg.muted",
                         cursor: "not-allowed",
-                        opacity: 0.55,
+                        opacity: choice.unavailable ? 1 : 0.55,
                       }}
                       onClick={() => {
                         onSelect(choice.id);
@@ -260,42 +293,32 @@ export const ActionSheet = forwardRef<HTMLElement, ActionSheetProps>(
                         )}
 
                       <VStack flex={1} minW={0} align="stretch" spacing={0} textAlign="left">
-                        <Text fontSize="md" lineHeight="1.5">
-                          {choice.label}
-                        </Text>
-                        {choice.description && (
+                        <HStack spacing={2}>
+                          <Text fontSize="md" lineHeight="1.5">
+                            {choice.label}
+                          </Text>
+                          {selectionTone === "highlight" && selectionMark(choice)}
+                        </HStack>
+                        {(choice.description || choice.unavailable) && (
                           <Text
-                            color={choice.isDisabled ? "fg.muted" : "fg.secondary"}
+                            color={choice.isDisabled && !choice.unavailable ? "fg.muted" : "fg.secondary"}
                             fontSize="sm"
                             fontWeight="400"
                             lineHeight="1.45"
                             textTransform="none"
                             letterSpacing="normal"
                           >
+                            {choice.unavailable?.reason}
                             {choice.description}
                           </Text>
                         )}
                       </VStack>
 
-                      {choice.isSelected && (
-                        <Box
-                          color={
-                            choice.selectionVariant === "indicator-only"
-                              ? "accent.highlight"
-                              : "accent.secondary"
-                          }
-                          display="flex"
-                          alignItems="center"
-                          justifyContent="center"
-                          boxSize="24px"
-                          flexShrink={0}
-                        >
-                          <CheckIcon aria-hidden="true" boxSize="14px" />
-                          <VisuallyHidden>Selected</VisuallyHidden>
-                        </Box>
-                      )}
+                      {selectionTone !== "highlight" && selectionMark(choice)}
                       </HStack>
                     </Button>
+                    {choice.unavailable?.action}
+                    </Box>
                   </Box>
                 ))}
               </VStack>

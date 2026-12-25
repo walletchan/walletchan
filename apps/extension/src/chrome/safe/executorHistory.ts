@@ -1,3 +1,6 @@
+import { removeHistoryTransactions } from "../history/database";
+import { notifyTxHistoryUpdated, TX_HISTORY_LOCK_KEY } from "../history/repository";
+import { withStorageLock } from "../storageLock";
 import { getStoredResolvedChainById } from "@/lib/chains";
 import {
   addTxToHistoryIfAbsent,
@@ -20,6 +23,18 @@ const EXECUTOR_HISTORY_PREFIX = "safe-executor:";
 
 export function getSafeExecutorHistoryId(proposalId: string): string {
   return `${EXECUTOR_HISTORY_PREFIX}${proposalId}`;
+}
+
+// Only the initial send can disprove the tentative journal entry. A later
+// rebroadcast rejection cannot settle the outcome of an earlier attempt.
+export async function discardRejectedExecutorHistory(proposalId: string, hash: string) {
+  const id = getSafeExecutorHistoryId(proposalId);
+  await withStorageLock(TX_HISTORY_LOCK_KEY, async () => {
+    const entry = await getTxById(id);
+    if (entry?.status !== "pending" || !entry.broadcastUncertain || entry.txHash !== hash || entry.userOperationHash) return;
+    await removeHistoryTransactions([id]);
+    notifyTxHistoryUpdated();
+  });
 }
 
 export function buildSafeExecutionExecutor(

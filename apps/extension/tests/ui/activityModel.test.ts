@@ -11,7 +11,7 @@ import {
   isShieldActivityTransaction,
   needsWalletConnectCheck,
 } from "../../src/components/Activity/activityModel";
-import { buildActivityAddressLabels, getBatchSendIdentity, isGroupedSwap } from "../../src/components/Activity/activityIdentityModel";
+import { approvalToken, buildActivityAddressLabels, getBatchSendIdentity, isGroupedSwap } from "../../src/components/Activity/activityIdentityModel";
 import { isTransactionVisibleInActivityScope } from "../../src/components/Activity/activityScopeModel";
 
 const transaction = (
@@ -486,6 +486,21 @@ test("existing Bunker recovery history displays owner rotation with wallet ident
 const pair = { sellTokenSymbol: "ETH", sellTokenLogo: null, buyTokenSymbol: "USDC", buyTokenLogo: null };
 const router = { kind: "erc7730", intent: "Run with token allowance", contractName: "AllowanceHolder" } as const;
 const arbToBase = { sourceChainId: 42161, destinationChainId: 8453, destinationChainName: "Base" };
+
+test("Gas Tank intent wins over bridge, swap, and transfer labels, including saved approvals without a logo", () => {
+  const token = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831";
+  const tx = transaction({origin:"Gas Tank top up", chainName:"Arbitrum", chainId:42161});
+  for (const kind of ["direct", "swap", "bridge"] as const) {
+    const model = getActivityPresentation({...tx, bridge:kind === "bridge" ? arbToBase : undefined,
+      swapMeta:{...pair,tankFunding:{kind, recipient:token,output:"1999000",minimum:"1980000"}}});
+    assert.equal(model.intent,"Gas Tank top up");
+    assert.equal(model.context,"Arbitrum");
+  }
+  const approval = {...tx, origin:"Approve USDC", favicon:null, tx:{...tx.tx,to:token}};
+  assert.ok(approvalToken(approval)?.logoUrl);
+  assert.equal(approvalToken({...approval,chainId:1}),undefined);
+  assert.equal(approvalToken({...approval,origin:"https://example.org"}),undefined);
+});
 
 test("the bridge intent survives a router descriptor without changing standalone clear signing", () => {
   const tx = transaction({ origin: "Bridge ETH → Base", chainId: 42161, chainName: "Arbitrum",

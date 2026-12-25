@@ -1,3 +1,4 @@
+import { isPolygonPolAlias } from "@walletchan/shared/polygonPol";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
 import {
@@ -433,6 +434,7 @@ export default function BridgeChainTokenModal({
 
         const addrLower = val.toLowerCase();
         const isNative =
+          isPolygonPolAlias(currentChainId, addrLower) ||
           addrLower === "0x0000000000000000000000000000000000000000" ||
           addrLower === NATIVE_TOKEN_ADDRESS.toLowerCase();
 

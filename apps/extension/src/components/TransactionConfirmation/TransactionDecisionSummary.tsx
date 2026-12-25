@@ -1,5 +1,6 @@
 import { HStack, Text, VStack } from "@chakra-ui/react";
-import { useState } from "react";
+import { FeeFundingContext } from "../FeePayment/FeePaymentSelector";
+import { useContext, useState } from "react";
 import type { PendingTxRequest } from "@/chrome/requests/pendingTxStorage";
 import type { GasOverrides } from "@/chrome/txHandlers";
 import ChainIcon from "@/components/ChainIcon";
@@ -26,6 +27,7 @@ interface TransactionDecisionSummaryProps {
   isReadOnly?: boolean;
   onGasOverrides: (overrides: GasOverrides | null) => void;
   onGasValidityChange: (valid: boolean) => void;
+  gasLoading?: boolean;
   onGasLoadingChange?: (loading: boolean) => void;
   feePaymentToken: "native" | `0x${string}`;
   feePaymentQuote: FeePaymentQuoteSummary | null;
@@ -47,12 +49,13 @@ export function TransactionDecisionSummary({
   isReadOnly = false,
   onGasOverrides,
   onGasValidityChange,
-  onGasLoadingChange,
+  gasLoading, onGasLoadingChange,
   feePaymentToken,
   feePaymentQuote,
   onFeePaymentTokenChange,
   onFeePaymentQuoteChange,
 }: TransactionDecisionSummaryProps) {
+  const funded = useContext(FeeFundingContext)?.choice.isSelected;
   const [feeOptionsLoading, setFeeOptionsLoading] = useState(true);
   const [nativeFeeSummary, setNativeFeeSummary] =
     useState<NativeFeePaymentSummary | null>(null);
@@ -74,7 +77,7 @@ export function TransactionDecisionSummary({
         value={feePaymentToken}
         quote={feePaymentQuote}
         disabled={forceInclusion || lockNativeFeePayment || isReadOnly}
-        nativeSummary={nativeFeeSummary}
+        nativeLoading={gasLoading && !isValueMalformed} nativeSummary={nativeFeeSummary}
         onOptionsLoadingChange={setFeeOptionsLoading}
         onChange={onFeePaymentTokenChange}
         onQuoteChange={onFeePaymentQuoteChange}
@@ -123,7 +126,7 @@ export function TransactionDecisionSummary({
             forceInclusion={forceInclusion}
             isReadOnly={isReadOnly}
             onFeeSummaryChange={setNativeFeeSummary}
-            hideInsufficientBalanceWarning={feeOptionsLoading && !forceInclusion && !lockNativeFeePayment}
+            hideInsufficientBalanceWarning={!!funded || (feeOptionsLoading && !forceInclusion && !lockNativeFeePayment)}
           />
           {replacementGasError && (
             <Text

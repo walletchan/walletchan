@@ -10,6 +10,7 @@ export async function startReceiptAssetChangeExtraction(
   receipt?: any,
   rpcUrlOverride?: string,
   feePaymentPaymaster?: string,
+  settlement?: "verified",
 ): Promise<void> {
   try {
     const rpcUrl = rpcUrlOverride ?? (await getRpcUrl(chainId));
@@ -25,10 +26,10 @@ export async function startReceiptAssetChangeExtraction(
           tx.erc20FeePayment.token,
         )
       : null;
-    const { extractAssetChangesWhenReceiptAvailable } = await import(
+    const { extractAssetChangesWhenReceiptAvailable, extractAssetChangesFromReceipt } = await import(
       "../receiptEnrichment"
     );
-    await extractAssetChangesWhenReceiptAvailable({
+    const args = {
       txId,
       txHash,
       chainId,
@@ -45,7 +46,13 @@ export async function startReceiptAssetChangeExtraction(
             },
           }
         : {}),
-    });
+    };
+    // Only the successful receipt finalizer has already checked the sealed block.
+    if (settlement === "verified" && receipt && rpcUrlOverride) {
+      await extractAssetChangesFromReceipt(args);
+    } else {
+      await extractAssetChangesWhenReceiptAvailable(args);
+    }
   } catch (error) {
     console.warn("[receipt] asset-changes extraction failed", error);
   }
@@ -59,6 +66,15 @@ export async function applyErc20FeeReceiptEnrichment(
   receipt: any,
   paymaster: string,
 ): Promise<void> {
+  try {
+    const tx = await getTxById(txId);
+    if (tx?.status === "success" && tx.bridge && tx.swapMeta?.tankFunding) {
+      const { maybeStartBridgePolling } = await import("../bridgeStatusPoller");
+      await maybeStartBridgePolling(txId);
+    }
+  } catch (error) {
+    console.warn("[receipt] bridge tracking failed", error);
+  }
   void startReceiptAssetChangeExtraction(
     txId,
     txHash,

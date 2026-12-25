@@ -1,3 +1,5 @@
+import { awaitNativeBroadcast } from "./nativeReview";
+import { tankError } from "../gasTank/errors";
 import { rescueOnly } from "@/chrome/rescue/policy";
 import { captureEip7702DelegationAuthorization } from "../delegatedAuthorityPolicy";
 import {
@@ -34,6 +36,7 @@ export async function handleConfirmTransactionAsyncPK(
   feePaymentToken?: "native" | "token",
   feePaymentQuoteId?: string,
   nonce?: unknown,
+  gasTankQuoteId?: string,
 ): Promise<ConfirmationResult> {
   if (processingTxIds.has(txId)) {
     return { success: false, error: "Transaction already being processed" };
@@ -120,6 +123,18 @@ export async function handleConfirmTransactionAsyncPK(
     return { success: false, error: key.error };
   }
 
+  if (gasTankQuoteId !== undefined) {
+    try {
+      if (typeof gasTankQuoteId !== "string" || !gasOverrides || forceInclusion ||
+          feePaymentToken !== "native" || feePaymentQuoteId) throw Error("Conflicting payment");
+      const { acceptRefill } = await import("../gasTank/refillJob");
+      return await acceptRefill(gasTankQuoteId, pending, gasOverrides, reviewedNonce, functionName);
+    } catch (error) {
+      processingTxIds.delete(txId);
+      return { success:false, error:tankError(error,"Gas Tank unavailable. Check Activity before refreshing the quote.") };
+    }
+  }
+
   let feePaymentQuote;
   if (feePaymentToken === "token") {
     try {
@@ -199,7 +214,7 @@ export async function handleConfirmTransactionAsyncPK(
       effectLease,
     );
   } else {
-    void processLocalTransactionInBackground(
+    const run = (accepted?: () => void) => processLocalTransactionInBackground(
       txId,
       pending,
       account,
@@ -212,7 +227,11 @@ export async function handleConfirmTransactionAsyncPK(
       privacyAuthorization.shield,
       privacyAuthorization.ragequit,
       privacyAuthorization.directUnshield,
+      undefined, accepted,
     );
+    if (!pending.parentBundleId && !pending.privacyShieldMeta && !pending.privacyRagequitMeta && !pending.privacyUnshieldMeta)
+      return awaitNativeBroadcast(run);
+    void run();
   }
   return { success: true };
 }

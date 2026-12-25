@@ -1,3 +1,5 @@
+import { isCanonicalUsdc } from "@/constants/canonicalTokens";
+import { USDC_LOGO_URL } from "@/constants/externalUrls";
 import { isBatchSend, receiptSendTokens } from "@/chrome/history/sendTokens";
 import type { AddressContact } from "@/chrome/contactBook/repository";
 import type { CompletedTransaction } from "@/chrome/txHistoryStorage";
@@ -55,8 +57,19 @@ export function isGroupedSwap(tx: CompletedTransaction): boolean {
     /^\d+ tokens$/.test(tx.swapMeta?.sellTokenSymbol ?? "");
 }
 
+// Earlier Gas Tank approvals were saved without a favicon. Match the asset
+// by chain and contract rather than trusting a token that calls itself USDC.
+export function approvalToken(tx: CompletedTransaction) {
+  if (!tx.origin.startsWith("Approve ") || !tx.tx.to) return;
+  if (isCanonicalUsdc(tx.chainId, tx.tx.to)) {
+    return { symbol: "USDC", logoUrl: USDC_LOGO_URL };
+  }
+  if (tx.favicon) return { symbol: tx.origin.slice("Approve ".length).split(" ")[0], logoUrl: tx.favicon };
+}
+
 /** The wallet records the intended trade even when the router decodes as an allowance call. */
 export function getActivitySwapIdentity({ bridge, swapMeta, origin }: CompletedTransaction) {
+  if (swapMeta?.tankFunding) return { intent: "Gas Tank top up", inputs: undefined };
   const symbols = bridge?.routes?.map(route => route.symbol) ?? swapMeta?.sellTokenSymbols;
   const inputs = symbols?.join(", ");
   const sell = symbols && symbols.length > 1 ? symbols.length + " tokens" : swapMeta?.sellTokenSymbol;

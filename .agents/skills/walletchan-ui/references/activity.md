@@ -1,13 +1,12 @@
 # Holdings, history and transaction details
 
-Start at [Home](../../../../_docs/design/references/home.png) and [PortfolioTabs](../../../../apps/extension/src/components/PortfolioTabs.tsx)
-for balances. Use [history](../../../../_docs/design/references/history.png) and [ActivityItem](../../../../apps/extension/src/components/Activity/ActivityItem.tsx)
-for a list. Match [the swap receipt](../../../../_docs/design/references/swap-receipt.png) or
-[bridge receipt](../../../../_docs/design/references/bridge-receipt.png) for detail.
+[Home](../../../../_docs/design/references/home.png) and [PortfolioTabs](../../../../apps/extension/src/components/PortfolioTabs.tsx)
+show balances. [History](../../../../_docs/design/references/history.png) and [ActivityItem](../../../../apps/extension/src/components/Activity/ActivityItem.tsx)
+show rows. Match [swap](../../../../_docs/design/references/swap-receipt.png) or
+[bridge receipt](../../../../_docs/design/references/bridge-receipt.png) in Details.
 
-- Preserve the scope, tabs and position when opening a row. Keep the action,
-  identity and status readable together. Reserve right-hand space for the
-  amount, its sign and a short time. Prioritize meaningful values over metadata.
+- Keep scope, tab and position on return. Lead with action, identity and
+  status. Reserve space at right for signed amount and short time.
 - Use [ActivityStatus](../../../../apps/extension/src/components/Activity/ActivityStatus.tsx) and the domain model.
   Distinguish submission, source confirmation, destination delivery, failure
   and refunds. Avoid implying settlement from a successful source transaction.
@@ -16,11 +15,19 @@ for a list. Match [the swap receipt](../../../../_docs/design/references/swap-re
   cross-chain legs. Keep explorer controls bound to the correct transaction
   and network. Technical metadata follows the asset changes.
 
+## Gas Tank
+
+Show pending top-ups in the tank. Credit only on delivery. Close after
+Confirm and reopen mid-refill. Track one Activity row through broadcast.
+Expand the refill beside gas fees for Relay cost and its own explorer links.
+If the request expires after delivery, show refill success and transaction expiry.
+Hide gas estimates for unsent transactions. Reopen the dapp or review a fresh wallet swap
+quote without repeating the refill.
+
 ## Batch and sponsored history
 
-Check the writer and both readers. One record per submitted transaction
-under the intended account, even with another payer. Reconcile pending
-and observed results. Reopen cold after partial submission.
+Check that the writer and both readers reconcile one record per submitted tx under
+the right account even with another payer. Reopen cold after partial submission.
 
 Reuse [SendTokenStack](../../../../apps/extension/src/components/Activity/SendTokenStack.tsx) in Activity and Details. Overlap up to three
 logos, keeping the network badge clear. Lead with the action and list
@@ -34,12 +41,11 @@ Keep the hash, copy and explorer together underneath.
 
 ## Holdings and positions
 
-Compare expanded and individual rows. Separate holding value from unit
-price. Check long symbols, aligned units and keyboard access.
+Check expanded and single rows for value vs unit price, long symbols,
+aligned units and keyboard access.
 
 For positions reuse Home’s [HoldingsTable](../../../../apps/extension/src/components/Portfolio/Holdings/HoldingsList.tsx)
-with its logo cache and paging. Keep the app mark with chain badge, dapp
-link, underlying token marks and $0 rewards. In Rescue align the withdrawal
-hint opposite the network filter above the list. Test refresh
-after an external change and on failure. Keep valid filters and selections.
-Verify custom assets added from either view appear in the other.
+with its logo cache and paging. Keep chain-badged app mark, dapp
+link, token marks and $0 rewards. In Rescue align the withdrawal
+hint opposite the network filter above the list. Refresh after external
+changes and failures. Keep valid filters and selections. Check custom asset additions both ways.

@@ -6,6 +6,7 @@ import {
 import { secureHttpTransport } from "../network/rpcClient";
 import { getRpcUrl } from "../transactions/rpcConfig";
 import { RpcEndpointError } from "../network/rpcDiagnostics";
+import { estimateBalance } from "./reviewBalance";
 import { estimateFees } from "./feeEstimator";
 import { fetchNativePrice } from "./client";
 import { tryBatchGasInjection } from "./batchInjection";
@@ -53,7 +54,7 @@ export async function estimateBatchGasSequential(
   const [fees, balance, nativePriceUsd, nativeCurrencySymbol] =
     await Promise.all([
       estimateFees(client, chainId).catch(() => null),
-      client.getBalance({ address: fromAddress as Address }),
+      estimateBalance(client, chainId, fromAddress as Address),
       fetchNativePrice(chainId),
       getNativeCurrencySymbol(chainId),
     ]);

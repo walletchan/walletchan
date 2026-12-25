@@ -1,4 +1,5 @@
-import { memo } from "react";
+import { estimatedRows, ReceiptLayoutContext } from "@/app/receiptLayout";
+import { memo, useContext, useLayoutEffect } from "react";
 import { useNetworks } from "@/contexts/NetworksContext";
 import { getResolvedChainById } from "@/lib/chains";
 import { AssetChangesPanel } from "./AssetChangesPanel";
@@ -19,6 +20,14 @@ function AssetChangesDisplay(props: AssetChangesDisplayProps) {
     ...props,
     residualApprovalRequest,
   });
+
+  const layout = useContext(ReceiptLayoutContext);
+  useLayoutEffect(() => {
+    if (!layout || layout.id !== txRequest.id) return;
+    layout.chainId = txRequest.tx.chainId;
+    layout.calls = props.batchCalls?.length;
+    layout.rows = estimatedRows(loading ? null : result);
+  }, [layout, txRequest.id, txRequest.tx.chainId, props.batchCalls?.length, loading, result]);
 
   return (
     <AssetChangesPanel

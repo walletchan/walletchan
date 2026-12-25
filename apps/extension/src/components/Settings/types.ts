@@ -1,4 +1,5 @@
 export type SettingsTab =
+  | "gasTank"
   | "main"
   | "about"
   | "security"
@@ -22,6 +23,7 @@ export type SettingsTab =
   | "clearTxHistory";
 
 export type LeafId =
+  | "gasTank"
   | "about"
   | "appearance"
   | "changePassword"

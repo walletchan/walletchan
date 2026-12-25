@@ -152,7 +152,7 @@ test("explicit token refreshes lead the bounded initial RPC page", () => {
   assert.equal(selected[0], priority);
 });
 
-test("stale Abstract holdings and omitted value stay out of the catalog", () => {
+test("stale retired holdings and omitted value stay out of the catalog", () => {
   const eth = token("1", "1");
   const retired = { ...eth, chainId: 2741 };
   const data = {
@@ -164,7 +164,7 @@ test("stale Abstract holdings and omitted value stay out of the catalog", () => 
     protocol: "Example", chainId: 11124, type: "deposit", name: "Position",
     valueUsd: 10, assets: [], rewardAssets: [],
   }] };
-  assert.deepEqual(filterRetiredHoldings([retired, eth], stale, {}), {
+  assert.deepEqual(filterRetiredHoldings([retired, { ...eth, chainId: 81457 }, eth], stale, {}), {
     tokens: [eth],
     defiPositions: [],
     omittedTokenValueUsd: 2,
@@ -182,7 +182,7 @@ test("new Zerion-backed ETH mainnets participate in ETH aggregation", () => {
     ).map((chain) => chain.chainId),
   );
 
-  for (const chainId of [81457, 57073, 59144, 34443, 480, 324, 534352]) {
+  for (const chainId of [57073, 59144, 34443, 480, 324, 534352]) {
     assert.equal(ethChainIds.has(chainId), true, `missing ETH chain ${chainId}`);
   }
 });

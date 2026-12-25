@@ -10,6 +10,7 @@ compatibility facade so the existing lazy import remains stable.
 | --- | --- | --- |
 | `BatchTransactionConfirmation.tsx` | Composes the screen, derives account/chain execution capabilities, keeps signing/edit/split/move controls unavailable while an early-painted request still has `intakeStatus: "validating"`, and leaves terminal Reject accessible. | None directly. |
 | `accountPolicy.ts` | Derives direct batch confirmation and unsupported-hardware notices from the shared EOA capability policy; internal compositions retain their custom confirmation transport. | None. |
+| `useBatchPayment.ts` | Resets payment selection on request, call or eligibility changes. | Local state. |
 | `useBatchActions.ts` | Confirmation, rejection, split, and add-to-batch ordering for private-key, seed-phrase, impersonator, Bankr, and cross-dapp flows. | Chrome messages, close timer, confirmation sound. |
 | `useBatchReviewState.ts` | Renderer-only disclosure, simulation, gas, and editable-call state. | None outside React state. |
 | `RequestContext.tsx` | Unified call review, warnings, and request status. | None. |

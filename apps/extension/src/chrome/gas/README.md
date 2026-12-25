@@ -14,6 +14,8 @@ Focused ownership:
   base-fee prediction, and custom-tier constants.
 - `feeRpc.ts` owns `eth_feeHistory`, `eth_maxPriorityFeePerGas`, and legacy
   `eth_gasPrice` fallbacks; `feeEstimator.ts` composes the tier ladder.
+- `reviewBalance.ts` hands one recent estimate balance to a refill quote on
+  the same chain, RPC and address. Estimates always read fresh balances.
 - `client.ts` owns the RPC-client cache, native price fallback, and buffered
   single-call estimate helper.
 - `singlePolicy.ts` owns non-standard-chain/EIP-7702 gas policy and tier

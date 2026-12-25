@@ -83,7 +83,7 @@ export function AdvancedDetails({
             <CalldataDigestDisplay calldata={outerEncodedBatch.data} />
           )}
 
-          {!isNonAtomic && (
+          {(!isNonAtomic || showAddToBatch) && (
             <Box
               bg="surface.raised"
               borderWidth="1px"

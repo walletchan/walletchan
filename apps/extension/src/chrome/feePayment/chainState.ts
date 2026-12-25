@@ -41,7 +41,7 @@ const ERC20_READ_ABI = [
   },
 ] as const;
 
-function createFeePaymentPublicClient(rpcUrl: string, retryCount = 1) {
+export function createFeePaymentPublicClient(rpcUrl: string, retryCount = 1) {
   return createPublicClient({
     transport: secureHttpTransport(rpcUrl, {
       timeout: 12_000,
@@ -68,7 +68,21 @@ export async function getFeePaymentChainContext(
   const chain = await getStoredResolvedChainById(chainId);
   if (!chain?.rpcUrl) throw new Error("No RPC is configured for this chain");
   const client = createFeePaymentPublicClient(chain.rpcUrl);
-  const delegateRead = await readOnchainDelegate(chain.rpcUrl, chainId, sender);
+  return { chain, client, ...await readFeePaymentAccountState(client, chain.rpcUrl, chainId, sender) };
+}
+
+export async function readFeePaymentAccountState(
+  client: ReturnType<typeof createFeePaymentPublicClient>, rpcUrl: string, chainId: number, sender: Address,
+) {
+  const [delegateRead, userOperationNonce] = await Promise.all([
+    readOnchainDelegate(rpcUrl, chainId, sender),
+    client.readContract({
+      address: ENTRY_POINT_V07,
+      abi: ENTRY_POINT_ABI,
+      functionName: "getNonce",
+      args: [sender, 0n],
+    }),
+  ]);
   if (!delegateRead.ok) {
     throw new Error("Could not verify the account's smart-account delegation");
   }
@@ -81,24 +95,12 @@ export async function getFeePaymentChainContext(
       "Token gas payment requires WalletChan's official smart-account delegation",
     );
   }
-  const [userOperationNonce, eoaNonces] = await Promise.all([
-    client.readContract({
-      address: ENTRY_POINT_V07,
-      abi: ENTRY_POINT_ABI,
-      functionName: "getNonce",
-      args: [sender, 0n],
-    }),
-    delegateRead.delegate
-      ? Promise.resolve(null)
-      : Promise.all([
-          client.getTransactionCount({ address: sender, blockTag: "latest" }),
-          client.getTransactionCount({ address: sender, blockTag: "pending" }),
-        ]),
+  const eoaNonces = delegateRead.delegate ? null : await Promise.all([
+    client.getTransactionCount({ address: sender, blockTag: "latest" }),
+    client.getTransactionCount({ address: sender, blockTag: "pending" }),
   ]);
   if (eoaNonces) assertNoPendingEoaNonceRace(eoaNonces[0], eoaNonces[1]);
   return {
-    chain,
-    client,
     delegate: delegateRead.delegate,
     needsAuthorization: delegateRead.delegate === null,
     eoaNonce: eoaNonces?.[0] ?? null,

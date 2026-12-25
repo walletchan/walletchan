@@ -9,7 +9,8 @@ export function useSwapAmount(sellToken: PortfolioToken | null, initialAmount = 
 
   const hasPrice = sellToken ? sellToken.priceUsd > 0 : false;
   const sellBalance = sellToken ? parseFloat(sellToken.balance) : 0;
-  const [sliderValue, setSliderValue] = useState(() => balanceSliderPosition(parseFloat(initialAmount), sellBalance));
+  // Restored amounts can arrive before holdings. Follow the balance until the first edit.
+  const [sliderValue, setSliderValue] = useState<number>();
   const sellTokenAmount = useMemo(() => {
     if (isMaxMode && sellToken?.contractAddress === "native") return sellToken.balance;
     if (!sellAmount) return "";
@@ -90,7 +91,7 @@ export function useSwapAmount(sellToken: PortfolioToken | null, initialAmount = 
     setSellAmount,
     isUsdMode,
     setIsUsdMode,
-    sliderValue,
+    sliderValue: sliderValue ?? balanceSliderPosition(parseFloat(initialAmount), sellBalance),
     setSliderValue,
     isMaxMode,
     setIsMaxMode,

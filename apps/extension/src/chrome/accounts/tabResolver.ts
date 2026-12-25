@@ -74,8 +74,8 @@ export async function selectBrowserTabAccount(
   if (!account) throw new Error("Account not found");
 
   if (await tabHasDappAccountScope(tabId)) {
-    await setTabAccount(tabId, accountId);
-    await selectSiteAccount(tabId, accountId);
+    const previous = await setTabAccount(tabId, accountId);
+    await selectSiteAccount(tabId, accountId, previous);
     await setGlobalAccount(account);
     return { account, scope: "dapp-tab" };
   }

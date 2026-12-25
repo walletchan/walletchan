@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Box, HStack, Spinner, Text, Tooltip, VStack } from "@chakra-ui/react";
+import { Box, HStack, Text, Tooltip, VStack } from "@chakra-ui/react";
 import type { ConfirmationState } from "./types";
 
 interface RequestContextProps {
@@ -86,22 +86,6 @@ export function RequestContext({
             {error}
           </Text>
         </Box>
-      )}
-
-      {state === "submitting" && (
-        <HStack
-          justify="center"
-          py={3}
-          bg="status.info.bg"
-          border="1px solid"
-          borderColor="status.info.border"
-          borderRadius="lg"
-        >
-          <Spinner size="sm" color="status.info.fg" />
-          <Text color="status.info.fg" fontSize="sm" fontWeight="700">
-            Submitting batch…
-          </Text>
-        </HStack>
       )}
     </VStack>
   );

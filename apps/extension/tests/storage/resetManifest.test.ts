@@ -18,6 +18,8 @@ test("wallet reset local and sync manifests retain their exact released keys", (
     "encryptedVaultKeyAgent",
     "agentPasswordEnabled",
     "passkeyUnlock",
+    "gasTanks",
+    "gasTankObservations",
     "pkVault",
     "mnemonicVault",
     "safeBunkerBindingsV2",

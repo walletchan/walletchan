@@ -5,7 +5,8 @@ import ChainIcon from "@/components/ChainIcon";
 import type { ActivityExplorerState } from "./useActivityExplorers";
 
 interface ActivityExplorerActionsProps {
-  tx: CompletedTransaction;
+  tx: Pick<CompletedTransaction, "chainId" | "chainName" | "bridge">;
+  showSourceChain?: boolean;
   explorer: ActivityExplorerState;
 }
 
@@ -29,11 +30,12 @@ function ExplorerGlyph({
 export default function ActivityExplorerActions({
   tx,
   explorer,
+  showSourceChain = false,
 }: ActivityExplorerActionsProps) {
   if (!explorer.hasViewableTx && !explorer.hasBridgeDestLink) return null;
 
-  const isCrossChain = !!tx.bridge && (explorer.hasBridgeDestLink || !!tx.bridge.routes?.length);
-  const sourceLabel = isCrossChain
+  const showChain = showSourceChain || (!!tx.bridge && (explorer.hasBridgeDestLink || !!tx.bridge.routes?.length));
+  const sourceLabel = showChain
     ? `View on ${tx.chainName || "source chain"} explorer`
     : "View on explorer";
 
@@ -45,13 +47,13 @@ export default function ActivityExplorerActions({
             aria-label={sourceLabel}
             icon={
               <ExplorerGlyph
-                chainId={isCrossChain ? tx.chainId : undefined}
+                chainId={showChain ? tx.chainId : undefined}
                 chainName={tx.chainName}
               />
             }
-            minW={isCrossChain ? "28px" : "24px"}
+            minW={showChain ? "28px" : "24px"}
             minH="24px"
-            w={isCrossChain ? "28px" : "24px"}
+            w={showChain ? "28px" : "24px"}
             h="24px"
             borderRadius="sm"
             variant="ghost"

@@ -302,12 +302,21 @@ The animation shows:
 
 Sidepanel and fullscreen confirmation views return to Activity after submission.
 `app/hooks/useResolvedTransactionNavigation.ts` also reconciles the selected
-transaction against fresh local pending-request storage on mount, storage
-changes, focus, and visibility restoration. A request resolved in another
-renderer follows the existing confirmation navigation callback, with Activity
-selection taking precedence over earlier Assets selections. Read failures do
+transaction against the pending queue and cross-dapp batch in one local storage
+read on mount, storage changes, focus, and visibility restoration. If the request
+moved into the batch (including when adding a revoke), review continues there.
+A request resolved in another renderer follows the existing confirmation
+navigation callback, with Activity selection taking precedence over earlier
+Assets selections. Read failures do
 not imply resolution, and disposed/stale reads cannot navigate a newer review.
 Popup success animations retain their existing lifecycle.
+
+For cross-dapp batches in the side panel and fullscreen, software accounts
+open Activity as soon as the confirmation message is dispatched. Activity
+shows a temporary preparation row until the worker writes matching history
+or replies. The worker still owns validation, signing, broadcast, and dapp
+results. A retained draft becomes reviewable again after a failed attempt.
+GridPlus keeps the device prompt on screen.
 
 ### Receipt Polling & Flashblocks
 

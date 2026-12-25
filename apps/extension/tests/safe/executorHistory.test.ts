@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildSafeExecutorHistoryEntry,
+  discardRejectedExecutorHistory,
   getSafeExecutorHistoryId,
 } from "../../src/chrome/safe/executorHistory";
 import { decodeSafeProposal } from "../../src/chrome/safe/proposalRepository";
@@ -131,4 +132,24 @@ test("Safe execution persistence rejects Bankr, impersonator, and Safe executors
       /Invalid Safe execution account type/,
     );
   }
+});
+
+test("initial RPC rejection only discards the matching tentative Safe executor row", async t => {
+  const { IDBFactory, IDBKeyRange } = await import("fake-indexeddb");
+  const { createChromeStorageHarness } = await import("../helpers/chromeStorageHarness");
+  const harness = createChromeStorageHarness({});
+  Object.assign(globalThis, { indexedDB: new IDBFactory(), IDBKeyRange });
+  t.after(() => harness.restore());
+  const { addTxToHistory, getTxById, updateTxInHistory } = await import("../../src/chrome/txHistoryStorage");
+  const safe = proposal("privateKey");
+  const row = buildSafeExecutorHistoryEntry(safe, "Base", true)!;
+  await addTxToHistory(row);
+  await discardRejectedExecutorHistory(safe.id, USER_OPERATION_HASH);
+  assert.ok(await getTxById(row.id));
+  await discardRejectedExecutorHistory(safe.id, TX_HASH);
+  assert.equal(await getTxById(row.id), null);
+  await addTxToHistory(row);
+  await updateTxInHistory(row.id, { broadcastUncertain: false });
+  await discardRejectedExecutorHistory(safe.id, TX_HASH);
+  assert.ok(await getTxById(row.id));
 });

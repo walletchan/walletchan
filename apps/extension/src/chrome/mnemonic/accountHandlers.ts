@@ -126,7 +126,10 @@ export async function addSeedPhraseGroup(
             access.authEpoch,
           );
           mnemonicStored = true;
+          const {registerTankSeed} = await import("../gasTank/seedIdentity");
+          await registerTankSeed(group.id, onboardingOwnerId === undefined, access);
         } catch (error) {
+          if (mnemonicStored) await removeMnemonic(group.id);
           await removeSeedGroup(group.id);
           throw error;
         }

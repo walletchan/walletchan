@@ -40,7 +40,8 @@ export function useGasData({
 
     let cancelled = false;
 
-    (async () => {
+    // Let the worker finish receipt enrichment before falling back to two RPCs.
+    const timer = setTimeout(async () => {
       const rpcUrl = await getStoredRpcUrl(tx.chainId);
       if (!rpcUrl || cancelled) return;
 
@@ -88,13 +89,15 @@ export function useGasData({
       } catch {
         // Gas receipt enrichment is non-critical.
       }
-    })();
+    }, Math.max(0, (tx.completedAt ?? 0) + 1500 - Date.now()));
 
     return () => {
+      clearTimeout(timer);
       cancelled = true;
     };
   }, [
     tx.id,
+    tx.completedAt,
     tx.gasData,
     tx.txHash,
     tx.status,

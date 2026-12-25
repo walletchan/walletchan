@@ -1,5 +1,5 @@
-import { Box, Button, HStack, Text } from "@chakra-ui/react";
-import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Box, Button, HStack, Spinner, Text } from "@chakra-ui/react";
+import { Fragment, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type {
   CompletedTransaction,
   TxHistoryCursor,
@@ -19,6 +19,7 @@ import {
 import { useCachedAvatarMap } from "@/hooks/useCachedAvatarSrc";
 import { useAddressContacts } from "@/hooks/useAddressContacts";
 import { useDappOriginFormatter } from "@/hooks/useDappOriginDisplay";
+import { preparingBatch, SubmittingBatch } from "./submittingBatch";
 import ActivityItem from "./ActivityItem";
 import { ActivityDateHeader } from "./ActivityDateHeader";
 import { buildActivityAddressLabels } from "./activityIdentityModel";
@@ -278,7 +279,10 @@ function TxStatusList({
     <TxDetailModal isOpen onClose={() => setSelectedTx(null)} tx={selectedTx} />
   );
 
-  if (loading && entries.length === 0) {
+  const submitting = useContext(SubmittingBatch);
+  const preparing = scope === "public" && preparingBatch(submitting, address, filterChainId, history);
+
+  if (!preparing && loading && entries.length === 0) {
     return (
       <Box pt={hideCard ? 0 : 4}>
         <ListSurface aria-label="Loading transaction activity">
@@ -288,7 +292,7 @@ function TxStatusList({
     );
   }
 
-  if (entries.length === 0) {
+  if (!preparing && entries.length === 0) {
     if (hideEmptyState) return <>{modal}</>;
     return (
       <Box pt={hideCard ? 0 : 4}>
@@ -321,6 +325,12 @@ function TxStatusList({
         </HStack>
       )}
       <ListSurface aria-label="Transaction activity">
+        {preparing && (
+          <HStack as="li" px={3} py={3} spacing={3}>
+            <Spinner size="sm" color="accent.highlight" />
+            <Text role="status" fontSize="sm">Preparing batch on {preparing.chainName}…</Text>
+          </HStack>
+        )}
         {dateGroups.map((group) => (
           <Fragment key={group.label}>
             <ActivityDateHeader label={group.label} />

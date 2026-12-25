@@ -15,8 +15,7 @@ import { ERC5792_ERRORS, BUNDLE_STATUS } from "../erc5792Types";
 import type { ERC5792Call, WalletConnectRequestMetadata, WalletSendCallsParams } from "../erc5792Types";
 import { openExtensionPopup } from "../extensionPopup";
 import {
-  capturePendingRequestAuthorizationCommitSnapshot,
-  pendingRequestLifecycleErrors, validatePendingRequestAuthorization,
+  capturePendingRequestAuthorizationCommitSnapshot, pendingRequestLifecycleErrors, validatePendingRequestAuthorization,
 } from "../requests/pendingRequestLifecycle";
 import { writeResultToStorage } from "../transactions/runtime";
 import {
@@ -64,7 +63,7 @@ export async function handleWalletSendCalls(
 
     const chainId = Number(params.chainId);
     const resolvedAccount = accountOverride ??
-      (typeof tabId === "number" ? await siteRequestAccount(senderOrigin ?? "", params.from) : await getActiveAccount());
+      (typeof tabId === "number" ? await siteRequestAccount(senderOrigin ?? "", params.from, tabId) : await getActiveAccount());
     const account = resolvedAccount?.type === "gridplus" ? await getCurrentAccountById(resolvedAccount.id) : resolvedAccount;
     if (resolvedAccount?.type === "gridplus" && (account?.type !== "gridplus" || isGridPlus7702Disabled(account))) {
       await writeResultToStorage(`batchTxAck:${bundleId}`, { success: false, error: GRIDPLUS_7702_DISABLED_ERROR, code: ERC5792_ERRORS.ATOMIC_NOT_SUPPORTED });

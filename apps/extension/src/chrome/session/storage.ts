@@ -150,6 +150,13 @@ export async function removeSessionItems(keys: string | string[]): Promise<void>
 
 export async function clearSession(): Promise<void> {
   if (NATIVE) {
+    // A pending refill is a short-lived transaction approval, never a vault
+    // credential. Preserve it across lock only. Browser exit clears the area.
+    let keys: string[];
+    try { keys = Object.keys(await chrome.storage.session.get(null)); }
+    catch { return chrome.storage.session.clear(); }
+    const remove = keys.filter(key => !/^gas-tank-refill:0x[0-9a-f]{40}$/.test(key));
+    if (remove.length !== keys.length) return chrome.storage.session.remove(remove);
     return chrome.storage.session.clear();
   }
   const all = await chrome.storage.local.get(null);

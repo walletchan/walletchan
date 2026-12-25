@@ -1,10 +1,18 @@
+import { SubmissionPlaceholder } from "@/components/TransactionDetails/ReceiptPlaceholders";
+import { AppHeader, AppScreen } from "@/components/ui";
 import { Box } from "@chakra-ui/react";
 import { Suspense, type ReactNode } from "react";
 import type { CompletedTransaction } from "@/chrome/txHistoryStorage";
 import { TxDetailScreen, UnshieldDetailScreen } from "@/app/lazyScreens";
 import type { UnshieldOperation } from "@/components/Shield/model/unshield";
 
+import type { TxDetailScreenProps } from "@/components/TxDetailScreen";
+
 interface TransactionDetailRouteProps {
+  loading?: boolean;
+  onUnlockRefill?: () => void;
+  retryAccount?: TxDetailScreenProps["retryAccount"];
+  onRetrySwap?: TxDetailScreenProps["onRetrySwap"];
   isFullscreenTab: boolean;
   transaction: CompletedTransaction | null;
   unshieldOperation: UnshieldOperation | null;
@@ -16,6 +24,7 @@ interface TransactionDetailRouteProps {
 
 /** Shared App frame for ordinary and Privacy Pools transaction details. */
 export default function TransactionDetailRoute({
+  loading, onUnlockRefill, onRetrySwap, retryAccount,
   isFullscreenTab,
   transaction,
   unshieldOperation,
@@ -36,17 +45,19 @@ export default function TransactionDetailRoute({
         minH={0}
       >
         <Suspense fallback={fallback}>
-          {unshieldOperation ? (
+          {loading ? (
+            <AppScreen>
+              <AppHeader title="Transaction details" onBack={onBackTransaction} />
+              <SubmissionPlaceholder />
+            </AppScreen>
+          ) : unshieldOperation ? (
             <UnshieldDetailScreen
               operation={unshieldOperation}
               onBack={onBackUnshield}
             />
           ) : transaction ? (
-            <TxDetailScreen
-              tx={transaction}
-              onUnshield={onUnshield}
-              onBack={onBackTransaction}
-            />
+            <TxDetailScreen key={transaction.id} tx={transaction} onUnshield={onUnshield} onBack={onBackTransaction}
+              retryAccount={retryAccount} onRetrySwap={onRetrySwap} onUnlockRefill={onUnlockRefill} />
           ) : null}
         </Suspense>
       </Box>

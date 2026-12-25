@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { keccak256, recoverMessageAddress, stringToHex, zeroAddress } from "viem";
 import type { Account } from "../../src/chrome/types";
-import { defaultPayer, isRescueEoaCode, roles, validateAssets } from "../../src/chrome/rescue/policy";
+import { assertRescueWindowClosed, defaultPayer, isRescueEoaCode, roles, validateAssets } from "../../src/chrome/rescue/policy";
 import { rescueSubmission } from "../../src/chrome/rescue/relay";
 import { FLASHBOTS_RESCUE_RELAY } from "../../src/constants/externalUrls";
 const source = {
@@ -19,6 +19,20 @@ const payer = { id: "p", type: "privateKey", address: "0x" + "2".repeat(40), cre
 const native = { kind: "native", token: zeroAddress, id: "0" } as const;
 const recipient = "0x" + "3".repeat(40);
 const selection = { sourceId: "s", payerId: "p", recipient, assets: [native], remember: false };
+test("removing the compromised flag waits for the last window and rounds up", t => {
+  let now = 100_500;
+  t.mock.method(Date, "now", () => now);
+  const account = { ...source, rescueWindows: {
+    1: { payer: payer.address, expires: 102 }, 56: { payer: payer.address, expires: 109 },
+  }};
+  assert.doesNotThrow(() => assertRescueWindowClosed(source));
+  assert.throws(() => assertRescueWindowClosed(account), /Try after 9 seconds/);
+  now = 108_999;
+  assert.throws(() => assertRescueWindowClosed(account), /Try after 1 second\.$/);
+  now++;
+  assert.doesNotThrow(() => assertRescueWindowClosed(account));
+});
+
 test("rescue accepts empty EOAs and exact EIP-7702 delegation designators", () => {
   const marker = "0xef0100" + "aB".repeat(20);
   for (const code of [undefined, "0x", marker]) assert.equal(isRescueEoaCode(code), true);

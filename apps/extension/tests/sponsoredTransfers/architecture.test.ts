@@ -136,7 +136,7 @@ test("trusted status ACK and background routing use direct sponsored paths", asy
   const ack = completed.indexOf("acknowledgeTransfer(result.intentId)");
   assert.ok(ack >= 0);
   assert.ok(completed.indexOf("intentRef.current = null") > ack);
-  assert.ok(completed.indexOf("onTransferInitiated(true)") > ack);
+  assert.ok(completed.indexOf("onTransferInitiated(true, result.txId)") > ack);
 
   assert.match(executionComposition, /sponsoredTransfers\/handlers["']/);
   assert.match(executionComposition, /sponsoredTransfers\/status["']/);

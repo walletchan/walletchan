@@ -528,7 +528,7 @@ function AccountSettings({
 
   if (!account) return null;
   if (account.type === "safeBunker" && initialView === "revealSeedPhrase") return <RevealSeedPhrase account={account} onBack={onClose} />;
-  if (account.type === "safeBunker") return <BunkerSettingsScreen key={`${account.id}:${initialView}`} initialScreen={initialView === "rotateBunkerOwner" ? "recover" : "settings"} account={account} accounts={accounts} onBack={onClose} onAccountUpdated={onAccountUpdated} onSubmitted={() => onBunkerSubmitted ? onBunkerSubmitted(account) : onClose()} />;
+  if (account.type === "safeBunker") return <BunkerSettingsScreen key={`${account.id}:${initialView}`} initialScreen={initialView === "rotateBunkerOwner" ? "recover" : "settings"} account={account} accounts={accounts} onBack={onClose} onAccountUpdated={onAccountUpdated} onSubmitted={(txId) => onBunkerSubmitted ? onBunkerSubmitted(account, txId) : onClose()} />;
   if (account.type === "safe") return <SafeSecurityScreen account={account} onBack={onClose} onAccountUpdated={async () => { await onAccountUpdated(); }} onRemoved={async () => { await onAccountUpdated(); onClose(); }} />;
   if (view === "revealPrivateKey") {
     return <RevealPrivateKey account={account} onBack={() => setView("settings")} />;
@@ -806,14 +806,11 @@ function AccountSettings({
             </ScreenSection>
             {(account.type === "ledger" || account.type === "keycardShell" || (account.type === "trezor" || account.type === "gridplus")) && <HardwareAccountDetails account={account} />}
             {account.type === "seedPhrase" && (
-              <ScreenSection
-                title="Seed group"
-                description="This name is shared by every account derived from the phrase."
-              >
+              <ScreenSection title="Seed group">
                 <FormControl>
-                  <FormLabel>Group name</FormLabel>
                   <HStack spacing={2}>
                     <Input
+                      aria-label="Group name"
                       value={seedGroupName}
                       onChange={(e) => setSeedGroupName(e.target.value)}
                       placeholder="Main seed"

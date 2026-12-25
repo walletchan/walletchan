@@ -254,7 +254,7 @@ function TokenTransfer({
         preparation.resetForSelection(amount, percent, nativeMax);
         setMultiple(false);
       }}
-      onDone={() => onTransferInitiated(true)} />;
+      onDone={(txId) => onTransferInitiated(true, txId)} />;
   }
   if (recipientPicker) return recipientPicker;
   return (

@@ -6,7 +6,7 @@ import AccountSettingsIdentity from "@/components/AccountSettingsIdentity";
 import { BunkerDeploymentFooter } from "./BunkerDeploymentFooter";
 import { bunkerCommand } from "./transport";
 
-export function BunkerDeploymentScreen({ id, onBack, onActivated }: { id: string; onBack: () => void; onActivated: (accountId: string) => void }) {
+export function BunkerDeploymentScreen({ id, onBack, onActivated }: { id: string; onBack: () => void; onActivated: (accountId: string, txId?: string) => void }) {
   const [view, setView] = useState<BunkerAccountView | null>(null), [error, setError] = useState("");
   const generation = useRef(0), activated = useRef(onActivated); activated.current = onActivated;
   useEffect(() => { const revision = ++generation.current;

@@ -46,3 +46,17 @@ export function getPreviewFeePaymentQuote() {
     needsAuthorization: false,
   };
 }
+
+export function previewPaymentOptions(txId?: string) {
+  const fixture = getPreviewFeePaymentOptions();
+  if (txId === "tank-withdraw") {
+    fixture.options = fixture.options.filter(option => option.id !== "native");
+    fixture.options[0].balance = "24820000";
+  }
+  return fixture;
+}
+
+export function previewPaymentQuote(requestId?: string) {
+  const quote = getPreviewFeePaymentQuote();
+  return requestId === "tank-withdraw" ? { ...quote, tokenBalance: "24820000", maximumTokenCost: "10000" } : quote;
+}

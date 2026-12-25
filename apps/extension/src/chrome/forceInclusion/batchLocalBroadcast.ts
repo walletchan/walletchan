@@ -1,3 +1,4 @@
+import { isTransactionBroadcastRejected } from "../localSigning/broadcastRejection";
 import { requireOrdinarySigner } from "../rescue/ordinarySigner";
 import { createWalletClient } from "viem";
 import { prepareSignAndBroadcastTransaction } from "../localSigner";
@@ -118,6 +119,7 @@ export async function broadcastLocalForceInclusionBatch(args: {
         break;
       }
     } catch (error: any) {
+      if (isTransactionBroadcastRejected(error)) effectGuard.settleEffect();
       effectGuard.releaseIfSafe();
       const message =
         error?.shortMessage || error?.message || "L1 broadcast failed";

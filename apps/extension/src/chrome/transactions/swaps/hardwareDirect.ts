@@ -1,3 +1,4 @@
+import { isTransactionBroadcastRejected } from "../../localSigning/broadcastRejection";
 import { swapReviewGuard } from "./review";
 import { getAccountById } from "../../accountStorage";
 import { attachClearSignedMetaToHistory } from "../../clearSignedMetaSnapshot";
@@ -13,7 +14,7 @@ import { signAndBroadcastTrezorTransaction } from "../../trezor/signing";
 import { createTrezorOperationId } from "../../trezor/operationId";
 import { pinnedTxRequest } from "../../requests/pinnedRequest";
 import type { KeycardShellAccount, LedgerAccount, TrezorAccount } from "../../types";
-import { addTxToHistory, updateTxInHistory } from "../../txHistoryStorage";
+import { addTxToHistory, discardUnbroadcastTx, updateTxInHistory } from "../../txHistoryStorage";
 import { getStoredResolvedChainById } from "@/lib/chains";
 import type {
   SwapExecutionResult,
@@ -172,6 +173,10 @@ export async function executeHardwareSwap(
       }
       if (reserved !== undefined) releaseUnusedNonce(account.address, entry.tx.chainId, reserved);
       const message = error instanceof Error ? error.message : "Hardware transaction failed";
+      if (committed && index === 0 && isTransactionBroadcastRejected(error) &&
+          await discardUnbroadcastTx(txId).catch(() => false)) {
+        return { success: false, broadcastRejected: true, error: message };
+      }
       if (committed) {
         await updateTxInHistory(txId, {
           status: "failed",

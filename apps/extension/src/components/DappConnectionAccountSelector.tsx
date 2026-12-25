@@ -24,12 +24,12 @@ import { useAccountIdentityLabels } from "@/hooks/useAccountIdentityLabels";
 import { useSeedGroupMap } from "@/hooks/useSeedGroupMap";
 import { truncateAddress } from "@/lib/addressUtils";
 
-export function ConnectedAccountAvatars({ selected, getEnsAvatar, compact = false }: {
+export function ConnectedAccountAvatars({ selected, getEnsAvatar, compact = false, limit = 4 }: {
   selected: Account[];
   getEnsAvatar: (account: Account) => string | null | undefined;
   compact?: boolean;
+  limit?: number;
 }) {
-  const limit = 4;
   return (
     <Flex align="center" flexShrink={0} aria-hidden="true">
       {selected.slice(0, limit).map((candidate, index) => (
@@ -46,7 +46,7 @@ export function ConnectedAccountAvatars({ selected, getEnsAvatar, compact = fals
           <AccountAvatar account={candidate} ensAvatar={getEnsAvatar(candidate)} size={compact ? 24 : 32} />
         </Box>
       ))}
-      {compact && selected.length > limit && (
+      {selected.length > limit && (
         <Text as="span" ml={1} fontSize="xs" color="fg.secondary">+{selected.length - limit}</Text>
       )}
     </Flex>

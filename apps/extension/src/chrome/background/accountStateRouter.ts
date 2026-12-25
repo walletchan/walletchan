@@ -1,11 +1,15 @@
 /**
  * Focused transport for non-secret account reads, ordering, naming, and selection.
  *
- * Secret creation, import, removal, reveal, and migration routes intentionally
- * remain outside this router. Account storage and tab-scope modules retain all
+ * Gas Tank selection delegates first-use phrase creation to the shared mnemonic writer.
+ * Import, removal, reveal, and migration routes remain outside this router. Account storage and tab-scope modules retain all
  * persistence and selection policy.
  */
 
+import { selectTankSeed } from "../gasTank/selection";
+import { tankError } from "../gasTank/errors";
+import { handleWithdrawal } from "../gasTank/handlers";
+import { getGasTankBalance } from "../gasTank/snapshot";
 import {
   getAccountById,
   getAccounts,
@@ -22,6 +26,9 @@ import {
 import { isTrustedWalletUiSender } from "../trustedWalletUiSender";
 
 export const BACKGROUND_ACCOUNT_STATE_MESSAGE_TYPES = [
+  "gasTankSelection",
+  "gasTankWithdrawal",
+  "getGasTankBalance",
   "getAccounts",
   "reorderAccounts",
   "getActiveAccount",
@@ -36,6 +43,8 @@ export type BackgroundAccountStateRouteResult =
   | { handled: true; keepChannelOpen: boolean };
 
 type Dependencies = {
+  handleWithdrawal: typeof handleWithdrawal;
+  getGasTankBalance: typeof getGasTankBalance;
   getAccountById: typeof getAccountById;
   getAccounts: typeof getAccounts;
   getActiveAccount: typeof getActiveAccount;
@@ -51,6 +60,8 @@ type Dependencies = {
 };
 
 const productionDependencies: Dependencies = {
+  handleWithdrawal,
+  getGasTankBalance,
   getAccountById,
   getAccounts,
   getActiveAccount,
@@ -94,6 +105,32 @@ export function createBackgroundAccountStateMessageRouter(
 
   return (message, sender, sendResponse) => {
     switch (message?.type) {
+      case "gasTankSelection":
+        if (!dependencies.isTrustedWalletUiSender(sender)) {
+          sendResponse({ success: false });
+          return { handled: true, keepChannelOpen: false };
+        }
+        void selectTankSeed(message).then(sendResponse, error => sendResponse({
+          success: false, error: tankError(error, "Couldn’t set up Gas Tank. Try again."),
+        }));
+        return HANDLED_ASYNC;
+      case "gasTankWithdrawal":
+        if (!dependencies.isTrustedWalletUiSender(sender)) {
+          sendResponse({ success: false });
+          return { handled: true, keepChannelOpen: false };
+        }
+        void dependencies.handleWithdrawal(message).then(sendResponse, error => sendResponse({ success: false, error:tankError(error,"Couldn’t complete the Gas Tank request. Try again.") }));
+        return HANDLED_ASYNC;
+      case "getGasTankBalance":
+        if (!dependencies.isTrustedWalletUiSender(sender) ||
+            typeof message.accountId !== "string" || !message.accountId || message.accountId.length > 128) {
+          sendResponse({ success: false });
+          return { handled: true, keepChannelOpen: false };
+        }
+        void dependencies.getGasTankBalance(message.accountId, message.forReview === true, message.tankId).then(
+          sendResponse, error => sendResponse({ success: false, error:tankError(error,"Couldn’t complete the Gas Tank request. Try again.") }),
+        );
+        return HANDLED_ASYNC;
       case "getAccounts": {
         dependencies.getAccounts().then(sendResponse);
         return HANDLED_ASYNC;

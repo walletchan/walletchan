@@ -1,22 +1,14 @@
+import { isCanonicalUsdc } from "@/constants/canonicalTokens";
+import { USDC_LOGO_URL } from "@/constants/externalUrls";
 import { GroupedBridgeSummary } from "./GroupedBridgeSummary";
-import {
-  Box,
-  Flex,
-  HStack,
-  IconButton,
-  Text,
-  VStack,
-} from "@chakra-ui/react";
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  ExternalLinkIcon,
-} from "@chakra-ui/icons";
+import { Box, Flex, HStack, IconButton, Text, VStack } from "@chakra-ui/react";
+import { ArrowDownIcon, ArrowUpIcon, ExternalLinkIcon } from "@chakra-ui/icons";
 import type {
   AssetChangeRecord,
   CompletedTransaction,
 } from "@/chrome/txHistoryStorage";
 import ChainIcon from "@/components/ChainIcon";
+import { getActivityStatusModel } from "@/components/Activity/activityModel";
 import LoadingDots from "@/components/LoadingDots";
 import TokenLogo from "@/components/TokenLogo";
 import { getChainConfig } from "@/constants/chainConfig";
@@ -333,7 +325,8 @@ export default function BridgeSummary({
         chainId={tx.chainId}
         chainName={sourceChainName}
         tokenSymbol={sellSymbol}
-        tokenLogo={tx.swapMeta?.sellTokenLogo}
+        tokenLogo={tx.swapMeta?.sellTokenLogo ??
+          (isCanonicalUsdc(tx.chainId, tx.swapMeta?.tankFunding?.input?.token) ? USDC_LOGO_URL : undefined)}
         amount={sellAmount}
         usd={sellUsd}
         explorerUrl={sourceExplorerUrl}
@@ -352,7 +345,7 @@ export default function BridgeSummary({
           statusLabel={statusLabel}
           statusBg={statusBg}
           statusFg={statusFg}
-          loading={!bridge.destinationTxHash && statusTone === "pending"}
+          loading={!bridge.destinationTxHash && getActivityStatusModel(tx).isBridgePendingDest}
         />
       </Box>
 

@@ -1,10 +1,11 @@
+import { isTankBatchSigner } from "@/constants/gasTank";
 import { encodeBatchCalls, omitOuterValueForEip7702 } from "../batch/batchTxEncoding";
 import type { TransactionParams } from "../bankr/submission";
 import type { ERC5792Call } from "../erc5792Types";
 import type { GasEstimate } from "../gasEstimation";
 import { addTxToHistory } from "../txHistoryStorage";
 import {
-  eligibilityErrorForCrossDappBatch,
+  crossDappEligibility,
   hasConcreteRecipientAddress,
   resolvePinnedCrossDappAccount,
 } from "./accountPolicy";
@@ -21,6 +22,7 @@ import {
 } from "./runtime";
 import { getCrossDappBatch } from "./storage";
 import type { CrossDappBatchShipResult } from "./types";
+import { getCrossDappFeePaymentRequestId } from "../feePayment/crossDappRequest";
 import { executeCrossDappBatchWithFeeToken } from "./feePayment";
 
 export async function handleConfirmCrossDappBatch(
@@ -28,7 +30,8 @@ export async function handleConfirmCrossDappBatch(
   precomputedGasEstimates?: GasEstimate[],
   feePaymentToken: "native" | "token" = "native",
   feePaymentQuoteId?: string,
-): Promise<{ success: boolean; error?: string; txHash?: string }> {
+  tankPayment?: import("@/constants/gasTank").TankPayment,
+): Promise<{ success: boolean; error?: string; txHash?: string; txIds?: string[] }> {
   if (!beginCrossDappBatchProcessing()) {
     return { success: false, error: "Batch already being processed" };
   }
@@ -47,12 +50,13 @@ export async function handleConfirmCrossDappBatch(
     );
     if (!pinned.ok) return { success: false, error: pinned.error };
     const batchAccount = pinned.account;
-    const eligibilityError = await eligibilityErrorForCrossDappBatch(
+    const eligibility = await crossDappEligibility(
       batchAccount,
       batch.chainId,
       batch.chainName,
+      tankPayment !== undefined,
     );
-    if (eligibilityError) return { success: false, error: eligibilityError };
+    if (typeof eligibility === "string") return { success: false, error: eligibility };
     if (
       batch.entries.some(
         (entry) => !hasConcreteRecipientAddress(entry.tx.to),
@@ -62,6 +66,14 @@ export async function handleConfirmCrossDappBatch(
         success: false,
         error: "Contract deployment transactions cannot be confirmed as a batch",
       };
+    }
+    if (tankPayment !== undefined) {
+      if (tankPayment?.group?.kind !== "crossDapp" || feePaymentToken !== "native" ||
+          feePaymentQuoteId || !precomputedGasEstimates || !isTankBatchSigner(batchAccount.type))
+        return {success:false,error:"Refresh the batch and payment method."};
+      const {confirmGroup} = await import("../gasTank/groupReview");
+      return await confirmGroup(`cross-dapp-batch-${batch.createdAt}`, tankPayment.gasTankQuoteId,
+        tankPayment.group, precomputedGasEstimates);
     }
     if (feePaymentToken === "token") {
       if (
@@ -74,12 +86,13 @@ export async function handleConfirmCrossDappBatch(
           error: "This account cannot pay cross-dapp batch gas with a token",
         };
       }
-      return executeCrossDappBatchWithFeeToken({
+      const result = await executeCrossDappBatchWithFeeToken({
         batch,
         account: batchAccount,
         password,
         feePaymentQuoteId,
       });
+      return result.success ? { ...result, txIds: [getCrossDappFeePaymentRequestId(batch)] } : result;
     }
 
     const calls: ERC5792Call[] = batch.entries.map((entry) => ({
@@ -99,7 +112,7 @@ export async function handleConfirmCrossDappBatch(
       value: outerBatchTx.value,
       chainId: batch.chainId,
     };
-    const historyId = `cross-dapp-batch-${Date.now()}`;
+    const historyId = `cross-dapp-batch-${batch.createdAt}:${crypto.randomUUID()}`;
     await addTxToHistory({
       id: historyId,
       status: "processing",
@@ -122,6 +135,7 @@ export async function handleConfirmCrossDappBatch(
       ship = await shipCrossDappBatchBankr(batch, tx, password);
     } else {
       ship = await shipCrossDappBatchLocal({
+        eligibility,
         accountId: batchAccount.id,
         accountAddress: batchAccount.address as `0x${string}`,
         accountType: batch.accountType,
@@ -136,13 +150,14 @@ export async function handleConfirmCrossDappBatch(
         },
       });
     }
-    return publishCrossDappBatchShipResult({
+    const result = await publishCrossDappBatchShipResult({
       historyId,
       callCount: calls.length,
       batch,
       ship,
       fanOut: createCrossDappBatchFanOut(batch),
     });
+    return result.success ? { ...result, txIds: [historyId] } : result;
   } finally {
     finishCrossDappBatchProcessing();
   }

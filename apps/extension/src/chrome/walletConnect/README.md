@@ -6,7 +6,7 @@ compatibility family. Review implementation in this order:
 1. `requestValidation.ts`, `sessionPolicy.ts` — bounded request, CAIP, method,
    account, and metadata policy without SDK ownership. `signatureMethodPolicy.ts`
    rejects deprecated signature methods before pending-request preparation.
-2. `storage.ts`, `protocol.ts`, `outbox.ts` — durable remote-request claims,
+2. `storage.ts`, `protocol.ts`, `batchDecision.ts`, `outbox.ts` — durable remote-request claims,
    batch submission tracking, first terminal responses, and replay/removal ordering.
 3. `pendingRequests.ts`, `batchRequests.ts`, `rpcRequests.ts` — transaction,
    signature, ERC-5792, and safe RPC method adapters.

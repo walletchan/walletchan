@@ -1,3 +1,4 @@
+import { isTransactionBroadcastRejected } from "../../localSigning/broadcastRejection";
 import { eoaExecutionSigner, type EoaSigningMaterial } from "../../eoaExecution/signer";
 import { assertLocalAccountEffectBinding } from "../../accounts/localEffectBoundary";
 import {
@@ -31,6 +32,7 @@ export async function broadcastSwapTxLocal(
   txHash?: string;
   error?: string;
   broadcastUncertain?: boolean;
+  rejected?: true;
 }> {
   const abortController = new AbortController();
   activeAbortControllers.set(txId, abortController);
@@ -87,7 +89,7 @@ export async function broadcastSwapTxLocal(
           txHash,
           broadcastUncertain: result.broadcastUncertain === true,
         });
-        startReceiptPolling(txId, txHash, pending.tx.chainId);
+        startReceiptPolling(txId, txHash, pending.tx.chainId, result.signedGasLimit);
       }
     } else {
       await updateTxInHistory(txId, {
@@ -108,6 +110,7 @@ export async function broadcastSwapTxLocal(
       startReceiptPolling(txId, submittedHash, pending.tx.chainId);
       return { success: false, txHash: submittedHash, error: "Submitted, but history update failed. Check Activity." };
     }
+    if (isTransactionBroadcastRejected(error)) return { success: false, rejected: true, error: error.message };
     await handleTransactionFailure(txId, pending, errorMessage).catch(() => undefined);
     return { success: false, error: errorMessage };
   } finally {

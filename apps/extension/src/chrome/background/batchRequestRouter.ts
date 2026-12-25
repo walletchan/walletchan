@@ -2,11 +2,9 @@
 export const BACKGROUND_BATCH_REQUEST_MESSAGE_TYPES = [
   "walletGetCapabilities",
   "walletSendCalls",
-  "walletGetCallsStatus",
-  "walletShowCallsStatus",
+  "walletGetCallsStatus", "walletShowCallsStatus",
   "getPendingBatchTxRequests",
-  "confirmBatchTransactionAsync",
-  "confirmBatchTransactionAsyncPK",
+  "confirmBatchTransactionAsync", "confirmBatchTransactionAsyncPK",
   "rejectBatchTransaction",
   "splitBatchIntoIndividualTxs",
   "removeCallFromPendingBatch",
@@ -20,7 +18,7 @@ export type BackgroundBatchRequestRouteResult =
 
 export type BackgroundBatchRequestDependencies = {
   authorizeConnectedDappRequest: (sender: chrome.runtime.MessageSender) => Promise<any>;
-  siteRequestAccount: (origin: string, address?: string) => Promise<any>;
+  siteRequestAccount: (origin: string, address?: string, tabId?: number) => Promise<any>;
   handleWalletGetCapabilities: (...args: any[]) => Promise<any>;
   handleWalletSendCalls: (...args: any[]) => Promise<any>;
   handleWalletGetCallsStatus: (...args: any[]) => Promise<any>;
@@ -125,7 +123,7 @@ export function createBackgroundBatchRequestMessageRouter(
           }
           const account =
             typeof sender.tab?.id === "number"
-              ? await dependencies.siteRequestAccount(authorization.origin, message.address)
+              ? await dependencies.siteRequestAccount(authorization.origin, message.address, sender.tab.id)
               : undefined;
           const result = !account ? {} : await dependencies.handleWalletGetCapabilities(
             message.address,
@@ -250,7 +248,13 @@ export function createBackgroundBatchRequestMessageRouter(
             bundleId: message.bundleId,
             action: "confirm",
             resolve: (bundleId) =>
-              dependencies.handleConfirmBatchTransactionPK(
+              message.gasTankQuoteId !== undefined
+              ? import("../gasTank/groupReview").then(({confirmGroup}) => {
+                  if (message.forceInclusion || message.feePaymentToken !== "native" || message.feePaymentQuoteId ||
+                      message.group?.kind !== "batch") throw Error("Invalid refill");
+                  return confirmGroup(bundleId,message.gasTankQuoteId,message.group,message.gasEstimates,message.functionNames);
+                })
+              : dependencies.handleConfirmBatchTransactionPK(
                 bundleId,
                 message.password,
                 message.tabId,

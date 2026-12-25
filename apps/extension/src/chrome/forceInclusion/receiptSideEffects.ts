@@ -73,6 +73,12 @@ export async function maybeAdvanceSplitBundle(
   receipt?: any,
 ): Promise<void> {
   const tx = await getTxById(txId);
+  if (tx?.gasTank && txHash && tx.txHash === txHash) {
+    const { settleSubmittedBundles } = await import("../batch/bundleStatusStorage");
+    const { toBundleReceipt } = await import("../history/receiptTransport");
+    await settleSubmittedBundles([tx], receipt && typeof receipt.gasUsed === "string"
+      ? toBundleReceipt(receipt) : undefined).catch(error => console.warn("[receipt] bundle sync failed",error));
+  }
   if (!tx?.parentBundleId || tx.bundleIndex === undefined) return;
   const { advanceSplitBundle } = await import("./splitBatchSequencer");
   await advanceSplitBundle({

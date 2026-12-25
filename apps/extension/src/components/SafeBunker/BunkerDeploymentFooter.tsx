@@ -12,7 +12,7 @@ import { BunkerGasFields } from "./GasFields";
 /** Shared deployment controls for network setup and an existing pending deployment. */
 export function BunkerDeploymentFooter({ view, chainId, onViewChange, onActivated, disabled = false, preparing = false, onBusyChange }: {
   view: BunkerAccountView | null; chainId: number; onViewChange: (view: BunkerAccountView) => void;
-  onActivated: (accountId: string) => void; disabled?: boolean; preparing?: boolean; onBusyChange?: (busy: boolean) => void;
+  onActivated: (accountId: string, txId?: string) => void; disabled?: boolean; preparing?: boolean; onBusyChange?: (busy: boolean) => void;
 }) {
   const nativePriceUsd = useNativePriceUsd(chainId);
   const [payer, setPayer] = useState("");
@@ -49,7 +49,7 @@ export function BunkerDeploymentFooter({ view, chainId, onViewChange, onActivate
   };
   const accept = (next: BunkerAccountView) => {
     if (!mounted.current) return;
-    if (next.deploymentHash || next.deployed && !next.archived) onActivated(next.id);
+    if (next.deploymentHash || next.deployed && !next.archived) onActivated(next.id, next.deploymentHash ? `bunker-deployment:${next.id}:${next.deploymentHash}` : undefined);
     else onViewChange(next);
   };
   const submit = async () => {
@@ -78,7 +78,7 @@ export function BunkerDeploymentFooter({ view, chainId, onViewChange, onActivate
     </VStack>}
     {view?.deploymentHash && gas && <Button variant="secondary" isDisabled={busy || disabled} onClick={() => void run(async () => {
       await bunkerCommand({ type: "deploySafeBunker", id, payerId: payer, gas, remember: false });
-      if (mounted.current) onActivated(view.id);
+      if (mounted.current) accept(view);
     })}>Retry exact deployment</Button>}
     {error && <Text role="alert" color="status.error.emphasis" fontSize="sm">{error}</Text>}
   </VStack>} primaryAction={<Button variant="brand" isLoading={busy} isDisabled={disabled || !view || needsEstimate && !gasReady}

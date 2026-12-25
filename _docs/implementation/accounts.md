@@ -12,6 +12,77 @@ still lead to the upgrade notice. Background master authorization, auth-epoch
 checks, and secret-operation locks remain authoritative; no secret storage,
 message type, signing path, or reveal permission changes.
 
+## Gas Tank funding, refills, recovery and withdrawals
+
+Each seed supports multiple indexed Gas Tanks. Browsing selects the tank for management.
+Refills require one explicit local assignment per EVM address across chains.
+Seed accounts, imported keys and hardware wallets use their assigned tank even
+when viewing another. Names, permissions and refill preferences are local.
+First top up creates a phrase when none exists, uses a sole phrase directly, or
+offers a choice for an empty tank with no activity. Backup reminders never block use.
+Home and Settings → Gas Tank share creation, renaming and account access.
+Switching the viewed tank leaves funds and permissions unchanged. Unassigned
+senders see a consent drawer before their first refill quote. Cancel preserves
+the prior payment method. Moving a member requires explicit confirmation. Each derived
+address has its own balance and recent activity. Restoring the same phrase recovers
+the address and funds. History is local and subject to normal retention. Base may be hidden in Networks.
+
+Top up and Withdraw default to the first eligible member in wallet order, or
+start unselected. Non-member addresses get a linkability warning. Only explicit
+consent adds or moves a member. A non-member swap or bridge needs Continue
+before the provider sees both endpoints.
+
+The funding account can differ from the active account. Changing
+the payer or asset keeps the same Gas Tank destination. Base USDC goes
+directly to the tank. Other supported assets require swap or bridge review.
+Bridge top-ups follow the regular Socket route order. The worker verifies
+the tank’s Base USDC receipt before reporting delivery. The source and tank addresses
+can be publicly linked.
+
+For ordinary single transactions Ledger, Keycard Shell, Trezor and GridPlus
+sign on the device before the refill. Keep the signing surface open through
+approval. Once the request enters Activity, the device can disconnect.
+The worker rechecks nonce, fees and authorization after delivery and
+broadcasts the exact approved bytes. Locking the wallet keeps the signed request
+available until its original deadline. A browser restart discards the approval.
+After delivery, a failed RPC read or lagging balance or nonce triggers another
+check within that deadline. The worker never replays the refill. A failed
+queue handoff removes the unsent Activity row so the prompt can be retried.
+
+Local seed and imported-key accounts can select Gas Tank on supported mainnets for
+ordinary transactions, WalletConnect sends, swaps, bridges and single or
+atomic wallet_sendCalls. Review separate calls individually using Split.
+A cross-dapp batch uses one refill and shares its atomic transaction hash
+with every source. Sequential swaps and bridges also use one refill. Each
+step waits for the previous receipt. If a later step fails or expires,
+completed steps, including token approvals, remain onchain. Retry opens a
+fresh review. Local swap reviews expire after 90 seconds or earlier if the
+route expires first. Clearing Activity preserves active refills and their
+prerequisite transactions until the worker releases the job.
+The $0.50, $1 and custom USD preferences are minimums. An explicit selection refills
+even if the sender has gas. Higher maximum gas shortfalls round up to cents
+and appear before confirmation. Refill quotes last up to 60 seconds, subject
+to provider and route deadlines. The tank funds the original sender. The original account still signs the
+transaction. The worker can finish after the popup closes. A new browser
+session requires a fresh transaction request. Base swaps use an exact
+Permit2 approval and reserve up to $0.05 for Base gas in addition to the
+Relay quote. The combined fee limit is $0.10.
+
+The withdrawal form sends native USDC on Base and pays the network fee
+in USDC through Pimlico. Max reserves the maximum quoted charge, so a
+smaller actual fee can leave USDC behind. The first withdrawal or Base refill from an
+undelegated tank authorizes the official WalletChan delegate on Base.
+This persists independently of the selected ordinary account.
+
+To recover independently, use an offline BIP39/BIP32 tool supporting custom
+Ethereum paths. Use the original 12 words, empty BIP39 passphrase and exact
+path `m/44'/60'/1195463508'/1'/index'` (all hardened). For the first tank this
+is `HDNodeWallet.fromPhrase(phrase, "", "m/44'/60'/1195463508'/1'/0'").address`.
+Check native USDC on Base. The worker supports explicit recovery by index
+and discovery in pages of up to ten independent balance reads. Discovery skips
+empty addresses and never switches the active tank. Ordinary transfers from an
+independently recovered wallet require Base ETH. Keep the phrase offline.
+
 ## Account Types
 
 ### Send entry selection

@@ -8,8 +8,10 @@
   "exports": {
     ".": "./index.ts",
     "./theme": "./theme/tokens.ts",
+    "./polygonPol": "./src/polygonPol.ts",
     "./contracts": "./src/contracts.ts",
     "./feeTiers": "./src/feeTiers.ts",
+    "./gasTank": "./src/gasTank.ts",
     "./bungee": "./src/bungee.ts",
     "./assets/*": "./assets/*",
     "./privacy/aspPolicy": "./src/privacy/aspPolicy.ts",

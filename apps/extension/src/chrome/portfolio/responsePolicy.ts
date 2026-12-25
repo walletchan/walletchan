@@ -1,3 +1,4 @@
+import { normalizePolygonPol } from "@walletchan/shared/polygonPol";
 import type {
   DefiAsset,
   DecodedPortfolioResponse,
@@ -22,6 +23,8 @@ const MAX_PRESERVED_NATIVE_TOKENS = 64;
 interface BoundedTokens {
   tokens: PortfolioToken[];
   candidateCount: number;
+  removedPolCount: number;
+  removedPolUsd: number;
   omittedTokenCount: number;
   omittedTokenValueUsd: number;
   omittedTokenValueUsdByChain: Record<string, number>;
@@ -56,9 +59,9 @@ function positiveSafeInteger(value: unknown): number | null {
 }
 
 /** Net DeFi/portfolio values may be negative; individual asset legs stay positive. */
-export function finiteSignedUsd(value: unknown): number {
+export function finiteSignedUsd(value: unknown, duplicateUsd = 0): number {
   return typeof value === "number" && Number.isFinite(value)
-    ? Math.max(-MAX_USD_VALUE, Math.min(value, MAX_USD_VALUE))
+    ? Math.max(-MAX_USD_VALUE, Math.min(value - duplicateUsd, MAX_USD_VALUE))
     : 0;
 }
 
@@ -214,7 +217,9 @@ export function boundPortfolioTokens(
     if (!current || token.valueUsd > current.valueUsd) unique.set(key, token);
   }
 
-  const ranked = Array.from(unique.values()).sort(
+  const { tokens: holdings, removedUsd } = normalizePolygonPol(Array.from(unique.values()));
+  const removedPolCount = unique.size - holdings.length;
+  const ranked = holdings.sort(
     (a, b) => b.valueUsd - a.valueUsd,
   );
   const selected = new Map<string, PortfolioToken>();
@@ -242,8 +247,10 @@ export function boundPortfolioTokens(
 
   return {
     tokens,
-    candidateCount: value.length,
-    omittedTokenCount: Math.max(0, value.length - tokens.length),
+    candidateCount: value.length - removedPolCount,
+    removedPolCount,
+    removedPolUsd: removedUsd,
+    omittedTokenCount: Math.max(0, value.length - removedPolCount - tokens.length),
     omittedTokenValueUsd,
     omittedTokenValueUsdByChain,
   };
@@ -279,7 +286,7 @@ export function decodePortfolioResponse(payload: unknown): DecodedPortfolioRespo
   }
 
   const reportedCount = boundedCount(payload.tokenCount);
-  const tokenCount = Math.max(reportedCount ?? 0, bounded.candidateCount);
+  const tokenCount = Math.max((reportedCount ?? 0) - bounded.removedPolCount, bounded.candidateCount);
   const reportedOmittedCount = boundedCount(payload.omittedTokenCount) ?? 0;
   const omittedTokenCount = Math.max(
     reportedOmittedCount + bounded.omittedTokenCount,
@@ -296,7 +303,7 @@ export function decodePortfolioResponse(payload: unknown): DecodedPortfolioRespo
   return {
     tokens: bounded.tokens,
     defiPositions,
-    totalValueUsd: finiteSignedUsd(payload.totalValueUsd),
+    totalValueUsd: finiteSignedUsd(payload.totalValueUsd, bounded.removedPolUsd),
     tokenCount,
     omittedTokenCount,
     omittedTokenValueUsd:

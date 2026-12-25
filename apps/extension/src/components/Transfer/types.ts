@@ -21,7 +21,7 @@ export interface TokenTransferProps {
   accounts?: Account[];
   selectableChainIds?: ReadonlySet<number>;
   onBack: () => void;
-  onTransferInitiated: (sponsored?: boolean) => void;
+  onTransferInitiated: (sponsored?: boolean, txId?: string) => void;
 }
 
 export interface SponsoredTransferFailure {
