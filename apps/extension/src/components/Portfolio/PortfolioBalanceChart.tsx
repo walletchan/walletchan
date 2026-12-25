@@ -2,6 +2,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -17,11 +18,16 @@ import {
 import { RepeatIcon, ViewIcon, ViewOffIcon } from "@chakra-ui/icons";
 import { keyframes } from "@emotion/react";
 import NumberFlow, { type Format } from "@number-flow/react";
-import type { PortfolioChartSnapshot } from "./usePortfolioChartSnapshots";
+import { recentChartSnapshots } from "@/chrome/portfolio/snapshotHistory";
+import { MIN_CHART_SNAPSHOTS } from "@/components/portfolioChartPath";
+import { HeatmapAccount, HeatmapButton } from "./Heatmap/HeatmapButton";
+import { usePortfolioChartSnapshots, type PortfolioChartSnapshot } from "./usePortfolioChartSnapshots";
 import PortfolioChart from "@/components/PortfolioChart";
 import { formatUsd as formatUsdShared } from "@/lib/currencyFormatUtils";
 
 interface PortfolioBalanceChartProps {
+  account?: import("@/chrome/types").Account;
+  bundleIdentity?: ReactNode;
   snapshots?: ReadonlyArray<PortfolioChartSnapshot>;
   address: string;
   totalValueUsd: number;
@@ -64,6 +70,8 @@ function BalanceAge({ fetchedAt }: { fetchedAt: number }) {
 }
 
 function PortfolioBalanceChart({
+  account,
+  bundleIdentity,
   snapshots,
   address,
   totalValueUsd,
@@ -75,6 +83,11 @@ function PortfolioBalanceChart({
   modeToggle,
   refreshTrigger,
 }: PortfolioBalanceChartProps) {
+  const { snapshots: history, loading: chartLoading } = usePortfolioChartSnapshots({
+    address, suppliedSnapshots: snapshots, refreshTrigger,
+  });
+  const fullHistory = snapshots ?? history;
+  const chartSnapshots = useMemo(() => recentChartSnapshots(fullHistory), [fullHistory]);
   const [refreshPressNonce, setRefreshPressNonce] = useState(0);
   const [isRefreshAnimating, setIsRefreshAnimating] = useState(false);
   const [hoveredChartValue, setHoveredChartValue] = useState<number | null>(
@@ -134,7 +147,9 @@ function PortfolioBalanceChart({
   const portfolioDisplayValue = hoveredChartValue ?? totalValueUsd;
   const isBelowDisplayThreshold =
     portfolioDisplayValue > 0 && portfolioDisplayValue < 0.01;
-  const hasControls = onToggleHideValue !== undefined && onRefresh !== undefined;
+  const heatmapIdentity = account
+    ? <HeatmapAccount account={account} />
+    : chartSnapshots.length >= MIN_CHART_SNAPSHOTS && !chartLoading ? bundleIdentity : null;
 
   return (
     <>
@@ -144,8 +159,9 @@ function PortfolioBalanceChart({
             Portfolio balance
           </Text>
           {modeToggle}
+          {fetchedAt != null && <BalanceAge fetchedAt={fetchedAt} />}
         </HStack>
-        <HStack mt={0.5} spacing={2} align="center" flexWrap={fetchedAt ? "wrap" : undefined}>
+        <HStack mt={0.5} spacing={2} align="center" flexWrap="wrap">
           {loading && !totalValueUsd ? (
             <Skeleton h="34px" w="150px" />
           ) : (
@@ -183,8 +199,8 @@ function PortfolioBalanceChart({
               )}
             </Text>
           )}
-          {hasControls && (
-            <HStack spacing={0} align="center">
+          {onToggleHideValue && (
+            <HStack spacing={0} align="center" flex={heatmapIdentity ? "1 0 104px" : undefined}>
               <IconButton
                 aria-label={
                   hideValue
@@ -199,7 +215,7 @@ function PortfolioBalanceChart({
                 color="fg.secondary"
                 onClick={onToggleHideValue}
               />
-              <IconButton
+              {onRefresh && <IconButton
                 aria-label="Refresh portfolio"
                 icon={
                   <RepeatIcon
@@ -232,18 +248,21 @@ function PortfolioBalanceChart({
                   }
                   void onRefresh();
                 }}
-              />
+              />}
+              {heatmapIdentity && (
+                <HeatmapButton key={account?.id ?? address} identity={heatmapIdentity} history={fullHistory}
+                  hidden={hideValue} onToggle={onToggleHideValue} />
+              )}
             </HStack>
           )}
-          {fetchedAt != null && <BalanceAge fetchedAt={fetchedAt} />}
         </HStack>
       </Box>
 
       <PortfolioChart
-        snapshots={snapshots}
+        snapshots={chartSnapshots}
+        loading={chartLoading}
         address={address}
         hideValue={hideValue}
-        refreshTrigger={refreshTrigger}
         onHoverValueChange={handleChartHoverValueChange}
       />
     </>

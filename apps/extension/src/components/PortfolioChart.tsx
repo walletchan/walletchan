@@ -7,22 +7,19 @@ import {
   useCallback,
 } from "react";
 import { Box, HStack, Skeleton, Text } from "@chakra-ui/react";
-import {
-  usePortfolioChartSnapshots,
-  type PortfolioChartSnapshot,
-} from "@/components/Portfolio/usePortfolioChartSnapshots";
+import type { PortfolioChartSnapshot } from "@/components/Portfolio/usePortfolioChartSnapshots";
 import { usePortfolioChartHoverMetrics } from "@/components/Portfolio/usePortfolioChartHoverMetrics";
 import { isDarkThemeId, useTheme } from "@/theme";
 import { formatAbsoluteTimestamp } from "@/lib/timeFormatUtils";
 import PortfolioChartDither from "@/components/PortfolioChartDither";
-import { buildPortfolioChartPath, smoothPortfolioChartPoints } from "@/components/portfolioChartPath";
+import { buildPortfolioChartPath, MIN_CHART_SNAPSHOTS, smoothPortfolioChartPoints } from "@/components/portfolioChartPath";
 import { playInteractionSound } from "@/sounds/soundManager";
 
 interface PortfolioChartProps {
   address: string;
-  snapshots?: ReadonlyArray<PortfolioChartSnapshot>;
+  snapshots: ReadonlyArray<PortfolioChartSnapshot>;
   hideValue?: boolean;
-  refreshTrigger?: number;
+  loading?: boolean;
   onHoverValueChange?: (value: number | null) => void;
 }
 
@@ -34,18 +31,13 @@ const formatTimestamp = (ts: number): string => formatAbsoluteTimestamp(ts);
 
 function PortfolioChart({
   address,
-  snapshots: suppliedSnapshots,
+  snapshots,
   hideValue,
-  refreshTrigger = 0,
+  loading = false,
   onHoverValueChange,
 }: PortfolioChartProps) {
   const { themeId, tokens } = useTheme();
   const isDarkTheme = isDarkThemeId(themeId);
-  const { snapshots, loading } = usePortfolioChartSnapshots({
-    address,
-    suppliedSnapshots,
-    refreshTrigger,
-  });
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const containerRectRef = useRef<DOMRect | null>(null);
@@ -58,7 +50,7 @@ function PortfolioChart({
   } = usePortfolioChartHoverMetrics(snapshots.length);
 
   const { path, areaPath, change, changePercent, points, dayTicks } = useMemo(() => {
-    if (snapshots.length < 2)
+    if (snapshots.length < MIN_CHART_SNAPSHOTS)
       return { path: "", areaPath: "", change: 0, changePercent: 0, points: [], dayTicks: [] };
 
     const first = snapshots[0];
@@ -177,7 +169,7 @@ function PortfolioChart({
     );
   }
 
-  if (snapshots.length < 2) return null;
+  if (snapshots.length < MIN_CHART_SNAPSHOTS) return null;
 
   const isPositive = change >= 0;
   const lineColor = isPositive

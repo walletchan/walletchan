@@ -95,7 +95,7 @@ test("Private home retains its verified balance and chart while background refre
   const [privateHomeSource, operationsSource, chartSource, chartSnapshotsSource, lockSource] = await Promise.all([
     readFile(new URL("../../src/app/home/PrivatePortfolioHome.tsx", import.meta.url), "utf8"),
     readFile(new URL("../../src/components/Shield/hooks/useShieldOperations.ts", import.meta.url), "utf8"),
-    readFile(new URL("../../src/components/PortfolioChart.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../../src/components/Portfolio/PortfolioBalanceChart.tsx", import.meta.url), "utf8"),
     readFile(new URL("../../src/components/Portfolio/usePortfolioChartSnapshots.ts", import.meta.url), "utf8"),
     readFile(new URL("../../src/app/hooks/useManualWalletLock.ts", import.meta.url), "utf8"),
   ]);
@@ -126,7 +126,8 @@ test("Private home retains its verified balance and chart while background refre
     chartSnapshotsSource,
     /useState\(suppliedSnapshots === undefined\)/,
   );
-  assert.match(chartSource, /usePortfolioChartSnapshots/);
+  assert.match(chartSource, /usePortfolioChartSnapshots\(/);
+  assert.match(privateHomeSource, /snapshots=\{shield\.series\.snapshots\}/);
 });
 
 test("Private chart hover hides the current shielded amount without collapsing its row", async () => {

@@ -1,3 +1,5 @@
+export const MIN_CHART_SNAPSHOTS = 2;
+
 export interface ChartPoint {
   x: number;
   y: number;

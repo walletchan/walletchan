@@ -1,5 +1,6 @@
+import { BundleSkeleton } from "./BundleSkeleton";
 import { useEffect, useMemo, useState } from "react";
-import { Button, HStack, Spinner, Text, VStack } from "@chakra-ui/react";
+import { Button, HStack, Text, VStack } from "@chakra-ui/react";
 import { AddIcon } from "@chakra-ui/icons";
 import { isAddress } from "viem";
 import type { Account } from "@/chrome/types";
@@ -111,7 +112,7 @@ export default function PortfolioBundle({ accounts, onStake }: {
             Couldn’t load bundles. <Button onClick={() => window.location.reload()}>Retry</Button>
           </Text>
         ) : !items ? (
-          <Spinner />
+          <BundleSkeleton stage="bundles" />
         ) : editor ? (
           <BundleEditor
             key={editor === "new" ? "new" : (editor?.id ?? "empty")}
@@ -150,6 +151,7 @@ export default function PortfolioBundle({ accounts, onStake }: {
               bundle={bundle}
               session={session}
               ownerIdentity={ownerIdentity}
+              ownerAvatar={ownerAvatar}
             />
           </VStack>
         )}

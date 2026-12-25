@@ -6,6 +6,7 @@ shared `components/` root. The historical
 `Holdings/TokenHoldings.tsx` and its public prop/state types.
 
 - `PortfolioFilters.tsx` shares the network picker and search controls between Home and Portfolio Bundle.
+- `Heatmap/` owns the public account calendar, UTC balance changes and month/year navigation.
 - `Bundle/` owns the full-tab address editor, Legend access check, paced refresh, aggregate model and expandable balances. `Bundle/demo.ts` supplies the offline sample for the shared overview.
 - `Holdings/` owns the assets/DeFi holdings controller, cache adapter, derived
   display model, rows, and list presentation.

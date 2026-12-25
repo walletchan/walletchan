@@ -1,12 +1,4 @@
-/**
- * Portfolio Snapshot Storage
- * Records totalValueUsd snapshots per address for future holdings chart.
- */
-
-interface HoldingsSnapshot {
-  timestamp: number; // Unix ms
-  totalValueUsd: number;
-}
+import { appendSnapshot, type HoldingsSnapshot } from "./snapshotHistory";
 
 interface SnapshotStore {
   [address: string]: HoldingsSnapshot[];
@@ -14,8 +6,6 @@ interface SnapshotStore {
 
 const STORAGE_KEY = "portfolioSnapshotsV2";
 const LEGACY_STORAGE_KEY = "portfolioSnapshots";
-const MIN_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
-const MAX_AGE_MS = 8 * 24 * 60 * 60 * 1000; // 8 days
 
 async function purgeLegacySnapshots(): Promise<void> {
   try {
@@ -28,7 +18,7 @@ async function purgeLegacySnapshots(): Promise<void> {
 /**
  * Record a portfolio value snapshot for an address.
  * Skips if the last snapshot is less than 1 hour old.
- * Prunes entries older than 8 days.
+ * Retains the final snapshot per older UTC day for the heatmap.
  */
 export async function recordSnapshot(
   address: string,
@@ -44,20 +34,9 @@ export async function recordSnapshot(
   const store: SnapshotStore = data[STORAGE_KEY] || {};
   const snapshots = store[key] || [];
 
-  const now = Date.now();
-
-  // Skip if last snapshot is too recent
-  if (!options.force && snapshots.length > 0) {
-    const last = snapshots[snapshots.length - 1];
-    if (now - last.timestamp < MIN_INTERVAL_MS) return false;
-  }
-
-  // Prune entries older than 8 days
-  const cutoff = now - MAX_AGE_MS;
-  const pruned = snapshots.filter((s) => s.timestamp >= cutoff);
-  pruned.push({ timestamp: now, totalValueUsd });
-
-  store[key] = pruned;
+  const history = appendSnapshot(snapshots, { timestamp: Date.now(), totalValueUsd }, options.force);
+  if (!history) return false;
+  store[key] = history;
   await chrome.storage.local.set({ [STORAGE_KEY]: store });
   return true;
 }

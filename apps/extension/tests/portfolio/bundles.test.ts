@@ -6,6 +6,7 @@ import {
   type PortfolioResponse,
   type PortfolioToken,
 } from "../../src/chrome/portfolio/api";
+import { recentChartSnapshots } from "../../src/chrome/portfolio/snapshotHistory";
 import { appendPoint, normalizeAddresses } from "../../src/chrome/portfolio/bundles";
 import { aggregateBundle, filterBundlePositions, filterBundleTokens } from "../../src/components/Portfolio/Bundle/model";
 import {
@@ -75,7 +76,21 @@ test("history is hourly and a stale refresh cannot record under changed membersh
   assert.equal(appendPoint(next, "1", b, 100, 4_000_000), undefined);
   assert.equal(appendPoint(next, "1", a, 100, 59_000), undefined);
   assert.equal(appendPoint(next, "1", a, 100, 4_000_000)?.[0].history.length, 2);
-  assert.equal(appendPoint(next, "1", a, 100, 9 * 86400000)?.[0].history.length, 1);
+  assert.equal(appendPoint(next, "1", a, 100, 9 * 86400000)?.[0].history.length, 2);
+});
+
+test("bundle heatmaps retain 400 days while the chart only uses the last eight", () => {
+  const day = 86_400_000;
+  const now = Date.UTC(2026, 11, 25);
+  const history = [401, 400, 399, 20, 20, 20, 19, 19, 8, 8, 1].map((age, i) => ({
+    timestamp: now - age * day + (i === 1 ? 0 : i * 3_600_000),
+    totalValueUsd: i,
+  }));
+  const items = [{ id: "1", name: "Bundle", addresses: [a], history }];
+  const saved = appendPoint(items, "1", a, 11, now)![0].history;
+  assert.deepEqual(saved.map(p => p.totalValueUsd), [1, 2, 3, 5, 7, 8, 9, 10, 11]);
+  assert.deepEqual(recentChartSnapshots(saved).map(p => p.totalValueUsd), [8, 9, 10, 11]);
+  assert.equal(history.length, 11);
 });
 
 test("cache paints first, successes are reused and only failures retry", async () => {
