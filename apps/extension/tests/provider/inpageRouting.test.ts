@@ -234,11 +234,15 @@ test("inpage provider preserves request/result correlation and discovery", async
 
     assert.equal(setWindowEthereum(provider), true);
     assert.equal(fakeWindow.ethereum, provider);
+    assert.equal("isMetaMask" in fakeWindow.ethereum, false);
     announceProvider();
     const announcement = dispatched.find(
       (event) => event.type === "eip6963:announceProvider",
     );
     assert.equal(announcement.detail.provider, provider);
+    // Flag-first pickers otherwise route WalletChan through the MetaMask SDK.
+    assert.equal("isMetaMask" in announcement.detail.provider, false);
+    assert.equal(announcement.detail.info.name, "WalletChan");
     assert.equal(announcement.detail.info.rdns, "com.walletchan");
 
     deliver({ type: "accountsChanged", msg: { accounts: [] } });
