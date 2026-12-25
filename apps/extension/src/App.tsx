@@ -181,6 +181,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
   const [pendingAddChainRequest, setPendingAddChainRequest] = useState<PendingAddChainRequest | null>(null);
   const [pendingDappConnectionRequest, setPendingDappConnectionRequest] = useState<PendingDappConnectionRequest | null>(null);
   const [activeDappContext, setActiveDappContext] = useState<ActiveDappConnectionContext | null>(null);
+  const [portfolioFilterChainId, setPortfolioFilterChainId] = useState<number | null>(null);
   const [homeChainBalances, setHomeChainBalances] = useState<ReadonlyMap<number, number>>(new Map());
   const [homeChainBalancesHidden, setHomeChainBalancesHidden] = useState(false);
   const {
@@ -3441,7 +3442,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
               accounts={accounts}
               activeAccount={activeAccount}
               selectedChain={selectedChain}
-              preferredExplorerChainId={connectedDappChainId}
+              preferredExplorerChainId={connectedDappChainId ?? portfolioFilterChainId ?? undefined}
               visibleChains={visibleChains}
               onAccountSelect={handleAccountSwitch}
               onAddAccount={() => setView("addAccount")}
@@ -3479,6 +3480,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
                     : null
                 }
                 chainRelinkRequest={portfolioChainRelinkRequest}
+                onChainFilterChange={setPortfolioFilterChainId}
                 onChainBalancesChange={handleHomeChainBalancesChange}
                 onHideTokens={() => setView("hideTokens")}
                 modeToggle={walletModeToggle}

@@ -68,6 +68,7 @@ interface PortfolioTabsProps {
   modeToggle?: ReactNode;
   quickActions?: ReactNode;
   activitySupplement?: (filterChainId: number | null, onVisibilityChange: (visible: boolean) => void) => ReactNode;
+  onChainFilterChange?: (chainId: number | null) => void;
   onChainBalancesChange?: (
     totals: ReadonlyMap<number, number>,
     hidden: boolean,
@@ -77,7 +78,7 @@ interface PortfolioTabsProps {
 /** Delay before refreshing balances after onchain tx confirmation (ms) */
 const POST_CONFIRM_REFRESH_DELAY = 3000;
 
-export default function PortfolioTabs({ address, accounts = [], connectedDappChainId = null, connectedDappTabId = null, chainRelinkRequest = null, initialActivityView, activityTabTrigger = 0, holdingsTabTrigger = 0, refreshTrigger = 0, onTokenClick, onSwapClick, onRpcIssuesChange, onTransactionClick, modeToggle, quickActions, activitySupplement, onChainBalancesChange, onHideTokens }: PortfolioTabsProps) {
+export default function PortfolioTabs({ address, accounts = [], connectedDappChainId = null, connectedDappTabId = null, chainRelinkRequest = null, initialActivityView, activityTabTrigger = 0, holdingsTabTrigger = 0, refreshTrigger = 0, onTokenClick, onSwapClick, onRpcIssuesChange, onTransactionClick, modeToggle, quickActions, activitySupplement, onChainFilterChange, onChainBalancesChange, onHideTokens }: PortfolioTabsProps) {
   // On (re)mount, default to whichever tab was most recently requested by the parent.
   // activityTabTrigger increments after a tx is initiated; holdingsTabTrigger
   // increments when the user backs out of send/swap without submitting.
@@ -101,6 +102,9 @@ export default function PortfolioTabs({ address, accounts = [], connectedDappCha
     createPortfolioChainFilterState(connectedDappChainId),
   );
   const filterChainId = chainFilterState.filterChainId;
+  useEffect(() => {
+    onChainFilterChange?.(filterChainId);
+  }, [filterChainId, onChainFilterChange]);
   const [hasSupplementalActivity, setHasSupplementalActivity] = useState(false);
   const [assetSearchQuery, setAssetSearchQuery] = useState<string | null>(null);
   const { unifyBalances, setUnifyBalances } = useUnifyPortfolioBalances();

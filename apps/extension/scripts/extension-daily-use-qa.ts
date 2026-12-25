@@ -145,20 +145,31 @@ async function testNetworkRoundTrip(page: Page, worker: Worker): Promise<string>
   const walletChain = await worker.evaluate(async () =>
     (await chrome.storage.sync.get("chainName")).chainName,
   );
+  const firstExplorer = async () => {
+    await page.getByLabel(/View active address on Etherscan/).hover();
+    const title = page.getByText("View address on", { exact: true });
+    const name = await title.locator("..").getByRole("link").filter({ hasText: /\S/ }).first().innerText();
+    await page.mouse.move(1, 1);
+    await title.waitFor({ state: "hidden" });
+    return name;
+  };
+  const original = await firstExplorer();
   await page.getByRole("button", { name: "All networks", exact: true }).click();
   await page.getByRole("heading", { name: "Filter by network", exact: true }).waitFor();
-  await page.getByRole("button", { name: /^Ethereum\b/ }).click();
-  const ethereum = page.getByRole("button").filter({ hasText: /^Ethereum$/ });
-  await ethereum.waitFor();
-  await ethereum.click();
+  await page.getByRole("button", { name: /^Base\b/ }).first().click();
+  const base = page.getByRole("button").filter({ hasText: /^Base$/ });
+  await base.waitFor();
+  if (await firstExplorer() !== "Base") throw new Error("Assets filter did not prioritize Base");
+  await base.click();
   await page.getByRole("heading", { name: "Filter by network", exact: true }).waitFor();
   await page.getByRole("button", { name: /^All networks\b/ }).click();
   await page.getByRole("button", { name: "All networks", exact: true }).waitFor();
+  if (await firstExplorer() !== original) throw new Error("All networks did not restore explorer order");
   const walletChainAfter = await worker.evaluate(async () =>
     (await chrome.storage.sync.get("chainName")).chainName,
   );
   if (walletChainAfter !== walletChain) throw new Error("Portfolio filtering changed the wallet signing network");
-  return "All networks → Ethereum → All networks";
+  return "All networks → Base → All networks";
 }
 
 async function testAccountSwitching(page: Page) {
