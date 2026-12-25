@@ -1,3 +1,4 @@
+import { ActivityNote } from "../Activity/ActivityNote";
 import { Box, Grid, HStack, Text } from "@chakra-ui/react";
 import type { SafeProposalRecord } from "@/chrome/safe/types";
 import type { DappOriginDisplay } from "@/lib/dappOriginDisplay";
@@ -190,6 +191,7 @@ export function SafeProposalActivityRow({
             </Text>
           </HStack>
         </HStack>
+        <ActivityNote note={proposal.note} />
       </Grid>
     </ListItem>
   );

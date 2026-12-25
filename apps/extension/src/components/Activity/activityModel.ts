@@ -42,35 +42,32 @@ export interface ActivityPresentation {
   compactValue: string | null;
 }
 
+export function activityDateLabeler(today: Date) {
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const todayKey = today.toDateString();
+  const yesterdayKey = yesterday.toDateString();
+  const formatter = new Intl.DateTimeFormat(undefined, {
+    month: "short", day: "numeric", year: "numeric",
+  });
+  return (createdAt: number) => {
+    const date = new Date(createdAt);
+    const key = date.toDateString();
+    if (key === todayKey) return "Today";
+    if (key === yesterdayKey) return "Yesterday";
+    return Number.isFinite(date.getTime()) ? formatter.format(date) : key;
+  };
+}
+
 /** Group transactions by date label. */
 export function groupActivityByDate<T extends { createdAt: number }>(
   txs: readonly T[],
   today: Date,
 ): ActivityDateGroup<T>[] {
   const groups: Map<string, T[]> = new Map();
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-
-  const formatDate = (date: Date) =>
-    date.toLocaleDateString(undefined, {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  const toDateKey = (date: Date) =>
-    `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-
-  const todayKey = toDateKey(today);
-  const yesterdayKey = toDateKey(yesterday);
-
+  const labelFor = activityDateLabeler(today);
   for (const tx of txs) {
-    const date = new Date(tx.createdAt);
-    const key = toDateKey(date);
-    let label: string;
-    if (key === todayKey) label = "Today";
-    else if (key === yesterdayKey) label = "Yesterday";
-    else label = formatDate(date);
-
+    const label = labelFor(tx.createdAt);
     if (!groups.has(label)) groups.set(label, []);
     groups.get(label)!.push(tx);
   }

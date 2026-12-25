@@ -245,3 +245,23 @@ test("activity routes validate filters and surface history failures", async () =
     error: "Wallet locked while exporting activity",
   });
 });
+
+test("note writes select a known store and report errors without echoing draft text", async () => {
+  const writes: unknown[][] = [];
+  const route = createBackgroundTransactionStatusMessageRouter(dependencies({
+    transactionNote: async (...args: unknown[]) => {
+      writes.push(args);
+      if (args[0] === "missing") throw new Error("private text");
+      return args[2];
+    },
+  }));
+  for (const target of ["request", "history", "safe", "invalid"]) {
+    const capture = responseCapture();
+    route({ type: "transactionNote", target, txId: "tx", note: "note" }, capture.sendResponse);
+    assert.deepEqual(await capture.response, target === "invalid" ? { success: false } : { success: true, note: "note" });
+  }
+  assert.deepEqual(writes, ["request", "history", "safe"].map(target => ["tx", target, "note"]));
+  const error = responseCapture();
+  route({ type: "transactionNote", target: "history", txId: "missing", note: "private text" }, error.sendResponse);
+  assert.deepEqual(await error.response, { success: false });
+});

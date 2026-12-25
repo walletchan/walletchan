@@ -16,6 +16,7 @@ import { getResolvedChainById } from "@/lib/chains";
 import { isDarkThemeId, useIconChipBg, useStripTokens, useTheme } from "@/theme";
 import { omitOuterValueForEip7702 } from "@/chrome/batchTxHandlers";
 import { batchSignerNotice } from "./BatchSignerNotice";
+import { ReviewActions } from "../shared/TransactionNote";
 import { CopyButton } from "@/components/CopyButton";
 import { useBatchPayment } from "./useBatchPayment";
 import { EstimatedChangesHeading } from "@/components/RequestConfirmation/EstimatedChangesHeading";
@@ -243,12 +244,12 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
         title={screenTitle}
         onBack={onBack}
         bg={pageBgColor ?? "surface.base"}
-        trailing={<CopyButton label="Copy batch JSON" value={JSON.stringify(calls.map((call) => ({
+        trailing={<ReviewActions id={batchRequest.id}><CopyButton label="Copy batch JSON" value={JSON.stringify(calls.map((call) => ({
           from: fromAddress,
           to: call.to || null,
           value: call.value && call.value !== "0x0" ? call.value : "0",
           data: call.data || "0x",
-        })), null, 2)} />}
+        })), null, 2)} /></ReviewActions>}
         navigation={!isIntakeValidating && totalCount > 1 ? (
           <QueueNavigation
             currentIndex={currentIndex}

@@ -21,7 +21,7 @@ interface Props {
   filterChainId: number | null;
   chainTotals?: ReadonlyMap<number, number>;
   onSelect: (chainId: number | null) => void;
-  search?: "assets" | "positions";
+  search?: "assets" | "positions" | "activity";
   query: string | null;
   onQuery: (query: string | null) => void;
   children?: ReactNode;
@@ -43,6 +43,7 @@ export function PortfolioFilters({
     : getVisibleChains(networksInfo);
   const selectedChain = visibleChains.find((chain) => chain.chainId === filterChainId);
   const [isChainMenuOpen, setIsChainMenuOpen] = useState(false);
+  const activity = search === "activity";
   const positions = search === "positions";
   const trigger = useRef<HTMLButtonElement>(null);
   const closeSearch = () => {
@@ -82,7 +83,7 @@ export function PortfolioFilters({
           {search && query === null && (
             <IconButton
               ref={trigger}
-              aria-label={positions ? "Search positions" : "Search assets"}
+              aria-label={`Search ${search}`}
               icon={<SearchIcon boxSize="16px" />}
               size="sm"
               variant="ghost"
@@ -103,12 +104,12 @@ export function PortfolioFilters({
           <Input
             autoFocus
             aria-label={
-              positions
+              activity ? "Search activity" : positions
                 ? "Search positions by protocol, position or asset"
                 : "Search assets by token name or symbol"
             }
             placeholder={
-              positions ? "Search protocol, position or asset" : "Search token name or symbol"
+              activity ? "Search activity" : positions ? "Search protocol, position or asset" : "Search token name or symbol"
             }
             value={query}
             onKeyDown={(event) => {
@@ -120,7 +121,7 @@ export function PortfolioFilters({
           />
           <InputRightElement h="full">
             <IconButton
-              aria-label={positions ? "Close position search" : "Close asset search"}
+              aria-label={activity ? "Close activity search" : positions ? "Close position search" : "Close asset search"}
               icon={<CloseIcon boxSize="10px" />}
               size="sm"
               variant="ghost"

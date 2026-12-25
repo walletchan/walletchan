@@ -1,3 +1,4 @@
+import { ActivityNote } from "./ActivityNote";
 import { Box, Grid, HStack, Text } from "@chakra-ui/react";
 import type { CompletedTransaction } from "@/chrome/txHistoryStorage";
 import ShieldComplianceProgress from "@/components/Shield/ShieldComplianceProgress";
@@ -257,6 +258,7 @@ export default function ActivityItem({
           </HStack>
         )}
 
+        <ActivityNote note={tx.note} />
         {forwarding && (
           <HStack gridColumn="1" mt={1} minW={0} spacing={1.5} fontSize="xs" lineHeight="short">
             <Text color="fg.secondary" flexShrink={0}>{forwarding.label}</Text>

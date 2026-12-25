@@ -20,6 +20,7 @@ Review this domain in dependency order:
    missing grouped Send icons from a bounded prefix of saved source transfers.
 5. `repository.ts` — the sole history read/add/update authority and compact
    `txHistoryUpdated` broadcasts.
+   `notes.ts` handles review drafts and locked history edits. `notifications.ts` owns the shared lock key and change broadcasts.
 6. `maintenance.ts` — stale-processing failure and full/per-address cleanup.
    `discard.ts` checks whether a rejected send can safely leave history.
    Restore pending Gas Tank withdrawals from the matching UserOperation journal.

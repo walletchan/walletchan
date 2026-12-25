@@ -33,6 +33,17 @@ documents zkSync Era as non-EVM compatible, so the EVM integration excludes
 chain 324. Transaction Service paths always use EIP-55 checksum addresses
 because the upstream rejects lowercase address path parameters.
 
+Background discovery queries the Transaction Service every two minutes for
+each imported Safe and chain. Worker restarts preserve the alarm. An idle Safe
+gets a full on-chain configuration check once per 24 hours, or when opened if
+the last check is at least two minutes old. Pending local proposals and service
+entries at the current or a future nonce trigger verification on each sync.
+Unexecuted alternatives at consumed nonces do not trigger verification alone.
+An unavailable service does not block local or scheduled verification.
+Only successful on-chain checks advance the persisted per-chain timestamp.
+Configuration notifications for idle Safes can therefore lag by a day.
+Approval, execution and submitted-transaction recovery retain independent checks.
+
 The durable repositories are `safeAccounts`, `safeProposals`, and
 `safeSyncState`. Proposal IDs bind chain, Safe address, and `safeTxHash`, and
 records contain immutable calls/transaction fields, reviewed configuration,

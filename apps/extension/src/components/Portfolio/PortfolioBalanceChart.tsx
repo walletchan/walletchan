@@ -23,6 +23,7 @@ import { MIN_CHART_SNAPSHOTS } from "@/components/portfolioChartPath";
 import { HeatmapAccount, HeatmapButton } from "./Heatmap/HeatmapButton";
 import { usePortfolioChartSnapshots, type PortfolioChartSnapshot } from "./usePortfolioChartSnapshots";
 import PortfolioChart from "@/components/PortfolioChart";
+import { formatRelativeTime } from "@/lib/timeFormatUtils";
 import { formatUsd as formatUsdShared } from "@/lib/currencyFormatUtils";
 
 interface PortfolioBalanceChartProps {
@@ -61,10 +62,9 @@ function BalanceAge({ fetchedAt }: { fetchedAt: number }) {
     const timer = window.setInterval(() => setNow(Date.now()), 15_000);
     return () => window.clearInterval(timer);
   }, []);
-  const minutes = Math.floor((now - fetchedAt) / 60_000);
   return (
     <Text fontSize="xs" color="fg.secondary" title={new Date(fetchedAt).toLocaleString()}>
-      Fetched {minutes < 1 ? "just now" : `${minutes} min${minutes === 1 ? "" : "s"} ago`}
+      Fetched {formatRelativeTime(fetchedAt, now).toLowerCase()}
     </Text>
   );
 }

@@ -32,7 +32,7 @@
 | `pendingSignatureRequests` | No               | Pending signature queue                                 |
 | `pendingBatchTxRequests`   | No               | Pending ERC-5792 queue. A newly pinned row may briefly carry non-actionable `intakeStatus: "validating"`; signing and call mutation fail closed until intake removes it, while terminal rejection may remove it safely. |
 | `pendingUserOperations`    | No               | Bounded transaction/batch/cross-dapp/Safe ERC-4337 recovery records containing only request family/id, UserOperation hash, public sender, chain, timestamp, and—for cross-dapp recovery—a bounded deduplicated list of public transaction/bundle result IDs. No calldata, signature, authorization, paymaster data, credentials, or keys are persisted. Reset clears the key. |
-| `safeProposals`            | No               | Bounded validated Safe proposals, confirmations, public routes, and execution evidence. Token-funded pending execution may add only the deterministic UserOperation hash plus public executor/fee-token metadata; it never stores the UserOperation signature, authorization, quote, paymaster data, private key, or password. |
+| `safeProposals`            | No               | Bounded validated Safe proposals, local notes, confirmations, public routes, and execution evidence. Token-funded pending execution may add only the deterministic UserOperation hash plus public executor/fee-token metadata; it never stores the UserOperation signature, authorization, quote, paymaster data, private key, or password. |
 | `pendingErc7715PermissionRequests` | No        | Pending ERC-7715 delegated-permission prompts pinned to account/origin/chain. Contains requested public authority scope, not private keys. |
 | `erc7715PermissionGrants`  | No               | ERC-7715 grant records with returned context and signed ERC-7710 delegation. This is reusable public authority material and must stay origin/account/chain scoped in all listing UI/API paths. |
 | `dappPermissions`         | No               | Exact-origin grants list approved account IDs in order, with the site’s primary account first. Chrome-attested origin is authoritative; title/favicon are untrusted display metadata. |
@@ -69,6 +69,7 @@
 | `encryptedSessionPassword` | Yes (encrypted)  | Released password-Never migration input only; current unlocks never write it. |
 | `encryptedSessionVaultKey` | Yes (encrypted)  | Released passkey V1/V2 general-key migration input only; current unlocks never write it. |
 | `sessionCredentialKind`    | No               | Released-envelope discriminator used only by migration. |
+| `pendingTransactionNotes` | No | Local review text, up to 2,000 characters per request. The trusted UI can edit history notes. Exports include them. |
 | `sessionId`                | No               | Session identifier (UUID)                                        |
 | `sessionStartedAt`         | No               | Session timestamp (milliseconds since epoch)                     |
 | `autoLockNever`            | No               | Outer consistency marker; authenticated passkey timing remains authoritative |

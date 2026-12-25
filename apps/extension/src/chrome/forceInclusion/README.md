@@ -34,7 +34,8 @@ Receipt ownership:
 - `receiptPolling.ts` owns active-poller deduplication, Flashblocks fast polling,
   exponential backoff, on-demand checks, and restart resumption.
 - `receiptFinalizer.ts` classifies confirmed, pending, ambiguous, and dropped
-  broadcasts. An ambiguous deterministic hash is never declared dropped, and
+  broadcasts. An ambiguous hash stays protected until the 15-minute deadline.
+  A final lookup without a receipt ends tracking as a local timeout, and
   a derived force-inclusion L2 hash is never treated as a mempool transaction.
   A missing ordinary hash can be dropped immediately only when the latest
   account nonce has passed its persisted signed nonce; otherwise the existing

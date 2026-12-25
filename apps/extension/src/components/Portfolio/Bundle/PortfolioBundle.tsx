@@ -37,13 +37,14 @@ export default function PortfolioBundle({ accounts, onStake }: {
   const { ownerIdentity, ownerAvatar } = useBundleOwner(walletAccounts);
   const bundle = items?.find((b) => b.id === selected) ?? items?.[0];
 
+  const bundleName = bundle?.name;
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = bundle ? `${bundle.name} - WalletChan Bundles` : "Bundles - WalletChan";
+    document.title = bundleName ? `${bundleName} - WalletChan Bundles` : "Bundles - WalletChan";
     return () => {
       document.title = previousTitle;
     };
-  }, [bundle?.name]);
+  }, [bundleName]);
 
   useEffect(() => {
     // Keep a bookmarked ID intact until storage has resolved the selection.
@@ -73,7 +74,6 @@ export default function PortfolioBundle({ accounts, onStake }: {
     const changed = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
       if (area !== "local") return;
       if (changes[BUNDLE_KEY]) load();
-      if (changes.accounts || changes.safeAccounts) setRevision(n => n + 1);
     };
     chrome.storage.onChanged.addListener(changed);
     load();
@@ -143,7 +143,7 @@ export default function PortfolioBundle({ accounts, onStake }: {
               </Button>
             </HStack>
             <BundleAccess
-              key={JSON.stringify([bundle.id, bundle.addresses, revision])}
+              key={JSON.stringify([bundle.id, bundle.addresses])}
               accounts={accounts}
               onDemo={eligible => setDemo({ id: bundle.id, eligible })}
               onStake={onStake}

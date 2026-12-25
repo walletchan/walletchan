@@ -126,7 +126,7 @@ export async function prepareLocalForceInclusionBatch(args: {
         l2ChainId: pending.chainId,
         l2Confirmed: false,
       },
-    });
+    }, bundleId);
     attachClearSignedMetaToHistory(
       txId,
       { to: call.to, data: call.data, value: call.value },

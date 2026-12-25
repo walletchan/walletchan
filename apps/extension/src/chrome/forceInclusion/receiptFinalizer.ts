@@ -16,19 +16,20 @@ export function clearReceiptObservationState(txId: string): void {
 export async function checkAndFinalizeReceipt(
   txId: string, txHash: string, chainId: number,
   signedGasLimit?: bigint | string,
-  receiptOnly = false,
+  mode: "normal" | "receiptOnly" | "final" = "normal",
 ): Promise<boolean | null> {
   const rpcUrl = await getRpcUrl(chainId);
-  if (!rpcUrl) return null;
   try {
-    const receipt = await fetchReceipt(rpcUrl, txHash);
-    if (receipt) {
+    const lookup = rpcUrl && fetchReceipt(rpcUrl, txHash);
+    const receipt = lookup && await (mode === "final" ? lookup.catch(() => null) : lookup);
+    if (receipt && rpcUrl) {
       const verified = await (await import("../walletConnectSigner/receipt")).verifyRemoteReceipt(txId, txHash, rpcUrl);
       if (verified !== true) return verified;
       notFoundCounts.delete(txId);
       return applyReceiptToHistory(txId, txHash, chainId, receipt, { rpcUrl, signedGasLimit });
     }
-    if (receiptOnly) return null;
+    if (mode === "final") return markTransactionDropped(txId, txHash, chainId, true);
+    if (mode === "receiptOnly" || !rpcUrl) return null;
     const transaction = await fetchTxByHash(rpcUrl, txHash);
     if (transaction === null) {
       return evaluateMissingTransaction(txId, txHash, chainId, rpcUrl);
@@ -71,15 +72,17 @@ async function evaluateMissingTransaction(
 }
 
 async function markTransactionDropped(
-  txId: string, txHash: string, chainId: number,
-): Promise<false> {
+  txId: string, txHash: string, chainId: number, timedOut = false,
+): Promise<false | null> {
+  const current = await getTxById(txId);
+  if (current?.status !== "pending" || current.txHash !== txHash) return null;
   await updateTxInHistory(txId, {
     status: "dropped",
-    error: "Transaction dropped from the mempool",
+    error: timedOut ? "No confirmation within 15 minutes. Check the explorer before retrying." : "Transaction dropped from the mempool",
     completedAt: Date.now(),
-  });
+  }, "pending");
   await recordPrivacyTransactionDropped(txId, txHash);
-  await showReceiptNotification(txId, txHash, chainId, false, "dropped");
+  await showReceiptNotification(txId, txHash, chainId, false, timedOut ? "timeout" : "dropped");
   await maybeAdvanceSplitBundle(txId, txHash, "dropped");
   return false;
 }

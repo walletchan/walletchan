@@ -13,7 +13,7 @@ import { PRIVACY_POOLS_DEPLOYMENT } from "@/chrome/privacy/deployment/manifest";
 import { formatEther } from "viem";
 import extensionPackage from "../../package.json";
 import { previewAssets } from "./previewAssets";
-import { previewHistoryPage, previewSendRecipientReferences } from "./previewHistory";
+import { previewTransactionNote, previewHistoryPage, previewSendRecipientReferences } from "./previewHistory";
 import { previewSafeAccountRecords, previewSafeProposals } from "./safeHomePreview";
 import { previewFee, previewSwapFee, previewTokenMetadata, previewPrice, previewStakingState, previewVaultApy } from "./tokenMetadataFixtures";
 import { PREVIEW_EPOCH_MS, previewCustomToken } from "./fixtures";
@@ -325,8 +325,7 @@ export function responseForPreviewMessage(
     case "clearSignatureHistory":
     case "exportActivity":
       return previewSignatureHistory(environment, message);
-    case "getTxHistory":
-      return environment.txHistory;
+    case "getTxHistory": return environment.txHistory;
     case "getTxHistoryPage":
       return previewHistoryPage(environment, message);
     case "getSendRecipientReferences":
@@ -1034,6 +1033,7 @@ export function createPreviewChrome(
         postMessage: () => {},
       }),
       sendMessage: (message: any, callback?: (response: any) => void) => {
+        if (message.type === "transactionNote") return previewTransactionNote(environment, message, runtimeMessageListeners);
         if (startTankRefill(environment, message.type, runtimeMessageListeners)) return Promise.resolve();
         if (shouldHoldRuntimeResponse(message)) {
           return new Promise<never>(() => {});

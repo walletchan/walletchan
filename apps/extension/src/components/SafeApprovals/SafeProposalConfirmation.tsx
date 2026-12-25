@@ -1,6 +1,7 @@
+import { useDetailNote } from "../shared/useDetailNote";
 import { isHardwareAccountType } from "@/chrome/hardware/accountCapabilities";
 import { ViewOnlySigningNotice } from "@/components/shared/ViewOnlySigningNotice";
-import { Button, VStack } from "@chakra-ui/react";
+import { Box, Button, HStack, VStack } from "@chakra-ui/react";
 import { useEffect, useMemo, useState } from "react";
 import type { PendingTxRequest } from "@/chrome/requests/pendingTxStorage";
 import { isPendingSafeProposal } from "@/chrome/safe/proposalStatus";
@@ -272,13 +273,14 @@ export function SafeProposalConfirmation({
     <Button variant="secondary" onClick={() => void handleBack()}>{backLabel}</Button>
   );
 
+  const note = useDetailNote(proposal.id, proposal.note, "safe", displayRequestView);
   return (
     <ConfirmationScreen
       title={displayRequestView
         ? isRejection ? "Reject transaction" : "Transaction request"
         : "Transaction details"}
       onBack={() => void handleBack()}
-      trailing={(
+      trailing={<HStack spacing={1}>{note.header}
         <CopyButton
           label="Copy Safe transaction JSON"
           value={JSON.stringify(proposal.calls.map((call) => ({
@@ -287,8 +289,7 @@ export function SafeProposalConfirmation({
             value: call.value,
             data: call.data,
           })), null, 2)}
-        />
-      )}
+        /></HStack>}
       outcome={(
         <RequestIdentity
           origin={reviewRequest.origin}
@@ -317,6 +318,7 @@ export function SafeProposalConfirmation({
       ) : undefined}
       context={(
         <SafeTransactionWarnings transaction={proposal.transaction} chainId={proposal.chainId} hideWarnings={displayRequestView}>
+          {note.row && <Box mb={3}>{note.row}</Box>}
           <SafeProposalRequestDetails
             proposal={proposal}
             snapshot={snapshot}

@@ -124,3 +124,13 @@ test("portfolio cache keys, TTLs, and price fallback ordering stay compatible", 
   assert.match(facade, /new CoinGeckoNativeService\(state\)/);
   assert.match(facade, /new CoinGeckoErc20Service\(state\)/);
 });
+
+test("account storage updates recheck bundle access without remounting the balance queue", async () => {
+  const read = (file: string) =>
+    readFile(new URL(`../../src/components/Portfolio/Bundle/${file}`, import.meta.url), "utf8");
+  const [page, ranks] = await Promise.all([read("PortfolioBundle.tsx"), read("useBundleRanks.ts")]);
+  assert.match(page, /<BundleAccess\s+key=\{JSON.stringify\(\[bundle.id, bundle.addresses\]\)\}/);
+  assert.doesNotMatch(page, /changes\.(accounts|safeAccounts)/);
+  assert.match(ranks, /changes\.accounts \|\| changes\.safeAccounts\)\) void check\(\)/);
+  assert.match(ranks, /onChanged\.removeListener\(accountsChanged\)/);
+});

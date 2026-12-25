@@ -1,3 +1,5 @@
+import { ActivitySearchContext } from "./activitySearchContext";
+import { transactionMatcher, searchActivityPage } from "./activitySearch";
 import { Box, Button, HStack, Spinner, Text } from "@chakra-ui/react";
 import { Fragment, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type {
@@ -49,6 +51,7 @@ interface ActivityListProps {
 }
 
 const PAGE_SIZE = 30;
+const EMPTY_ACCOUNTS: Account[] = [];
 
 function sendMessage<T>(message: unknown): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -94,7 +97,7 @@ const UNSHIELD_ACTIVITY_STATES = new Set<UnshieldOperation["state"]>([
 function TxStatusList({
   maxItems = 5,
   address,
-  accounts = [],
+  accounts = EMPTY_ACCOUNTS,
   hideHeader,
   hideCard,
   filterChainId,
@@ -122,20 +125,28 @@ function TxStatusList({
     [accounts, contacts],
   );
 
+  const search = useContext(ActivitySearchContext);
+  const query = isActive ? search : "";
+  const matches = useMemo(() => query ? transactionMatcher(query, addressLabels, formatOrigin) : null,
+    [query, addressLabels, formatOrigin]);
+
   const requestPage = useCallback(
     async (nextCursor: TxHistoryCursor | null, append: boolean) => {
       const generation = requestGeneration.current;
       append ? setLoadingMore(true) : setLoading(true);
       setError(null);
       try {
-        const page = await sendMessage<TxHistoryPage>({
+        const read = (cursor: TxHistoryCursor | null) => sendMessage<TxHistoryPage>({
           type: "getTxHistoryPage",
           ownerAddress: scope === "public" ? address : undefined,
           chainId: scope === "public" ? filterChainId : undefined,
-          cursor: nextCursor,
-          limit: hideHeader || scope === "private" ? PAGE_SIZE : maxItems,
+          cursor,
+          limit: matches ? 100 : hideHeader || scope === "private" ? PAGE_SIZE : maxItems,
         });
-        if (generation !== requestGeneration.current) return;
+        const page = matches
+          ? await searchActivityPage(read, nextCursor, matches, () => generation === requestGeneration.current, PAGE_SIZE)
+          : await read(nextCursor);
+        if (!page || generation !== requestGeneration.current) return;
         setHistory((current) => append ? mergeHistory(current, page.items) : page.items);
         setCursor(page.nextCursor);
         setHasMore(hideHeader ? page.hasMore : false);
@@ -149,7 +160,7 @@ function TxStatusList({
         }
       }
     },
-    [address, filterChainId, hideHeader, maxItems, scope],
+    [address, filterChainId, hideHeader, maxItems, scope, matches],
   );
 
   useEffect(() => {
@@ -157,8 +168,12 @@ function TxStatusList({
     setHistory([]);
     setCursor(null);
     setHasMore(false);
-    void requestPage(null, false);
-  }, [requestPage]);
+    setLoading(true);
+    setLoadingMore(false);
+    const timer = matches ? window.setTimeout(() => void requestPage(null, false), 150) : undefined;
+    if (!matches) void requestPage(null, false);
+    return () => { window.clearTimeout(timer); requestGeneration.current += 1; };
+  }, [requestPage, matches]);
 
   useEffect(() => {
     const handleMessage = (message: {
@@ -174,18 +189,20 @@ function TxStatusList({
         void requestPage(null, false);
         return;
       }
+      const generation = requestGeneration.current;
       void sendMessage<CompletedTransaction | null>({
         type: "getTxHistoryItem",
         txId: message.txId,
       }).then((fresh) => {
-        if (!fresh) return;
-        setHistory((current) => mergeHistory(current, [fresh]));
+        if (!fresh || generation !== requestGeneration.current) return;
+        setHistory(current => matches && !matches(fresh)
+          ? current.filter(row => row.id !== fresh.id) : mergeHistory(current, [fresh]));
         setSelectedTx((selected) => selected?.id === fresh.id ? fresh : selected);
       });
     };
     chrome.runtime.onMessage.addListener(handleMessage);
     return () => chrome.runtime.onMessage.removeListener(handleMessage);
-  }, [address, filterChainId, requestPage, scope]);
+  }, [address, filterChainId, requestPage, scope, matches]);
 
   useEffect(() => {
     if (!isActive || !hideHeader || !hasMore || loadingMore || !sentinelRef.current) return;
@@ -280,12 +297,12 @@ function TxStatusList({
   );
 
   const submitting = useContext(SubmittingBatch);
-  const preparing = scope === "public" && preparingBatch(submitting, address, filterChainId, history);
+  const preparing = !query && scope === "public" && preparingBatch(submitting, address, filterChainId, history);
 
-  if (!preparing && loading && entries.length === 0) {
+  if (!preparing && loading && (query || entries.length === 0)) {
     return (
       <Box pt={hideCard ? 0 : 4}>
-        <ListSurface aria-label="Loading transaction activity">
+        <ListSurface aria-busy="true" aria-label={query ? "Searching activity" : "Loading transaction activity"}>
           <SkeletonRow /><SkeletonRow /><SkeletonRow />
         </ListSurface>
       </Box>
@@ -298,9 +315,9 @@ function TxStatusList({
       <Box pt={hideCard ? 0 : 4}>
         <EmptyState minH="152px">
           <EmptyStateHeader>
-            <EmptyStateTitle>{error ? "Activity unavailable" : "No activity yet"}</EmptyStateTitle>
+            <EmptyStateTitle>{error ? "Activity unavailable" : query ? "No matching activity" : "No activity yet"}</EmptyStateTitle>
             <EmptyStateDescription>
-              {error || (scope === "private"
+              {error || (query ? "Try another site, token, network or note." : scope === "private"
                 ? "Shield and Unshield activity will appear here."
                 : "Transactions from this account will appear here.")}
             </EmptyStateDescription>

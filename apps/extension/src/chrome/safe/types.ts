@@ -129,6 +129,7 @@ export interface SafeProposalRoute {
 }
 
 export interface SafeProposalRecord {
+  note?: string;
   version: 1;
   id: string;
   chainId: number;

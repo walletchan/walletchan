@@ -8,6 +8,7 @@ public `components/TxStatusList.tsx` import remains a policy-free facade.
 | File | Responsibility | Effects / dependencies |
 | --- | --- | --- |
 | `ActivityList.tsx` | Loads paginated transaction history, filters and groups scoped public/private rows, merges sanitized relay- and receiver-paid Unshield projections, and delegates detail selection to its host. | Chrome history messages, inactive-tab-aware receipt polling, contact subscriptions, avatar-cache prewarming, detail-modal state. |
+| `ActivityNote.tsx` | One line of local note text for transaction and Safe rows. | Presentation only. |
 | `ActivityDateHeader.tsx` | Shared Warm Midnight date separator for transaction and Safe proposal ledgers. | Presentation only. |
 | `UnshieldActivityItem.tsx` | Renders one Shielded ETH withdrawal inside the normal dated timeline with live account/contact recipient identity and an explorer action once submitted. | Opens the configured explorer link. |
 | `ActivityItem.tsx` | Composes one accessible transaction row and the pending Shield compliance indicator. | Theme selection, click delegation, interaction sound, and the shared renderer-only elapsed-time timer. |

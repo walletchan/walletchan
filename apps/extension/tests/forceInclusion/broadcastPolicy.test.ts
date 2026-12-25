@@ -3,8 +3,7 @@ import test from "node:test";
 
 import {
   DEFAULT_RECEIPT_POLL_DURATION_MS,
-  FORCE_INCLUSION_L2_POLL_DURATION_MS,
-  getReceiptPollingWindowMs,
+  receiptDeadline,
   isForceInclusionL2Hash,
   shouldRetainUnobservedBroadcast,
 } from "../../src/chrome/forceInclusion/broadcastPolicy";
@@ -21,20 +20,20 @@ for (const accountType of ["bankr", "privateKey", "seedPhrase"] as const) {
 
     assert.equal(isForceInclusionL2Hash(tx, L2_HASH), true);
     assert.equal(shouldRetainUnobservedBroadcast(tx, L2_HASH), true);
-    assert.equal(
-      getReceiptPollingWindowMs(tx, L2_HASH),
-      FORCE_INCLUSION_L2_POLL_DURATION_MS,
-    );
+    assert.equal(receiptDeadline({ ...tx, createdAt: 0 }, L2_HASH), Infinity);
   });
 }
 
-test("ordinary and L1 broadcasts retain the existing ten-minute polling window", () => {
+test("ordinary and L1 broadcasts expire 15 minutes after initial publication", () => {
   const forceInclusion = { forceInclusionMeta: { l1TxHash: L1_HASH } };
   assert.equal(isForceInclusionL2Hash(forceInclusion, L1_HASH), false);
   assert.equal(shouldRetainUnobservedBroadcast(forceInclusion, L1_HASH), false);
   assert.equal(
-    getReceiptPollingWindowMs(forceInclusion, L1_HASH),
+    receiptDeadline({ ...forceInclusion, createdAt: 0 }, L1_HASH),
     DEFAULT_RECEIPT_POLL_DURATION_MS,
   );
-  assert.equal(getReceiptPollingWindowMs(undefined, L2_HASH), 10 * 60 * 1000);
+  const limit = 15 * 60 * 1000;
+  assert.equal(receiptDeadline({ createdAt: 1 }, L2_HASH), limit + 1);
+  assert.equal(receiptDeadline({ createdAt: 1, pendingSince: 10 }, L2_HASH), limit + 10);
+  assert.equal(receiptDeadline({ createdAt: 1, gasTank: { broadcastAt: 20 } }, L2_HASH), limit + 20);
 });

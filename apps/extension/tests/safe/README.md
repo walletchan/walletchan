@@ -1,5 +1,6 @@
 # Safe test map
 
+- `sync.test.ts`: worker restarts, idle and targeted checks, service outages and pending proposal discovery.
 - `deploymentMetadata.test.ts`, `protocol.test.ts`, `multiSend.test.ts`,
   `signatureValidation.test.ts`:
   exact generated-to-official deployment metadata parity,

@@ -1,6 +1,6 @@
 import { BlockieAvatar } from "@/components/AccountIdentity";
 import { BundleSkeleton } from "./BundleSkeleton";
-import { useCallback, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { Box, Button, Divider, HStack, Icon, Text, VStack } from "@chakra-ui/react";
 import { keyframes } from "@emotion/react";
 import { EditIcon } from "@chakra-ui/icons";
@@ -75,9 +75,18 @@ type Props = Omit<ComponentProps<typeof BundleOverview>, "refresh" | "attempt"> 
 export function BundleAccess({ accounts, onStake, onEdit, onDemo, ...props }: Props) {
   const { access, check } = useBundleRanks(props.bundle.addresses);
   const [attempt, setAttempt] = useState<RefreshAttempt>({ force: false });
-  const refresh = useCallback(async (force: RefreshAttempt["force"] = false) => {
-    if (await check()) setAttempt({ force });
+  // A focus or account event can supersede the check started by Refresh.
+  // Consume the request once, when the latest check settles.
+  const requested = useRef<RefreshAttempt>();
+  const refresh = useCallback((force: RefreshAttempt["force"] = false) => {
+    requested.current = { force };
+    void check();
   }, [check]);
+  useEffect(() => {
+    const next = requested.current;
+    requested.current = undefined;
+    if (next && access && Object.keys(access.ranks).length) setAttempt(next);
+  }, [access]);
   if (access === undefined) return <BundleSkeleton stage="tier" />;
   if (access === null) return (
     <BundlePreview>

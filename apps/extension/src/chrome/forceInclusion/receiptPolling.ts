@@ -1,6 +1,6 @@
 import { FLASHBLOCKS_CHAIN_IDS } from "../../constants/networks";
 import { getTxHistory, getTxById } from "../txHistoryStorage";
-import { getReceiptPollingWindowMs } from "./broadcastPolicy";
+import { receiptDeadline, FORCE_INCLUSION_L2_POLL_DURATION_MS } from "./broadcastPolicy";
 import {
   checkAndFinalizeReceipt,
   clearReceiptObservationState,
@@ -33,30 +33,24 @@ async function pollReceipt(
   chainId: number,
   signedGasLimit?: bigint | string,
 ): Promise<void> {
-  const startTime = Date.now();
-  const maxPollDurationMs = getReceiptPollingWindowMs(
-    await getTxById(txId),
-    txHash,
-  );
-  if (FLASHBLOCKS_CHAIN_IDS.has(chainId)) {
-    const fastPhaseEnd = startTime + FLASHBLOCKS_FAST_PHASE_MS;
-    // Check for a receipt on every tick, but probe mempool presence and
-    // nonce at the normal cadence. A missing receipt alone never means dropped.
-    let nextProbe = 0;
-    while (Date.now() < fastPhaseEnd) {
-      await sleep(FLASHBLOCKS_FAST_INTERVAL_MS);
-      const receiptOnly = Date.now() < nextProbe;
-      if (!receiptOnly) nextProbe = Date.now() + INITIAL_INTERVAL_MS;
-      if ((await checkAndFinalizeReceipt(txId, txHash, chainId, signedGasLimit, receiptOnly)) !== null) return;
-    }
-  }
+  const tx = await getTxById(txId);
+  if (tx?.status !== "pending" || tx.txHash !== txHash) return;
+  const deadline = receiptDeadline(tx, txHash);
+  const end = Number.isFinite(deadline) ? deadline : Date.now() + FORCE_INCLUSION_L2_POLL_DURATION_MS;
+  const fastEnd = FLASHBLOCKS_CHAIN_IDS.has(chainId)
+    ? (tx.pendingSince ?? tx.createdAt) + FLASHBLOCKS_FAST_PHASE_MS : 0;
+  let nextProbe = 0;
   let interval = INITIAL_INTERVAL_MS;
-  while (Date.now() - startTime < maxPollDurationMs) {
-    await sleep(interval);
-    if ((await checkAndFinalizeReceipt(txId, txHash, chainId, signedGasLimit)) !== null) return;
-    interval = Math.min(interval * BACKOFF_FACTOR, MAX_INTERVAL_MS);
+  while (Date.now() < end) {
+    const fast = Date.now() < fastEnd;
+    await sleep(Math.min(fast ? FLASHBLOCKS_FAST_INTERVAL_MS : interval, end - Date.now()));
+    if (Date.now() >= end) break;
+    const mode = fast && Date.now() < nextProbe ? "receiptOnly" : "normal";
+    if (mode === "normal") nextProbe = Date.now() + INITIAL_INTERVAL_MS;
+    if ((await checkAndFinalizeReceipt(txId, txHash, chainId, signedGasLimit, mode)) !== null) return;
+    if (!fast) interval = Math.min(interval * BACKOFF_FACTOR, MAX_INTERVAL_MS);
   }
-  await checkAndFinalizeReceipt(txId, txHash, chainId, signedGasLimit);
+  await checkAndFinalizeReceipt(txId, txHash, chainId, signedGasLimit, Number.isFinite(deadline) ? "final" : "normal");
 }
 
 export async function checkPendingTxReceipt(
@@ -65,8 +59,16 @@ export async function checkPendingTxReceipt(
   chainId: number,
 ): Promise<"success" | "failed" | null> {
   if (activePollers.has(txId)) return null;
-  const result = await checkAndFinalizeReceipt(txId, txHash, chainId);
-  return result === true ? "success" : result === false ? "failed" : null;
+  activePollers.add(txId);
+  try {
+    const tx = await getTxById(txId);
+    if (tx?.status !== "pending" || tx.txHash !== txHash || tx.chainId !== chainId) return null;
+    const expired = Date.now() >= receiptDeadline(tx, txHash);
+    const result = await checkAndFinalizeReceipt(txId, txHash, chainId, undefined, expired ? "final" : "normal");
+    return result === true ? "success" : result === false ? "failed" : null;
+  } finally {
+    activePollers.delete(txId);
+  }
 }
 
 export async function resumePendingPollers(): Promise<void> {

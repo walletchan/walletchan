@@ -13,11 +13,13 @@ data, skips holdings and history, and stays editable. Explore demo data unmounts
 packaged artwork and synthetic chart history. The demo footer opens the real
 account picker or editor for the selected bundle. Returning from staking
 rechecks the selected bundle. Only the selected bundle refreshes. Its renderer hydrates matching Home cache
-entries in one read, then requests individual addresses serially, waiting three
-seconds after each response or eight after an Alchemy fallback. HTTP 429 stops
+entries in one read, then requests individual addresses serially, waiting two
+seconds plus a fresh random 0–500 ms after each response from either provider. HTTP 429 stops
 the queue and defers retries for 30 seconds. The cooldown survives bundle
 switches within a tab. Successful address responses are reused across tabs for six hours.
-Manual reload bypasses the cache. A visible view refreshes every six hours and retries
+Manual reload bypasses the cache. Account and Safe storage updates recheck
+the tier in place, preserving the current queue while access remains valid.
+A failed or negative check unmounts the overview and cancels its queue. A visible view refreshes every six hours and retries
 failures after five minutes. The age label reflects the oldest member. Switching or leaving cancels
 the queue. Bundle responses never displace Home’s RPC-verified snapshots.
 Each address contributes public API holdings including signed positions and

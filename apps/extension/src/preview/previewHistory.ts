@@ -26,3 +26,22 @@ export function previewHistoryPage(environment: PreviewEnvironment, message: any
   const last = items.at(-1);
   return { items, hasMore, nextCursor: hasMore && last ? { createdAt: last.createdAt, id: last.id } : null };
 }
+
+export async function previewTransactionNote(
+  environment: PreviewEnvironment,
+  message: { txId: string; target: string; note?: string },
+  listeners: Set<(...args: unknown[]) => void>,
+) {
+  const { txId, note } = message;
+  if (message.target !== "history") {
+    const key = "note:" + txId;
+    if (note !== undefined) environment.storage.session[key] = note;
+    return { success: true, note: environment.storage.session[key] ?? "" };
+  }
+  const rows = environment.txHistory as CompletedTransaction[];
+  const index = rows.findIndex(tx => tx.id === txId);
+  if (index < 0) return { success: false };
+  rows[index] = { ...rows[index], note };
+  for (const listener of listeners) listener({ type: "txHistoryUpdated", txId }, {}, () => {});
+  return { success: true, note };
+}

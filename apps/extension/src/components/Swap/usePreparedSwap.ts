@@ -62,6 +62,8 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
     useState<PreparedDelegation | null>(null);
   const [preparedQuote, setPreparedQuote] =
     useState<SwapQuoteResponse | null>(null);
+  // A refreshed quote needs fresh authorization but keeps the user’s annotation.
+  const [noteRequestId, setNoteRequestId] = useState<string>();
   const [preparedRequestId, setPreparedRequestId] = useState<string | null>(null);
   const [swapGasEstimates, setSwapGasEstimates] =
     useState<GasEstimate[] | null>(null);
@@ -184,6 +186,7 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
               amount: plan.quote.buyAmount, priceUsd: options.buyTokenPriceUsd || 0, logo: options.buyTokenLogoURI || null } } }, requestId);
       }
       activeRequestRef.current = requestId;
+      if (!showConfirmation) setNoteRequestId(requestId);
       setPreparedRequestId(requestId);
       setShowConfirmation(true);
     } catch (error) {
@@ -238,6 +241,7 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
         accountLock: preparedAccountLock,
         gasEstimates: swapGasEstimates,
         feePaymentRequestId: preparedRequestId,
+        noteRequestId,
         feePaymentToken: feePaymentToken === "native" ? "native" : "token",
         feePaymentQuoteId, gasTankQuoteId,
         chainId: options.sellChainId,
@@ -284,6 +288,7 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
     preparedSellUsd,
     impactReview,
     preparedRequestId,
+    noteRequestId,
     swapGasValid,
     setSwapGasEstimates,
     setSwapGasValid,

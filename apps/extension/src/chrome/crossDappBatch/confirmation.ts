@@ -128,7 +128,7 @@ export async function handleConfirmCrossDappBatch(
         origin: entry.origin,
         favicon: entry.favicon,
       })),
-    });
+    }, getCrossDappFeePaymentRequestId(batch));
 
     let ship: CrossDappBatchShipResult;
     if (batch.accountType === "bankr") {

@@ -3,7 +3,7 @@ export interface BroadcastObservation {
   forceInclusionMeta?: { l1TxHash: string };
 }
 
-export const DEFAULT_RECEIPT_POLL_DURATION_MS = 10 * 60 * 1000;
+export const DEFAULT_RECEIPT_POLL_DURATION_MS = 15 * 60 * 1000;
 export const FORCE_INCLUSION_L2_POLL_DURATION_MS = 15 * 60 * 1000;
 
 /** An ambiguous lower nonce makes every higher-nonce deposit unsafe to send. */
@@ -28,11 +28,11 @@ export function isForceInclusionL2Hash(
   return !!l1Hash && !!txHash && l1Hash.toLowerCase() !== txHash.toLowerCase();
 }
 
-export function getReceiptPollingWindowMs(
-  tx: BroadcastObservation | null | undefined,
-  txHash?: string,
+/** A worker restart must not grant a fresh window to a broadcast hash. */
+export function receiptDeadline(
+  tx: BroadcastObservation & { createdAt: number; pendingSince?: number; gasTank?: { broadcastAt?: number } },
+  txHash: string,
 ): number {
-  return isForceInclusionL2Hash(tx, txHash)
-    ? FORCE_INCLUSION_L2_POLL_DURATION_MS
-    : DEFAULT_RECEIPT_POLL_DURATION_MS;
+  if (isForceInclusionL2Hash(tx, txHash)) return Infinity;
+  return (tx.gasTank?.broadcastAt ?? tx.pendingSince ?? tx.createdAt) + DEFAULT_RECEIPT_POLL_DURATION_MS;
 }

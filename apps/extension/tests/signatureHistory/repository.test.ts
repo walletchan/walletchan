@@ -168,6 +168,7 @@ test("signed history encrypts, filters, deduplicates, bounds, exports and resets
     await database.removeStoredSignature("moved");
     await history.putHistoryTransaction({
       id: "tx",
+      note: "Monthly deposit",
       status: "processing",
       createdAt: 1,
       chainId: 1,
@@ -229,6 +230,8 @@ test("signed history encrypts, filters, deduplicates, bounds, exports and resets
       const data = await exporter.exportActivity(filter);
       assert.equal(summary.transactionCount, data.transactions.length + data.safeTransactions.length);
     }
+    const notes = await server.ssrLoadModule("/src/chrome/history/notes.ts");
+    await notes.transactionNote(`1:${safeAddress}:${built.safeTxHash}`, "safe", "Treasury");
     const exported = await exporter.exportActivity({});
     assert.equal(exported.schemaVersion, 2);
     assert.equal(exported.accounts.owner.address, address);
@@ -243,7 +246,9 @@ test("signed history encrypts, filters, deduplicates, bounds, exports and resets
       assert.equal(field in exported.accounts.owner.signatures[0], false);
     }
     assert.equal(exported.transactions.length, 1);
+    assert.equal(exported.transactions[0].note, "Monthly deposit");
     assert.equal(exported.safeTransactions.length, 1);
+    assert.equal(exported.safeTransactions[0].note, "Treasury");
     assert.equal(JSON.stringify(exported).includes(rawOwnerSignature), false);
     assert.equal(
       JSON.stringify(exported.safeTransactions).includes("deadbeef"),

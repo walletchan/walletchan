@@ -19,6 +19,7 @@ export const BACKGROUND_TRANSACTION_STATUS_MESSAGE_TYPES = [
   "getTxHistoryPage",
   "getSendRecipientReferences",
   "getTxHistoryItem",
+  "transactionNote",
   "getTransactionCalldata",
   "resolveHistoryNftMetadata",
   "backfillAssetChanges",
@@ -35,6 +36,7 @@ export type BackgroundTransactionStatusRouteResult =
   { handled: false } | { handled: true; keepChannelOpen: boolean };
 
 type Dependencies = {
+  transactionNote: typeof import("../history/notes").transactionNote;
   getActivityHistorySummary: typeof getActivityHistorySummary;
   getSignatureHistory: typeof getSignatureHistory;
   clearSignatureHistory: typeof clearSignatureHistory;
@@ -168,6 +170,17 @@ export function createBackgroundTransactionStatusMessageRouter(
         return HANDLED_ASYNC;
       }
 
+      case "transactionNote": {
+        const { target } = message;
+        if (target !== "safe" && target !== "request" && target !== "history") {
+          sendResponse({ success: false });
+          return HANDLED_SYNC;
+        }
+        dependencies.transactionNote(message.txId, target, message.note)
+          .then(note => sendResponse({ success: true, note }))
+          .catch(() => sendResponse({ success: false }));
+        return HANDLED_ASYNC;
+      }
       case "getTxHistoryItem": {
         dependencies
           .getTxHistoryItem(String(message.txId || ""))

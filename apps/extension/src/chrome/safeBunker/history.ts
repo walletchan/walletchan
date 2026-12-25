@@ -33,7 +33,7 @@ export function buildBunkerHistory(state: BunkerState, op: BunkerOperation): Com
 export async function ensureBunkerHistory(state: BunkerState, op: BunkerOperation) {
   const entry = buildBunkerHistory(state, op);
   if (!entry) return;
-  const stored = await addTxToHistoryIfAbsent(entry);
+  const stored = await addTxToHistoryIfAbsent(entry, op.id);
   if (entry.transferMeta && JSON.stringify(stored.transferMeta) !== JSON.stringify(entry.transferMeta)) await updateTxInHistory(entry.id, { transferMeta: entry.transferMeta });
   if (entry.swapMeta && JSON.stringify(stored.swapMeta) !== JSON.stringify(entry.swapMeta)) {
     await updateTxInHistory(entry.id, { swapMeta: entry.swapMeta });

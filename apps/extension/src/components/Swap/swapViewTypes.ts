@@ -40,6 +40,7 @@ export interface SwapConfirmationProps {
   isPopup?: boolean;
   impactReview: ReturnType<typeof useSwapPriceImpactDecision>;
   requestId: string;
+  noteRequestId?: string;
   transactions: PreparedSwapTxEntry[];
   sellToken: PortfolioToken;
   sellAmount: string;

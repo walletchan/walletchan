@@ -320,14 +320,22 @@ GridPlus keeps the device prompt on screen.
 
 ### Receipt Polling & Flashblocks
 
-After a tx is broadcast, `txReceiptPoller.startReceiptPolling(txId, txHash, chainId)` polls `eth_getTransactionReceipt` until a receipt is found or the 10-minute timeout elapses. Default cadence: 2s initial, 1.5× exponential backoff up to 30s. OP Stack force-inclusion L2 hashes are derived from the confirmed L1 deposit rather than broadcast into the L2 mempool, so a missing `eth_getTransactionByHash` result is expected during derivation and is never classified as a mempool drop. Those hashes receive a 15-minute polling window around the expected 1-10 minute inclusion delay. The fee-bearing L1 deposit receipt is projected into the transaction's existing `gasData` history field as soon as it confirms; derived L2 finalization preserves that record instead of replacing it with the zero-cost L2 deposit receipt. Startup recovery backfills the L1 gas record for older successful force-inclusion entries as well as reopening entries incorrectly terminalized by the former 60-second mempool heuristic.
+After a tx is broadcast, `txReceiptPoller.startReceiptPolling(txId, txHash, chainId)` polls `eth_getTransactionReceipt` until a receipt is found or 15 minutes have passed since the hash became pending.
+The deadline uses the gas tank broadcast timestamp, the persisted `pendingSince`,
+or the creation time for legacy records. Restarting does not extend it.
+At the deadline or the first check after it, the wallet makes one final receipt
+lookup. Without a receipt, including when the RPC is unavailable, the wallet
+marks the row dropped locally and stops automatic polling. This timeout does
+not prove eviction or prevent later inclusion. Check the explorer before retrying.
+
+Polling starts at two seconds and backs off by 1.5× up to 30 seconds. OP Stack force-inclusion L2 hashes are derived from the confirmed L1 deposit rather than broadcast into the L2 mempool, so a missing `eth_getTransactionByHash` result is expected during derivation and is never classified as a mempool drop. Those hashes receive a 15-minute polling window around the expected 1-10 minute inclusion delay. The fee-bearing L1 deposit receipt is projected into the transaction's existing `gasData` history field as soon as it confirms; derived L2 finalization preserves that record instead of replacing it with the zero-cost L2 deposit receipt. Startup recovery backfills the L1 gas record for older successful force-inclusion entries as well as reopening entries incorrectly terminalized by the former 60-second mempool heuristic.
 
 Local PK/seed broadcasts are prepared and signed exactly once. The transaction
 hash is derived from those serialized bytes before the RPC effect. A transport
 timeout/disconnect after `eth_sendRawTransaction` is therefore an ambiguous
 success, not a definite failure: history stores the deterministic hash plus
 `broadcastUncertain: true`. Repeated `eth_getTransactionByHash` misses cannot
-classify that row as dropped until an RPC first observes the hash; a receipt or
+classify that row as dropped before the deadline unless an RPC first observes the hash; a receipt or
 observed transaction clears the marker. This prevents a user retry from
 executing the same approved intent again at a different nonce.
 

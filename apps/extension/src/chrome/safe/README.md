@@ -88,7 +88,7 @@ Safe private key or treats a Safe as an EOA.
   explicit likely-to-fail acknowledgement; every authority and broadcast gate
   still runs in either case.
 - `sync.ts`, `notifications.ts`: serialized full/targeted refresh, alarm-driven
-  reconciliation, and deduplicated transitions.
+  two-minute proposal discovery, daily idle verification, and deduplicated transitions.
 
 Mirrored tests and fixture intent are documented in `tests/safe/README.md`.
 

@@ -77,6 +77,7 @@ export async function exportActivity(filter: SignatureHistoryFilter) {
     )
     .map((tx) => ({
       id: tx.id,
+      ...(tx.note && { note: tx.note }),
       status: tx.status,
       createdAt: tx.createdAt,
       completedAt: tx.completedAt,
@@ -109,6 +110,7 @@ export async function exportActivity(filter: SignatureHistoryFilter) {
     )
     .map((proposal) => ({
       id: proposal.id,
+      ...(proposal.note && { note: proposal.note }),
       safeAddress: proposal.safeAddress,
       chainId: proposal.chainId,
       status: proposal.state,
