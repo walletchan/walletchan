@@ -1,3 +1,4 @@
+import { Fuel } from "../GasTank/TankOverview";
 import { DATA_SETTINGS_ENTRIES, renderDataSettingsRow } from "./dataSettingsRegistry";
 import { Badge } from "@chakra-ui/react";
 import { BookUserIcon } from "../shared/BookUserIcon";
@@ -23,6 +24,13 @@ export const LEAF_ENTRIES: readonly LeafEntry[] = [
     title: "About",
     subtitle: "Version, security model, and WalletChan links",
     keywords: ["about", "version", "author", "support", "website", "theme"],
+    group: null,
+  },
+  {
+    id: "gasTank",
+    title: "Gas Tank",
+    subtitle: "Choose the active Gas Tank",
+    keywords: ["gas", "tank", "seed phrase", "refill", "top up"],
     group: null,
   },
   {
@@ -283,6 +291,12 @@ export function renderLeafRow(id: LeafId, ctx: RowContext) {
         />
       );
 
+    case "gasTank":
+      return ctx.passwordType === "master" ? (
+        <SettingsRow key={id} title="Gas Tank" subtitle="Choose the active Gas Tank"
+          icon={<Fuel />} iconBg="accent.highlight" iconColor="accentFg.highlight"
+          cornerAccent="highlight" showChevron onClick={() => ctx.onNavigate(id)} />
+      ) : null;
     case "addressBook":
       return (
         <SettingsRow

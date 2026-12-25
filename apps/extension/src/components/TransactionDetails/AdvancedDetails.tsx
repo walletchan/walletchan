@@ -25,6 +25,7 @@ export default function AdvancedDetails({
   estimatedMaxCost,
   erc20Fee,
   defaultOpen,
+  deferDecode,
   formatWeiUsd,
   onFunctionName,
   calldataLoading,
@@ -46,6 +47,7 @@ export default function AdvancedDetails({
   estimatedMaxCost: string | undefined;
   erc20Fee?: Erc20FeeDisplay;
   defaultOpen: boolean;
+  deferDecode: boolean;
   formatWeiUsd: (raw: string | undefined | null) => string | null;
   onFunctionName: (name: string) => void;
   calldataLoading: boolean;
@@ -97,7 +99,7 @@ export default function AdvancedDetails({
       open={open}
       onOpenChange={handleOpenChange}
     >
-      <Box
+      {(!deferDecode || open || userToggledRef.current) && <Box
         mt={2}
         bg="surface.raised"
         borderWidth="1px"
@@ -143,7 +145,7 @@ export default function AdvancedDetails({
               <GasRow label="Address nonce" value={String(addressNonce)} />
             </Box>
           )}
-      </Box>
+      </Box>}
     </InlineDisclosure>
   );
 }

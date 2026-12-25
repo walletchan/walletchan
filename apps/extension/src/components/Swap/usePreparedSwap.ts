@@ -38,7 +38,7 @@ interface UsePreparedSwapOptions {
   chainName: string;
   resolvedBuyChainName: string;
   slippageBps: number;
-  onSwapInitiated: () => void;
+  onSwapInitiated: (txId?: string) => void;
   onSafeProposalCreated?: (proposalId: string) => void;
 }
 
@@ -132,6 +132,7 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
             ...common, sellTokenAmount,
             chainId: options.sellChainId,
           });
+      const reviewLimit = Date.now() + 90_000;
       let plan = await build(options.sellTokenAmount);
       if (plan && options.nativeMax && submissionKind === "walletExecution" && !options.rescueRecipient) {
         plan = await applyNativeMax(plan, options.sellTokenAmount, sellToken.decimals, feeToken === "native", build);
@@ -144,7 +145,15 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
       setSwapGasEstimates(null);
       setSwapGasValid(true);
       setInitialFeeToken(feeToken);
-      setPreparedTransactions(plan.transactions);
+      const { expiresAt, quote, transactions } = plan;
+      setPreparedTransactions((options.accountType !== "seedPhrase" && options.accountType !== "privateKey") ? transactions : transactions.map(entry => ({
+        ...entry,
+        reviewExpiresAt: Math.min(entry.reviewExpiresAt ?? Infinity, expiresAt ?? Infinity, reviewLimit),
+        ...(entry.swapMeta && !options.rescueRecipient && { refillRetry: {
+          sell: sellToken.contractAddress, sellDecimals: sellToken.decimals, amount: quote.sellAmount,
+          buy: options.buyTokenAddress, buyDecimals: buyTokenInfo.decimals, slippageBps: options.slippageBps,
+        }}),
+      })));
       setPreparedBatchTx(plan.batchTx);
       setPreparedAccountLock(
         options.accountId
@@ -185,6 +194,7 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
   const confirm = async (
     feePaymentToken: "native" | `0x${string}`,
     feePaymentQuoteId: string | null,
+    gasTankQuoteId?:string,
   ) => {
     if (submittingRef.current || !preparedTransactions?.length || !preparedRequestId ||
       activeRequestRef.current !== preparedRequestId || impactBlockedRef.current) return;
@@ -206,7 +216,7 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
         return;
       }
 
-      const succeeded = await executePreparedSwap({
+      const submitted = await executePreparedSwap({
         transactions: preparedTransactions,
         batchTx: preparedBatchTx,
         delegation: prepared7702,
@@ -214,14 +224,14 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
         gasEstimates: swapGasEstimates,
         feePaymentRequestId: preparedRequestId,
         feePaymentToken: feePaymentToken === "native" ? "native" : "token",
-        feePaymentQuoteId,
+        feePaymentQuoteId, gasTankQuoteId,
         chainId: options.sellChainId,
         chainName: options.chainName,
         toast,
       });
-      if (succeeded) {
+      if (submitted) {
         activeRequestRef.current = null;
-        options.onSwapInitiated();
+        options.onSwapInitiated(submitted.txId);
       }
     } catch (error) {
       toast({ title: "Error", description: error instanceof Error ? error.message : "Swap failed",

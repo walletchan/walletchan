@@ -112,12 +112,6 @@ const PREFERRED_BY_CHAIN: Record<string, Record<string, PreferredToken>> = {
     [NATIVE]: { priority: 10 },                                       // BERA
     "0x549943e04f40284185054145c6e4e9568c1d3241": { priority: 20 },  // USDC
   },
-  // Blast
-  "81457": {
-    [NATIVE]: { priority: 10 },
-    "0x4300000000000000000000000000000000000004": { priority: 10 },  // WETH
-    "0x4300000000000000000000000000000000000003": { priority: 20 },  // USDB
-  },
   // Scroll
   "534352": {
     [NATIVE]: { priority: 10 },

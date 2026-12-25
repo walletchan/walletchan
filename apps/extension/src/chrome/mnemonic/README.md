@@ -9,7 +9,7 @@ phrase vault. Review in dependency order:
 4. `operations.ts` — store/read/remove coordination and commit assertions.
 5. `recovery.ts` — V2 preparation, integrity verification, and password rotation.
 6. `derivation.ts` — pure BIP-39 validation/generation and bounded BIP-44 key
-   derivation.
+   derivation. `hardenedNode.ts` scopes hardened Bunker and Gas Tank derivation and wipes mutable buffers.
 7. `masterAccess.ts` — non-serializable, master-only call-stack capability for
    mnemonic reads and writes.
 8. `integrity.ts` — master-wrapper recovery proof against every stored seed

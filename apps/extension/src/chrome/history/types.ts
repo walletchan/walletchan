@@ -121,6 +121,7 @@ export interface GasData {
  * entries written by earlier extension versions continue to decode as-is.
  */
 export interface CompletedTransaction {
+  gasTank?: import("./gasTankTypes").GasTankHistoryMeta;
   id: string;
   status: TxStatus;
   tx: TransactionParams;

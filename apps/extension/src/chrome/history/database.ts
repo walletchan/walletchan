@@ -330,6 +330,7 @@ export async function queryHistoryPage(options: {
   ownerAddress?: string;
   chainId?: number | null;
   cursor?: TxHistoryCursor | null;
+  matches?: (row: CompletedTransaction) => boolean;
   limit?: number;
 }): Promise<TxHistoryPage> {
   await initializeHistoryDatabase();
@@ -355,7 +356,7 @@ export async function queryHistoryPage(options: {
         resolve(items);
         return;
       }
-      items.push(cursor.value as StoredTransaction);
+      if (!options.matches || options.matches(cursor.value)) items.push(cursor.value as StoredTransaction);
       cursor.continue();
     };
   });

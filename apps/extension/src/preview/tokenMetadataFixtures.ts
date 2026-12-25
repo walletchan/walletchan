@@ -45,3 +45,10 @@ export function previewStakingState(balanceOnly: boolean) {
     previewAmount: null,
   };
 }
+
+export function previewPrice(route: string, scenario: string, message: { type: string; chainId?: number; address: string }) {
+  const native = message.type === "fetchNativePrice";
+  const tank = (route === "tx" && scenario.startsWith("gas-tank")) || scenario.startsWith("tank-");
+  if (tank && (native || message.address === "native")) return 3600;
+  return native ? (message.chainId === 8453 ? 1749.69 : 3600) : previewTokenPrice(message.address);
+}

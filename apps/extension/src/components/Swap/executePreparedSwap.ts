@@ -7,6 +7,7 @@ import type {
 } from "./swapViewTypes";
 
 interface ExecutePreparedSwapOptions {
+  gasTankQuoteId?: string;
   purpose?: "swap" | "staking";
   transactions: PreparedSwapTxEntry[];
   batchTx: { to: string; data: string; value: string } | null;
@@ -22,7 +23,7 @@ interface ExecutePreparedSwapOptions {
 }
 
 export async function submitPreparedCalls({
-  purpose,
+  gasTankQuoteId, purpose,
   transactions,
   batchTx,
   delegation,
@@ -35,6 +36,15 @@ export async function submitPreparedCalls({
   chainName,
 }: Omit<ExecutePreparedSwapOptions, "toast">) {
   let result: { success: boolean; txIds?: string[]; error?: string };
+  if (gasTankQuoteId !== undefined) {
+    if (purpose === "staking" || feePaymentToken !== "native" || feePaymentQuoteId || !accountLock ||
+        !!batchTx !== !!delegation) throw Error("Review the swap again");
+    return await chrome.runtime.sendMessage({
+      type:"executeSwapWithGasTank", requestId:feePaymentRequestId, gasTankQuoteId, gasEstimates,
+      group:{kind:"swap",entries:transactions,accountId:accountLock.accountId,from:accountLock.fromAddress,
+        chainId,delegation:delegation ?? undefined,sequential:!batchTx && transactions.length > 1},
+    }) as typeof result;
+  }
   if (feePaymentToken === "token") {
     result = await new Promise((resolve) => {
       chrome.runtime.sendMessage(
@@ -123,14 +133,21 @@ export async function submitPreparedCalls({
   return result;
 }
 
-export async function executePreparedSwap(options: ExecutePreparedSwapOptions): Promise<boolean> {
+// Sequential submissions list prerequisite approvals first and the user action last.
+// A partial failure may also include skipped IDs, so avoid guessing which step was sent.
+export function submittedActionId(result: { success: boolean; txIds?: string[]; error?: string }) {
+  if (!result.success || (result.error && result.txIds?.length !== 1)) return undefined;
+  return result.txIds?.at(-1);
+}
+
+export async function executePreparedSwap(options: ExecutePreparedSwapOptions): Promise<{ txId?: string } | false> {
   const { toast } = options;
   try {
     const result = await submitPreparedCalls(options);
     if (result.success) {
       if (result.error) toast({ title: "Check transaction status", description: result.error,
         status: "warning", duration: 6000 });
-      return true;
+      return { txId: submittedActionId(result) };
     }
     toast({
       title: "Swap failed",

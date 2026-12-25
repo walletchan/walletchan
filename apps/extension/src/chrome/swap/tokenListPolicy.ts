@@ -1,3 +1,4 @@
+import { isPolygonPolAlias } from "@walletchan/shared/polygonPol";
 import { WALLETCHAN_ICON_URL } from "@/constants/externalUrls";
 import type { TokenListEntry } from "./types";
 
@@ -18,6 +19,7 @@ export function mergePinnedTokens(
   chainId: number,
   apiTokens: TokenListEntry[],
 ): TokenListEntry[] {
+  if (chainId === 137) apiTokens = apiTokens.filter(t => !isPolygonPolAlias(chainId, t.address));
   const pinned = EXTRA_TOKENS_PER_CHAIN[chainId];
   if (!pinned || pinned.length === 0) return apiTokens;
   const seen = new Set<string>();

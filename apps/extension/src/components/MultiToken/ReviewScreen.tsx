@@ -10,7 +10,7 @@ import { HardwareAccountSigningStatus } from "@/components/HardwareWallet/Hardwa
 import { useThemedToast } from "@/hooks/useThemedToast";
 import { SwapPriceImpactNotice } from "../Swap/SwapPriceImpactNotice";
 import { useImpactAcknowledgement } from "../Swap/useSwapPriceImpactDecision";
-import { submitPreparedCalls } from "../Swap/executePreparedSwap";
+import { submitPreparedCalls, submittedActionId } from "../Swap/executePreparedSwap";
 import { GroupReview, type RecipientStatus } from "./GroupReview";
 import { GroupGas, type GroupFees } from "./GroupGas";
 import { ReviewOverview } from "./ReviewOverview";
@@ -25,7 +25,7 @@ export function ReviewScreen({ review, network, onBack, onDone, allowed,
   review: Review;
   network: (id: number) => string;
   onBack: () => void;
-  onDone: () => void;
+  onDone: (txId?: string) => void;
   allowed: boolean;
 }) {
   const { groups, output, signer, expiresAt } = review;
@@ -75,6 +75,7 @@ export function ReviewScreen({ review, network, onBack, onDone, allowed,
     if (!ready || started.current || Date.now() >= expiresAt) return;
     if (groups.some(({ chainId }) => fees[chainId].expiresAt <= Date.now())) return;
     started.current = true;
+    let txId: string | undefined;
     for (const [index, group] of groups.entries()) {
       if (!mounted.current) return;
       setProgress(index + 1);
@@ -85,6 +86,7 @@ export function ReviewScreen({ review, network, onBack, onDone, allowed,
           ...group, accountLock: signer, gasEstimates, feePaymentRequestId, feePaymentToken, feePaymentQuoteId,
         });
         if (!result?.success || result.error) throw Error(result?.error || "Submission could not be verified.");
+        if (single) txId = submittedActionId(result);
       } catch (error) {
         if (mounted.current) setFailure(group.chainName + " · " + (error instanceof Error ? error.message : "Submission interrupted."));
         return;
@@ -92,7 +94,7 @@ export function ReviewScreen({ review, network, onBack, onDone, allowed,
     }
     if (mounted.current) {
       toast({ title: "Submitted for processing", description: "Track each transaction in Activity.", status: "info" });
-      onDone();
+      onDone(txId);
     }
   };
   const notice = failure ? (
@@ -115,7 +117,7 @@ export function ReviewScreen({ review, network, onBack, onDone, allowed,
   return (
     <ConfirmationScreen
       title={output ? "Review swap" : "Review send"}
-      onBack={failure ? onDone : onBack}
+      onBack={failure ? () => onDone() : onBack}
       isBackDisabled={busy}
       sectionSpacing={single ? 1 : undefined}
       outcome={<ReviewOverview review={review} network={network} />}
@@ -174,7 +176,7 @@ export function ReviewScreen({ review, network, onBack, onDone, allowed,
       ))}
       actionNotice={notice}
       rejectAction={!busy && !failure && !expired && <Button variant="secondary" onClick={onBack}>Edit</Button>}
-      confirmAction={failure ? <Button variant="brand" onClick={onDone}>View Activity</Button> :
+      confirmAction={failure ? <Button variant="brand" onClick={() => onDone()}>View Activity</Button> :
         expired && !busy ? <Button variant="brand" onClick={onBack}>Refresh quotes</Button> :
         <Button variant="brand" onClick={submit} isDisabled={!ready || busy} isLoading={busy}
           loadingText={repricing ? "Updating amounts…" : "Submitting " + progress + " of " + groups.length}>

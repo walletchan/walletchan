@@ -5,7 +5,14 @@ used by `App.tsx`. Feature components may depend on these dependency-light
 models, but they never import the `App.tsx` composition root itself.
 
 - `requestModel.ts` owns the discriminated pending-request union and its stable
-  combined ordering.
+  combined ordering. `hooks/adjacentRequest.ts` selects the neighboring prompt
+  before a rejection removes the current one from storage.
+- `hooks/useSubmittedTransaction.ts` opens the Activity detail route after a
+  successful handoff in the sidepanel or fullscreen tab. Pass the action’s
+  history ID, including the final swap or bridge leg after approvals. When
+  there is no single result, leave the ID unset to show Activity.
+  `submittedTransaction.ts` handles delayed writes and cross-dapp attempt IDs.
+  Leaving the route cancels the lookup without affecting worker execution.
 - `initialSafeRequests.ts` restores only local injected/WalletConnect/ERC-5792
   pending Safe requests automatically; imported and wallet-created proposals
   stay discoverable through the Home inbox. It resolves

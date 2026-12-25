@@ -1,3 +1,4 @@
+import { isPolygonPolAlias } from "@walletchan/shared/polygonPol";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
 import { fetchOnchainBalances } from "@/chrome/portfolio/onchainBalances";
@@ -239,6 +240,7 @@ export function useTransferCatalog({
       const { name, symbol, decimals } = result.data;
       const addressLower = tokenAddress.toLowerCase();
       const isNative =
+        isPolygonPolAlias(selectedChainId, addressLower) ||
         addressLower === "0x0000000000000000000000000000000000000000" ||
         addressLower === NATIVE_TOKEN_ADDRESS.toLowerCase();
       if (isNative && !chainHasNativeToken(selectedChainId)) {

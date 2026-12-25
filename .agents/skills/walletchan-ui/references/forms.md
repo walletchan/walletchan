@@ -2,7 +2,7 @@
 
 Compare [Send](../../../../_docs/design/references/send.png) with [TokenTransfer](../../../../apps/extension/src/components/Transfer/TokenTransfer.tsx)
 or [a quoted swap](../../../../_docs/design/references/swap.png) with [SwapFormScreen](../../../../apps/extension/src/components/Swap/SwapFormScreen.tsx).
-Keep the ordinary action immediate. Offer multiple assets beside the source.
+Offer multiple assets beside the source. Keep direct actions immediate.
 Trace [MultiTokenFlow](../../../../apps/extension/src/components/MultiToken/MultiTokenFlow.tsx) as well as the single editor.
 
 - Group the asset, chain, editable amount, Max, slider and balance. Reuse
@@ -17,9 +17,17 @@ Trace [MultiTokenFlow](../../../../apps/extension/src/components/MultiToken/Mult
 
 Run `pnpm ui:review forms --matrix`. Also exercise tiny and high-precision
 input, Max with gas reserve, typing then dragging and keyboard endpoints.
-Change one row and verify only its amount and dependent totals change.
-Remove all but one and check the remaining asset, amount, recipient or
-destination and ability to continue. Test Back and a refreshing quote.
+Edit one row. Check only its amount and dependent totals change. Return
+to one asset. Verify amount, destination, Back, requote and continuation.
+
+## Gas Tank funding
+
+Show From once via `DecisionAccountSelector`. Put chain by the asset
+chevron. Confirm direct transfers inline with fees. Withdraw via Send’s
+field and check Max after fees. For conversions reuse Swap’s picker and
+review. Change source and refresh. Check quote, review and prepared swap
+or bridge still pay the tank. Check defaults in `useSwapQuotes`
+and `prepareBridgeSwap`.
 
 ## Recipient field and forwarding
 

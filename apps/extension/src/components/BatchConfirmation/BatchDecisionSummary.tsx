@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { FeeFundingContext } from "../FeePayment/FeePaymentSelector";
 import { HStack, Text, VStack } from "@chakra-ui/react";
 import { useState } from "react";
 import type { PendingBatchTxRequest } from "@/chrome/erc5792Types";
@@ -72,6 +74,8 @@ export function BatchDecisionSummary({
   onFeePaymentTokenChange,
   onFeePaymentQuoteChange,
 }: BatchDecisionSummaryProps) {
+  const funded = useContext(FeeFundingContext)?.choice.isSelected;
+  const [nativeLoading, setNativeLoading] = useState(true);
   const [feeOptionsLoading, setFeeOptionsLoading] = useState(true);
   const [nativeFeeSummary, setNativeFeeSummary] =
     useState<NativeFeePaymentSummary | null>(null);
@@ -95,7 +99,7 @@ export function BatchDecisionSummary({
           value={feePaymentToken}
           quote={feePaymentQuote}
           disabled={disabled || forceInclusion}
-          nativeSummary={nativeFeeSummary}
+          nativeLoading={nativeLoading} nativeSummary={nativeFeeSummary}
           onOptionsLoadingChange={setFeeOptionsLoading}
           onChange={onFeePaymentTokenChange}
           onQuoteChange={onFeePaymentQuoteChange}
@@ -162,8 +166,8 @@ export function BatchDecisionSummary({
               }
         }
         eip7702Delegate={eip7702Delegate}
-        onFeeSummaryChange={setNativeFeeSummary}
-        hideInsufficientBalanceWarning={feeOptionsLoading && allowFeePaymentSelection && !forceInclusion}
+        onLoadingChange={setNativeLoading} onFeeSummaryChange={setNativeFeeSummary}
+        hideInsufficientBalanceWarning={funded || feeOptionsLoading && allowFeePaymentSelection && !forceInclusion}
       />}
     </VStack>
   );

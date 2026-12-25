@@ -14,6 +14,11 @@ This directory owns the extracted, audit-sized transaction concerns:
 - `localExecution.ts` owns nonce/gas preparation, sign-once execution, the
   final pre-RPC account/transport/authority check, signed-nonce history, and
   receipt publication.
+- `nativeReview.ts` keeps a local single transaction review open until RPC
+  acknowledgement. A definite rejection releases the nonce, discards the
+  provisional history row and restores the pinned request under its lease.
+  A hash or ambiguous send never restores the request. Split, privacy,
+  token-paid, force inclusion and refill jobs keep their own lifecycle.
 - `nonceReview.ts` exposes a trusted-UI, pinned-account nonce preview without
   consuming the rapid-send nonce cache.
 - `noncePolicy.ts` validates explicit nonce values and excludes fee-token and
@@ -89,3 +94,7 @@ for settlement.
   to 90 seconds and checks transaction and approval identity. swaps/rescue.ts
   validates grouped sends and swaps, checks bridge recipients using the
   destination RPC, builds minimum output conditions and starts Activity tracking.
+
+swaps/localSequence.ts owns local swap preparation, nonce reservations and
+unsent steps. Gas Tank can supply existing Activity IDs and a guard before
+each dispatch. Only the background refill job supplies that guard.

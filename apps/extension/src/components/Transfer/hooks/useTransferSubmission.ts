@@ -19,7 +19,7 @@ interface UseTransferSubmissionOptions {
   sponsored: SponsoredTransferState;
   recipientSafetyPasses: boolean;
   expectedRecipientChainId?: number | null;
-  onTransferInitiated: (sponsored?: boolean) => void;
+  onTransferInitiated: (sponsored?: boolean, txId?: string) => void;
 }
 
 export function useTransferSubmission({

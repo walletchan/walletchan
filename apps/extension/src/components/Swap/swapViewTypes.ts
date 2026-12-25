@@ -24,6 +24,7 @@ export type PreparedSwapTxEntry = Omit<SwapTxEntry, "tx"> & {
 };
 
 export interface SwapConfirmationProps {
+  refillDelegation?: PreparedDelegation | null;
   firmQuote?: SwapQuoteResponse;
   repricing?: boolean;
   initialFeeToken?: "native" | `0x${string}`;
@@ -83,9 +84,11 @@ export interface SwapConfirmationProps {
   onConfirm: (
     feePaymentToken: "native" | `0x${string}`,
     feePaymentQuoteId: string | null,
+    gasTankQuoteId?: string,
   ) => void;
   onCancel: () => void;
   onRefreshQuote?: () => void;
+  submissionError?: string;
   isSubmitting: boolean;
   /**
    * Per-call gas estimates picked from the tier picker. Fired by
@@ -120,6 +123,7 @@ export interface SwapConfirmationProps {
 }
 
 export interface SwapViewProps {
+  retry?: ReturnType<typeof import("@/chrome/history/refillRetry").retryInputs>;
   onStake: () => void;
   rescueAccount?: import("@/chrome/types").Account;
   resumeSwap?: import("./useBunkerSwapPresentation").BunkerSwapResume;
@@ -134,7 +138,7 @@ export interface SwapViewProps {
   chainId: number;
   chainName: string;
   onBack: () => void;
-  onSwapInitiated: () => void;
+  onSwapInitiated: (txId?: string) => void;
   /** Opens the Safe request created from a reviewed same-chain swap. */
   onSafeProposalCreated?: (proposalId: string) => void;
   onChainChange: (chainName: string) => void;

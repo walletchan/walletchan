@@ -1,4 +1,4 @@
-import { Box, Grid, type BoxProps } from "@chakra-ui/react";
+import { Box, Grid, HStack, Spinner, Text, type BoxProps } from "@chakra-ui/react";
 import { forwardRef, type ReactNode } from "react";
 
 export interface StickyActionBarProps extends BoxProps {
@@ -64,3 +64,14 @@ export const StickyActionBar = forwardRef<HTMLDivElement, StickyActionBarProps>(
     );
   },
 );
+
+/** Replaces both decision buttons while the request is being submitted. */
+export function SubmissionStatus({ children }: { children: ReactNode }) {
+  return (
+    <HStack role="status" justify="center" py={3} bg="accent.highlight"
+      border="1px solid" borderColor="border.default" borderRadius="lg" color="accentFg.highlight">
+      <Spinner size="sm" color="accentFg.highlight" aria-hidden="true" />
+      <Text fontSize="sm" fontWeight="600">{children}</Text>
+    </HStack>
+  );
+}

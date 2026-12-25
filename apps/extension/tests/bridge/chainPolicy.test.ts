@@ -72,8 +72,10 @@ test("bridge sources retain configured fallback and Socket sending policy", () =
   assert.equal(bankr.some((chain) => chain.chainId === CUSTOM_CHAIN_ID), false);
 });
 
-test("cached bridge chains cannot restore retired Abstract routes", () => {
+test("cached bridge chains cannot restore retired routes", () => {
   const catalog = [
+    { chainId: 81457, name: "Blast" },
+    { chainId: 168587773, name: "Blast Sepolia" },
     { chainId: 2741, name: "Abstract" },
     { chainId: 11124, name: "Abstract Sepolia" },
     { chainId: 8453, name: "Base" },

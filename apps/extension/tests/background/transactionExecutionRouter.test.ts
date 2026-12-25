@@ -205,6 +205,7 @@ test("all transaction execution paths share the exact transaction claim", async 
       gasOverrides: { gasLimit: "0x5208" },
       forceInclusion: false,
       nonce: 13,
+      gasTankQuoteId: "device-quote",
     },
     { tab: { id: 18 } } as chrome.runtime.MessageSender,
   );
@@ -281,6 +282,7 @@ test("all transaction execution paths share the exact transaction claim", async 
       13,
       "native",
       undefined,
+      "device-quote",
     ],
     [
       "trezor",

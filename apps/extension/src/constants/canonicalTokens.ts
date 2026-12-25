@@ -38,6 +38,10 @@ export const CANONICAL_USDC_BY_CHAIN_ID: ReadonlyMap<number, string> = new Map([
   [534352, "0x06efdbff2a14a7c8e15944d1f4a48f9f95f663a4"],
 ]);
 
+export function isCanonicalUsdc(chainId: number, token?: string) {
+  return !!token && CANONICAL_USDC_BY_CHAIN_ID.get(chainId) === token.toLowerCase();
+}
+
 /**
  * Official Tether/USDT0 contracts that overlap with WalletChan's built-in
  * mainnets. Ethereum, Avalanche, Polygon, Arbitrum, and ZKsync use their

@@ -2,17 +2,12 @@ import { getAccountTypeCapabilities, isEoa7702SupportedAccount as isEoa7702Execu
 import { resolveEoaExecutionSigner } from "../../eoaExecution/signer";
 import { BANKR_SUPPORTED_CHAIN_IDS } from "../../../constants/networks";
 import { bindPendingBankrCredential } from "../../bankr/credentialBinding";
-import { attachClearSignedMetaToHistory } from "../../clearSignedMetaSnapshot";
+import { prepareLocalSwap, releaseUnsent, failPreparedTail, type RefilledSequence } from "./localSequence";
 import { swapReviewGuard } from "./review";
-import { getNextNonce, releaseUnusedNonce } from "../../forceInclusion/nonceManager";
-import type { PinnedTxRequest } from "../../requests/pendingTxStorage";
 import { pinnedTxRequest } from "../../requests/pinnedRequest";
-import { addTxToHistory, updateTxInHistory } from "../../txHistoryStorage";
+import { addTxToHistory, discardUnbroadcastTx } from "../../txHistoryStorage";
 import type {
   BankrAccount,
-  PrivateKeyAccount,
-  SeedPhraseAccount,
-  GridPlusAccount,
 } from "../../types";
 import { getUnlockedBankrApiKey } from "../bankrSession";
 import { getRpcUrl } from "../rpcConfig";
@@ -39,7 +34,7 @@ export async function handleExecuteSwapDirect(
   chainName: string,
   gasEstimates?: SwapGasOverride[],
   accountLock?: SwapAccountLock,
-  policy: { allowImpersonator: boolean } = { allowImpersonator: true },
+  policy: { allowImpersonator: boolean; refill?: RefilledSequence } = { allowImpersonator: true },
 ): Promise<SwapExecutionResult> {
   if (transactions.length === 0) {
     return { success: false, error: "No transactions provided" };
@@ -61,6 +56,8 @@ export async function handleExecuteSwapDirect(
   }
 
   const account = locked.account;
+  const {refill} = policy;
+  if (refill && (account.type !== "seedPhrase" && account.type !== "privateKey")) throw Error("Swap signer changed");
   if (account.type === "impersonator") {
     if (!policy.allowImpersonator) {
       return { success: false, error: "View-only accounts cannot execute staking transactions" };
@@ -99,23 +96,39 @@ export async function handleExecuteSwapDirect(
   if (!isEoa7702ExecutionAccount(account)) {
     return { success: false, error: "Unsupported account type" };
   }
-  const privateKey = account.type === "gridplus"
+  const privateKey = refill?.signer ?? (account.type === "gridplus"
     ? await resolveEoaExecutionSigner(account, "", crypto.randomUUID())
-    : await resolveLocalSwapPrivateKey(account);
+    : await resolveLocalSwapPrivateKey(account));
   if (!privateKey) return { success: false, error: "Wallet must be unlocked" };
 
   const { rpcUrl, customChainMeta } = await resolveSwapChain(chainId);
-  const assertCurrent = swapReviewGuard(transactions);
+  if (refill && rpcUrl !== refill.rpcUrl) throw Error("Swap network changed");
+  const checkReview = swapReviewGuard(transactions);
+  const assertCurrent = () => { checkReview(); refill?.assertCurrent(); };
   const prepared = await prepareLocalSwap(
     transactions,
     chainName,
     account,
     chainId,
     gasEstimates,
+    refill,
   );
 
   for (let index = 0; index < prepared.length; index += 1) {
     const item = prepared[index];
+    if (refill) {
+      try {
+        await refill.beforeLeg(index);
+        assertCurrent();
+      } catch (error) {
+        releaseUnsent(prepared.slice(index));
+        const expired = transactions.some(tx => tx.reviewExpiresAt !== undefined && Date.now() >= tx.reviewExpiresAt);
+        await failPreparedTail(prepared.slice(index), expired
+          ? "Swap quote expired. Remaining calls were not sent."
+          : "Couldn’t verify the next swap step. Check Activity.");
+        throw error;
+      }
+    }
     const result = await broadcastSwapTxLocal(
       item.txId,
       item.pending,
@@ -130,6 +143,15 @@ export async function handleExecuteSwapDirect(
     if (!result.success) {
       const submitted = !!result.txHash;
       releaseUnsent(prepared.slice(submitted ? index + 1 : index));
+      if (result.rejected && !refill && index === 0) {
+        for (const leg of prepared) {
+          if (!await discardUnbroadcastTx(leg.txId).catch(() => false))
+            await failPreparedTail([leg], result.error!);
+        }
+        return { success: false, broadcastRejected: true, error: result.error };
+      }
+      // Preserve a completed prerequisite or refill. Never offer to replay it.
+      if (result.rejected) await failPreparedTail([item], result.error!);
       await failPreparedTail(prepared.slice(index + 1), "Skipped because an earlier transaction failed");
       return {
         success: index > 0 || submitted,
@@ -225,92 +247,4 @@ async function executeBankrSwap(
     };
   }
   return { success: true, txIds };
-}
-
-interface PreparedLocalSwap {
-  txId: string;
-  pending: PinnedTxRequest;
-  nonce: number;
-}
-
-async function prepareLocalSwap(
-  transactions: SwapTxEntry[],
-  chainName: string,
-  account: PrivateKeyAccount | SeedPhraseAccount | GridPlusAccount,
-  chainId: number,
-  gasEstimates?: SwapGasOverride[],
-): Promise<PreparedLocalSwap[]> {
-  const prepared: PreparedLocalSwap[] = [];
-  const fromAddress = transactions[0].tx.from;
-
-  try {
-    for (let index = 0; index < transactions.length; index += 1) {
-      const entry = transactions[index];
-      const txId = crypto.randomUUID();
-      const pending = pinnedTxRequest(account, {
-        id: txId,
-        tx: entry.tx,
-        origin: entry.origin,
-        favicon: entry.favicon,
-        chainName,
-        timestamp: Date.now(),
-      });
-      const nonce = await getNextNonce(fromAddress, chainId);
-      prepared.push({ txId, pending, nonce });
-      const gasOverride = gasEstimates?.[index];
-      const txForHistory = gasOverride
-        ? {
-            ...entry.tx,
-            gas: gasOverride.gasLimit,
-            maxFeePerGas: gasOverride.maxFeePerGas,
-            maxPriorityFeePerGas: gasOverride.maxPriorityFeePerGas,
-            gasPrice: undefined,
-          }
-        : entry.tx;
-      await addTxToHistory({
-        id: txId,
-        status: "processing",
-        tx: txForHistory,
-        origin: entry.origin,
-        favicon: entry.favicon,
-        chainName,
-        chainId,
-        createdAt: pending.timestamp,
-        accountType: account.type,
-        functionName: entry.functionName,
-        swapMeta: entry.swapMeta,
-        bridge: entry.bridge,
-      });
-      attachClearSignedMetaToHistory(
-        txId,
-        { ...entry.tx, to: entry.tx.to ?? undefined },
-        chainId,
-      );
-    }
-  } catch (error) {
-    releaseUnsent(prepared);
-    await failPreparedTail(prepared, "Cancelled because transaction preparation failed");
-    throw error;
-  }
-  return prepared;
-}
-
-function releaseUnsent(tail: PreparedLocalSwap[]) {
-  for (let i = tail.length - 1; i >= 0; i--) {
-    const { pending, nonce } = tail[i];
-    releaseUnusedNonce(pending.tx.from, pending.tx.chainId, nonce);
-  }
-}
-
-async function failPreparedTail(
-  tail: PreparedLocalSwap[],
-  error: string,
-): Promise<void> {
-  for (const skipped of tail) {
-    await updateTxInHistory(skipped.txId, {
-      status: "failed",
-      error,
-      completedAt: Date.now(),
-    }).catch(() => undefined);
-  }
 }

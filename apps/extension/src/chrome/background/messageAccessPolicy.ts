@@ -46,7 +46,7 @@ export const WALLET_UI_MESSAGE_TYPES = [
   // Transaction/signature confirmations and rejection
   "confirmTransaction",
   "confirmTransactionAsync",
-  "confirmTransactionAsyncPK",
+  "confirmTransactionAsyncPK", "quoteGasTankRefill",
   "confirmTransactionAsyncKeycardShell",
   "confirmTransactionAsyncLedger",
   "confirmTransactionAsyncTrezor",
@@ -106,9 +106,8 @@ export const WALLET_UI_MESSAGE_TYPES = [
   "removeAccount",
   "getAccounts",
   "reorderAccounts",
-  "getTabAccount",
-  "setTabAccount",
-  "getSeedGroups",
+  "getTabAccount", "setTabAccount",
+  "gasTankSelection", "getGasTankBalance", "gasTankWithdrawal", "getSeedGroups",
   "setActiveAccount",
   "renameSeedGroup",
   "updateAccountDisplayName",
@@ -254,9 +253,8 @@ export const WALLET_UI_MESSAGE_TYPES = [
   "getEnsRecipientHistory",
 
   // Direct execution and sponsored transfers
-  "executeSwapDirect",
-  "executeSwapBatch",
-  "executeSwapAtomicPK",
+  "gasTankFunding", "executeSwapWithGasTank",
+  "executeSwapDirect", "executeSwapBatch", "executeSwapAtomicPK",
   "executeSwapWithFeeToken",
   "executeStakingDirect",
   "executeStakingBatch",

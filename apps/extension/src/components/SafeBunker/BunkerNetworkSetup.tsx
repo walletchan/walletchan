@@ -16,7 +16,7 @@ import { BunkerDeploymentFooter } from "./BunkerDeploymentFooter";
 import { bunkerCommand } from "./transport";
 export function BunkerNetworkSetup({ group, isNewSource = false, discovery, onBack, onAdded }: {
   group: SeedGroup; isNewSource?: boolean; discovery: ReturnType<typeof useBunkerDiscovery>; onBack: () => void;
-  onAdded: (id: string) => void;
+  onAdded: (id: string, txId?: string) => void;
 }) {
   const { networks } = discovery, rows = discovery.results[group.id] ?? {};
   const [picker, setPicker] = useState(false), [chainId, setChainId] = useState<number | null>(null);
@@ -68,7 +68,7 @@ export function BunkerNetworkSetup({ group, isNewSource = false, discovery, onBa
       </ScreenSection>
       {chainId === null && <VStack align="stretch" spacing={3}>
         <Text textAlign="center" fontSize="sm" color="fg.secondary">or</Text>
-        <BunkerExistingImport seedGroupId={group.id} discovery={discovery} disabled={deploying} onBusyChange={setBusy} onAdded={onAdded} />
+        <BunkerExistingImport seedGroupId={group.id} discovery={discovery} disabled={deploying} onBusyChange={setBusy} onAdded={(accountId) => onAdded(accountId)} />
       </VStack>}
       {(error || discovery.error) && <HStack align="start" spacing={2}>
         <Text role="alert" color="status.error.emphasis" fontSize="sm" flex={1} minW={0}>{error || discovery.error}</Text>

@@ -20,15 +20,13 @@ additional family the user crosses.
 
 ## Before editing
 
-Trace each entry through the final result.
-Search labels, handlers, early returns and shared callers. Capture the live
-component with synthetic data. Archives illustrate one pattern. Reuse
-production behavior, formatters and data sources. For placement changes move its parent or slot.
-Preserve its marks, menu and hit targets. Repair layering inside the active
-dialog before considering a substitute control.
+Trace labels, handlers, early returns and callers through the result.
+Capture live controls with synthetic data. Archives can be stale.
+Reuse behavior, formatters and data sources. Move the parent or slot.
+Keep marks, menus and targets. Fix layering in the active dialog first.
 
-For a new flow or shared change, keep a short working table in `_temp/`.
-Use one row per distinct interaction, including secondary tabs and drawers.
+Map new flows and shared changes in `_temp/`, one row per interaction
+including tabs and drawers.
 
 | Entry and task | Live counterpart | Variation and expected recovery | Evidence or gap |
 | --- | --- | --- | --- |
@@ -36,11 +34,13 @@ Use one row per distinct interaction, including secondary tabs and drawers.
 | Two networks → review | Existing fee footer | Both fail → one recovers. Keep its gas edit | Pending |
 | Submitted batch → reopen | Activity and Details | One record per submitted tx, correct owner and fees | Pending |
 
-Adapt the rows to the brief. Account for every promised behavior. Exercise
-combinations that change what the user can see or do. Record deliberate
-differences. Share the rows across contributors and resume from them after
-compaction. On feedback, check sibling callers for the same issue.
-Respect the requested scope.
+Cover the brief and combinations that change available actions or content.
+Record deliberate differences. Share and resume this table after handoffs
+or compaction. On feedback check siblings and retire superseded screens
+from the review path. Respect scope.
+
+For each new step name the decision it adds. If it only reports progress,
+check whether the destination can show it on return and reopen.
 
 ## Verify the changed path
 

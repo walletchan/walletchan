@@ -90,14 +90,16 @@ export async function getTabAccount(tabId: number): Promise<Account | null> {
 export async function setTabAccount(
   tabId: number,
   accountId: string,
-): Promise<void> {
+): Promise<string | undefined> {
   const account = await getAccountById(accountId);
   if (!account) throw new Error("Account not found");
 
-  await withStorageLock(TAB_ACCOUNTS_LOCK_KEY, async () => {
+  return withStorageLock(TAB_ACCOUNTS_LOCK_KEY, async () => {
     const tabAccounts = await readTabAccountsUnderLock();
+    const previous = tabAccounts[tabId];
     tabAccounts[tabId] = accountId;
     await writeTabAccountsUnderLock(tabAccounts);
+    return previous;
   });
 }
 

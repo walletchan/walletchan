@@ -1,10 +1,11 @@
+import { lookupHistoryGasLimit } from "./transactionLookup";
 import { getRpcUrl } from "../transactions/rpcConfig";
 import { extractAssetChangesFromConfirmedReceipt } from "./assetChangeExtraction";
 import { seedRecentlyReceivedSafely } from "./assetChangePersistence";
 import { settleErc20FeeRecordFromReceipt } from "./erc20FeeSettlement";
 import { buildHistoryGasData } from "./receiptGasData";
 import { updateTxInHistory } from "./repository";
-import { fetchReceiptAtRpcUrl, fetchTxAtRpcUrl } from "./rpc";
+import { fetchReceiptAtRpcUrl } from "./rpc";
 import { fetchSettledReceiptAtRpcUrl } from "./receiptSettlement";
 import type { CompletedTransaction } from "./types";
 
@@ -28,7 +29,7 @@ export async function reconcileReceiptDerivedHistory(
       initialReceipt,
     );
     if (!receipt) return;
-    const [record, transaction] = await Promise.all([
+    const [record, gas] = await Promise.all([
       extractAssetChangesFromConfirmedReceipt({
         receipt,
         userAddress: sender,
@@ -36,7 +37,7 @@ export async function reconcileReceiptDerivedHistory(
         rpcUrl,
         payerForGas,
       }),
-      fetchTxAtRpcUrl(rpcUrl, txHash),
+      lookupHistoryGasLimit(rpcUrl, txHash).catch(() => undefined),
     ]);
     const settled = settleErc20FeeRecordFromReceipt(
       record,
@@ -46,8 +47,8 @@ export async function reconcileReceiptDerivedHistory(
       receipt,
     );
     if (settled.record) await seedRecentlyReceivedSafely(chainId, settled.record);
-    const gasLimit = transaction?.gas
-      ? BigInt(transaction.gas).toString()
+    const gasLimit = gas
+      ? BigInt(gas).toString()
       : undefined;
     await updateTxInHistory(txId, {
       assetChanges: settled.record ?? undefined,

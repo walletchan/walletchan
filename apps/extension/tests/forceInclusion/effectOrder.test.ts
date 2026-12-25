@@ -76,3 +76,18 @@ test("L1 receipt timeouts remain pending and L1 reverts feed aggregate batch sta
     'error: "L1 receipt is still pending"',
   ]);
 });
+
+test("a definite rejection settles the effect and clears only provisional deposit hashes", async () => {
+  for (const path of ["singleLocal.ts", "../arbitrumForceInclusion/single.ts", "batchLocalBroadcast.ts"]) {
+    const text = await source(path);
+    assertOrdered(text, [
+      "effectGuard.beginEffect()",
+      "if (isTransactionBroadcastRejected(error)) effectGuard.settleEffect()",
+      "effectGuard.releaseIfSafe()",
+    ]);
+    if (path !== "batchLocalBroadcast.ts") {
+      assert.match(text, /writeSingleForceInclusionFailure\(txId, message, isTransactionBroadcastRejected\(error\)\)/);
+    }
+  }
+  assert.match(await source("singleOutcome.ts"), /rejectedBeforeAcceptance \? \{ txHash: undefined, forceInclusionMeta: undefined \}/);
+});

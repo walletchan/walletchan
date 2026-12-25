@@ -1,19 +1,28 @@
+import { isPolygonPolAlias } from "@walletchan/shared/polygonPol";
 import { withStorageLock } from "../storageLock";
 import type { CustomToken } from "./types";
 
 export const CUSTOM_TOKENS_STORAGE_KEY = "customTokens";
 const STORAGE_LOCK_KEY = `local:${CUSTOM_TOKENS_STORAGE_KEY}`;
 
-export async function getCustomTokens(): Promise<CustomToken[]> {
+async function readStoredTokens(): Promise<CustomToken[]> {
   const result = await chrome.storage.local.get(CUSTOM_TOKENS_STORAGE_KEY);
   return result[CUSTOM_TOKENS_STORAGE_KEY] ?? [];
+}
+
+export async function getCustomTokens(): Promise<CustomToken[]> {
+  const tokens = await readStoredTokens();
+  return tokens.filter(t => !isPolygonPolAlias(t.chainId, t.contractAddress));
 }
 
 export async function addCustomToken(
   token: Omit<CustomToken, "addedAt">,
 ): Promise<void> {
+  if (isPolygonPolAlias(token.chainId, token.contractAddress)) {
+    throw new Error("POL is already available as Polygon’s native token.");
+  }
   await withStorageLock(STORAGE_LOCK_KEY, async () => {
-    const existing = await getCustomTokens();
+    const existing = await readStoredTokens();
     const key = `${token.chainId}-${token.contractAddress.toLowerCase()}`;
     if (
       existing.some(
@@ -40,7 +49,7 @@ export async function updateCustomToken(
   >,
 ): Promise<void> {
   await withStorageLock(STORAGE_LOCK_KEY, async () => {
-    const existing = await getCustomTokens();
+    const existing = await readStoredTokens();
     const address = contractAddress.toLowerCase();
     const index = existing.findIndex(
       (token) =>
@@ -57,7 +66,7 @@ export async function removeCustomToken(
   contractAddress: string,
 ): Promise<void> {
   await withStorageLock(STORAGE_LOCK_KEY, async () => {
-    const existing = await getCustomTokens();
+    const existing = await readStoredTokens();
     const address = contractAddress.toLowerCase();
     const filtered = existing.filter(
       (token) =>

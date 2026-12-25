@@ -24,7 +24,7 @@ export type BackgroundErc7715PermissionDependencies = {
     sender: chrome.runtime.MessageSender,
   ) => Promise<any>;
   isPermissionMethod: (method: string) => boolean;
-  siteRequestAccount: (origin: string, address?: string) => Promise<any>;
+  siteRequestAccount: (origin: string, address?: string, tabId?: number) => Promise<any>;
   handlePermissionMethod: (input: any) => Promise<any>;
 };
 
@@ -117,7 +117,7 @@ export function createBackgroundErc7715PermissionMessageRouter(
 
             const account =
               typeof sender.tab?.id === "number"
-                ? await dependencies.siteRequestAccount(authorization.origin)
+                ? await dependencies.siteRequestAccount(authorization.origin, undefined, sender.tab.id)
                 : undefined;
             if (!account) throw new Error("Site account is unavailable");
             const result = await dependencies.handlePermissionMethod({

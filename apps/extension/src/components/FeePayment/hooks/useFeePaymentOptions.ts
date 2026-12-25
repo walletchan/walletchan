@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FeePaymentOption } from "@/chrome/feePayment/capabilities";
 import type { FeePaymentTokenId } from "@/chrome/feePayment/tokens";
-import type { FeePaymentRequestKind } from "../FeePaymentSelector";
+import type { FeeFundingContext, FeePaymentRequestKind } from "../FeePaymentSelector";
 import { automaticFeeToken } from "../model/automaticFeeToken";
 
 const OPTIONS_REQUEST_TIMEOUT_MS = 10_000;
@@ -13,12 +13,14 @@ export function useFeePaymentOptions(input: {
   accountId?: string;
   requestPayload?: { chainId: number; calls: Array<{ to: string; data?: string; value?: string }> };
   value: FeePaymentTokenId;
+  funding: React.ContextType<typeof FeeFundingContext>;
   nativeInsufficient: boolean;
+  nativeZero: boolean;
   disabled: boolean;
   onChange: (token: FeePaymentTokenId) => void;
   onOptionsLoadingChange?: (loading: boolean) => void;
 }) {
-  const { onChange, onOptionsLoadingChange } = input;
+  const { onChange, onOptionsLoadingChange, funding } = input;
   // Scope results and user intent to the exact request, executor, chain and calls.
   const identity = JSON.stringify({
     requestKind: input.requestKind, txId: input.txId, accountId: input.accountId,
@@ -26,6 +28,7 @@ export function useFeePaymentOptions(input: {
   });
   const [result, setResult] = useState<{ identity: string; options: FeePaymentOption[] } | null>(null);
   const selectionHandled = useRef<string | null>(null);
+  const automaticTank = useRef<string | null>(null);
   const loading = result?.identity !== identity;
   const options = loading ? [] : result.options;
 
@@ -49,14 +52,29 @@ export function useFeePaymentOptions(input: {
     return () => { active = false; window.clearTimeout(timeout); };
   }, [identity]);
 
-  const candidate = automaticFeeToken(options, input.nativeInsufficient, input.disabled);
-  const shouldSelect = !loading && input.value === "native" &&
+  // Check the tank in parallel with token discovery. Selecting even a temporary
+  // ERC-20 here would start a paymaster quote in useFeePaymentQuote.
+  // Only an automatic choice may be replaced after the actual refill cost arrives.
+  const fallback = automaticTank.current === identity && funding?.choice.isSelected === true && funding.quoteInsufficient === true;
+  const candidate = automaticFeeToken(options, input.nativeInsufficient, input.disabled,
+    !fallback && funding?.loadBalance ? funding : undefined);
+  const shouldSelect = input.value === "native" && (!funding?.choice.isSelected || fallback) &&
     selectionHandled.current !== identity && candidate !== null;
   useEffect(() => {
-    if (!shouldSelect || !candidate) return;
+    if (!shouldSelect || !candidate || selectionHandled.current === identity) return;
+    if (candidate === "check-tank") {
+      funding?.loadBalance?.(input.nativeZero && input.nativeInsufficient);
+      return;
+    }
+    if (candidate === "gas-tank") {
+      automaticTank.current = identity;
+      funding?.onSelect(true);
+      return;
+    }
     selectionHandled.current = identity;
+    if (fallback) funding?.onSelect(false);
     onChange(candidate);
-  }, [candidate, identity, onChange, shouldSelect]);
+  }, [candidate, fallback, funding, identity, input.nativeZero, input.nativeInsufficient, onChange, shouldSelect]);
 
   // Hold the native warning while discovery/automatic selection is pending.
   const pending = !input.disabled && (loading || shouldSelect);
@@ -65,7 +83,8 @@ export function useFeePaymentOptions(input: {
   }, [onOptionsLoadingChange, pending]);
 
   return {
-    options, loading, identity,
-    markManualSelection: () => { selectionHandled.current = identity; },
+    options, loading, identity, shouldSelect,
+    selectionHandled: selectionHandled.current === identity,
+    markManualSelection: () => { automaticTank.current = null; selectionHandled.current = identity; },
   };
 }

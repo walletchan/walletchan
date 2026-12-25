@@ -1,3 +1,4 @@
+import { runHistoryRepair } from "./receiptWork";
 import { FLASHBLOCKS_CHAIN_IDS } from "../../constants/networks";
 import { isHistoryOuterGasPayer } from "./nativeGasPayerPolicy";
 import { getTxById } from "./repository";
@@ -38,14 +39,19 @@ export async function queueReceiptDerivedHistoryReconciliation(
     return { success: true, queued: false };
   }
 
-  void reconcileReceiptDerivedHistory(
-    txId,
-    tx.txHash,
-    tx.chainId,
-    tx.tx.from,
-    isHistoryOuterGasPayer(tx),
-    tx.erc20FeePayment,
-    tx.userOperationHash,
-  );
-  return { success: true, queued: true };
+  const { txHash, chainId } = tx;
+  const queued = runHistoryRepair(txId, chainId, txHash, async joined => {
+    const current = joined ? await getTxById(txId) : tx;
+    if (!current || current.chainId !== chainId || current.txHash !== txHash ||
+        !shouldReconcileReceiptDerivedHistory(current)) return;
+    // A concurrent finalizer already verified this exact receipt, even on
+    // Flashblocks. Repair if its extraction failed or fee settlement is missing.
+    if (joined && current.assetChanges?.version === 2 && current.gasData &&
+        (!current.erc20FeePayment || current.erc20FeePayment.amountWei)) return;
+    await reconcileReceiptDerivedHistory(
+      txId, txHash, chainId, current.tx.from, isHistoryOuterGasPayer(current),
+      current.erc20FeePayment, current.userOperationHash,
+    );
+  });
+  return { success: true, queued };
 }

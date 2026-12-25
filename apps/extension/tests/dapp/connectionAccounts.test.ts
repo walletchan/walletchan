@@ -261,6 +261,22 @@ test("viewer approval checks the current document for every account type", async
   }
 });
 
+test("a new tab reconnects with its approved wallet selection before the last site account", async () => {
+  const { state, handlers } = harness("privateKey");
+  const b = { id: "b", type: "seedPhrase", address: "0x" + "b".repeat(40) };
+  state.additional = [b];
+  state.permission = true;
+  state.ids = [b.id, state.account.id];
+  const fresh = { ...sender, tab: { ...sender.tab, id: 9 } };
+  const initial = await handlers.handleGetDappAccounts({}, fresh);
+  assert.deepEqual(initial.accounts, [address, b.address]);
+  assert.deepEqual(initial.accountTypes, ["privateKey", "seedPhrase"]);
+  await handlers.handleRequestDappConnection({requestId:"revisit"}, fresh);
+  assert.deepEqual(state.results.get("dappConnectionResult:revisit").accounts, initial.accounts);
+  assert.deepEqual(state.ids, ["b", "selected"], "tab order never edits the grant");
+  assert.equal(state.prompts, 0);
+});
+
 test("connection grants stay pinned across wallet switches and reconnects", async () => {
   const { state, handlers } = harness("privateKey");
   const second = { id: "second", type: "seedPhrase", address: "0x" + "2".repeat(40) };
@@ -297,7 +313,7 @@ test("an origin grant migrates once, selects only approved accounts and rejects 
     storage: {
       local: { get: async (key: string) => structuredClone({ [key]: db[key] }),
         set: async (values: object) => Object.assign(db, structuredClone(values)) },
-      sync: { get: async () => ({}) },
+      sync: { get: async () => ({activeAccountId: "a"}) },
     },
     tabs: { get: async (id: number) => tabs.find(tab => tab.id === id), query: async () => tabs,
       sendMessage: async (id: number) => { events.push(id); } },
@@ -325,6 +341,17 @@ test("an origin grant migrates once, selects only approved accounts and rejects 
   assert.deepEqual(events, [7, 9]);
   assert.deepEqual(db.dappPermissions[origin].accountIds, ["b", "a"]);
   assert.equal((await siteRequestAccount(origin, db.accounts[0].address))?.id, "a");
+  // A new tab picks global A even though B was last used at the site.
+  db.tabAccounts[7] = "b";
+  assert.equal((await siteRequestAccount(origin, undefined, 9))?.id, "a");
+  assert.equal((await siteRequestAccount(origin, undefined, 7))?.id, "b");
+  assert.equal((await siteRequestAccount(origin, db.accounts[1].address, 9))?.id, "b");
+  assert.equal(await siteRequestAccount(origin, db.accounts[2].address, 9), null);
+  const { selectBrowserTabAccount } = await import("../../src/chrome/accounts/tabResolver");
+  Object.assign(chrome.storage.sync, { set: async () => {} });
+  await selectBrowserTabAccount(9, "b");
+  assert.deepEqual(events, [7, 9, 9], "refresh this tab even when B is first in storage");
+  assert.equal((await siteRequestAccount(origin, undefined, 9))?.id, "b");
   assert.equal(await replaceDappAccounts(origin, ["a", "b"], ["c"]), false);
   assert.equal(await siteRequestAccount(second, address), null);
 });

@@ -1,3 +1,4 @@
+import type { Submission } from "@/app/submittedTransaction";
 import { Suspense } from "react";
 import { Box, Spinner } from "@chakra-ui/react";
 
@@ -11,7 +12,7 @@ type CrossDappBatchRequestScreenProps = {
   isInSidePanel: boolean;
   isFullscreenTab: boolean;
   onBack: () => void;
-  onConfirmed: () => void;
+  onConfirmed: (submission?: Submission) => void;
   onRejected: () => void;
   onRejectAll: () => void;
   onBeforeReject: () => void;

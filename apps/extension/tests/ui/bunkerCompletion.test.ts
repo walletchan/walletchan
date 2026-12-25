@@ -11,6 +11,7 @@ function harness(isPopup = false, presentation?: any) {
   const queued = { id: "request", state: "reviewed", kind: "transaction", createdAt: 1 };
   let snapshot: any = { id: account.id, draftId: account.bunkerId, chainId: account.chainId, seedGroupId: account.seedGroupId, safeAddress: account.address, operations: [queued] };
   const slots: any[] = [], effects: Array<() => unknown> = [], cleanups: Array<() => void> = [], timers = new Map<number, { work: () => void; ms: number }>();
+  let submittedId: string | undefined;
   let cursor = 0, activity = 0, closed = 0, backed = 0, poll: (() => void) | undefined;
   const jsx = (type: unknown, props: any) => ({ type, props });
   const exports: any = {};
@@ -33,8 +34,8 @@ function harness(isPopup = false, presentation?: any) {
       return new Proxy({}, { get: (_target, key) => key });
     },
   });
-  const render = () => { cursor = 0; const tree = exports.BunkerAccountScreen({ account, initialRequestId: "request", initialView: snapshot, isPopup, presentation, rejectOnBack: !!presentation, onBack() { backed++; }, onSubmitted() { activity++; } }); effects.splice(0).forEach(work => { const cleanup = work(); if (typeof cleanup === "function") cleanups.push(cleanup as () => void); }); return tree; };
-  return { render, timers, unmount() { cleanups.splice(0).forEach(work => work()); }, get activity() { return activity; }, get backed() { return backed; }, get closed() { return closed; }, async refresh(state: string, another = false) {
+  const render = () => { cursor = 0; const tree = exports.BunkerAccountScreen({ account, initialRequestId: "request", initialView: snapshot, isPopup, presentation, rejectOnBack: !!presentation, onBack() { backed++; }, onSubmitted(txId?: string) { activity++; submittedId = txId; } }); effects.splice(0).forEach(work => { const cleanup = work(); if (typeof cleanup === "function") cleanups.push(cleanup as () => void); }); return tree; };
+  return { render, timers, get submittedId() { return submittedId; }, unmount() { cleanups.splice(0).forEach(work => work()); }, get activity() { return activity; }, get backed() { return backed; }, get closed() { return closed; }, async refresh(state: string, another = false) {
     snapshot = { ...snapshot, operations: [{ ...queued, state, userOperationHash: `0x${"22".repeat(32)}` }, ...(another ? [{ ...queued, id: "next" }] : [])] };
     poll?.(); await Promise.resolve(); await Promise.resolve();
   } };
@@ -53,6 +54,7 @@ test("polling cannot unmount a confirming request or switch to the next approval
 
 test("sidepanel completion opens Activity exactly once without scheduling popup close", () => {
   const h = harness(); const child = h.render(); child.props.onSubmitted(); child.props.onSubmitted();
+  assert.equal(h.submittedId, "bunker:bunker:request");
   assert.equal(h.activity, 1); assert.equal(h.timers.size, 0); assert.equal(h.closed, 0);
 });
 
@@ -96,28 +98,51 @@ test("inline swap presentation is scoped to its request and cancel returns to sw
 });
 
 
-test("swap completion selects Activity even when the Assets trigger is ahead", () => {
+test("swap completion selects its own details with Activity ahead of Assets on Back", () => {
+  const hook = readFileSync(new URL("../../src/app/hooks/useSubmittedTransaction.ts", import.meta.url), "utf8");
+  const module = { exports: {} as any };
+  const react = {
+    useState: () => [null, (value: { id: string }) => { module.exports.target = value; }],
+    useCallback: (fn: Function) => fn,
+    useMemo: (fn: Function) => fn(),
+    useLayoutEffect: (fn: Function) => fn(),
+  };
+  vm.runInNewContext(ts.transpile(hook, { module: ts.ModuleKind.CommonJS }), {
+    exports: module.exports, require: (path: string) => path === "react" ? react : path === "react-dom" ? { unstable_batchedUpdates: (fn: () => void) => fn() } : {},
+  });
   const source = readFileSync(new URL("../../src/App.tsx", import.meta.url), "utf8");
   const request = source.match(/const requestActivity = useCallback\(([\s\S]*?\}), \[holdingsTabTrigger\]\)/)?.[1];
-  const navigate = source.match(/const returnToActivity = useCallback\(([\s\S]*?\}), \[requestActivity\]\)/)?.[1];
-  const submitted = source.match(/onSwapInitiated=\{(\(\) => \{[\s\S]*?\n\s*\})\}/)?.[1];
-  assert.ok(request); assert.ok(navigate); assert.ok(submitted);
+  const submitted = source.match(/onSwapInitiated=\{(\(txId\) => \{[\s\S]*?\n\s*\})\}/)?.[1];
+  assert.ok(request); assert.ok(submitted);
   for (const [activity, holdings] of [[0, 9], [4, 4], [12, 3]]) {
     const state = { activity, view: "swap", mode: "private", buy: "USDC" as string | undefined, sell: "ETH" as string | undefined };
     let reset = 0;
-    const script = ts.transpile(`const requestActivity = ${request}; const returnToActivity = ${navigate}; (${submitted})();`);
+    const retry = activity === 4;
+    const script = ts.transpile(`
+      const { openSubmittedTransaction } = useSubmittedTransaction({
+        view: "swap", unlocked: true, persistent: true, requestActivity: ${request},
+        setView, setSelectedCompletedTx, setSelectedUnshieldOperation() {},
+      });
+      (${submitted})("swap-" + activity);
+    `);
     vm.runInNewContext(script, {
+      retry, activity, useSubmittedTransaction: module.exports.useSubmittedTransaction,
+      setView: (view: string) => { state.view = view; }, setSelectedCompletedTx: () => {},
       setHomeScrollReset: (update: (prior: number) => number) => { reset = update(reset); },
       holdingsTabTrigger: holdings,
       setActivityTabTrigger: (update: (prior: number) => number) => { state.activity = update(state.activity); },
-      setView: (value: string) => { state.view = value; },
+      recordId(id: string) {
+        assert.equal(id, "swap-result");
+        state.view = "txDetail";
+      },
       setWalletHomeMode: (value: string) => { state.mode = value; },
       setSwapInitialBuyToken: (value: undefined) => { state.buy = value; },
       setSwapInitialSellToken: (value: undefined) => { state.sell = value; },
     });
+    assert.equal(module.exports.target.id, "swap-" + activity);
     assert.equal(reset, 1, "swap returns to the top of Activity");
     assert.ok(state.activity > holdings, "Activity must win the Portfolio tab selector");
-    assert.equal(state.view, "main"); assert.equal(state.mode, "public");
+    assert.equal(state.view, "txDetail"); assert.equal(state.mode, "public");
     assert.equal(state.buy, undefined); assert.equal(state.sell, undefined);
   }
 });

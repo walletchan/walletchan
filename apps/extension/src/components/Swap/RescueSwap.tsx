@@ -75,7 +75,7 @@ export function RescueDecisionScreen({
 export function RescueSwapConfirmation(
   props: SwapConfirmationProps & {
     rescueAccount?: Account;
-    onSwapInitiated: () => void;
+    onSwapInitiated: (txId?: string) => void;
   },
 ) {
   const [busy, setBusy] = useState(false);
@@ -96,7 +96,7 @@ export function RescueSwapConfirmation(
       entries={transactions}
       onBusyChange={setBusy}
       disabled={impactReview.decision.blocked || !!props.isConfirmDisabled || props.isSubmitting}
-      onSubmitted={props.onSwapInitiated}
+      onSubmitted={({ txIds }) => props.onSwapInitiated(txIds.at(-1))}
       title={props.bridgeMeta ? "Review bridge" : "Review swap"}
       onBack={props.onCancel}
       isBackDisabled={busy || props.isSubmitting}

@@ -43,9 +43,9 @@ function AccountStakingScreen(props: StakingScreenProps) {
     [amount, isUsdMode, priceUsd],
   );
   const requestedAmount = useMemo(() => parseStakingAmount(tokenAmount), [tokenAmount]);
-  const onSubmitted = () => {
+  const onSubmitted = (txId?: string) => {
     clearShares();
-    props.onTransactionInitiated();
+    props.onTransactionInitiated(txId);
   };
   const controller = useStakingController({
     owner: props.fromAddress,

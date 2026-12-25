@@ -13,11 +13,12 @@ const notFoundCounts = new Map<string, number>();
 export function clearReceiptObservationState(txId: string): void {
   notFoundCounts.delete(txId);
 }
-
 export async function checkAndFinalizeReceipt(
   txId: string,
   txHash: string,
   chainId: number,
+  signedGasLimit?: bigint | string,
+  receiptOnly = false,
 ): Promise<boolean | null> {
   const rpcUrl = await getRpcUrl(chainId);
   if (!rpcUrl) return null;
@@ -25,8 +26,9 @@ export async function checkAndFinalizeReceipt(
     const receipt = await fetchReceipt(rpcUrl, txHash);
     if (receipt) {
       notFoundCounts.delete(txId);
-      return applyReceiptToHistory(txId, txHash, chainId, receipt, { rpcUrl });
+      return applyReceiptToHistory(txId, txHash, chainId, receipt, { rpcUrl, signedGasLimit });
     }
+    if (receiptOnly) return null;
     const transaction = await fetchTxByHash(rpcUrl, txHash);
     if (transaction === null) {
       return evaluateMissingTransaction(txId, txHash, chainId, rpcUrl);
@@ -61,7 +63,7 @@ async function evaluateMissingTransaction(
       return markTransactionDropped(txId, txHash, chainId);
     }
   }
-  const age = tx ? Date.now() - tx.createdAt : 0;
+  const age = tx ? Date.now() - (tx.gasTank?.broadcastAt ?? tx.createdAt) : 0;
   if (age <= DROPPED_MIN_AGE_MS) return null;
   const count = (notFoundCounts.get(txId) ?? 0) + 1;
   notFoundCounts.set(txId, count);

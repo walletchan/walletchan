@@ -238,7 +238,7 @@ export async function prepareSameChainSwap({
     for (const entry of transactions) entry.reviewExpiresAt = firm.reviewExpiresAt;
   }
   return {
-    ...(rescueRecipient && { expiresAt: firm.reviewExpiresAt }),
+    ...(firm.reviewExpiresAt !== undefined && { expiresAt: firm.reviewExpiresAt }),
     transactions,
     batchTx,
     delegation,

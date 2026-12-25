@@ -1,7 +1,11 @@
+import { ReceiptLayoutContext, useReceiptLayout } from "@/app/receiptLayout";
+import { useSubmittedTransaction } from "@/app/hooks/useSubmittedTransaction";
+import { isHardwareAccountType } from "@/chrome/hardware/accountCapabilities";
+import { GasTankHome } from "@/components/GasTank/GasTankHome";
 import { WCHAN_SWAP } from "@/components/Staking/constants";
 import { BunkerAppSurface } from "@/app/BunkerAppSurfaces";
 import { useBunkerNavigation } from "@/app/hooks/useBunkerNavigation";
-import { useResolvedTransactionNavigation } from "@/app/hooks/useResolvedTransactionNavigation";
+import { awaitingBatchSubmission, awaitingDeviceBatch, awaitingNativeBroadcast, useResolvedTransactionNavigation } from "@/app/hooks/useResolvedTransactionNavigation";
 import { useSafeRequestNavigation } from "@/app/hooks/useSafeRequestNavigation";
 import { loadInitialSafeProposals } from "@/app/initialSafeRequests";
 import {
@@ -102,6 +106,7 @@ import {
 } from "@/lib/chains";
 import { playInteractionSound } from "@/sounds/soundManager";
 import { createBatchRequestSoundGate } from "@/sounds/batchRequestSoundGate";
+import { navigateAdjacentRequest } from "@/app/hooks/adjacentRequest";
 import { getCombinedRequests } from "@/app/requestModel";
 import {
   FailedTransactionAlert,
@@ -111,6 +116,7 @@ import {
 } from "@/app/home/HomeAlerts";
 import { useRpcIssueAlert } from "@/app/home/useRpcIssueAlert";
 import WaitingForOnboardingScreen from "@/app/screens/WaitingForOnboardingScreen";
+import { SubmittingBatch, useCrossDappSubmission } from "@/components/Activity/submittingBatch";
 import CrossDappBatchRequestScreen from "@/app/screens/CrossDappBatchRequestScreen";
 import {
   applyExtensionSurfaceClass,
@@ -144,10 +150,11 @@ import { HomeAccountReminders, ShieldBackupReminder } from "@/app/home/HomeBacku
 import { PrivatePortfolioHome, useWalletHomeMode, WalletModeToggle } from "@/app/home";
 import type { UnshieldOperation } from "@/components/Shield/model/unshield";
 import PrivacyActionRoute from "@/app/screens/PrivacyActionRoute";
+import type { RetryForm } from "@/chrome/history/refillRetry";
 import TransactionDetailRoute from "@/app/screens/TransactionDetailRoute";
 import { clearRendererMemoryCache } from "@/app/rendererMemoryCache";
 
-function App() {
+function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode }) {
   const { themeId } = useTheme();
   const isDarkTheme = isDarkThemeId(themeId);
   const { networksInfo, reloadRequired, setReloadRequired } = useNetworks();
@@ -186,7 +193,7 @@ function App() {
   const [selectedBatchRequest, setSelectedBatchRequest] = useState<PendingBatchTxRequest | null>(null);
   // User-assembled cross-dapp batch (Bankr/impersonator accounts only).
   // Single batch at a time, locked to the from + chainId of whatever was added first.
-  const [crossDappBatch, setCrossDappBatch] = useState<CrossDappBatch | null>(null);
+  const { crossDappBatch, setCrossDappBatch, submittingBatch, trackSubmission } = useCrossDappSubmission();
   const [activityTabTrigger, setActivityTabTrigger] = useState(0);
   const [holdingsTabTrigger, setHoldingsTabTrigger] = useState(0);
   const [homeScrollReset, setHomeScrollReset] = useState(0);
@@ -211,6 +218,14 @@ function App() {
   // explicit rejections so removal does not masquerade as submission.
   const rejectingTxIdsRef = useRef(new Set<string>());
   const rejectingBatchIdsRef = useRef(new Set<string>());
+  // A worker response can arrive after Back, another request, or a queue update.
+  const visibleRequest = view === "txConfirm" ? selectedTxRequest?.id :
+    view === "batchTxConfirm" ? selectedBatchRequest?.id :
+    view === "crossDappBatchConfirm" && crossDappBatch ? `cross-dapp-batch-${crossDappBatch.createdAt}` : undefined;
+  const receiptLayout = useReceiptLayout(visibleRequest, view === "txDetail");
+  const requestNavigation = useRef({ visibleRequest, pendingBatchRequests });
+  requestNavigation.current = { visibleRequest, pendingBatchRequests };
+  const transactionResolution = useRef<string>();
 
   const [sidePanelSupported, setSidePanelSupported] = useState(false);
   const [sidePanelMode, setSidePanelMode] = useState(false);
@@ -252,6 +267,10 @@ function App() {
   const unlockReturnTargetRef = useRef<UnlockReturnTarget | null>(null);
   const unlockRouteHandledRef = useRef(false);
   const isWalletUnlockedRef = useRef(isWalletUnlocked);
+  const { openSubmittedTransaction, openSubmittedUnshield, loadingSubmission } = useSubmittedTransaction({
+    persistent: isInSidePanel || isFullscreenTab, unlocked: isWalletUnlocked, view, setView,
+    requestActivity, openPrivateActivity, setSelectedCompletedTx, setSelectedUnshieldOperation,
+  });
   const selectedChain = getResolvedChainByName(chainName, networksInfo);
   const connectedDappChainId = activeDappContext?.connected ? selectedChain?.chainId : undefined;
   const visibleChains = getVisibleChains(networksInfo, activeAccount?.type, activeAccount?.type === "safeBunker" ? activeAccount.chainId : undefined);
@@ -297,9 +316,12 @@ function App() {
   const [transferToken, setTransferToken] = useState<PortfolioToken | null>(
     null,
   );
-  const { safeRequestAccount, selectedSafeProposalId, setSelectedSafeProposalId, safeProposalEntryPoint, setSafeProposalEntryPoint, openSafeApprovals } =
-    useSafeRequestNavigation({ setIsWalletUnlocked, setView });
+  const { safeRequestAccount, selectedSafeProposalId, setSelectedSafeProposalId, safeProposalEntryPoint, setSafeProposalEntryPoint, openSafeApprovals, showSafeExecution } =
+    useSafeRequestNavigation({ setIsWalletUnlocked, setView, persistent: isInSidePanel || isFullscreenTab,
+      onActivity: () => { setWalletHomeMode("public"); requestActivity(); } });
   const [stakingOrigin, setStakingOrigin] = useState<"swap" | "more">("more");
+  const [swapRetry, setSwapRetry] = useState<RetryForm>();
+  useEffect(() => { if (view !== "swap") setSwapRetry(undefined); }, [view]);
   const [swapInitialBuyToken, setSwapInitialBuyToken] = useState<
     { address: string; name: string; symbol: string; decimals: number; logoURI?: string } | undefined>();
   const [swapInitialSellToken, setSwapInitialSellToken] = useState<PortfolioToken | undefined>();
@@ -1174,11 +1196,14 @@ function App() {
           if (stillPresent && stillPresent !== selectedTxRequest) {
             setSelectedTxRequest(stillPresent);
           }
-          // If the currently selected tx was removed, clear it
-          if (
+          // Keep the review mounted until useResolvedTransactionNavigation
+          // distinguishes a batch transfer from a completed request.
+          const reconcileRemoval =
+            view === "txConfirm" &&
             selectedTxRequest &&
-            !updated.find((r) => r.id === selectedTxRequest.id)
-          ) {
+            (isInSidePanel || isFullscreenTab || awaitingNativeBroadcast.has(selectedTxRequest.id)) &&
+            !rejectingTxIdsRef.current.has(selectedTxRequest.id);
+          if (selectedTxRequest && !stillPresent && !reconcileRemoval) {
             const wasUserRejected = rejectingTxIdsRef.current.delete(
               selectedTxRequest.id,
             );
@@ -1305,6 +1330,7 @@ function App() {
           }
           if (
             selectedBatchRequest &&
+            !awaitingBatchSubmission.has(selectedBatchRequest.id) &&
             !updated.find((r) => r.id === selectedBatchRequest.id)
           ) {
             const wasUserRejected = rejectingBatchIdsRef.current.delete(
@@ -1355,20 +1381,24 @@ function App() {
             view === "crossDappBatchConfirm" &&
             !isInSidePanel &&
             !isFullscreenTab;
-          if (!skipUpdate) {
-            setCrossDappBatch(updated);
-          }
-          // If the cross-dapp batch was just cleared (ship/reject/last-removed)
-          // and we're on its dedicated screen, bounce back home — only in
-          // sidepanel/fullscreen where there's no popup to close.
+          // A device may consume the draft before replying. Route before
+          // clearing its selection to keep Home out of the transition.
           if (
             !updated &&
             view === "crossDappBatchConfirm" &&
             (isInSidePanel || isFullscreenTab)
           ) {
-            requestActivity();
-            setView("main");
+            const prefix = crossDappBatch && `cross-dapp-batch-${crossDappBatch.createdAt}`;
+            const submission = prefix && awaitingDeviceBatch.get(prefix);
+            if (prefix && submission) {
+              setWalletHomeMode("public");
+              openSubmittedTransaction(prefix, submission);
+            } else {
+              requestActivity();
+              setView("main");
+            }
           }
+          if (!skipUpdate) setCrossDappBatch(updated);
         }
         if (changes.pendingWatchAssetRequests) {
           const updated: PendingWatchAssetRequest[] =
@@ -1388,7 +1418,7 @@ function App() {
 
     chrome.storage.onChanged.addListener(handleStorageChange);
     return () => chrome.storage.onChanged.removeListener(handleStorageChange);
-  }, [chainName, address, displayAddress, selectedTxRequest, selectedSignatureRequest, selectedErc7715PermissionRequest, selectedBatchRequest, pendingWatchAssetRequest, pendingRequests, pendingBatchRequests, pendingSignatureRequests, pendingErc7715PermissionRequests, crossDappBatch, view, isInSidePanel, isFullscreenTab, activityTabTrigger, requestActivity, openPrivateActivity]);
+  }, [chainName, address, displayAddress, selectedTxRequest, selectedSignatureRequest, selectedErc7715PermissionRequest, selectedBatchRequest, pendingWatchAssetRequest, pendingRequests, pendingBatchRequests, pendingSignatureRequests, pendingErc7715PermissionRequests, crossDappBatch, view, isInSidePanel, isFullscreenTab, activityTabTrigger, requestActivity, openPrivateActivity, openSubmittedTransaction, setCrossDappBatch, setWalletHomeMode]);
 
   // Keep the Home dapp context synchronized with both tab switches and
   // same-tab navigations (for example New Tab -> app.aave.com).
@@ -1579,6 +1609,10 @@ function App() {
         return;
       }
 
+      if (unlockReturnTarget.view === "txDetail") {
+        setView("txDetail");
+        return;
+      }
       if (unlockReturnTarget.view === "privacyAction") {
         void chrome.runtime.sendMessage({ type: "privacySyncShield" }); setView("shield"); return;
       }
@@ -1675,7 +1709,7 @@ function App() {
 
   const { bunkerRequestAccount, bunkerRequestId, bunkerInitialView, bunkerInitialError, pendingBunkerRequests, openPendingBunker, openBunker, handleBunkerSubmitted, bunkerSwapResume, handleBunkerSwapRefresh } = useBunkerNavigation({
     suspendRequests: rescueOpen, unlocked: isWalletUnlocked, accounts, view, setView, onSelectAccount: handleAccountSwitch,
-    onActivity: () => { setWalletHomeMode("public"); returnToActivity(); },
+    onActivity: txId => { setWalletHomeMode("public"); openSubmittedTransaction(txId); },
   });
   // Before rejection, move to Activity for replacements or an adjacent prompt.
   // This prevents prompt removal from briefly leaving an invalid selection.
@@ -1693,74 +1727,13 @@ function App() {
       crossDappBatch,
       pendingErc7715PermissionRequests,
     );
-    if (combined.length <= 1) return;
-
-    let currentIdx = -1;
-    if (view === "txConfirm" && selectedTxRequest) {
-      currentIdx = combined.findIndex(
-        (r) => r.type === "tx" && r.request.id === selectedTxRequest.id,
-      );
-    } else if (view === "batchTxConfirm" && selectedBatchRequest) {
-      currentIdx = combined.findIndex(
-        (r) => r.type === "batch" && r.request.id === selectedBatchRequest.id,
-      );
-    } else if (view === "signatureConfirm" && selectedSignatureRequest) {
-      currentIdx = combined.findIndex(
-        (r) =>
-          r.type === "sig" && r.request.id === selectedSignatureRequest.id,
-      );
-    } else if (
-      view === "erc7715PermissionConfirm" &&
-      selectedErc7715PermissionRequest
-    ) {
-      currentIdx = combined.findIndex(
-        (r) =>
-          r.type === "permission" &&
-          r.request.id === selectedErc7715PermissionRequest.id,
-      );
-    } else if (view === "crossDappBatchConfirm") {
-      currentIdx = combined.findIndex((r) => r.type === "crossDappBatch");
-    }
-    if (currentIdx === -1) return;
-
-    const targetIdx = currentIdx > 0 ? currentIdx - 1 : 1;
-    if (targetIdx >= combined.length) return;
-
-    const target = combined[targetIdx];
-    if (target.type === "tx") {
-      setSelectedBatchRequest(null);
-      setSelectedSignatureRequest(null);
-      setSelectedErc7715PermissionRequest(null);
-      setSelectedTxRequest(target.request);
-      if (view !== "txConfirm") setView("txConfirm");
-    } else if (target.type === "batch") {
-      setSelectedTxRequest(null);
-      setSelectedSignatureRequest(null);
-      setSelectedErc7715PermissionRequest(null);
-      setSelectedBatchRequest(target.request);
-      if (view !== "batchTxConfirm") setView("batchTxConfirm");
-    } else if (target.type === "permission") {
-      setSelectedTxRequest(null);
-      setSelectedBatchRequest(null);
-      setSelectedSignatureRequest(null);
-      setSelectedErc7715PermissionRequest(target.request);
-      if (view !== "erc7715PermissionConfirm") {
-        setView("erc7715PermissionConfirm");
-      }
-    } else if (target.type === "sig") {
-      setSelectedTxRequest(null);
-      setSelectedBatchRequest(null);
-      setSelectedErc7715PermissionRequest(null);
-      setSelectedSignatureRequest(target.request);
-      if (view !== "signatureConfirm") setView("signatureConfirm");
-    } else if (target.type === "crossDappBatch") {
-      setSelectedTxRequest(null);
-      setSelectedBatchRequest(null);
-      setSelectedSignatureRequest(null);
-      setSelectedErc7715PermissionRequest(null);
-      if (view !== "crossDappBatchConfirm") setView("crossDappBatchConfirm");
-    }
-    preNavigatedRef.current = true;
+    if (navigateAdjacentRequest(combined, view, {
+      tx: selectedTxRequest?.id, batch: selectedBatchRequest?.id,
+      sig: selectedSignatureRequest?.id, permission: selectedErc7715PermissionRequest?.id,
+    }, {
+      tx: setSelectedTxRequest, batch: setSelectedBatchRequest,
+      sig: setSelectedSignatureRequest, permission: setSelectedErc7715PermissionRequest,
+    }, setView)) preNavigatedRef.current = true;
   }, [
     pendingRequests,
     pendingSignatureRequests,
@@ -1793,31 +1766,45 @@ function App() {
     navigateToAdjacentRequest();
   }, [navigateToAdjacentRequest, selectedBatchRequest?.id]);
 
-  const handleTxConfirmed = useCallback(async () => {
-    const currentTxId = selectedTxRequest?.id;
-    if (
-      selectedTxRequest?.privacyShieldMeta ||
-      selectedTxRequest?.privacyRagequitMeta ||
-      selectedTxRequest?.privacyUnshieldMeta
-    ) {
-      openPrivateActivity();
-    }
-    const requests = await loadPendingRequests();
-    const remaining = requests.filter((r) => r.id !== currentTxId);
-    if (remaining.length > 0) {
-      setSelectedTxRequest(remaining[0]);
-    } else {
+  const handleTxConfirmed = useCallback(async (submitted = true) => {
+    const id = selectedTxRequest?.id;
+    if (!id || requestNavigation.current.visibleRequest !== id || transactionResolution.current === id) return;
+    transactionResolution.current = id;
+    try {
+      const requests = await loadPendingRequests().catch(() => pendingRequests);
+      if (requestNavigation.current.visibleRequest !== id) return;
+      const next = requests.find(request => request.id !== id);
+      if (next) {
+        setSelectedTxRequest(next);
+        return;
+      }
+      if (selectedTxRequest.privacyShieldMeta || selectedTxRequest.privacyRagequitMeta || selectedTxRequest.privacyUnshieldMeta)
+        openPrivateActivity();
+      // Queue removal alone can also mean rejection or expiry in another window.
+      if (!submitted || !(isInSidePanel || isFullscreenTab)) returnToActivity();
+      else if (selectedTxRequest.privacyUnshieldMeta) openSubmittedUnshield(selectedTxRequest.privacyUnshieldMeta.operationId);
+      else openSubmittedTransaction(id);
+      // Keep the outgoing review rendered until its successor owns the view.
       setSelectedTxRequest(null);
-      returnToActivity();
+    } finally {
+      if (transactionResolution.current === id) transactionResolution.current = undefined;
     }
   // Follow-up routing reads the current pending-request helpers.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openPrivateActivity, returnToActivity, selectedTxRequest?.id]);
+  }, [openPrivateActivity, openSubmittedTransaction, openSubmittedUnshield, returnToActivity,
+    selectedTxRequest, isInSidePanel, isFullscreenTab, pendingRequests]);
+
+  const showStagedTransaction = (batch?: CrossDappBatch) => {
+    if (batch) setCrossDappBatch(batch);
+    setSelectedTxRequest(null);
+    setView("crossDappBatchConfirm");
+  };
 
   useResolvedTransactionNavigation({
     enabled: view === "txConfirm" && (isInSidePanel || isFullscreenTab),
     requestId: selectedTxRequest?.id,
-    onResolved: handleTxConfirmed,
+    onResolved: () => void handleTxConfirmed(false),
+    onStaged: showStagedTransaction,
   });
 
   const handleTxRejected = useCallback(async () => {
@@ -1939,6 +1926,7 @@ function App() {
     pendingSignatureRequests,
     pendingErc7715PermissionRequests,
     crossDappBatch,
+    setCrossDappBatch,
     isInSidePanel,
     isFullscreenTab,
   ]);
@@ -2424,12 +2412,12 @@ function App() {
       <AppFeatureFrame isFullscreenTab={isFullscreenTab}>
             <AddAccount onBack={() => setView("main")}
               onOpenBiometricSettings={() => { setSettingsInitialTab("biometricUnlock"); setView("settings"); }}
-              onAccountAdded={async (addedAccount) => {
+              onAccountAdded={async (addedAccount, txId) => {
                 // Adopt the exact created account in this tab. A concurrent refresh
                 // can restore this tab's old global selection before this callback.
                 if (addedAccount) await handleAccountSwitch(addedAccount);
                 await loadAccounts(true);
-                if (addedAccount?.type === "safeBunker") { setWalletHomeMode("public"); returnToActivity(); }
+                if (addedAccount?.type === "safeBunker") { setWalletHomeMode("public"); openSubmittedTransaction(txId); }
                 else setView("main");
               }}
             />
@@ -2437,7 +2425,7 @@ function App() {
     );
   }
 
-  if (view === "safeBunker") { const account = bunkerRequestAccount ?? activeAccount; return account?.type === "safeBunker" ? <BunkerAppSurface account={account} fullscreen={isFullscreenTab} isPopup={!isInSidePanel && !isFullscreenTab} initialRequestId={bunkerRequestId} initialView={bunkerInitialView} initialError={bunkerInitialError} onBack={() => setView("main")} onSubmitted={() => handleBunkerSubmitted(account)} onRefreshSwap={(context) => handleBunkerSwapRefresh(account, context)} /> : <SafeFeatureUnavailable title="Bunker account unavailable" onBack={() => setView("main")} />; }
+  if (view === "safeBunker") { const account = bunkerRequestAccount ?? activeAccount; return account?.type === "safeBunker" ? <BunkerAppSurface account={account} fullscreen={isFullscreenTab} isPopup={!isInSidePanel && !isFullscreenTab} initialRequestId={bunkerRequestId} initialView={bunkerInitialView} initialError={bunkerInitialError} onBack={() => setView("main")} onSubmitted={txId => handleBunkerSubmitted(account, txId)} onRefreshSwap={(context) => handleBunkerSwapRefresh(account, context)} /> : <SafeFeatureUnavailable title="Bunker account unavailable" onBack={() => setView("main")} />; }
 
   // Safe approvals view
   if (view === "safeApprovals") {
@@ -2447,7 +2435,10 @@ function App() {
     }
     const shouldReturnToActivity = safeProposalEntryPoint === "activity";
     const leaveSafeApprovals = () => { setSelectedSafeProposalId(null); setSafeProposalEntryPoint("requests"); if (shouldReturnToActivity) returnToActivity("restore"); else setView("main"); };
-    return <SafeApprovalsSurface account={requestAccount} chainId={selectedChain?.chainId ?? 8453} accounts={accounts} proposalId={selectedSafeProposalId} fullscreen={isFullscreenTab} onBack={leaveSafeApprovals} onProposalBack={shouldReturnToActivity ? leaveSafeApprovals : undefined} onExecutionSubmitted={() => { setWalletHomeMode("public"); setSelectedSafeProposalId(null); setSafeProposalEntryPoint("requests"); returnToActivity(); }} onExecutionConfirmed={() => { setWalletHomeMode("public"); setSelectedSafeProposalId(null); setSafeProposalEntryPoint("requests"); returnToActivity(); }} />;
+    return <SafeApprovalsSurface account={requestAccount} chainId={selectedChain?.chainId ?? 8453}
+      accounts={accounts} proposalId={selectedSafeProposalId} fullscreen={isFullscreenTab}
+      onBack={leaveSafeApprovals} onProposalBack={shouldReturnToActivity ? leaveSafeApprovals : undefined}
+      onExecutionSubmitted={showSafeExecution} onExecutionConfirmed={showSafeExecution} />;
   }
 
   // Transfer view
@@ -2466,9 +2457,9 @@ function App() {
                 setView("main");
                 setHoldingsTabTrigger((n) => n + 1);
               }}
-              onTransferInitiated={(sponsored?: boolean) => {
+              onTransferInitiated={(sponsored, txId) => {
                 setTransferToken(null);
-                if (sponsored) returnToActivity();
+                if (sponsored) openSubmittedTransaction(txId);
               }}
             />
       </AppFeatureFrame>
@@ -2484,9 +2475,10 @@ function App() {
   };
 
   if (view === "swap") {
+    const retry = swapRetry?.accountId === activeAccount?.id && swapRetry?.address?.toLowerCase() === address?.toLowerCase() ? swapRetry : undefined;
     return (
       <AppFeatureFrame isFullscreenTab={isFullscreenTab}>
-            <SwapView rescueAccount={activeAccount?.compromised ? activeAccount : undefined} key={bunkerSwapResume?.requestId ?? "swap"} resumeSwap={bunkerSwapResume && bunkerSwapResume.accountId === activeAccount?.id ? bunkerSwapResume : undefined}
+            <SwapView rescueAccount={activeAccount?.compromised ? activeAccount : undefined} retry={retry} key={retry?.id ?? bunkerSwapResume?.requestId ?? "swap"} resumeSwap={bunkerSwapResume && bunkerSwapResume.accountId === activeAccount?.id ? bunkerSwapResume : undefined}
               onStake={() => openStaking("swap")}
               fromAddress={address}
               accountId={activeAccount?.id}
@@ -2498,14 +2490,16 @@ function App() {
               onBack={() => {
                 setSwapInitialBuyToken(undefined);
                 setSwapInitialSellToken(undefined);
+                if (retry) { setView("txDetail"); return; }
                 setView("main");
                 setHoldingsTabTrigger((n) => n + 1);
               }}
-              onSwapInitiated={() => {
+              onSwapInitiated={(txId) => {
+                if (retry) setSelectedCompletedTx(null);
                 setSwapInitialBuyToken(undefined);
                 setSwapInitialSellToken(undefined);
                 setWalletHomeMode("public");
-                returnToActivity();
+                openSubmittedTransaction(txId);
               }}
               onSafeProposalCreated={(proposalId) => {
                 setSwapInitialBuyToken(undefined);
@@ -2516,8 +2510,8 @@ function App() {
                 setChainName(name);
                 chrome.storage.sync.set({ chainName: name });
               }}
-              initialBuyToken={swapInitialBuyToken}
-              initialSellToken={swapInitialSellToken}
+              initialBuyToken={retry?.buy ?? swapInitialBuyToken}
+              initialSellToken={retry?.sell ?? swapInitialSellToken}
             />
       </AppFeatureFrame>
     );
@@ -2542,8 +2536,8 @@ function App() {
               accountId={activeAccount?.id}
               accountType={activeAccount?.type || "bankr"}
               onBack={() => setView(stakingOrigin)}
-              onTransactionInitiated={() => {
-                setWalletHomeMode("public"); returnToActivity();
+              onTransactionInitiated={(txId) => {
+                setWalletHomeMode("public"); openSubmittedTransaction(txId);
               }}
             />
       </AppFeatureFrame>
@@ -2561,7 +2555,7 @@ function App() {
         onBack={() => setView("main")}
         onUnlockRequired={() => requestUnlockReturn({ view: "privacyAction" })}
         onOpenBiometricSettings={() => { setSettingsInitialTab("biometricUnlock"); setView("settings"); }}
-        onUnshieldSubmitted={() => { openPrivateActivity(); returnToActivity(); }}
+        onUnshieldSubmitted={openSubmittedUnshield}
       />
     );
   }
@@ -2661,9 +2655,12 @@ function App() {
       </Box>
     );
   }
-  if (view === "txDetail" && (selectedUnshieldOperation || selectedCompletedTx)) {
+  if (view === "txDetail" && (loadingSubmission || selectedUnshieldOperation || selectedCompletedTx)) {
     return (
-      <TransactionDetailRoute
+      <TransactionDetailRoute loading={loadingSubmission}
+        onUnlockRefill={() => requestUnlockReturn({view:"txDetail"})}
+        retryAccount={activeAccount?.type === "seedPhrase" && !activeAccount.compromised ? activeAccount : undefined}
+        onRetrySwap={retry => { setSwapRetry(retry); setView("swap"); }}
         isFullscreenTab={isFullscreenTab} transaction={selectedCompletedTx}
         unshieldOperation={selectedUnshieldOperation} fallback={<LoadingFallback />}
         onUnshield={() => { openPrivacyAction("unshield", selectedCompletedTx?.privacyShieldMeta ?? null); setSelectedCompletedTx(null); }}
@@ -2765,14 +2762,11 @@ function App() {
                     setSelectedTxRequest(null); returnToActivity("restore");
                   } else setView(totalCount > 1 ? "pendingTxList" : "main");
                 }}
-                onConfirmed={handleTxConfirmed}
+                onConfirmed={() => void handleTxConfirmed()}
                 onRejected={handleTxRejected}
                 onRejectAll={handleRejectAll}
                 onBeforeReject={handleBeforeTxReject}
-                onAddedToBatch={() => {
-                  setSelectedTxRequest(null);
-                  setView("crossDappBatchConfirm");
-                }}
+                onAddedToBatch={showStagedTransaction}
                 onNavigate={(direction) => {
                   const currentIdx = combinedRequests.findIndex(
                     (r) =>
@@ -2883,23 +2877,13 @@ function App() {
                 }
               }}
               onConfirmed={() => {
-                if (selectedBatchRequest.privacyRagequitMeta) {
-                  openPrivateActivity();
-                }
+                const id = selectedBatchRequest.id;
+                if (requestNavigation.current.visibleRequest !== id) return;
+                const next = requestNavigation.current.pendingBatchRequests.find(request => request.id !== id);
+                if (next) { setSelectedBatchRequest(next); return; }
+                if (selectedBatchRequest.privacyRagequitMeta) openPrivateActivity();
+                openSubmittedTransaction(id, undefined, true);
                 setSelectedBatchRequest(null);
-                requestActivity();
-                if (pendingBatchRequests.length > 1) {
-                  const remaining = pendingBatchRequests.filter(
-                    (r) => r.id !== selectedBatchRequest.id,
-                  );
-                  if (remaining.length > 0) {
-                    setSelectedBatchRequest(remaining[0]);
-                  } else {
-                    setView("main");
-                  }
-                } else {
-                  setView("main");
-                }
               }}
               onRejected={() => {
                 requestActivity("restore");
@@ -2987,9 +2971,12 @@ function App() {
         isInSidePanel={isInSidePanel}
         isFullscreenTab={isFullscreenTab}
         onBack={() => setView(totalCount > 1 ? "pendingTxList" : "main")}
-        onConfirmed={() => {
-          requestActivity();
-          if (isInSidePanel || isFullscreenTab) setView("main");
+        onConfirmed={(submission) => {
+          const prefix = `cross-dapp-batch-${crossDappBatch.createdAt}`;
+          if (requestNavigation.current.visibleRequest !== prefix) return;
+          setWalletHomeMode("public");
+          openSubmittedTransaction(prefix, submission);
+          trackSubmission(submission);
         }}
         onRejected={() => {
           requestActivity("restore");
@@ -3317,6 +3304,9 @@ function App() {
         flexDirection="column"
       >
         <AppHeaderBar
+          gasTank={walletHomeMode === "public" && (renderGasTank?.(homeChainBalancesHidden) ??
+            (passwordType === "master" && (activeAccount?.type === "seedPhrase" || activeAccount?.type === "privateKey" || (activeAccount && isHardwareAccountType(activeAccount.type))) && !activeAccount.compromised &&
+              <GasTankHome accounts={accounts} accountId={activeAccount.id} hidden={homeChainBalancesHidden} />))}
           isAgentSession={passwordType === "agent"}
           canChat={walletHomeMode === "public" && activeAccount?.type === "bankr"}
           sidePanelSupported={sidePanelSupported}
@@ -3458,6 +3448,7 @@ function App() {
 
             {/* Portfolio balance, primary actions, assets, positions, and activity */}
             {walletHomeMode === "public" && address && (
+              <SubmittingBatch.Provider value={submittingBatch}>
               <PortfolioTabs
                 address={address}
                 accounts={accounts}
@@ -3526,6 +3517,7 @@ function App() {
                   setView("swap");
                 }}
               />
+              </SubmittingBatch.Provider>
             )}
             {walletHomeMode === "private" && (
               <PrivatePortfolioHome
@@ -3589,7 +3581,9 @@ function App() {
       showRequestSkeleton={isApprovalRequestLoading}
     >
       <WalletAddressContext.Provider value={activeAccount?.address}>
-        <ScreenStack view={view} homeScrollReset={homeScrollReset}>{screen}</ScreenStack>
+        <ReceiptLayoutContext.Provider value={receiptLayout}>
+          <ScreenStack view={view} homeScrollReset={homeScrollReset}>{screen}</ScreenStack>
+        </ReceiptLayoutContext.Provider>
       </WalletAddressContext.Provider>
 
       {/* QR Code Modal */}

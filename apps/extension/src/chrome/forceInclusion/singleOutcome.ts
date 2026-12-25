@@ -95,9 +95,11 @@ export async function retainPendingSingleBroadcast(
 export async function writeSingleForceInclusionFailure(
   txId: string,
   error: string,
+  rejectedBeforeAcceptance = false,
 ): Promise<void> {
   await updateTxInHistory(txId, {
     status: "failed",
+    ...(rejectedBeforeAcceptance ? { txHash: undefined, forceInclusionMeta: undefined } : {}),
     broadcastUncertain: false,
     error,
     completedAt: Date.now(),

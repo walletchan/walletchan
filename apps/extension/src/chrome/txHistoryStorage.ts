@@ -33,7 +33,7 @@ export {
   updateTxInHistory,
 } from "./history/repository";
 export {
-  cleanupStaleProcessingTxs,
+  cleanupStaleProcessingTxs, discardUnbroadcastTx,
   clearTxHistory,
   clearTxHistoryForAddresses,
 } from "./history/maintenance";

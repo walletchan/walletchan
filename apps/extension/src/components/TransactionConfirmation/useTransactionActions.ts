@@ -1,3 +1,4 @@
+import { awaitingNativeBroadcast } from "@/app/hooks/useResolvedTransactionNavigation";
 import { useEffect, useRef, useState } from "react";
 import type { GasOverrides } from "@/chrome/txHandlers";
 import type { PendingTxRequest } from "@/chrome/requests/pendingTxStorage";
@@ -20,6 +21,7 @@ interface UseTransactionActionsOptions {
   forceInclusion: boolean;
   feePaymentToken: "native" | `0x${string}`;
   feePaymentQuoteId: string | null;
+  gasTankQuoteId?: string;
   nonce: number | null;
   onConfirmed: () => void;
   onRejected: () => void;
@@ -40,7 +42,7 @@ export function useTransactionActions({
   gasOverrides,
   forceInclusion,
   feePaymentToken,
-  feePaymentQuoteId,
+  feePaymentQuoteId, gasTankQuoteId,
   nonce,
   onConfirmed,
   onRejected,
@@ -158,6 +160,9 @@ export function useTransactionActions({
                       ? "Contract Deployment"
                       : decodedFunctionName || undefined);
 
+    const waitsForBroadcast = messageType === "confirmTransactionAsyncPK" && feePaymentToken === "native"
+      && !gasTankQuoteId && !shouldForceInclusion && !isPrivacyOperation && !txRequest.parentBundleId;
+    if (isInSidePanel || waitsForBroadcast) awaitingNativeBroadcast.add(txRequest.id);
     chrome.runtime.sendMessage(
       {
         type: messageType,
@@ -171,13 +176,15 @@ export function useTransactionActions({
           isPrivacyOperation || feePaymentToken === "native"
             ? "native"
             : "token",
+        ...(gasTankQuoteId ? {gasTankQuoteId} : {}),
         ...(feePaymentQuoteId ? { feePaymentQuoteId } : {}),
       },
       (result: { success: boolean; error?: string } | undefined) => {
+        if (isInSidePanel || waitsForBroadcast) awaitingNativeBroadcast.delete(txRequest.id);
         const transportError = chrome.runtime.lastError?.message;
         if (!transportError && result?.success) {
           if (shouldForceInclusion) setState("forceInclusion");
-          else if (isInSidePanel) onConfirmed();
+          else if (isInSidePanel || gasTankQuoteId) onConfirmed();
           else {
             setState("sent");
             setTimeout(() => window.close(), 1000);
@@ -216,6 +223,10 @@ export function useTransactionActions({
   };
 
   return {
+    setSponsorBusy(busy: boolean) {
+      if (busy) awaitingNativeBroadcast.add(txRequest.id);
+      else awaitingNativeBroadcast.delete(txRequest.id);
+    },
     error,
     handleAddToBatch,
     handleConfirm,

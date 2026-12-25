@@ -128,9 +128,8 @@ const HANDLED_ASYNC: BackgroundAuthRouteResult = { handled: true, keepChannelOpe
 const HANDLED_SYNC: BackgroundAuthRouteResult = { handled: true, keepChannelOpen: false };
 
 function broadcastUnlocked(dependencies: Dependencies): void {
-  void dependencies
-    .sendRuntimeMessage({ type: "walletUnlockedExternal" })
-    .catch(() => {});
+  void import("./lifecycle/refillRecovery").then(m => m.resumeRefills()).catch(() => {});
+  void dependencies.sendRuntimeMessage({ type: "walletUnlockedExternal" }).catch(() => {});
 }
 
 export function createBackgroundAuthMessageRouter(

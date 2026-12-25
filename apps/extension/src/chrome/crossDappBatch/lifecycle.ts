@@ -213,6 +213,7 @@ export function cancelCrossDappBatchForWalletConnectTopic(
 /** Validate every distinct source and capture a synchronous final commit. */
 export async function enforceCrossDappBatchAuthorizationAtConfirmation(
   batch: CrossDappBatch,
+  detached = false,
 ): Promise<CrossDappBatchAuthorizationResult> {
   const sources = new Map<string, CrossDappBatchEntry>();
   for (const entry of batch.entries) {
@@ -249,7 +250,7 @@ export async function enforceCrossDappBatchAuthorizationAtConfirmation(
     }
   }
   if (unauthorized.size > 0) {
-    await terminalizeSourceGroups(batch, unauthorized, firstError, 4100);
+    if (!detached) await terminalizeSourceGroups(batch, unauthorized, firstError, 4100);
     return { authorized: false, error: firstError };
   }
 
@@ -265,7 +266,7 @@ export async function enforceCrossDappBatchAuthorizationAtConfirmation(
       return {
         authorized: false,
         error,
-        terminalize: () =>
+        terminalize: detached ? async () => {} : () =>
           terminalizeSourceGroups(batch, staleKeys, error, 4100).then(
             () => undefined,
           ),

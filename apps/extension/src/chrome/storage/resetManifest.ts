@@ -7,6 +7,7 @@ export const WALLET_LOCAL_STORAGE_KEYS = [
   "encryptedVaultKeyAgent",
   "agentPasswordEnabled",
   "passkeyUnlock",
+  "gasTankSmallRefill", "gasTankRefillUsd", "gasTankSeedId", "gasTankObservations",
   "pkVault",
   "mnemonicVault",
   "safeBunkerBindingsV2",
@@ -91,8 +92,7 @@ export const WALLET_RESULT_STORAGE_PREFIXES = [
 ] as const;
 
 export const WALLET_ARTIFACT_STORAGE_PREFIXES = [
-  "notification-",
-  "fiProgress:",
+  "notification-", "fiProgress:",
 ] as const;
 
 export const WALLET_LOCAL_STORAGE_PREFIXES = [

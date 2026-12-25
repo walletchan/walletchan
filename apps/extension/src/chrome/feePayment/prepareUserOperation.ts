@@ -11,6 +11,7 @@ import type {
 import {
   addBoundedTokenApproval,
   createDummyTokenApprovalCall,
+  createTokenApprovalCall,
   createTokenApprovalResetCall,
   getMaxTokenCost,
 } from "./paymaster";
@@ -114,36 +115,51 @@ async function finalizeEnvelope(
   return applyPaymasterData(withEstimate, data);
 }
 
-/**
- * Prepare, but do not sign or submit, one ERC-20-funded v0.7 UserOperation.
- * The dummy unlimited approval is confined to the first simulation envelope.
- */
-export async function prepareTokenUserOperation(
-  client: PimlicoPreparationClient,
-  params: {
-    sender: Address;
-    nonce: Hex;
-    calls: readonly FeePaymentCall[];
-    token: Address;
-    maximumGasCost: bigint;
-    currentAllowance?: bigint;
-    getCurrentAllowance?: (paymaster: Address) => Promise<bigint>;
-    eip7702Auth?: Eip7702Authorization;
-    encodeCalls?: (calls: readonly FeePaymentCall[]) => Hex;
-    stubSignature?: Hex;
-    validateFinalGas?: (operation: PackedUserOperationV07) => Promise<UserOperationGasEstimate>;
-  },
-): Promise<PreparedTokenUserOperation> {
-  const encodeCalls = params.encodeCalls ?? ((calls: readonly FeePaymentCall[]) => encodeMetaMaskDeleGatorCalls(params.sender, calls));
-  if (params.calls.length === 0) throw new Error("At least one call is required");
+/** Public pricing only. The operation itself still requires a finalized paymaster estimate. */
+export async function getTokenGasPricing(client: PimlicoPreparationClient, token: Address) {
   const [quotes, gasPrices] = await Promise.all([
-    client.getTokenQuotes([params.token]),
+    client.getTokenQuotes([token]),
     client.getUserOperationGasPrice(),
   ]);
   const quote = quotes[0];
   if (!quote || quotes.length !== 1) {
     throw new Error("Pimlico did not return exactly one fee-token quote");
   }
+  return {quote, gasPrices};
+}
+
+type PreparationParams = {
+  sender: Address;
+  nonce: Hex;
+  calls: readonly FeePaymentCall[];
+  token: Address;
+  maximumGasCost: bigint;
+  pricing?: Awaited<ReturnType<typeof getTokenGasPricing>>;
+  currentAllowance?: bigint;
+  getCurrentAllowance?: (paymaster: Address) => Promise<bigint>;
+  eip7702Auth?: Eip7702Authorization;
+  encodeCalls?: (calls: readonly FeePaymentCall[]) => Hex;
+  stubSignature?: Hex;
+  validateFinalGas?: (operation: PackedUserOperationV07) => Promise<UserOperationGasEstimate>;
+};
+
+export async function prepareTokenUserOperation(
+  client: PimlicoPreparationClient,
+  params: PreparationParams,
+): Promise<PreparedTokenUserOperation> {
+  const estimate = await estimateTokenUserOperation(client, params);
+  return estimate.finalize(params.calls);
+}
+
+// Max withdrawals can size the transfer after the dummy approval simulation.
+// Only the exact calls passed to finalize receive final paymaster data.
+export async function estimateTokenUserOperation(
+  client: PimlicoPreparationClient, params: PreparationParams, feeHint?: bigint,
+) {
+  const encodeCalls = params.encodeCalls ?? ((calls: readonly FeePaymentCall[]) => encodeMetaMaskDeleGatorCalls(params.sender, calls));
+  if (params.calls.length === 0) throw new Error("At least one call is required");
+  const {quote, gasPrices} = params.pricing ?? await getTokenGasPricing(client, params.token);
+  if (quote.token.toLowerCase() !== params.token.toLowerCase()) throw Error("Fee token changed");
   const currentAllowance =
     params.currentAllowance ??
     (await params.getCurrentAllowance?.(quote.paymaster));
@@ -151,12 +167,16 @@ export async function prepareTokenUserOperation(
     throw new Error("Current fee-token allowance is unavailable");
   }
 
-  let userOperation: PackedUserOperationV07 = {
+  // A recent fee can predict the approval for simulation only. Rebuild the
+  // actual calls from the fresh estimate before requesting paymaster data.
+  const hint = feeHint && feeHint > 0n && feeHint <= params.maximumGasCost ? feeHint : undefined;
+  const userOperation: PackedUserOperationV07 = {
     sender: params.sender,
     nonce: params.nonce,
-    callData: encodeCalls([
+    callData: encodeCalls(hint && hint <= currentAllowance ? params.calls : [
       ...(currentAllowance > 0n ? [createTokenApprovalResetCall(params.token, quote.paymaster)] : []),
-      createDummyTokenApprovalCall(params.token, quote.paymaster),
+      hint ? createTokenApprovalCall(params.token, quote.paymaster, hint)
+        : createDummyTokenApprovalCall(params.token, quote.paymaster),
       ...params.calls,
     ]),
     callGasLimit: "0x0",
@@ -173,12 +193,23 @@ export async function prepareTokenUserOperation(
     params.token,
     quote.paymaster,
   );
-  userOperation = applyPaymasterData(userOperation, stubData);
-  userOperation = applyGasEstimate(
-    userOperation,
-    await client.estimateUserOperationGas(userOperation),
-  );
+  const stub = applyPaymasterData(userOperation, stubData);
+  const estimated = applyGasEstimate(stub, await client.estimateUserOperationGas(stub));
 
+  return {
+    maximumTokenCost: getMaxTokenCost(estimated, quote),
+    finalize: (calls: readonly FeePaymentCall[]) => finalizeTokenUserOperation(
+      client, { ...params, calls }, estimated, quote, currentAllowance, encodeCalls, !!hint,
+    ),
+  };
+}
+
+async function finalizeTokenUserOperation(
+  client: PimlicoPreparationClient, params: PreparationParams, userOperation: PackedUserOperationV07,
+  quote: PimlicoTokenQuote, currentAllowance: bigint, encodeCalls: (calls: readonly FeePaymentCall[]) => Hex,
+  usedHint: boolean,
+): Promise<PreparedTokenUserOperation> {
+  if (!params.calls.length) throw new Error("At least one call is required");
   const initial = addBoundedTokenApproval(params.calls, {
     token: params.token,
     quote,
@@ -187,16 +218,17 @@ export async function prepareTokenUserOperation(
   });
   let calls = initial.calls;
   let approvalAmount = initial.approvalAdded ? initial.maximumTokenCost : null;
-  userOperation = {
-    ...userOperation,
-    callData: encodeCalls(calls),
-  };
+  const callData = encodeCalls(calls);
+  const exactEstimate = usedHint && userOperation.callData === callData;
+  userOperation = { ...userOperation, callData };
   const floors: GasFloors = {};
   let gasChecks = 0;
   // Gas changes can increase the bounded approval; rebuild it BEFORE validating
   // postOp collection. Otherwise the validation itself can fail on old allowance.
   for (let attempt = 0; attempt < (params.validateFinalGas ? 5 : 2); attempt++) {
-    userOperation = await finalizeEnvelope(client, userOperation, params.token, quote.paymaster, floors);
+    userOperation = attempt === 0 && exactEstimate
+      ? applyPaymasterData(userOperation, await client.getPaymasterData(userOperation, params.token, quote.paymaster))
+      : await finalizeEnvelope(client, userOperation, params.token, quote.paymaster, floors);
     const maximumTokenCost = getMaxTokenCost(userOperation, quote);
     if (params.maximumGasCost <= 0n || maximumTokenCost <= 0n || maximumTokenCost > params.maximumGasCost) {
       throw new Error("Fee-token gas quote exceeds WalletChan's safety limit");

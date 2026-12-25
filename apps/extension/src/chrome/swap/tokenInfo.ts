@@ -1,3 +1,4 @@
+import { isPolygonPolAlias } from "@walletchan/shared/polygonPol";
 import { erc20Abi, type Address } from "viem";
 import { CHAIN_REGISTRY } from "@/constants/chainRegistry";
 import { getStoredResolvedChainById } from "@/lib/chains";
@@ -33,6 +34,7 @@ export async function fetchTokenInfo(
   chainId: number,
 ): Promise<TokenInfo | null> {
   if (
+    isPolygonPolAlias(chainId, tokenAddress) ||
     tokenAddress.toLowerCase() === NATIVE_TOKEN_ADDRESS.toLowerCase() ||
     tokenAddress === "0x0000000000000000000000000000000000000000"
   ) {

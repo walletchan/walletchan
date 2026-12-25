@@ -21,7 +21,7 @@ type Destination = "deployment" | "settings" | "phrase" | "recover";
 export function BunkerSettingsScreen({ account, accounts, onBack, onAccountUpdated, onSubmitted, initialScreen = "settings" }: {
   initialScreen?: "settings" | "recover";
   account: SafeBunkerAccount; accounts: Account[]; onBack: () => void;
-  onAccountUpdated: () => void | Promise<unknown>; onSubmitted: () => void;
+  onAccountUpdated: () => void | Promise<unknown>; onSubmitted: (txId?: string) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const scrollTop = useRef(0);
@@ -59,7 +59,7 @@ export function BunkerSettingsScreen({ account, accounts, onBack, onAccountUpdat
     await load();
     if (response.result.id) setRecoveryId(response.result.id);
   });
-  if (screen === "deployment") return <BunkerDeploymentScreen id={account.bunkerId} onBack={back} onActivated={onSubmitted} />;
+  if (screen === "deployment") return <BunkerDeploymentScreen id={account.bunkerId} onBack={back} onActivated={(_, txId) => onSubmitted(txId)} />;
   if (recoveryId) return <BunkerAccountScreen rejectOnBack account={account} initialRequestId={recoveryId} onBack={() => { setRecoveryId(null); void load().catch(() => {}); }} onSubmitted={onSubmitted} />;
   if (screen === "phrase") return <RevealSeedPhrase account={null} seedGroupIdOverride={account.seedGroupId} onBack={back} />;
   if (view && screen === "recover") return <BunkerRotationScreen account={displayAccount} view={view} busy={!!busy} error={error} onBack={back} onRecover={recover} canRotate={!masterOnly} />;

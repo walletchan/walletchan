@@ -4,7 +4,7 @@ export interface AccountSettingsProps {
   account: Account | null;
   onClose: () => void;
   onAccountUpdated: () => void | Promise<unknown>;
-  onBunkerSubmitted?: (account: Account) => void;
+  onBunkerSubmitted?: (account: Account, txId?: string) => void;
   accounts: Account[];
   initialView?: AccountSettingsSubView;
   onSessionExpired?: (returnView?: AccountSettingsSubView) => void;

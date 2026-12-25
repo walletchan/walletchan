@@ -230,9 +230,9 @@ test("firm approvals stay with each swap or bridge and batch once per source net
     const routes = await prepare({ ...options, items: [max, { ...max, token: { ...max.token, chainId: 1 } }] });
     assert.equal(estimates.length, 8);
     assert.equal(routes.groups[0].legs[0].amount, "0.999999999999998801");
-    assert.equal(routes.groups[1].legs[0].amount, "0.9999999999999989");
+    assert.equal(routes.groups[1].legs[0].amount, "0.9999999999978"); // router floor of 200,000 gas
     for (const group of routes.groups) {
-      assert.equal(BigInt(group.transactions[0].tx.value), 10n ** 18n - 1100n);
+      assert.equal(BigInt(group.transactions[0].tx.value), 10n ** 18n - (group === routes.groups[1] ? 2200000n : 1100n));
       assert.equal(BigInt(group.legs[0].quote.sellAmount), units(group.legs[0].amount, 18));
     }
     localValue = bridgeValue = "0";
@@ -246,6 +246,15 @@ test("firm approvals stay with each swap or bridge and batch once per source net
     const rebuilt = await applyNativeMax(swapPlan, "1", 18, true,
       async (amount: string) => plan(units(amount, 18)));
     assert.equal(rebuilt.transactions[0].tx.value, String(full - 1100n));
+    assert.equal(estimates.at(-1)?.type, "estimateBatchGasSequential");
+    const floored = (value: bigint) => {
+      const route = plan(value);
+      Object.assign(route.transactions[0].tx, { gas: "300" });
+      return route;
+    };
+    const reserved = await applyNativeMax(floored(full), "1", 18, true,
+      async (amount: string) => floored(units(amount, 18)));
+    assert.equal(reserved.transactions[0].tx.value, String(full - 3300n));
     assert.equal(await applyNativeMax(swapPlan, "1", 18, false, assert.fail), swapPlan);
     const bridgePlan = plan(full + 99n);
     const tokenGas = await applyNativeMax(bridgePlan, "1", 18, false,

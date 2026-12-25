@@ -13,11 +13,11 @@ export type BackgroundTransactionExecutionDependencies = {
   prepareTransactionReplacement: (txId: unknown, kind: unknown) => Promise<any>;
   handleConfirmTransaction: (txId: string, password: string) => Promise<any>;
   handleConfirmTransactionAsync: (txId: string, password: string, functionName?: string, forceInclusion?: boolean, feePaymentToken?: "native" | "token", feePaymentQuoteId?: string) => Promise<any>;
-  handleConfirmTransactionAsyncPK: (txId: string, password: string, tabId?: number, functionName?: string, gasOverrides?: any, forceInclusion?: boolean, feePaymentToken?: "native" | "token", feePaymentQuoteId?: string, nonce?: unknown) => Promise<any>;
+  handleConfirmTransactionAsyncPK: (txId: string, password: string, tabId?: number, functionName?: string, gasOverrides?: any, forceInclusion?: boolean, feePaymentToken?: "native" | "token", feePaymentQuoteId?: string, nonce?: unknown, gasTankQuoteId?: string) => Promise<any>;
   handleConfirmTransactionAsyncKeycardShell: BackgroundTransactionExecutionDependencies["handleConfirmTransactionAsyncLedger"];
-  handleConfirmTransactionAsyncLedger: (txId: string, password: string, tabId?: number, functionName?: string, gasOverrides?: any, forceInclusion?: boolean, nonce?: unknown, feePaymentToken?: "native" | "token", feePaymentQuoteId?: string) => Promise<any>;
-  handleConfirmTransactionAsyncTrezor: (txId: string, password: string, tabId?: number, functionName?: string, gasOverrides?: any, forceInclusion?: boolean, nonce?: unknown, feePaymentToken?: "native" | "token", feePaymentQuoteId?: string) => Promise<any>;
-  handleConfirmTransactionAsyncGridPlus: (txId: string, password: string, tabId?: number, functionName?: string, gasOverrides?: any, forceInclusion?: boolean, nonce?: unknown, feePaymentToken?: "native" | "token", feePaymentQuoteId?: string) => Promise<any>;
+  handleConfirmTransactionAsyncLedger: (txId: string, password: string, tabId?: number, functionName?: string, gasOverrides?: any, forceInclusion?: boolean, nonce?: unknown, feePaymentToken?: "native" | "token", feePaymentQuoteId?: string, gasTankQuoteId?: string) => Promise<any>;
+  handleConfirmTransactionAsyncTrezor: BackgroundTransactionExecutionDependencies["handleConfirmTransactionAsyncLedger"];
+  handleConfirmTransactionAsyncGridPlus: BackgroundTransactionExecutionDependencies["handleConfirmTransactionAsyncLedger"];
   handleConfirmImpersonatedTransaction: (txId: string, functionName?: string, gasOverrides?: any) => Promise<any>;
   handleInitiateTransfer: (message: any) => Promise<any>;
   runPendingRequestResolution: typeof PendingRequestResolutionModule.runPendingRequestResolution;

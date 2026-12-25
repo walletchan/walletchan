@@ -1,8 +1,11 @@
+import { isTankBatchSigner } from "@/constants/gasTank";
+import { FeeFundingContext } from "../FeePayment/FeePaymentSelector";
+import { useGroupRefill } from "../GasTank/useGroupRefill";
 import { GridPlusReconnect, GRIDPLUS_DISCONNECTED } from "@/components/GridPlus/GridPlusReconnect";
 import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
 import { SponsoredConfirmationScreen } from "../Rescue/SponsoredCalls";
 import { requestTarget } from "@/chrome/rescue/sponsoredTypes";
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useMemo } from "react";
 import { getChainConfig } from "@/constants/chainConfig";
 import { FORCE_INCLUSION_CHAINS, isForceInclusionSupportedForAccount } from "@/constants/chainRegistry";
 import { useNetworks } from "@/contexts/NetworksContext";
@@ -13,7 +16,7 @@ import { isDarkThemeId, useIconChipBg, useStripTokens, useTheme } from "@/theme"
 import { omitOuterValueForEip7702 } from "@/chrome/batchTxHandlers";
 import { ViewOnlySigningNotice } from "@/components/shared/ViewOnlySigningNotice";
 import { CopyButton } from "@/components/CopyButton";
-import type { FeePaymentQuoteSummary } from "@/components/FeePaymentSelector";
+import { useBatchPayment } from "./useBatchPayment";
 import { EstimatedChangesHeading } from "@/components/RequestConfirmation/EstimatedChangesHeading";
 import { QueueNavigation } from "@/components/RequestConfirmation/QueueNavigation";
 import { RequestIdentity } from "@/components/RequestConfirmation/RequestIdentity";
@@ -26,13 +29,9 @@ import { CallsReview, CallsReviewHeaderAction } from "./CallsReview";
 import { ConfirmAction, RejectAction } from "./ConfirmationActions";
 import { FinancialImpact } from "./FinancialImpact";
 import {
-  emptyEncodedBatch,
-  findMalformedCalldata,
-  findMalformedValue,
+  emptyEncodedBatch, findMalformedCalldata, findMalformedValue,
   getBatchEncodingBlockedReason,
-  getOriginHostname,
-  makeSyntheticTxRequest,
-  tryEncodeBatch,
+  getOriginHostname, makeSyntheticTxRequest, tryEncodeBatch,
 } from "./helpers";
 import { RequestContext } from "./RequestContext";
 import { RequestWarnings } from "./RequestWarnings";
@@ -60,19 +59,22 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
   const { params, origin, chainName, favicon, chainId } = batchRequest;
   const calls = params.calls;
   const isPrivacyRagequitBatch = batchRequest.privacyRagequitMeta?.version === 1;
-  const [feePaymentToken, setFeePaymentToken] =
-    useState<"native" | `0x${string}`>("native");
-  const [feePaymentQuote, setFeePaymentQuote] = useState<
-    FeePaymentQuoteSummary | null
-  >(null);
   const isIntakeValidating = batchRequest.intakeStatus === "validating";
   const resolvedChain = getResolvedChainById(chainId, networksInfo);
   const chainConfig = getChainConfig(chainId);
   const review = useBatchReviewState(batchRequest.id, calls.length);
   const fromAddress = params.from || accountAddress;
+  const allowFeePaymentSelection = allowsBatchFeePaymentSelection({
+    customConfirmation: !!customConfirmHandler,
+    requestKind: feePaymentRequestKind,
+    privacyRagequit: isPrivacyRagequitBatch,
+  });
+  const { feePaymentToken, setFeePaymentToken, feePaymentQuote, setFeePaymentQuote } =
+    useBatchPayment(batchRequest, review.forceInclusion || !allowFeePaymentSelection);
   const batchPlan = useBatchPlan({ accountId: batchRequest.accountId ?? null,
     accountType: accountType ?? null, chainId, requestId: batchRequest.id,
-    singleDirect: accountType === "gridplus" && calls.length === 1 && !customConfirmHandler && feePaymentToken === "native" });
+    singleDirect: (accountType === "gridplus" || isTankBatchSigner(accountType)) &&
+      calls.length === 1 && !customConfirmHandler && !rescueAccount && feePaymentToken === "native" });
   const isLocalSigningAccount = supportsEoa7702Execution(accountType);
   const isAtomic7702 = !!rescueAccount || batchPlan.strategy === "atomic-7702";
   const isNonAtomic = isLocalSigningAccount && !isAtomic7702 && (accountType !== "gridplus" || calls.length === 1);
@@ -117,22 +119,17 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
     if (entry.protocol !== "op-stack") return null;
     return { l1ChainId: entry.l1ChainId, l1ChainName: entry.l1ChainName };
   }, [chainId, accountType, isAtomic7702, isPrivacyRagequitBatch]);
-  const allowFeePaymentSelection = allowsBatchFeePaymentSelection({
-    customConfirmation: !!customConfirmHandler,
-    requestKind: feePaymentRequestKind,
-    privacyRagequit: isPrivacyRagequitBatch,
-  });
-  useEffect(() => {
-    if (review.forceInclusion || !allowFeePaymentSelection) {
-      setFeePaymentToken("native");
-      setFeePaymentQuote(null);
-    }
-  }, [allowFeePaymentSelection, review.forceInclusion]);
-  useEffect(() => {
-    setFeePaymentToken("native");
-    setFeePaymentQuote(null);
-  }, [batchRequest.id, calls]);
+  const delegation = isAtomic7702 && batchPlan.delegate ? {
+    delegate:batchPlan.delegate,needsAuth:batchPlan.needsAuthorization,onchainDelegate:batchPlan.onchainDelegate,
+  } : undefined;
+  const assembled = feePaymentRequestKind === "crossDapp" && !!customConfirmHandler && crossDappBatch;
+  const group = assembled ? {kind:"crossDapp" as const,calls,delegation,snapshot:assembled}
+    : {kind:"batch" as const,calls,delegation};
+  const refill = useGroupRefill(batchRequest.id,batchRequest.accountId,fromAddress,chainId,group,
+    review.cachedGasEstimates,feePaymentToken,!isTankBatchSigner(accountType) || (!!customConfirmHandler && !assembled) ||
+    !allowFeePaymentSelection || isIntakeValidating || review.forceInclusion || !!rescueAccount || isPrivacyRagequitBatch,accountType);
   const actions = useBatchActions({
+    gasTank:refill.quoteId ? {gasTankQuoteId:refill.quoteId,group} : undefined,
     batchRequest,
     reviewedDelegation: accountType === "gridplus" && batchPlan.delegate ? {
       delegate: batchPlan.delegate, needsAuth: batchPlan.needsAuthorization, onchainDelegate: batchPlan.onchainDelegate,
@@ -213,7 +210,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
     : titleOverride
     ? titleOverride.replace(/\s*\([^)]*\)\s*$/, "")
     : calls.length === 1 ? "Transaction request" : "Batch request";
-  const confirmDisabledReason = isIntakeValidating
+  const confirmDisabledReason = refill.blocked ? (refill.reason ?? "Refresh the Gas Tank quote") : isIntakeValidating
     ? "Validating request"
     : actions.isRejecting
     ? "Reject in progress"
@@ -337,7 +334,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
             feePaymentQuote={feePaymentQuote}
           />
         }
-        actionSummary={!rescueAccount && <BatchDecisionSummary
+        actionSummary={!rescueAccount && <FeeFundingContext.Provider value={refill.funding}><BatchDecisionSummary
           calls={calls}
           fromAddress={fromAddress}
           chainId={chainId}
@@ -361,7 +358,7 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
           feePaymentRequestKind={feePaymentRequestKind}
           onFeePaymentTokenChange={setFeePaymentToken}
           onFeePaymentQuoteChange={setFeePaymentQuote}
-        />}
+        /></FeeFundingContext.Provider>}
         actionNotice={
           accountType === "impersonator" && !customConfirmHandler
             ? <ViewOnlySigningNotice />
@@ -370,11 +367,13 @@ function BatchTransactionConfirmation(props: BatchTransactionConfirmationProps) 
               : undefined
         }
         sponsorship={rescueAccount && {
-          source: rescueAccount, chainId: chainId, target: requestTarget(batchRequest), onSubmitted: onConfirmed,
+          onBusyChange: actions.setSponsorBusy,
+          source: rescueAccount, chainId: chainId, target: requestTarget(batchRequest), onSubmitted: () => onConfirmed(),
           allowForward: !batchRequest.trustedInternal, simulationReverted: review.simulationReverted,
           disabled: actions.state !== "ready" || actions.isRejecting || isIntakeValidating ||
             isValueMalformed || isCalldataMalformed || !!encodingError || hasDeploymentCall,
         }}
+        submissionLabel={actions.state === "submitting" ? "Submitting batch…" : undefined}
         confirmAction={reconnect ? <GridPlusReconnect key={batchRequest.id} accountId={reconnect}
           onRecovered={() => actions.setState("ready")} /> : canConfirmBatch ? <ConfirmAction
           customConfirm={!!customConfirmHandler}

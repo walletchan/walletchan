@@ -1,3 +1,4 @@
+import { refillStatus } from "./refillStatus";
 import { CheckIcon, WarningIcon } from "@chakra-ui/icons";
 import { Box, HStack, Icon, Spinner, Text } from "@chakra-ui/react";
 import type { CompletedTransaction } from "@/chrome/txHistoryStorage";
@@ -66,6 +67,8 @@ export function ActivityStatusLabel({
 }
 
 export default function ActivityStatus({ tx, model }: ActivityStatusProps) {
+  const refill = refillStatus(tx);
+  if (refill) return <ActivityStatusLabel {...refill} />;
   if (model.privacyShield) {
     return (
       <ActivityStatusLabel

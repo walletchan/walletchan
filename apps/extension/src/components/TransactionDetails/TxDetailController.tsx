@@ -35,6 +35,8 @@ import PrivacyShieldDetailSection from "./PrivacyShieldDetailSection";
 import { useAssetChangeData } from "./useAssetChangeData";
 import { useGasData } from "./useGasData";
 import ArbitrumForceInclusionAction from "./ArbitrumForceInclusionAction";
+import { BalancePlaceholder, CallsPlaceholder } from "./ReceiptPlaceholders";
+import { useReceiptPlaceholders } from "./useReceiptPlaceholders";
 import { useResolvedCalldata } from "./useResolvedCalldata";
 import PendingTransactionActions from "./PendingTransactionActions";
 import { canPrepareTransactionReplacement } from "./transactionReplacementModel";
@@ -86,13 +88,14 @@ export function TxDetailController({
       (url && cachedLogoMap.get(url)) || url || undefined,
     [cachedLogoMap],
   );
-  const batchCalls = useMemo(() => getHistoryCalls(detailTx), [detailTx]);
+  const { from, to, data } = detailTx.tx;
+  const batchCalls = useMemo(() => getHistoryCalls({ safeBunkerMeta: tx.safeBunkerMeta, tx: { from, to, data } }),
+    [tx.safeBunkerMeta, from, to, data]);
   const hasBatchCalls = !!batchCalls && batchCalls.length > 0;
   const delegationMeta = tx.delegation7702Meta;
   const hasDelegation = !!delegationMeta;
   const erc7715RevokeMeta = tx.erc7715PermissionRevokeMeta;
   const hasErc7715Revoke = !!erc7715RevokeMeta;
-  // Revoke txs use the dedicated permission summary, not a duplicate card.
   const clearSignedMeta = hasErc7715Revoke ? undefined : tx.clearSignedMeta;
   const privacyShieldMeta = tx.privacyShieldMeta && isPrivacyShieldLifecycleState(tx.privacyShieldMeta.state) ? tx.privacyShieldMeta : null;
   // Shared eth.sh cache avoids refetching the delegation target label.
@@ -115,13 +118,6 @@ export function TxDetailController({
   // tx do?", the raw From/To/Value/Calldata rows are power-user details so
   // we default them collapsed. Hero sources, in priority order:
   //   - clear-signed, permission revoke or batch call summary
-  //   - delegation7702 (Set / Revoke smart-account tx — target lives in the
-  //     authorization list, not in calldata, so the raw FROM/TO/data view
-  //     would otherwise look like a no-op self-call)
-  //   - swap meta (sell→buy tokens; rendered by SwapSummaryCard above)
-  //   - bridge meta (destination chain block also above)
-  // Bridge / swap txs are virtually always wallet-initiated, so this is
-  // also the place to honor "collapse for wallet-initiated swap txs".
   const hasHero =
     !!tx.sponsoredMeta?.forwarding || !!clearSignedMeta ||
     hasErc7715Revoke ||
@@ -225,8 +221,9 @@ export function TxDetailController({
     setPriority,
     setGasPrice,
     hasSetGasParams,
-    estimatedMaxCost,
+    estimatedMaxCost: gasEstimate,
   } = useGasData({ isOpen, tx });
+  const estimatedMaxCost = tx.gasTank?.expired || tx.gasTank?.stage === "failed" || tx.gasTank?.stage === "paused" ? undefined : gasEstimate;
 
   // Resolve explorer: hardcoded chain config first, then custom chain in networksInfo
   const explorerBase = resolvedChain?.explorer || config.explorer || "";
@@ -245,6 +242,9 @@ export function TxDetailController({
     (sourceAssetChanges && !(tx.bridge && tx.swapMeta)) ||
       (destinationAssetChanges && tx.bridge && !tx.swapMeta),
   );
+  const preview = useReceiptPlaceholders(tx, hasBalanceChanges);
+  const waitingForCalls = !hasBatchCalls && !!preview.calls && !calldata.data && !calldata.error &&
+    (tx.status === "processing" || !!tx.txHash) && !tx.detailsIncomplete;
   const hasStructuredSummary = Boolean(
     clearSignedMeta || hasErc7715Revoke || hasBatchCalls || hasDelegation,
   );
@@ -266,6 +266,9 @@ export function TxDetailController({
     tx.status === "processing" || tx.status === "pending",
   );
 
+  const actions = canReplace && <PendingTransactionActions preparing={replacementActions.preparing}
+    onCancel={() => replacementActions.prepare("cancel")} onSpeedUp={() => replacementActions.prepare("speedUp")} />;
+
   return (
     <TxDetailView
       presentation={presentation}
@@ -283,13 +286,7 @@ export function TxDetailController({
 
         <BunkerOwnerRotation tx={tx} explorer={explorerBase} />
 
-        {canReplace && (
-          <PendingTransactionActions
-            preparing={replacementActions.preparing}
-            onCancel={() => replacementActions.prepare("cancel")}
-            onSpeedUp={() => replacementActions.prepare("speedUp")}
-          />
-        )}
+        {!preview.submitted && actions}
 
         <PrivacyShieldDetailSection meta={privacyShieldMeta} networkName={chainName} confirmedAt={tx.completedAt} onUnshield={onUnshield} />
 
@@ -320,6 +317,7 @@ export function TxDetailController({
         )}
 
         {summary && <RescueSummary meta={summary} chainId={tx.chainId} explorer={explorerBase} />}
+        {!!preview.rows?.length && <BalancePlaceholder rows={preview.rows} />}
         {hasBalanceChanges && (
           <ScreenSection title={tx.sponsoredMeta?.forwarding && tx.status === "success" ? "Other transfers" : "Balance changes"}>
             <TransactionImpact
@@ -335,7 +333,7 @@ export function TxDetailController({
 
         {(hasStructuredSummary || hasSwapSummary || hasGenericSummary) && (
           <ScreenSection title="Transaction summary">
-            {hasSwapSummary && tx.swapMeta ? (
+            {waitingForCalls && !hasStructuredSummary ? <CallsPlaceholder count={preview.calls!} /> : hasSwapSummary && tx.swapMeta ? (
               <SwapSummary meta={tx.swapMeta} />
             ) : hasStructuredSummary ? (
               <ClearSigningSummary
@@ -360,6 +358,7 @@ export function TxDetailController({
           </ScreenSection>
         )}
 
+        {preview.submitted && actions}
         <TransactionMeta
           tx={tx}
           nativeSym={nativeSym}
@@ -385,7 +384,8 @@ export function TxDetailController({
           hasSetGasParams={hasSetGasParams}
           estimatedMaxCost={estimatedMaxCost}
           erc20Fee={erc20Fee}
-          defaultOpen={!hasHero && !decodedFunctionName}
+          deferDecode={hasBatchCalls || waitingForCalls}
+          defaultOpen={!hasHero && !waitingForCalls && !decodedFunctionName}
           formatWeiUsd={formatWeiUsd}
           onFunctionName={handleDecodedFunctionName}
           calldataLoading={calldata.loading}

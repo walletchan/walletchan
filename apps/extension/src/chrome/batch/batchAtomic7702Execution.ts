@@ -1,3 +1,4 @@
+import { isTransactionBroadcastRejected } from "../localSigning/broadcastRejection";
 import { eoaExecutionSigner, type EoaSigningMaterial } from "../eoaExecution/signer";
 /** Atomic EIP-7702 + ERC-7821 local batch execution. */
 import { prepareAtomicAuthorization, assertAtomicDelegateCurrent } from "../eoaExecution/authorization";
@@ -5,7 +6,6 @@ import { readOnchainDelegate } from "../../utils/delegationResolution";
 import { getStoredResolvedChainById } from "../../lib/chains";
 import { bumpGasForEip7702Auth } from "../gasEstimation";
 import { encodeBatchCalls, omitOuterValueForEip7702 } from "./batchTxEncoding";
-import { fetchAndStoreBatchGasData } from "./batchGasEnrichment";
 import { handleBatchFailure } from "./batchFailure";
 import { processingBundleIds } from "./batchExecutionRuntime";
 import { getNextNonce, releaseUnusedNonce, resetNonce } from "../forceInclusion/nonceManager";
@@ -13,7 +13,7 @@ import { enforcePendingRequestAuthorizationAtConfirmation } from "../requests/pe
 import { guardPendingRequestEffectLease, type PendingRequestEffectLease } from "../requests/pendingRequestResolution";
 import { writeResultToStorage } from "../transactions/runtime";
 import { applyReceiptToHistory, startReceiptPolling } from "../forceInclusion/receiptPoller";
-import { addTxToHistory, updateTxInHistory, type CompletedTransaction } from "../txHistoryStorage";
+import { addTxToHistory, discardUnbroadcastTx, updateTxInHistory, type CompletedTransaction } from "../txHistoryStorage";
 import { updateBundleStatus } from "./bundleStatusStorage";
 import { BUNDLE_STATUS, type PendingBatchTxRequest } from "../erc5792Types";
 
@@ -25,6 +25,7 @@ export interface Atomic7702ExecutionDependencies {
 export type AtomicBatchHistoryMeta = Pick<CompletedTransaction, "swapMeta" | "bridge" | "sendTokens">;
 
 export interface AtomicBatchReview {
+  refill?: {nonce:number; rpcUrl:string};
   onchainDelegate: string | null;
   assertCurrent: () => void;
 }
@@ -42,7 +43,7 @@ export async function processAtomic7702LocalBatch(
   historyMeta?: AtomicBatchHistoryMeta,
   effectLease?: PendingRequestEffectLease,
   review?: AtomicBatchReview,
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; error?: string; broadcastRejected?: true }> {
   const { calls } = pending.params;
   const chainId = pending.chainId;
   const fromAddr = account.address;
@@ -109,7 +110,7 @@ export async function processAtomic7702LocalBatch(
       swapMeta: historyMeta?.swapMeta,
       bridge: historyMeta?.bridge,
     };
-    await addTxToHistory(historyEntry);
+    if (!review?.refill) await addTxToHistory(historyEntry);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     await handleBatchFailure(bundleId, pending, message);
@@ -131,6 +132,8 @@ export async function processAtomic7702LocalBatch(
     // is processed; see EIP-7702 "authorization processing" section).
     const txNonce = await getNextNonce(fromAddr, chainId);
     reserved = txNonce;
+    if (review?.refill && (review.refill.nonce !== txNonce || review.refill.rpcUrl !== rpcUrl))
+      throw Error("Refill transaction changed");
 
     // Wallet-initiated reviews bind both the existing delegation and whether
     // a new authorization was shown. Never silently repair a changed review.
@@ -171,7 +174,7 @@ export async function processAtomic7702LocalBatch(
     // intrinsic cost — it gets added at chain-side intake. Bump with the
     // shared helper so non-standard-gas chains (MegaETH) don't trip
     // "intrinsic gas too low" the way the single Set/Revoke path did.
-    if (needsAuthorization) {
+    if (needsAuthorization && !review?.refill) {
       gasHex = `0x${bumpGasForEip7702Auth(
         chainId,
         BigInt(gasHex),
@@ -267,14 +270,13 @@ export async function processAtomic7702LocalBatch(
         status: BUNDLE_STATUS.PENDING,
         txHash,
       });
-      startReceiptPolling(bundleId, txHash, chainId);
+      startReceiptPolling(bundleId, txHash, chainId, result.signedGasLimit);
       // applyReceiptToHistory (called by the poller) only updates tx history.
       // Mirror its terminal status onto the bundle status so the dapp's
       // wallet_getCallsStatus polling sees CONFIRMED / REVERTED.
       void dependencies.trackCompletion(bundleId, txHash, pending);
     }
 
-    fetchAndStoreBatchGasData(bundleId, txHash, chainId);
 
     await writeResultToStorage(`batchTxResult:${bundleId}`, {
       success: true,
@@ -286,9 +288,14 @@ export async function processAtomic7702LocalBatch(
       startReceiptPolling(bundleId, submittedHash, chainId);
       return { success: true, error: "Submitted, but history update failed. Check Activity." };
     }
+    if (isTransactionBroadcastRejected(error)) effectGuard.settleEffect();
     if (!review) resetNonce(fromAddr, chainId);
     else if (reserved !== undefined) releaseUnusedNonce(fromAddr, chainId, reserved);
     const message = error instanceof Error ? error.message : "Unknown error";
+    if (review && !review.refill && pending.trustedInternal && isTransactionBroadcastRejected(error) &&
+        await discardUnbroadcastTx(bundleId).catch(() => false)) {
+      return { success: false, broadcastRejected: true, error: message };
+    }
     await handleBatchFailure(bundleId, pending, message);
     return { success: false, error: message };
   } finally {

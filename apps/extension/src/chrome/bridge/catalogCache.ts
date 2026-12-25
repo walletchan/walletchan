@@ -1,3 +1,4 @@
+import { isPolygonPolAlias } from "@walletchan/shared/polygonPol";
 import { WALLETCHAN_BRIDGE_API_BASE, WALLETCHAN_ICON_URL } from "@/constants/externalUrls";
 import { BASE_CHAIN_ID, WCHAN_TOKEN_ADDRESS } from "@walletchan/shared/contracts";
 import {
@@ -87,7 +88,9 @@ export function mergePinnedBridgeTokens(
   chainId: number,
   apiTokens: BungeeToken[],
 ): BungeeToken[] {
-  const boundedTokens = decodeBridgeTokenList(apiTokens);
+  const boundedTokens = decodeBridgeTokenList(apiTokens).filter(
+    t => !isPolygonPolAlias(chainId, t.address),
+  );
   const pinned = EXTRA_TOKENS_PER_CHAIN[chainId];
   if (!pinned || pinned.length === 0) return boundedTokens;
   const pinnedAddresses = new Set(

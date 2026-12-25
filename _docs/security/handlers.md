@@ -20,6 +20,77 @@ requires the requested chain to equal the content-script-attested active chain
 for every state-changing injected route. No provider-policy module may access
 Chrome storage, fetch, credentials, secrets, signing, or broadcasting.
 
+### Gas Tank balance, funding, withdrawals and refills
+
+`getGasTankBalance` is a wallet UI read. The requesting seed, imported-key or hardware
+account must remain eligible and uncompromised. All such accounts share the selected seed.
+The trusted UI route `gasTankSelection` requires live master authority. First top up
+can generate an encrypted phrase with the existing phrase-only writer. The backup
+reminder is independent of eligibility. Submitted jobs retain their original seed
+ID and verify the derived address when resuming after a selection change. Signing uses the reviewed source and tank across account switches.
+The worker rechecks master authority around decryption and
+before disclosing the derived address to the configured Base RPC. It checks
+the requesting account, tank seed and auth epoch again before returning decimal base units.
+A change in global or per-tab selection alone does not invalidate the read.
+The derivation path is fixed in the worker. Errors omit upstream details.
+
+`gasTankFunding` is restricted to wallet UI with the same seed checks. The
+worker builds a direct transfer locally or supplies payer and tank to the
+existing 0x or Bungee quote path. Check available Base swap simulation logs.
+Trust the Bungee route without requiring a particular source dispatch event.
+Verify the USDC minimum on the destination receipt. Confirmation consumes
+a single-use worker quote and rechecks the payer, tank, network and expiry
+before using the ordinary swap signer. The tank never signs a deposit.
+Activity checks the Base receipt before marking a credit delivered.
+
+`quoteGasTankRefill` is restricted to wallet UI. The worker resolves a
+pinned transaction, stored batch or locked internal swap and obtains an
+exact-output quote via the server with 50 bps slippage tolerance. An unavailable
+RPC simulation does not block a refill. Explicit reverts still block it. A one-use ID binds the original review.
+`executeSwapWithGasTank` accepts only wallet UI. Rebuild atomic calls and
+check the reviewed delegation, inner value, gas overhead and earliest
+route deadline. For sequential swaps, attempt to simulate the ordered calls and reserve
+the sum of their maximum fees. Require a successful receipt before signing
+each dependent step. Never resume an interrupted broadcast by replaying it.
+For assembled batches, compare the stored draft with the quoted snapshot,
+consume it on acceptance and recheck all source permissions before the
+refill and atomic send. Return the original hash to each source without
+clearing subsequent drafts. Recheck WalletConnect authorization before spending and
+sending. Only the original hash is returned for a single request. The worker
+rebuilds the cross-chain order and both typed messages, checks source and destination
+refund beneficiaries and signs only the reconstructed pair. Signed permits
+go directly to Relay. Relay chooses the swap source. On Base the worker
+trusts Relay’s choice of swap contract and calldata. It binds the route
+to the exact approval and recipient payout in the Permit2 witness. Only the reviewed atomic swap with an exact USDC approval
+and a bounded paymaster allowance may be submitted through Pimlico. The
+worker verifies the UserOperation event, USDC debit and native balance
+before broadcasting the original transaction. A separate approval for the original transaction is
+bound to the same request, gas, nonce, network and two-minute deadline.
+For single hardware sends the device signs the exact EIP-1559 transaction
+before the worker authorizes a refill. Verify the signer and serialized
+fields before funding and after delivery. Only native browser session
+storage may hold those bytes. Clear them before broadcast, on failure or
+when handling expiry. The two-minute limit controls wallet submission.
+It cannot revoke a signature. No asynchronous device prompt is needed.
+A session alarm can reconcile a submitted job but cannot resend permits
+or retry a transaction after the broadcast checkpoint. After a full browser
+restart the durable checkpoint only reconciles receipts and restores missing
+results for known hashes. Discard prepared operations before submission.
+For ambiguous submissions check finalized Base permit use after expiry.
+Check refund receipts for a tank USDC credit or native return to the sender. A late
+delivery requires a fresh transaction request. The fee drawer and worker
+reserve the transfer value before checking the maximum gas shortfall.
+
+`gasTankWithdrawal` requires trusted wallet UI and the same seed
+checks. History reads local tank transfers. Quotes disclose the tank and
+transfer details to the WalletChan Pimlico proxy and Pimlico for estimation.
+Confirmation consumes a single-use, 45-second worker quote. The worker
+rechecks authority, network, delegation, nonces, balance and allowance.
+Only a Base USDC transfer with an optional bounded paymaster approval and
+necessary reset can be signed. First use can authorize the official Base
+delegate. Signed operations go through the existing UserOperation journal
+and receipt checks. No agent or dapp can request a tank signature.
+
 ### Secret-Exposing Handlers
 
 | Handler             | What It Exposes                                               | Guard                                                  |

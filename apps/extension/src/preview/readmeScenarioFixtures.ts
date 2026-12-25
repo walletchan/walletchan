@@ -39,7 +39,7 @@ export function getReadmeTxOverrides(
 ): (Omit<Partial<PendingTxRequest>, "tx"> & {
   tx?: Partial<PendingTxRequest["tx"]>;
 }) | null {
-  if (scenario !== "readme-review" && scenario !== "readme-fees-usdc") {
+  if (!scenario.startsWith("gas-tank") && scenario !== "readme-review" && scenario !== "readme-fees-usdc") {
     return null;
   }
   return {

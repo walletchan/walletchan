@@ -44,7 +44,7 @@ function SafeRequestsTitle() {
   );
 }
 
-export default function SafeApprovalsScreen({ safeAccount, chainId, accounts, initialProposalId, onBack, onProposalBack, onExecutionSubmitted, onExecutionConfirmed }: { safeAccount: SafeAccount; chainId: number; accounts: Account[]; initialProposalId?: string | null; onBack: () => void; onProposalBack?: () => void; onExecutionSubmitted: () => void; onExecutionConfirmed: () => void }) {
+export default function SafeApprovalsScreen({ safeAccount, chainId, accounts, initialProposalId, onBack, onProposalBack, onExecutionSubmitted, onExecutionConfirmed }: { safeAccount: SafeAccount; chainId: number; accounts: Account[]; initialProposalId?: string | null; onBack: () => void; onProposalBack?: () => void; onExecutionSubmitted: (proposalId: string) => void; onExecutionConfirmed: (proposalId: string) => void }) {
   const [record, setRecord] = useState<SafeAccountRecord | null>(null);
   const [proposals, setProposals] = useState<SafeProposalRecord[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -118,8 +118,8 @@ export default function SafeApprovalsScreen({ safeAccount, chainId, accounts, in
       : null;
     const previous = previousProposalRef.current;
     previousProposalRef.current = current;
-    if (didSafeProposalExecutionConfirm(previous, current)) {
-      onExecutionConfirmed();
+    if (current && didSafeProposalExecutionConfirm(previous, current)) {
+      onExecutionConfirmed(current.id);
     }
   }, [onExecutionConfirmed, proposal]);
   const addressLabels = useMemo(() => {
@@ -151,6 +151,7 @@ export default function SafeApprovalsScreen({ safeAccount, chainId, accounts, in
     if (!snapshot) return <AppScreen><AppHeader title="Safe request" onBack={() => setSelected(null)} /><ScreenBody><Text color="fg.secondary">This Safe is not verified on {chain?.name ?? `chain ${effectiveChainId}`}.</Text></ScreenBody></AppScreen>;
     return (
       <SafeProposalConfirmation
+        key={proposal.id}
         safeAccount={safeAccount}
         proposal={proposal}
         snapshot={snapshot}

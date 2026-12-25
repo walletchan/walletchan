@@ -1,10 +1,8 @@
+import { reconcileRefillStage } from "./refillPolicy";
 import { withStorageLock } from "../storageLock";
 import {
-  putHistoryTransaction,
-  queryHistoryPage,
-  readAllHistoryTransactions,
-  readHistoryTransaction,
-  updateHistoryTransaction,
+  putHistoryTransaction, queryHistoryPage, readAllHistoryTransactions,
+  readHistoryTransaction, updateHistoryTransaction,
 } from "./database";
 import { selectHistoryGasData } from "./gasDataPolicy";
 import type { CompletedTransaction } from "./types";
@@ -38,6 +36,7 @@ export async function getTxHistoryPage(options: {
   ownerAddress?: string;
   chainId?: number | null;
   cursor?: TxHistoryCursor | null;
+  matches?: (row: CompletedTransaction) => boolean;
   limit?: number;
 }): Promise<TxHistoryPage> {
   return queryHistoryPage(options);
@@ -63,6 +62,7 @@ export async function updateTxInHistory(
   return withStorageLock(TX_HISTORY_LOCK_KEY, async () => {
     const current = await readHistoryTransaction(txId, true);
     if (!current) return;
+    updates = reconcileRefillStage(current, updates);
     const protectedUpdates = Object.prototype.hasOwnProperty.call(updates, "gasData")
       ? {
           ...updates,

@@ -234,6 +234,7 @@ export function createBackgroundCrossDappBatchMessageRouter(
                 message.password,
                 message.gasEstimates,
                 ...crossDappFeePaymentArgs(message),
+                ...(message.tankPayment !== undefined ? [message.tankPayment] : []),
               ),
             fallback: "Failed to confirm cross-dapp batch",
           },

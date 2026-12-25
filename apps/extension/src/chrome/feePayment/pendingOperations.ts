@@ -13,6 +13,7 @@ const PENDING_USER_OPERATIONS_STORAGE_LOCK_KEY =
 export interface PendingUserOperation {
   version: 1;
   family:
+    | "gasTankRefill"
     | "transaction"
     | "batchTransaction"
     | "crossDappBatch"
@@ -22,6 +23,7 @@ export interface PendingUserOperation {
   sender: Address;
   chainId: number;
   createdAt: number;
+  withdrawal?: { validUntil: number; nonce: Hex };
   /** Public bounded result IDs needed to resume cross-dapp fan-out. */
   crossDappResultRoute?: CrossDappBatchResultRoute;
 }
@@ -37,6 +39,7 @@ export async function getPendingUserOperations(): Promise<
   return value
     .flatMap((record): PendingUserOperation[] => {
       const familyValid =
+        record?.family === "gasTankRefill" ||
         record?.family === "transaction" ||
         record?.family === "batchTransaction" ||
         record?.family === "crossDappBatch" ||
@@ -67,6 +70,11 @@ export async function getPendingUserOperations(): Promise<
         sender: record.sender,
         chainId: record.chainId,
         createdAt: record.createdAt,
+        ...(record.family === "transaction" && record.chainId === 8453 &&
+            record.txId.startsWith("tank-withdrawal:") &&
+            Number.isSafeInteger(record.withdrawal?.validUntil) && record.withdrawal.validUntil > 0 &&
+            record.withdrawal.validUntil < 2 ** 47 && /^0x[0-9a-f]{1,64}$/i.test(record.withdrawal.nonce)
+          ? { withdrawal: {validUntil:record.withdrawal.validUntil, nonce:record.withdrawal.nonce} } : {}),
         ...(crossDappResultRoute ? { crossDappResultRoute } : {}),
       }];
     })

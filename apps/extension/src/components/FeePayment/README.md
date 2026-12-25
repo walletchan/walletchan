@@ -7,7 +7,11 @@ stay visible and disabled.
 `hooks/useFeePaymentQuote.ts` owns bounded quote preparation, pre-expiry refresh
 and the five-attempt allowance;
 `hooks/useFeePaymentOptions.ts` owns background option discovery and one automatic
-funded-token selection per exact request. `model/automaticFeeToken.ts` is the pure
+fee selection per exact request. With insufficient native gas, an eligible
+Gas Tank gets first priority. Wait for its balance before selecting an ERC-20.
+Skip a tank below the configured minimum or with an unreadable balance.
+If the full quote exceeds the balance, only an automatically selected tank
+can switch to a funded token. Manual choices win. `model/automaticFeeToken.ts` is the pure
 eligibility/balance decision. The parent review retains the quote and confirmation
 authority; background eligibility and quote validation remain authoritative.
 

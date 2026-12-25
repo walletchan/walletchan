@@ -36,7 +36,6 @@ import {
 
 const DEFAULT_HIDDEN_CHAIN_NAMES = [
   "Arc",
-  "Blast",
   "Elysium",
   "Mantle",
   "Mode",
@@ -56,24 +55,24 @@ test("low-usage chains are hidden when they have no stored entry", () => {
 });
 
 test("a stored visible choice overrides the registry default", () => {
-  const storedBlast = {
-    Blast: {
-      chainId: DEFAULT_NETWORKS.Blast.chainId,
-      rpcUrl: DEFAULT_NETWORKS.Blast.rpcUrl,
+  const storedMode = {
+    Mode: {
+      chainId: DEFAULT_NETWORKS.Mode.chainId,
+      rpcUrl: DEFAULT_NETWORKS.Mode.rpcUrl,
       hidden: undefined,
     },
   };
 
-  const normalized = normalizeNetworksInfo(storedBlast);
-  const visibleNames = new Set(getVisibleChains(storedBlast).map((chain) => chain.name));
+  const normalized = normalizeNetworksInfo(storedMode);
+  const visibleNames = new Set(getVisibleChains(storedMode).map((chain) => chain.name));
 
-  assert.equal(normalized.Blast.hidden, undefined);
-  assert.equal(visibleNames.has("Blast"), true);
+  assert.equal(normalized.Mode.hidden, undefined);
+  assert.equal(visibleNames.has("Mode"), true);
   assert.equal(normalized.Mantle.hidden, true, "missing default-hidden chains stay hidden");
 });
 
 test("native testnets ship hidden with complete runtime metadata", () => {
-  assert.equal(TESTNET_CHAIN_REGISTRY.length, 27);
+  assert.equal(TESTNET_CHAIN_REGISTRY.length, 26);
 
   for (const testnet of TESTNET_CHAIN_REGISTRY) {
     assert.equal(testnet.isTestnet, true, `${testnet.name} should be a testnet`);

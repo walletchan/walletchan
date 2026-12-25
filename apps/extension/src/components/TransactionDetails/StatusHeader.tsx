@@ -1,3 +1,4 @@
+import { refillStatus } from "../Activity/refillStatus";
 import {
   CheckCircleIcon,
   ExternalLinkIcon,
@@ -8,7 +9,8 @@ import { Button, HStack, Image, Spinner, Text, VStack } from "@chakra-ui/react";
 import type { CompletedTransaction } from "@/chrome/txHistoryStorage";
 import { isBatchSend } from "@/chrome/history/sendTokens";
 import { SendTokenStack } from "@/components/Activity/SendTokenStack";
-import { isGroupedSwap } from "@/components/Activity/activityIdentityModel";
+import { Fuel } from "../GasTank/Fuel";
+import { approvalToken, isGroupedSwap } from "@/components/Activity/activityIdentityModel";
 import ChainIcon from "@/components/ChainIcon";
 import TokenLogo from "@/components/TokenLogo";
 import { RequestIdentity } from "@/components/RequestConfirmation/RequestIdentity";
@@ -46,6 +48,11 @@ function getOpenableOrigin(origin: string): string | null {
 }
 
 function getStatusPresentation(tx: CompletedTransaction) {
+  const refill = refillStatus(tx);
+  if (refill) return {
+    label: refill.label, color: `status.${refill.tone}.emphasis`,
+    icon: refill.isPending ? TimeIcon : WarningIcon, pending: refill.isPending,
+  };
   if (
     tx.privacyShieldMeta &&
     isPrivacyShieldLifecycleState(tx.privacyShieldMeta.state)
@@ -131,6 +138,7 @@ export default function StatusHeader({
   const originHostname = getOriginHostname(tx.origin);
   const openableOrigin = getOpenableOrigin(tx.origin);
   const privacyIdentity = getPrivacyTransactionIdentity(tx);
+  const approval = approvalToken(tx);
   const groupedSwap = !originHostname && isGroupedSwap(tx) ? tx.swapMeta : undefined;
   const isOwnerRotation = tx.safeBunkerMeta?.kind === "recovery";
   const isInternalWalletChan =
@@ -196,7 +204,15 @@ export default function StatusHeader({
         isInternalWalletChan={isInternalWalletChan}
         originInitials={initials}
         labelOverride={tx.rescueMeta ? "Rescue funds" : isOwnerRotation ? "Owner rotation" : privacyIdentity?.label}
-        identityArtwork={isBatchSend(tx) ? <SendTokenStack tx={tx} detail /> : undefined}
+        identityArtwork={
+          tx.swapMeta?.tankFunding ? (
+            <HStack boxSize="36px" justify="center" borderRadius="full" color="accent.highlight"
+              bg="color-mix(in srgb, var(--chakra-colors-accent-highlight) 10%, transparent)">
+              <Fuel />
+            </HStack>
+          ) : approval ? <TokenLogo {...approval} size="36px" /> :
+          isBatchSend(tx) ? <SendTokenStack tx={tx} detail /> : undefined
+        }
         identityIcon={
           tx.rescueMeta ? <Image src="/mascot/rescue-lifebuoy.svg" alt="" boxSize="26px" /> : privacyIdentity ? (
             <PrivacyShieldIcon boxSize="24px" color="accent.highlight" />
@@ -218,7 +234,7 @@ export default function StatusHeader({
       <HStack
         justify="center"
         spacing={2}
-        minH="24px"
+        minH="32px"
         aria-live={isPending ? "polite" : undefined}
       >
         {compliancePending ? (

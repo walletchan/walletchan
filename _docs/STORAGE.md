@@ -126,7 +126,7 @@ reset remove the metadata with the account. Older builds ignore the flag.
 | `pendingTxRequests`        | `PendingTxRequest[]` — `{ id, tx, origin, favicon, chainName, timestamp, accountId?, accountAddress?, accountType?, bankrCredentialTag?, tabId?, frameId?, senderOrigin?, walletConnect? }` | Pending transaction requests awaiting user confirmation. No age-based expiry. New Bankr rows bind to a non-secret SHA-256 tag of the encrypted credential generation; old Bankr rows without it fail closed. | v0.1.0; tag next |
 | `pendingSignatureRequests` | `PendingSignatureRequest[]` — `{ id, signature, origin, favicon, chainName, timestamp, accountId?, accountAddress?, accountType?, bankrCredentialTag?, tabId?, frameId?, senderOrigin?, walletConnect? }` | Pending signature requests awaiting user confirmation. No age-based expiry. Uses the same optional Bankr generation and exact transport binding as transactions. | v1.0.0; tag next |
 | `pendingBatchTxRequests`   | `PendingBatchTxRequest[]` — `{ id, params, origin, favicon, chainName, chainId, timestamp, accountType?, accountId?, accountAddress?, bankrCredentialTag?, tabId?, frameId?, senderOrigin?, requestChainId?, walletConnect? }` | Pending ERC-5792 `wallet_sendCalls` bundle requests awaiting user confirmation. No age-based expiry. New entries pin account and transport; Bankr rows also pin the current encrypted-credential generation. Optional fields preserve storage compatibility, but missing security bindings fail closed at confirmation. | next |
-| `pendingUserOperations` | `PendingUserOperation[]` — `{ version: 1, family: "transaction"\|"batchTransaction", txId, userOperationHash, sender, chainId, createdAt }` | Minimal non-secret ERC-4337 recovery records written immediately before broadcast from the locally computed EntryPoint v0.7 hash. A definite Pimlico rejection removes the record; an outcome-unknown response retains it without automatic resubmission. The service worker rechecks receipts on every startup and removes the record only after an independently fetched chain receipt contains the matching EntryPoint event and is mapped into transaction history/result storage or ERC-5792 bundle status. Missing on older installs means no pending operations, so this additive key needs no eager migration. Reset clears it with the rest of the wallet identity. Concurrent mutations are serialized and the list is bounded to 50 entries. | next |
+| `pendingUserOperations` | `PendingUserOperation[]` — `{ version: 1, family: "transaction"\|"batchTransaction", txId, userOperationHash, sender, chainId, createdAt }` | Minimal non-secret ERC-4337 recovery records written immediately before broadcast from the locally computed EntryPoint v0.7 hash. A definite Pimlico rejection removes the record; an outcome-unknown response retains it without automatic resubmission. Gas Tank withdrawals optionally store the public EntryPoint nonce and the signed paymaster validity deadline in `withdrawal`. An alarm checks outstanding withdrawals. Finalized Base state can prove an expired nonce unused or another operation consumed it. Older records without this proof remain receipt-only. Otherwise the service worker rechecks receipts on every startup and removes the record only after an independently fetched chain receipt contains the matching EntryPoint event and is mapped into transaction history/result storage or ERC-5792 bundle status. Missing on older installs means no pending operations, so this additive key needs no eager migration. Reset clears it with the rest of the wallet identity. Concurrent mutations are serialized and the list is bounded to 50 entries. | next |
 | `safeProposals` | `{ version: 1, records: SafeProposalRecord[] }` | Bounded Safe proposal lifecycle records keyed by chain, Safe address, and `safeTxHash`. Stores immutable Safe transaction data, review/config binding, locally recovered EOA confirmations, visible unsupported confirmation types, service publication state, first-action effect claims, and optional provider/WalletConnect/ERC-5792 result route. A canonical same-nonce Safe self-call may carry `purpose: "rejection"`; an original cancelled by its confirmed execution records `rejectedBySafeTxHash`. `safeTxHash` and outer `transactionHash` are separate. During ambiguity-safe execution it may temporarily retain capped exact serialized outer-transaction bytes plus the validated private-key/seed executor binding and reviewed gas overrides until reconciliation reaches a terminal state. That binding repairs the executor's deterministic normal `txHistory` row after worker restart; Bankr, impersonator, and Safe account types are rejected. Absence is an empty repository; malformed records fail closed. | next |
 | `safeSyncState` | `{ version: 1, lastSuccessfulSync: Record<string, number>, notificationMarkers: Record<string, number> }` | Non-authoritative per-Safe/chain last-success timestamps and bounded notification transition dedupe markers. A two-minute `chrome.alarms` task refreshes proposal state across MV3 worker suspension. It never grants signing or execution authority and can be safely rebuilt. | next |
 | `pendingErc7715PermissionRequests` | `PendingErc7715PermissionRequest[]` — `{ id, origin, favicon, timestamp, chainName, chainId, request, permissionType, caveats, accountId, accountAddress, accountType, tabId?, frameId?, senderOrigin?, requestChainId? }` | Pending ERC-7715 `wallet_requestExecutionPermissions` prompts for WalletChan-supported permission types: native allowance, native periodic, native stream, ERC-20 allowance, ERC-20 periodic, ERC-20 stream, and token approval revocation. No age-based expiry. Entries are pinned to the local private-key/seed account selected at enqueue time; confirmation re-validates the pinned account and live EIP-7702 default delegate before signing. Injected and WalletConnect callers may provide the `id` used for `erc7715PermissionResult:{id}` so approval/rejection/explicit-invalidation can be delivered through storage instead of a long-lived MV3 response channel. `request.permission.justification?` may contain bounded site-provided display text; it is public metadata, not a caveat input. Additive; absence means no pending permission prompts. | next |
@@ -182,6 +182,10 @@ without re-reading the reusable signed delegation context.
 
 | Key               | Shape                       | Description                                                                                                      | Introduced |
 | ----------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------- |
+| `gasTankObservations` | record by tank | Receipt-only refill checkpoints with transaction ID, tank, request or operation hash, pre-refill native balance, USDC debit, Base fee limit, optional approved refund chain, recipient and currency, step and optional batch result flag, cross-dapp result IDs or swap step index and count. Prevents duplicate spending across restarts. Removed on settlement or wallet reset. | next |
+| `gasTankSeedId` | string | Active seed group ID. Optional, local and cleared by wallet reset. Missing or stale IDs use the first present group. No migration of keys, funds or history. Pending refill jobs retain their approved group ID in session storage. | next |
+| `gasTankSmallRefill` | boolean | Legacy fallback when no USD minimum is saved. True selects $0.50, absent or false selects $1.00. Cleared on wallet reset. | next |
+| `gasTankRefillUsd` | string | Device-local minimum refill in USD, saved with two decimal places. Cleared on wallet reset. | next |
 | `selectedThemeId` | `"bauhaus" \| "midnight"`   | Active theme ID. Absent or invalid value falls back to `"bauhaus"` to preserve existing installs. Fresh installs initialize this key to `"midnight"` through `background/lifecycle/installUpdate.ts`; renderer theme selection writes the same canonical local key. Mirrored to `window.localStorage` for synchronous pre-React boot (no flash). See `_docs/THEMING_PRD.md`. | v3.2.0 |
 | `pinnedNetworkIds` | `number[]` | Device-local chain IDs in pin order for Send and Swap. Missing or invalid data defaults to no pins. This display preference survives wallet reset and needs no migration. | next |
 | `soundsEnabled` | `boolean` | Global interaction-sound preference used by every extension renderer. Absent or invalid values default to `true`; Settings → Appearance → Interaction sounds writes the canonical local value and open views update through `chrome.storage.onChanged`. Additive and non-critical, so no migration is required. | next |
@@ -261,6 +265,28 @@ Database `walletchan-history` version 4 is the authoritative transaction-history
 | `signatureState` | Recording start timestamp and cumulative retention prune count. | Explicit clear preserves state; wallet reset clears it. |
 | `assetTransfers` | One ERC-20 or NFT transfer per row keyed by transaction/leg/index. NFT rows contain only contract, token ID, standard, amount, direction, and counterparty. | Removed atomically with the owning transaction. |
 
+Gas Tank refills (next) add optional `gasTank` presentation data to the
+original transaction. The active session can also hold an accepted batch
+snapshot or ordered swap calls with per-step gas limits. Only result IDs
+and progress survive in the refill journal after session loss.
+The Activity record holds the refill stage, dollar amounts, native units,
+tank address, expiry indicator, original broadcast time and available source, destination and refund hashes.
+The wallet transaction hash continues to refer exclusively to the original
+call. History cannot authorize execution.
+
+Gas Tank top-ups add optional `swapMeta.tankFunding` to existing IndexedDB
+history entries. It records the recipient, route kind, optional input label,
+quoted and minimum Base USDC units, and the credited units and matching
+receipt hash after verification. Bridge top-ups also retain the input token,
+decimals and raw amount plus an optional verified return amount, asset symbol
+and refund hash. A provider status alone cannot populate the verified return.
+
+Gas Tank swaps can keep optional `swapMeta.refillRetry` with token addresses,
+decimals, exact sell amount and slippage. Chain IDs and signer identity come
+from the same history record. Retry opens a new form and requires another
+review. Older records without these inputs keep manual retry instructions.
+No additional storage key, signing material or schema migration is required.
+
 Grouped sends may store `sendTokens` on the transaction header with up to ten
 symbols and native asset flags in send order. Only the first three entries
 retain logo URLs. These hints are display-only.
@@ -316,6 +342,21 @@ Syncs across Chrome profiles (if signed in). Persists across restarts.
 ---
 
 ## chrome.storage.session
+
+The optional `gas-tank-refill:<lowercase tank>` record (next) uses native
+session storage only. It holds the pending request snapshot, optional
+reviewed batch or swap calls and delegation, route deadline, reviewed gas,
+nonce, RPC binding, before balance, debit, times, Relay ID, display metadata
+and a prepared, submitted or broadcasting checkpoint. A hardware request
+also holds its signed original transaction in deviceApproval until dispatch,
+failure or expiry. The worker clears those bytes before broadcast. No private
+key or refill permit signature is stored. An alarm with the same name
+resumes settlement after worker suspension. Terminal handling removes both.
+Lock clears vault access while preserving the time-limited refill job. Unlock
+rechecks the account, request, deadline, network, nonce and gas before sending.
+A full browser shutdown clears session authority. Only the local receipt
+checkpoint remains. It cannot sign or broadcast. Older builds have no
+refill preference or job and require no migration.
 
 Native storage is memory-backed, cleared when the browser closes, and never
 synced. Supported Chrome and Firefox builds use the native API. The

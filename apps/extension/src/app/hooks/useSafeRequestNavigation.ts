@@ -6,10 +6,12 @@ import { getSafeRequestAccount } from "../initialSafeRequests";
 
 /** Renderer navigation only; Safe signing authority stays in the background. */
 export function useSafeRequestNavigation({
-  setIsWalletUnlocked, setView,
+  setIsWalletUnlocked, setView, persistent, onActivity,
 }: {
   setIsWalletUnlocked: (unlocked: boolean) => void;
-  setView: (view: "safeApprovals" | "unlock") => void;
+  setView: (view: "safeApprovals" | "unlock" | "main") => void;
+  persistent: boolean;
+  onActivity: () => void;
 }) {
   const toast = useThemedToast();
   const [safeRequestAccount, setSafeRequestAccount] = useState<SafeAccount | null>(null);
@@ -35,8 +37,15 @@ export function useSafeRequestNavigation({
       toast({ title: "Could not open Safe request", description: error instanceof Error ? error.message : "Retry opening the request", status: "error" });
     }
   }, [setIsWalletUnlocked, setView, toast]);
+  // Safe Activity opens the proposal. The executor's gas payment belongs to another account.
+  const showSafeExecution = (proposalId: string) => {
+    onActivity();
+    setSelectedSafeProposalId(persistent ? proposalId : null);
+    setSafeProposalEntryPoint(persistent ? "activity" : "requests");
+    if (!persistent) setView("main");
+  };
   return {
-    safeRequestAccount, selectedSafeProposalId, setSelectedSafeProposalId,
+    showSafeExecution, safeRequestAccount, selectedSafeProposalId, setSelectedSafeProposalId,
     safeProposalEntryPoint, setSafeProposalEntryPoint, openSafeApprovals,
   };
 }

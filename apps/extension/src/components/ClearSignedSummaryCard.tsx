@@ -30,7 +30,6 @@ function getActionPresentation(meta: ClearSignedMeta): ActionPresentation {
     if (meta.isInfinite) {
       return {
         label: `Approve unlimited ${symbol}`,
-        description: "This approval does not have a spending limit.",
       };
     }
     return {

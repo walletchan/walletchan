@@ -58,13 +58,6 @@ const CHAIN_ICON_ALIASES: ChainIconAlias[] = [
     text: "#7F5700",
   },
   {
-    names: ["blast"],
-    iconSrc: "/chainIcons/blast.svg",
-    bg: "rgba(252, 252, 3, 0.18)",
-    border: "rgba(140, 140, 0, 0.32)",
-    text: "#7A6A00",
-  },
-  {
     names: ["celo"],
     iconSrc: "/chainIcons/celo.svg",
     bg: "rgba(53, 211, 167, 0.16)",

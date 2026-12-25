@@ -1,6 +1,6 @@
 ---
 name: walletchan-chain-research
-description: Research and verify EVM chain metadata, WalletChan feature support, Safe multisig availability, Pimlico fee-token availability, and notification-safe icon assets for WalletChan chain additions or updates. Use when Codex is asked to add a new WalletChan chain, update chain params, map official testnet chain IDs to a mainnet logo, verify RPC/explorer/native currency/icon, determine Bankr, Safe, swap, bridge, EIP-7702, or token-paid gas support, or keep the extension and website chain allowlists synchronized.
+description: Research and verify EVM chain metadata, WalletChan feature support, Safe multisig availability, Pimlico fee-token availability, Relay Gas Tank refill routes, and notification-safe icon assets for WalletChan chain additions or updates. Use when Codex is asked to add a new WalletChan chain, update chain params, map official testnet chain IDs to a mainnet logo, verify RPC/explorer/native currency/icon, determine Bankr, Safe, swap, bridge, EIP-7702, or token-paid gas support, or keep the extension and website chain allowlists synchronized.
 ---
 
 # WalletChan Chain Research
@@ -75,10 +75,14 @@ description: Research and verify EVM chain metadata, WalletChan feature support,
      proxy's exact chain/address policy
    Keep chain-name comments beside every hardcoded address. Compare normalized
    address sets in tests so either side failing to update is caught. If the
-   chain has no live quoteable approved token, leave it native-only.
-10. Report uncertainty explicitly. If a source cannot verify a field, leave the
+   chain has no live quoteable approved token, leave Pimlico token payment disabled.
+10. Check [Relay Gas Tank refills](references/walletchan-fields.md#relay-gas-tank-refills)
+    separately for every new or updated built-in mainnet. Verify a live $0.50
+    quote with the extension validator before reporting support. Destination
+    EIP-7702, Pimlico, 0x and Bungee availability do not determine this result.
+11. Report uncertainty explicitly. If a source cannot verify a field, leave the
    risky flag false or omit the optional ID instead of guessing.
-11. Research current public testnets from the chain operator's documentation and
+12. Research current public testnets from the chain operator's documentation and
    verify every candidate with `eth_chainId` when an RPC is available. Add the
    resulting IDs to the mainnet entry's `testnetChainIds` array so custom-added
    testnets reuse its icon and testnet overlay. Exclude local/dev networks and
@@ -93,6 +97,8 @@ Prefer these sources, in this order:
 - Chain-operator network documentation for the set of current public testnets;
   confirm each numeric ID against its live RPC where possible.
 - WalletChan/Bungee bridge endpoint: `/api/bridge/chains`.
+- Relay chain catalog by numeric ID, then a live exact-output quote through
+  the local WalletChan Gas Tank proxy and independent refund asset sources.
 - Safe Config Service: exact chain ID in
   `https://safe-config.safe.global/api/v1/chains/?limit=100`, plus Safe's
   official supported-network and multi-chain-deployment documentation.
@@ -123,6 +129,9 @@ When finishing a chain research task, include:
 - Which swap/bridge/7702 facts were verified and from where.
 - Safe account support: exact Config Service match, official Transaction
   Service URL, recommended singleton version, and any EVM exclusion.
+- Gas Tank result (verified, unsupported or unverified), live quote amount,
+  settlement ID, refund asset, router, validator result and any remaining gap.
+  Distinguish a validated quote from a completed refill.
 - Pimlico discovery result for mainnet and each enabled testnet: exact token
   address, symbol, decimals, whether a live quote was returned, and which
   approved assets were added or intentionally left unavailable.

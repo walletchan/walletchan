@@ -66,6 +66,52 @@ Accept the chain as bridge-supported when the endpoint reports the chain ID and
 `sendingEnabled` or `receivingEnabled` as true. Save the endpoint's icon locally
 for built-in WalletChan chains when it is the best available source.
 
+## Relay Gas Tank refills
+
+1. For a built-in mainnet, match the numeric ID in Relay's chain catalog
+   (`https://api.relay.link/chains`). Check that the chain is enabled, has an
+   18-decimal native gas asset and that WalletChan can price it. Exclude custom
+   networks, testnets and chains without native gas. Catalog presence alone
+   does not establish a usable route.
+2. For a candidate cross-chain route, stage its settlement ID locally in
+   `packages/shared/src/gasTank.ts`. This shared mapping gates both the
+   extension and the website quote proxy. Base uses a separate same-chain
+   validator. Check the actual order before keeping a mapping. For example,
+   Relay uses `bnb` and `worldchain` even when other catalogs use different slugs.
+3. With the local website running and `RELAY_API_KEY` configured server-side,
+   run the quote-only helper from the repository root. Substitute the ID and
+   current USD price of one native token. The last argument is the local port
+   (default 3030).
+
+   ```bash
+   pnpm --dir apps/extension exec tsx ../../.agents/skills/walletchan-chain-research/scripts/check_gas_tank.ts <chain-id> <native-price-usd> 3030
+   ```
+
+   The helper uses distinct test addresses, the extension's refill sizing,
+   and the local proxy's exact-output Base USDC route. Check that output USD
+   is near $0.50. Space probes at least 5.5 seconds apart and stop on HTTP
+   429. Never sign, submit permits, broadcast, or expose keys. To replay an
+   existing test capture, replace the arguments with `--replay <absolute-path>`.
+   Captures contain `{intent, q, now}` with the original intent, raw response
+   and capture time in milliseconds. Replay proves only historical compatibility.
+4. Check the signed output and destination refund chain IDs, router
+   `extraData`, recipient and refund currency against
+   `apps/extension/src/chrome/gasTank/relayPolicy.ts`. A native payout can
+   have a USDC fallback refund. Verify non-native refund contracts against
+   independent network or issuer documentation and the destination RPC
+   (`eth_chainId`, deployed code, symbol, decimals). Reuse the canonical
+   USDC registry or pin a verified refund-only address in `relayRefundUsdc`.
+   Preserve the Base refund to the tank, exact native payout, order hash
+   and authorization checks. Never trust an address solely from a quote.
+5. Add a test in `apps/extension/tests/gasTank/relay.test.ts` using observed
+   settlement values independent of the production mapping. Rehash changed
+   orders and reject a wrong chain or another network's refund token. Run
+   `pnpm --dir apps/extension exec tsx --test tests/gasTank/relay.test.ts ../website/tests/gasTankQuote.test.ts`.
+   Recheck the final mapping with a fresh quote. For a new unsupported or
+   unverified destination, omit the candidate mapping and update the mainnet
+   coverage test with the reason. Record unavailable credentials or transient
+   failures as unverified. Preserve existing support during temporary outages.
+
 ## Safe multisig account support
 
 Primary source: Safe's live Config Service:
@@ -153,8 +199,8 @@ For a new chain or testnet:
    availability can change independently of a WalletChan release.
 
 If discovery cannot be authenticated, returns an error, or yields no live
-quote for an approved token, document the result and leave that chain
-native-only. Never expose `PIMLICO_API_KEY` through `NEXT_PUBLIC_*`, extension
+quote for an approved token, document the result and leave Pimlico token payment
+disabled for that chain. Never expose `PIMLICO_API_KEY` through `NEXT_PUBLIC_*`, extension
 environment variables, logs, committed fixtures, or shell command arguments.
 
 ## Documentation

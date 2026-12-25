@@ -1,8 +1,8 @@
+import { tankError } from "../gasTank/errors";
 /** Trusted-UI transport for direct Bankr and local swap execution. */
 export const BACKGROUND_SWAP_EXECUTION_MESSAGE_TYPES = [
-  "executeSwapDirect",
-  "executeSwapBatch",
-  "executeSwapAtomicPK",
+  "gasTankFunding", "executeSwapWithGasTank",
+  "executeSwapDirect", "executeSwapBatch", "executeSwapAtomicPK",
   "executeSwapWithFeeToken",
   "executeStakingDirect",
   "executeStakingBatch",
@@ -41,6 +41,19 @@ export function createBackgroundSwapExecutionMessageRouter(
   return (message, sendResponse) => {
     const accountLock = { accountId: message?.accountId, fromAddress: message?.fromAddress };
     switch (message?.type) {
+      case "gasTankFunding": {
+        const run = async () => (await import("../gasTank/funding")).handleFunding(message);
+        const result = message.action === "quote" ? run() : dependencies.runInternalIrreversibleOperation(run);
+        void result.then(sendResponse, error => sendResponse({ success: false,error:tankError(error,"Couldn’t complete this top up. Check Activity before retrying.") }));
+        return HANDLED_ASYNC;
+      }
+      case "executeSwapWithGasTank":
+        void dependencies.runInternalIrreversibleOperation(async () => {
+          if (message.group?.kind !== "swap") throw Error("Invalid swap review");
+          const {confirmGroup} = await import("../gasTank/groupReview");
+          return confirmGroup(message.requestId,message.gasTankQuoteId,message.group,message.gasEstimates);
+        }).then(sendResponse, () => sendResponse({success:false,error:"Refresh the swap."}));
+        return HANDLED_ASYNC;
       case "executeSwapDirect":
         dependencies
           .runInternalIrreversibleOperation(() =>

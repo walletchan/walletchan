@@ -1,3 +1,4 @@
+import { rescueWindowMessage } from "./windowMessage";
 import { getAddress, isAddress, zeroAddress, type Address } from "viem";
 import type { GuidedGas } from "./guidedGas";
 import type { RescueRelay } from "./capabilities";
@@ -6,6 +7,11 @@ import type { Asset, Holding } from "./envelope";
 
 export const rescueOnly = "Compromised account. Transactions require a separate gas payer.";
 export class RescueError extends Error {}
+export class RescueWindowError extends RescueError {
+  constructor(readonly retryAt: number, message: string) {
+    super(message);
+  }
+}
 /** Empty EOAs and exact EIP-7702 designators are eligible regardless of delegate. */
 export function isRescueEoaCode(code: string | undefined): boolean {
   return code === undefined || code === "0x" || /^0xef0100[0-9a-f]{40}$/i.test(code);
@@ -59,9 +65,11 @@ export function canPayForRescue(source: Account | undefined, payer: Account) {
 }
 // Keep each payer nonce reserved until its submission window closes.
 export function assertRescueWindowClosed(account: Account) {
-  const now = Date.now() / 1000;
-  if (Object.values(account.rescueWindows ?? {}).some((window) => window.expires > now))
-    throw new RescueError("Wait for the rescue submission window to close.");
+  const retryAt = Object.values(account.rescueWindows ?? {}).reduce(
+    (latest, window) => window.expires * 1000 > latest ? window.expires * 1000 : latest, 0,
+  );
+  const message = rescueWindowMessage(retryAt);
+  if (message) throw new RescueWindowError(retryAt, message);
 }
 
 export function defaultPayer(account: Account | undefined) {

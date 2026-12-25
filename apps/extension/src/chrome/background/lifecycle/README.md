@@ -35,3 +35,6 @@ Review in service-worker execution order:
 
 Lifecycle composition calls these registration/start functions in that exact
 order. Tests freeze both registration order and immediate startup effect order.
+
+refillRecovery.ts registers opt-in Gas Tank alarms and resumes saved checks
+after a worker restart. Recovery never resends permits.

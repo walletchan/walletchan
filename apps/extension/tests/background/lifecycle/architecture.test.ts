@@ -22,6 +22,7 @@ test("lifecycle audit domain has one focused module per registration concern", a
       "notificationClicks.ts",
       "privacyAspRefresh.ts",
       "privateAccountChannel.ts",
+      "refillRecovery.ts",
       "reputationRefresh.ts",
       "startupRecovery.ts",
       "storageAuthLock.ts",

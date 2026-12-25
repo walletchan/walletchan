@@ -1,3 +1,5 @@
+import { useRefillChoice } from "../GasTank/useRefillChoice";
+import { FeeFundingContext } from "../FeePayment/FeePaymentSelector";
 import { GridPlusReconnect, GRIDPLUS_DISCONNECTED } from "@/components/GridPlus/GridPlusReconnect";
 import { isHardwareAccountType } from "@/chrome/hardware/accountCapabilities";
 import { SponsoredConfirmationScreen } from "../Rescue/SponsoredCalls";
@@ -101,7 +103,9 @@ function TransactionConfirmation({
     transactionNonce.supported &&
     feePaymentToken === "native" &&
     !review.forceInclusion;
+  const refill = useRefillChoice(txRequest, !!rescueAccount || review.forceInclusion || review.isValueMalformed, feePaymentToken, review.gasOverrides);
   const actions = useTransactionActions({
+    gasTankQuoteId: refill.quoteId,
     txRequest,
     accountType,
     canSendImpersonatedTransaction,
@@ -163,7 +167,7 @@ function TransactionConfirmation({
         : "Transaction request";
   const reviewLoading = actions.isRetrying || review.simulationLoading ||
     (!review.isValueMalformed && feePaymentToken === "native" && review.gasLoading);
-  const confirmDisabledReason = reviewLoading ? "Refreshing transaction review" : actions.isRejecting
+  const confirmDisabledReason = refill.blocked ? (refill.reason ?? "Refresh the Gas Tank quote") : reviewLoading ? "Refreshing transaction review" : actions.isRejecting
     ? "Reject in progress"
     : actions.state === "error"
       ? "Retry the review before confirming"
@@ -344,8 +348,9 @@ function TransactionConfirmation({
           onTransactionNonceRetry={transactionNonce.retry}
         />
       }
-      actionSummary={!rescueAccount && <TransactionDecisionSummary
+      actionSummary={!rescueAccount && <FeeFundingContext.Provider value={refill.funding}><TransactionDecisionSummary
           key={actions.retryRevision}
+          gasLoading={review.gasLoading}
           onGasLoadingChange={review.setGasLoading}
           txRequest={txRequest}
           accountType={accountType}
@@ -363,18 +368,20 @@ function TransactionConfirmation({
           feePaymentQuote={feePaymentQuote}
           onFeePaymentTokenChange={setFeePaymentToken}
           onFeePaymentQuoteChange={setFeePaymentQuote}
-        />
+        /></FeeFundingContext.Provider>
       }
       actionNotice={!reconnect && (actions.error || review.simulationUnavailable || accountType === "impersonator" || isLedgerWaiting) ?
         <TransactionActionNotice actions={actions} accountType={accountType} simulationUnavailable={review.simulationUnavailable}
           canSendImpersonatedTransaction={canSendImpersonatedTransaction} hardwareWaiting={isLedgerWaiting} /> : undefined}
       sponsorship={rescueAccount && {
+        onBusyChange: actions.setSponsorBusy,
         source: rescueAccount, chainId: tx.chainId, target: requestTarget(txRequest), onSubmitted: onConfirmed,
         allowForward: !txRequest.trustedInternal, simulationReverted: review.simulationReverted,
         functionName: decodedFunctionName,
         disabled: review.isValueMalformed || review.isCalldataMalformed || !review.splitState.ready ||
           actions.isRejecting || actions.isRetrying || review.simulationLoading || actions.state !== "ready",
       }}
+      submissionLabel={actions.state === "submitting" ? "Submitting transaction…" : undefined}
       confirmAction={reconnect ? <GridPlusReconnect key={txRequest.id} accountId={reconnect}
         onRecovered={() => void actions.handleRetry()} /> : <TransactionPrimaryAction actions={actions} accountType={accountType}
         canSendImpersonatedTransaction={canSendImpersonatedTransaction} rejectButton={rejectButton}

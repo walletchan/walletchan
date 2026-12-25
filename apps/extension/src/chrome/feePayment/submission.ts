@@ -103,15 +103,20 @@ async function submit(input: Submission, nonceChainId?: number): Promise<Recover
     input.userOperation,
     input.record.chainId,
   );
-  await savePendingUserOperation({
+  const tank = input.record.family === "gasTankRefill" || input.record.txId.startsWith("tank-withdrawal:");
+  const persist = () => savePendingUserOperation({
     ...input.record,
     userOperationHash,
     createdAt: Date.now(),
   });
 
+  if (!tank) await persist();
   try {
     await requireOrdinarySigner(input.userOperation.sender, nonceChainId);
     const commit = await input.beforeBroadcast?.();
+    // A prepared tank job is provably unsent. Journal only after its
+    // durable submission checkpoint and all asynchronous signer checks.
+    if (tank) await persist();
     commit?.();
   } catch (error) {
     await removePendingUserOperation(input.record.txId);

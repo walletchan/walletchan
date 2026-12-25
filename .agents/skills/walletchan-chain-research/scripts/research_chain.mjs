@@ -365,6 +365,10 @@ const report = {
   rpc: null,
   testnets: [],
   bridge: null,
+  gasTank: {
+    status: "unchecked",
+    next: `pnpm --dir apps/extension exec tsx ../../.agents/skills/walletchan-chain-research/scripts/check_gas_tank.ts ${chainId} <native-price-usd>`,
+  },
   safe: null,
   zerox: null,
   coinGecko: [],

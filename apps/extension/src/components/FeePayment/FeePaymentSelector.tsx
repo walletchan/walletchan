@@ -1,18 +1,24 @@
-import { ChevronDownIcon } from "@chakra-ui/icons";
+import { createContext, useContext } from "react";
+import { ChevronDownIcon, InfoOutlineIcon } from "@chakra-ui/icons";
 import {
   Button,
   HStack,
+  IconButton,
+  Tooltip,
   Spinner,
   Text,
   VStack,
+  VisuallyHidden,
   useDisclosure,
 } from "@chakra-ui/react";
 
 import type { FeePaymentOption } from "@/chrome/feePayment/capabilities";
 import type { FeePaymentTokenId } from "@/chrome/feePayment/tokens";
+import LoadingDots from "../LoadingDots";
 import ShapesLoader from "@/components/Chat/ShapesLoader";
+import { WalletBalanceIcon } from "@/components/shared/WalletBalanceIcon";
 import TokenLogo from "@/components/TokenLogo";
-import { ActionSheet } from "@/components/ui";
+import { ActionSheet, type ActionSheetChoice } from "@/components/ui";
 import {
   formatTokenAmount,
   orderedFeeOptions,
@@ -32,6 +38,27 @@ export type FeePaymentRequestKind =
   | "safe"
   | "swap";
 
+export function FeeBalance({ children }: { children: React.ReactNode }) {
+  return (
+    <HStack as="span" spacing={1} align="center">
+      <WalletBalanceIcon size="14px" />
+      <VisuallyHidden>Balance </VisuallyHidden>
+      <span>{children}</span>
+    </HStack>
+  );
+}
+
+// An optional funding action, separate from fee-token quotes and approvals.
+export const FeeFundingContext = createContext<{
+  choice: ActionSheetChoice;
+  feeHint?: string;
+  waiting?: boolean;
+  coversMinimum?: boolean;
+  quoteInsufficient?: boolean;
+  loadBalance?: (prefetch?: boolean) => void;
+  onSelect: (selected: boolean) => void;
+} | null>(null);
+
 interface FeePaymentSelectorProps {
   txId: string;
   chainId: number;
@@ -46,6 +73,7 @@ interface FeePaymentSelectorProps {
     chainId: number;
     calls: Array<{ to: string; data?: string; value?: string }>;
   };
+  nativeLoading?: boolean;
   nativeSummary?: NativeFeePaymentSummary | null;
   onOptionsLoadingChange?: (loading: boolean) => void;
   onChange: (value: FeePaymentTokenId) => void;
@@ -81,14 +109,16 @@ export function FeePaymentSelector({
   requestKind = "transaction",
   accountId,
   requestPayload,
-  nativeSummary,
+  nativeSummary, nativeLoading,
   onOptionsLoadingChange,
   onChange,
   onQuoteChange,
 }: FeePaymentSelectorProps) {
-  const { options, loading, identity: requestIdentity, markManualSelection } = useFeePaymentOptions({
-    txId, chainId, requestKind, accountId, requestPayload, value,
+  const funding = useContext(FeeFundingContext);
+  const { options, loading, identity: requestIdentity, markManualSelection, shouldSelect, selectionHandled } = useFeePaymentOptions({
+    txId, chainId, requestKind, accountId, requestPayload, value, funding,
     nativeInsufficient: nativeSummary?.insufficient === true,
+    nativeZero: nativeSummary?.rawBalance === "0",
     disabled: Boolean(disabled), onChange, onOptionsLoadingChange,
   });
   const { quoteLoading, quoteError, requestQuote, resetQuoteState } = useFeePaymentQuote({
@@ -96,7 +126,13 @@ export function FeePaymentSelector({
     value, quote, options, disabled: Boolean(disabled), onQuoteChange,
   });
   const sheet = useDisclosure();
+  const funded = funding?.choice.isSelected;
   const isTokenPayment = value !== "native";
+
+  // Native is also the internal value for Gas Tank. Keep the picker neutral
+  // until we know which one will actually pay, even if tokens arrive first.
+  const resolving = !funded && (loading || (!isTokenPayment && !disabled && !selectionHandled &&
+    (shouldSelect || (nativeLoading && !nativeSummary))));
 
   const selected = options.find((option) => option.id === value);
   const maximumTokenCost = quote?.maximumTokenCost ?? null;
@@ -104,7 +140,6 @@ export function FeePaymentSelector({
   const tokenDecimals = quote?.tokenDecimals ?? selected?.decimals ?? 18;
   const tokenSymbol = quote?.tokenSymbol ?? selected?.symbol ?? "Token";
   const isStablecoin = quote?.tokenStablecoin ?? selected?.stablecoin === true;
-  const approvalAdded = quote?.approvalAdded === true;
   const sufficientBalance = quote?.sufficientBalance !== false;
   const formattedMaximum = maximumTokenCost
     ? formatTokenAmount(maximumTokenCost, tokenDecimals)
@@ -127,8 +162,18 @@ export function FeePaymentSelector({
     />
   );
   const selectOption = (optionId: string) => {
+    if (funding && optionId === funding.choice.id) {
+      sheet.onClose();
+      funding.onSelect(true);
+      markManualSelection();
+      onChange("native");
+      resetQuoteState();
+      onQuoteChange(null);
+      return;
+    }
     const option = options.find((candidate) => candidate.id === optionId);
     if (!option?.available) return;
+    funding?.onSelect(false);
     markManualSelection();
     onChange(option.id);
     sheet.onClose();
@@ -143,34 +188,53 @@ export function FeePaymentSelector({
   return (
     <VStack align="stretch" spacing={1.5}>
       <HStack justify="space-between" minH="30px">
-        <Text color="fg.secondary" fontSize="xs" fontWeight="600">
-          Pay network fee with
-        </Text>
-        {loading ? <Spinner size="xs" color="accent.highlight" /> : (
-          <Button
-            size="xs"
-            h="30px"
-            px={3}
-            borderRadius="md"
-            borderWidth="1px"
-            borderColor="border.subtle"
-            bg="surface.raised"
-            color="fg.primary"
-            fontSize="xs"
-            isDisabled={disabled || options.length === 0}
-            rightIcon={<ChevronDownIcon />}
-            _hover={{ bg: "surface.raisedHover" }}
-            onClick={sheet.onOpen}
-          >
-            <HStack spacing={1.5}>
-              {selected && tokenLogo(selected)}
-              <Text as="span" fontSize="xs" fontWeight="700">
-                {selected?.symbol ?? "Choose"}
-              </Text>
+        <HStack spacing={0}>
+          <Text color="fg.secondary" fontSize="xs" fontWeight="600">
+            Pay network fee with
+          </Text>
+          {funded && funding.waiting ? (
+            <HStack w="24px" h="32px" justify="center" role="status" aria-label="Checking refill">
+              <Spinner boxSize="13px" color="accent.highlight" />
             </HStack>
-          </Button>
-        )}
+          ) : funded && funding.feeHint && (
+            <Tooltip label={funding.feeHint} whiteSpace="pre-line" placement="top" hasArrow fontSize="xs" openDelay={150}>
+              <IconButton aria-label="Gas Tank fee breakdown" icon={<InfoOutlineIcon boxSize="13px" />}
+                variant="ghost" size="xs" color="fg.secondary" />
+            </Tooltip>
+          )}
+        </HStack>
+        <Button
+          aria-label={resolving ? "Choose network fee payment" : undefined}
+          size="xs"
+          h="30px"
+          px={3}
+          borderRadius="md"
+          borderWidth="1px"
+          borderColor="border.subtle"
+          bg="surface.raised"
+          color="fg.primary"
+          fontSize="xs"
+          isDisabled={disabled || options.length === 0}
+          rightIcon={<ChevronDownIcon />}
+          _hover={{ bg: "surface.raisedHover" }}
+          onClick={() => { sheet.onOpen(); funding?.loadBalance?.(); }}
+        >
+          {resolving ? (
+            <HStack w="74px" justify="center"><LoadingDots color="fg.muted" /></HStack>
+          ) : <HStack spacing={1.5}>
+            {funded ? funding.choice.icon : selected && tokenLogo(selected)}
+            <Text as="span" fontSize="xs" fontWeight="700">
+              {funded ? funding.choice.label : selected?.symbol ?? "Choose"}
+            </Text>
+          </HStack>}
+        </Button>
       </HStack>
+      {funded && !funding.waiting && funding.choice.unavailable && !sheet.isOpen && (
+        <HStack spacing={2} justify="space-between">
+          <Text role="alert" fontSize="xs" color="status.error.fg">{funding.choice.unavailable.reason}</Text>
+          {funding.choice.unavailable.action}
+        </HStack>
+      )}
       {isTokenPayment && quoteLoading && !quote?.quoteId && (
         <HStack w="full" justify="center" spacing={2} role="status" aria-live="polite">
           <ShapesLoader size="6px" />
@@ -213,14 +277,15 @@ export function FeePaymentSelector({
         isOpen={sheet.isOpen}
         onClose={sheet.onClose}
         title="Pay network fee with"
-        choices={orderedFeeOptions(options, nativeSummary?.rawBalance).map((option) => {
-          const isSelectedToken = option.id === value;
+        selectionTone="highlight"
+        choices={orderedFeeOptions(options, nativeSummary?.rawBalance).flatMap<ActionSheetChoice>((option) => {
+          const isSelectedToken = !resolving && !funded && option.id === value;
           const optionBalance = isSelectedToken && formattedBalance
             ? formattedBalance
             : option.balance
               ? formatTokenAmount(option.balance, option.decimals)
               : null;
-          return {
+          const choice = {
             id: option.id,
             label: option.symbol,
             icon: tokenLogo(option, "24px"),
@@ -228,31 +293,27 @@ export function FeePaymentSelector({
               (option.id !== "native"
                 ? isSelectedToken && formattedMaximum
                   ? <>
-                      {!sufficientBalance && "Insufficient balance · "}Up to {formattedMaximum} {option.symbol}
-                      {option.stablecoin && ` (≈ $${formattedMaximum})`}
-                      <br />Balance {optionBalance ?? "—"} {option.symbol}
+                      {!sufficientBalance && "Insufficient balance · "}
+                      {option.stablecoin
+                        ? `≈ $${Number(formattedMaximum).toFixed(4)}`
+                        : `Up to ${formattedMaximum} ${option.symbol}`}
+                      <FeeBalance>{optionBalance ?? "—"} {option.symbol}</FeeBalance>
                     </>
                   : optionBalance
-                    ? `Balance ${optionBalance} ${option.symbol}`
+                    ? <FeeBalance>{optionBalance} {option.symbol}</FeeBalance>
                     : "Balance unavailable"
                 : nativeSummary
                   ? <>
                       {nativeSummary.insufficient && "Insufficient balance · "}{nativeSummary.amount}
                       {nativeSummary.fiat && ` ${nativeSummary.fiat}`}
-                      <br />Balance {nativeSummary.balance}
+                      <FeeBalance>{nativeSummary.balance}</FeeBalance>
                     </>
                   : "Pay directly with the chain's native token"),
             isSelected: isSelectedToken,
             isDisabled: !option.available,
           };
+          return option.id === "native" && funding ? [choice, funding.choice] : [choice];
         })}
-        footer={isTokenPayment ? (
-          <Text color="fg.muted" fontSize="2xs" lineHeight="short">
-            Routed by Pimlico through EntryPoint v0.7. {approvalAdded
-              ? `The atomic operation includes an exact, bounded ${tokenSymbol} approval.`
-              : `Your current ${tokenSymbol} allowance already covers the bounded maximum.`}
-          </Text>
-        ) : undefined}
         onSelect={selectOption}
       />
       {isTokenPayment && displayedQuoteError && (

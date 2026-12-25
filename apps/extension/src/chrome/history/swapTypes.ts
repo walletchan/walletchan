@@ -1,4 +1,9 @@
 export interface SwapMeta {
+  refillRetry?: import("./refillRetry").RefillRetry;
+  tankFunding?: {
+    input?: { token: string; amount: string; decimals: number };
+    refund?: { hash: string; amount: string; symbol: string };
+    source?: string; recipient: string; kind: "direct" | "swap" | "bridge"; output: string; minimum: string; delivered?: string; receiptHash?: string };
   /** Input symbols for grouped swaps. Grouped bridges already store them on routes. */
   sellTokenSymbols?: string[];
   sellTokenSymbol: string;

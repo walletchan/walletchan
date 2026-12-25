@@ -1,9 +1,11 @@
+import type { ReactNode } from "react";
 import { Box, HStack, IconButton, Image, Tooltip } from "@chakra-ui/react";
 import { ChatIcon, LockIcon, SettingsIcon } from "@chakra-ui/icons";
 import BrandWordmark from "@/components/BrandWordmark";
 import DisplayModeMenu from "./DisplayModeMenu";
 
 interface AppHeaderBarProps {
+  gasTank?: ReactNode;
   isAgentSession: boolean;
   canChat: boolean;
   sidePanelSupported: boolean;
@@ -21,6 +23,7 @@ interface AppHeaderBarProps {
  * controls live in one mobile action sheet instead of competing in the bar.
  */
 export default function AppHeaderBar({
+  gasTank,
   isAgentSession,
   canChat,
   sidePanelSupported,
@@ -32,12 +35,14 @@ export default function AppHeaderBar({
   onToggleSidePanel,
   onOpenFullscreen,
 }: AppHeaderBarProps) {
+  const hasTank = Boolean(gasTank);
   return (
     <HStack
       as="header"
       minH="56px"
-      px={4}
-      spacing={2}
+      pl={hasTank ? 3 : 4}
+      pr={hasTank ? 2 : 4}
+      spacing={hasTank ? "6px" : 2}
       bg="surface.raised"
       borderBottomWidth="1px"
       borderColor="border.subtle"
@@ -72,12 +77,14 @@ export default function AppHeaderBar({
       </Box>
       <BrandWordmark
         as="div"
+        sx={hasTank ? { "@media (max-width: 339px)": { fontSize: "16px" } } : undefined}
         flex={1}
         minW={0}
         overflow="hidden"
         textOverflow="ellipsis"
       />
       <HStack spacing={0}>
+        {gasTank}
         {canChat && (
           <IconButton
             aria-label="Chat"
@@ -89,22 +96,24 @@ export default function AppHeaderBar({
             h="44px"
             onClick={onChat}
             sx={{
-              "@media (max-width: 339px)": {
+              [hasTank ? "@media (max-width: 389px)" : "@media (max-width: 339px)"]: {
                 display: "none",
               },
             }}
           />
         )}
-        <IconButton
-          aria-label="Lock wallet"
-          title="Lock wallet"
-          icon={<LockIcon />}
-          variant="ghost"
-          size="sm"
-          minW="44px"
-          h="44px"
-          onClick={onLock}
-        />
+        {!hasTank && (
+          <IconButton
+            aria-label="Lock wallet"
+            title="Lock wallet"
+            icon={<LockIcon />}
+            variant="ghost"
+            size="sm"
+            minW="44px"
+            h="44px"
+            onClick={onLock}
+          />
+        )}
         <IconButton
           aria-label="Settings"
           title="Settings"
@@ -116,6 +125,7 @@ export default function AppHeaderBar({
           onClick={onSettings}
         />
         <DisplayModeMenu
+          onLock={hasTank ? onLock : undefined}
           sidePanelSupported={sidePanelSupported}
           sidePanelMode={sidePanelMode}
           isFullscreenTab={isFullscreenTab}

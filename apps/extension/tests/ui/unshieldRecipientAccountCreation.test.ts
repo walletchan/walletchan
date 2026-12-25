@@ -27,7 +27,7 @@ test("Unshield returns from Add Account with the created address selected", asyn
     unshieldSource,
     /onAccountAdded=\{\(addedAccount\) => \{[\s\S]*?recipientState\.setRecipient\(addedAccount\.address\);[\s\S]*?setIsAddingRecipientAccount\(false\)/,
   );
-  assert.match(addAccountSource, /onAccountAdded: \(account: Account\) => void/);
+  assert.match(addAccountSource, /onAccountAdded: \(account: Account, txId\?: string\) => void/);
   assert.match(addAccountSource, /onAccountAdded\(response\.account\)/);
 });
 

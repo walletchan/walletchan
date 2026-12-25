@@ -557,13 +557,14 @@ test("Safe request completion routes only on a same-proposal executed transition
     false,
   );
   assert.match(requestsScreen, /didSafeProposalExecutionConfirm\(previous, current\)/);
-  assert.match(requestsScreen, /onExecutionConfirmed\(\)/);
+  assert.match(requestsScreen, /onExecutionConfirmed\(current\.id\)/);
   assert.match(appSurfaces, /onExecutionConfirmed=\{onExecutionConfirmed\}/);
   assert.match(app, /safeProposalEntryPoint === "activity"/);
   assert.match(app, /onProposalBack=\{shouldReturnToActivity \? leaveSafeApprovals : undefined\}/);
   assert.match(app, /if \(shouldReturnToActivity\) returnToActivity\("restore"\)/);
   assert.match(app, /openSafeApprovals\(proposalId, "activity"\)/);
-  assert.match(app, /onExecutionConfirmed=.*returnToActivity\(\)/);
+  assert.match(app, /onExecutionConfirmed=\{showSafeExecution\}/);
+  assert.match(app, /useSafeRequestNavigation\(\{[\s\S]*?persistent: isInSidePanel \|\| isFullscreenTab/);
   assert.match(appSurfaces, /onProposalBack=\{onProposalBack\}/);
   assert.match(requestsScreen, /onBack=\{onProposalBack \?\? \(\(\) => setSelected\(null\)\)\}/);
   assert.match(requestsScreen, /backLabel=\{onProposalBack \? "Back to Activity" : undefined\}/);
@@ -580,8 +581,8 @@ test("Safe execution freezes review state and opens public Activity after submis
 
   assert.match(actions, /return runAction\(\{/);
   assert.match(confirmation, /if \(submissionLocked\) return;/);
-  assert.match(confirmation, /displayRequestView = isRequestView \|\| submissionLocked/);
-  assert.match(confirmation, /if \(executing && submitted\) onExecutionSubmitted\(\)/);
+  assert.match(confirmation, /displayRequestView = \(submissionLocked && busy\) \|\| \(isRequestView && !executionPending\)/);
+  assert.match(confirmation, /if \(executing && submitted\) onExecutionSubmitted\(proposal\.id\)/);
   assert.match(confirmation, /disabled=\{submissionLocked \|\| isLedgerWaiting\}/);
   assert.match(confirmation, /setSubmissionFooter\(\{ canReject, requiresOnchainRejection \}\)/);
   assert.match(confirmation, /footerCanReject = submissionLocked \? submissionFooter\.canReject : canReject/);
@@ -589,7 +590,8 @@ test("Safe execution freezes review state and opens public Activity after submis
   assert.match(confirmation, /isLoading=\{submissionLocked \|\| operation === "approve"/);
   assert.match(requestsScreen, /onExecutionSubmitted=\{onExecutionSubmitted\}/);
   assert.match(appSurfaces, /onExecutionSubmitted=\{onExecutionSubmitted\}/);
-  assert.match(app, /onExecutionSubmitted=.*setWalletHomeMode\("public"\).*returnToActivity\(\)/);
+  assert.match(app, /onExecutionSubmitted=\{showSafeExecution\}/);
+  assert.match(app, /useSafeRequestNavigation\(\{[\s\S]*?onActivity:[\s\S]*?setWalletHomeMode\("public"\); requestActivity\(\)/);
 });
 
 test("Safe execution lists local owners first and permits another local account", () => {

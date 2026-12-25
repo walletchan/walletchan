@@ -1,22 +1,20 @@
 /** Trusted-UI transport for single-transaction confirmation and transfer intake. */
+import { tankError } from "../gasTank/errors";
 import {
   HANDLED_TRANSACTION_EXECUTION_ASYNC as HANDLED_ASYNC,
-  getFeePaymentOptionsForMessage,
-  prepareFeePaymentQuoteForMessage,
+  getFeePaymentOptionsForMessage, prepareFeePaymentQuoteForMessage,
   respondToTransactionExecution, getHardwareTransactionHandler,
-  transactionExecutionError as errorMessage,
-  validatedFeePaymentToken,
+  transactionExecutionError as errorMessage, validatedFeePaymentToken,
   type BackgroundTransactionExecutionDependencies, type BackgroundTransactionExecutionRouteResult,
 } from "./transactionExecutionRouterSupport";
 export type { BackgroundTransactionExecutionDependencies, BackgroundTransactionExecutionRouteResult } from "./transactionExecutionRouterSupport";
 export const BACKGROUND_TRANSACTION_EXECUTION_MESSAGE_TYPES = [
-  "getTransactionNonce", "prepareTransactionReplacement", "confirmTransaction", "confirmTransactionAsync", "confirmTransactionAsyncPK", "confirmTransactionAsyncKeycardShell", "confirmTransactionAsyncLedger", "confirmTransactionAsyncTrezor", "confirmTransactionAsyncGridPlus", "confirmImpersonatedTransaction", "getFeePaymentOptions", "prepareFeePaymentQuote", "initiateTransfer",
+  "quoteGasTankRefill", "getTransactionNonce", "prepareTransactionReplacement", "confirmTransaction", "confirmTransactionAsync", "confirmTransactionAsyncPK", "confirmTransactionAsyncKeycardShell", "confirmTransactionAsyncLedger", "confirmTransactionAsyncTrezor", "confirmTransactionAsyncGridPlus", "confirmImpersonatedTransaction", "getFeePaymentOptions", "prepareFeePaymentQuote", "initiateTransfer",
 ] as const;
 export function createBackgroundTransactionExecutionMessageRouter(
   dependencies: BackgroundTransactionExecutionDependencies,
 ): (
-  message: any,
-  sender: chrome.runtime.MessageSender,
+  message: any, sender: chrome.runtime.MessageSender,
   sendResponse: (response?: any) => void,
 ) => BackgroundTransactionExecutionRouteResult {
   return (message, sender, sendResponse) => {
@@ -25,6 +23,10 @@ export function createBackgroundTransactionExecutionMessageRouter(
         return respondToTransactionExecution(
           dependencies.prepareTransactionReplacement(message.txId, message.kind),
           sendResponse, "Failed to prepare transaction replacement");
+      case "quoteGasTankRefill":
+        void import("../gasTank/refillReview").then(m => m.quoteRefill(message.txId,message.group,message.maximumGasWei,message.automatic === true))
+          .then(sendResponse, error => sendResponse({success:false,error:tankError(error,"Relay quote unavailable.")}));
+        return HANDLED_ASYNC;
       case "getTransactionNonce": {
         const txId = typeof message.txId === "string" ? message.txId : "";
         return respondToTransactionExecution(dependencies.getTransactionNonce(txId),
@@ -35,7 +37,6 @@ export function createBackgroundTransactionExecutionMessageRouter(
           getFeePaymentOptionsForMessage(dependencies, message), sendResponse,
           "Failed to load gas-payment options");
       }
-
       case "prepareFeePaymentQuote": {
         return respondToTransactionExecution(
           prepareFeePaymentQuoteForMessage(dependencies, message),
@@ -132,8 +133,8 @@ export function createBackgroundTransactionExecutionMessageRouter(
                   message.feePaymentToken,
                   message.forceInclusion,
                 ),
-                message.feePaymentQuoteId,
-                message.nonce,
+                message.feePaymentQuoteId, message.nonce,
+                ...(message.gasTankQuoteId !== undefined ? [message.gasTankQuoteId] : []),
               ),
             conflictResult: dependencies.pendingResolutionConflict,
           })
@@ -169,6 +170,7 @@ export function createBackgroundTransactionExecutionMessageRouter(
                 message.nonce,
                 validatedFeePaymentToken(message.feePaymentToken, message.forceInclusion),
                 message.feePaymentQuoteId,
+                ...(message.gasTankQuoteId !== undefined ? [message.gasTankQuoteId] : []),
               ),
             conflictResult: dependencies.pendingResolutionConflict,
           })

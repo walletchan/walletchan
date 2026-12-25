@@ -3,7 +3,7 @@ import { buildSafeSwapProposalCalls } from "@/components/Swap/safeSwapProposal";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { encodeBatchCalls } from "@/chrome/batchTxHandlers";
 import { isDirectSigningAccountType } from "@/chrome/accounts/accountTypePolicy";
-import { submitPreparedCalls } from "@/components/Swap/executePreparedSwap";
+import { submitPreparedCalls, submittedActionId } from "@/components/Swap/executePreparedSwap";
 import type { GroupFees } from "@/components/MultiToken/GroupGas";
 import { useThemedToast } from "@/hooks/useThemedToast";
 import { buildStakingTransactions, shouldBatchStakingTransactions } from "../model/stakingModel";
@@ -15,7 +15,7 @@ export function useStakingController(input: {
   accountId?: string;
   accountType: StakingAccountType;
   bunkerChainId?: number;
-  onTransactionInitiated: () => void;
+  onTransactionInitiated: (txId?: string) => void;
 }) {
   const toast = useThemedToast();
   const preparing = useRef(false);
@@ -112,7 +112,7 @@ export function useStakingController(input: {
       });
       if (!result?.success) throw new Error(result?.error || "Could not submit the transaction");
       if (result.error) toast({ title: "Check transaction status", description: result.error, status: "warning" });
-      input.onTransactionInitiated();
+      input.onTransactionInitiated(submittedActionId(result));
     } catch (error) {
       started.current = false;
       toast({

@@ -11,7 +11,7 @@ import { BunkerNetworkSetup } from "./BunkerNetworkSetup";
 import { BunkerChainPills } from "./BunkerChainPills";
 import { useBunkerDiscovery } from "./useBunkerDiscovery";
 
-function SourceSelection({ onBack, onActivated }: { onBack: () => void; onActivated: (id: string) => void }) {
+function SourceSelection({ onBack, onActivated }: { onBack: () => void; onActivated: (id: string, txId?: string) => void }) {
   const [group, setGroup] = useState<SeedGroup | null>(null), [create, setCreate] = useState(false);
   const [addedSeedGroupIds, setAddedSeedGroupIds] = useState<string[]>([]);
   const discovery = useBunkerDiscovery(!create ? group?.id : undefined);
@@ -43,7 +43,7 @@ function SourceSelection({ onBack, onActivated }: { onBack: () => void; onActiva
   </ScreenBody></AppScreen>;
 }
 export function SafeBunkerDraftScreen({ onBack, onActivated = onBack, ensureMnemonicAccess, needsUpgrade = false, onOpenBiometricSettings = onBack }: {
-  onBack: () => void; onActivated?: (accountId: string) => void;
+  onBack: () => void; onActivated?: (accountId: string, txId?: string) => void;
   ensureMnemonicAccess?: () => Promise<{ ready: boolean }>; needsUpgrade?: boolean | null;
   onOpenBiometricSettings?: () => void;
 }) {

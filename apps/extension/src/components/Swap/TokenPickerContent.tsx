@@ -96,7 +96,13 @@ function TokenRow({
   );
 
   return (
-    <ListItem interactive density="compact" aria-pressed={selected} onClick={onSelect} py={2.5}>
+    <ListItem interactive density="compact" aria-pressed={selected} onClick={onSelect} py={2.5}
+      sx={{
+        '&[aria-pressed="true"]': {
+          bg: "surface.raisedHover",
+          _hover: { bg: "color-mix(in srgb, currentColor 11%, transparent)" },
+        },
+      }}>
       <ListItemMedia>
         {token.logoUrl || packagedLogo ? (
           <SafeImage

@@ -12,6 +12,9 @@ import type {
   SignedTransaction,
 } from "./types";
 
+import { rawSendFailure } from "./broadcastRejection";
+export { isTransactionBroadcastRejected, TransactionBroadcastRejectedError } from "./broadcastRejection";
+
 const SYNC_SEND_TIMEOUT_MS = 5_000;
 
 function validTransactionHash(value: unknown): value is `0x${string}` {
@@ -29,6 +32,7 @@ export async function broadcastSerializedTransaction(
 ): Promise<SignedTransaction> {
   const localHash = keccak256(serializedTransaction);
 
+  let syncUncertain = false;
   if (options.supportsSyncSend) {
     try {
       const rawReceipt = await client.request(
@@ -50,6 +54,9 @@ export async function broadcastSerializedTransaction(
       }
       return { txHash: localHash, receipt };
     } catch (error) {
+      const failure = rawSendFailure(error);
+      if (typeof failure !== "string") throw failure;
+      syncUncertain = failure === "uncertain";
       console.warn(
         `[WalletChan] sync send failed on chain ${options.chainId}; retrying the same signed bytes asynchronously:`,
         error,
@@ -73,6 +80,9 @@ export async function broadcastSerializedTransaction(
     }
     return { txHash: localHash };
   } catch (error) {
+    // A rejected retry cannot disprove acceptance of a prior sync send.
+    const failure = rawSendFailure(error);
+    if (!syncUncertain && typeof failure !== "string") throw failure;
     // The node may have accepted bytes before the transport failed. Preserve
     // the deterministic hash and let receipt polling resolve the outcome.
     console.warn(

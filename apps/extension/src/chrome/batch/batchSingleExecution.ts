@@ -1,3 +1,4 @@
+import { isTransactionBroadcastRejected } from "../localSigning/broadcastRejection";
 import { eoaExecutionSigner, type EoaSigningMaterial } from "../eoaExecution/signer";
 import { getStoredResolvedChainById } from "../../lib/chains";
 import { updateBundleStatus } from "./bundleStatusStorage";
@@ -15,7 +16,6 @@ import {
 } from "../requests/pendingRequestResolution";
 import { addTxToHistory, updateTxInHistory } from "../txHistoryStorage";
 import { writeResultToStorage } from "../transactions/runtime";
-import { fetchAndStoreBatchGasData } from "./batchGasEnrichment";
 import { handleBatchFailure } from "./batchFailure";
 import { authorizePendingLocalBatchBroadcast } from "./batchLocalAuthorization";
 import { trackAtomicBundleCompletion } from "./batchCompletionTracking";
@@ -30,6 +30,7 @@ export async function processSingleLocalBatch(
   functionNames?: string[],
   precomputedGasEstimates?: import("../gasEstimation").GasEstimate[],
   effectLease?: PendingRequestEffectLease,
+  refill?: {nonce:number; rpcUrl:string; assertCurrent:()=>void},
 ): Promise<void> {
   const call = pending.params.calls[0];
   const chainId = pending.chainId;
@@ -46,7 +47,7 @@ export async function processSingleLocalBatch(
           explorer: resolvedChain.explorer || undefined,
         }
       : undefined;
-    await addTxToHistory({
+    if (!refill) await addTxToHistory({
       id: bundleId,
       status: "processing",
       tx: {
@@ -72,6 +73,7 @@ export async function processSingleLocalBatch(
     );
 
     const nonce = await getNextNonce(fromAddress, chainId);
+    if (refill && (refill.nonce !== nonce || refill.rpcUrl !== rpcUrl)) throw Error("Refill transaction changed");
     const estimate = precomputedGasEstimates?.[0];
     const authorization =
       await enforcePendingRequestAuthorizationAtConfirmation(
@@ -99,7 +101,7 @@ export async function processSingleLocalBatch(
         authorizePendingLocalBatchBroadcast(
           pending,
           account,
-          effectGuard.beginEffect,
+          () => { refill?.assertCurrent(); effectGuard.beginEffect(); },
         ),
     );
     effectGuard.settleEffect();
@@ -131,15 +133,15 @@ export async function processSingleLocalBatch(
         status: BUNDLE_STATUS.PENDING,
         txHash: result.txHash,
       });
-      startReceiptPolling(bundleId, result.txHash, chainId);
+      startReceiptPolling(bundleId, result.txHash, chainId, result.signedGasLimit);
       void trackAtomicBundleCompletion(bundleId, result.txHash, pending);
     }
-    fetchAndStoreBatchGasData(bundleId, result.txHash, chainId);
     await writeResultToStorage(`batchTxResult:${bundleId}`, {
       success: true,
       txHash: result.txHash,
     });
   } catch (error) {
+    if (isTransactionBroadcastRejected(error)) effectGuard.settleEffect();
     resetNonce(fromAddress, chainId);
     const message = error instanceof Error ? error.message : "Unknown error";
     await handleBatchFailure(bundleId, pending, message);

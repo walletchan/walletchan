@@ -8,7 +8,10 @@ read-only RPC. Review it in this order:
 2. `accountScope.ts` — approved-origin or exact pending-tab eligibility for a
    per-tab account override.
    `siteAccounts.ts` resolves approved accounts, orders the primary address,
-   and notifies matching tabs after changes.
+   and notifies matching tabs after changes. New tabs prefer the current wallet
+   account if approved. Open tabs keep their own selection. The stored order
+   is the fallback when the selection is outside the grant. Explicit senders
+   must still match an approved address.
 3. `accountRemovalPrivacy.ts` — shared binding lock, pending connection
    terminalization, exact-origin revocation, then account deletion.
 4. `connectionHandlers.ts` — connection intake, confirm/reject, durable result

@@ -1,7 +1,7 @@
 // Preview-only browser entry. Vite resolves these imports against apps/extension.
 import { installPreviewChrome } from "/src/preview/previewChrome";
 import { previewPortfolioResponse } from "/src/preview/portfolioScenarioFixtures";
-import { WALLETCHAN_ICON_URL } from "/src/constants/externalUrls";
+import { USDC_LOGO_URL, WALLETCHAN_ICON_URL } from "/src/constants/externalUrls";
 import { previewAssets } from "/src/preview/previewAssets";
 
 async function raster(url) {
@@ -40,6 +40,7 @@ async function start() {
     [usdc.logoUrl, await raster(previewAssets.tokens.usdc)],
     [WALLETCHAN_ICON_URL, await raster(previewAssets.brand.walletChan)],
   ]);
+  icons.set(USDC_LOGO_URL, icons.get(usdc.logoUrl));
   const send = chrome.runtime.sendMessage;
   chrome.runtime.sendMessage = (message, callback) => {
     if (message.type === "cacheAvatarImage" && icons.has(message.url)) {

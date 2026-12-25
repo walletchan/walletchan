@@ -28,12 +28,17 @@ import HideTokensView from "@/components/HideTokensView";
 import HiddenPortfolioTokensView from "@/components/HiddenPortfolioTokensView";
 import Settings, { type SettingsTab } from "@/components/Settings";
 import PortfolioTabs from "@/components/PortfolioTabs";
+import type { RetryForm } from "@/chrome/history/refillRetry";
 import TxDetailScreen from "@/components/TxDetailScreen";
 import { ScreenStack } from "@/components/ScreenTransition";
 import StakingScreen from "@/components/Staking/StakingScreen";
 import { WCHAN_SWAP } from "@/components/Staking/constants";
 import SwapView from "@/components/Swap/SwapView";
 import BridgeChainTokenModal from "@/components/Swap/BridgeChainTokenModal";
+import { useTankPreviewFunding } from "./useTankPreviewFunding";
+import { FeeFundingContext } from "@/components/FeePayment/FeePaymentSelector";
+import { GasTankShortcut } from "@/components/GasTank/GasTankShortcut";
+import { GasTankPreview } from "./GasTankPreview";
 import { ShieldPreview } from "./ShieldPreview";
 import ComponentLab from "./ComponentLab";
 import MobilePrimitivesPreview from "./MobilePrimitivesPreview";
@@ -63,6 +68,12 @@ import type {
   PreviewRoute,
   PreviewWalletType,
 } from "./types";
+function GasTankHomePreview() {
+  const [open, setOpen] = useState(false);
+  if (open) return <GasTankPreview scenario="overview" onExit={() => setOpen(false)} />;
+  return <App renderGasTank={hidden => <GasTankShortcut balance="$24.82" hidden={hidden} onOpen={() => setOpen(true)} />} />;
+}
+
 function PreviewShell({ children }: { children: ReactNode }) {
   return (
     <Box h="100%" minH={0} overflow="hidden" bg="surface.base" color="fg.primary">
@@ -78,27 +89,36 @@ function PortfolioPreview({
   scenario: string;
 }) {
   const txRequest = createPreviewTxScenario(wallet, scenario);
+  const [retry, setRetry] = useState<RetryForm>();
   const [selectedTransaction, setSelectedTransaction] =
     useState<ReturnType<typeof getPreviewCompletedTransaction> | null>(null);
   return (
     <PreviewShell>
-      <ScreenStack view={selectedTransaction ? "txDetail" : "main"}>
+      {retry ? <SwapView retry={retry} initialSellToken={retry.sell} initialBuyToken={retry.buy}
+        fromAddress={retry.address} accountId={retry.accountId} accountType="seedPhrase"
+        chainId={retry.sell.chainId} chainName={selectedTransaction!.chainName}
+        onBack={() => setRetry(undefined)} onStake={() => {}} onSwapInitiated={() => {}} onChainChange={() => {}} />
+        : <ScreenStack view={selectedTransaction ? "txDetail" : "main"}>
         {selectedTransaction ? (
-        <TxDetailScreen
-          tx={selectedTransaction}
-          onBack={() => setSelectedTransaction(null)}
-        />
+          <TxDetailScreen tx={selectedTransaction} onBack={() => setSelectedTransaction(null)}
+            retryAccount={{id:txRequest.accountId!,address:txRequest.tx.from}} onRetrySwap={setRetry}
+            onUnlockRefill={() => {
+              const url = new URL(window.location.href);
+              url.pathname = "/preview/unlock";
+              url.searchParams.set("scenario", "pending-requests");
+              window.location.assign(url);
+            }} />
         ) : (
           <Box data-screen-scroll-owner h="100%" overflowY="auto" p={3}>
             <PortfolioTabs
               address={txRequest.tx.from}
               accounts={previewAccounts}
-              activityTabTrigger={scenario === "activity-selected" ? 1 : 0}
+              activityTabTrigger={scenario === "activity-selected" || scenario.startsWith("tank-") ? 1 : 0}
               onTransactionClick={setSelectedTransaction}
             />
           </Box>
         )}
-      </ScreenStack>
+      </ScreenStack>}
     </PreviewShell>
   );
 }
@@ -423,11 +443,14 @@ export function PreviewScreen({
   scenario: string;
   wallet: PreviewWalletType;
 }) {
+  const [tracking, setTracking] = useState(false);
+  const tankPreview = route === "tx" && scenario.startsWith("gas-tank");
   const noop = () => {};
   const effectiveWallet = scenario === "impersonator-disabled"
     ? "viewOnly"
     : wallet;
   const txRequest = createPreviewTxScenario(effectiveWallet, scenario);
+  const { funding, tankSelected } = useTankPreviewFunding(scenario, txRequest.tx.chainId, txRequest.chainName);
   const signatureRequest = createPreviewSignatureScenario(
     effectiveWallet,
     scenario,
@@ -446,7 +469,7 @@ export function PreviewScreen({
     case "gridplus":
       return <PreviewShell><GridPlusPreview scenario={scenario} /></PreviewShell>;
     case "home":
-      return <App />;
+      return scenario === "gas-tank" ? <GasTankHomePreview /> : <App />;
     case "onboarding":
       return (
         <PreviewShell>
@@ -460,29 +483,36 @@ export function PreviewScreen({
         </PreviewShell>
       );
     case "tx":
+      if (tankPreview && tracking) return <PortfolioPreview wallet={wallet} scenario="tank-refilling" />;
       return (
         <PreviewShell>
           {scenario === "readme-fees-usdc" && (
             <AutoSelectFeePayment symbol="USDC" />
           )}
-          <TransactionConfirmation
-            txRequest={txRequest}
-            currentIndex={0}
-            totalCount={5}
-            isInSidePanel={mode === "sidepanel"}
-            accountType={
-              effectiveWallet === "viewOnly"
-                ? "impersonator"
-                : txRequest.accountType
-            }
-            onBack={noop}
-            onConfirmed={noop}
-            onRejected={noop}
-            onRejectAll={noop}
-            onNavigate={noop}
-            crossDappBatch={crossDappBatch}
-            onAddedToBatch={noop}
-          />
+          <FeeFundingContext.Provider value={tankPreview ? funding : null}>
+            <TransactionConfirmation
+              txRequest={txRequest}
+              currentIndex={0}
+              totalCount={5}
+              isInSidePanel={mode === "sidepanel" || (tankPreview && tankSelected)}
+              accountType={
+                effectiveWallet === "viewOnly"
+                  ? "impersonator"
+                  : txRequest.accountType
+              }
+              onBack={noop}
+              onConfirmed={() => {
+                if (!tankPreview || !tankSelected) return;
+                void chrome.runtime.sendMessage({ type: "previewStartRefill" });
+                setTracking(true);
+              }}
+              onRejected={noop}
+              onRejectAll={noop}
+              onNavigate={noop}
+              crossDappBatch={crossDappBatch}
+              onAddedToBatch={noop}
+            />
+          </FeeFundingContext.Provider>
         </PreviewShell>
       );
     case "signature":
@@ -522,6 +552,8 @@ export function PreviewScreen({
       );
     case "swap":
       return <SwapPreview wallet={wallet} scenario={scenario} />;
+    case "gas-tank":
+      return <GasTankPreview key={scenario} scenario={scenario} />;
     case "shield":
       return <ShieldPreview wallet={wallet} scenario={scenario} />;
     case "swap-picker":

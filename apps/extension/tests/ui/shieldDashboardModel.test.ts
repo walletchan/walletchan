@@ -417,7 +417,7 @@ test("relayed Unshield submission opens Private Activity without a terminal Done
   assert.match(screenSource, /onSubmitted: handleUnshieldSubmitted/);
   assert.match(operationsSource, /recordWithdrawal[\s\S]*?writeRendererMemoryCache/);
   assert.match(operationsSource, /nextSyncDelay\(snapshot\.operations, snapshot\.withdrawals\)/);
-  assert.match(appSource, /onUnshieldSubmitted=\{\(\) => \{[\s\S]*?openPrivateActivity\(\);[\s\S]*?setView\("main"\)/);
+  assert.match(appSource, /onUnshieldSubmitted=\{openSubmittedUnshield\}/);
   assert.doesNotMatch(reviewSource, /onClick=\{onBack\}>Done/);
   assert.match(reviewSource, /loadingText="Opening activity…"/);
 });
@@ -505,7 +505,7 @@ test("Unshield activity opens a live full-screen transaction detail route", asyn
   );
   assert.match(transferSource, /tone="chart\.negative"/);
   assert.match(transferSource, /tone="chart\.positive"/);
-  assert.match(appSource, /view === "txDetail" && \(selectedUnshieldOperation \|\| selectedCompletedTx\)/);
+  assert.match(appSource, /view === "txDetail" && \(loadingSubmission \|\| selectedUnshieldOperation \|\| selectedCompletedTx\)/);
   assert.match(routeSource, /unshieldOperation \? \([\s\S]*?<UnshieldDetailScreen/);
 });
 

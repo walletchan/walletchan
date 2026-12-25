@@ -12,7 +12,7 @@ import {
   type ScreenBodyProps,
 } from "./AppScreen";
 import { AppHeader } from "./AppHeader";
-import { StickyActionBar } from "./StickyActionBar";
+import { StickyActionBar, SubmissionStatus } from "./StickyActionBar";
 
 export interface ConfirmationScreenProps
   extends Omit<AppScreenProps, "children" | "title"> {
@@ -36,6 +36,7 @@ export interface ConfirmationScreenProps
   advancedLabel?: string;
   actionSummary?: ReactNode;
   actionNotice?: ReactNode;
+  submissionLabel?: string;
   confirmAction?: ReactNode;
   rejectAction?: ReactNode;
 }
@@ -69,6 +70,7 @@ export const ConfirmationScreen = forwardRef<
     advancedLabel = "Advanced details",
     actionSummary,
     actionNotice,
+    submissionLabel,
     confirmAction,
     rejectAction,
     ...screenProps
@@ -116,8 +118,8 @@ export const ConfirmationScreen = forwardRef<
         <StickyActionBar
           summary={actionSummary}
           notice={actionNotice}
-          primaryAction={confirmAction}
-          secondaryAction={rejectAction}
+          primaryAction={submissionLabel ? <SubmissionStatus>{submissionLabel}</SubmissionStatus> : confirmAction}
+          secondaryAction={submissionLabel ? undefined : rejectAction}
         />
       )}
     </AppScreen>

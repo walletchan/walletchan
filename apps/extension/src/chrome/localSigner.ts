@@ -9,6 +9,8 @@ export type {
 export {
   broadcastSerializedTransaction,
   isBroadcastOutcomeUncertain,
+  isTransactionBroadcastRejected,
+  TransactionBroadcastRejectedError,
   prepareSignAndBroadcastTransaction,
 } from "./localSigning/transactionBroadcast";
 export {

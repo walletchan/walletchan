@@ -1,3 +1,4 @@
+import { isTransactionBroadcastRejected } from "../localSigning/broadcastRejection";
 import { resolveEoaExecutionSigner } from "../eoaExecution/signer";
 import { prepareAtomicAuthorization, assertAtomicDelegateCurrent } from "../eoaExecution/authorization";
 import { getStoredResolvedChainById } from "../../lib/chains";
@@ -6,7 +7,7 @@ import {
 } from "../../utils/delegationResolution";
 import { getAccountById } from "../accountStorage";
 import { bumpGasForEip7702Auth, type GasEstimate } from "../gasEstimation";
-import { getNextNonce, resetNonce } from "../forceInclusion/nonceManager";
+import { getNextNonce, releaseUnusedNonce, resetNonce } from "../forceInclusion/nonceManager";
 import {
   isBroadcastOutcomeUncertain,
 } from "../localSigner";
@@ -17,7 +18,12 @@ import {
 import type { CrossDappBatchAuthorizationResult } from "./lifecycle";
 import type { CrossDappBatchShipResult } from "./types";
 
+import { matchesDelegationReview, type DelegationReview } from "../delegation/review";
+import { readOnchainDelegate } from "@/utils/delegationResolution";
+
 interface LocalShipArgs {
+  eligibility?: import("./accountPolicy").BatchDelegate | null;
+  refill?: { nonce:number; rpcUrl:string; review:DelegationReview; signer:import("../eoaExecution/signer").EoaExecutionSigner; assertCurrent:()=>void };
   accountId: string;
   accountAddress: `0x${string}`;
   accountType: "privateKey" | "seedPhrase" | "gridplus";
@@ -37,7 +43,7 @@ export async function shipCrossDappBatchLocal(
   if (account.compromised)
     return { kind: "error", error: "Use More → Rescue funds for a compromised account." };
   let signer;
-  try { signer = await resolveEoaExecutionSigner(account, args.password, "cross-dapp-batch"); }
+  try { signer = args.refill?.signer ?? await resolveEoaExecutionSigner(account, args.password, "cross-dapp-batch"); }
   catch (error) { return { kind: "error", error: error instanceof Error ? error.message : "Wallet must be unlocked" }; }
 
   const resolved = await getStoredResolvedChainById(args.chainId);
@@ -52,12 +58,18 @@ export async function shipCrossDappBatchLocal(
         explorer: resolved.explorer || undefined,
       }
     : undefined;
-  const resolution = await resolveActiveDelegate({
+  // Reuse only this confirmation's probe, never a UI quote or previous request.
+  // Re-read the live delegation alongside the nonce before using that plan.
+  const initial = args.eligibility;
+  if (initial && initial.rpcUrl !== rpcUrl) return {kind:"authorization",error:"The network changed. Review the batch again."};
+  const resolution = initial?.plan ?? await resolveActiveDelegate({
     accountId: args.accountId,
     accountAddress: args.accountAddress,
     chainId: args.chainId,
     rpcUrl,
   });
+  if (args.refill && (rpcUrl !== args.refill.rpcUrl || !matchesDelegationReview(args.refill.review,resolution)))
+    return {kind:"error",error:"The reviewed network or delegation changed."};
   if (!resolution.delegate) {
     return {
       kind: "error",
@@ -67,14 +79,22 @@ export async function shipCrossDappBatchLocal(
   }
 
   try {
-    const txNonce = await getNextNonce(args.accountAddress, args.chainId);
+    const [txNonce, current] = await Promise.all([
+      getNextNonce(args.accountAddress, args.chainId),
+      initial && readOnchainDelegate(rpcUrl, args.chainId, args.accountAddress),
+    ]);
+    if (current && (!current.ok || current.delegate?.toLowerCase() !== resolution.onchainDelegate?.toLowerCase())) {
+      releaseUnusedNonce(args.accountAddress, args.chainId, txNonce);
+      return {kind:"authorization",error:"Delegation changed. Review the batch again."};
+    }
+    if (args.refill && args.refill.nonce !== txNonce) throw Error("Batch nonce changed");
     const { needsAuthorization, authorizationList } = await prepareAtomicAuthorization({ signer,
       address: args.accountAddress, chainId: args.chainId, txNonce, delegate: resolution.delegate,
-      needsAuthorization: resolution.needsAuthorization, rpcUrl, customChainMeta });
+      needsAuthorization: resolution.needsAuthorization, reviewed:!!args.refill || !!initial, rpcUrl, customChainMeta });
 
     const fees = combinedGasPolicy(
       args.chainId,
-      needsAuthorization,
+      needsAuthorization && !args.refill,
       args.precomputedGasEstimates,
     );
     const authorization = await args.authorizeBeforeEffect();
@@ -116,6 +136,11 @@ export async function shipCrossDappBatchLocal(
         customChainMeta,
         async () => {
           if (args.accountType === "gridplus" && !authorizationList) await assertAtomicDelegateCurrent(rpcUrl, args.chainId, args.accountAddress, resolution.delegate!);
+          if (args.refill) {
+            const current = await readOnchainDelegate(rpcUrl,args.chainId,args.accountAddress);
+            if (!current.ok || current.delegate?.toLowerCase() !== args.refill.review.onchainDelegate?.toLowerCase())
+              throw Error("Delegation changed during signing.");
+          }
           const finalAuthorization = await args.authorizeBeforeEffect();
           if (!finalAuthorization.authorized) {
             throw new Error(finalAuthorization.error);
@@ -127,13 +152,14 @@ export async function shipCrossDappBatchLocal(
             throw new Error(finalCommit.error);
           }
           if (
-            !latestAccount ||
+            !latestAccount || latestAccount.compromised ||
             latestAccount.type !== args.accountType ||
             latestAccount.address.toLowerCase() !==
               args.accountAddress.toLowerCase()
           ) {
             throw new Error("Pending request account is no longer available");
           }
+          args.refill?.assertCurrent();
           if (args.accountType === "gridplus") return () => {
             if (!finalAuthorization.commit().authorized) throw new Error("Batch source authorization changed during signing");
             effectGuard.beginEffect();
@@ -142,6 +168,9 @@ export async function shipCrossDappBatchLocal(
         },
       );
       effectGuard.settleEffect();
+    } catch (error) {
+      if (isTransactionBroadcastRejected(error)) effectGuard.settleEffect();
+      throw error;
     } finally {
       effectGuard.releaseIfSafe();
     }

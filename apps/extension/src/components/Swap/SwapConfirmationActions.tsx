@@ -1,15 +1,18 @@
+import { useState } from "react";
+import { useGroupRefill } from "../GasTank/useGroupRefill";
+import { FeeFundingContext } from "../FeePayment/FeePaymentSelector";
 import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
-import { Button, HStack, Spinner, Text } from "@chakra-ui/react";
+import { Button, Text } from "@chakra-ui/react";
 import type { Dispatch, SetStateAction } from "react";
 import { HardwareAccountSigningStatus } from "@/components/HardwareWallet/HardwareAccountSigningStatus";
-import { StickyActionBar } from "@/components/ui";
+import { StickyActionBar, SubmissionStatus } from "@/components/ui";
 import type { FeePaymentQuoteSummary } from "@/components/FeePaymentSelector";
 import { SwapPriceImpactNotice } from "./SwapPriceImpactNotice";
 import { SwapDecisionSummary } from "./SwapDecisionSummary";
 import type { SwapConfirmationProps } from "./swapViewTypes";
 
 type Props = Pick<SwapConfirmationProps,
-  "requestId" | "repricing" | "isSubmitting" | "onRefreshQuote" | "fromAddress" | "accountId" |
+  "submissionError" | "transactions" | "refillDelegation" | "requestId" | "repricing" | "isSubmitting" | "onRefreshQuote" | "fromAddress" | "accountId" |
   "chainId" | "isBatched" | "eip7702Delegate" | "onGasEstimates" |
   "onValidityChange" | "impactReview" | "onConfirm" | "isConfirmDisabled" | "onCancel"
 > & {
@@ -22,19 +25,25 @@ type Props = Pick<SwapConfirmationProps,
   setFeePaymentQuote: Dispatch<SetStateAction<FeePaymentQuoteSummary | null>>;
 };
 export function SwapConfirmationActions({
-  requestId, isSubmitting, repricing, onRefreshQuote, gasTransactions, fromAddress,
+  submissionError, transactions, refillDelegation, requestId, isSubmitting, repricing, onRefreshQuote, gasTransactions, fromAddress,
   accountId, accountType, chainId, isBatched, gasBatchedTx,
   eip7702Delegate, feePaymentToken, feePaymentQuote, setFeePaymentToken, setFeePaymentQuote,
   onGasEstimates, onValidityChange, impactReview, isBridge, onConfirm,
   isConfirmDisabled, isNativeGasValid, onCancel, titleLabel,
 }: Props) {
+  const [estimates, setEstimates] = useState<import("@/chrome/gas/types").GasEstimate[] | null>(null);
+  const refill = useGroupRefill(requestId, accountId, fromAddress, chainId,
+    accountId && refillDelegation !== undefined ? {kind:"swap",entries:transactions,accountId,from:fromAddress,chainId,
+      delegation:refillDelegation ?? undefined, sequential:!isBatched && transactions.length > 1} : undefined,
+    estimates, feePaymentToken, (accountType !== "seedPhrase" && accountType !== "privateKey") || !!repricing, accountType);
   return (
     <StickyActionBar
       notice={<>
+        {submissionError && <Text role="alert" fontSize="sm" color="status.error.emphasis">{submissionError}</Text>}
         <HardwareAccountSigningStatus accountType={accountType} active={isSubmitting && !repricing} />
         <SwapPriceImpactNotice {...impactReview} isSubmitting={isSubmitting} />
       </>}
-      summary={accountType === "safe" ? undefined : <SwapDecisionSummary
+      summary={accountType === "safe" ? undefined : <FeeFundingContext.Provider value={refill.funding}><SwapDecisionSummary
         requestId={requestId} disabled={isSubmitting} onRefreshQuote={onRefreshQuote}
         transactions={gasTransactions}
         fromAddress={fromAddress}
@@ -50,7 +59,7 @@ export function SwapConfirmationActions({
         onFeePaymentQuoteChange={setFeePaymentQuote}
         onGasEstimates={
             !isBatched || eip7702Delegate || supportsEoa7702Execution(accountType)
-              ? onGasEstimates
+              ? values => { setEstimates(values); onGasEstimates?.(values); }
               : undefined
           }
         onValidityChange={
@@ -58,27 +67,19 @@ export function SwapConfirmationActions({
               ? onValidityChange
               : undefined
           }
-      />}
-      primaryAction={isSubmitting ? (
-        <HStack
-              justify="center"
-              py={3}
-              bg="accent.highlight"
-              border="1px solid"
-              borderColor="border.default"
-              borderRadius="lg"
-            >
-              <Spinner size="sm" color="accentFg.highlight" />
-              <Text fontSize="sm" color="accentFg.highlight" fontWeight="600">
-                {repricing ? "Updating MAX…" : accountType === "safe" ? "Creating proposal..." : isBridge ? "Bridging..." : "Submitting swap..."}
-              </Text>
-        </HStack>
+      /></FeeFundingContext.Provider>}
+      primaryAction={submissionError ? (
+        <Button variant="brand" onClick={onRefreshQuote}>Refresh quote</Button>
+      ) : isSubmitting ? (
+        <SubmissionStatus>
+          {repricing ? "Updating MAX…" : accountType === "safe" ? "Creating proposal..." : isBridge ? "Bridging..." : "Submitting swap..."}
+        </SubmissionStatus>
       ) : (
         <Button
           variant="brand"
-          onClick={() => onConfirm(feePaymentToken, feePaymentQuote?.quoteId ?? null)}
+          onClick={() => onConfirm(feePaymentToken, feePaymentQuote?.quoteId ?? null, refill.quoteId)}
           isDisabled={
-            isConfirmDisabled || impactReview.decision.blocked ||
+            refill.blocked || isConfirmDisabled || impactReview.decision.blocked ||
             (feePaymentToken === "native" && !isNativeGasValid) ||
             (feePaymentToken !== "native" && !feePaymentQuote?.quoteId)
           }

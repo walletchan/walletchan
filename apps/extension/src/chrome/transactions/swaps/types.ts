@@ -7,6 +7,7 @@ export interface SwapTxEntry {
   favicon: string | null;
   functionName?: string;
   swapMeta?: SwapMeta;
+  refillRetry?: import("../../history/refillRetry").RefillRetry;
   bridge?: BridgeMeta;
   /** Transient limit for the reviewed group across all signer paths. Never persisted. */
   reviewExpiresAt?: number;
@@ -20,6 +21,7 @@ export interface SwapAccountLock {
 }
 
 export interface SwapExecutionResult {
+  broadcastRejected?: true;
   success: boolean;
   txIds?: string[];
   error?: string;

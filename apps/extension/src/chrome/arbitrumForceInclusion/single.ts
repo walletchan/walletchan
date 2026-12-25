@@ -1,3 +1,4 @@
+import { isTransactionBroadcastRejected } from "../localSigning/broadcastRejection";
 import { validateDelayedMessage } from "./receiptValidation";
 import {
   createWalletClient,
@@ -246,6 +247,7 @@ export async function processArbitrumForceInclusionLocal(
     await writeResultToStorage(`txResult:${txId}`, { success: true, txHash: childHash });
     startReceiptPolling(txId, childHash, pending.tx.chainId);
   } catch (error: any) {
+    if (isTransactionBroadcastRejected(error)) effectGuard.settleEffect();
     effectGuard.releaseIfSafe();
     if (submittedHash) {
       // The pre-send history already owns recovery. Never turn a bookkeeping
@@ -258,7 +260,7 @@ export async function processArbitrumForceInclusionLocal(
     }
     const message = error?.shortMessage || error?.message || "Force inclusion failed";
     await progress("error", { error: message });
-    if (historyInitialized) await writeSingleForceInclusionFailure(txId, message);
+    if (historyInitialized) await writeSingleForceInclusionFailure(txId, message, isTransactionBroadcastRejected(error));
     lifecycle?.failed(message);
   }
 }

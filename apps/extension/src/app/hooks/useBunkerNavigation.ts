@@ -8,7 +8,7 @@ import type { BunkerAccountView } from "@/chrome/safeBunker/types";
 import { preloadBunkerRequest } from "@/app/bunkerRequestPreload";
 import type { AppView } from "@/components/ScreenTransition";
 
-export function useBunkerNavigation({ suspendRequests = false, unlocked, accounts, view, setView, onSelectAccount, onActivity }: { suspendRequests?: boolean; unlocked: boolean; accounts: Account[]; view?: AppView; setView: (view: AppView) => void; onSelectAccount: (account: Account) => Promise<void>; onActivity: () => void }) {
+export function useBunkerNavigation({ suspendRequests = false, unlocked, accounts, view, setView, onSelectAccount, onActivity }: { suspendRequests?: boolean; unlocked: boolean; accounts: Account[]; view?: AppView; setView: (view: AppView) => void; onSelectAccount: (account: Account) => Promise<void>; onActivity: (txId?: string) => void }) {
   const [bunkerSwapResume, setSwapResume] = useState<(BunkerSwapResume & { accountId: string }) | null>(null);
   useEffect(() => { if (!unlocked || view !== undefined && view !== "swap") setSwapResume(null); }, [unlocked, view]);
   const [pendingBunkerRequests, setPendingBunkerRequests] = useState<PendingBunkerRequest[]>([]);
@@ -75,11 +75,11 @@ export function useBunkerNavigation({ suspendRequests = false, unlocked, account
     }
     return () => chrome.runtime.onMessage.removeListener(listener);
   }, [suspendRequests, unlocked, accounts.length, open, setView]);
-  const handleBunkerSubmitted = (next: Account) => {
+  const handleBunkerSubmitted = (next: Account, txId?: string) => {
     const revision = ++opening.current; pending.current = null;
     const finish = () => {
       if (!liveUnlock.current || opening.current !== revision) return;
-      setRequestId(null); setInitialView(null); setInitialError(""); onActivity();
+      setRequestId(null); setInitialView(null); setInitialError(""); onActivity(txId);
     };
     // Keep the completion surface mounted until account selection and Activity
     // navigation can commit together. A newer request or lock cancels this route.

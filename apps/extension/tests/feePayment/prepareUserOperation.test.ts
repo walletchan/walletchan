@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  getTokenGasPricing,
   prepareTokenUserOperation,
   prepareUsdcUserOperation,
 } from "../../src/chrome/feePayment/prepareUserOperation";
@@ -228,4 +229,14 @@ test("unstable final gas fails before any owner signature with bounded provider 
     validateFinalGas: async op => { validations++; return { callGasLimit: op.callGasLimit, verificationGasLimit: op.verificationGasLimit, preVerificationGas: `0x${(BigInt(op.preVerificationGas) + 1n).toString(16)}` }; },
   }), /did not stabilize before signing/);
   assert.equal(validations, 3);
+});
+
+test("preloaded gas pricing cannot be applied to a different fee token", async () => {
+  const client = createClient();
+  const pricing = await getTokenGasPricing(client, USDC);
+  await assert.rejects(prepareTokenUserOperation(client, {
+    pricing, token: TARGET, sender: SENDER, nonce: "0x0", calls: [{to: TARGET, data: "0x12"}],
+    maximumGasCost: 1000000n, currentAllowance: 0n,
+  }), /Fee token changed/);
+  assert.deepEqual(client.events, ["quote", "gasPrice"]);
 });

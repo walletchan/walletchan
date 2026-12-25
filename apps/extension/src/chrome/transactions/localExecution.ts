@@ -1,15 +1,11 @@
+import { isTransactionBroadcastRejected } from "../localSigning/broadcastRejection";
+import { restoreRejectedReview } from "./nativeReview";
 import { getStoredResolvedChainById } from "@/lib/chains";
 import { attachClearSignedMetaToHistory } from "../clearSignedMetaSnapshot";
 import { assertDelegatedAuthorityMasterAuthorization } from "../delegatedAuthorityPolicy";
 import { prepareDelegationTransaction } from "../eoaExecution/delegation";
-import {
-  signAndBroadcastTransaction,
-} from "../localSigner";
-import {
-  getNextNonce,
-  reserveNonce,
-  resetNonce,
-} from "../forceInclusion/nonceManager";
+import { eoaExecutionSigner, type EoaSigningMaterial } from "../eoaExecution/signer";
+import { getNextNonce, reserveNonce, resetNonce } from "../forceInclusion/nonceManager";
 import type { PendingTxRequest } from "../requests/pendingTxStorage";
 import { enforcePendingRequestAuthorizationAtConfirmation } from "../requests/pendingRequestLifecycle";
 import {
@@ -65,7 +61,7 @@ export async function processLocalTransactionInBackground(
   txId: string,
   pending: PendingTxRequest,
   account: LocalSigningAccount,
-  privateKey: `0x${string}`,
+  privateKey: EoaSigningMaterial,
   functionName?: string,
   gasOverrides?: GasOverrides,
   effectLease?: PendingRequestEffectLease,
@@ -74,7 +70,9 @@ export async function processLocalTransactionInBackground(
   privacyShieldAuthorization?: PrivacyShieldConfirmationAuthorization | null,
   privacyRagequitAuthorization?: PrivacyRagequitAuthorization | null,
   privacyDirectUnshieldAuthorization?: PrivacyDirectUnshieldAuthorization | null,
-): Promise<void> {
+  refillDeadline?: number,
+  accepted?: () => void,
+): Promise<void | string> {
   const abortController = new AbortController();
   activeAbortControllers.set(txId, abortController);
   const effectGuard = guardPendingRequestEffectLease(effectLease);
@@ -168,7 +166,9 @@ export async function processLocalTransactionInBackground(
         expectedDelegatedAuthorityAuthEpoch,
       );
     }
-    const txForSigning = await prepareDelegationTransaction(privateKey, baseTx, meta, rpcUrl, customChainMeta);
+    if (typeof privateKey !== "string" && (refillDeadline === undefined || meta)) throw Error("Invalid refill");
+    const txForSigning = typeof privateKey === "string"
+      ? await prepareDelegationTransaction(privateKey, baseTx, meta, rpcUrl, customChainMeta) : baseTx;
 
     const authorization =
       await enforcePendingRequestAuthorizationAtConfirmation(
@@ -177,8 +177,7 @@ export async function processLocalTransactionInBackground(
       );
     if (!authorization.authorized) throw new Error(authorization.error);
 
-    const result = await signAndBroadcastTransaction(
-      privateKey,
+    const result = await eoaExecutionSigner(privateKey).signAndBroadcast(
       txForSigning,
       rpcUrl,
       customChainMeta,
@@ -216,6 +215,21 @@ export async function processLocalTransactionInBackground(
           pending,
           privacyDirectUnshieldAuthorization ?? null,
         );
+        if (refillDeadline !== undefined) {
+          const { getGasClient } = await import("../gas/client");
+          const client = await getGasClient(pending.tx.chainId);
+          if (!client) throw Error("The transaction network is unavailable.");
+          if (await client.getTransactionCount({address:account.address as `0x${string}`,blockTag:"pending"}) !== nonce)
+            throw Error("The account nonce changed. Review the transaction again.");
+          if ((await getStoredResolvedChainById(pending.tx.chainId))?.rpcUrl !== rpcUrl)
+            throw Error("The network RPC changed after confirmation.");
+          if (latestAccount.compromised) throw Error("The signing account is marked as compromised.");
+          if (Date.now() >= refillDeadline) throw Error("Refill review expired");
+          if (pending.walletConnect && !(await enforcePendingRequestAuthorizationAtConfirmation("transaction",pending)).authorized)
+            throw Error("WalletConnect session ended");
+          if (Date.now() >= refillDeadline) throw Error("Refill review expired");
+          if (typeof privateKey === "string") assertDelegatedAuthorityMasterAuthorization(expectedDelegatedAuthorityAuthEpoch!);
+        }
         effectGuard.beginEffect();
       },
     );
@@ -223,6 +237,7 @@ export async function processLocalTransactionInBackground(
 
     const txHash = result.txHash;
     broadcastTxHash = txHash;
+    accepted?.();
     if (pending.replacement && txHash) {
       await updateTxInHistory(
         pending.replacement.originalTxId,
@@ -257,7 +272,7 @@ export async function processLocalTransactionInBackground(
         txHash,
         broadcastUncertain: result.broadcastUncertain === true,
       });
-      if (txHash) startReceiptPolling(txId, txHash, pending.tx.chainId);
+      if (txHash) startReceiptPolling(txId, txHash, pending.tx.chainId, result.signedGasLimit);
     }
     await writeResultToStorage(`txResult:${txId}`, { success: true, txHash });
   } catch (error) {
@@ -271,6 +286,12 @@ export async function processLocalTransactionInBackground(
       });
     } else {
       resetNonce(pending.tx.from, pending.tx.chainId);
+      if (isTransactionBroadcastRejected(error)) {
+        effectGuard.settleEffect();
+        if (accepted && !abortController.signal.aborted && await restoreRejectedReview(pending, account)) {
+          return error.message;
+        }
+      }
       await recordPrivacyShieldSubmissionFailure(pending).catch((trackingError) =>
         console.warn("[privacy-shield] failed to persist submission failure", trackingError),
       );
@@ -285,6 +306,7 @@ export async function processLocalTransactionInBackground(
       await handleTransactionFailure(txId, pending, errorMessage, {
         privacySubmissionOutcomeUncertain: publishedTxHash !== null,
       });
+      if (accepted && isTransactionBroadcastRejected(error)) return error.message;
     }
   } finally {
     effectGuard.releaseIfSafe();

@@ -92,6 +92,7 @@ export function createCrossDappBatchFanOutFromRoute(
 }
 
 export async function publishCrossDappBatchShipResult(args: {
+  detached?: boolean;
   historyId: string;
   callCount: number;
   batch: CrossDappBatch;
@@ -112,7 +113,7 @@ export async function publishCrossDappBatchShipResult(args: {
       fanOut.walletSendCalls({ kind: "error", error: ship.error }),
       fanOut.ethSendTransactions({ kind: "error", error: ship.error }),
     ]);
-    await clearCrossDappBatch();
+    if (!args.detached) await clearCrossDappBatch();
     await showNotification(
       `cross-dapp-batch-failed-${historyId}`,
       "Cross-Dapp Batch Failed",
@@ -139,7 +140,7 @@ export async function publishCrossDappBatchShipResult(args: {
         error: ship.error,
       }),
     ]);
-    await clearCrossDappBatch();
+    if (!args.detached) await clearCrossDappBatch();
     await showNotification(
       `cross-dapp-batch-reverted-${historyId}`,
       "Cross-Dapp Batch Reverted",
@@ -195,7 +196,7 @@ export async function publishCrossDappBatchShipResult(args: {
       fanOutWalletSendCalls: fanOut.walletSendCalls,
     });
   }
-  await clearCrossDappBatch();
+  if (!args.detached) await clearCrossDappBatch();
   return { success: true, txHash };
 }
 

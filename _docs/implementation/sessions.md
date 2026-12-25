@@ -404,7 +404,7 @@ passkey sessions must not restore merely because `getCachedPassword()` is null:
 | `privacyGetResetRisk`              | Return only whether Shield data exists and whether its exact identity has a verified backup |
 | `setAgentPassword`                 | Set agent password after live-master authorization plus explicit current-master-password recovery proof |
 | `cancelTransaction`                | Cancel in-progress transaction           |
-| `confirmCrossDappBatch`            | Ship the user-assembled cross-dapp batch via native Bankr/PK/SP EIP-7702 execution or its exact-call fee-token UserOperation quote |
+| `confirmCrossDappBatch`            | Ship the user-assembled cross-dapp batch via native Bankr/PK/SP EIP-7702 execution or its exact-call fee-token UserOperation quote. Eligible seed and private-key accounts can fund the atomic send through Gas Tank |
 | `approveSafeProposal`              | Sign a reviewed Safe proposal with an eligible linked owner, including Keycard Shell |
 | `executeSafeProposal`              | Submit the reviewed Safe envelope with an eligible executor. Keycard Shell pays native gas. |
 | `initiateSetDelegation` / `initiateRevokeDelegation` | Queue Smart Account Set/Revoke txs; custom/non-default Set is master-only at queue and confirm/broadcast, while canonical default and revoke retain routine agent-capable signing; final storage mirror is reconciled from `eth_getCode(EOA)` after receipt |

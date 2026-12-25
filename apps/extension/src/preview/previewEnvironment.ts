@@ -79,6 +79,7 @@ export function createPreviewEnvironment(href: string): PreviewEnvironment {
   const scenarioWallet = scenario === "impersonator-disabled"
     ? "viewOnly"
     : parsed.state.wallet;
+  const refillPreview = (route === "tx" && scenario.startsWith("gas-tank")) || (route === "portfolio" && scenario.startsWith("tank-"));
   const pendingTxRequests =
     route === "tx" ? [createPreviewTxScenario(scenarioWallet, scenario)] : [];
   const pendingSignatureRequests =
@@ -254,8 +255,8 @@ export function createPreviewEnvironment(href: string): PreviewEnvironment {
     },
     unlocked: route !== "unlock" && route !== "onboarding",
     txHistory:
-      route === "portfolio"
-        ? getPreviewActivityTransactions().map((tx) => {
+      route === "portfolio" || refillPreview
+        ? getPreviewActivityTransactions().filter(tx => !refillPreview || (tx.status === "success" && !tx.privacyShieldMeta && !tx.bridge)).map((tx) => {
             return {
               ...tx,
               tx: { ...tx.tx, from: activeAccount.address },

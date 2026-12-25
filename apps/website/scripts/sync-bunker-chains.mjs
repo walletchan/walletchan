@@ -1,53 +1,22 @@
-// Export public chain metadata without importing extension runtime dependencies.
+// Resolve the registry at generation time. Only public fields reach the site.
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
-const sourcePath = fileURLToPath(
-  new URL("../../extension/src/constants/chainRegistry.ts", import.meta.url),
+import { tsImport } from "tsx/esm/api";
+
+const { MAINNET_CHAIN_REGISTRY } = await tsImport(
+  "../../extension/src/constants/chainRegistry.ts",
+  import.meta.url,
 );
 const destination = fileURLToPath(
   new URL("../app/bunker-mode/chains.json", import.meta.url),
 );
-const ast = ts.createSourceFile(
-  sourcePath,
-  fs.readFileSync(sourcePath, "utf8"),
-  ts.ScriptTarget.Latest,
-  true,
-);
-let chains;
-function visit(node) {
-  if (
-    ts.isVariableDeclaration(node) &&
-    node.name.getText(ast) === "MAINNET_CHAIN_REGISTRY"
-  ) {
-    let value = node.initializer;
-    while (ts.isAsExpression(value) || ts.isSatisfiesExpression(value))
-      value = value.expression;
-    chains = value.elements.map((entry) => {
-      const fields = Object.fromEntries(
-        entry.properties
-          .filter(ts.isPropertyAssignment)
-          .map((p) => [p.name.getText(ast), p.initializer]),
-      );
-      const string = (key) => {
-        if (!ts.isStringLiteral(fields[key]))
-          throw new Error(`Expected literal ${key}`);
-        return fields[key].text;
-      };
-      if (!ts.isNumericLiteral(fields.chainId))
-        throw new Error("Expected literal chain ID");
-      return {
-        id: Number(fields.chainId.text),
-        name: string("name"),
-        icon: string("icon"),
-        rpcUrls: [string("rpcUrl")],
-        explorer: string("explorer"),
-      };
-    });
-  }
-  ts.forEachChild(node, visit);
-}
-visit(ast);
+const chains = MAINNET_CHAIN_REGISTRY.map(({ chainId, name, icon, rpcUrl, explorer }) => ({
+  id: chainId,
+  name,
+  icon,
+  rpcUrls: [rpcUrl],
+  explorer,
+}));
 if (!chains?.length) throw new Error("No mainnets found");
 const output = JSON.stringify(chains, null, 2) + "\n";
 if (process.argv.includes("--check")) {

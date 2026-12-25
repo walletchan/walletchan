@@ -14,11 +14,25 @@ export function hasConcreteRecipientAddress(
   return typeof to === "string" && /^0x[a-fA-F0-9]{40}$/.test(to);
 }
 
+type BatchAccount = Pick<Account, "id" | "address"> & { type: string };
+export type BatchDelegate = {
+  rpcUrl: string;
+  plan: Awaited<ReturnType<typeof resolveActiveDelegate>>;
+};
+
 export async function eligibilityErrorForCrossDappBatch(
-  account: { id: string; type: string; address: string } | null,
+  account: BatchAccount | null, chainId: number, chainName: string,
+): Promise<string | null> {
+  const result = await crossDappEligibility(account, chainId, chainName);
+  return typeof result === "string" ? result : null;
+}
+
+export async function crossDappEligibility(
+  account: BatchAccount | null,
   chainId: number,
   chainName: string,
-): Promise<string | null> {
+  gasTank = false,
+): Promise<string | BatchDelegate | null> {
   if (!account || account.type === "impersonator") {
     return "View-only accounts cannot use cross-dapp batching";
   }
@@ -32,6 +46,9 @@ export async function eligibilityErrorForCrossDappBatch(
       : `Chain ${chainName} is not supported for Bankr batching`;
   }
   if (supportsEoa7702Execution(account.type)) {
+    // Gas Tank verifies the full reviewed delegate in validateOriginal both
+    // before funding and after delivery. Avoid a third preflight here.
+    if (gasTank) return null;
     const resolved = await getStoredResolvedChainById(chainId);
     if (resolved?.rpcUrl) {
       try {
@@ -41,7 +58,7 @@ export async function eligibilityErrorForCrossDappBatch(
           chainId,
           rpcUrl: resolved.rpcUrl,
         });
-        if (plan.delegate) return null;
+        if (plan.delegate) return {rpcUrl: resolved.rpcUrl, plan};
       } catch (error) {
         console.warn("[cross-dapp] delegate eligibility probe failed", error);
       }

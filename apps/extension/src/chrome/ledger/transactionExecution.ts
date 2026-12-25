@@ -1,3 +1,4 @@
+import { tankError } from "../gasTank/errors";
 import { prepareDelegationTransaction } from "../eoaExecution/delegation";
 import { resolveEoaExecutionSigner } from "../eoaExecution/signer";
 import { captureEip7702DelegationAuthorization, assertDelegatedAuthorityMasterAuthorization } from "../delegatedAuthorityPolicy";
@@ -79,6 +80,7 @@ export async function handleConfirmTransactionAsyncLedger(
   nonce?: unknown,
   feePaymentToken?: "native" | "token",
   feePaymentQuoteId?: string,
+  gasTankQuoteId?: string,
 ): Promise<ConfirmationResult> {
   return handleConfirmHardwareTransaction(
     "ledger",
@@ -91,6 +93,7 @@ export async function handleConfirmTransactionAsyncLedger(
     nonce,
     feePaymentToken,
     feePaymentQuoteId,
+    gasTankQuoteId,
   );
 }
 
@@ -105,6 +108,7 @@ export async function handleConfirmTransactionAsyncTrezor(
   nonce?: unknown,
   feePaymentToken?: "native" | "token",
   feePaymentQuoteId?: string,
+  gasTankQuoteId?: string,
 ): Promise<ConfirmationResult> {
   return handleConfirmHardwareTransaction(
     "trezor",
@@ -117,6 +121,7 @@ export async function handleConfirmTransactionAsyncTrezor(
     nonce,
     feePaymentToken,
     feePaymentQuoteId,
+    gasTankQuoteId,
   );
 }
 
@@ -130,6 +135,7 @@ export async function handleConfirmTransactionAsyncGridPlus(
   nonce?: unknown,
   feePaymentToken?: "native" | "token",
   feePaymentQuoteId?: string,
+  gasTankQuoteId?: string,
 ): Promise<ConfirmationResult> {
   return handleConfirmHardwareTransaction(
     "gridplus",
@@ -142,6 +148,7 @@ export async function handleConfirmTransactionAsyncGridPlus(
     nonce,
     feePaymentToken,
     feePaymentQuoteId,
+    gasTankQuoteId,
   );
 }
 
@@ -159,6 +166,7 @@ async function handleConfirmHardwareTransaction(
   nonce?: unknown,
   feePaymentToken?: "native" | "token",
   feePaymentQuoteId?: string,
+  gasTankQuoteId?: string,
 ): Promise<ConfirmationResult> {
   if (processingTxIds.has(txId)) {
     return { success: false, error: "Transaction already being processed" };
@@ -214,6 +222,8 @@ async function handleConfirmHardwareTransaction(
   );
   if (replacementGasError) return fail(replacementGasError);
 
+  if (gasTankQuoteId !== undefined && (typeof gasTankQuoteId !== "string" || !gasOverrides ||
+      feePaymentToken !== "native" || feePaymentQuoteId || forceInclusion)) return fail("Conflicting gas payment");
   let feePaymentQuote;
   if (feePaymentToken === "token") {
     if (provider !== "gridplus" || forceInclusion || nonce !== undefined || pending.replacement || pending.delegation7702Meta || pending.privacyShieldMeta || pending.privacyRagequitMeta || pending.privacyUnshieldMeta) return fail("Token gas payment is unavailable for this transaction");
@@ -247,6 +257,14 @@ async function handleConfirmHardwareTransaction(
     pending,
   );
   if (!authorization.authorized) return fail(authorization.error);
+  if (gasTankQuoteId !== undefined) {
+    try {
+      const { acceptRefill } = await import("../gasTank/refillJob");
+      return await acceptRefill(gasTankQuoteId,pending,gasOverrides!,nonceSelection.nonce,functionName);
+    } catch (error) {
+      return fail(tankError(error,"Couldn’t confirm the refill. Check your device and refresh the quote."));
+    }
+  }
   const effectLease = beginPendingRequestEffectLease("transaction", txId);
   if (!effectLease) return fail("Wallet reset is in progress");
 

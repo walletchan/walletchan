@@ -1,3 +1,5 @@
+import type { Submission } from "@/app/submittedTransaction";
+import { awaitingBatchSubmission, awaitingDeviceBatch } from "@/app/hooks/useResolvedTransactionNavigation";
 import { useState } from "react";
 import type { GasEstimate } from "@/chrome/gasEstimation";
 import type { PendingBatchTxRequest } from "@/chrome/erc5792Types";
@@ -5,6 +7,7 @@ import type { ConfirmationState } from "./types";
 import { playInteractionSound } from "@/sounds/soundManager";
 
 interface UseBatchActionsOptions {
+  gasTank?: import("@/constants/gasTank").TankPayment;
   batchRequest: PendingBatchTxRequest;
   reviewedDelegation?: import("@/chrome/delegation/review").DelegationReview;
   accountType?: "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus" | "impersonator";
@@ -19,9 +22,10 @@ interface UseBatchActionsOptions {
     gasEstimates?: GasEstimate[] | null,
     feePaymentToken?: "native" | "token",
     feePaymentQuoteId?: string,
-  ) => Promise<{ success: boolean; error?: string }>;
+    tankPayment?: import("@/constants/gasTank").TankPayment,
+  ) => Submission;
   customRejectHandler?: () => Promise<void>;
-  onConfirmed: () => void;
+  onConfirmed: (submission?: Submission) => void;
   onRejected: () => void;
   onBeforeReject?: () => void;
   onAddedToBatch?: () => void;
@@ -29,7 +33,7 @@ interface UseBatchActionsOptions {
 }
 
 export function useBatchActions({
-  batchRequest,
+  gasTank, batchRequest,
   reviewedDelegation,
   accountType,
   isInSidePanel,
@@ -82,14 +86,23 @@ export function useBatchActions({
     setError("");
 
     if (customConfirmHandler) {
-      const result = await customConfirmHandler(
+      const submission = customConfirmHandler(
         cachedGasEstimates,
         feePaymentToken === "native" ? "native" : "token",
         feePaymentQuoteId ?? undefined,
+        gasTank,
       );
+      // Cross-dapp submission already runs in the worker. Device signing and
+      // popup success animations still need to keep this review mounted.
+      if (isInSidePanel && accountType !== "gridplus") {
+        onConfirmed(submission);
+        return;
+      }
+      if (isInSidePanel) awaitingDeviceBatch.set(batchRequest.id, submission);
+      const result = await submission.finally(() => awaitingDeviceBatch.delete(batchRequest.id));
       if (result.success) {
         if (isInSidePanel) {
-          onConfirmed();
+          onConfirmed(submission);
         } else {
           setState("sent");
           setTimeout(() => window.close(), 1000);
@@ -108,9 +121,11 @@ export function useBatchActions({
       ? "confirmBatchTransactionAsyncPK"
       : "confirmBatchTransactionAsync";
 
+    if (isInSidePanel) awaitingBatchSubmission.add(batchRequest.id);
     chrome.runtime.sendMessage(
       {
         type: messageType,
+        ...gasTank,
         bundleId: batchRequest.id,
         ...(reviewedDelegation ? { reviewedDelegation } : {}),
         password: "",
@@ -122,8 +137,10 @@ export function useBatchActions({
         feePaymentToken: feePaymentToken === "native" ? "native" : "token",
         ...(feePaymentQuoteId ? { feePaymentQuoteId } : {}),
       },
-      (result: { success: boolean; error?: string }) => {
-        if (result.success) {
+      (result: { success: boolean; error?: string } | undefined) => {
+        awaitingBatchSubmission.delete(batchRequest.id);
+        const transportError = chrome.runtime.lastError?.message;
+        if (!transportError && result?.success) {
           if (forceInclusion && accountType === "bankr") {
             setState("forceInclusion");
           } else if (isInSidePanel) {
@@ -133,7 +150,7 @@ export function useBatchActions({
             setTimeout(() => window.close(), 1000);
           }
         } else {
-          setError(result.error || "Failed to submit batch transaction");
+          setError(transportError || result?.error || "Failed to submit batch transaction");
           setState("error");
         }
       },
@@ -188,6 +205,10 @@ export function useBatchActions({
   };
 
   return {
+    setSponsorBusy(busy: boolean) {
+      if (busy) awaitingBatchSubmission.add(batchRequest.id);
+      else awaitingBatchSubmission.delete(batchRequest.id);
+    },
     state,
     setState,
     error,

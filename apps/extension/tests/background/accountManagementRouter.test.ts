@@ -361,7 +361,8 @@ test("account removal stops before permission revocation when Shield funds are a
   assert.deepEqual(effects, []);
 });
 
-test("removal preserves payer holds before disconnecting sites, including older chains", async () => {
+test("removal preserves payer holds before disconnecting sites, including older chains", async (t) => {
+  t.mock.method(Date, "now", () => 100_000);
   let disconnected = false;
   const dependencies = createDependencies({
     getAccountById: async () => ({
@@ -377,6 +378,6 @@ test("removal preserves payer holds before disconnecting sites, including older 
     },
   });
   const { response } = await dispatch(dependencies, { type: "removeAccount", accountId: "source" });
-  assert.deepEqual(response, { success: false, error: "Wait for the rescue submission window to close." });
+  assert.deepEqual(response, { success: false, error: "Rescue submission window is still open. Try after 60 seconds." });
   assert.equal(disconnected, false);
 });

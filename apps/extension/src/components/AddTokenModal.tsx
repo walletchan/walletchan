@@ -1,3 +1,4 @@
+import { isPolygonPolAlias } from "@walletchan/shared/polygonPol";
 import {
   useCallback,
   useEffect,
@@ -126,6 +127,11 @@ export default function AddTokenModal({
       setName("");
       setSymbol("");
       setDecimals("");
+      if (isPolygonPolAlias(chainId, address)) {
+        setLoading(false);
+        setError("POL is already available as Polygon’s native token.");
+        return;
+      }
 
       try {
         const result = await new Promise<{

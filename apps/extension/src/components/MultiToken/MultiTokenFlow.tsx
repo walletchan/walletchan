@@ -36,7 +36,7 @@ type Props = {
   initialNativeMax?: boolean;
   onSingle: (item: InputAsset, percent: number) => void;
   onBack: () => void;
-  onDone: () => void;
+  onDone: (txId?: string) => void;
 } & ({
   mode: "send";
   field: ReactNode;

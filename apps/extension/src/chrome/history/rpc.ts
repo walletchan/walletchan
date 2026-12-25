@@ -1,3 +1,4 @@
+import { lookupHistoryTransaction } from "./transactionLookup";
 import { fetchRpcResult } from "../network/rpcClient";
 import { toHistoryBigInt } from "./assetTransferParser";
 
@@ -35,10 +36,7 @@ export async function fetchTxAtRpcUrl(
   txHash: string,
 ): Promise<any | null> {
   try {
-    const result = await historyRpcCall(rpcUrl, "eth_getTransactionByHash", [
-      txHash,
-    ]);
-    return result || null;
+    return await lookupHistoryTransaction(rpcUrl, txHash);
   } catch {
     return null;
   }

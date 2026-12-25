@@ -11,6 +11,16 @@ const token = (balance: string | undefined, available = true): FeePaymentOption 
   symbol: "USDC", decimals: 6, balance, available,
 });
 
+test("a native shortfall waits for an eligible tank before any ERC-20 quote", () => {
+  const options = [token("1000000")];
+  assert.equal(automaticFeeToken(options, true, false, {}), "check-tank");
+  assert.equal(automaticFeeToken(options, true, false, { coversMinimum: true }), "gas-tank");
+  assert.equal(automaticFeeToken([], true, false, { coversMinimum: true }), "gas-tank");
+  assert.equal(automaticFeeToken(options, true, false, { coversMinimum: false }), options[0].id);
+  assert.equal(automaticFeeToken(options, false, false, {}), null);
+  assert.equal(automaticFeeToken(options, true, true, { coversMinimum: true }), null);
+});
+
 test("low native balance selects any positive base-unit ERC20 balance in catalog order", () => {
   const funded = token("1");
   assert.equal(automaticFeeToken([

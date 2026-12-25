@@ -185,3 +185,41 @@ test("tab selection preserves activation, scope broadcasts, and missing-tab erro
   await Promise.resolve();
   assert.deepEqual(events, ["accountsUpdated"]);
 });
+
+test("Gas Tank accepts a trusted account ID only and never forwards RPC errors", async () => {
+  const calls: string[] = [];
+  const route = createBackgroundAccountStateMessageRouter({
+    isTrustedWalletUiSender: sender => sender.url === "trusted",
+    getGasTankBalance: async id => {
+      calls.push(id);
+      throw new Error("private RPC details");
+    },
+  });
+  for (const [url, accountId] of [["provider", "a"], ["trusted", 1], ["trusted", "a"]] as const) {
+    const capture = responseCapture();
+    route({ type: "getGasTankBalance", accountId }, { url }, capture.sendResponse);
+    assert.deepEqual(await capture.response, url === "trusted" && accountId === "a"
+      ? { success:false,error:"Couldn’t reach the network. Check your RPC and try again." }
+      : { success:false });
+  }
+  assert.deepEqual(calls, ["a"]);
+  const untrusted = responseCapture();
+  route({type:"gasTankSelection",action:"create"}, {url:"provider"}, untrusted.sendResponse);
+  assert.deepEqual(await untrusted.response,{success:false});
+});
+
+test("withdrawal dispatch requires wallet UI and redacts provider failures", async () => {
+  let calls = 0;
+  const route = createBackgroundAccountStateMessageRouter({
+    isTrustedWalletUiSender: sender => sender.url === "trusted",
+    handleWithdrawal: async () => { calls++; throw new Error("upstream details"); },
+  });
+  for (const url of ["provider", "trusted"]) {
+    const capture = responseCapture();
+    route({ type: "gasTankWithdrawal", action: "confirm" }, { url }, capture.sendResponse);
+    assert.deepEqual(await capture.response, url === "trusted"
+      ? { success:false,error:"Couldn’t complete the Gas Tank request. Try again." }
+      : { success:false });
+    assert.equal(calls, url === "trusted" ? 1 : 0);
+  }
+});

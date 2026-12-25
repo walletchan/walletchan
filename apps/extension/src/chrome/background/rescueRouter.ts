@@ -5,7 +5,7 @@ import { setCompromised } from "../rescue/accounts";
 import { editRescueGas, reviewRescue, reviewSponsored, confirmRescue, currentReceipt, invalidateRescueReviews } from "../rescue/coordinator";
 import { outcome } from "../rescue/network";
 import { rescueMessage } from "../rescue/errors";
-import { RescueError } from "../rescue/policy";
+import { RescueError, RescueWindowError } from "../rescue/policy";
 import { assertCurrentMasterAuthorization } from "../masterAuthorization";
 
 export const BACKGROUND_RESCUE_MESSAGE_TYPES = [
@@ -67,6 +67,8 @@ export function routeRescue(message: unknown, reply: (response: unknown) => void
             : type === "setCompromised"
               ? "Can’t update this account. Unlock the wallet and try again."
               : "Can’t confirm the rescue. Check Activity before trying again.";
+        if (error instanceof RescueWindowError)
+          return { success: false, error: error.message, retryAt: error.retryAt };
         return { success: false, error: rescueMessage(error, fallback) };
       }
     },

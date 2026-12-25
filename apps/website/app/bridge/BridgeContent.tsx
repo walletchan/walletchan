@@ -41,7 +41,6 @@ const EXPLORERS: Record<number, string> = {
   43114: "https://snowtrace.io",
   59144: "https://lineascan.build",
   534352: "https://scrollscan.com",
-  81457: "https://blastscan.io",
   5000: "https://explorer.mantle.xyz",
   146: "https://sonicscan.org",
   57073: "https://explorer.inkonchain.com",

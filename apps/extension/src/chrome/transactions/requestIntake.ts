@@ -47,7 +47,7 @@ export function handleTransactionRequest(
     const chainName = CHAIN_NAMES[tx.chainId] || `Chain ${tx.chainId}`;
     const activeAccount =
       typeof tabId === "number"
-        ? await siteRequestAccount(senderOrigin ?? "", tx.from)
+        ? await siteRequestAccount(senderOrigin ?? "", tx.from, tabId)
         : await getActiveAccount();
     if (!activeAccount) {
       await writeResultToStorage(`txResult:${txId}`, {
@@ -189,7 +189,7 @@ export function handleSignatureRequest(
       CHAIN_NAMES[signature.chainId] || `Chain ${signature.chainId}`;
     const activeAccount =
       typeof tabId === "number"
-        ? await siteRequestAccount(senderOrigin ?? "", signerParam)
+        ? await siteRequestAccount(senderOrigin ?? "", signerParam, tabId)
         : await getActiveAccount();
     if (!activeAccount) {
       await writeResultToStorage(`sigResult:${sigId}`, {
