@@ -26,12 +26,17 @@ function goHome() {
   window.location.replace(chrome.runtime.getURL("index.html"));
 }
 
-export default function RescueFunds({ accounts }: { accounts: Account[] }) {
+export default function RescueFunds({ accounts, activeAccountId }: { accounts: Account[]; activeAccountId?: string }) {
+  const [launchAccountId] = useState(activeAccountId);
   const [draft, setDraft] = useState(0);
-  return <RescueFlow key={draft} accounts={accounts} onRestart={() => setDraft((id) => id + 1)} />;
+  return <RescueFlow key={draft} accounts={accounts} launchAccountId={launchAccountId} onRestart={() => setDraft((id) => id + 1)} />;
 }
 
-function RescueFlow({ accounts, onRestart }: { accounts: Account[]; onRestart: () => void }) {
+function RescueFlow({ accounts, launchAccountId, onRestart }: {
+  accounts: Account[];
+  launchAccountId?: string;
+  onRestart: () => void;
+}) {
   const quotes = useGuidedQuotes();
   const { reviews } = quotes;
   const [step, setStep] = useState(0);
@@ -104,7 +109,11 @@ function RescueFlow({ accounts, onRestart }: { accounts: Account[]; onRestart: (
   const go = (n: number) => {
     positions.current[step] = body.current?.scrollTop ?? 0;
     if (n > step || n === 3) positions.current[n] = 0;
-    if (step === 0 && n === 1) chooseSource(accounts.find((a) => a.compromised && local(a))?.id ?? "");
+    if (step === 0 && n === 1) {
+      const eligible = accounts.filter((a) => a.compromised && local(a));
+      const preferred = eligible.find((a) => a.id === launchAccountId);
+      chooseSource(preferred?.id ?? eligible[0]?.id ?? "");
+    }
     setStep(n);
     setError("");
   };

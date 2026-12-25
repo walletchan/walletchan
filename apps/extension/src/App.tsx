@@ -2193,7 +2193,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
           stakingBundle.current = id;
           openStaking("main");
         }} />
-      : <RescueFunds accounts={accounts} />}</Suspense>;
+      : <RescueFunds accounts={accounts} activeAccountId={activeAccount?.id} />}</Suspense>;
   }
 
   if (view === "settings") {
