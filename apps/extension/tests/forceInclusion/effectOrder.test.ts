@@ -51,7 +51,7 @@ test("ambiguous broadcasts are retained before dropped-transaction classificatio
     "shouldRetainUnobservedBroadcast(tx, txHash)",
     "age <= DROPPED_MIN_AGE_MS",
     "count < DROPPED_NOT_FOUND_THRESHOLD",
-    'error: "Transaction dropped from the mempool"',
+    '"Transaction dropped from the mempool"',
   ]);
 });
 

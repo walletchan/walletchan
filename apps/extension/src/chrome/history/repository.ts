@@ -39,6 +39,7 @@ export async function addTxToHistory(
     // An unavailable session must never block publication of a transaction.
     const note = tx.note ?? await initialHistoryNote(requestId).catch(() => undefined);
     if (note) tx = { ...tx, note };
+    if (tx.status === "pending" && tx.txHash) tx = { ...tx, pendingSince: tx.pendingSince ?? Date.now() };
     await putHistoryTransaction(tx);
     notifyTxHistoryUpdated(tx);
     return tx;
@@ -54,6 +55,11 @@ export async function updateTxInHistory(
     const current = await readHistoryTransaction(txId, true);
     if (!current || (expectedStatus && current.status !== expectedStatus)) return;
     updates = reconcileRefillStage(current, updates);
+    const hash = updates.txHash ?? current.txHash;
+    if ((updates.status ?? current.status) === "pending" && hash &&
+        (current.status !== "pending" || hash !== current.txHash)) {
+      updates = { ...updates, pendingSince: Date.now() };
+    }
     const protectedUpdates = Object.prototype.hasOwnProperty.call(updates, "gasData")
       ? {
           ...updates,

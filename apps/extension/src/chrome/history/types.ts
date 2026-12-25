@@ -129,6 +129,7 @@ export interface CompletedTransaction {
   chainName: string;
   chainId: number;
   createdAt: number;
+  pendingSince?: number;
   completedAt?: number;
   txHash?: string;
   calldataSelector?: string;
@@ -136,7 +137,6 @@ export interface CompletedTransaction {
   detailsIncomplete?: boolean;
   /** ERC-4337 operation hash while a token-funded transaction is pending. */
   userOperationHash?: string;
-  /** Token used to settle gas through an ERC-4337 paymaster. */
   /** @deprecated Symbol-only marker retained for released history records. */
   feePaymentToken?: string;
   /** Lowercase token contract plus optional settled base-unit charge. */

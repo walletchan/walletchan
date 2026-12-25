@@ -11,7 +11,7 @@ test("receipt reconciliation distinguishes dropped transactions from failures", 
   const hooks = {
     currentId: "pending",
     latestNonce: 7n,
-    retain: false,
+    receipts: 0, lookups: 0, mined: false, offline: false,
     latestNonceReads: 0,
     records: new Map<string, any>(),
     updates: [] as Array<[string, Record<string, unknown>]>,
@@ -31,7 +31,8 @@ test("receipt reconciliation distinguishes dropped transactions from failures", 
   const reset = () => {
     hooks.currentId = "pending";
     hooks.latestNonce = 7n;
-    hooks.retain = false;
+    hooks.receipts = hooks.lookups = 0;
+    hooks.mined = hooks.offline = false;
     hooks.latestNonceReads = 0;
     hooks.records = new Map([["pending", pendingRecord()]]);
     hooks.updates = [];
@@ -52,11 +53,16 @@ test("receipt reconciliation distinguishes dropped transactions from failures", 
         enforce: "pre",
         resolveId(source, importer) {
           const file = importer?.split("?", 1)[0] ?? "";
+          if (file.endsWith("/forceInclusion/receiptPolling.ts")) {
+            if (source === "../txHistoryStorage") return "\0drop-history";
+            if (source === "../../constants/networks") return "\0drop-networks";
+          }
           if (file.endsWith("/forceInclusion/receiptFinalizer.ts")) {
+
             return ({
+              "../walletConnectSigner/receipt": "\0drop-verify",
               "../transactions/rpcConfig": "\0drop-rpc-config",
               "../txHistoryStorage": "\0drop-history",
-              "./broadcastPolicy": "\0drop-policy",
               "./receiptHistory": "\0drop-receipt-history",
               "./receiptNotification": "\0drop-notification",
               "./receiptRpc": "\0drop-receipt-rpc",
@@ -80,16 +86,16 @@ test("receipt reconciliation distinguishes dropped transactions from failures", 
           if (id === "\0drop-rpc-config") {
             return "export const getRpcUrl = async () => 'https://rpc.example';";
           }
+          if (id === "\0drop-networks") return "export const FLASHBLOCKS_CHAIN_IDS = new Set([8453]);";
+          if (id === "\0drop-verify") return "export const verifyRemoteReceipt = async () => true;";
           if (id === "\0drop-history") return `
+            export const getTxHistory = async () => [...globalThis.__walletchanReceiptDrops.records.values()];
             export const getTxById = async (id) => globalThis.__walletchanReceiptDrops.records.get(id) ?? null;
             export const updateTxInHistory = async (id, update) => {
               const hooks = globalThis.__walletchanReceiptDrops;
               hooks.updates.push([id, update]);
               hooks.records.set(id, { ...hooks.records.get(id), ...update });
             };`;
-          if (id === "\0drop-policy") {
-            return "export const shouldRetainUnobservedBroadcast = () => globalThis.__walletchanReceiptDrops.retain;";
-          }
           if (id === "\0drop-receipt-history") {
             return "export const applyReceiptToHistory = async () => true;";
           }
@@ -103,8 +109,13 @@ test("receipt reconciliation distinguishes dropped transactions from failures", 
             return "export const syncDelegationMirrorFromChain = async () => {}; export const markErc7715PermissionRevokedFromReceipt = async () => {};";
           }
           if (id === "\0drop-receipt-rpc") return `
-            export const fetchReceipt = async () => null;
-            export const fetchTxByHash = async () => null;
+            export const fetchReceipt = async () => {
+              const hooks = globalThis.__walletchanReceiptDrops;
+              hooks.receipts++;
+              if (hooks.offline) throw Error("offline");
+              return hooks.mined ? {status:"0x1"} : null;
+            };
+            export const fetchTxByHash = async () => { globalThis.__walletchanReceiptDrops.lookups++; return null; };
             export const fetchLatestAccountNonce = async () => {
               const hooks = globalThis.__walletchanReceiptDrops;
               hooks.latestNonceReads += 1;
@@ -125,6 +136,71 @@ test("receipt reconciliation distinguishes dropped transactions from failures", 
       "/src/chrome/forceInclusion/receiptSideEffects.ts",
     );
 
+    const polling = await server.ssrLoadModule("/src/chrome/forceInclusion/receiptPolling.ts");
+    await t.test("reopening at 30 minutes makes one final check even on Flashblocks", async () => {
+      reset();
+      const row = hooks.records.get("pending");
+      Object.assign(row, { chainId: 8453, broadcastUncertain: true, createdAt: Date.now() - 30 * 60_000 });
+      await polling.resumePendingPollers();
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(hooks.records.get("pending").status, "dropped");
+      await polling.resumePendingPollers();
+      await polling.checkPendingTxReceipt("pending", hash, 8453);
+      assert.equal(hooks.receipts, 1);
+      assert.equal(hooks.lookups, 0);
+      assert.equal(hooks.notifications.length, 1);
+      assert.equal(hooks.advances.length, 1);
+    });
+
+    await t.test("derived L2 hashes remain recoverable after the broadcast deadline", async () => {
+      reset();
+      const row = hooks.records.get("pending");
+      row.createdAt -= 30 * 60_000;
+      row.forceInclusionMeta = { l1TxHash: `0x${"cd".repeat(32)}` };
+      hooks.latestNonce = 8n;
+      assert.equal(await polling.checkPendingTxReceipt("pending", hash, 1), null);
+      assert.equal(hooks.receipts, 1);
+      assert.equal(hooks.updates.length, 0);
+    });
+
+    await t.test("a failed final lookup ends tracking without claiming a mempool eviction", async () => {
+      reset();
+      hooks.offline = true;
+      hooks.records.get("pending").createdAt -= 30 * 60_000;
+      await polling.checkPendingTxReceipt("pending", hash, 1);
+      await polling.checkPendingTxReceipt("pending", hash, 1);
+      assert.equal(hooks.receipts, 1);
+      assert.equal(hooks.records.get("pending").status, "dropped");
+      assert.match(hooks.records.get("pending").error, /explorer before retrying/);
+    });
+
+    await t.test("a final receipt wins over timeout, including simultaneous Activity checks", async () => {
+      reset();
+      hooks.mined = true;
+      hooks.records.get("pending").createdAt -= 30 * 60_000;
+      const check = () => polling.checkPendingTxReceipt("pending", hash, 1);
+      assert.deepEqual(await Promise.all([check(), check()]), ["success", null]);
+      assert.equal(hooks.receipts, 1);
+      assert.equal(hooks.updates.length, 0);
+    });
+
+    await t.test("a worker resuming at 10 minutes only polls for five more minutes", async t => {
+      reset();
+      hooks.records.get("pending").broadcastUncertain = true;
+      const row = hooks.records.get("pending");
+      t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: row.createdAt + 10 * 60_000 });
+      await polling.resumePendingPollers();
+      await new Promise(resolve => setImmediate(resolve));
+      t.mock.timers.tick(5 * 60_000 - 1);
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(hooks.records.get("pending").status, "pending");
+      t.mock.timers.tick(1);
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(hooks.records.get("pending").status, "dropped");
+      assert.equal(hooks.receipts, 2);
+      assert.equal(hooks.lookups, 1);
+    });
+
     await t.test("a consumed account nonce drops a missing hash immediately", async () => {
       reset();
       hooks.latestNonce = 8n;
@@ -140,7 +216,7 @@ test("receipt reconciliation distinguishes dropped transactions from failures", 
     await t.test("fast receipt-only checks skip nonce and drop classification", async () => {
       reset();
       hooks.latestNonce = 8n;
-      assert.equal(await finalizer.checkAndFinalizeReceipt("pending", hash, 1, undefined, true), null);
+      assert.equal(await finalizer.checkAndFinalizeReceipt("pending", hash, 1, undefined, "receiptOnly"), null);
       assert.equal(hooks.latestNonceReads, 0);
       assert.equal(hooks.updates.length, 0);
       assert.equal(await finalizer.checkAndFinalizeReceipt("pending", hash, 1), false);
@@ -158,7 +234,7 @@ test("receipt reconciliation distinguishes dropped transactions from failures", 
 
     await t.test("ambiguous broadcasts bypass both fast and timed drop checks", async () => {
       reset();
-      hooks.retain = true;
+      hooks.records.get("pending").broadcastUncertain = true;
       hooks.latestNonce = 8n;
       assert.equal(
         await finalizer.checkAndFinalizeReceipt("pending", hash, 1),

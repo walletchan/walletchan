@@ -94,11 +94,17 @@ test("IndexedDB history migrates, compacts, pages, hydrates, and protects active
     assert.equal(existing.status, "processing");
     assert.equal((await repository.getTxById("active"))?.status, "processing");
     assert.equal(harness.runtimeMessages.length, notificationCount);
+    const broadcast = Date.now();
     await repository.updateTxInHistory("active", {
       status: "pending",
       txHash: `0x${"2".repeat(64)}`,
     });
     assert.equal((await repository.getTxById("active"))?.tx.data, undefined);
+
+    const pendingSince = (await repository.getTxById("active"))?.pendingSince;
+    assert.ok(pendingSince && pendingSince >= broadcast);
+    await repository.updateTxInHistory("active", { status: "pending", broadcastUncertain: true });
+    assert.equal((await repository.getTxById("active"))?.pendingSince, pendingSince);
 
     await transactionNote("group", "request", "Batch memo");
     assert.equal(await transactionNote("group:split:0", "request"), "Batch memo");

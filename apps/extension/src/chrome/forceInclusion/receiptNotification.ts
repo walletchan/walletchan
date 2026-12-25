@@ -7,7 +7,7 @@ export async function showReceiptNotification(
   txHash: string,
   chainId: number,
   succeeded: boolean,
-  failureReason: "reverted" | "dropped" = "reverted",
+  failureReason: "reverted" | "dropped" | "timeout" = "reverted",
 ): Promise<void> {
   const config = CHAIN_CONFIG[chainId];
   const chainName = config?.name || (await getStoredChainName(chainId));
@@ -23,12 +23,14 @@ export async function showReceiptNotification(
     }
   }
   const failureMessage =
-    failureReason === "dropped"
+    failureReason === "timeout"
+      ? `No confirmation on ${chainName} within 15 minutes. Check the explorer before retrying.`
+      : failureReason === "dropped"
       ? `Transaction on ${chainName} was dropped from the mempool.`
       : `Transaction on ${chainName} reverted onchain.`;
   await showNotification(
     notificationId,
-    succeeded ? "Transaction Confirmed" : "Transaction Failed",
+    succeeded ? "Transaction Confirmed" : failureReason === "timeout" ? "Confirmation timed out" : "Transaction Failed",
     succeeded
       ? `Transaction on ${chainName} confirmed onchain. Click to view.`
       : failureMessage,
