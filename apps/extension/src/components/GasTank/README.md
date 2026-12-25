@@ -1,8 +1,16 @@
 # Gas Tank UI
 
-TankSeeds shares a picker between empty first top-up and Settings. Pending
-backup uses the standard Home reminder. No phrase is created by opening a view.
+GasTankHome shows the assigned balance or just the pump for an unassigned account.
+TankSeeds handles the first top-up. useTankSeeds observes local registry and seed changes.
+TankSwitcher and GasTankSettings share TankList and TankEditor. Display-only balance
+reads identify the tank without switching the viewed tank or granting refill access.
+TankRecovery offers explicit paged discovery or direct index restore in Settings.
+TankAccounts uses members.ts to edit eligible signers by address and confirm moves.
+TankConsent keeps first-use selection local until Allow saves the versioned grant.
+Pending backup uses the standard Home reminder. No phrase is created by opening a view.
 GasTankHome keeps useTankBalance mounted across eligible account changes.
+Top-up and withdrawal forms stay pinned if another window switches tanks.
+Outside recipients require Continue before withdrawal fee estimation.
 TankView resets the forms and history for the selected account. Switching
 the controlling seed clears the balance and discards pending reads. The masked
 state also hides the accessible amount. GasTankShortcut shares presentation
@@ -12,15 +20,21 @@ RefillAmount keeps edits local until Save. The two presets and Custom use
 the same USD minimum, including when returning to the screen.
 useRefillChoice supplies the existing fee drawer. useGroupRefill adapts
 the reviewed outer estimate and total call value for swaps and batches.
-Opening the drawer reads only the tank balance. A known native shortfall
+Opening the drawer reads only the assigned tank balance and minimum. A known native shortfall
 also triggers this read so a funded tank can be selected before any ERC-20 quote.
-For a confirmed zero native balance, prepare the refill concurrently with the
+For an assigned sender with zero native balance, prepare the refill concurrently with the
 balance check and reuse that request on selection. The worker checks the tank
 minimum before contacting Relay. Selecting Gas Tank starts
 the Relay quote once the native gas estimate is available. Block confirmation
 until the reviewed quote is ready. Retry is explicit after errors or expiry. The worker validates
 the quoted refill again when Confirm is clicked. The drawer and selected
 fee option display the refill amount if it exceeds the configured minimum.
+
+Funding forms initialize once from the first eligible member of the viewed tank.
+members.ts groups filtered accounts by normalized address. FundingPrivacy checks
+the final address and opens TankConsent for explicit, versioned additions or moves.
+Outside-group swaps and bridges wait for Continue before disclosing endpoints.
+Transfers do not write grants. Keep the controller, payer and destination distinct.
 
 TopUp uses the existing swap picker, gas controls and conversion review.
 Approval plus conversion uses the swap batch planner for eligible software

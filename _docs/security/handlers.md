@@ -23,16 +23,22 @@ Chrome storage, fetch, credentials, secrets, signing, or broadcasting.
 ### Gas Tank balance, funding, withdrawals and refills
 
 `getGasTankBalance` is a wallet UI read. The requesting seed, imported-key or hardware
-account must remain eligible and uncompromised. All such accounts share the selected seed.
+account must remain eligible and uncompromised. Management reads use the viewed tank.
+Fee picker reads use only the sender’s assigned tank. The trusted UI can edit
+assignments atomically under master authorization with an expected version.
+Require the stored account address and an existing tank for each grant.
 The trusted UI route `gasTankSelection` requires live master authority. First top up
 can generate an encrypted phrase with the existing phrase-only writer. The backup
 reminder is independent of eligibility. Submitted jobs retain their original seed
-ID and verify the derived address when resuming after a selection change. Signing uses the reviewed source and tank across account switches.
+ID and match their approved tank address to the settlement checkpoint. Signing uses the reviewed source and tank across account switches.
 The worker rechecks master authority around decryption and
 before disclosing the derived address to the configured Base RPC. It checks
 the requesting account, tank seed and auth epoch again before returning decimal base units.
 A change in global or per-tab selection alone does not invalidate the read.
-The derivation path is fixed in the worker. Errors omit upstream details.
+Only the final hardened index varies. The worker serializes allocation and
+rechecks seed membership and master authority before registry writes. An explicit
+discovery request checks at most ten derived addresses individually against Base.
+Separate RPC calls can still be correlated. Errors omit upstream details.
 
 `gasTankFunding` is restricted to wallet UI with the same seed checks. The
 worker builds a direct transfer locally or supplies payer and tank to the
@@ -44,7 +50,11 @@ before using the ordinary swap signer. The tank never signs a deposit.
 Activity checks the Base receipt before marking a credit delivered.
 
 `quoteGasTankRefill` is restricted to wallet UI. The worker resolves a
-pinned transaction, stored batch or locked internal swap and obtains an
+pinned transaction, stored batch or locked internal swap. Require a matching
+sender permission before quoting. Bind the revision to the review, recheck it
+at each dispatch, after the response and through signing and queue handoff.
+Revocation aborts outstanding quotes but cannot undo prior disclosures or
+redirect confirmed work. Only the approved pair is used to obtain an
 exact-output quote via the server with 50 bps slippage tolerance. An unavailable
 RPC simulation does not block a refill. Explicit reverts still block it. A one-use ID binds the original review.
 `executeSwapWithGasTank` accepts only wallet UI. Rebuild atomic calls and

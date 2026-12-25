@@ -93,7 +93,7 @@ export function previewWithdrawal(environment: PreviewEnvironment, message: Reco
     return {success:true,quoteId:"preview",balance:"24.82",cost:"1.027",
       nativeBalance:String(groupValue(calls)),refillWei:"500000000000000",usd:"1.00",fee:"0.027",expiresAt:Date.now()+45000};
   }
-  if (message.type === "getGasTankBalance") return { success: true, balance: String(tank.balance) };
+  if (message.type === "getGasTankBalance") return { success: true, balance: String(tank.balance), minimum: "0.50" };
   if (message.action === "history") return { success: true, rows: tank.rows };
   if (message.type === "gasTankFunding") {
     const input = (message as unknown as { input: { chainId: number; token: string; amount: string } }).input;

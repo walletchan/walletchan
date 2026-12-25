@@ -1,3 +1,4 @@
+import { tankKey } from "../../src/chrome/gasTank/registry";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
@@ -21,12 +22,15 @@ test("withdrawal pins the exact transfer, authority and fee before one recoverab
   const { getPackedUserOperationHash } = await import("../../src/chrome/feePayment/submission");
   const cache = await import("../../src/chrome/sessionCache");
   const vault = await import("../../src/chrome/mnemonicStorage");
-  const tank = "0x6564dC6dD4d02A0Dd13bE03E9C9AFE4442a9762F";
+  const { deriveGasTankAddress } = await import("../../src/chrome/gasTank/identity");
+  const { selectTankSeed } = await import("../../src/chrome/gasTank/selection");
+  const tank = deriveGasTankAddress("abandon ".repeat(11) + "about", 2);
   const recipient = "0x74Ec2c8A6094bD732f5Ae413fd804B7558c329bE";
   const password = "synthetic-master";
   await vault.storeMnemonic("s", "abandon ".repeat(11) + "about", { kind: "password", password });
   cache.setCachedPasswordType("master");
   cache.setCachedPasswordDirect(password);
+  await selectTankSeed({action:"restore",seedGroupId:"s",index:2});
   t.after(() => cache.clearInMemoryAuthCache());
   const price = { maxFeePerGas: "0x2", maxPriorityFeePerGas: "0x1" };
   const expiry = Math.floor(Date.now()/1000)+600;
@@ -92,7 +96,7 @@ test("withdrawal pins the exact transfer, authority and fee before one recoverab
     assert.equal(result.prepared.amount, result.amount);
   }
   await assert.rejects(priceWithdrawal(100n, "90", simulate(10n, 12n)));
-  await assert.rejects(handleWithdrawal({accountId:"a", action:"quote", seedId:"other",recipient,amount:"max"}), /Seed changed/);
+  await assert.rejects(handleWithdrawal({accountId:"a", action:"quote", tankId:"other",recipient,amount:"max"}), /Seed changed/);
   const quote = () => handleWithdrawal({ accountId: "a", action: "quote", recipient, amount: "max" });
   const confirm = (q: object) => handleWithdrawal({ ...q, action: "confirm", accountId: "a" });
   code = "0xef0100" + recipient.slice(2);
@@ -160,7 +164,7 @@ test("withdrawal pins the exact transfer, authority and fee before one recoverab
   assert.ok(sent.callData.includes(recipient.toLowerCase().slice(2)));
   assert.ok(!sent.callData.includes("f".repeat(64)));
   await assert.rejects(quote(), /pending/);
-  const history = await handleWithdrawal({ accountId: "a", action: "history" });
+  const history = await handleWithdrawal({ accountId: "a", action: "history", tankId:tankKey({group:"s",index:2}) });
   assert.ok("rows" in history && history.rows?.[0].recipient === recipient);
   assert.equal(history.rows[0].status, "pending");
   const {resumePendingFeePaymentOperations}=await import("../../src/chrome/feePayment/recovery");
@@ -184,7 +188,7 @@ test("withdrawal pins the exact transfer, authority and fee before one recoverab
   await resumePendingFeePaymentOperations(true);
   assert.deepEqual(await getPendingUserOperations(),[]);
   assert.equal((await getTxById(record.txId))?.error,"Withdrawal expired before execution");
-  const after=await handleWithdrawal({accountId:"a",action:"history"});
+  const after=await handleWithdrawal({accountId:"a",action:"history",tankId:tankKey({group:"s",index:2})});
   assert.ok("rows" in after && after.rows?.[0].status==="failed");
   assert.equal(broadcasts,1);
 });

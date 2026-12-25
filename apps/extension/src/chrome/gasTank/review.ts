@@ -1,3 +1,4 @@
+import { tankKey } from "./registry";
 import { WALLETCHAN_PIMLICO_PROXY_BASE } from "@/constants/externalUrls";
 import { createDummyFeePaymentAuthorization } from "../feePayment/authorization";
 import { createFeePaymentPublicClient, readFeePaymentAccountState, getFeeTokenAllowance, getFeeTokenBalance } from "../feePayment/chainState";
@@ -52,9 +53,9 @@ function withdrawalPricing(client: PimlicoClient) {
 
 export type Review = Awaited<ReturnType<typeof prepareWithdrawal>>;
 
-export async function prepareWithdrawal(accountId: string, to: unknown, requested: unknown, expectedSeed?: unknown) {
+export async function prepareWithdrawal(accountId: string, to: unknown, requested: unknown, expectedTank?: unknown) {
   const tank = await resolveTank(accountId);
-  if (expectedSeed !== undefined && expectedSeed !== tank.group) throw Error("Seed changed");
+  if (expectedTank !== undefined && expectedTank !== tankKey(tank)) throw Error("Seed changed");
   const recipient = withdrawalRecipient(to, tank.address);
   const token = getPimlicoFeeToken(BASE, USDC);
   if (!token) throw new Error("Base USDC fee payment unavailable");

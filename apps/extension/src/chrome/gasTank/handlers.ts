@@ -1,3 +1,4 @@
+import { tankKey } from "./registry";
 import { tankHistory } from "./activity";
 import { executeWithdrawal } from "./execute";
 import { prepareWithdrawal, type Review } from "./review";
@@ -11,11 +12,12 @@ export async function handleWithdrawal(message: Record<string, unknown>) {
     return { success: false };
   if (action === "history") {
     const tank = await resolveTank(accountId);
+    if (message.tankId !== tankKey(tank)) throw Error("Seed changed");
     return tankHistory(tank);
   }
   for (const [id, item] of reviews) if (Date.now() >= item.expiresAt) reviews.delete(id);
   if (action === "quote") {
-    const item = await prepareWithdrawal(accountId, recipient, amount, message.seedId);
+    const item = await prepareWithdrawal(accountId, recipient, amount, message.tankId);
     if (reviews.size >= 30) reviews.delete(reviews.keys().next().value!);
     reviews.set(item.id, item);
     return { success: true, quoteId: item.id, recipient: item.recipient, amount: item.amount.toString(),

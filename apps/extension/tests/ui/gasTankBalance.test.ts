@@ -4,11 +4,12 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
-import { tankSeedId } from "../../src/constants/gasTank";
+import { activeTank } from "../../src/chrome/gasTank/registry";
 
 function renderHook(file: string, sendMessage: (message:any) => Promise<unknown>) {
   const slots:any[] = [];
-  const listeners = new Set<Function>();
+  type Listener = Parameters<typeof chrome.storage.onChanged.addListener>[0];
+  const listeners = new Set<Listener>();
   let cursor=0;
   const hooks = {
     useContext: () => null,
@@ -18,8 +19,8 @@ function renderHook(file: string, sendMessage: (message:any) => Promise<unknown>
       return [slots[i], (v:any)=>{slots[i]=typeof v==="function"?v(slots[i]):v;}];
     },
     useRef(initial:unknown) { return slots[cursor++] ??= {current:initial}; },
-    useCallback(callback:Function) { return slots[cursor++] ??= callback; },
-    useEffect(effect:Function,deps:unknown[]) {
+    useCallback(callback: () => unknown) { return slots[cursor++] ??= callback; },
+    useEffect(effect: () => void | (() => void),deps:unknown[]) {
       const i=cursor++, old=slots[i];
       if (!old || deps.some((dep,n)=>dep!==old.deps[n])) {
         old?.cleanup?.();
@@ -30,7 +31,7 @@ function renderHook(file: string, sendMessage: (message:any) => Promise<unknown>
   const exports:any={};
   const source=readFileSync(new URL("../../src/components/GasTank/"+file,import.meta.url),"utf8");
   const modules:Record<string,unknown> = {
-    "@/chrome/gasTank/refillPreference": { refillSize: async () => "1.00" },
+    "@/chrome/gasTank/registry": { readRegistry: async () => ({ grants: { allowed: { revision: "approved" } } }) },
     "../model/automaticFeeToken": { automaticFeeToken },
     react: hooks, "react/jsx-runtime": {jsx:()=>null,jsxs:()=>null},
     "@/constants/gasTank": {canRefill:()=>true,maximumGasCost:()=>123n,refillCoverage:()=>undefined},
@@ -40,10 +41,12 @@ function renderHook(file: string, sendMessage: (message:any) => Promise<unknown>
     jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,
   }}).outputText,{
     window:{setTimeout:()=>0,clearTimeout:()=>{}}, exports, require:(name:string)=>modules[name] ?? {}, setTimeout:()=>0,clearTimeout:()=>{},
-    chrome:{storage:{onChanged:{addListener:(fn:Function)=>listeners.add(fn),removeListener:(fn:Function)=>listeners.delete(fn)}},
+    chrome:{storage:{onChanged:{addListener:(fn:Listener)=>listeners.add(fn),removeListener:(fn:Listener)=>listeners.delete(fn)}},
       runtime:{sendMessage}}
   });
-  return { render:()=>{cursor=0;return exports;}, reset:()=>{
+  return { render:()=>{cursor=0;return exports;}, change:(oldValue:unknown,newValue:unknown)=>{
+    for (const listener of listeners) listener({gasTanks:{oldValue,newValue}}, "local");
+  }, reset:()=>{
     for (const slot of slots) slot?.cleanup?.();
     slots.length=0;
   }};
@@ -76,6 +79,7 @@ test("account switches reuse pending and completed tank reads, refresh uses the 
 
 test("selection is independent of backup status and stale IDs fall back to a present group", () => {
   const groups=[{id:"a",backupPending:true},{id:"b"}] as any;
+  const tankSeedId = (groups: {id:string}[], group = "") => activeTank(groups, {active:{group,index:0},entries:[]})?.group;
   assert.equal(tankSeedId([]),undefined);
   assert.equal(tankSeedId(groups),"a");
   assert.equal(tankSeedId(groups,"b"),"b");
@@ -124,11 +128,11 @@ test("automatic tank skips dust and falls back on quote shortfall, manual tank s
     const calls:string[] = [];
     const tank = renderHook("useRefillChoice.tsx", async ({type}) => {
       calls.push(type);
-      if (type === "getGasTankBalance") return {success:true,balance:mode==="dust"?"999999":"1000000"};
+      if (type === "getGasTankBalance") return {success:true,minimum:"1.00",balance:mode==="dust"?"999999":"1000000"};
       return {success:true,quoteId:"q",balance:"1",cost:mode==="covered"?"1":"1.027",
         nativeBalance:"0",refillWei:"1",expiresAt:Date.now()+60000};
     });
-    const fees = renderHook("../FeePayment/hooks/useFeePaymentOptions.ts", async (_, reply?:Function) => {
+    const fees = renderHook("../FeePayment/hooks/useFeePaymentOptions.ts", async (_, reply?: (response: unknown) => void) => {
       reply!({success:true,options:mode==="no-token"?[]:[{id:"usdc",available:true,balance:"10"}]});
     });
     const render = () => {
@@ -172,19 +176,20 @@ test("zero native funds start one quote before the tank read completes; selectio
     return {success:true,quoteId:"early",balance:"2",cost:"1.01",nativeBalance:"0",
       refillWei:"1",expiresAt:Date.now()+60000};
   });
-  const fees = renderHook("../FeePayment/hooks/useFeePaymentOptions.ts", async (_, reply?:Function) => {
+  const fees = renderHook("../FeePayment/hooks/useFeePaymentOptions.ts", async (_, reply?: (response: unknown) => void) => {
     reply!({success:true,options:[{id:"usdc",available:true,balance:"10"}]});
   });
   const render = () => {
-    const result = tank.render().useRefillChoice({id:"t",accountId:"a",tx:{chainId:8453}},false,"native",{});
+    const result = tank.render().useRefillChoice({id:"t",accountId:"a",tx:{chainId:8453,from:"allowed"}},false,"native",{});
     fees.render().useFeePaymentOptions({txId:"t",chainId:8453,value:"native",funding:result.funding,
       nativeZero:true,nativeInsufficient:true,disabled:false,onChange:()=>assert.fail("unexpected ERC-20")});
     return result;
   };
   render();
   assert.equal(render().quoteId, undefined);
+  await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(calls, ["getGasTankBalance","quoteGasTankRefill"]);
-  finish({success:true,balance:"2000000"});
+  finish({success:true,minimum:"1.00",balance:"2000000"});
   await new Promise(resolve=>setImmediate(resolve));
   render();
   render();
@@ -192,5 +197,47 @@ test("zero native funds start one quote before the tank read completes; selectio
   assert.equal(render().quoteId, "early");
   assert.equal(calls.length, 2);
   fees.reset();
+  tank.reset();
+});
+
+test("an unassigned sender with zero native funds never starts an automatic refill quote", async () => {
+  const calls: string[] = [];
+  const tank = renderHook("useRefillChoice.tsx", async ({type}) => {
+    calls.push(type);
+    return {success:false};
+  });
+  const render = () => tank.render().useRefillChoice(
+    {id:"t",accountId:"a",tx:{chainId:8453,from:"unassigned"}}, false, "native", {},
+  );
+  await render().funding.loadBalance(true);
+  assert.equal(render().funding.coversMinimum,false);
+  assert.equal(render().funding.choice.isSelected,false);
+  assert.deepEqual(calls,["getGasTankBalance"]);
+  tank.reset();
+});
+
+test("late Allow notification keeps the selection, but revoking discards a pending result", async () => {
+  const calls:string[] = [];
+  let reply!: (result:unknown) => void;
+  const tank = renderHook("useRefillChoice.tsx", async ({type}) => {
+    calls.push(type);
+    return new Promise(resolve => { reply = resolve; });
+  });
+  const render = () => tank.render().useRefillChoice(
+    {id:"request",accountId:"key",tx:{chainId:8453,from:"Sender"}}, false, "native", {},
+  );
+  const assignment = {entries:[], grants:{sender:{group:"seed",index:1,revision:"1"}}};
+  const funding = render().funding;
+  assert.equal(funding.sender.address,"sender");
+  assert.equal(funding.sender.accountId,"key");
+  funding.onSelect(true);
+  tank.change(undefined, assignment);
+  assert.equal(render().funding.choice.isSelected,true);
+  assert.deepEqual(calls,["quoteGasTankRefill"]);
+  tank.change(assignment, {entries:[]});
+  reply({success:true,quoteId:"stale",balance:"1",expiresAt:Date.now()+60000});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(render().funding.choice.isSelected,false);
+  assert.equal(render().quoteId,undefined);
   tank.reset();
 });

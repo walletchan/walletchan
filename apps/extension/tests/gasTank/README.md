@@ -8,6 +8,13 @@ and one broadcast after disconnect.
 
 fundingExecution.test.ts switches tanks, checks old history and rejects stale
 funding quotes. vault.test.ts covers concurrent first use and backup reminders.
+multiTankRegression.test.ts covers import and deletion without Home, stable names,
+previously used indexes, signer removal and reservation expiry.
+permissions.test.ts checks concurrent edits, aliases, moves and revocation.
+refillExecution.test.ts checks consent before Relay dispatch, retry, stale
+responses, quote reuse and settlement after permission removal.
+registry.test.ts covers same-seed allocation, isolation and recovery. preferences.ts
+exercises the worker preference action from execution fixtures.
 snapshot.test.ts freezes independent recovery and session boundaries.
 balance.test.ts intercepts the configured Base RPC and checks network and
 calldata. Trusted sender coverage lives in background/accountStateRouter.test.ts.

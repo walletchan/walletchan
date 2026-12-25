@@ -1,14 +1,14 @@
 import { normalizeRefillAmount } from "@/constants/refillAmount";
+import { activeTank, sameTank, type TankRef, type TankRegistry } from "./registry";
 
-export async function refillSize(): Promise<string> {
-  const saved = await chrome.storage.local.get(["gasTankRefillUsd", "gasTankSmallRefill"]);
-  return normalizeRefillAmount(saved.gasTankRefillUsd, "stored") ??
-    (saved.gasTankSmallRefill === false ? "1.00" : "0.50");
+export function storedRefillSize(value: unknown) {
+  return normalizeRefillAmount(value, "stored") ?? "0.50";
 }
 
-export async function saveRefillSize(input: string): Promise<string> {
-  const amount = normalizeRefillAmount(input);
-  if (!amount) throw Error("Invalid refill amount");
-  await chrome.storage.local.set({ gasTankRefillUsd: amount });
-  return amount;
+export async function refillSize(tank?: TankRef): Promise<string> {
+  const data = await chrome.storage.local.get(tank ? "gasTanks" : ["gasTanks", "seedGroups"]);
+  const registry: TankRegistry = data.gasTanks ?? { entries: [] };
+  const ref = tank ?? activeTank(data.seedGroups ?? [], registry);
+  const entry = ref && registry.entries.find(item => sameTank(item, ref));
+  return storedRefillSize(entry?.refillUsd);
 }

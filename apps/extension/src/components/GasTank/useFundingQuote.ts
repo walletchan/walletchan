@@ -18,38 +18,40 @@ export type FundingQuote = Awaited<ReturnType<typeof buildSwapBatchPlan>> & {
 };
 export type Submitted = (quote?: FundingQuote, owner?: DirectSigningAccount, asset?: PortfolioToken) => void;
 
-export function useFundingQuote(accountId: string, owner: DirectSigningAccount, asset: PortfolioToken,
-  amount: string, max: boolean, submitted: Submitted, seedId?: string) {
+export function useFundingQuote(accountId: string, owner: DirectSigningAccount | null, asset: PortfolioToken,
+  amount: string, max: boolean, submitted: Submitted, tankId?: string) {
   const { slippageBps } = useSwapSlippage();
   const { chainId, contractAddress: token, symbol, decimals, logoUrl } = asset;
-  const { id: payerId, address: from } = owner;
+  const payerId = owner?.id;
+  const from = owner?.address;
+  const accountType = owner?.type;
   const [retry, refresh] = useState(0);
   const toast = useThemedToast();
   const [sending, setSending] = useState(false);
   const busy = useRef(false);
   const [result, setResult] = useState<{ key: string; quote?: FundingQuote; error?: string; submissionError?: string }>();
-  const key = JSON.stringify([seedId, accountId, payerId, from, chainId, token, symbol, decimals, amount, max, slippageBps, retry]);
+  const key = JSON.stringify([tankId, accountId, payerId, from, chainId, token, symbol, decimals, amount, max, slippageBps, retry]);
   const state = result?.key === key ? result : undefined;
   const quote = state?.quote;
   const submissionError = state?.submissionError;
   useEffect(() => {
     setResult(undefined);
-    if (!amount) return;
+    if (!amount || !payerId || !from || !accountType) return;
     let current = true;
     let expiry: ReturnType<typeof setTimeout>;
     const build = async (value: string) => {
       if (!current) return null;
       const units = parseUnits(value, decimals).toString();
       const response = await chrome.runtime.sendMessage({ type: "gasTankFunding", action: "quote",
-        seedId, accountId, payerId, from, input: { amount: units, chainId, token, symbol, decimals, slippageBps, logoUrl } });
+        tankId, accountId, payerId, from, input: { amount: units, chainId, token, symbol, decimals, slippageBps, logoUrl } });
       if (!response?.success) {
         if (current) setResult({key,error:response?.error ?? "Couldn’t quote this top up."});
         return null;
       }
       if (!current) return null;
       const transactions = response.entries as PreparedSwapTxEntry[];
-      const plan = isHardwareAccountType(owner.type) ? { batchTx: null, delegation: null }
-        : await buildSwapBatchPlan({ transactions, accountType: owner.type, accountId: payerId, chainId, fromAddress: from });
+      const plan = isHardwareAccountType(accountType) ? { batchTx: null, delegation: null }
+        : await buildSwapBatchPlan({ transactions, accountType, accountId: payerId, chainId, fromAddress: from });
       return { quote: { ...response, amount: units, ...plan } as FundingQuote, transactions, ...plan };
     };
     const timer = setTimeout(async () => {
@@ -69,10 +71,10 @@ export function useFundingQuote(accountId: string, owner: DirectSigningAccount, 
       }
     }, 350);
     return () => { current = false; clearTimeout(timer); clearTimeout(expiry); };
-  }, [key, amount, max, seedId, accountId, payerId, from, chainId, token, symbol, decimals, slippageBps, logoUrl, owner.type]);
+  }, [key, amount, max, tankId, accountId, payerId, from, chainId, token, symbol, decimals, slippageBps, logoUrl, accountType]);
 
   async function confirm(feeToken: string, quoteId: string | null, gas?: GasEstimate[]) {
-    if (!quote || submissionError || Date.now() >= quote.expiresAt || busy.current) return;
+    if (!owner || !quote || submissionError || Date.now() >= quote.expiresAt || busy.current) return;
     // The review can have a different live balance, tier or custom gas limit
     // from MAX sizing. Never silently change an already reviewed transfer.
     if (feeToken === "native" && token === "native" && gas?.length && !gas.some(g => g.estimationFailed)) {

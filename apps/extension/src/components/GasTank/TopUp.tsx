@@ -1,3 +1,5 @@
+import { FundingPrivacy, MemberDot } from "./FundingPrivacy";
+import { fundingSections, type FundingGroup } from "./members";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Box, Button, Flex, HStack, Stack, Text } from "@chakra-ui/react";
 import { ChevronDownIcon } from "@chakra-ui/icons";
@@ -32,16 +34,16 @@ const usdc: PortfolioToken = { contractAddress: BASE_USDC_ADDRESS, symbol: "USDC
 const muted = { color: "fg.secondary", fontSize: "sm" };
 const card = { bg: "surface.raised", borderWidth: "1px", borderColor: "border.default", borderRadius: "xl" };
 
-type Props = { seedId?: string; accountId: string; accounts: Account[]; balance: bigint; back: () => void; submitted: Submitted };
+type Props = { tankName?: string; group: FundingGroup; tankId?: string; accountId: string; accounts: Account[]; balance: bigint; back: () => void; submitted: Submitted };
 export function TopUp(props: Props) {
-  const [payer, select] = useState(props.accountId);
+  const [payer, select] = useState(() => props.group.first?.id);
   const wallets = props.accounts.filter(isDirectSigningAccount).filter(a => !a.compromised);
   const owner = wallets.find(a => a.id === payer);
-  if (!owner) return <AppHeader title="Top up" onBack={props.back} />;
+  if (!owner) return <FundingForm {...props} wallets={wallets} owner={null} select={select} asset={usdc}/>;
   return <LiveTopUp {...props} key={payer} wallets={wallets} owner={owner} select={select} />;
 }
-type OwnerProps = Props & { wallets: DirectSigningAccount[]; owner: DirectSigningAccount; select: (id: string) => void };
-function LiveTopUp(props: OwnerProps) {
+type PayerProps = Props & { wallets: DirectSigningAccount[]; select: (id: string) => void };
+function LiveTopUp(props: PayerProps & {owner: DirectSigningAccount}) {
   const [chainId, setChainId] = useState(8453);
   const { holdingsAllChains, sellToken, setSellToken } = useSellTokenData({
     fromAddress: props.owner.address, chainId, isSwapSupported: true, initialSellToken: usdc });
@@ -55,9 +57,9 @@ function LiveTopUp(props: OwnerProps) {
 }
 
 type FeeChoice = "native" | `0x${string}`;
-type ReviewProps = ReturnType<typeof useFundingQuote> & { quote: FundingQuote; owner: DirectSigningAccount;
+type ReviewProps = ReturnType<typeof useFundingQuote> & { tankName?: string; quote: FundingQuote; owner: DirectSigningAccount;
   fee: FeeChoice; setFee: (token: FeeChoice) => void; asset: PortfolioToken; back: () => void; cancel: () => void; max: boolean; setAmount: (value: string) => void };
-function Decision({submissionError, fee, setFee, quote, owner, asset, confirm, sending, refresh, back, cancel, max, setAmount}: ReviewProps) {
+function Decision({tankName, submissionError, fee, setFee, quote, owner, asset, confirm, sending, refresh, back, cancel, max, setAmount}: ReviewProps) {
   const [feeQuote, setFeeQuote] = useState<FeePaymentQuoteSummary | null>(null);
   // Bankr prices its own batch and does not emit a local gas estimate.
   const [valid, setValid] = useState(owner.type === "bankr" && !!quote.batchTx);
@@ -80,7 +82,7 @@ function Decision({submissionError, fee, setFee, quote, owner, asset, confirm, s
     bridgeMeta={quote.kind === "bridge" ? {destinationChainId: 8453, destinationChainName: "Base",
       routeName: quote.entries.at(-1)?.bridge?.routeName, estimatedTime: quote.estimatedTime} : undefined}
     destinationDetails={<><ReviewMinimum amount={formatUnits(BigInt(quote.minimum), 6) + " USDC"}/>
-      <ReviewMinimum label="Recipient" amount="Gas Tank" /></>}
+      <ReviewMinimum label="Recipient" amount={tankName ?? "Gas Tank"} /></>}
     submissionError={submissionError} isSubmitting={sending} onCancel={cancel} onRefreshQuote={refresh} isNativeGasValid={valid}
     onConfirm={(token, id) => { if (!impact.decision.blocked) void confirm(token, id, gas); }} />;
   const insufficient = fee !== "native" && feeQuote && feeQuote.tokenAddress.toLowerCase() === BASE_USDC_ADDRESS.toLowerCase()
@@ -100,8 +102,8 @@ function Decision({submissionError, fee, setFee, quote, owner, asset, confirm, s
       onClick={() => confirm(fee, feeQuote?.quoteId ?? null, gas)}>Top up</Button>} />;
 }
 
-export function FundingForm({ seedId, accountId, wallets, owner, select, asset, balance, back, submitted, initialAmount = "", picker }:
-  OwnerProps & { asset: PortfolioToken; initialAmount?: string; picker: (close: () => void) => ReactNode }) {
+export function FundingForm({ tankName, group, tankId, accountId, wallets, owner, select, asset, balance, back, submitted, initialAmount = "", picker }:
+  PayerProps & { owner: DirectSigningAccount | null; asset: PortfolioToken; initialAmount?: string; picker?: (close: () => void) => ReactNode }) {
   const [fee, setFee] = useState<FeeChoice>("native");
   const [amount, setAmount] = useState(initialAmount);
   const [screen, setScreen] = useState("form");
@@ -112,28 +114,36 @@ export function FundingForm({ seedId, accountId, wallets, owner, select, asset, 
   const available = precision && /^\d{1,78}(\.\d*)?$/.test(asset.balance) ? parseUnits(asset.balance, decimals) : 0n;
   const units = precision && /^\d{1,78}(\.\d*)?$/.test(amount) && (amount.split(".")[1]?.length ?? 0) <= decimals
     ? parseUnits(amount, decimals) : 0n;
-  const valid = units > 0n && units <= maxUint256 && units <= available;
+  const valid = !!owner && units > 0n && units <= maxUint256 && units <= available;
   const max = units === available;
-  const state = useFundingQuote(accountId, owner, asset, valid ? String(units) : "", max, submitted, seedId);
+  const [requested, requestRoute] = useState<string>();
+  const route = JSON.stringify([tankId, owner?.address, chainId, asset.contractAddress, group.version]);
+  const needsRoute = !!owner && !direct && !group.has(owner.address) && requested !== route;
+  const state = useFundingQuote(accountId, owner, asset, valid && !needsRoute ? String(units) : "", max, submitted, tankId);
   const {quote, error, sending} = state;
   const credit = Number(quote?.output ?? 0) / 1e6;
-  const decision = quote && <Decision {...state} fee={fee} setFee={setFee} quote={quote} key={quote.id} owner={owner} asset={asset}
+  const decision = owner && quote && <Decision tankName={tankName} {...state} fee={fee} setFee={setFee} quote={quote} key={quote.id} owner={owner} asset={asset}
     cancel={() => setScreen("form")} back={back} max={max} setAmount={setAmount} />;
   if (screen === "review" && decision) return decision;
-  if (screen === "review" && !error) return <AppScreen>
+  if (screen === "review" && !error && !needsRoute) return <AppScreen>
     <AppHeader title="Review top up" onBack={() => setScreen("form")} />
     <ScreenBody><Text role="status">Refreshing quote…</Text></ScreenBody>
   </AppScreen>;
-  if (screen === "assets") return <>{picker(() => setScreen("form"))}</>;
+  if (screen === "assets" && picker) return <>{picker(() => setScreen("form"))}</>;
   return <AppScreen ref={menuContainerRef}>
     <AppHeader title="Top up" onBack={sending ? undefined : back}/>
     <ScreenBody pt={3}><Stack spacing={3} as="fieldset" disabled={sending} minW={0}>
       <Flex justify="space-between" align="center">
         <Text {...muted}>From</Text>
-        <DecisionAccountSelector accounts={wallets} selectedAccount={owner} chainId={chainId}
+        <DecisionAccountSelector accounts={wallets} groups={fundingSections(wallets, group, <MemberDot/>)} selectedAccount={owner} chainId={chainId}
           label="From account" placement="bottom-end" menuContainerRef={menuContainerRef} onSelect={select}/>
       </Flex>
-      <Box {...card} overflow="hidden">
+      {tankName && <Flex justify="space-between" gap={3} fontSize="sm">
+        <Text {...muted}>To</Text><Text fontWeight="medium" textAlign="right" overflowWrap="anywhere">{tankName}</Text>
+      </Flex>}
+      {!wallets.length && <Text {...muted}>No accounts available to top up.</Text>}
+      {owner && <FundingPrivacy group={group} address={owner.address}/>}
+      <Box {...card} overflow="hidden" as="fieldset" disabled={!owner} minW={0} pointerEvents={owner ? undefined : "none"} opacity={owner ? 1 : 0.5}>
         <Button variant="ghost" w="full" h="64px" px={3} pt={1} borderRadius={0} justifyContent="space-between"
           onClick={() => setScreen("assets")} rightIcon={<ChevronDownIcon/>}>
           <HStack spacing={2} flex={1} minW={0}>
@@ -151,9 +161,9 @@ export function FundingForm({ seedId, accountId, wallets, owner, select, asset, 
             <Button variant="ghost" color="accent.secondary" size="sm" isDisabled={!available}
               onClick={() => setAmount(formatUnits(available, decimals))}>MAX</Button>
           </HStack>
-          <BalanceSlider label="Amount percentage" sliderValue={valid ? Number(units * 100n / available) : 0}
-            maxReady={available > 0n} onSliderChange={percent=>setAmount(formatUnits(available * BigInt(Math.round(percent)) / 100n, decimals))}/>
-          <Text {...muted} fontSize="xs">Balance · {asset.balanceFormatted} {symbol}</Text>
+          {owner && <BalanceSlider label="Amount percentage" sliderValue={valid ? Number(units * 100n / available) : 0}
+            maxReady={available > 0n} onSliderChange={percent=>setAmount(formatUnits(available * BigInt(Math.round(percent)) / 100n, decimals))}/>}
+          {owner && <Text {...muted} fontSize="xs">Balance · {asset.balanceFormatted} {symbol}</Text>}
         </Stack>
       </Box>
       {!valid && !/^0*(?:\.0*)?$/.test(amount) && <Text role="alert" color="chart.negative" fontSize="sm">{units > available ? "Insufficient balance." :
@@ -172,7 +182,7 @@ export function FundingForm({ seedId, accountId, wallets, owner, select, asset, 
               <Text fontWeight="semibold" fontSize="sm">USDC</Text>
               <Text {...muted} fontSize="xs">Base</Text>
             </Stack>
-            {valid && !quote && !error ? <LoadingDots color="fg.muted" /> : (
+            {valid && !needsRoute && !quote && !error ? <LoadingDots color="fg.muted" /> : (
               <Text fontSize="lg" fontWeight="medium" sx={{ fontVariantNumeric: "tabular-nums" }}
                 title={quote ? credit + " USDC" : undefined}>
                 {quote ? "≈ " + credit.toLocaleString("en-US", {
@@ -183,14 +193,16 @@ export function FundingForm({ seedId, accountId, wallets, owner, select, asset, 
           </HStack>
         </Stack>
       )}
-      {units > 0n && <Flex justify="space-between"><Text {...muted}>New tank balance</Text>
+      {units > 0n && !needsRoute && <Flex justify="space-between"><Text {...muted}>New tank balance</Text>
         <Text fontWeight="medium" fontSize="sm">{quote ? formatUsd(Number(balance + BigInt(quote.output))/1e6) : "—"}</Text></Flex>}
       {error && <Stack><Text role="alert" fontSize="sm">{error}</Text>
         <Button variant="secondary" size="sm" onClick={() => {setScreen("form"); state.refresh();}}>Refresh quote</Button></Stack>}
     </Stack></ScreenBody>
     {direct && decision ? decision : <StickyActionBar
       secondaryAction={<Button variant="secondary" onClick={back}>Cancel</Button>}
-      primaryAction={<Button variant="brand" isDisabled={!quote} isLoading={valid && !quote && !error}
+      primaryAction={needsRoute ? <Button variant="brand" isDisabled={!valid}
+        onClick={() => { setScreen("form"); requestRoute(route); }}>Continue</Button> :
+        <Button variant="brand" isDisabled={!quote} isLoading={valid && !quote && !error}
         onClick={() => setScreen("review")}>{direct ? "Top up" : chainId === 8453 ? "Review swap" : "Review bridge"}</Button>}/>}
   </AppScreen>;
 }

@@ -1,3 +1,4 @@
+import { tankKey } from "./registry";
 import { createPublicClient, maxUint256 } from "viem";
 import { secureHttpTransport } from "../network/rpcClient";
 import { getStoredResolvedChainById } from "@/lib/chains";
@@ -26,9 +27,9 @@ async function source(accountId: string, fromAddress: string, chainId: number) {
   return { lock, chainName: chain.name, rpc: chain.rpcUrl, type: locked.account.type };
 }
 
-async function prepare(accountId: string, payerId: string, from: string, input: FundingInput, seedId: unknown) {
+async function prepare(accountId: string, payerId: string, from: string, input: FundingInput, tankId: unknown) {
   const tank = await resolveTank(accountId);
-  if (seedId !== undefined && seedId !== tank.group) throw Error("Seed changed");
+  if (tankId !== undefined && tankId !== tankKey(tank)) throw Error("Seed changed");
   const payer = await source(payerId, from, input.chainId);
   await assertTank(tank);
   const route = await fundingRoute(input, from, tank);
@@ -44,7 +45,7 @@ export async function handleFunding(message: Record<string, unknown>) {
       typeof from !== "string" || !accountId || !payerId) return { success: false };
   for (const [key, q] of reviews) if (Date.now() >= q.route.expiresAt) reviews.delete(key);
   if (action === "quote") {
-    const q = await prepare(accountId, payerId, from, message.input as FundingInput, message.seedId);
+    const q = await prepare(accountId, payerId, from, message.input as FundingInput, message.tankId);
     if (reviews.size >= 32) reviews.delete(reviews.keys().next().value!);
     const key = crypto.randomUUID();
     reviews.set(key, q);

@@ -23,6 +23,7 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
 }
 
 type ReceiptProps = {
+  tankName?: string;
   amount: string;
   fee?: string;
   status: "success" | "pending" | "failed";
@@ -32,7 +33,7 @@ type ReceiptProps = {
 };
 
 // Amount is decimal USDC. The receipt fee is already in six-decimal base units.
-export function WithdrawalReceipt({ amount, fee, status, txHash, recipient, logoUrl }: ReceiptProps) {
+export function WithdrawalReceipt({ tankName, amount, fee, status, txHash, recipient, logoUrl }: ReceiptProps) {
   const confirmed = status === "success";
   const pending = status === "pending";
   const explorer = getChainConfig(8453).explorer;
@@ -59,7 +60,7 @@ export function WithdrawalReceipt({ amount, fee, status, txHash, recipient, logo
         tone={confirmed ? "success" : pending ? "info" : "error"} isPending={pending} />
     </Stack>
     <Stack {...card}>
-      <Line label="From"><GasTankLabel /></Line>
+      <Line label="From"><GasTankLabel name={tankName} /></Line>
       <Line label="To">{recipient}</Line>
       {explorer && txHash && /^0x[0-9a-f]{64}$/i.test(txHash) &&
         <Line label="Transaction">

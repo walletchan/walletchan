@@ -1,3 +1,4 @@
+import { readRegistry, tankKey } from "../../src/chrome/gasTank/registry";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
@@ -116,7 +117,8 @@ test("top up stays pinned to the active tank when another account funds it", asy
   assert.equal((await confirm(rejected.id)).success, false);
   const { getTxHistory, discardUnbroadcastTx } = await import("../../src/chrome/txHistoryStorage");
   assert.deepEqual(await getTxHistory(), []);
-  const empty = await handleWithdrawal({ accountId: "a", action: "history" });
+  const firstId = tankKey({group:"s",index:0});
+  const empty = await handleWithdrawal({ accountId: "a", action: "history", tankId:firstId });
   assert.ok("rows" in empty && empty.rows?.length === 0);
   rejectSend = false;
   const q = await quote();
@@ -127,7 +129,8 @@ test("top up stays pinned to the active tank when another account funds it", asy
   assert.equal(signed.to?.toLowerCase(), USDC.toLowerCase());
   assert.deepEqual(decodeFunctionData({abi:erc20Abi,data:signed.data}).args, [tank, 5000000n]);
   const history = async () => {
-    const result = await handleWithdrawal({ accountId: "a", action: "history" });
+    const tankId = (await readRegistry()).active;
+    const result = await handleWithdrawal({ accountId: "a", action: "history", tankId:tankId ? tankKey(tankId) : firstId });
     assert.ok("rows" in result);
     return result.rows!;
   };
@@ -180,13 +183,22 @@ test("top up stays pinned to the active tank when another account funds it", asy
   const { resolveTank } = await import("../../src/chrome/gasTank/snapshot");
   const select = (seedGroupId: string) => selectTankSeed({action:"select",seedGroupId});
   const originalRows = (await history()).map(row => row.id);
+  const sameSeedQuote = await quote();
+  await selectTankSeed({action:"add",seedGroupId:"s"});
+  const second = await resolveTank("b");
+  assert.notEqual(second.address, tank);
+  await assert.rejects(handleWithdrawal({accountId:"a", action:"history", tankId:firstId}), /Seed changed/);
+  await assert.rejects(confirm(sameSeedQuote.id), /Seed changed/);
+  assert.deepEqual(await history(), []);
+  assert.equal((await quote()).entries[0].swapMeta?.tankFunding?.recipient, second.address);
+  await select("s");
   const stale = await quote();
   await vault.storeMnemonic("other", "test ".repeat(11) + "junk", { kind:"password", password });
   await chrome.storage.local.set({seedGroups:[{id:"s",accountCount:1},{id:"other",backupPending:true,accountCount:0}]});
   await assert.rejects(select("removed"), /Seed changed/);
   await select("other");
   await assert.rejects(confirm(stale.id), /Seed changed/);
-  await assert.rejects(handleFunding({...base, action:"quote", input, seedId:"s"}), /Seed changed/);
+  await assert.rejects(handleFunding({...base, action:"quote", input, tankId:"s"}), /Seed changed/);
   const other = await resolveTank("b");
   assert.notEqual(other.address,tank);
   assert.deepEqual(await history(),[]);

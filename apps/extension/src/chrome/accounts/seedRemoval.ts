@@ -48,7 +48,16 @@ export async function cleanupRemovedSeedAccount(
       patch[BUNKER_REVERT_WARNINGS_KEY] = (await readBunkerRevertWarnings()).filter(id => !removedAccountIds.has(id));
       patch[BUNKER_PENDING_KEY] = (await readBunkerPendingIndex()).filter(e => !removedAccountIds.has(e.accountId));
     }
+    let cancelQuotes: (() => void) | undefined;
     if (last) {
+      const {gasTanks} = await chrome.storage.local.get("gasTanks");
+      if (gasTanks) {
+        const {removeTankGroup} = await import("../gasTank/seedIdentity");
+        const {abortQuotes} = await import("../gasTank/permissions");
+        const removed = removeTankGroup(gasTanks,seedGroupId);
+        patch.gasTanks = gasTanks;
+        cancelQuotes = () => abortQuotes(removed);
+      }
       const vault = await loadMnemonicVault();
       if (vault) patch.mnemonicVault = { ...vault, entries: vault.entries.filter(e => e.id !== seedGroupId),
         ...(vault.version === 2 ? { revision: vault.revision + 1 } : {}) };
@@ -56,6 +65,7 @@ export async function cleanupRemovedSeedAccount(
     authorize();
     // Account, source metadata, encrypted phrase and Bunker records commit together.
     await chrome.storage.local.set(patch);
+    cancelQuotes?.();
   }));
   notifyBunkerPendingChanged();
 }

@@ -1,11 +1,22 @@
 # Gas Tank worker
 
 The trusted account state router exposes balance, history, quote and confirm
-by default. snapshot.ts uses one tank for local and hardware accounts.
-selection.ts saves a wallet-local group ID and uses the Bunker phrase-only
+by default. snapshot.ts separates management selection from refill permissions.
+permissions.ts validates address assignments and cancels outstanding quote requests
+when a grant is removed or replaced. Regranting creates a fresh revision.
+seedIdentity.ts compares index-zero addresses locally when seed groups change.
+Duplicate imports share one index namespace. Deleting the owner revokes grants
+and promotes a remaining import. refillJournal.ts reserves pending sender nonces
+across tanks. Sender preparation is serialized per chain before device signing.
+Expired or detached approvals release unsent nonces while receipt tracking continues.
+New tank candidates on imported phrases are checked for Base USDC and a nonzero
+transaction count. Neither check proves an address has never received tokens.
+registry.ts identifies tanks by seed group and index. selection.ts serializes
+management and preference writes. recovery.ts scans explicit Base USDC ranges
+without holding the wallet lock. First use delegates to the Bunker phrase-only
 writer under its lock when Top up finds no groups. All groups are eligible.
 Approval binds the refill job to its seed and address through settlement.
-Activity filters by tank address before limiting recent results. Home reads stay valid across account switches while the requesting account and tank remain eligible. identity.ts derives the fixed hardened node and signs only
+Activity filters by tank address before limiting recent results. Home reads stay valid across account switches while the requesting account and tank remain eligible. identity.ts derives the selected hardened node and signs only
 checked withdrawals and refills. No separate account or key is stored.
 
 The fee picker and refill quote can share a home-screen USDC read for 15 seconds

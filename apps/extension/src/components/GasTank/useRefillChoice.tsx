@@ -1,4 +1,4 @@
-import { refillSize } from "@/chrome/gasTank/refillPreference";
+import { readRegistry, type TankRegistry } from "@/chrome/gasTank/registry";
 import { formatUnits } from "viem";
 import { refillFeeHint } from "@/constants/refillAmount";
 import { MAINNET_CHAIN_REGISTRY } from "@/constants/chainRegistry";
@@ -17,17 +17,18 @@ export function RefreshQuoteButton({ onClick }: { onClick: () => void }) {
   </Button>;
 }
 
-type Quote = {maximum:string; enlarged:boolean; nativeBalance:string; refillWei:string; baseGasCap?:string; quoteId:string; expiresAt:number; cost:string; balance:string; usd:string; fee:string};
+type Quote = {tankName?:string; maximum:string; enlarged:boolean; nativeBalance:string; refillWei:string; baseGasCap?:string; quoteId:string; expiresAt:number; cost:string; balance:string; usd:string; fee:string};
 export function useRefillChoice(p:PendingTxRequest, disabled:boolean, payment:string, gas:GasOverrides | null, group?:GroupReview) {
   const fixture = useContext(FeeFundingContext);
   const [chosen, select] = useState<string>();
   const [quote, setQuote] = useState<Quote>();
   const [error, setError] = useState<string>();
-  const [balance, setBalance] = useState<{ scope: string; amount: string | null; minimum?: string }>();
+  const [balance, setBalance] = useState<{ scope: string; amount: string | null; minimum?: string; tankName?: string }>();
   const reading = useRef<number>();
   const prefetch = useRef<{ id: number; scope: string; maximum: string; result: ReturnType<typeof fetchQuote> }>();
   const generation = useRef(0);
   const chain = MAINNET_CHAIN_REGISTRY.find(c => c.chainId === p.tx.chainId);
+  const sender = p.tx.from?.toLowerCase();
   const scope = JSON.stringify([p.id, p.accountId, p.tx.from, p.tx.chainId, group]);
   const displayBalance = balance?.scope === scope ? balance.amount : undefined;
   const eligible = !disabled && canRefill(p);
@@ -43,16 +44,30 @@ export function useRefillChoice(p:PendingTxRequest, disabled:boolean, payment:st
       if (area !== "local") return;
       const groups = changes.seedGroups;
       const ids = (list: { id: string }[] = []) => JSON.stringify(list.map(group => group.id));
-      if (!changes.gasTankSeedId && !changes.gasTankRefillUsd &&
+      const state = (registry?: TankRegistry) => {
+        const grant = registry?.grants?.[sender];
+        const entry = grant && registry?.entries.find(e => e.group === grant.group && e.index === grant.index);
+        return JSON.stringify([grant, entry?.refillUsd, entry?.name, !!grant && (registry?.entries.length ?? 0) > 1]);
+      };
+      const tanks = changes.gasTanks;
+      if ((!tanks || state(tanks.oldValue) === state(tanks.newValue)) &&
           (!groups || ids(groups.oldValue) === ids(groups.newValue))) return;
+      // A new grant can arrive just after Allow resolves. Do not clear that selection.
+      if (!groups && !tanks?.oldValue?.grants?.[sender] && tanks?.newValue?.grants?.[sender]) {
+        setBalance(undefined);
+        return;
+      }
       generation.current++;
+      prefetch.current = undefined;
+      reading.current = undefined;
+      select(undefined);
       setQuote(undefined);
       setBalance(undefined);
       setError("Gas Tank changed.");
     };
     chrome.storage.onChanged.addListener(changed);
     return () => { generation.current++; chrome.storage.onChanged.removeListener(changed); };
-  }, [scope, eligible, fixture]);
+  }, [scope, eligible, fixture, sender]);
 
   useEffect(() => {
     if (payment !== "native") select(undefined);
@@ -75,31 +90,29 @@ export function useRefillChoice(p:PendingTxRequest, disabled:boolean, payment:st
   async function showBalance(prepare = false) {
     if (quote || selected || displayBalance !== undefined) return;
     const id = generation.current;
-    function startQuote() {
-      if (prepare && maximumGasWei !== undefined && prefetch.current?.id !== id) {
-        prefetch.current = { id, scope, maximum: maximumGasWei, result: fetchQuote(maximumGasWei, true) };
-      }
+    async function startQuote() {
+      if (!prepare || maximumGasWei === undefined || prefetch.current?.id === id) return;
+      const registry = await readRegistry().catch(() => undefined);
+      if (!registry?.grants?.[sender] || id !== generation.current || prefetch.current?.id === id) return;
+      prefetch.current = { id, scope, maximum: maximumGasWei, result: fetchQuote(maximumGasWei, true) };
     }
     if (reading.current === id) return startQuote();
     reading.current = id;
-    const finish = (amount: string | null, minimum?: string) => {
+    const finish = (amount: string | null, minimum?: string, tankName?: string) => {
       if (reading.current !== id) return;
       reading.current = undefined;
       if (id !== generation.current) return;
       if (amount === null || !minimum || Number(amount) < Number(minimum)) prefetch.current = undefined;
-      setBalance({ scope, amount, minimum });
+      setBalance({ scope, amount, minimum, tankName });
     };
     // Allow the eight-second USDC read plus worker setup.
     const timeout = setTimeout(() => finish(null), 10_000);
     const balanceRead = chrome.runtime.sendMessage({type:"getGasTankBalance", accountId:p.accountId, forReview:true}).catch(()=>null);
-    startQuote();
-    const [response, minimum] = await Promise.all([
-      balanceRead,
-      refillSize().catch(() => undefined),
-    ]);
+    void startQuote();
+    const response = await balanceRead;
     clearTimeout(timeout);
     finish(response?.success && /^\d{1,78}$/.test(response.balance)
-      ? formatUnits(BigInt(response.balance), 6) : null, minimum);
+      ? formatUnits(BigInt(response.balance), 6) : null, response?.minimum, response?.tankName);
   }
 
   // Switching from a fee token can remount the native gas estimator. Wait
@@ -116,7 +129,7 @@ export function useRefillChoice(p:PendingTxRequest, disabled:boolean, payment:st
       if (id !== generation.current) return;
       if (response?.success) {
         setQuote(response);
-        setBalance(previous => ({ scope, amount: response.balance, minimum: previous?.minimum }));
+        setBalance(previous => ({ scope, amount: response.balance, tankName:response.tankName, minimum: previous?.minimum }));
       } else {
         const reason = response?.error ?? (response?.pending ? "A refill is already in progress" : "Relay quote unavailable");
         setError(reason.replace(/ (?:Refresh the quote|Try again)\.$/, ""));
@@ -135,9 +148,11 @@ export function useRefillChoice(p:PendingTxRequest, disabled:boolean, payment:st
     ? "Insufficient balance · $" + (Math.ceil(Number(quote.cost)*100)/100).toFixed(2) + " needed"
     : request ? "Checking refill…" : "Relay quote expired"));
   function retry() { setError(undefined); setQuote(undefined); }
+  const label = quote?.tankName ?? (balance?.scope === scope ? balance.tankName : undefined) ?? "Gas Tank";
   const funding = fixture ?? (eligible ? {
+    sender: { accountId: p.accountId!, address: sender, scope:JSON.stringify([p.id,p.accountId,sender,p.tx.chainId]) },
     choice: {
-      id:"gas-tank", label:ready && quote.enlarged ? "Gas Tank · $" + quote.usd : "Gas Tank",
+      id:"gas-tank", label:ready && quote.enlarged ? label + " · $" + quote.usd : label,
       isSelected:selected, isDisabled:blocked,
       icon:<Box color="accent.highlight" display="flex" justifyContent="center" w="24px"><Fuel/></Box>,
       description: !blocked && displayBalance != null ? <FeeBalance>${Number(displayBalance).toFixed(2)}</FeeBalance> : undefined,

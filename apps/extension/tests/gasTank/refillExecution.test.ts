@@ -10,12 +10,13 @@ import sample from "./relayQuote.json";
 
 const phrase = "abandon ".repeat(11)+"about";
 const owner = mnemonicToAccount(phrase);
-const tank = "0x6564dC6dD4d02A0Dd13bE03E9C9AFE4442a9762F";
+const tank = mnemonicToAccount(phrase, {path:"m/44'/60'/1195463508'/1'/1'"}).address;
+const selected = {group:"s",index:1};
 const destination = "0x"+"12".repeat(32);
 const source = "0x"+"34".repeat(32);
 const rpc = "https://arbitrum.example";
 
-function freshQuote(wei: string) {
+function freshQuote(wei: string, tank: string) {
   const q = JSON.parse(JSON.stringify(sample)
     .replaceAll(getAddress(sample.details.sender), tank)
     .replaceAll(getAddress(sample.details.recipient), owner.address)
@@ -47,7 +48,7 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   const harness = createChromeStorageHarness({
     sync:{activeAccountId:"a",autoLockTimeout:300000,networksInfo:{
       Base:{chainId:8453,rpcUrl:"https://base.example"},Arbitrum:{chainId:42161,rpcUrl:rpc}}},
-    local:{gasTankSmallRefill:true,accounts:[{id:"a",type:"seedPhrase",seedGroupId:"s",derivationIndex:0,address:owner.address}],
+    local:{gasTanks:{active:selected,entries:[selected]},accounts:[{id:"a",type:"seedPhrase",seedGroupId:"s",derivationIndex:0,address:owner.address}],
       seedGroups:[{id:"s",accountCount:1}],pendingTxRequests:[pending]},
   });
   Object.assign(globalThis,{indexedDB:new IDBFactory(),IDBKeyRange});
@@ -97,6 +98,7 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   const reads: string[] = [];
   const outputs: string[] = [];
   let refusals: number[] = [];
+  let onQuote: ((signal: AbortSignal) => Promise<void>) | undefined;
   const permits:string[]=[], signed:any[]=[], unknown:string[]=[];
   globalThis.fetch=async(url,init)=>{
     const u = new URL(String(url));
@@ -105,9 +107,10 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
       const body=JSON.parse(String(init?.body));
       assert.equal(body.user,tank);assert.equal(body.recipient,owner.address);
       outputs.push(body.amount);
+      await onQuote?.(init!.signal!);
       const status = refusals.shift();
       if (status) return Response.json({errorCode:"AMOUNT_TOO_LOW"}, {status});
-      quote=freshQuote(body.amount);
+      quote=freshQuote(body.amount,tank);
       return Response.json(quote);
     }
     if(u.origin===urls.RELAY_API_BASE){
@@ -198,7 +201,7 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
         return reply({status:revertFirst && signed.length && params[0]===keccak256(signed[0])?"0x0":"0x1",transactionHash:params[0],blockHash:source,logs:[],blockNumber:"0x100",gasUsed:"0x20",effectiveGasPrice:"0x1"});
       case "eth_fillTransaction":return Response.json({jsonrpc:"2.0",id,error:{code:-32601,message:"unsupported"}});
       case "eth_sendRawTransactionSync":
-      case "eth_sendRawTransaction":
+      case "eth_sendRawTransaction": {
         const active = harness.stores.session[alarm] as any;
         if (active?.step === "broadcasting") {
           assert.equal(active.signedCalls, undefined);
@@ -207,6 +210,7 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
         }
         if(expireAfterApproval) Date.now=()=>now()+60000;
         signed.push(params[0]);return reply(method.endsWith("Sync")?{status:revertFirst?"0x0":"0x1",transactionHash:keccak256(params[0]),logs:[],gasUsed:"0x20",effectiveGasPrice:"0x1",blockNumber:"0x100"}:keccak256(params[0]));
+      }
       case "eth_blockNumber":return reply("0x100");
       default:unknown.push(method);throw Error(method);
     }
@@ -216,7 +220,44 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   const {getGasClient} = await import("../../src/chrome/gas/client");
   const client = await getGasClient(42161);
   assert.ok(client);
-  const {saveRefillSize, refillSize} = await import("../../src/chrome/gasTank/refillPreference");
+  const { saveRefillSize } = await import("./preferences");
+  const { refillSize } = await import("../../src/chrome/gasTank/refillPreference");
+  await saveRefillSize("0.25");
+  const { selectTankSeed } = await import("../../src/chrome/gasTank/selection");
+  const setAccess = async (tank: typeof selected | null) => {
+    const {version} = await selectTankSeed({action:"list"});
+    return selectTankSeed({action:"permissions",version,changes:[{accountId:"a",address:owner.address,tank}]});
+  };
+  await assert.rejects(getGasTankBalance("a",true),/permission required/);
+  await assert.rejects(quoteRefill(pending.id),/permission required/);
+  await assert.rejects(quoteRefill(pending.id,undefined,"1",true),/permission required/);
+  assert.equal(outputs.length,0);
+  await setAccess(selected);
+  await selectTankSeed({action:"select",seedGroupId:"s",index:0});
+  assert.equal((await getGasTankBalance("a",true)).minimum,"0.25");
+  await selectTankSeed({action:"select",seedGroupId:"s",index:1});
+  await saveRefillSize("0.50");
+  await selectTankSeed({action:"select",seedGroupId:"s",index:0});
+  const stale = await quoteRefill(pending.id);
+  assert.ok("quoteId" in stale);
+  await setAccess(null);
+  await setAccess(selected);
+  const {consumeRefill} = await import("../../src/chrome/gasTank/refillReview");
+  await assert.rejects(consumeRefill(stale.quoteId!,pending as never),/permissions changed/);
+  assert.equal(outputs.splice(0).length,1);
+  onQuote = async signal => {
+    await setAccess(null);
+    assert.ok(signal.aborted);
+  };
+  refusals = [422];
+  await assert.rejects(quoteRefill(pending.id));
+  assert.equal(outputs.splice(0).length,1,"revocation blocks the larger retry");
+  await setAccess(selected);
+  await assert.rejects(quoteRefill(pending.id));
+  assert.equal(outputs.splice(0).length,1,"late success cannot mint a quote");
+  onQuote = undefined;
+  await setAccess(selected);
+  await selectTankSeed({action:"select",seedGroupId:"s",index:1});
   await saveRefillSize("0.25");
   refusals = [429];
   await assert.rejects(quoteRefill(pending.id), /Relay busy/);
@@ -266,6 +307,7 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   refusals=[422];
   q=await quoteRefill(pending.id, undefined, "2000000000000");
   const result = await submit(); assert.equal(result.success,true, JSON.stringify({result,unknown}));
+  await setAccess(null); // Already approved. Removing permission cannot redirect or cancel it.
   await saveRefillSize("0.50");
   assert.ok(reads.includes("eth_chainId"), "confirmation checks the live network");
   assert.ok(reads.includes("eth_getBalance"), "confirmation must refresh native funds");
@@ -277,10 +319,41 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   assert.equal(signed.length,0);
   assert.equal((await getTxById(pending.id))?.gasTank?.stage,"refilling");
   assert.ok(!JSON.stringify(harness.stores.session).includes("signature"));
+  const { tankHistory } = await import("../../src/chrome/gasTank/activity");
+  const { resolveTank } = await import("../../src/chrome/gasTank/snapshot");
+  const viewedRows = async () => (await tankHistory(await resolveTank("a"))).rows;
+  assert.equal((await viewedRows()).find(item => item.id === pending.id)?.status, "pending");
+  await selectTankSeed({action:"select",seedGroupId:"s",index:0});
+  assert.deepEqual(await viewedRows(), []);
+  await selectTankSeed({action:"select",seedGroupId:"s",index:1});
+  assert.deepEqual((await viewedRows()).map(item => item.id), [pending.id]);
   const checkpoint=structuredClone(harness.stores.session[alarm]) as any;
   assert.equal(checkpoint.step,"submitted");
   const durable = structuredClone(harness.stores.local.gasTankObservations) as any;
   assert.equal(durable[alarm].id,pending.id);
+  const {checkpoint: reserve} = await import("../../src/chrome/gasTank/refillJournal");
+  const range = {sender:owner.address.toLowerCase(),chainId:42161,first:4,last:4};
+  assert.deepEqual(durable[alarm].reservation,range);
+  const otherJob = {...durable[alarm],id:"another-tank",tank:mnemonicToAccount(phrase,{path:"m/44'/60'/1195463508'/1'/0'"}).address};
+  await setAccess({group:"s",index:0});
+  const second = {...pending,id:"second-request",timestamp:Date.now()};
+  await chrome.storage.local.set({pendingTxRequests:[second]});
+  const requests = outputs.length;
+  assert.deepEqual(await quoteRefill(second.id,undefined,"2000000000000"),{success:false,pending:true});
+  assert.equal(outputs.length,requests);
+  assert.equal(permits.length,2);
+  assert.equal((harness.stores.local.pendingTxRequests as any[])[0].id,second.id);
+  assert.ok(!await getTxById(second.id));
+  assert.deepEqual(harness.stores.session[alarm],checkpoint);
+  await chrome.storage.local.set({pendingTxRequests:[]});
+  await assert.rejects(reserve(otherJob),/nonce reserved/);
+  await assert.rejects(reserve({...otherJob,reservation:{...range,first:3,last:5}}),/nonce reserved/);
+  assert.deepEqual(harness.stores.local.gasTankObservations,durable);
+  for (const reservation of [{...range,chainId:1},{...range,first:5,last:6},{...range,sender:tank.toLowerCase()}]) {
+    await reserve({...otherJob,reservation});
+    await reserve({...otherJob,reservation},true);
+  }
+  await setAccess(null);
   assert.doesNotMatch(JSON.stringify(durable),/signature|rpcUrl|abcdef01|privateKey|pendingTx/);
   const {clearTxHistory,clearTxHistoryForAddresses}=await import("../../src/chrome/txHistoryStorage");
   await clearTxHistoryForAddresses([owner.address]);
@@ -299,11 +372,11 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   const recreated:string[]=[];
   const wake={getAll:async()=>[],create:async(name:string)=>{recreated.push(name);}} as unknown as typeof chrome.alarms;
   assert.equal(checkpoint.tankSeedId, "s");
-  await chrome.storage.local.set({seedGroups:[{id:"s",accountCount:1},{id:"other",accountCount:0}],gasTankSeedId:"other"});
+  await chrome.storage.local.set({seedGroups:[{id:"s",accountCount:1},{id:"other",accountCount:0}],gasTanks:{active:{group:"other",index:0},entries:[]}});
   staleBalance=true;
   await resumeRefills(wake);
   assert.deepEqual(recreated,[alarm]);
-  for(let i=0;i<1000 && !((harness.stores.session[alarm] as any)?.meta?.destinationTxHash);i++) await new Promise(r=>setTimeout(r,10));
+  for(let i=0;i<1000 && !(await getTxById(pending.id))?.gasTank?.destinationTxHash;i++) await new Promise(r=>setTimeout(r,10));
   assert.equal((await getTxById(pending.id))?.gasTank?.destinationTxHash,destination);
   const deliveredChecks=checks;
   for(const failure of ["nonce","rpc"]) {
@@ -324,9 +397,11 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   assert.equal(finalNonceFailures,0);
   assert.equal(signed[0],checkpoint.signedCalls[0]);
   unlock();
-  assert.equal(harness.stores.local.gasTankSeedId,"other");
-  await chrome.storage.local.set({gasTankSeedId:"s"});
+  assert.equal((harness.stores.local.gasTanks as any).active.group,"other");
+  await chrome.storage.local.set({seedGroups:[{id:"s",accountCount:1}],gasTanks:{active:selected,entries:[selected]}});
+  await setAccess(selected);
   await chrome.storage.sync.set({activeAccountId:"a"});
+  assert.equal((await viewedRows()).find(item => item.id === pending.id)?.status, "success");
   const tx=parseTransaction(signed[0]);
   assert.equal(tx.data,pending.tx.data);assert.equal(getAddress(tx.to!),pending.tx.to);assert.equal(tx.nonce,4);
   assert.equal(tx.chainId,42161);assert.equal(tx.gas,100000n);

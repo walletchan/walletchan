@@ -1,4 +1,5 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
+import { TankConsent, type ConsentSender } from "../GasTank/TankConsent";
 import { ChevronDownIcon, InfoOutlineIcon } from "@chakra-ui/icons";
 import {
   Button,
@@ -51,6 +52,7 @@ export function FeeBalance({ children }: { children: React.ReactNode }) {
 // An optional funding action, separate from fee-token quotes and approvals.
 export const FeeFundingContext = createContext<{
   choice: ActionSheetChoice;
+  sender?: ConsentSender;
   feeHint?: string;
   waiting?: boolean;
   coversMinimum?: boolean;
@@ -161,11 +163,19 @@ export function FeePaymentSelector({
       fontSize="7px"
     />
   );
-  const selectOption = (optionId: string) => {
+  const [consent, setConsent] = useState<string>();
+  useEffect(() => {
+    if (disabled || consent !== funding?.sender?.scope) setConsent(undefined);
+  }, [disabled, consent, funding?.sender?.scope]);
+  const selectOption = (optionId: string, approved = false) => {
     if (funding && optionId === funding.choice.id) {
       sheet.onClose();
-      funding.onSelect(true);
       markManualSelection();
+      if (!approved && funding.sender) {
+        setConsent(funding.sender.scope);
+        return;
+      }
+      funding.onSelect(true);
       onChange("native");
       resetQuoteState();
       onQuoteChange(null);
@@ -223,7 +233,7 @@ export function FeePaymentSelector({
             <HStack w="74px" justify="center"><LoadingDots color="fg.muted" /></HStack>
           ) : <HStack spacing={1.5}>
             {funded ? funding.choice.icon : selected && tokenLogo(selected)}
-            <Text as="span" fontSize="xs" fontWeight="700">
+            <Text as="span" fontSize="xs" fontWeight="700" isTruncated maxW={funded ? "26vw" : undefined} title={funded && typeof funding.choice.label === "string" ? funding.choice.label : undefined}>
               {funded ? funding.choice.label : selected?.symbol ?? "Choose"}
             </Text>
           </HStack>}
@@ -273,6 +283,9 @@ export function FeePaymentSelector({
           </VStack>
         </HStack>
       )}
+      {!disabled && funding?.sender && consent === funding.sender.scope && <TankConsent
+        key={consent} sender={funding.sender} cancel={() => setConsent(undefined)}
+        proceed={() => { setConsent(undefined); selectOption(funding.choice.id, true); }} />}
       <ActionSheet
         isOpen={sheet.isOpen}
         onClose={sheet.onClose}

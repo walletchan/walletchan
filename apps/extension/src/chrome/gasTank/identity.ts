@@ -10,11 +10,11 @@ import { bytesToHex } from "viem";
 import { privateKeyToAddress, privateKeyToAccount } from "viem/accounts";
 import { visitHardenedNode } from "../mnemonic/hardenedNode";
 
-// ASCII GAST, version 1, index 0. The path is part of the recovery contract.
-const components = [44, 60, 0x47415354, 1, 0] as const;
+// ASCII GAST, version 1, hardened tank index. The path is part of the recovery contract.
+const components = (index: number) => [44, 60, 0x47415354, 1, index] as const;
 
-export function deriveGasTankAddress(phrase: string): Address {
-  return visitHardenedNode(phrase, components, node =>
+export function deriveGasTankAddress(phrase: string, index = 0): Address {
+  return visitHardenedNode(phrase, components(index), node =>
     privateKeyToAddress(bytesToHex(node.privateKey!)) as Address);
 }
 
@@ -25,7 +25,7 @@ export function signWithdrawal(phrase: string, review: Review | BaseReview, chec
     if (review.intent.tank !== tank.address || quote.amount !== amount) throw Error("Tank changed");
     verifyTankBatch(tank.address, amount, balance, allowance, prepared, quote.calls(review.basePermit), baseGasCap);
   } else verifyWithdrawal(tank.address, review.recipient, amount, balance, allowance, prepared);
-  return visitHardenedNode(phrase, components, async node => {
+  return visitHardenedNode(phrase, components(tank.index), async node => {
     const key = bytesToHex(node.privateKey!);
     if (privateKeyToAddress(key) !== tank.address) throw new Error("Gas Tank changed");
     check();
@@ -43,10 +43,10 @@ export function signWithdrawal(phrase: string, review: Review | BaseReview, chec
 
 // Bind both signatures to the same reconstructed order before releasing either.
 export async function signTankRefill(phrase: string, intent: import("./relayPolicy").RefillIntent,
-  raw: unknown, check: () => void) {
+  raw: unknown, tank: { index: number }, check: () => void) {
   const { verifyRelayQuote } = await import("./relayPolicy");
   const quote = intent.chainId === BASE ? verifyBaseQuote(raw,intent) : verifyRelayQuote(raw, intent);
-  return visitHardenedNode(phrase, components, async node => {
+  return visitHardenedNode(phrase, components(tank.index), async node => {
     const signer = privateKeyToAccount(bytesToHex(node.privateKey!));
     if (signer.address !== intent.tank) throw Error("Tank changed");
     check();

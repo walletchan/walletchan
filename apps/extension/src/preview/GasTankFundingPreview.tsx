@@ -1,3 +1,4 @@
+import { fundingGroup } from "@/components/GasTank/members";
 import { useRef, useState } from "react";
 import { formatUnits } from "viem";
 import { truncateAddress } from "@/lib/addressUtils";
@@ -9,8 +10,11 @@ import { previewAssets } from "./previewAssets";
 import { previewPortfolioResponse } from "./portfolioScenarioFixtures";
 
 const wallets = previewAccounts.filter(a => a.type === "privateKey" || a.type === "seedPhrase");
+const tank = {group:"preview",index:0};
+const group = fundingGroup(wallets, tank, {entries:[], grants:{
+  [wallets[0].address.toLowerCase()]: {...tank,revision:"preview"},
+}});
 const [eth, usdc] = previewPortfolioResponse.tokens;
-const baseUsdc = usdc.contractAddress as `0x${string}`;
 const assets = [
   usdc, eth,
   { ...eth, chainId: 42161, balance: "0.18", balanceFormatted: "0.18", valueUsd: 314.94 },
@@ -25,7 +29,7 @@ export function GasTankFundingPreview({ scenario, balance, back, finish }: {
   const [index, setIndex] = useState(scenario === "bridge" ? 2 : scenario === "swap" ? 1 : 0);
   const [owner, setOwner] = useState(wallets[0]);
   const [edited, setEdited] = useState(false);
-  const common = { accounts: previewAccounts, accountId: wallets[0].id, balance: BigInt(Math.round(balance * 1e6)), back };
+  const common = { group, accounts: previewAccounts, accountId: wallets[0].id, balance: BigInt(Math.round(balance * 1e6)), back };
   if (scenario === "withdraw") return <Withdrawal {...common} initialAmount="5"
     submitted={(amount, address, fee) => {
       if (!amount || !address) return back();

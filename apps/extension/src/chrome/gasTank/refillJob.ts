@@ -11,7 +11,7 @@ import { assertCurrentMasterAuthorization } from "../masterAuthorization";
 import { validatePendingRequestAuthorization } from "../requests/pendingRequestLifecycle";
 import { RefillReadPending, tankError } from "./errors";
 import { observeRefill } from "./refillSettlement";
-import { clearUnsent, checkpoint, observations, tankBusy, type Observation } from "./refillJournal";
+import { clearUnsent, checkpoint, observations, senderBusy, tankBusy, type Observation } from "./refillJournal";
 import { reconcileDetached } from "./detachedRefill";
 import { executeGroup, groupHistory, family, failOriginal, takeRequest, stillPending } from "./groupExecution";
 import type { Group } from "./groupReview";
@@ -70,7 +70,12 @@ function observation(job:Job):Observation {
   const {requestId,before,debit,baseOp,baseNonce,baseMaxFee,step} = job;
   const review = job.group?.review;
   const route = review?.kind === "crossDapp" ? createCrossDappBatchResultRoute(review.snapshot) : undefined;
-  return {refund:job.refund,internal:review?.kind === "swap",validBefore:job.validBefore,authorizationNonce:job.authorizationNonce,id:job.pending.id,route,sequenceLength:job.gas.legs?.length,leg:job.leg,batch:job.group?.review.kind === "batch",tank:job.meta.tank,requestId,before,debit,baseOp,baseNonce,baseMaxFee,step};
+  const reservation = {
+    sender: job.pending.tx.from.toLowerCase(), chainId: job.pending.tx.chainId, first: job.nonce,
+    // A self-sponsored delegation consumes the next nonce as well.
+    last: job.nonce + (job.gas.legs?.length ?? 1) - 1 + (review?.delegation?.needsAuth ? 1 : 0),
+  };
+  return {approvalExpiresAt:job.expiresAt,reservation:job.meta.expired ? undefined : reservation,refund:job.refund,internal:review?.kind === "swap",validBefore:job.validBefore,authorizationNonce:job.authorizationNonce,id:job.pending.id,route,sequenceLength:job.gas.legs?.length,leg:job.leg,batch:job.group?.review.kind === "batch",tank:job.meta.tank,requestId,before,debit,baseOp,baseNonce,baseMaxFee,step};
 }
 async function save(job:Job) {
   await checkpoint(observation(job));
@@ -269,100 +274,112 @@ export async function acceptRefill(id: string, pending: PendingTxRequest, gas: G
   const {tank, intent} = q;
   if (q.intent.usd !== q.floor && maximumGasCost(gas) !== BigInt(q.maximum)) throw Error("Refresh gas");
   if (await tankBusy(tank.address)) throw Error("Tank busy");
-  const device = await signBeforeRefill(q,gas,nonce);
-  const key = keyFor(tank.address);
-  return withStorageLock(PREFIX + tank.address, async () => {
-    if (await tankBusy(tank.address) || await getTxById(pending.id))
-      throw Error("Already pending");
-    // A Base swap already needs live USDC, allowance and nonce data. Use that
-    // same snapshot here and still re-read it after Pimlico prepares the operation.
-    if (intent.chainId === BASE) clearTankBalance();
-    const [source, funds] = await Promise.all([
-      validateOriginal(pending,gas,device?.nonce ?? nonce,BigInt(intent.wei),false,group),
-      intent.chainId === BASE ? withdrawalState(tank) : readTankUsdc(tank.address,() => assertTank(tank)),
-    ]);
-    if (device && source.rpcUrl !== device.rpcUrl) throw Error("Network changed");
-    if ((typeof funds === "bigint" ? funds : funds.balance) < q.amount) throw Error("Insufficient USDC");
-    const {getPendingUserOperations} = await import("../feePayment/pendingOperations");
-    if ((await getPendingUserOperations()).some(p =>
-          p.chainId === 8453 && p.sender.toLowerCase() === tank.address.toLowerCase())) throw Error("Tank busy");
-    const [signed, pricing, signedCalls] = await Promise.all([
-      authorizeRefill(tank,q.raw,intent,q.expiresAt),
-      intent.chainId === BASE ? basePricing() : undefined,
-      device ? undefined : signLocalRefill(q,gas,source),
-    ]);
+  // Serialize preparation across tanks before reading a nonce or prompting a device.
+  // The durable journal takes over once this block hands off the signed job.
+  const sender = pending.tx.from.toLowerCase();
+  return withStorageLock("refill-sender:" + intent.chainId + ":" + sender, async () => {
+    if (await senderBusy(sender,intent.chainId)) throw Error("Refill nonce reserved");
     await assertTank(tank);
+    if (Date.now() >= q.expiresAt) throw Error("Refresh quote");
+    const device = await signBeforeRefill(q,gas,nonce);
+    const key = keyFor(tank.address);
+    return withStorageLock(PREFIX + tank.address, async () => {
+      if (await tankBusy(tank.address) || await getTxById(pending.id))
+        throw Error("Already pending");
+      // A Base swap already needs live USDC, allowance and nonce data. Use that
+      // same snapshot here and still re-read it after Pimlico prepares the operation.
+      if (intent.chainId === BASE) clearTankBalance();
+      const [source, funds] = await Promise.all([
+        validateOriginal(pending,gas,device?.nonce ?? nonce,BigInt(intent.wei),false,group),
+        intent.chainId === BASE ? withdrawalState(tank) : readTankUsdc(tank.address,() => assertTank(tank)),
+      ]);
+      if (device && source.rpcUrl !== device.rpcUrl) throw Error("Network changed");
+      if ((typeof funds === "bigint" ? funds : funds.balance) < q.amount) throw Error("Insufficient USDC");
+      const {getPendingUserOperations} = await import("../feePayment/pendingOperations");
+      if ((await getPendingUserOperations()).some(p =>
+            p.chainId === 8453 && p.sender.toLowerCase() === tank.address.toLowerCase())) throw Error("Tank busy");
+      const [signed, pricing, signedCalls] = await Promise.all([
+        authorizeRefill(tank,q.raw,intent,q.expiresAt),
+        intent.chainId === BASE ? basePricing() : undefined,
+        device ? undefined : signLocalRefill(q,gas,source),
+      ]);
+      await assertTank(tank);
 
-    const batch = signed.basePermit && pricing && typeof funds !== "bigint"
-      ? await prepareBaseRefill(q,signed.basePermit,funds,pricing) : undefined;
-    if (!!batch !== (intent.chainId === BASE)) throw Error("Refill route changed");
-    const started = Date.now();
-    const job: Job = {
-      refund:q.refundCurrency ? {chainId:intent.chainId,recipient:intent.recipient,currency:q.refundCurrency} : undefined,
-      tankSeedId: tank.group, deviceApproval:device?.raw, signedCalls, validBefore:q.validBefore,authorizationNonce:q.authorizationNonce,group, pending, gas, nonce:source.nonce, rpcUrl: source.rpcUrl, before:String(source.balance),
-      baseOp:batch?.hash, baseNonce:batch?.nonce, baseMaxFee:batch?.maxFee.toString(), debit:String(q.amount-q.gasCap), started, expiresAt: Math.min(started + APPROVAL_MS,group?.deadline ?? Infinity), requestId:q.requestId, step:"prepared",
-      meta: { stage:"refilling", refillUsd:intent.usd, relayFeeUsd:formatUnits(q.fee,6),
-        tank:tank.address, wei:intent.wei } };
-    const lease = beginPendingRequestEffectLease(family(group),pending.id);
-    if (!lease) throw Error("Wallet reset");
-    try {
-      await chrome.alarms.create(key,{ periodInMinutes: REFILL_ALARM_MINUTES });
-      await save(job);
-      await addTxToHistory({...groupHistory(group),id:pending.id, tx:{...pending.tx, nonce:source.nonce + (gas.legs?.length ?? 1) - 1, gas:gas.gasLimit,
-        maxFeePerGas:gas.maxFeePerGas,maxPriorityFeePerGas:gas.maxPriorityFeePerGas}, status:"processing", createdAt:started,
-        chainId:intent.chainId, chainName:pending.chainName, origin:pending.origin, favicon:pending.favicon,
-        parentBundleId:pending.parentBundleId,bundleIndex:pending.bundleIndex,
-        accountId:pending.accountId, accountType:pending.accountType, gasTank:job.meta, functionName});
+      const batch = signed.basePermit && pricing && typeof funds !== "bigint"
+        ? await prepareBaseRefill(q,signed.basePermit,funds,pricing) : undefined;
+      if (!!batch !== (intent.chainId === BASE)) throw Error("Refill route changed");
+      const started = Date.now();
+      const job: Job = {
+        refund:q.refundCurrency ? {chainId:intent.chainId,recipient:intent.recipient,currency:q.refundCurrency} : undefined,
+        tankSeedId: tank.group, deviceApproval:device?.raw, signedCalls, validBefore:q.validBefore,authorizationNonce:q.authorizationNonce,group, pending, gas, nonce:source.nonce, rpcUrl: source.rpcUrl, before:String(source.balance),
+        baseOp:batch?.hash, baseNonce:batch?.nonce, baseMaxFee:batch?.maxFee.toString(), debit:String(q.amount-q.gasCap), started, expiresAt: Math.min(started + APPROVAL_MS,group?.deadline ?? Infinity), requestId:q.requestId, step:"prepared",
+        meta: { stage:"refilling", tankName:tank.permission?.tankName, refillUsd:intent.usd, relayFeeUsd:formatUnits(q.fee,6),
+          tank:tank.address, wei:intent.wei } };
+      const lease = beginPendingRequestEffectLease(family(group),pending.id);
+      if (!lease) throw Error("Wallet reset");
       try {
-        await takeRequest(pending.id,group);
-      } catch (error) {
-        // A failed queue write leaves the request available for another review.
-        // If removal committed before a later effect failed, resolve its caller.
+        await chrome.alarms.create(key,{ periodInMinutes: REFILL_ALARM_MINUTES });
+        await save(job);
+        await addTxToHistory({...groupHistory(group),id:pending.id, tx:{...pending.tx, nonce:source.nonce + (gas.legs?.length ?? 1) - 1, gas:gas.gasLimit,
+          maxFeePerGas:gas.maxFeePerGas,maxPriorityFeePerGas:gas.maxPriorityFeePerGas}, status:"processing", createdAt:started,
+          chainId:intent.chainId, chainName:pending.chainName, origin:pending.origin, favicon:pending.favicon,
+          parentBundleId:pending.parentBundleId,bundleIndex:pending.bundleIndex,
+          accountId:pending.accountId, accountType:pending.accountType, gasTank:job.meta, functionName});
         try {
-          if (group?.review.kind === "crossDapp") {
-            // failCross leaves callers alone if the draft is still staged.
-            await failOriginal(pending.id,"Request handoff failed",observation(job));
-          } else if (!await stillPending(pending.id,group)) {
-            await failOriginal(pending.id,"Request handoff failed",{batch:group?.review.kind === "batch"});
+          await assertTank(tank);
+          await takeRequest(pending.id,group);
+        } catch (error) {
+          // A failed queue write leaves the request available for another review.
+          // If removal committed before a later effect failed, resolve its caller.
+          try {
+            if (group?.review.kind === "crossDapp") {
+              // failCross leaves callers alone if the draft is still staged.
+              await failOriginal(pending.id,"Request handoff failed",observation(job));
+            } else if (!await stillPending(pending.id,group)) {
+              await failOriginal(pending.id,"Request handoff failed",{batch:group?.review.kind === "batch"});
+            }
+          } finally {
+            await discardUnbroadcastTx(pending.id,{tank:tank.address,started});
           }
-        } finally {
-          await discardUnbroadcastTx(pending.id,{tank:tank.address,started});
+          throw error;
         }
+      } catch (error) {
+        lease.release();
+        await forget(job);
         throw error;
       }
-    } catch (error) {
-      lease.release();
-      await forget(job);
-      throw error;
-    }
-    const check = async () => {
-      await assertTank(tank);
-      const auth = group?.review.kind === "crossDapp" ? {authorized:await authorizeCross(group.review)}
-        : await validatePendingRequestAuthorization(group ? "batchTransaction" : "transaction",group?.batch ?? pending);
-      if (!auth.authorized || await stillPending(pending.id,group) || Date.now() >= Math.min(job.expiresAt,q.expiresAt)) throw Error("Expired");
-    };
-    void drive(job,lease,async () => {
-      await check();
-      if (batch) {
-        await batch.submit(async () => {
-          await save({...job,step:"submitted"});
-          await check();
-          return () => {
-            assertCurrentMasterAuthorization(tank.epoch);
-            if (Date.now() >= Math.min(job.expiresAt,q.expiresAt)) throw Error("Expired");
-          };
-        });
+      // The signed job now owns this request. Later permission edits affect new
+      // refills only. Never look up a replacement tank during submission.
+      const check = async () => {
+        await checkRefillSource(tank.accountId, tank.group);
+        assertCurrentMasterAuthorization(tank.epoch);
+        const auth = group?.review.kind === "crossDapp" ? {authorized:await authorizeCross(group.review)}
+          : await validatePendingRequestAuthorization(group ? "batchTransaction" : "transaction",group?.batch ?? pending);
+        if (!auth.authorized || await stillPending(pending.id,group) || Date.now() >= Math.min(job.expiresAt,q.expiresAt)) throw Error("Expired");
+      };
+      void drive(job,lease,async () => {
+        await check();
+        if (batch) {
+          await batch.submit(async () => {
+            await save({...job,step:"submitted"});
+            await check();
+            return () => {
+              assertCurrentMasterAuthorization(tank.epoch);
+              if (Date.now() >= Math.min(job.expiresAt,q.expiresAt)) throw Error("Expired");
+            };
+          });
+          job.step = "submitted";
+          return;
+        }
+        if (!signed.authorization || !signed.funding) throw Error("Missing authorization");
+        await postPermit(q.requestId,"multicall-authorization",signed.authorization);
+        await check();
+        await save({...job,step:"submitted"});
+        await check();
         job.step = "submitted";
-        return;
-      }
-      if (!signed.authorization || !signed.funding) throw Error("Missing authorization");
-      await postPermit(q.requestId,"multicall-authorization",signed.authorization);
-      await check();
-      await save({...job,step:"submitted"});
-      await check();
-      job.step = "submitted";
-      await postPermit(q.requestId,"eip3009",signed.funding);
-    }).catch(() => { /* Alarm reconciles uncertain outcomes without resubmission. */ });
-    return {success:true};
+        await postPermit(q.requestId,"eip3009",signed.funding);
+      }).catch(() => { /* Alarm reconciles uncertain outcomes without resubmission. */ });
+      return {success:true};
+    });
   });
 }

@@ -3,8 +3,8 @@ import { GAS_TANK_QUOTE_URL, RELAY_API_BASE as relay } from "@/constants/externa
 import type { Hex } from "viem";
 import { isHash, type RefillIntent } from "./relayPolicy";
 
-async function json(url: string, body?: object) {
-  const {response, data} = await fetchJsonBounded(url, { redirect: "error", credentials: "omit", cache: "no-store",
+async function json(url: string, body?: object, signal?: AbortSignal) {
+  const {response, data} = await fetchJsonBounded(url, { signal, redirect: "error", credentials: "omit", cache: "no-store",
     ...(body && { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify(body) }) }, {timeoutMs:12000, maxBytes:65536});
   if (url === GAS_TANK_QUOTE_URL && response.status === 422 &&
@@ -14,9 +14,9 @@ async function json(url: string, body?: object) {
   return data;
 }
 
-export function relayQuote(intent: RefillIntent): Promise<unknown> {
+export function relayQuote(intent: RefillIntent, signal: AbortSignal): Promise<unknown> {
   return json(GAS_TANK_QUOTE_URL, { user: intent.tank, recipient: intent.recipient,
-    destinationChainId: intent.chainId, amount: intent.wei });
+    destinationChainId: intent.chainId, amount: intent.wei }, signal);
 }
 
 // Send directly to Relay. Do not pass permits through WalletChan or follow

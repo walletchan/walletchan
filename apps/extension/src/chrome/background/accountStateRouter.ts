@@ -127,7 +127,7 @@ export function createBackgroundAccountStateMessageRouter(
           sendResponse({ success: false });
           return { handled: true, keepChannelOpen: false };
         }
-        void dependencies.getGasTankBalance(message.accountId, message.forReview === true).then(
+        void dependencies.getGasTankBalance(message.accountId, message.forReview === true, message.tankId).then(
           sendResponse, error => sendResponse({ success: false, error:tankError(error,"Couldn’t complete the Gas Tank request. Try again.") }),
         );
         return HANDLED_ASYNC;

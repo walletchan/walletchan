@@ -8,6 +8,7 @@ export interface GasTankHistoryMeta {
   refundNative?: string;
   refundUsdc?: string;
   tank?: string;
+  tankName?: string;
   wei?: string;
   refillUsd: string;
   baseGasUsd?: string;

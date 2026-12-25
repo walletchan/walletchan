@@ -269,8 +269,8 @@ export default function TransactionMeta({
               cursor="pointer" listStyleType="none" borderRadius="lg" _hover={{ bg: "surface.raisedHover" }}>
               <ChevronRightIcon className="refill-chevron" boxSize={4} color="fg.secondary" aria-hidden />
               <Box color="accent.highlight" display="flex"><GasPumpIcon /></Box>
-              <Text as="span" fontWeight="600" letterSpacing="-0.15px">
-                Refill ${tx.gasTank.refillUsd} {nativeSym} on {tx.chainName} from Gas&nbsp;Tank
+              <Text as="span" overflowWrap="anywhere" minW={0} fontWeight="600" letterSpacing="-0.15px">
+                Refill ${tx.gasTank.refillUsd} {nativeSym} on {tx.chainName} from {tx.gasTank.tankName ?? "Gas Tank"}
               </Text>
               {tx.gasTank.stage !== "refilling" && tx.gasTank.stage !== "delayed" && tx.gasTank.stage !== "failed" && (
                 <CheckIcon boxSize="10px" aria-label="Delivered" color="status.success.fg" />

@@ -8,7 +8,8 @@ stay visible and disabled.
 and the five-attempt allowance;
 `hooks/useFeePaymentOptions.ts` owns background option discovery and one automatic
 fee selection per exact request. With insufficient native gas, an eligible
-Gas Tank gets first priority. Wait for its balance before selecting an ERC-20.
+assigned Gas Tank gets first priority. Manual selection by an unassigned sender
+opens TankConsent. Keep the existing payment method until Allow succeeds. Wait for its balance before selecting an ERC-20.
 Skip a tank below the configured minimum or with an unreadable balance.
 If the full quote exceeds the balance, only an automatically selected tank
 can switch to a funded token. Manual choices win. `model/automaticFeeToken.ts` is the pure

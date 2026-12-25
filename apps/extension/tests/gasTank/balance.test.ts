@@ -29,7 +29,7 @@ test("Base balance reviews use one authorized balanceOf call and execution verif
   authorized = true;
   assert.equal(await read(), 24820000n);
   assert.deepEqual(methods, ["eth_chainId", "eth_chainId", "eth_chainId", "eth_call"]);
-  const tank = { address: owner, epoch: "open", accountId: "a", group: "seed" } as const;
+  const tank = { address: owner, epoch: "open", accountId: "a", group: "seed", index: 0 } as const;
   const recheck = async () => {};
   const display = () => readTankUsdc(owner, recheck, { tank, kind: "display" });
   const picker = () => readTankUsdc(owner, recheck, { tank, kind: "picker" });

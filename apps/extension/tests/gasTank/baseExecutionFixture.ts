@@ -20,7 +20,7 @@ export async function exerciseBase(t:import("node:test").TestContext, device:boo
   const harness = createChromeStorageHarness({
     sync:{activeAccountId:"a",autoLockTimeout:60000,networksInfo:{
       Base:{chainId:8453,hidden:true,rpcUrl:"https://base.example"}}},
-    local:{gasTankSmallRefill:true,accounts:[{id:"a",type:pending.accountType,address:owner.address,...(device && {deviceId:"test",hdPath:"m/44'/60'/0'/0/0",hdIndex:0})}],
+    local:{accounts:[{id:"a",type:pending.accountType,address:owner.address,...(device && {deviceId:"test",hdPath:"m/44'/60'/0'/0/0",hdIndex:0})}],
       seedGroups:[{id:"s",accountCount:1}],pendingTxRequests:[pending]},
   });
   Object.assign(globalThis,{indexedDB:new IDBFactory(),IDBKeyRange});
@@ -167,6 +167,13 @@ export async function exerciseBase(t:import("node:test").TestContext, device:boo
   const {handleConfirmTransactionAsyncLedger:confirmDevice}=await import("../../src/chrome/ledger/transactionExecution");
   const gas={gasLimit:"100000",maxFeePerGas:"20000000",maxPriorityFeePerGas:"1000000"};
   const submitDevice=(id:string)=>confirmDevice(pending.id,"",undefined,"transfer",gas,false,4,"native",undefined,id);
+  const { selectTankSeed } = await import("../../src/chrome/gasTank/selection");
+  await assert.rejects(quoteRefill(pending.id), /permission required/);
+  await assert.rejects(quoteRefill(pending.id, undefined, "1", true), /permission required/);
+  assert.equal(relayCalls,0);
+  await selectTankSeed({action:"permissions",version:null,changes:[
+    {accountId:"a",address:owner.address,tank:{group:"s",index:0}},
+  ]});
   if (device) {
     const first=await quoteRefill(pending.id);
     assert.ok("quoteId" in first);
@@ -187,7 +194,7 @@ export async function exerciseBase(t:import("node:test").TestContext, device:boo
   const client = await getGasClient(8453);
   assert.ok(client);
   if (!device) {
-    const {saveRefillSize} = await import("../../src/chrome/gasTank/refillPreference");
+    const { saveRefillSize } = await import("./preferences");
     await saveRefillSize("0.25");
     tooSmall = true;
     const retry = await quoteRefill(pending.id, undefined, "1", true);

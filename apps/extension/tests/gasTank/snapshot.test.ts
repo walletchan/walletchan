@@ -20,7 +20,7 @@ function fixture() {
   const state = { current: "a", master: true, group: "seed", type: "seedPhrase",
     compromised: false, backupPending: false, decryptions: 0, reads: 0 };
   const deps = {
-    selectedTankSeed: async () => "seed",
+    readRegistry: async () => ({active:{group:"seed",index:0},entries:[]}),
     getActiveAccountId: async () => state.current,
     getAccountById: async () => ({ type: state.type, seedGroupId: state.group, compromised: state.compromised }),
     getSeedGroups: async () => [{ id: state.group, backupPending: state.backupPending }],
@@ -89,6 +89,9 @@ test("local signers share the selected seed across account switches and backup c
   deps.getSeedGroups=async()=>["pending","seed","second"].map((id,createdAt)=>({
     id, createdAt, backupPending:id==="pending" && pending,
   }));
+  await assert.rejects(resolveTank("a",deps as never),/Seed changed/);
+  const registry = await deps.readRegistry();
+  deps.readRegistry = async () => ({...registry,verifiedGroups:["pending","seed","second"]});
   for (state.type of ["seedPhrase","privateKey","ledger","trezor","gridplus","keycardShell"]) {
     const tank=await resolveTank("a",deps as never);
     assert.equal(tank.group,"seed");

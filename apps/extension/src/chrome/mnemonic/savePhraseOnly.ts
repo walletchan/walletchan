@@ -2,7 +2,7 @@
 import { addSeedGroup, getSeedGroups, removeSeedGroup } from "../accountStorage";
 import { resolveMasterMnemonicAccess } from "./masterAccess";
 import { generateNewMnemonic, normalizeMnemonicForPersistence } from "./derivation";
-import { getMnemonic, storeMnemonic } from "./operations";
+import { getMnemonic, removeMnemonic, storeMnemonic } from "./operations";
 import { assertCurrentMasterAuthorization } from "../masterAuthorization";
 import { WALLET_SECRET_OPERATION_LOCK_KEY, withStorageLock } from "../storageLock";
 export async function saveSeedPhraseOnly(input: { generate: boolean; mnemonic: string }, onlyIfEmpty = false) {
@@ -26,12 +26,20 @@ export async function saveSeedPhraseOnly(input: { generate: boolean; mnemonic: s
       }
     }
     const group = await addSeedGroup(undefined, access.authEpoch, input.generate);
+    let stored = false;
     try {
       await storeMnemonic(group.id, mnemonic, access.mnemonicKey ? { kind: "mnemonic-key", ...access.mnemonicKey } :
         { kind: "password", password: access.password! }, access.authEpoch);
+      stored = true;
       assertCurrentMasterAuthorization(access.authEpoch);
+      const {registerTankSeed} = await import("../gasTank/seedIdentity");
+      await registerTankSeed(group.id,!input.generate,access);
       chrome.runtime.sendMessage({ type: "accountsUpdated" }).catch(() => {});
       return group;
-    } catch (error) { await removeSeedGroup(group.id, access.authEpoch); throw error; }
+    } catch (error) {
+      if (stored) await removeMnemonic(group.id);
+      await removeSeedGroup(group.id, access.authEpoch);
+      throw error;
+    }
   });
 }

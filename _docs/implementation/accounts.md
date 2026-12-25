@@ -14,12 +14,23 @@ message type, signing path, or reveal permission changes.
 
 ## Gas Tank funding, refills, recovery and withdrawals
 
-One active Gas Tank serves seed accounts, imported private keys and hardware wallets.
+Each seed supports multiple indexed Gas Tanks. Browsing selects the tank for management.
+Refills require one explicit local assignment per EVM address across chains.
+Seed accounts, imported keys and hardware wallets use their assigned tank even
+when viewing another. Names, permissions and refill preferences are local.
 First top up creates a phrase when none exists, uses a sole phrase directly, or
 offers a choice for an empty tank with no activity. Backup reminders never block use.
-Settings → Gas Tank switches the active phrase without moving funds. Each derived
+Home and Settings → Gas Tank share creation, renaming and account access.
+Switching the viewed tank leaves funds and permissions unchanged. Unassigned
+senders see a consent drawer before their first refill quote. Cancel preserves
+the prior payment method. Moving a member requires explicit confirmation. Each derived
 address has its own balance and recent activity. Restoring the same phrase recovers
 the address and funds. History is local and subject to normal retention. Base may be hidden in Networks.
+
+Top up and Withdraw default to the first eligible member in wallet order, or
+start unselected. Non-member addresses get a linkability warning. Only explicit
+consent adds or moves a member. A non-member swap or bridge needs Continue
+before the provider sees both endpoints.
 
 The funding account can differ from the active account. Changing
 the payer or asset keeps the same Gas Tank destination. Base USDC goes
@@ -65,9 +76,11 @@ This persists independently of the selected ordinary account.
 
 To recover independently, use an offline BIP39/BIP32 tool supporting custom
 Ethereum paths. Use the original 12 words, empty BIP39 passphrase and exact
-path `m/44'/60'/1195463508'/1'/0'` (all hardened). In ethers v6 the equivalent
+path `m/44'/60'/1195463508'/1'/index'` (all hardened). For the first tank this
 is `HDNodeWallet.fromPhrase(phrase, "", "m/44'/60'/1195463508'/1'/0'").address`.
-Check native USDC on Base at that address. Ordinary transfers from an
+Check native USDC on Base. The worker supports explicit recovery by index
+and discovery in pages of up to ten independent balance reads. Discovery skips
+empty addresses and never switches the active tank. Ordinary transfers from an
 independently recovered wallet require Base ETH. Keep the phrase offline.
 
 ## Account Types

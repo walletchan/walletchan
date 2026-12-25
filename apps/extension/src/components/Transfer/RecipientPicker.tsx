@@ -1,6 +1,6 @@
 import { AddIcon, CheckIcon } from "@chakra-ui/icons";
 import { HStack, IconButton, usePrefersReducedMotion } from "@chakra-ui/react";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import type { AddressContact } from "@/chrome/contactBook/repository";
 import type { Account } from "@/chrome/types";
 import { AccountAvatar } from "@/components/AccountIdentity";
@@ -22,6 +22,7 @@ import type { TransferRecipient } from "./hooks/useTransferRecipient";
 import { getAccountTypeLabel } from "./formatting";
 
 interface RecipientPickerProps {
+  groups?: { label: string; accounts: Account[]; marker?: ReactNode }[];
   title?: string;
   focusSearch?: boolean;
   accounts: Account[];
@@ -43,6 +44,7 @@ interface RecipientPickerProps {
 }
 
 export function RecipientPicker({
+  groups,
   title = "Contacts",
   focusSearch,
   accounts,
@@ -103,11 +105,9 @@ export function RecipientPicker({
         />
       )}
     >
-      {accounts.length > 0 && (
-        <FullScreenPickerGroup
-          label="My wallets"
-        >
-          {accounts.map((account) => {
+      {accounts.length > 0 && (groups ?? [{label:"My wallets", accounts, marker:undefined}]).map(group => (
+        <FullScreenPickerGroup key={group.label} label={group.label}>
+          {group.accounts.map((account) => {
             const ensAvatar = getAccountEnsAvatar(account);
             const displayName = getAccountDisplayName(account);
             const addressLabel = truncateAddress(account.address);
@@ -124,6 +124,7 @@ export function RecipientPicker({
                 isSelected={isSelected}
                 onClick={() => onSelect(account)}
               >
+                {group.marker}
                 <ListItemMedia>
                   <AccountAvatar
                     account={account}
@@ -154,7 +155,7 @@ export function RecipientPicker({
             );
           })}
         </FullScreenPickerGroup>
-      )}
+      ))}
       <AddressContactList
         contacts={contacts}
         allContacts={allContacts}
@@ -173,12 +174,14 @@ export function RecipientPicker({
 }
 
 /** Send and Rescue share the same wallet, contact and search actions. */
-export function TransferRecipientPicker({ recipientState, focusSearch }: {
+export function TransferRecipientPicker({ recipientState, focusSearch, groups }: {
+  groups?: RecipientPickerProps["groups"];
   recipientState: TransferRecipient;
   focusSearch?: boolean;
 }) {
   return (
     <RecipientPicker
+      groups={groups}
       focusSearch={focusSearch}
       accounts={recipientState.filteredRecipientAccounts}
       contacts={recipientState.filteredRecipientContacts}

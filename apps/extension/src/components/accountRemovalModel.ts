@@ -37,7 +37,7 @@ export function getAccountRemovalCopy(
           description: "This is the last account linked to this seed phrase.",
           warningTitle: "Your seed phrase will also be deleted.",
           warningDescription:
-            "Back it up before continuing. Without it, you cannot restore this account or derive more accounts from this phrase.",
+            "Back it up first. Without it, you cannot restore this account or its Gas Tanks. Removing the phrase also clears their permissions.",
           caution: "",
           actionLabel: "Continue",
           loadingLabel: "Deleting…",

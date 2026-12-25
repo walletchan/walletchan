@@ -74,7 +74,7 @@ export function GasTankGuide({ inline = false, createsSeed }: { inline?: boolean
         </HStack>
         <HStack spacing={3}>
           <Flex w="22px" flexShrink={0} justify="center">
-            <InfoOutlineIcon aria-hidden boxSize={3.5} />
+            <InfoOutlineIcon aria-hidden boxSize={3.5} color="accent.highlight" />
           </Flex>
           <Text fontSize="xs">Using the same Gas Tank for multiple addresses can link them on the blockchain.</Text>
         </HStack>
@@ -141,17 +141,17 @@ function ActivityAmount({ row }: { row: Entry }) {
 
 const pendingLabels = { bridge: "Bridging", swap: "Swapping", direct: "Pending", verifying: "Verifying broadcast" };
 
-export function TransactionDetails({ row }: { row: Entry }) {
+export function TransactionDetails({ row, tankName }: { row: Entry; tankName?: string }) {
   const { gas, delta, account, pending } = row;
   const amount = Math.abs(delta);
   if (delta < 0 && !gas) {
     const value = row.withdrawn ?? amount.toFixed(2);
-    return <WithdrawalReceipt amount={value} recipient={row.destination ?? account}
+    return <WithdrawalReceipt tankName={tankName} amount={value} recipient={row.destination ?? account}
       status={row.outcome ? "failed" : row.pending ? "pending" : "success"}
       txHash={row.hash}
       fee={row.fee} />;
   }
-  const tank = <GasTankLabel />;
+  const tank = <GasTankLabel name={tankName} />;
   const tx = gas ?? { chainId: 8453, network: "Base", destinationHash: row.hash };
   const refundChain = gas && row.refund ? gas.chainId : row.sourceChainId;
   const refundExplorer = refundChain && getChainConfig(refundChain).explorer;
@@ -238,12 +238,12 @@ export function TankOverview({ display, recent, start, select, canWithdraw, refi
         <Button variant="brand" leftIcon={<AddIcon boxSize={3}/>} isDisabled={disabled} onClick={()=>start(false)}>Top up</Button>
         <Button variant="secondary" leftIcon={<ArrowUpIcon boxSize={5}/>} isDisabled={!canWithdraw} onClick={()=>start(true)}>Withdraw</Button>
       </Flex>
+      {refill}
       {showGuide && (
         <Box borderTopWidth="1px" borderColor="border.subtle" pt={2} sx={{ "@media (max-height: 570px)": { pt: 0 } }}>
           <GasTankGuide inline createsSeed={createsSeed} />
         </Box>
       )}
-      {refill}
       {recent.length > 0 && (
         <Box>
           <Text {...label} mb={2}>Recent activity</Text>

@@ -8,6 +8,10 @@ import { refillKey } from "./refillKey";
 
 // A new browser session can only settle history, never authorize a send.
 export async function reconcileDetached(entry: Observation) {
+  if (entry.step !== "broadcasting" && entry.reservation) {
+    delete entry.reservation;
+    await checkpoint(entry);
+  }
   await clearUnsent(entry);
   await interruptSequence(entry);
   const row = await getTxById(entry.id);

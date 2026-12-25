@@ -12,9 +12,7 @@ const card = {
 };
 
 export function RefillSetting({ amount, open }: { amount: string; open: () => void }) {
-  return <Box {...card}>
-    <Row showChevron title="Refill per transaction" end={"$" + amount} click={open} />
-  </Box>;
+  return <Row showChevron title="Refill per transaction" end={"$" + amount} click={open} />;
 }
 
 export function RefillAmount({ amount, onSelect }: {

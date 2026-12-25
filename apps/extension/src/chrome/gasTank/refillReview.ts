@@ -5,7 +5,7 @@ import { simulateSequence } from "./sequence";
 import { maximumGasCost, type GroupGas, canRefill as eligible, refillCoverage, groupValue, type GroupReview } from "@/constants/gasTank";
 import { checkSplit } from "./groupExecution";
 import { prepareGroup, validateGroup, type Group } from "./groupReview";
-import { tankBusy } from "./refillJournal";
+import { senderBusy, tankBusy } from "./refillJournal";
 import { hasNativeSessionStorage } from "../session/storage";
 import { formatUnits, getAddress } from "viem";
 import { getStoredResolvedChainById } from "@/lib/chains";
@@ -20,6 +20,8 @@ import { refillUnits, verifyRelayQuote, type RefillIntent } from "./relayPolicy"
 import { baseGasCap, verifyBaseQuote } from "./baseQuote";
 import { BASE } from "./policy";
 import { relayQuote } from "./relay";
+import { refillPermission, withQuoteSignal } from "./permissions";
+import { withStorageLock, WALLET_SECRET_OPERATION_LOCK_KEY } from "../storageLock";
 import { refillSize } from "./refillPreference";
 
 export async function validateOriginal(p: PendingTxRequest, gas: GroupGas, nonce: number | undefined,
@@ -101,23 +103,29 @@ function refillOutput(cents: bigint, scaled: bigint) {
     wei:String((cents*scale + scaled - 1n)/scaled)};
 }
 
-async function prepare(txId: string, review?:GroupReview, maximum="0", automatic=false) {
+async function resolveRequest(txId: string, review?: GroupReview) {
   if (!hasNativeSessionStorage() || !chrome.alarms) throw Error("Unavailable");
   const prepared = review && await prepareGroup(txId,review);
   const pending = prepared ? prepared.pending : await getPendingTxRequestById(txId);
   if (!pending || !eligible(pending)) throw Error("Unavailable");
   const recipient = getAddress(pending.tx.from);
   if (getAddress(pending.accountAddress!) !== recipient) throw Error("Sender changed");
+  const permission = await refillPermission(pending.accountId!, recipient);
+  return { txId, prepared, pending, recipient, permission };
+}
+
+async function prepare(request: Awaited<ReturnType<typeof resolveRequest>>, maximum: string, automatic: boolean) {
+  const { txId, prepared, pending, recipient, permission } = request;
   const chainId = pending.tx.chainId;
   const [chain, client] = await Promise.all([getStoredResolvedChainById(chainId), getGasClient(chainId)]);
   if (!chain || (chain.hidden && chainId !== BASE) || chain.isCustom) throw Error("Network unavailable");
   if (!client) throw Error("Network changed");
   // Price the request's configured chain. validateOriginal checks the live
   // destination RPC before the refill is authorized and before broadcast.
-  const tank = await resolveTank(pending.accountId!);
-  if (await tankBusy(tank.address)) throw Error("Refill pending");
+  const tank = await resolveTank(pending.accountId!, undefined, permission);
+  if (await senderBusy(recipient,chainId) || await tankBusy(tank.address)) throw Error("Refill pending");
   const [nativeBalance, price, floor, balance] = await Promise.all([
-    refillBalance(client, chainId, recipient), fetchNativePrice(chainId), refillSize(),
+    refillBalance(client, chainId, recipient), fetchNativePrice(chainId), refillSize(tank),
     readTankUsdc(tank.address, () => assertTank(tank), { tank, kind: "quote" }),
   ]);
   if (!balance || (automatic && balance < refillUnits(floor))) throw Error("Empty tank");
@@ -129,11 +137,17 @@ async function prepare(txId: string, review?:GroupReview, maximum="0", automatic
   let intent: RefillIntent = { tank: tank.address, recipient, chainId, wei, usd };
   let raw: unknown;
   for (let attempt = 0; ; attempt++) {
-    await assertTank(tank);
     if (await tankBusy(tank.address)) throw Error("Refill pending");
-    if (Date.now() >= (prepared?.group.deadline ?? Infinity)) throw Error("Swap quote expired");
     try {
-      raw = await relayQuote(intent);
+      // Serialize the last permission check and dispatch against grant edits.
+      // Release the lock immediately, without waiting for the HTTP response.
+      const { response } = await withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {
+        if (await senderBusy(recipient,chainId)) throw Error("Refill pending");
+        await assertTank(tank);
+        if (Date.now() >= (prepared?.group.deadline ?? Infinity)) throw Error("Swap quote expired");
+        return { response: withQuoteSignal(permission.revision, signal => relayQuote(intent, signal)) };
+      });
+      raw = await response;
       break;
     } catch (error) {
       if (!(error instanceof Error) || error.message !== "Refill too small" || attempt >= 2) throw error;
@@ -155,10 +169,11 @@ const loading = new Map<string, Promise<RefillReview>>();
 
 export async function quoteRefill(id: string, review?:GroupReview, maximum="0", automatic=false) {
   if (typeof id !== "string" || !id) return { success: false };
-  const key = JSON.stringify([id,review,maximum,automatic]);
+  const request = await resolveRequest(id, review);
+  const key = JSON.stringify([id, review, maximum, automatic, request.permission]);
   let task = loading.get(key);
   if (!task) {
-    task = prepare(id,review,maximum,automatic).finally(() => loading.delete(key));
+    task = prepare(request, maximum, automatic).finally(() => loading.delete(key));
     loading.set(key, task);
   }
   const q = await task.catch(error => {
@@ -170,7 +185,7 @@ export async function quoteRefill(id: string, review?:GroupReview, maximum="0", 
   for (const [key, review] of reviews) if (review.expiresAt <= Date.now()) reviews.delete(key);
   if (reviews.size >= 24) reviews.delete(reviews.keys().next().value!);
   reviews.set(quoteId,q);
-  return { success: true, quoteId, enlarged:q.floor !== q.intent.usd, maximum:q.maximum, expiresAt: q.expiresAt, usd: q.intent.usd,
+  return { success: true, quoteId, tankName:q.tank.permission?.tankName, enlarged:q.floor !== q.intent.usd, maximum:q.maximum, expiresAt: q.expiresAt, usd: q.intent.usd,
     nativeBalance:q.nativeBalance.toString(), refillWei:q.intent.wei,
     baseGasCap: q.gasCap ? formatUnits(q.gasCap,6) : undefined, balance: formatUnits(q.balance,6), fee: formatUnits(q.fee,6), cost: formatUnits(q.amount,6) };
 }
@@ -183,7 +198,7 @@ export async function consumeRefill(id: string, pending: PendingTxRequest, group
   const q = reviews.get(id);
   reviews.delete(id);
   if (!q || JSON.stringify(q.group) !== JSON.stringify(group) || Date.now() >= q.expiresAt || JSON.stringify(q.pending) !== JSON.stringify(pending) ||
-      q.balance < q.amount || await refillSize() !== q.floor) throw Error("Refresh quote");
+      q.balance < q.amount || await refillSize(q.tank) !== q.floor) throw Error("Refresh quote");
   await assertTank(q.tank);
   return q;
 }

@@ -9,7 +9,7 @@ import { tankCredit } from "../../src/chrome/gasTank/fundingProof";
 const sender = "0xa7be5d390c714637AF25C0b1A819bBc0384f1D29";
 const receiver = "0x74Ec2c8A6094bD732f5Ae413fd804B7558c329bE";
 const router = "0xF42B70Ed731b64Acd0E91672BCB829Dfc813a826";
-const tank = { address: receiver, accountId: "a", group: "s", epoch: "e" } as const;
+const tank = { address: receiver, accountId: "a", group: "s", index: 0, epoch: "e" } as const;
 const input = { chainId: 8453, token: usdc, amount: "1234567", symbol: "USDC", slippageBps: 100 };
 const transfer = (to: typeof receiver | typeof sender) => ({
   address: usdc, topics: [toEventSelector("Transfer(address,address,uint256)"), padHex(sender), padHex(to)],

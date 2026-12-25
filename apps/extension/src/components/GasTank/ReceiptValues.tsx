@@ -3,8 +3,8 @@ import TokenLogo from "../TokenLogo";
 import { formatTokenAmount } from "@/lib/tokenFormatUtils";
 import { Fuel } from "./Fuel";
 
-export function GasTankLabel() {
-  return <HStack spacing={1}><Flex color="accent.highlight"><Fuel size="16px" /></Flex><Text>Gas Tank</Text></HStack>;
+export function GasTankLabel({name}: {name?:string}) {
+  return <HStack spacing={1}><Flex color="accent.highlight"><Fuel size="16px" /></Flex><Text minW={0} overflowWrap="anywhere">{name ?? "Gas Tank"}</Text></HStack>;
 }
 
 export function TokenAmount({ value, logo, nativeChainId }: { value: string; logo?: string | null; nativeChainId?: number }) {

@@ -1,3 +1,4 @@
+import type { Account } from "@/chrome/types";
 import { isHardwareAccountType } from "@/chrome/hardware/accountCapabilities";
 import type { DelegationReview } from "@/chrome/delegation/review";
 import type { ERC5792Call } from "@/chrome/erc5792Types";
@@ -7,9 +8,9 @@ import { bumpGasForEip7702Auth } from "@/chrome/gas/singlePolicy";
 
 import { refillDestination } from "@walletchan/shared/gasTank";
 
-// The active tank belongs to the wallet, independent of the paying account.
-export function tankSeedId(groups: readonly import("@/chrome/types").SeedGroup[] = [], selected?: unknown) {
-  return groups.find(group => group.id === selected)?.id ?? groups[0]?.id;
+export function eligibleTankAccount(account: Account | null | undefined): account is Account {
+  return !!account && !account.compromised && (account.type === "seedPhrase" ||
+    account.type === "privateKey" || isHardwareAccountType(account.type));
 }
 
 export function isTankBatchSigner(type: unknown): type is "seedPhrase" | "privateKey" {

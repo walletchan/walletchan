@@ -1,4 +1,4 @@
-import { GasTankSettings } from "../GasTank/TankSeeds";
+import { GasTankSettings } from "../GasTank/GasTankSettings";
 import ActivityExportSettings from "@/components/SignatureHistory/ActivityExportSettings";
 import { useState, useEffect, useRef, memo } from "react";
 import { useDisclosure } from "@chakra-ui/react";
@@ -243,7 +243,7 @@ function Settings({
   } else if (tab === "privacyRecovery") {
     body = <PrivacyRecoverySettings onBack={() => returnFromLeaf("privacyRecovery")} />;
   } else if (tab === "gasTank") {
-    body = <GasTankSettings onBack={() => returnFromLeaf("gasTank")} />;
+    body = <GasTankSettings accounts={accountsView.accounts} onBack={() => returnFromLeaf("gasTank")} />;
   } else if (tab === "appearance") {
     body = <AppearanceSettings onCancel={() => setTab("main")} />;
   } else if (tab === "addressBook" || tab === "connectedDapps") {

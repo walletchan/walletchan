@@ -223,7 +223,7 @@ test("Relay minimum errors explain the failed retry without echoing provider tex
     [429, "AMOUNT_TOO_LOW", /Too many quote requests/],
   ] as const) {
     globalThis.fetch = async () => Response.json({ errorCode: code, message: "provider text" }, {status});
-    await assert.rejects(relayQuote(intent), error => {
+    await assert.rejects(relayQuote(intent, new AbortController().signal), error => {
       const message = tankError(error, "fallback");
       assert.match(message, expected);
       assert.doesNotMatch(message, /provider text/);
@@ -232,19 +232,17 @@ test("Relay minimum errors explain the failed retry without echoing provider tex
   }
 });
 
-test("custom refill minimums preserve legacy choices and size quotes in whole cents", async t => {
+test("custom refill minimums size quotes in whole cents", async t => {
   const { createChromeStorageHarness } = await import("../helpers/chromeStorageHarness");
-  const storage = createChromeStorageHarness({});
-  t.after(() => storage.restore());
-  const { refillSize, saveRefillSize } = await import("../../src/chrome/gasTank/refillPreference");
+  const storage = createChromeStorageHarness({ local: { seedGroups: [{id:"s"}] } });
+  const cache = await import("../../src/chrome/sessionCache");
+  cache.setCachedPasswordType("master");
+  cache.setCachedPasswordDirect("synthetic-master");
+  t.after(() => { cache.clearInMemoryAuthCache(); storage.restore(); });
+  const { saveRefillSize } = await import("./preferences");
+  const { refillSize } = await import("../../src/chrome/gasTank/refillPreference");
   const { sizeRefill } = await import("../../src/chrome/gasTank/refillReview");
   assert.equal(await refillSize(), "0.50");
-  await chrome.storage.local.set({ gasTankSmallRefill: false });
-  assert.equal(await refillSize(), "1.00");
-  await chrome.storage.local.set({ gasTankSmallRefill: true });
-  assert.equal(await refillSize(), "0.50");
-  await chrome.storage.local.set({ gasTankRefillUsd: "0.01" });
-  assert.equal(await refillSize(), "0.10");
   assert.equal(await saveRefillSize(".1"), "0.10");
   assert.equal(refillUnits(await refillSize()), 100000n);
   assert.equal(await saveRefillSize("002.5"), "2.50");

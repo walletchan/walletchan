@@ -1,3 +1,5 @@
+import { FundingPrivacy, MemberDot } from "./FundingPrivacy";
+import { fundingSections, type FundingGroup } from "./members";
 import { useEffect, useRef, useState } from "react";
 import { Button, Flex, HStack, Image, Stack, Text } from "@chakra-ui/react";
 import { formatUnits, parseUnits, zeroAddress } from "viem";
@@ -18,13 +20,13 @@ type Quote = {
 };
 const usdc = (amount: bigint | string) => formatUnits(BigInt(amount), 6);
 
-export function Withdrawal({ seedId, accountId, accounts, balance, back, submitted, initialAmount = "" }: {
-  seedId?: string; accountId: string; accounts: Account[]; balance: bigint; back: () => void; initialAmount?: string; submitted: (amount?: string, recipient?: string, fee?: string) => void;
+export function Withdrawal({ tankName, group, tankId, accountId, accounts, balance, back, submitted, initialAmount = "" }: {
+  tankName?: string; group: FundingGroup; tankId?: string; accountId: string; accounts: Account[]; balance: bigint; back: () => void; initialAmount?: string; submitted: (amount?: string, recipient?: string, fee?: string) => void;
 }) {
-  const recipient = useTransferRecipient({ accounts, fromAddress: "", chainId: 8453, allowInteroperableNames: true });
+  const recipient = useTransferRecipient({ accounts, initialRecipient: group.first?.address, fromAddress: "", chainId: 8453, allowInteroperableNames: true });
   const to = recipient.resolvedAddress;
-  const ready = !!to && to !== zeroAddress && recipient.isValid && !recipient.isResolving &&
-    !recipient.networkMismatch && !recipient.isCheckingRecipientKind &&
+  const resolved = !!to && to !== zeroAddress && recipient.isValid && !recipient.isResolving && !recipient.networkMismatch;
+  const ready = resolved && !recipient.isCheckingRecipientKind &&
     (!recipient.isRecipientContract || recipient.acknowledgeContract);
   const [input, setInput] = useState(initialAmount);
   const [retry, setRetry] = useState(0);
@@ -34,7 +36,10 @@ export function Withdrawal({ seedId, accountId, accounts, balance, back, submitt
   const max = input === "max";
   const units = /^\d{1,18}(?:\.\d{0,6})?$/.test(input) ? parseUnits(input, 6) : 0n;
   const valid = max || (units > 0n && units < balance);
-  const key = ready && valid ? JSON.stringify([accountId, to, input, retry]) : "";
+  const [allowed, allow] = useState<string>();
+  const route = JSON.stringify([tankId, accountId, to?.toLowerCase(), group.version]);
+  const needsConsent = resolved && !group.has(to) && route !== allowed;
+  const key = ready && valid && !needsConsent ? JSON.stringify([tankId, accountId, to, input, retry]) : "";
   const state = result?.key === key ? result : undefined;
   const quote = state?.quote;
   const estimating = !!key && !state;
@@ -47,7 +52,7 @@ export function Withdrawal({ seedId, accountId, accounts, balance, back, submitt
     const timer = setTimeout(async () => {
       try {
         const response = await chrome.runtime.sendMessage({
-          type: "gasTankWithdrawal", action: "quote", seedId, accountId, recipient: to,
+          type: "gasTankWithdrawal", action: "quote", tankId, accountId, recipient: to,
           amount: max ? "max" : units.toString(),
         });
         if (!current) return;
@@ -62,7 +67,7 @@ export function Withdrawal({ seedId, accountId, accounts, balance, back, submitt
       }
     }, max ? 0 : 200);
     return () => { current = false; clearTimeout(timer); clearTimeout(expiry); };
-  }, [accountId, key, max, to, units, seedId]);
+  }, [accountId, key, max, to, units, tankId]);
 
   async function confirm() {
     if (!quote || busy.current || Date.now() >= quote.expiresAt) return;
@@ -83,7 +88,8 @@ export function Withdrawal({ seedId, accountId, accounts, balance, back, submitt
     }
   }
 
-  if (recipient.isRecipientPickerOpen) return <TransferRecipientPicker recipientState={recipient} />;
+  if (recipient.isRecipientPickerOpen) return <TransferRecipientPicker recipientState={recipient}
+    groups={fundingSections(recipient.filteredRecipientAccounts, group, <MemberDot/>)} />;
   const amount = max ? BigInt(quote?.amount ?? 0) : units;
   const available = quote ? BigInt(quote.balance) : balance;
   return <AppScreen>
@@ -92,6 +98,7 @@ export function Withdrawal({ seedId, accountId, accounts, balance, back, submitt
       <Stack spacing={3} fontSize="sm" pointerEvents={sending ? "none" : "auto"}>
         <RecipientSection label="Withdraw to" chooserPlacement="field" recipientState={recipient}
           explorerUrl={getChainConfig(8453).explorer ?? ""} />
+        {resolved && <FundingPrivacy key={to} group={group} address={to}/>}
         {recipient.networkMismatch && <Text role="alert">Choose a recipient on Base.</Text>}
         <Stack bg="surface.raised" borderWidth="1px" borderColor="border.default" borderRadius="xl" p={3}>
           <HStack>
@@ -121,12 +128,13 @@ export function Withdrawal({ seedId, accountId, accounts, balance, back, submitt
       </Stack>
     </ScreenBody>
     <StickyActionBar summary={<Stack spacing={1} fontSize="sm">
-      <Flex justify="space-between"><Text color="fg.secondary">Signing with</Text>Gas Tank</Flex>
+      <Flex justify="space-between" gap={3}><Text flexShrink={0} color="fg.secondary">Signing with</Text><Text overflowWrap="anywhere" textAlign="right">{tankName ?? "Gas Tank"}</Text></Flex>
       <Flex justify="space-between" align="center">
         <Text color="fg.secondary">Maximum network fee</Text>
         {estimating ? <LoadingDots color="fg.muted" /> : <Text>{quote ? usdc(quote.fee) + " USDC" : "—"}</Text>}
       </Flex>
     </Stack>} secondaryAction={<Button variant="secondary" isDisabled={sending} onClick={back}>Cancel</Button>}
-      primaryAction={<Button variant="brand" isLoading={sending} isDisabled={!quote} onClick={confirm}>Withdraw</Button>} />
+      primaryAction={needsConsent ? <Button variant="brand" isDisabled={!valid || !ready} onClick={() => allow(route)}>Continue</Button>
+        : <Button variant="brand" isLoading={sending} isDisabled={!quote} onClick={confirm}>Withdraw</Button>} />
   </AppScreen>;
 }

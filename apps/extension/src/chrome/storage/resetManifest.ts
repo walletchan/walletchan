@@ -6,7 +6,7 @@ export const WALLET_LOCAL_STORAGE_KEYS = [
   "encryptedVaultKeyAgent",
   "agentPasswordEnabled",
   "passkeyUnlock",
-  "gasTankSmallRefill", "gasTankRefillUsd", "gasTankSeedId", "gasTankObservations",
+  "gasTanks", "gasTankObservations",
   "pkVault",
   "mnemonicVault",
   "safeBunkerBindingsV2",
