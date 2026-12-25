@@ -134,15 +134,19 @@ export default function ConnectedDappsView({ onBack, accounts }: ConnectedDappsV
   const stale = !!editing && (!current || current.approvedAt !== editing.approvedAt ||
     JSON.stringify(current.accountIds) !== JSON.stringify(editing.accountIds));
 
+  const revokeAccess = async (origin: string) => {
+    const response = await chrome.runtime.sendMessage({
+      type: "revokeDappPermission",
+      origin,
+    });
+    if (!response?.success) throw new Error();
+    await loadPermissions();
+  };
+
   const removePermission = async (origin: string) => {
     setRemovingOrigin(origin);
     try {
-      const response = await chrome.runtime.sendMessage({
-        type: "revokeDappPermission",
-        origin,
-      });
-      if (!response?.success) throw new Error();
-      await loadPermissions();
+      await revokeAccess(origin);
     } catch {
       setError("Couldn’t disconnect site.");
     } finally {
@@ -310,6 +314,7 @@ export default function ConnectedDappsView({ onBack, accounts }: ConnectedDappsV
               </VStack>
             ),
           }}
+          onEmpty={() => revokeAccess(editing.origin)}
           onSave={async accountIds => {
             const result = await chrome.runtime.sendMessage({
               type: "updateDappAccounts",

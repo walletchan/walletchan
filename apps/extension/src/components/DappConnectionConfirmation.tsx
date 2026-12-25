@@ -241,6 +241,7 @@ export default function DappConnectionConfirmation({
             accounts={accounts}
             selected={selected}
             onSave={setSelection}
+            onEmpty={() => finish("rejectDappConnection")}
             chainId={request.chainId}
           />
 

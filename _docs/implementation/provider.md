@@ -118,7 +118,7 @@ fallback or weaken the connected-origin account boundary.
   the existing approval count; approving, rejecting, or explicitly
   invalidating the request
   refreshes the badge.
-- Settings → Connected dapps edits the saved list without a tab. The picker retains the order of checked accounts, appends new selections, and requires at least one address. Remove access revokes the whole grant.
+- Settings → Connected dapps edits the saved list without a tab. The picker retains the order of checked accounts, appends new selections, and revokes the whole grant when saved with no accounts, just like Remove access or clearing the footer picker. Saving an empty selection in Connect site rejects the pending request.
 - Switching to an approved address moves it to the front and emits the full list through `accountsChanged`. Selecting any other wallet account leaves the site unchanged until the user adds it. Revocation sends `accountsChanged([])` to matching open tabs.
 - The page-world provider exposes a getter-only MetaMask-compatible
   `selectedAddress` for legacy dapps that do not re-read `eth_accounts`. It is

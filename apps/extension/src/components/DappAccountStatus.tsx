@@ -25,7 +25,7 @@ export function DappAccountStatus({
   const [isDisconnectHovered, setIsDisconnectHovered] = useState(false);
   return (
     <HStack spacing={0}>
-      {connected ? (
+      {connected || selected.length > 0 ? (
         <Button
           variant="ghost"
           size="xs"
@@ -51,10 +51,10 @@ export function DappAccountStatus({
             <Box
               boxSize="6px"
               borderRadius="full"
-              bg={isDisconnectHovered ? "chart.negative" : "status.success.fg"}
+              bg={isDisconnectHovered ? "chart.negative" : connected ? "status.success.fg" : "fg.muted"}
             />
             <Text fontSize="xs" fontWeight="500">
-              {isDisconnectHovered ? "Disconnect?" : "Connected"}
+              {isDisconnectHovered ? "Disconnect?" : connected ? "Connected" : "Not connected"}
             </Text>
           </HStack>
         </Button>
@@ -71,6 +71,7 @@ export function DappAccountStatus({
         accounts={accounts}
         selected={selected}
         onSave={save}
+        onEmpty={disconnect}
         chainId={chainId}
       />
     </HStack>
