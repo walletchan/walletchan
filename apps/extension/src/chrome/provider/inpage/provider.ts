@@ -21,7 +21,6 @@ function exposedSelectedAddress(address: string): string | null {
 
 export class ImpersonatorProvider extends EventEmitter {
   isImpersonator = true;
-  isMetaMask = true;
   #address: string;
   private chainId: number;
   private dappRpcForwarder = new DappRpcForwarder();
