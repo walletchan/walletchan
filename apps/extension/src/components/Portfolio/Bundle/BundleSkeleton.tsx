@@ -1,5 +1,6 @@
+import { BundleBody } from "./BundleBody";
 import { Box, Flex, Grid, HStack, Skeleton, SkeletonCircle, usePrefersReducedMotion, VStack } from "@chakra-ui/react";
-import { AppHeader, AppScreen, ListSurface, ScreenBody, SkeletonRow } from "@/components/ui";
+import { AppHeader, AppScreen, ListSurface, SkeletonRow } from "@/components/ui";
 import { useTheme } from "@/theme";
 
 type Stage = "bundles" | "tier" | "balances";
@@ -91,9 +92,9 @@ export function BundleSkeleton({ stage, hidden = false }: { stage: Stage; hidden
 
 export function BundleLoadingScreen() {
   return (
-    <AppScreen maxW="640px" mx="auto">
-      <AppHeader title="Portfolio Bundle" pl="60px" />
-      <ScreenBody pt={4}><BundleSkeleton stage="bundles" /></ScreenBody>
+    <AppScreen>
+      <AppHeader maxW="640px" mx="auto" title="Portfolio Bundle" pl="60px" />
+      <BundleBody><BundleSkeleton stage="bundles" /></BundleBody>
     </AppScreen>
   );
 }

@@ -19,6 +19,7 @@ import {
 } from "@/components/ui";
 import { getPortfolioTokenBalance, PORTFOLIO_DATA_PAGE_SIZE } from "@/components/tokenHoldingsUtils";
 import { getChainConfig } from "@/constants/chainConfig";
+import { formatWithCommas } from "@/lib/convertUtils";
 import { formatTokenBalance } from "@/lib/tokenFormatUtils";
 import { formatUsd } from "@/lib/currencyFormatUtils";
 import { truncateAddress } from "@/lib/addressUtils";
@@ -157,7 +158,8 @@ export function BundleContent({
   const logos = useMemo(() => visiblePositions.map((p) => p.position), [visiblePositions]);
   const resolveLogo = useVisibleHoldingLogos(rows, logos);
   const usd = (value: number) => formatUsd(value, { hide: hideValue });
-  const amount = (value: number) => (hideValue ? null : formatTokenBalance(String(value)));
+  const amount = (value: number) =>
+    hideValue ? null : formatWithCommas(formatTokenBalance(String(value)));
 
   const count = positions ? defi.positions.length : tokens.rows.length;
 
