@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { Box, VStack, Text, Image } from "@chakra-ui/react";
 import {
   BUTTON_FACE,
@@ -27,8 +27,6 @@ interface ContextMenuProps {
 }
 
 export function ContextMenu({ x, y, actions, onClose }: ContextMenuProps) {
-  const menuRef = useRef<HTMLDivElement>(null);
-
   // Close on Escape or click outside
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -58,7 +56,6 @@ export function ContextMenu({ x, y, actions, onClose }: ContextMenuProps) {
 
       {/* Menu */}
       <VStack
-        ref={menuRef}
         position="fixed"
         left={`${adjustedX}px`}
         top={`${adjustedY}px`}

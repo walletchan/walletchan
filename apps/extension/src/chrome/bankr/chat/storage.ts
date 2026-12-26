@@ -26,9 +26,6 @@ const STORAGE_KEY = "chatHistory";
 const MAX_CONVERSATIONS = 50;
 const MAX_MESSAGES_PER_CONVERSATION = 100;
 
-/**
- * Get all conversations
- */
 export async function getConversations(): Promise<Conversation[]> {
   const { chatHistory } = (await chrome.storage.local.get(STORAGE_KEY)) as {
     chatHistory?: Conversation[];
@@ -36,17 +33,11 @@ export async function getConversations(): Promise<Conversation[]> {
   return chatHistory || [];
 }
 
-/**
- * Get a specific conversation by ID
- */
 export async function getConversation(id: string): Promise<Conversation | null> {
   const conversations = await getConversations();
   return conversations.find((c) => c.id === id) || null;
 }
 
-/**
- * Save/update a conversation
- */
 export async function saveConversation(conversation: Conversation): Promise<void> {
   const conversations = await getConversations();
   const index = conversations.findIndex((c) => c.id === conversation.id);
@@ -77,9 +68,6 @@ export async function saveConversation(conversation: Conversation): Promise<void
   await chrome.storage.local.set({ [STORAGE_KEY]: trimmed });
 }
 
-/**
- * Create a new conversation
- */
 export async function createConversation(
   title?: string
 ): Promise<Conversation> {
@@ -96,18 +84,12 @@ export async function createConversation(
   return conversation;
 }
 
-/**
- * Delete a conversation by ID
- */
 export async function deleteConversation(id: string): Promise<void> {
   const conversations = await getConversations();
   const filtered = conversations.filter((c) => c.id !== id);
   await chrome.storage.local.set({ [STORAGE_KEY]: filtered });
 }
 
-/**
- * Add a message to a conversation
- */
 export async function addMessageToConversation(
   conversationId: string,
   message: Message
@@ -134,9 +116,6 @@ export async function addMessageToConversation(
   return conversation;
 }
 
-/**
- * Update a message in a conversation
- */
 export async function updateMessageInConversation(
   conversationId: string,
   messageId: string,
@@ -158,9 +137,6 @@ export async function updateMessageInConversation(
   return conversation;
 }
 
-/**
- * Toggle favorite status for a conversation
- */
 export async function toggleConversationFavorite(id: string): Promise<Conversation | null> {
   const conversation = await getConversation(id);
   if (!conversation) return null;
@@ -170,9 +146,6 @@ export async function toggleConversationFavorite(id: string): Promise<Conversati
   return conversation;
 }
 
-/**
- * Delete a message from a conversation
- */
 export async function deleteMessageFromConversation(
   conversationId: string,
   messageId: string
@@ -187,9 +160,6 @@ export async function deleteMessageFromConversation(
   return conversation;
 }
 
-/**
- * Clear all chat history
- */
 export async function clearChatHistory(): Promise<void> {
   await chrome.storage.local.set({ [STORAGE_KEY]: [] });
 }

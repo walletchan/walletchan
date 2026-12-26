@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import {
   Badge,
   Button,
@@ -25,6 +25,24 @@ type ViewMode = "status" | "setup" | "remove";
 interface PasskeyUnlockStatus {
   configured: boolean;
   mnemonicCapable?: boolean;
+}
+
+function BiometricWarning({ children }: { children: ReactNode }) {
+  return (
+    <HStack
+      align="start"
+      spacing={3}
+      bg="status.warning.tint"
+      color="status.warning.fg"
+      border="1px solid"
+      borderColor="status.warning.border"
+      borderRadius="md"
+      p={3}
+    >
+      <WarningIcon mt={0.5} flexShrink={0} />
+      {children}
+    </HStack>
+  );
 }
 
 function BiometricUnlockSettings({
@@ -142,35 +160,15 @@ function BiometricUnlockSettings({
     >
       <VStack spacing={6} align="stretch">
         {isAgentSession && (
-          <HStack
-            align="start"
-            spacing={3}
-            bg="status.warning.tint"
-            color="status.warning.fg"
-            border="1px solid"
-            borderColor="status.warning.border"
-            borderRadius="md"
-            p={3}
-          >
-            <WarningIcon mt={0.5} flexShrink={0} />
+          <BiometricWarning>
             <Text fontSize="sm" lineHeight="1.5">
               Unlock with the master password to manage biometric unlock.
             </Text>
-          </HStack>
+          </BiometricWarning>
         )}
 
         {needsSeedAccessUpgrade && !isAgentSession && (
-          <HStack
-            align="start"
-            spacing={3}
-            bg="status.warning.tint"
-            color="status.warning.fg"
-            border="1px solid"
-            borderColor="status.warning.border"
-            borderRadius="md"
-            p={3}
-          >
-            <WarningIcon mt={0.5} flexShrink={0} />
+          <BiometricWarning>
             <VStack align="start" spacing={2}>
               <Text fontSize="sm" lineHeight="1.5">
                 This older biometric setup can unlock signing accounts, but it
@@ -186,25 +184,15 @@ function BiometricUnlockSettings({
                 Remove instead
               </Button>
             </VStack>
-          </HStack>
+          </BiometricWarning>
         )}
 
         {!isSupported && (
-          <HStack
-            align="start"
-            spacing={3}
-            bg="status.warning.tint"
-            color="status.warning.fg"
-            border="1px solid"
-            borderColor="status.warning.border"
-            borderRadius="md"
-            p={3}
-          >
-            <WarningIcon mt={0.5} flexShrink={0} />
+          <BiometricWarning>
             <Text fontSize="sm" lineHeight="1.5">
               Biometric unlock is not available in this browser.
             </Text>
-          </HStack>
+          </BiometricWarning>
         )}
 
         <HStack align="flex-start" spacing={4}>

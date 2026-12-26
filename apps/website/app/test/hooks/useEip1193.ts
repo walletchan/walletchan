@@ -2,7 +2,7 @@
 
 import { useWalletClient } from "wagmi";
 
-type RpcRequest = (args: {
+export type RpcRequest = (args: {
   method: string;
   params?: readonly unknown[] | Record<string, unknown>;
 }) => Promise<unknown>;

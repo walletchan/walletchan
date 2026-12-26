@@ -55,7 +55,7 @@ export interface HydrateAuthSessionOptions {
   secretOperationAlreadySerialized?: boolean;
 }
 
-async function loadApiKeyForVaultSession(
+async function loadApiKeyWithinSecretOperation(
   vaultKey: CryptoKey,
   passwordType: PasswordType,
   options: HydrateAuthSessionOptions,
@@ -63,79 +63,68 @@ async function loadApiKeyForVaultSession(
   { success: true; apiKey: string | null } |
   { success: false; error: string }
 > {
-  const readCredential = async (): Promise<
-    { success: true; apiKey: string | null } |
-    { success: false; error: string }
-  > => {
-    const { encryptedApiKeyVault, encryptedApiKey } =
-      await chrome.storage.local.get([
-        "encryptedApiKeyVault",
-        "encryptedApiKey",
-      ]);
+  const { encryptedApiKeyVault, encryptedApiKey } =
+    await chrome.storage.local.get([
+      "encryptedApiKeyVault",
+      "encryptedApiKey",
+    ]);
 
-    if (encryptedApiKeyVault) {
-      const apiKey = await decryptWithVaultKey(vaultKey, encryptedApiKeyVault);
-      if (!apiKey) {
-        return { success: false, error: "Failed to decrypt API key" };
-      }
-      return { success: true, apiKey };
-    }
-
-    if (!encryptedApiKey) {
-      return { success: true, apiKey: null };
-    }
-
-    // A passkey or agent can unwrap only the general vault key. It cannot
-    // authenticate/decrypt a credential that an older release left tied to
-    // the master password, so never report a half-unlocked Bankr-only wallet.
-    if (passwordType !== "master" || !options.password) {
-      return {
-        success: false,
-        error:
-          "Unlock with the master password once to migrate the legacy Bankr credential",
-      };
-    }
-
-    let legacyApiKey: string;
-    try {
-      legacyApiKey = await decrypt(
-        encryptedApiKey as EncryptedData,
-        options.password,
-      );
-    } catch {
+  if (encryptedApiKeyVault) {
+    const apiKey = await decryptWithVaultKey(vaultKey, encryptedApiKeyVault);
+    if (!apiKey) {
       return { success: false, error: "Failed to decrypt API key" };
     }
-    if (!legacyApiKey) {
-      return { success: false, error: "Failed to decrypt API key" };
-    }
+    return { success: true, apiKey };
+  }
 
-    const migrated = await encryptWithVaultKey(vaultKey, legacyApiKey);
-    try {
-      // One atomic local-storage update publishes the replacement before the
-      // legacy password ciphertext is dropped. If this best-effort migration
-      // cannot be persisted, the explicitly authenticated master session can
-      // still use the recovered credential and will retry next unlock.
-      if (options.expectedMasterAuthEpoch) {
-        assertCurrentMasterAuthorization(options.expectedMasterAuthEpoch);
-      }
-      await chrome.storage.local.set({
-        encryptedApiKeyVault: migrated,
-        encryptedApiKey: null,
-      });
-    } catch (error) {
-      console.warn(
-        "[authHandlers] Legacy Bankr credential migration was deferred:",
-        error,
-      );
-    }
-    return { success: true, apiKey: legacyApiKey };
-  };
+  if (!encryptedApiKey) {
+    return { success: true, apiKey: null };
+  }
 
-  // Re-read under the shared operation lock so a concurrent Bankr credential
-  // update wins by order instead of being overwritten by a stale migration.
-  return options.secretOperationAlreadySerialized
-    ? readCredential()
-    : withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, readCredential);
+  // A passkey or agent can unwrap only the general vault key. It cannot
+  // authenticate/decrypt a credential that an older release left tied to
+  // the master password, so never report a half-unlocked Bankr-only wallet.
+  if (passwordType !== "master" || !options.password) {
+    return {
+      success: false,
+      error:
+        "Unlock with the master password once to migrate the legacy Bankr credential",
+    };
+  }
+
+  let legacyApiKey: string;
+  try {
+    legacyApiKey = await decrypt(
+      encryptedApiKey as EncryptedData,
+      options.password,
+    );
+  } catch {
+    return { success: false, error: "Failed to decrypt API key" };
+  }
+  if (!legacyApiKey) {
+    return { success: false, error: "Failed to decrypt API key" };
+  }
+
+  const migrated = await encryptWithVaultKey(vaultKey, legacyApiKey);
+  try {
+    // One atomic local-storage update publishes the replacement before the
+    // legacy password ciphertext is dropped. If this best-effort migration
+    // cannot be persisted, the explicitly authenticated master session can
+    // still use the recovered credential and will retry next unlock.
+    if (options.expectedMasterAuthEpoch) {
+      assertCurrentMasterAuthorization(options.expectedMasterAuthEpoch);
+    }
+    await chrome.storage.local.set({
+      encryptedApiKeyVault: migrated,
+      encryptedApiKey: null,
+    });
+  } catch (error) {
+    console.warn(
+      "[authHandlers] Legacy Bankr credential migration was deferred:",
+      error,
+    );
+  }
+  return { success: true, apiKey: legacyApiKey };
 }
 
 /** Hydrates one complete unlocked cache generation from raw vault-key bytes. */
@@ -156,7 +145,7 @@ async function hydrateAuthSessionFromVaultKeyBytesWithinSecretOperation(
     return { success: false, error: "Failed to import vault key" };
   }
 
-  const apiKeyResult = await loadApiKeyForVaultSession(
+  const apiKeyResult = await loadApiKeyWithinSecretOperation(
     vaultKey,
     passwordType,
     options,
@@ -283,7 +272,7 @@ export function hydrateAuthSessionFromVaultKeyBytes(
     hydrateAuthSessionFromVaultKeyBytesWithinSecretOperation(
       vaultKeyBytes,
       passwordType,
-      { ...options, secretOperationAlreadySerialized: true },
+      options,
     ),
   );
 }

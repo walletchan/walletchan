@@ -1,3 +1,4 @@
+import { storageArea } from "../helpers/storageArea";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import assert from "node:assert/strict";
 import { accountExecutionTypedData, safeTransactionTypedData } from "./accountDomainFixture";
@@ -20,33 +21,6 @@ type SigningHook = {
 };
 
 const clone = <T>(value: T): T => structuredClone(value);
-
-function storageArea(storage: StorageRecord) {
-  return {
-    async get(keys?: string | string[] | StorageRecord | null) {
-      if (keys == null) return clone(storage);
-      if (typeof keys === "string") return { [keys]: clone(storage[keys]) };
-      if (Array.isArray(keys)) {
-        return Object.fromEntries(keys.map((key) => [key, clone(storage[key])]));
-      }
-      return Object.fromEntries(
-        Object.entries(keys).map(([key, fallback]) => [
-          key,
-          clone(storage[key] ?? fallback),
-        ]),
-      );
-    },
-    async set(values: StorageRecord) {
-      Object.assign(storage, clone(values));
-    },
-    async remove(keys: string | string[]) {
-      for (const key of Array.isArray(keys) ? keys : [keys]) delete storage[key];
-    },
-    async clear() {
-      for (const key of Object.keys(storage)) delete storage[key];
-    },
-  };
-}
 
 test("confirmation preserves all wallet authorities and final release races", async (t) => {
   const originalIndexedDb = globalThis.indexedDB;
@@ -245,6 +219,25 @@ test("confirmation preserves all wallet authorities and final release races", as
       return { account, pending };
     };
 
+    function confirmSignature(
+      type: "privateKey" | "seedPhrase" | "ledger" | "trezor" | "bankr",
+      id: string,
+      password: string,
+      allowUnsafeSiwe = false,
+    ) {
+      if (type === "bankr") {
+        return allowUnsafeSiwe
+          ? handlers.handleConfirmSignatureRequestBankr(id, password, true)
+          : handlers.handleConfirmSignatureRequestBankr(id, password);
+      }
+      const confirm = type === "ledger"
+        ? ledgerHandlers.handleConfirmLedgerSignatureRequest
+        : type === "trezor"
+          ? ledgerHandlers.handleConfirmTrezorSignatureRequest
+          : handlers.handleConfirmSignatureRequest;
+      return allowUnsafeSiwe ? confirm(id, password, undefined, true) : confirm(id, password);
+    }
+
     await t.test("a wallet rejection keeps the signature pending until explicit retry", async () => {
       reset();
       const { pending } = await queue("walletConnect", "remote-sign");
@@ -314,11 +307,7 @@ test("confirmation preserves all wallet authorities and final release races", as
           // Even a forged internal-looking label and SIWE override cannot bypass this policy.
           hooks.local = async () => { assert.fail("local signer must not run"); };
           hooks.bankr = async () => { assert.fail("Bankr API must not run"); };
-          const result = type === "ledger" || type === "trezor"
-            ? await ledgerHandlers[type === "trezor" ? "handleConfirmTrezorSignatureRequest" : "handleConfirmLedgerSignatureRequest"](id, "agent-password", undefined, true)
-            : type === "bankr"
-              ? await handlers.handleConfirmSignatureRequestBankr(id, "agent-password", true)
-              : await handlers.handleConfirmSignatureRequest(id, "agent-password", undefined, true);
+          const result = await confirmSignature(type, id, "agent-password", true);
           assert.equal(result.success, false);
           assert.equal(result.error, INTERNAL_ACCOUNT_TYPED_DATA_ERROR);
           assert.equal(await pendingStorage.getPendingSignatureRequestById(id), null);
@@ -388,11 +377,7 @@ test("confirmation preserves all wallet authorities and final release races", as
             hooks.privateKey = privateKey;
             hooks.apiKey = "bankr-api-key";
             const password = `${passwordType}-password`;
-            const result = type === "ledger" || type === "trezor"
-              ? await ledgerHandlers[type === "trezor" ? "handleConfirmTrezorSignatureRequest" : "handleConfirmLedgerSignatureRequest"]("hyperliquid", password)
-              : type === "bankr"
-                ? await handlers.handleConfirmSignatureRequestBankr("hyperliquid", password)
-                : await handlers.handleConfirmSignatureRequest("hyperliquid", password);
+            const result = await confirmSignature(type, "hyperliquid", password);
             assert.equal(result.success, true, `${type}: ${JSON.stringify(result)}`);
             assert.equal(await pendingStorage.getPendingSignatureRequestById("hyperliquid"), null);
             await historyRepository.clearSignatureHistory();
@@ -419,11 +404,7 @@ test("confirmation preserves all wallet authorities and final release races", as
             hooks.apiKey = "bankr-api-key";
             hooks.ledgerSession = async () => {};
             hooks.ledger = async () => `0x${"dd".repeat(65)}`;
-            const result = type === "ledger" || type === "trezor"
-              ? await ledgerHandlers[type === "trezor" ? "handleConfirmTrezorSignatureRequest" : "handleConfirmLedgerSignatureRequest"]("namespaced", "agent-password", undefined, true)
-              : type === "bankr"
-                ? await handlers.handleConfirmSignatureRequestBankr("namespaced", "agent-password", true)
-                : await handlers.handleConfirmSignatureRequest("namespaced", "agent-password", undefined, true);
+            const result = await confirmSignature(type, "namespaced", "agent-password", true);
             assert.equal(result.success, true, JSON.stringify(result));
             assert.equal(await pendingStorage.getPendingSignatureRequestById("namespaced"), null);
             await historyRepository.clearSignatureHistory();
@@ -439,11 +420,7 @@ test("confirmation preserves all wallet authorities and final release races", as
           await queue(type, "deprecated", { signature: { method, params: [address, accountExecutionTypedData(address)], chainId: 1 } });
           hooks.local = async () => { assert.fail("local signer must not run"); };
           hooks.bankr = async () => { assert.fail("Bankr API must not run"); };
-          const result = type === "ledger" || type === "trezor"
-            ? await ledgerHandlers[type === "trezor" ? "handleConfirmTrezorSignatureRequest" : "handleConfirmLedgerSignatureRequest"]("deprecated", "agent-password", undefined, true)
-            : type === "bankr"
-              ? await handlers.handleConfirmSignatureRequestBankr("deprecated", "agent-password", true)
-              : await handlers.handleConfirmSignatureRequest("deprecated", "agent-password", undefined, true);
+          const result = await confirmSignature(type, "deprecated", "agent-password", true);
           assert.equal(result.success, false);
           assert.match(result.error, /deprecated/);
           assert.equal(await pendingStorage.getPendingSignatureRequestById("deprecated"), null);
@@ -463,16 +440,11 @@ test("confirmation preserves all wallet authorities and final release races", as
           (local.accounts as unknown[]).push({ id: "safe", type: "safe", address: safeAddress, createdAt: 1 });
           const prepared = await confirmationPolicy.prepareSignatureConfirmation("safe-owner");
           assert.equal(prepared.ok, true, JSON.stringify(prepared));
-          // Only device I/O is mocked; the Ledger confirmation/release policy is real.
           hooks.ledgerSession = async () => {};
           hooks.ledger = async () => `0x${"dd".repeat(65)}`;
           hooks.privateKey = privateKey;
           hooks.apiKey = "bankr-api-key";
-          const result = type === "ledger" || type === "trezor"
-            ? await ledgerHandlers[type === "trezor" ? "handleConfirmTrezorSignatureRequest" : "handleConfirmLedgerSignatureRequest"]("safe-owner", "master-password")
-            : type === "bankr"
-            ? await handlers.handleConfirmSignatureRequestBankr("safe-owner", "master-password")
-            : await handlers.handleConfirmSignatureRequest("safe-owner", "master-password");
+          const result = await confirmSignature(type, "safe-owner", "master-password");
           assert.equal(result.success, true, JSON.stringify(result));
           assert.match(result.signature, /^0x[0-9a-f]+$/);
           const saved = await historyRepository.getSignatureHistory();
@@ -573,11 +545,7 @@ test("confirmation preserves all wallet authorities and final release races", as
             };
             hooks.privateKey = privateKey;
             hooks.apiKey = "bankr-api-key";
-            const result = type === "ledger" || type === "trezor"
-              ? await ledgerHandlers[type === "trezor" ? "handleConfirmTrezorSignatureRequest" : "handleConfirmLedgerSignatureRequest"](id, "agent-password")
-              : type === "bankr"
-                ? await handlers.handleConfirmSignatureRequestBankr(id, "agent-password")
-                : await handlers.handleConfirmSignatureRequest(id, "agent-password");
+            const result = await confirmSignature(type, id, "agent-password");
             assert.equal(result.success, true, JSON.stringify(result));
             assert.equal(signCount, 1, `${type} must sign the reviewed payload exactly once`);
             assert.deepEqual(data, expected, "caller payload must remain unchanged");
@@ -636,11 +604,7 @@ test("confirmation preserves all wallet authorities and final release races", as
         hooks.bankr = async () => ({ signature: await sign() });
         hooks.ledgerSession = async () => {};
         hooks.ledger = sign;
-        const result = type === "ledger" || type === "trezor"
-          ? await ledgerHandlers[type === "trezor" ? "handleConfirmTrezorSignatureRequest" : "handleConfirmLedgerSignatureRequest"]("import-race", "master-password")
-          : type === "bankr"
-            ? await handlers.handleConfirmSignatureRequestBankr("import-race", "master-password")
-            : await handlers.handleConfirmSignatureRequest("import-race", "master-password");
+        const result = await confirmSignature(type, "import-race", "master-password");
         assert.equal(result.success, false, type);
         assert.equal(result.signature, undefined, type);
         assert.equal(result.error, INTERNAL_ACCOUNT_TYPED_DATA_ERROR, type);
@@ -651,28 +615,25 @@ test("confirmation preserves all wallet authorities and final release races", as
     await t.test(
       "shared preflight preserves typed-data signer positions",
       async () => {
-        for (const signature of [
-          {
-            method: "eth_signTypedData_v4" as const,
-            params: [
-              address,
-              {
-                types: { EIP712Domain: [] },
-                primaryType: "EIP712Domain",
-                domain: {},
-                message: {},
-              },
-            ],
-            chainId: 1,
-          },
-        ]) {
-          reset();
-          const id = `policy-${signature.method}`;
-          await queue("privateKey", id, { signature });
-          const result =
-            await confirmationPolicy.prepareSignatureConfirmation(id);
-          assert.equal(result.ok, true, JSON.stringify(result));
-        }
+        const signature = {
+          method: "eth_signTypedData_v4" as const,
+          params: [
+            address,
+            {
+              types: { EIP712Domain: [] },
+              primaryType: "EIP712Domain",
+              domain: {},
+              message: {},
+            },
+          ],
+          chainId: 1,
+        };
+        reset();
+        const id = `policy-${signature.method}`;
+        await queue("privateKey", id, { signature });
+        const result =
+          await confirmationPolicy.prepareSignatureConfirmation(id);
+        assert.equal(result.ok, true, JSON.stringify(result));
 
         reset();
         await queue("privateKey", "policy-eth-sign-mismatch", {

@@ -1,3 +1,4 @@
+import { getPortfolioTokenKey } from "./hiddenTokens";
 import { isPolygonPolAlias } from "@walletchan/shared/polygonPol";
 /**
  * Recently-received tokens cache.
@@ -30,10 +31,6 @@ export interface RecentReceivedTokenEntry {
 
 type Bag = Record<string, RecentReceivedTokenEntry>;
 
-function entryKey(chainId: number, contractAddress: string): string {
-  return `${chainId}-${contractAddress.toLowerCase()}`;
-}
-
 async function readBag(): Promise<Bag> {
   const stored = await chrome.storage.local.get(KEY);
   return (stored[KEY] as Bag | undefined) ?? {};
@@ -51,7 +48,7 @@ export async function addReceivedToken(
   if (!/^0x[a-fA-F0-9]{40}$/.test(contractAddress)) return;
   const addr = contractAddress.toLowerCase();
   const bag = await readBag();
-  bag[entryKey(chainId, addr)] = {
+  bag[getPortfolioTokenKey(chainId, addr)] = {
     chainId,
     contractAddress: addr,
     addedAt: Date.now(),

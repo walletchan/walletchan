@@ -19,55 +19,10 @@ import { signTrezorSignatureRequest } from "../trezor/signing";
 
 type HardwareProvider = "ledger" | "keycardShell" | "trezor" | "gridplus";
 
-/** Confirms a pinned Ledger message or EIP-712 signature request. */
-export async function handleConfirmLedgerSignatureRequest(
-  sigId: string,
-  password: string,
-  _tabId?: number,
-  allowUnsafeSiwe = false,
-): Promise<SignatureResult> {
-  return handleConfirmHardwareSignatureRequest(
-    "ledger",
-    sigId,
-    password,
-    _tabId,
-    allowUnsafeSiwe,
-  );
-}
-
-/** Confirms a pinned Trezor message or EIP-712 signature request. */
-export async function handleConfirmTrezorSignatureRequest(
-  sigId: string,
-  password: string,
-  _tabId?: number,
-  allowUnsafeSiwe = false,
-): Promise<SignatureResult> {
-  return handleConfirmHardwareSignatureRequest(
-    "trezor",
-    sigId,
-    password,
-    _tabId,
-    allowUnsafeSiwe,
-  );
-}
-
-export async function handleConfirmGridPlusSignatureRequest(
-  sigId: string,
-  password: string,
-  _tabId?: number,
-  allowUnsafeSiwe = false,
-): Promise<SignatureResult> {
-  return handleConfirmHardwareSignatureRequest(
-    "gridplus",
-    sigId,
-    password,
-    _tabId,
-    allowUnsafeSiwe,
-  );
-}
-
-export const handleConfirmKeycardShellSignatureRequest = (...args: Parameters<typeof handleConfirmLedgerSignatureRequest>) =>
-  handleConfirmHardwareSignatureRequest("keycardShell", ...args);
+export const handleConfirmLedgerSignatureRequest = handleConfirmHardwareSignatureRequest.bind(null, "ledger");
+export const handleConfirmTrezorSignatureRequest = handleConfirmHardwareSignatureRequest.bind(null, "trezor");
+export const handleConfirmGridPlusSignatureRequest = handleConfirmHardwareSignatureRequest.bind(null, "gridplus");
+export const handleConfirmKeycardShellSignatureRequest = handleConfirmHardwareSignatureRequest.bind(null, "keycardShell");
 
 async function handleConfirmHardwareSignatureRequest(
   provider: HardwareProvider,
@@ -125,10 +80,8 @@ async function handleConfirmHardwareSignatureRequest(
             chainId: pending.signature.chainId,
           });
         }
+      } finally {
         effectGuard.settleEffect();
-      } catch (error) {
-        effectGuard.settleEffect();
-        throw error;
       }
       const history = await prepareSignatureHistory(pendingSignatureHistoryEntry(pending, account));
       const finalAuthorization = await revalidatePendingSignatureBeforeRelease(

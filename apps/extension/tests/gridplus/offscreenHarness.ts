@@ -1,9 +1,6 @@
-import assert from "node:assert/strict";
 import { Buffer } from "buffer";
-import { readFile } from "node:fs/promises";
-import { runInNewContext } from "node:vm";
+import { loadModule } from "./loadModule";
 import { Calldata, Constants } from "gridplus-sdk";
-import ts from "typescript";
 import * as viem from "viem";
 import * as authorization from "../../src/chrome/gridplus/authorization";
 import * as policy from "../../src/chrome/gridplus/decoder";
@@ -25,17 +22,12 @@ export async function offscreenHarness() {
     "../chrome/gridplus/types": { GRIDPLUS_APP_NAME: "WalletChan" },
     "../app/buildFeatures": { GRIDPLUS_BUILD_ENABLED: true },
   };
-  const source = await readFile(new URL("../../src/offscreen/gridplusClient.ts", import.meta.url), "utf8");
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} as any };
-  runInNewContext(`(function(require,module,exports) { ${code}\n})`)((name: string) => {
-    assert.ok(mocks[name], `unexpected dependency ${name}`); return mocks[name];
-  }, module, module.exports);
-  const run = (payload: viem.Hex, decoderAbi?: unknown, allowRawCalldata?: boolean, encodingType = 4, nested?: unknown, method = "sign") => module.exports.handleGridPlusOffscreenMessage({
+  const loaded = await loadModule("../../src/offscreen/gridplusClient.ts", mocks);
+  const run = (payload: viem.Hex, decoderAbi?: unknown, allowRawCalldata?: boolean, encodingType = 4, nested?: unknown, method = "sign") => loaded.handleGridPlusOffscreenMessage({
     type: "offscreen:gridplus", method, privateKey: "01".repeat(32), timeout: 120000,
     params: { data: { payload, decoderAbi, nested, allowRawCalldata, encodingType, curveType: 0, hashType: 1, signerPath: [1] } },
   });
-  return { state, run, dispatch: module.exports.handleGridPlusOffscreenMessage };
+  return { state, run, dispatch: loaded.handleGridPlusOffscreenMessage };
 }
 
 export function signTyped(h: Awaited<ReturnType<typeof offscreenHarness>>, payload: unknown) {

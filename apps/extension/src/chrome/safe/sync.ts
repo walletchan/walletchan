@@ -26,7 +26,7 @@ import { hasUnresolvedSafeExecution } from "./executionPolicy";
 import { reconcileSafeProposalNonceQueue } from "./proposalNonceReconciliation";
 import { replayCancelledSafeProposalRoutes } from "./proposalLifecycle";
 import { getSafeProposalNoncePosition } from "./proposalNonce";
-import { isPendingSafeProposal } from "./proposalStatus";
+import { isExecutionPending, isPendingSafeProposal } from "./proposalStatus";
 
 const STORAGE_KEY = "safeSyncState";
 const LOCK_KEY = "walletchan:safe-sync";
@@ -213,13 +213,9 @@ async function syncSafeRecords(
     safeAccountId: accountId,
   });
   const executions = (await getSafeProposals()).filter((item) =>
-    (item.state === "executing" || item.state === "ambiguous") &&
-    (!!item.transactionHash || !!item.userOperationHash));
-  executions
-    .filter((item) => !accountId || item.safeAccountId === accountId)
-    .forEach((item) => startSafeExecutionReconciliation(item.id));
+    isExecutionPending(item) && (!accountId || item.safeAccountId === accountId));
+  executions.forEach((item) => startSafeExecutionReconciliation(item.id));
   await Promise.all(executions
-    .filter((item) => !accountId || item.safeAccountId === accountId)
     .map((item) => reconcileSafeExecution(item.id).catch(() => undefined)));
 }
 

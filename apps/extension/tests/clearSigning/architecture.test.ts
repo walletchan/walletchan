@@ -1,3 +1,4 @@
+import { clearSigningBudgets } from "../helpers/moduleBudgets";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
@@ -95,22 +96,9 @@ test("clear-signing modules retain one-way effect boundaries", async () => {
 
 test("clear-signing facades and implementations stay audit-sized", async () => {
   const budgets: Record<string, number> = {
-    "clearSigningHandlers.ts": 20,
-    "clearSignedMetaSnapshot.ts": 10,
-    "clearSigning/types.ts": 45,
-    "clearSigning/descriptorCache.ts": 115,
-    "clearSigning/settings.ts": 30,
-    "clearSigning/descriptorClient.ts": 80,
+    ...clearSigningBudgets,
     "clearSigning/registry.ts": 100,
     "clearSigning/registryStore.ts": 120,
-    "clearSigning/deploymentExtension.ts": 50,
-    "clearSigning/descriptorResolver.ts": 90,
-    "clearSigning/handlers.ts": 125,
-    "clearSigning/counterparty.ts": 35,
-    "clearSigning/assetSnapshotBuilders.ts": 120,
-    "clearSigning/erc7730Snapshot.ts": 135,
-    "clearSigning/snapshot.ts": 80,
-    "clearSigning/historyAttachment.ts": 70,
   };
   for (const [name, maximumLines] of Object.entries(budgets)) {
     const source = await readChrome(name);

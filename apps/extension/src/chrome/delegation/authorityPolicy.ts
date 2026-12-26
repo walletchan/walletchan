@@ -51,8 +51,4 @@ export async function captureEip7702DelegationAuthorization(
   return captureDelegatedAuthorityMasterAuthorization();
 }
 
-export function assertDelegatedAuthorityMasterAuthorization(
-  expectedAuthEpoch: string,
-): void {
-  assertCurrentMasterAuthorization(expectedAuthEpoch);
-}
+export { assertCurrentMasterAuthorization as assertDelegatedAuthorityMasterAuthorization };

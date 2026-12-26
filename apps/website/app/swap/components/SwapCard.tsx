@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowDownIcon } from "../../components/ArrowDownIcon";
 import { useState, useMemo, useCallback, useEffect } from "react";
 import {
   Box,
@@ -10,7 +11,6 @@ import {
   Heading,
   Spinner,
   Flex,
-  Icon,
 } from "@chakra-ui/react";
 import { useAccount, useBalance } from "wagmi";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
@@ -22,14 +22,6 @@ import { NATIVE_TOKEN_ADDRESS, DEFAULT_SLIPPAGE_BPS } from "../constants";
 import { QuoteDisplay } from "./QuoteDisplay";
 import { SwapButton } from "./SwapButton";
 import { SlippageSettings } from "./SlippageSettings";
-
-function ArrowDownIcon(props: React.ComponentProps<typeof Icon>) {
-  return (
-    <Icon viewBox="0 0 24 24" {...props}>
-      <path fill="currentColor" d="M12 4v12.17l-4.59-4.58L6 13l6 6 6-6-1.41-1.41L12 16.17V4z" />
-    </Icon>
-  );
-}
 
 export function SwapCard() {
   const { address, isConnected } = useAccount();

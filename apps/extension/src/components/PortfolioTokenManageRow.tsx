@@ -176,7 +176,6 @@ export default function PortfolioTokenManageRow({
   const isContractAddress =
     ERC20_ADDRESS_REGEX.test(token.contractAddress) &&
     token.contractAddress.toLowerCase() !== ZERO_ADDRESS;
-  const canOpenContract = isContractAddress && !!explorer;
   const tokenLogo = (
     <ListItemMedia position="relative">
       <Box
@@ -289,7 +288,7 @@ export default function PortfolioTokenManageRow({
       {isContractAddress ? (
         <TokenContractPopover
           address={token.contractAddress}
-          explorer={canOpenContract ? explorer : ""}
+          explorer={explorer}
           symbol={symbol}
           triggerTabIndex={-1}
         >
@@ -303,7 +302,7 @@ export default function PortfolioTokenManageRow({
         {isContractAddress ? (
           <TokenContractPopover
             address={token.contractAddress}
-            explorer={canOpenContract ? explorer : ""}
+            explorer={explorer}
             symbol={symbol}
           >
             {tokenTitle}

@@ -288,8 +288,6 @@ export const WALLET_UI_MESSAGE_TYPES = [
   "updateChatMessage",
 ] as const;
 
-export type ProviderMessageType = (typeof PROVIDER_MESSAGE_TYPES)[number];
-export type WalletUiMessageType = (typeof WALLET_UI_MESSAGE_TYPES)[number];
 export type BackgroundMessageAudience = "provider" | "wallet-ui";
 
 const providerMessageTypes: ReadonlySet<string> = new Set(PROVIDER_MESSAGE_TYPES);

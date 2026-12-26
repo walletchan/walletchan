@@ -1,5 +1,5 @@
 import { Box, HStack, Text, VStack } from "@chakra-ui/react";
-import type { ReactNode } from "react";
+import { SummaryRow } from "@/components/shared/SummaryRow";
 
 import type { Erc7715PermissionRevokeMeta } from "@/chrome/requests/pendingTxStorage";
 import TokenLogo from "@/components/TokenLogo";
@@ -8,36 +8,6 @@ import { TokenContractPopover } from "@/components/shared/TokenContractPopover";
 import { useDappOriginFormatter } from "@/hooks/useDappOriginDisplay";
 import { permissionTitle } from "@/lib/erc7715PermissionDisplay";
 import type { TokenDisplayMetadata } from "@/lib/tokenMetadataClient";
-
-function SummaryRow({
-  label,
-  children,
-  divider = true,
-}: {
-  label: string;
-  children: ReactNode;
-  divider?: boolean;
-}) {
-  return (
-    <HStack
-      minH="48px"
-      px={3}
-      py={2.5}
-      spacing={3}
-      justify="space-between"
-      borderTopWidth={divider ? "1px" : 0}
-      borderTopStyle="solid"
-      borderTopColor="border.subtle"
-    >
-      <Text color="fg.secondary" fontSize="xs" fontWeight="600" flexShrink={0}>
-        {label}
-      </Text>
-      <Box minW={0} textAlign="right">
-        {children}
-      </Box>
-    </HStack>
-  );
-}
 
 function requestingSiteLabel(origin: string): string {
   try {

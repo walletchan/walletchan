@@ -1,28 +1,9 @@
+import { selectStorageValues } from "../helpers/storageArea";
+import { restoreChrome } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 
 type StorageRecord = Record<string, any>;
-
-function clone<T>(value: T): T {
-  return value === undefined ? value : structuredClone(value);
-}
-
-function selectStorageValues(
-  storage: StorageRecord,
-  keys?: string | string[] | StorageRecord | null,
-): StorageRecord {
-  if (keys == null) return clone(storage);
-  if (typeof keys === "string") return { [keys]: clone(storage[keys]) };
-  if (Array.isArray(keys)) {
-    return Object.fromEntries(keys.map((key) => [key, clone(storage[key])]));
-  }
-  return Object.fromEntries(
-    Object.entries(keys).map(([key, fallback]) => [
-      key,
-      clone(storage[key] ?? fallback),
-    ]),
-  );
-}
 
 test("legacy storage migration is linearizable and stale active IDs recover", async (t) => {
   const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
@@ -47,7 +28,7 @@ test("legacy storage migration is linearizable and stale active IDs recover", as
         failNextActiveAccountSyncWrite = false;
         throw new Error("simulated sync mirror failure");
       }
-      Object.assign(storage, clone(values));
+      Object.assign(storage, structuredClone(values));
     },
     async remove(keys: string | string[]) {
       for (const key of Array.isArray(keys) ? keys : [keys]) delete storage[key];
@@ -188,10 +169,6 @@ test("legacy storage migration is linearizable and stale active IDs recover", as
       },
     );
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });

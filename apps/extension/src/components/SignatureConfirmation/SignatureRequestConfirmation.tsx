@@ -39,7 +39,6 @@ interface SignatureRequestConfirmationProps {
   sigRequest: PendingSignatureRequest;
   currentIndex: number;
   totalCount: number;
-  isInSidePanel: boolean;
   accountType?: "walletConnect" | "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus" | "impersonator" | "safe";
   onBack: () => void;
   onCancelled: () => void;
@@ -112,26 +111,19 @@ function SignatureRequestConfirmation({
   const clearSigningEligible = Boolean(
     clearSigningVerifyingContract && !erc7710Delegation,
   );
+  const initialSigningStatus = erc7710Delegation
+    ? "matched"
+    : clearSigningEligible
+      ? "loading"
+      : "absent";
   const [clearSigningStatus, setClearSigningStatus] = useState<
     "loading" | "matched" | "absent"
-  >(
-    erc7710Delegation
-      ? "matched"
-      : clearSigningEligible
-        ? "loading"
-        : "absent",
-  );
+  >(initialSigningStatus);
   useEffect(() => {
     setSiweOverrideAcknowledged(false);
     setSiweOverrideOpen(false);
-    setClearSigningStatus(
-      erc7710Delegation
-        ? "matched"
-        : clearSigningEligible
-          ? "loading"
-          : "absent",
-    );
-  }, [sigRequest.id, erc7710Delegation, clearSigningEligible]);
+    setClearSigningStatus(initialSigningStatus);
+  }, [sigRequest.id, erc7710Delegation, initialSigningStatus]);
   const canSign = isDirectSigningAccountType(accountType);
   const wallet = useWalletConnectReview("sig", sigRequest.id, accountType === "walletConnect");
   const isLedgerWaiting = (isHardwareAccountType(accountType) || accountType === "walletConnect") && isSubmitting;

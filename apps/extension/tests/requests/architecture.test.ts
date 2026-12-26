@@ -111,7 +111,6 @@ test("request claims and terminal effects retain their safety ordering", async (
     resolution.indexOf("Promise.resolve().then(options.resolve)") <
       resolution.indexOf("claims.delete(key)"),
   );
-  assert.match(resolution, /Do not release on an unexpected error/);
 
   const transactionBranch = terminalization.slice(
     terminalization.indexOf('kind === "transaction"'),

@@ -24,9 +24,7 @@ function token(index: number) {
 
 test("portfolio API bounds wallet tokens and DeFi collections", () => {
   const tokens = Array.from({ length: 12_266 }, (_, index) => token(index));
-  const assets = Array.from({ length: 80 }, (_, index) => ({
-    ...token(index),
-  }));
+  const assets = Array.from({ length: 80 }, (_, index) => token(index));
   const positions = Array.from({ length: 120 }, (_, index) => ({
     protocol: `Protocol ${index}`,
     chainId: 8453,

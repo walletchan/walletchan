@@ -120,6 +120,13 @@ interface ResolvedCustomToken {
   chainId: number;
 }
 
+function matchesToken(token: PortfolioToken, term: string) {
+  const address = token.contractAddress === "native" ? NATIVE_TOKEN_ADDRESS : token.contractAddress;
+  return token.symbol.toLowerCase().includes(term) ||
+    token.name.toLowerCase().includes(term) ||
+    address.toLowerCase().includes(term);
+}
+
 export default function BridgeChainTokenModal({
   isOpen,
   onClose,
@@ -221,10 +228,6 @@ export default function BridgeChainTokenModal({
     };
   }, [isOpen, currentChainId]);
 
-  // Stale-tokens guard — true the instant `currentChainId` changes (the
-  // fetched-for chain hasn't caught up yet). Drives skeleton rows instead
-  // of leaving the previous chain's tokens visible during the in-flight
-  // fetch.
   const tokensStale = tokensChainId !== currentChainId;
 
   // ---- Portfolio totals by chain (used by both sell + buy sorts) ----
@@ -345,15 +348,7 @@ export default function BridgeChainTokenModal({
 
   const filteredHoldings = useMemo(() => {
     const matched = term
-      ? holdingsOnChain.filter(
-          (h) =>
-            h.symbol.toLowerCase().includes(term) ||
-            h.name.toLowerCase().includes(term) ||
-            (h.contractAddress === "native"
-              ? NATIVE_TOKEN_ADDRESS.toLowerCase()
-              : h.contractAddress.toLowerCase()
-            ).includes(term),
-        )
+      ? holdingsOnChain.filter((token) => matchesToken(token, term))
       : holdingsOnChain;
     // Sort by USD value desc so funded tokens dominate the visible region;
     // ties fall back to balance desc, then symbol asc for stability.
@@ -368,15 +363,7 @@ export default function BridgeChainTokenModal({
 
   const filteredRest = useMemo(() => {
     if (!term) return restTokens;
-    return restTokens.filter(
-      (t) =>
-        t.symbol.toLowerCase().includes(term) ||
-        t.name.toLowerCase().includes(term) ||
-        (t.contractAddress === "native"
-          ? NATIVE_TOKEN_ADDRESS.toLowerCase()
-          : t.contractAddress.toLowerCase()
-        ).includes(term),
-    );
+    return restTokens.filter((token) => matchesToken(token, term));
   }, [restTokens, term]);
   const exclude = useMemo(() => [
       ...heldAddressSet, ...tokens.map((token) => token.address.toLowerCase()),

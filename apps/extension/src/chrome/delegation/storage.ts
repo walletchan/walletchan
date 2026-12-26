@@ -53,8 +53,6 @@ export async function removeCustomDelegate(
     delete forAccount[String(chainId)];
     if (Object.keys(forAccount).length === 0) {
       delete all[accountId];
-    } else {
-      all[accountId] = forAccount;
     }
     await writeAll(all);
   });

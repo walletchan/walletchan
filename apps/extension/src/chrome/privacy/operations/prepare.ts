@@ -1,17 +1,11 @@
 import { getAccountById } from "../../accounts/repository";
-import { getAuthCeremonyEpoch } from "../../authTransition";
-import { handleUnlockWallet } from "../../authHandlers";
 import { assertCurrentMasterAuthorization } from "../../masterAuthorization";
-import {
-  getCachedPrivacyKey,
-  getPasswordType,
-  isWalletUnlocked,
-  tryRestoreSession,
-} from "../../sessionCache";
+import { getCachedPrivacyKey } from "../../sessionCache";
 import {
   WALLET_SECRET_OPERATION_LOCK_KEY,
   withStorageLock,
 } from "../../storageLock";
+import { capturePrivacyMasterAuthorization } from "../authorization";
 import { decryptPrivacyRecovery } from "../crypto";
 import {
   PRIVACY_POOLS_RELEASE_POLICY,
@@ -105,16 +99,6 @@ const productionDependencies: Dependencies = {
   now: Date.now,
 };
 
-async function requireLiveMasterSession(): Promise<string> {
-  if (!isWalletUnlocked()) {
-    await tryRestoreSession(handleUnlockWallet).catch(() => false);
-  }
-  if (!isWalletUnlocked() || getPasswordType() !== "master") {
-    throw new PrivacyShieldOperationError("auth-required");
-  }
-  return getAuthCeremonyEpoch();
-}
-
 function assertOperationMatchesRequest(
   operation: StoredPrivacyShieldOperationV1,
   request: PrivacyShieldOperationRequest,
@@ -184,7 +168,9 @@ export async function preparePrivacyShieldOperation(
     throw new PrivacyShieldOperationError("bankr-testnet-unsupported");
   }
   const dependencies = { ...productionDependencies, ...overrides };
-  const expectedAuthEpoch = await requireLiveMasterSession();
+  const expectedAuthEpoch = await capturePrivacyMasterAuthorization(
+    () => new PrivacyShieldOperationError("auth-required"),
+  );
   const requestedShieldedAmountWei = parsePrivacyShieldAmount(request.amount);
   const amountWei = (
     request.grossAmountWei === undefined

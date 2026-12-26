@@ -160,18 +160,9 @@ export function getSiweFieldLine(message: string, fieldName: keyof SiweMessageFi
     return -1;
   }
 
-  const prefixes: Record<string, string> = {
-    uri: "URI: ",
-    version: "Version: ",
-    chainId: "Chain ID: ",
-    nonce: "Nonce: ",
-    issuedAt: "Issued At: ",
-    expirationTime: "Expiration Time: ",
-    notBefore: "Not Before: ",
-    requestId: "Request ID: ",
-    resources: "Resources:",
-  };
-  const prefix = prefixes[fieldName];
+  const prefix = fieldName === "resources"
+    ? "Resources:"
+    : [...FIELD_PREFIXES, ...OPTIONAL_PREFIXES].find(({ field }) => field === fieldName)?.prefix;
   if (!prefix) return -1;
   const index = lines.findIndex((line) => line.startsWith(prefix));
   return index >= 0 ? index + 1 : -1;

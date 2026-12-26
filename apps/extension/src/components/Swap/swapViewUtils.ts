@@ -1,11 +1,9 @@
-import { formatTokenAmountFromBase } from "@/lib/tokenFormatUtils";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
 import { NATIVE_TOKEN_ADDRESS } from "@/chrome/swapApi";
 import { SWAP_SUPPORTED_CHAIN_IDS } from "@/constants/chainRegistry";
 import type { PreparedDelegation } from "./swapViewTypes";
 
-export const formatOutputAmount = (amount: string, decimals: number): string =>
-  formatTokenAmountFromBase(amount, decimals);
+export { formatTokenAmountFromBase as formatOutputAmount } from "@/lib/tokenFormatUtils";
 
 /** Keep quote summaries readable without hiding exact values behind ellipses. */
 export function formatQuoteSummaryAmount(amount: string): string {

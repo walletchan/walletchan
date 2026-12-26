@@ -12,7 +12,7 @@ shared `components/` root. The historical
   display model, rows, and list presentation.
 - `PortfolioOptionsSheet.tsx` owns the compact portfolio action and preference
   surface; `useUnifyPortfolioBalances.ts` and `useFollowDappNetwork.ts` own its
-  synced display preferences.
+  synced display preferences through `usePortfolioPreference.ts`.
 - `portfolioPreferences.ts` defines the preference key and fail-safe default.
 - `PortfolioBalanceChart.tsx` isolates chart-hover and animated-balance state
   from the holdings and Activity subtrees.

@@ -1,3 +1,4 @@
+import { parseProviderChainId } from "./chainBoundary";
 import { detectAbiEncodingError } from "../../lib/calldataValidation";
 import {
   MAX_HEX_DATA_CHARS,
@@ -14,8 +15,6 @@ const HEX_BYTES_PATTERN = /^0x(?:[0-9a-fA-F]{2})*$/;
 // Accept zero-padded hex at ingress. Transaction intake canonicalizes it.
 const HEX_QUANTITY_PATTERN = /^0x[0-9a-fA-F]+$/;
 const DECIMAL_QUANTITY_PATTERN = /^(?:0|[1-9][0-9]*)$/;
-const POSITIVE_DECIMAL_PATTERN = /^[1-9][0-9]*$/;
-const HEX_INTEGER_PATTERN = /^0x[0-9a-fA-F]+$/;
 const MAX_UINT256 = (1n << 256n) - 1n;
 
 function validateQuantity(
@@ -45,19 +44,8 @@ function validateQuantity(
       `Transaction '${field}' must be a non-negative integer`,
     );
   }
-  if (
-    (isHex && trimmed.length > MAX_UINT256_HEX_CHARS) ||
-    (isDecimal && trimmed.length > MAX_UINT256_DECIMAL_CHARS)
-  ) {
+  if ((isHex && trimmed.length > MAX_UINT256_HEX_CHARS) || BigInt(trimmed) > MAX_UINT256) {
     return failProviderValidation(`Transaction '${field}' is too large`);
-  }
-
-  try {
-    if (BigInt(trimmed) > MAX_UINT256) {
-      return failProviderValidation(`Transaction '${field}' is too large`);
-    }
-  } catch {
-    return failProviderValidation(`Transaction '${field}' is invalid`);
   }
 
   return { valid: true };
@@ -78,30 +66,12 @@ export function validateTransactionPayload(
   const candidate = transaction as Record<string, unknown>;
   if (candidate.chainId !== undefined && candidate.chainId !== null) {
     const rawChainId = candidate.chainId;
-    if (typeof rawChainId === "number") {
-      if (!Number.isSafeInteger(rawChainId) || rawChainId <= 0) {
-        return failProviderValidation(
-          "Transaction chainId must be a positive safe integer",
-        );
-      }
-    } else if (typeof rawChainId === "string") {
-      if (
-        (!POSITIVE_DECIMAL_PATTERN.test(rawChainId) &&
-          !HEX_INTEGER_PATTERN.test(rawChainId)) ||
-        rawChainId.length > MAX_UINT256_HEX_CHARS
-      ) {
-        return failProviderValidation("Transaction chainId is invalid");
-      }
-      try {
-        const parsedChainId = BigInt(rawChainId);
-        if (parsedChainId <= 0n || parsedChainId > BigInt(Number.MAX_SAFE_INTEGER)) {
-          return failProviderValidation("Transaction chainId is invalid");
-        }
-      } catch {
-        return failProviderValidation("Transaction chainId is invalid");
-      }
-    } else {
-      return failProviderValidation("Transaction chainId is invalid");
+    if (parseProviderChainId(rawChainId) === null) {
+      return failProviderValidation(
+        typeof rawChainId === "number"
+          ? "Transaction chainId must be a positive safe integer"
+          : "Transaction chainId is invalid",
+      );
     }
   }
   if (

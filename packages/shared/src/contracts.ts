@@ -1,6 +1,5 @@
 /** Contract addresses and chain constants — single source of truth */
 
-// Base chain
 export const BASE_CHAIN_ID = 8453;
 
 // BNKRW token on Base

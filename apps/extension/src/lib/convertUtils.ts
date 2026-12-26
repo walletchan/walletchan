@@ -4,18 +4,7 @@ import { formatEther, formatUnits } from "viem";
 // Types
 // ============================================================================
 
-export type ETHSelectedOption =
-  | "Wei"
-  | "ETH"
-  | "Gwei"
-  | "10^6"
-  | "Unix Time"
-  | "Bps ↔ %"
-  | "Minutes"
-  | "Hours"
-  | "Days";
-
-export const ethFormatOptions: ETHSelectedOption[] = [
+export const ethFormatOptions = [
   "Wei",
   "ETH",
   "Gwei",
@@ -25,7 +14,9 @@ export const ethFormatOptions: ETHSelectedOption[] = [
   "Minutes",
   "Hours",
   "Days",
-];
+] as const;
+
+export type ETHSelectedOption = (typeof ethFormatOptions)[number];
 
 // ============================================================================
 // Conversion
@@ -65,13 +56,9 @@ export function convertTo(
 }
 
 export function convertUnixSecondsToGMT(unixSeconds: number): string {
-  try {
-    const date = new Date(unixSeconds * 1000);
-    if (isNaN(date.getTime())) return String(unixSeconds);
-    return date.toUTCString();
-  } catch {
-    return String(unixSeconds);
-  }
+  const date = new Date(unixSeconds * 1000);
+  if (isNaN(date.getTime())) return String(unixSeconds);
+  return date.toUTCString();
 }
 
 // ============================================================================
@@ -79,27 +66,19 @@ export function convertUnixSecondsToGMT(unixSeconds: number): string {
 // ============================================================================
 
 export function formatWithCommas(value: string): string {
-  try {
-    const parts = value.split(".");
-    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-    return parts.join(".");
-  } catch {
-    return value;
-  }
+  const parts = value.split(".");
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return parts.join(".");
 }
 
 export function formatCompact(value: string): string {
-  try {
-    const num = Number(value);
-    if (isNaN(num)) return value;
-    if (Math.abs(num) >= 1e12) return `${(num / 1e12).toFixed(2)}T`;
-    if (Math.abs(num) >= 1e9) return `${(num / 1e9).toFixed(2)}B`;
-    if (Math.abs(num) >= 1e6) return `${(num / 1e6).toFixed(2)}M`;
-    if (Math.abs(num) >= 1e3) return `${(num / 1e3).toFixed(2)}K`;
-    return value;
-  } catch {
-    return value;
-  }
+  const num = Number(value);
+  if (isNaN(num)) return value;
+  if (Math.abs(num) >= 1e12) return `${(num / 1e12).toFixed(2)}T`;
+  if (Math.abs(num) >= 1e9) return `${(num / 1e9).toFixed(2)}B`;
+  if (Math.abs(num) >= 1e6) return `${(num / 1e6).toFixed(2)}M`;
+  if (Math.abs(num) >= 1e3) return `${(num / 1e3).toFixed(2)}K`;
+  return value;
 }
 
 // ============================================================================
@@ -109,15 +88,6 @@ export function formatCompact(value: string): string {
 export function isValidJSON(str: string): boolean {
   try {
     JSON.parse(str);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function isBigInt(value: string): boolean {
-  try {
-    BigInt(value);
     return true;
   } catch {
     return false;

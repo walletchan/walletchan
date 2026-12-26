@@ -1,3 +1,4 @@
+import { historyBudgets } from "../helpers/moduleBudgets";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
@@ -60,25 +61,9 @@ test("history root paths remain policy-free identity-preserving facades", async 
 });
 
 test("history implementations keep one-way audit boundaries", async () => {
-  const names = [
-    "history/types.ts",
-    "history/swapTypes.ts",
-    "history/clearSignedTypes.ts",
-    "history/privacyTypes.ts",
-    "history/gasDataPolicy.ts",
-    "history/assetTransferParser.ts",
-    "history/repository.ts",
-    "history/maintenance.ts",
-    "history/rpc.ts",
-    "history/nativeDelta.ts",
-    "history/assetChangeExtraction.ts",
-    "history/assetChangePersistence.ts",
-    "history/receiptGasData.ts",
-    "history/receiptSettlement.ts",
-    "history/receiptReconciliation.ts",
-    "history/receiptTransport.ts",
-    "history/receiptEnrichment.ts",
-  ];
+  const names = (await readdir(new URL("../../src/chrome/history/", import.meta.url)))
+    .filter((name) => name.endsWith(".ts"))
+    .map((name) => `history/${name}`);
   const sources = Object.fromEntries(
     await Promise.all(
       names.map(async (name) => [name, await readModule(name)] as const),
@@ -129,28 +114,13 @@ test("history implementations keep one-way audit boundaries", async () => {
 
 test("history facades and implementations stay audit-sized", async () => {
   const budgets: Record<string, number> = {
-    "txHistoryStorage.ts": 40,
-    "assetChangesExtractor.ts": 15,
-    "receiptEnrichment.ts": 20,
-    "history/types.ts": 190,
+    ...historyBudgets,
     "history/swapTypes.ts": 40,
     "history/clearSignedTypes.ts": 30,
     "history/privacyTypes.ts": 30,
     "history/forceInclusionTypes.ts": 30,
     "history/gasDataPolicy.ts": 35,
-    "history/assetTransferParser.ts": 80,
-    "history/repository.ts": 90,
-    "history/maintenance.ts": 80,
-    "history/rpc.ts": 140,
-    "history/nativeDelta.ts": 40,
     "history/nativeGasPayerPolicy.ts": 20,
-    "history/assetChangeExtraction.ts": 110,
-    "history/assetChangePersistence.ts": 100,
-    "history/receiptGasData.ts": 40,
-    "history/receiptSettlement.ts": 100,
-    "history/receiptReconciliation.ts": 90,
-    "history/receiptTransport.ts": 60,
-    "history/receiptEnrichment.ts": 110,
   };
   for (const [name, maximumLines] of Object.entries(budgets)) {
     const source = await readModule(name);
@@ -164,7 +134,6 @@ test("history facades and implementations stay audit-sized", async () => {
     "receiptEnrichment.ts",
   ]) {
     const source = await readModule(name);
-    assert.match(source, /compatibility facade/i);
     assert.doesNotMatch(source, /\b(?:async )?function\b|chrome\.|fetchRpcResult/);
   }
 

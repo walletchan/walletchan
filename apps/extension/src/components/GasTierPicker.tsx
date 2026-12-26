@@ -20,22 +20,11 @@ interface GasTierPickerProps {
   gasLimit: bigint | null;
   /** USD price for the chain's native currency, used for the per-button preview. */
   nativePriceUsd: number | null;
-  nativeCurrencySymbol: string;
   selected: GasTierSelection;
   onChange: (next: GasTierSelection) => void;
   layout?: "segmented" | "menu";
   customBadge?: string;
 }
-
-// ---------------------------------------------------------------------------
-// Tier icons — small inline SVGs that pair with the tier labels.
-//
-// Visual language:
-//   - Slow: turtle silhouette (deliberate, low-urgency)
-//   - Normal: stopwatch (the default pace)
-//   - Fast: lightning bolt (immediate, urgent)
-//   - Custom: sliders (user-controlled)
-// ---------------------------------------------------------------------------
 
 // Lucide Turtle v0.460.0 (ISC), kept local so the extension does not pull in
 // a separate icon dependency for one glyph.
@@ -116,19 +105,7 @@ function formatPreviewUsd(weiCost: bigint, priceUsd: number | null): string | nu
   return `$${usd.toFixed(2)}`;
 }
 
-/**
- * Slow / Normal / Fast / Custom selector. `segmented` supports legacy gas
- * surfaces; `menu` is the transaction decision popover's scan-friendly form.
- *
- * The menu layout is intentionally decision-only: speed, estimated fiat cost,
- * and selection state. Raw gas parameters stay behind Custom instead of being
- * repeated under every preset.
- *
- * The active button uses the same strip tokens as other segmented selectors
- * in the codebase (Bauhaus: solid black; Midnight: recessed surface) so the
- * full cell flips to a uniform white-on-dark treatment — clear "this is
- * selected" without competing with the per-tier color hints.
- */
+/** The menu shows fiat costs and keeps raw gas parameters behind Custom. */
 export default function GasTierPicker({
   tiers,
   gasLimit,

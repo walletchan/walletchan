@@ -24,20 +24,15 @@ export type SafeFeature =
   | "sponsoredTransfer"
   | "forceInclusion";
 
-export type SafeRolloutPhase =
-  | "disabled"
-  | "readOnly"
-  | "approvals"
-  | "execution"
-  | "provider";
-
-const PHASE_ORDER: readonly SafeRolloutPhase[] = [
+const PHASE_ORDER = [
   "disabled",
   "readOnly",
   "approvals",
   "execution",
   "provider",
-];
+] as const;
+
+export type SafeRolloutPhase = (typeof PHASE_ORDER)[number];
 
 const FEATURE_PHASE: Partial<Record<SafeFeature, SafeRolloutPhase>> = {
   accountSelection: "readOnly",

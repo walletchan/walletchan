@@ -30,6 +30,11 @@ fixture signer; all other Bankr API requests are blocked. This validates the
 real recovered-address check without live credentials or remote submission.
 Keep this helper aligned with the production onboarding screens.
 
+Treat a caller-supplied QA output path as a parent directory. Create a fresh
+run directory with `mkdtemp` as in `preview-ui-qa.ts`. Only clean up files the
+runner owns. Test with an unrelated file already in the parent and verify
+that it survives both success and failure.
+
 ### Onboarding RPC browser check
 
 After `pnpm build:extension`, run:
@@ -171,7 +176,6 @@ pnpm sign:firefox              # Build + submit to AMO (requires WEB_EXT_API_KEY
 cd /path/to/contracts && forge install <org>/<repo>   # Do NOT use --no-git
 
 # Release: prepare a PR, then tag the merged commit (see PUBLISHING.md).
-# Legacy pnpm release:* commands push directly to master; do not run them.
 ```
 
 See [`PUBLISHING.md`](./PUBLISHING.md) for the full release workflow.
@@ -298,9 +302,9 @@ Domain reputation requires:
 
 See [`PUBLISHING.md`](./PUBLISHING.md) for the full release workflow, Chrome Web Store upload process, and self-hosted auto-update system. Storage migration rules and the pre-release checklist live there too.
 
-The legacy `pnpm release:*` commands push directly to `master` and must not be
-used with PR-only protection. Prepare version changes in a release PR, then tag
-the merged commit as described in `PUBLISHING.md`.
+On a clean topic branch at freshly fetched `origin/master`, the version bump
+commands prepare the release files locally. Submit them through a PR. Tag the
+verified merged commit only with explicit release authorization.
 
 ## Deploying long-running services (Railway)
 

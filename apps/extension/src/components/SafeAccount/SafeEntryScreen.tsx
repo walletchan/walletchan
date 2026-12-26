@@ -1,3 +1,4 @@
+import { sendSafeProposalMessage as runtimeMessage } from "@/components/SafeApprovals/safeProposalTransport";
 import {
   Alert,
   AlertDescription,
@@ -42,16 +43,6 @@ interface ProbeResponse {
   scannedChainIds?: number[];
   success?: false;
   error?: string;
-}
-
-function runtimeMessage<T>(message: Record<string, unknown>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage(message, (response: T) => {
-      const error = chrome.runtime.lastError;
-      if (error) reject(new Error(error.message));
-      else resolve(response);
-    });
-  });
 }
 
 export function SafeEntryScreen({
@@ -120,9 +111,7 @@ export function SafeEntryScreen({
     return () => cancelAnimationFrame(frame);
   }, [prefersReducedMotion, probe?.address, probe?.snapshots?.length]);
 
-  const alreadyImported = !!probe?.address && safeRecords.some(
-    (record) => record.address.toLowerCase() === probe.address?.toLowerCase(),
-  );
+  const alreadyImported = !!probe?.address && importedSafeAddresses.has(probe.address.toLowerCase());
   const hasDifferentConfigurations = new Set(
     (probe?.snapshots || []).map((snapshot) => snapshot.configEpoch),
   ).size > 1;

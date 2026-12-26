@@ -3,7 +3,6 @@ import { withNativeLogo } from "@/chrome/portfolio/nativeLogo";
 import { getResolvedChains } from "@/lib/chains";
 import {
   clearPortfolioHoldingsCache,
-  getPortfolioHoldingsSnapshotSync,
   savePortfolioHoldingsSnapshot,
   type PortfolioHoldingsCacheSnapshot,
 } from "@/chrome/portfolio/holdingsCache";
@@ -18,7 +17,7 @@ const PROGRESSIVE_CACHE_WRITE_DELAY_MS = 750;
 export const holdingsCacheKey = (address: string, reloadKey: string) =>
   `${address.toLowerCase()}|${reloadKey}`;
 
-function rememberRendererSnapshot(
+export function rememberHoldingsSnapshot(
   cacheKey: string,
   snapshot: HoldingsSnapshot,
 ): void {
@@ -67,7 +66,7 @@ export function writeHoldingsSnapshot(
   cacheKey: string,
   snapshot: HoldingsSnapshot,
 ): void {
-  rememberRendererSnapshot(cacheKey, snapshot);
+  rememberHoldingsSnapshot(cacheKey, snapshot);
   void savePortfolioHoldingsSnapshot(
     cacheKey,
     toStoredHoldingsSnapshot(snapshot),
@@ -92,7 +91,7 @@ export function writeProgressiveHoldingsSnapshot(
   cacheKey: string,
   snapshot: HoldingsSnapshot,
 ): void {
-  rememberRendererSnapshot(cacheKey, snapshot);
+  rememberHoldingsSnapshot(cacheKey, snapshot);
   const pending = deferredPersistenceTimers.get(cacheKey);
   if (pending != null) window.clearTimeout(pending);
   deferredPersistenceTimers.set(
@@ -120,25 +119,11 @@ export function readCachedHoldingsSnapshot(
 ): HoldingsSnapshot | null {
   const cached = holdingsCache.get(cacheKey);
   if (cached && hasHoldingsSnapshotContent(cached)) {
-    rememberRendererSnapshot(cacheKey, cached);
+    rememberHoldingsSnapshot(cacheKey, cached);
     return cached;
   }
   if (cached) holdingsCache.delete(cacheKey);
-
-  const mirrored = getPortfolioHoldingsSnapshotSync(cacheKey);
-  if (!mirrored) return null;
-
-  const snapshot = fromStoredHoldingsSnapshot(mirrored);
-  if (!hasHoldingsSnapshotContent(snapshot)) return null;
-  rememberRendererSnapshot(cacheKey, snapshot);
-  return snapshot;
-}
-
-export function rememberHoldingsSnapshot(
-  cacheKey: string,
-  snapshot: HoldingsSnapshot,
-): void {
-  rememberRendererSnapshot(cacheKey, snapshot);
+  return null;
 }
 
 export function schedulePortfolioBackgroundTask(

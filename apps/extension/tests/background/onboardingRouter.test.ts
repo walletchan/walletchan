@@ -1,4 +1,5 @@
 // Background onboarding transport contract.
+import { responseCapture } from "./responseCapture";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -13,20 +14,6 @@ const TEST_ENVIRONMENT = {
   invalidateAvatarImageCacheForWalletReset: () => {},
   sendRuntimeMessage: async () => {},
 };
-
-function responseCapture(events?: string[]) {
-  let resolve!: (value: unknown) => void;
-  const response = new Promise<unknown>((done) => {
-    resolve = done;
-  });
-  return {
-    response,
-    sendResponse(value?: unknown) {
-      events?.push("response");
-      resolve(value);
-    },
-  };
-}
 
 test("onboarding transport stays focused and declares every route", async () => {
   const source = await readFile(

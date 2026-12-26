@@ -20,7 +20,7 @@ import {
   toTokenInfo,
   type TokenInfo,
 } from "../formatters/valueFormatters";
-import { TokenContractPopover } from "./TokenContractPopover";
+import { TokenContractPopover } from "@/components/shared/TokenContractPopover";
 
 /**
  * Headline amount text. When the raw value is a max-uint sentinel
@@ -136,18 +136,12 @@ export function TokenAmountInline({
         | undefined,
     ) => {
       if (cancelled) return;
-      const next = toTokenInfo(metadata);
-      if (!next) {
-        setResolvedInfo({ key: assetKey, info: null });
-        return;
-      }
-      setResolvedInfo({ key: assetKey, info: next });
+      setResolvedInfo({ key: assetKey, info: toTokenInfo(metadata) });
     };
 
     const cached =
       metadataHint ?? getCachedTokenMetadataSync(chainId, tokenAddress);
-    if (cached !== undefined) applyMetadata(cached);
-    else setResolvedInfo({ key: assetKey, info: null });
+    applyMetadata(cached);
 
     resolveTokenMetadataClient(chainId, tokenAddress).then(applyMetadata);
     return () => {
@@ -207,10 +201,6 @@ export function TokenAmountInline({
     };
   }, [tokenAddress, chainId, native, nativeInfo, assetKey]);
 
-  // Friendly amount color: `fg.primary` (white in Midnight, black in Bauhaus).
-  // Bumped to `lg` size — token amounts are the headline value the user needs
-  // to see at a glance. Logo and symbol scale up alongside so the trio reads
-  // as a single confident unit instead of three timid tokens.
   if (native) {
     const entry = CHAIN_REGISTRY.find((c) => c.chainId === chainId);
     const symbol =

@@ -42,23 +42,14 @@ function scenarioFixture(scenario: string): {
   if (scenario === "nonce-conflict") {
     return { proposal: structuredClone(previewSafeProposals[1]), snapshot };
   }
-  if (scenario === "approval-needed") {
+  if (scenario === "approval-needed" || scenario === "ledger-owner-approval") {
     return {
       proposal: { ...ready, state: "draft", confirmations: [] },
       snapshot: {
         ...snapshot,
-        owners: [PK_OWNER, SEED_OWNER, EXTERNAL_OWNER],
-        threshold: 2,
-        capability: "quorumAvailable",
-      },
-    };
-  }
-  if (scenario === "ledger-owner-approval") {
-    return {
-      proposal: { ...ready, state: "draft", confirmations: [] },
-      snapshot: {
-        ...snapshot,
-        owners: [LEDGER_OWNER, PK_OWNER, EXTERNAL_OWNER],
+        owners: scenario === "approval-needed"
+          ? [PK_OWNER, SEED_OWNER, EXTERNAL_OWNER]
+          : [LEDGER_OWNER, PK_OWNER, EXTERNAL_OWNER],
         threshold: 2,
         capability: "quorumAvailable",
       },
@@ -142,8 +133,6 @@ function scenarioFixture(scenario: string): {
     return {
       proposal: {
         ...ready,
-        id: `8453:${ready.safeAddress}:0x${"ca".repeat(32)}`,
-        safeTxHash: `0x${"ca".repeat(32)}`,
         calls: [{
           to: ready.safeAddress,
           value: "0",

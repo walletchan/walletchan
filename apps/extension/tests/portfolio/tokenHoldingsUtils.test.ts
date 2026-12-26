@@ -117,13 +117,17 @@ test("verified balances keep fresh API metadata and prices", () => {
   );
 });
 
-test("large portfolios bound initial RPC verification to one data page", () => {
-  const tokens = Array.from({ length: 1_000 }, (_, index) => ({
+function rankedTokens(length: number) {
+  return Array.from({ length }, (_, index) => ({
     ...token("1", "1"),
     symbol: `TOKEN${index}`,
     contractAddress: `0x${(index + 1).toString(16).padStart(40, "0")}`,
-    valueUsd: 1_000 - index,
+    valueUsd: length - index,
   }));
+}
+
+test("large portfolios bound initial RPC verification to one data page", () => {
+  const tokens = rankedTokens(1_000);
 
   const selected = selectInitialBalanceRefreshTokens(tokens, new Set(), false);
   assert.equal(selected.length, PORTFOLIO_DATA_PAGE_SIZE);
@@ -131,12 +135,7 @@ test("large portfolios bound initial RPC verification to one data page", () => {
 });
 
 test("explicit token refreshes lead the bounded initial RPC page", () => {
-  const tokens = Array.from({ length: 40 }, (_, index) => ({
-    ...token("1", "1"),
-    symbol: `TOKEN${index}`,
-    contractAddress: `0x${(index + 1).toString(16).padStart(40, "0")}`,
-    valueUsd: 40 - index,
-  }));
+  const tokens = rankedTokens(40);
   const priority = tokens.at(-1)!;
   const priorityKey = getPortfolioTokenKey(
     priority.chainId,

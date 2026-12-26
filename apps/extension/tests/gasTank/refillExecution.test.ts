@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getAddress } from "viem";
-import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
+import { installExecutionBrowser } from "./baseExecutionFixture";
 import { encodeAbiParameters, padHex, toEventSelector, hashStruct, hashTypedData, keccak256, parseTransaction, recoverTransactionAddress, recoverTypedDataAddress, toHex } from "viem";
 import { mnemonicToAccount } from "viem/accounts";
 import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
@@ -51,14 +51,8 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
     local:{gasTanks:{active:selected,entries:[selected]},accounts:[{id:"a",type:"seedPhrase",seedGroupId:"s",derivationIndex:0,address:owner.address}],
       seedGroups:[{id:"s",accountCount:1}],pendingTxRequests:[pending]},
   });
-  Object.assign(globalThis,{indexedDB:new IDBFactory(),IDBKeyRange});
   let alarm="";
-  Object.assign(chrome,{alarms:{create: async (key:string)=>{alarm=key;},clear:async()=>true},
-    action:{setBadgeText:async()=>{},setBadgeBackgroundColor:async()=>{}},
-    notifications:{create:(id:string,_o:unknown,done:(s:string)=>void)=>done(id)}});
-  Object.assign(chrome.runtime,{getURL:(p:string)=>"chrome-extension://test/"+p});
-  const original = globalThis.fetch;
-  process.once("beforeExit",()=>{globalThis.fetch=original;harness.restore();});
+  installExecutionBrowser(harness, (key) => { alarm = key; });
   const {quoteRefill,validateOriginal}=await import("../../src/chrome/gasTank/refillReview");
   const {recoverRefill}=await import("../../src/chrome/gasTank/refillJob");
   const {handleConfirmTransactionAsyncPK:confirm}=await import("../../src/chrome/transactions/localConfirmation");
@@ -468,8 +462,7 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   await chrome.storage.local.set({gasTankObservations:durable});
   const {tankBusy}=await import("../../src/chrome/gasTank/refillJournal");
   assert.ok(await tankBusy(tank));
-  const {checkpoint:saveObservation}=await import("../../src/chrome/gasTank/refillJournal");
-  await assert.rejects(saveObservation({...durable[alarm],id:"other-request"}),/pending/);
+  await assert.rejects(reserve({...durable[alarm],id:"other-request"}),/pending/);
   await Promise.all([recoverRefill(alarm),recoverRefill(alarm)]);
   const detached = await getTxById(detachedId);
   assert.equal(detached?.gasTank?.stage,"paused");
@@ -481,7 +474,7 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   for (const live of [false,true]) {
     const id="known-hash-"+live;
     await addTxToHistory({...row!,id,status:"pending"});
-    await saveObservation({...durable[alarm],id,step:"broadcasting"});
+    await reserve({...durable[alarm],id,step:"broadcasting"});
     if (live) await chrome.storage.session.set({[alarm]:{...checkpoint,pending:{...pending,id},step:"broadcasting"}});
     await recoverRefill(alarm);
     assert.equal((harness.stores.local["txResult:"+id] as any).result.txHash,row!.txHash);
@@ -490,7 +483,7 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   }
   const {savePendingUserOperation,getPendingUserOperations}=await import("../../src/chrome/feePayment/pendingOperations");
   await savePendingUserOperation({family:"gasTankRefill",version:1,txId:"never-sent",userOperationHash:source as `0x${string}`,sender:tank,chainId:8453,createdAt:Date.now()});
-  await saveObservation({...durable[alarm],id:"never-sent",step:"prepared",baseOp:source});
+  await reserve({...durable[alarm],id:"never-sent",step:"prepared",baseOp:source});
   await recoverRefill(alarm);
   assert.deepEqual(await getPendingUserOperations(),[]);
   const {expiredUnused}=await import("../../src/chrome/gasTank/refillSettlement");
@@ -509,7 +502,7 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
     await chrome.storage.local.set({[key]:[{...pending,id}]});
     await addTxToHistory({id,tx:pending.tx,chainId:42161,chainName:"Arbitrum",origin:"WalletChan",
       status:"processing",createdAt:Date.now(),favicon:null,gasTank:checkpoint.meta});
-    await saveObservation({...durable[alarm],id,batch,step:"prepared"});
+    await reserve({...durable[alarm],id,batch,step:"prepared"});
     await recoverRefill(alarm);
     assert.equal((await getTxById(id))?.status,"failed");
     assert.deepEqual(harness.stores.local[key],[]);
@@ -520,7 +513,7 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   const recoveredCross="cross-hash";
   await addTxToHistory({...row!,id:recoveredCross,status:"success"});
   await chrome.storage.local.set({bundleStatuses:[{id:"recovered-bundle",status:100},{id:"settled",status:500}]});
-  await saveObservation({...durable[alarm],id:recoveredCross,step:"broadcasting",
+  await reserve({...durable[alarm],id:recoveredCross,step:"broadcasting",
     route:{transactionIds:["recovered-send"],bundleIds:["recovered-bundle","settled"]}});
   await recoverRefill(alarm);
   assert.equal((harness.stores.local["txResult:recovered-send"] as any).result.txHash,row!.txHash);
@@ -528,9 +521,11 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   assert.equal((harness.stores.local.bundleStatuses as any)[1].status,500);
   assert.equal(signed.length,1);
   const refundId="refund-after-restart";
-  await addTxToHistory({id:refundId,tx:pending.tx,chainId:42161,chainName:"Arbitrum",origin:"WalletChan",
-    status:"processing",createdAt:Date.now(),favicon:null,gasTank:checkpoint.meta});
-  await saveObservation({...durable[alarm],id:refundId});
+  const addRefundHistory = (id: string) =>
+    addTxToHistory({id,tx:pending.tx,chainId:42161,chainName:"Arbitrum",origin:"WalletChan",
+      status:"processing",createdAt:Date.now(),favicon:null,gasTank:checkpoint.meta});
+  await addRefundHistory(refundId);
+  await reserve({...durable[alarm],id:refundId});
   noRefundHash=true;
   await recoverRefill(alarm);
   assert.ok(await tankBusy(tank));
@@ -551,9 +546,8 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
 
   tokenRefund=true;
   wrongRefund=true;
-  await addTxToHistory({id:"usdc-return",tx:pending.tx,chainId:42161,chainName:"Arbitrum",origin:"WalletChan",
-    status:"processing",createdAt:Date.now(),favicon:null,gasTank:checkpoint.meta});
-  await saveObservation({...durable[alarm],id:"usdc-return",refund:{chainId:42161,recipient:owner.address,
+  await addRefundHistory("usdc-return");
+  await reserve({...durable[alarm],id:"usdc-return",refund:{chainId:42161,recipient:owner.address,
     currency:"0xaf88d065e77c8cC2239327C5EDb3A432268e5831"}});
   await recoverRefill(alarm);
   assert.equal(await tankBusy(tank),true);
@@ -563,9 +557,8 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   assert.equal(await tankBusy(tank),false);
   tokenRefund=false;
   nativeRefund=true;
-  await addTxToHistory({id:"native-return",tx:pending.tx,chainId:42161,chainName:"Arbitrum",origin:"WalletChan",
-    status:"processing",createdAt:Date.now(),favicon:null,gasTank:checkpoint.meta});
-  await saveObservation({...durable[alarm],id:"native-return"});
+  await addRefundHistory("native-return");
+  await reserve({...durable[alarm],id:"native-return"});
   await recoverRefill(alarm);
   const native=await getTxById("native-return");
   assert.ok(native?.gasTank?.refundNative);
@@ -587,7 +580,7 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
     await addTxToHistory({id,tx:pending.tx,chainId:42161,chainName:"Arbitrum",origin:"Swap",
       status:"processing",createdAt:Date.now(),favicon:null,...(id===interrupted && {gasTank:checkpoint.meta})});
   }
-  await saveObservation({...durable[alarm],id:interrupted,step:"broadcasting",sequenceLength:2,leg:0});
+  await reserve({...durable[alarm],id:interrupted,step:"broadcasting",sequenceLength:2,leg:0});
   const sentBeforeRecovery=signed.length;
   await recoverRefill(alarm);
   await recoverRefill(alarm);
@@ -638,10 +631,14 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   const {encodeBatchCalls}=await import("../../src/chrome/batch/batchTxEncoding");
   autoFill=true;
   refund=0n;
-  for(const kind of ["swap","bridge","batch","singleBatch"] as const) {
+  function resetExecution(disconnect?: boolean) {
     resetNonce(owner.address,42161);
+    if (disconnect !== undefined) disconnectOnFunding=disconnect;
     unlock();
     funded=false; permits.length=0; signed.length=0;
+  }
+  for(const kind of ["swap","bridge","batch","singleBatch"] as const) {
+    resetExecution();
     const id="group-"+kind;
     const {to,data,value}=pending.tx;
     const isBatch=kind==="batch" || kind==="singleBatch";
@@ -712,9 +709,7 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
     const revert=mode==="revert";
     expireAfterApproval=mode==="expiry";
     nonceDrift=mode==="nonceDrift";
-    resetNonce(owner.address,42161);
-    unlock();
-    funded=false; permits.length=0; signed.length=0;
+    resetExecution();
     sequential=true; revertFirst=revert;
     const id="sequence-"+mode;
     const entries=["0x01020304",pending.tx.data].map((data,index)=>({
@@ -753,10 +748,7 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
     const accountType=signer==="privateKey" ? signer : "seedPhrase";
     await chrome.storage.local.set({accounts:accountType==="privateKey"
       ? [{id:"a",type:"privateKey",address:owner.address}] : originalAccounts});
-    resetNonce(owner.address,42161);
-    disconnectOnFunding=disconnect;
-    unlock();
-    funded=false; permits.length=0; signed.length=0;
+    resetExecution(disconnect);
     const walletConnect={topic:"synthetic",requestId:disconnect?9:8,method:"eth_sendTransaction",peerName:"Example"};
     const createdAt=Date.now();
     const id="cross-dapp-batch-"+createdAt;
@@ -816,10 +808,7 @@ test("confirmed refill survives a disconnected popup, resumes status and broadca
   }
 
   for (const disconnect of [false,true]) {
-    resetNonce(owner.address,42161);
-    disconnectOnFunding=disconnect;
-    unlock();
-    funded=false; permits.length=0; signed.length=0;
+    resetExecution(disconnect);
     const walletConnect={topic:"synthetic",requestId:disconnect?4:3,method:"eth_sendTransaction",peerName:"Example"};
     const wc={...pending,id:"wc-refill-"+walletConnect.requestId,trustedInternal:undefined,origin:"https://example.org",walletConnect};
     await chrome.storage.local.set({deliveries:[],pendingTxRequests:[wc],walletConnectPendingRequests:{

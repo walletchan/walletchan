@@ -22,7 +22,7 @@ existing direct and lazy imports retain the same default-export contract.
   editor. `CalldataSection.tsx` keeps the data visible until removed and offers decoding.
 - `TransferNotices.tsx` renders sponsorship eligibility/status and view-only
   notices.
-- `NetworkPicker.tsx` adapts Send's catalog balances and selection callback to
+- `NetworkPicker.tsx` passes Send's computed network options and selection callback to
   the shared `NetworkSelector`. For a Safe account it keeps undeployed networks
   visible but disabled and ranks verified deployments first. The token picker's compact network pill opens
   that same searchable selector as a nested screen; choosing a network updates

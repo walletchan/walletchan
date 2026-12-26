@@ -131,7 +131,6 @@ export function useAssetChangesSimulation({
         approvalDetectionIncomplete:
           response.approvalDetectionIncomplete ?? false,
       });
-      setCompletedSimulationKey(simulationKey);
       setLoading(false);
     });
 

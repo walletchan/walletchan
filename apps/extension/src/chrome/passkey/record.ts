@@ -114,6 +114,11 @@ export function isValidPasskeyCredentialPayload(
   );
 }
 
+function isValidWrappedKey(key: PasskeyWrappedKey | undefined): boolean {
+  return hasStandardBase64Length(key?.iv, PASSKEY_IV_BYTE_LENGTH) &&
+    hasStandardBase64Length(key?.ciphertext, WRAPPED_VAULT_KEY_BYTE_LENGTH);
+}
+
 export function isValidPasskeyUnlockRecord(
   record: unknown,
 ): record is PasskeyUnlockRecord {
@@ -128,14 +133,7 @@ export function isValidPasskeyUnlockRecord(
     credentialId.byteLength > 0 &&
     credentialId.byteLength <= MAX_CREDENTIAL_ID_BYTE_LENGTH &&
     hasDecodedLength(candidate.prfSalt, PASSKEY_PRF_BYTE_LENGTH) &&
-    hasStandardBase64Length(
-      candidate.wrappedVaultKey?.iv,
-      PASSKEY_IV_BYTE_LENGTH,
-    ) &&
-    hasStandardBase64Length(
-      candidate.wrappedVaultKey?.ciphertext,
-      WRAPPED_VAULT_KEY_BYTE_LENGTH,
-    ) &&
+    isValidWrappedKey(candidate.wrappedVaultKey) &&
     (candidate.version === 1 ||
       (typeof (candidate as Partial<PasskeyUnlockRecordV2>).mnemonicKeyId ===
         "string" &&
@@ -143,15 +141,7 @@ export function isValidPasskeyUnlockRecord(
           0) > 0 &&
         ((candidate as Partial<PasskeyUnlockRecordV2>).mnemonicKeyId?.length ??
           0) <= MAX_MNEMONIC_KEY_ID_LENGTH &&
-        hasStandardBase64Length(
-          (candidate as Partial<PasskeyUnlockRecordV2>).wrappedMnemonicKey?.iv,
-          PASSKEY_IV_BYTE_LENGTH,
-        ) &&
-        hasStandardBase64Length(
-          (candidate as Partial<PasskeyUnlockRecordV2>).wrappedMnemonicKey
-            ?.ciphertext,
-          WRAPPED_VAULT_KEY_BYTE_LENGTH,
-        ))) &&
+        isValidWrappedKey((candidate as Partial<PasskeyUnlockRecordV2>).wrappedMnemonicKey))) &&
     typeof candidate.createdAt === "number" &&
     Number.isFinite(candidate.createdAt) &&
     candidate.createdAt >= 0 &&

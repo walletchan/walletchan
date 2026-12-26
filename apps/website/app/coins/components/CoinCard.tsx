@@ -1,5 +1,6 @@
 "use client";
 
+import { getRelativeTime } from "../getRelativeTime";
 import { Box, Text, HStack, VStack, Button, IconButton, Spinner } from "@chakra-ui/react";
 import { Zap, Copy, Check } from "lucide-react";
 import { keyframes } from "@emotion/react";
@@ -19,24 +20,6 @@ const newCoinFade = keyframes`
 
 const DECORATOR_COLORS = ["red", "blue", "yellow"] as const;
 const DECORATOR_SHAPES = ["circle", "square", "triangle"] as const;
-
-function getRelativeTime(timestamp: string): string {
-  const now = Date.now();
-  const then = Number(timestamp) * 1000;
-  const diff = Math.max(0, now - then);
-
-  const seconds = Math.floor(diff / 1000);
-  if (seconds < 60) return `${seconds}s ago`;
-
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
-}
 
 interface CoinCardProps {
   coin: Coin;

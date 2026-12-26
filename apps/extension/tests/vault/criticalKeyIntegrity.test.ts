@@ -1,3 +1,4 @@
+import { resetMnemonicSession, resetMnemonicStores } from "../mnemonic/resetSession";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -46,12 +47,8 @@ test("critical key integrity boundaries accept compatible wallets and fail close
     };
 
     const reset = () => {
-      for (const store of Object.values(chromeHarness.stores)) {
-        for (const key of Object.keys(store)) delete store[key];
-      }
-      chromeHarness.stores.sync.autoLockTimeout = 60_000;
-      sessionModule.clearInMemoryAuthCache();
-      sessionModule.updateCachedAutoLockTimeout(60_000);
+      resetMnemonicStores(chromeHarness);
+      resetMnemonicSession(sessionModule);
       chromeHarness.clearObservations();
     };
 

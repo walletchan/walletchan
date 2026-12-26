@@ -13,6 +13,17 @@ import {
   type ProviderValidationResult,
 } from "./validation";
 
+function hasValidSymbolAndDecimals(metadata: Record<string, unknown>): boolean {
+  return (
+    typeof metadata.symbol === "string" &&
+    metadata.symbol.trim().length > 0 &&
+    metadata.symbol.length <= 11 &&
+    Number.isInteger(metadata.decimals) &&
+    Number(metadata.decimals) >= 0 &&
+    Number(metadata.decimals) <= 255
+  );
+}
+
 export function isValidOptionalProviderImageUrl(value: unknown): boolean {
   return (
     value == null ||
@@ -78,12 +89,7 @@ export function validateAddChainProviderRequest(
     typeof currency.name !== "string" ||
     currency.name.trim().length === 0 ||
     currency.name.length > 100 ||
-    typeof currency.symbol !== "string" ||
-    currency.symbol.trim().length === 0 ||
-    currency.symbol.length > 11 ||
-    !Number.isInteger(currency.decimals) ||
-    Number(currency.decimals) < 0 ||
-    Number(currency.decimals) > 255
+    !hasValidSymbolAndDecimals(currency)
   ) {
     return failProviderValidation("Invalid native currency");
   }
@@ -103,12 +109,7 @@ export function validateWatchAssetProviderRequest(
   const metadata = asset as Record<string, unknown>;
   if (
     !isEvmAddress(metadata.address) ||
-    typeof metadata.symbol !== "string" ||
-    metadata.symbol.trim().length === 0 ||
-    metadata.symbol.length > 11 ||
-    !Number.isInteger(metadata.decimals) ||
-    Number(metadata.decimals) < 0 ||
-    Number(metadata.decimals) > 255 ||
+    !hasValidSymbolAndDecimals(metadata) ||
     (metadata.image !== undefined &&
       sanitizeUntrustedImageUrl(metadata.image) !== metadata.image)
   ) {

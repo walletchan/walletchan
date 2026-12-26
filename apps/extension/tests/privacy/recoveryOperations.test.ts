@@ -1,8 +1,9 @@
+import { account as shieldAccount, establishSession } from "./shieldFixture";
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import test from "node:test";
 
-import type { Account } from "../../src/chrome/types";
+import type { AccountType } from "../../src/chrome/types";
 import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 
 const PASSWORD = "privacy-recovery-password";
@@ -10,28 +11,8 @@ const PHRASE =
   "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
 const PRF_MATERIAL = Buffer.alloc(32, 7).toString("base64url");
 
-function account(type: Account["type"] = "privateKey"): Account {
-  const base = {
-    id: `${type}-account`,
-    type,
-    address: `0x${"31".repeat(20)}`,
-    createdAt: 1,
-  };
-  return type === "seedPhrase"
-    ? { ...base, type, seedGroupId: "seed", derivationIndex: 0 }
-    : base as Account;
-}
-
-async function masterSession() {
-  const cryptoModule = await import("../../src/chrome/crypto");
-  const session = await import("../../src/chrome/sessionCache");
-  session.clearInMemoryAuthCache();
-  session.setCachedVaultKey(
-    await cryptoModule.importVaultKey(cryptoModule.generateVaultKey()),
-  );
-  session.setCachedPasswordType("master");
-  session.setCachedPasswordDirect(PASSWORD);
-  return session;
+function account(type: AccountType = "privateKey") {
+  return shieldAccount(type, "account", `0x${"31".repeat(20)}`, "seed");
 }
 
 test("dedicated recovery export reveals the phrase only after explicit master proof", async () => {
@@ -40,7 +21,7 @@ test("dedicated recovery export reveals the phrase only after explicit master pr
     local: { accounts: [selected] },
     sync: { activeAccountId: selected.id, autoLockTimeout: 60_000 },
   });
-  const session = await masterSession();
+  const session = await establishSession(PASSWORD);
   try {
     const identity = await import("../../src/chrome/privacy/identity");
     const recovery = await import("../../src/chrome/privacy/recovery/operations");
@@ -98,7 +79,7 @@ test("export upgrades a passkey-only compatibility identity with master recovery
     local: { accounts: [selected] },
     sync: { activeAccountId: selected.id, autoLockTimeout: 60_000 },
   });
-  const session = await masterSession();
+  const session = await establishSession(PASSWORD);
   try {
     const privacyCrypto = await import("../../src/chrome/privacy/crypto");
     const repository = await import("../../src/chrome/privacy/repository");
@@ -108,7 +89,6 @@ test("export upgrades a passkey-only compatibility identity with master recovery
       PRF_MATERIAL,
     );
     assert.ok(prepared?.recordToCommit);
-    if (!prepared?.recordToCommit) return;
     const passkeyOnly = {
       ...prepared.recordToCommit,
       revision: 1,
@@ -148,9 +128,8 @@ test("restore preserves the current phrase until replacement is fully confirmed"
     local: { accounts: [selected] },
     sync: { activeAccountId: selected.id, autoLockTimeout: 60_000 },
   });
-  const session = await masterSession();
+  const session = await establishSession(PASSWORD);
   try {
-    const privacyCrypto = await import("../../src/chrome/privacy/crypto");
     const recovery = await import("../../src/chrome/privacy/recovery/operations");
     const dependencies = {
       getActiveAccount: async () => selected,
@@ -180,13 +159,12 @@ test("restore preserves the current phrase until replacement is fully confirmed"
     const secondRecord = structuredClone(harness.stores.local.privacyVault);
     assert.deepEqual(secondRecord, firstRecord);
 
-    const different = privacyCrypto.generatePrivacyRecoveryPhrase();
+    const replacementPhrase =
+      "test test test test test test test test test test test junk";
     await assert.rejects(
       recovery.restorePrivacyRecovery({
         requestId: "00000000-0000-4000-8000-000000000103",
-        phrase: different === PHRASE
-          ? privacyCrypto.generatePrivacyRecoveryPhrase()
-          : different,
+        phrase: replacementPhrase,
         password: PASSWORD,
         replaceExisting: true,
         backupConfirmed: false,
@@ -198,9 +176,6 @@ test("restore preserves the current phrase until replacement is fully confirmed"
     );
     assert.deepEqual(harness.stores.local.privacyVault, firstRecord);
 
-    const replacementPhrase = different === PHRASE
-      ? privacyCrypto.generatePrivacyRecoveryPhrase()
-      : different;
     await assert.rejects(
       recovery.restorePrivacyRecovery({
         requestId: "00000000-0000-4000-8000-000000000106",
@@ -270,7 +245,7 @@ test("restore accepts every custody wallet type", async () => {
       local: { accounts: [selected] },
       sync: { activeAccountId: selected.id, autoLockTimeout: 60_000 },
     });
-    const session = await masterSession();
+    const session = await establishSession(PASSWORD);
     try {
       const recovery = await import("../../src/chrome/privacy/recovery/operations");
       const dependencies = {
@@ -304,7 +279,7 @@ test("agent and active impersonator sessions cannot export or restore Shield rec
     local: { accounts: [selected] },
     sync: { activeAccountId: selected.id, autoLockTimeout: 60_000 },
   });
-  const session = await masterSession();
+  const session = await establishSession(PASSWORD);
   try {
     const recovery = await import("../../src/chrome/privacy/recovery/operations");
     const dependencies = {

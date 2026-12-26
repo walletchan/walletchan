@@ -1,5 +1,6 @@
 import { normalizeGridPlusRelay } from "../../src/lib/gridPlusRelay";
 import { decodeGridPlusCredential } from "../../src/chrome/gridplus/codecs";
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { importVaultKey } from "../../src/chrome/crypto";
@@ -10,14 +11,9 @@ import type { GridPlusCredential } from "../../src/chrome/gridplus/types";
 import { gridPlusSetups, clearGridPlusTransientState } from "../../src/chrome/gridplus/transientState";
 
 test("pairing credentials require master mutation and remain recoverable to agent/passkey sessions", async (t) => {
-  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  let stored: Record<string, any> = { accounts: [] };
-  Object.defineProperty(globalThis, "chrome", { configurable: true, value: { storage: {
-    local: { get: async (keys: string | string[]) => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).map((key) => [key, stored[key]])),
-      set: async (value: object) => { stored = { ...stored, ...structuredClone(value) }; } },
-    sync: { get: async () => ({ autoLockTimeout: 0 }) },
-  } } });
-  t.after(() => { clearInMemoryAuthCache(); if (descriptor) Object.defineProperty(globalThis, "chrome", descriptor); else Reflect.deleteProperty(globalThis, "chrome"); });
+  const harness = createChromeStorageHarness({ local: { accounts: [] }, sync: { autoLockTimeout: 0 } });
+  const stored: Record<string, any> = harness.stores.local;
+  t.after(() => { clearInMemoryAuthCache(); harness.restore(); });
   const key = await importVaultKey(new Uint8Array(32).fill(3));
   const credential: GridPlusCredential = { version: 1, purpose: "gridplus-pairing", pairingId: "pairing-1", deviceId: "SD0001", generation: "generation-1", privateKey: "01".repeat(32) };
   setCachedVaultKey(key); setCachedPasswordType("agent");

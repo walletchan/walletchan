@@ -37,7 +37,6 @@ test("local signing keeps policy, RPC effects, and key helpers one-way", async (
       readChromeModule("localSigning/privateKey.ts"),
     ]);
 
-  assert.match(facade, /Stable compatibility facade/);
   assert.doesNotMatch(facade, /\b(?:async )?function\b|chrome\.|createWalletClient/);
   assert.doesNotMatch(
     client,

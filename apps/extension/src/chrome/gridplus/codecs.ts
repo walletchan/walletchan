@@ -50,6 +50,10 @@ export function decodeGridPlusAccount(value: unknown): GridPlusAccount {
   };
 }
 
+export function assertGridPlusPairingLimit(records: object) {
+  if (Object.keys(records).length > 100) throw new Error("Too many GridPlus pairings.");
+}
+
 export function decodeGridPlusPairings(value: unknown): GridPlusPairingMap {
   if (value === undefined) return {};
   const root = gridPlusRecord(value);
@@ -57,7 +61,7 @@ export function decodeGridPlusPairings(value: unknown): GridPlusPairingMap {
     throw new Error("Invalid GridPlus pairing storage.");
   }
   const records = gridPlusRecord(root.records);
-  if (Object.keys(records).length > 100) throw new Error("Too many GridPlus pairings.");
+  assertGridPlusPairingLimit(records);
   return Object.fromEntries(Object.entries(records).map(([id, value]) => {
     gridPlusId(id);
     const row = gridPlusRecord(value);

@@ -57,7 +57,8 @@ export const ERC20_MUTATION_ABI = [
   },
 ] as const;
 
-export const PERMIT2_ABI = [
+
+export const PERMIT2_APPROVE_ABI = [
   {
     type: "function",
     name: "approve",
@@ -70,6 +71,10 @@ export const PERMIT2_ABI = [
     ],
     outputs: [],
   },
+] as const;
+
+export const PERMIT2_ABI = [
+  ...PERMIT2_APPROVE_ABI,
   {
     type: "function",
     name: "permit",

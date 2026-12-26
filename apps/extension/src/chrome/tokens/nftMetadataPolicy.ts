@@ -7,7 +7,6 @@ import type { NftMetadata } from "./types";
 
 export const MAX_NFT_METADATA_BYTES = 256 * 1024;
 export const MAX_INLINE_NFT_URI_CHARS = 360_000;
-const IPFS_GATEWAY_URL = IPFS_GATEWAY;
 
 export function expandNftUri(rawUri: string, tokenId: bigint): string | null {
   if (!rawUri || rawUri.length > MAX_INLINE_NFT_URI_CHARS) return null;
@@ -19,7 +18,7 @@ export function expandNftUri(rawUri: string, tokenId: bigint): string | null {
 export function resolveIpfsUri(uri: string): string {
   if (!uri.startsWith("ipfs://")) return uri;
   const path = uri.slice(7).replace(/^ipfs\//, "");
-  return `${IPFS_GATEWAY_URL}${path}`;
+  return `${IPFS_GATEWAY}${path}`;
 }
 
 function parseDataUri(uri: string): { mime: string; data: string } | null {

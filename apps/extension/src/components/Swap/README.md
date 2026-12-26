@@ -6,6 +6,7 @@ feature-local hooks below. Keep it free of RPC/storage implementations.
 
 ## Form and presentation
 
+- `MinimumReceived.tsx` shares the quote disclosure between swap and bridge.
 - `SwapFormScreen.tsx` lays out the form and sticky review action.
   Price-impact warnings use the shared `WarningAcknowledgementPopover` directly
   above that action; both the button and preparation handler require its checkbox.
@@ -93,6 +94,7 @@ message, RPC, or storage effects except the existing explorer/copy actions in
 
 ## Transaction boundaries
 
+- `prepareSellAmount.ts` parses the sell amount and clamps ERC-20 amounts to the live balance for both routes.
 - `prepareSameChainSwap.ts` obtains a firm quote and stages allowance, Permit2,
   and swap calls.
 - `swapValue.ts` checks each firm native debit before calls are grouped.

@@ -15,13 +15,12 @@ import { cleanupRejectedPrivacyShieldOperations } from "./rejectionLifecycle";
 import { mirrorPrivacyShieldHistoryProjection } from "./historyProjection";
 import type {
   PrivacyShieldOperationTrackingV1,
-  PrivacyShieldTrackingErrorCode,
   PrivacyShieldTrackingState,
 } from "./types";
 import { PRIVACY_POOLS_DEPLOYMENT } from "../deployment/manifest";
 import type { PrivacyDepositEventV1 } from "../events/types";
 import type { PrivacyAspReviewStatus } from "../asp/types";
-import { schedulePrivacyAspRefresh } from "../asp/alarmSchedule";
+import { hasScheduledPrivacyAspWork, schedulePrivacyAspRefresh } from "../asp/alarmSchedule";
 import {
   notifyPrivacyShieldApproval,
   shouldNotifyPrivacyShieldApproval,
@@ -153,9 +152,6 @@ export async function recordPrivacyShieldSubmissionFailure(
 ): Promise<void> {
   if (!isPrivacyShieldPendingTransaction(pending)) return;
   await updatePrivacyShieldOperationTracking(pending.id, (current) => {
-    if (current.state === "submission_unknown" || current.state === "submitted") {
-      return null;
-    }
     if (current.state !== "awaiting_wallet_confirmation") return null;
     return advance(current, "submission_failed", {
       errorCode: "submission-failed",
@@ -394,13 +390,8 @@ export async function applyPrivacyShieldAspApproval(
     if (
       current.state !== "awaiting_asp" &&
       current.state !== "asp_unavailable" &&
-      current.state !== "asp_poi_required" &&
-      current.state !== "asp_approved" &&
-      current.state !== "private_ready"
+      current.state !== "asp_poi_required"
     ) return null;
-    if (current.state === "asp_approved" || current.state === "private_ready") {
-      return null;
-    }
     return advance(current, "asp_approved", { errorCode: null });
   });
   if (shouldNotifyPrivacyShieldApproval(result)) {
@@ -468,26 +459,7 @@ export async function resumePrivacyShieldTracking(): Promise<void> {
       );
     }
   }
-  if (operations.some((operation) => {
-    const state = operation.tracking?.state ?? operation.summary.state;
-    return state === "awaiting_asp" ||
-      state === "asp_unavailable" ||
-      state === "asp_poi_required";
-  })) {
+  if (hasScheduledPrivacyAspWork(operations)) {
     schedulePrivacyAspRefresh();
   }
-}
-
-export function privacyTrackingErrorForState(
-  state: PrivacyShieldTrackingState,
-): PrivacyShieldTrackingErrorCode | null {
-  if (state === "wallet_rejected") return "wallet-rejected";
-  if (state === "submission_failed") return "submission-failed";
-  if (state === "submission_unknown") return "submission-unknown";
-  if (state === "public_reverted") return "public-reverted";
-  if (state === "asp_unavailable") return "asp-unavailable";
-  if (state === "asp_poi_required") return "asp-poi-required";
-  if (state === "asp_declined") return "asp-declined";
-  if (state === "asp_removed") return "asp-removed";
-  return null;
 }

@@ -1,6 +1,18 @@
 import type { ThemeTokens } from "../tokens";
 
 export function buildBadge(t: ThemeTokens) {
+  const statusBadge = (status: "success" | "warning" | "error" | "info") => ({
+    bg: `status.${status}.bg`,
+    color: `status.${status}.fg`,
+    border: t.borders.thin,
+    borderColor: `status.${status}.border`,
+  });
+  const accentBadge = (accent: "highlight" | "primary" | "secondary") => ({
+    bg: `accent.${accent}`,
+    color: `accentFg.${accent}`,
+    border: t.borders.thin,
+    borderColor: "border.default",
+  });
   return {
     baseStyle: {
       borderRadius: t.radii.badge,
@@ -9,63 +21,16 @@ export function buildBadge(t: ThemeTokens) {
       letterSpacing: t.labelStyle.tracking,
     },
     variants: {
-      success: {
-        bg: "status.success.bg",
-        color: "status.success.fg",
-        border: t.borders.thin,
-        borderColor: "status.success.border",
-      },
-      warning: {
-        bg: "status.warning.bg",
-        color: "status.warning.fg",
-        border: t.borders.thin,
-        borderColor: "status.warning.border",
-      },
-      error: {
-        bg: "status.error.bg",
-        color: "status.error.fg",
-        border: t.borders.thin,
-        borderColor: "status.error.border",
-      },
-      info: {
-        bg: "status.info.bg",
-        color: "status.info.fg",
-        border: t.borders.thin,
-        borderColor: "status.info.border",
-      },
-      // Intent variants — preferred
-      highlight: {
-        bg: "accent.highlight",
-        color: "accentFg.highlight",
-        border: t.borders.thin,
-        borderColor: "border.default",
-      },
-      danger: {
-        bg: "accent.primary",
-        color: "accentFg.primary",
-        border: t.borders.thin,
-        borderColor: "border.default",
-      },
-      // Color-named legacy aliases — kept so existing usages don't break.
-      // Will be removed once all components migrate to intent variants.
-      blue: {
-        bg: "accent.secondary",
-        color: "accentFg.secondary",
-        border: t.borders.thin,
-        borderColor: "border.default",
-      },
-      red: {
-        bg: "accent.primary",
-        color: "accentFg.primary",
-        border: t.borders.thin,
-        borderColor: "border.default",
-      },
-      yellow: {
-        bg: "accent.highlight",
-        color: "accentFg.highlight",
-        border: t.borders.thin,
-        borderColor: "border.default",
-      },
+      success: statusBadge("success"),
+      warning: statusBadge("warning"),
+      error: statusBadge("error"),
+      info: statusBadge("info"),
+      highlight: accentBadge("highlight"),
+      danger: accentBadge("primary"),
+      // Color aliases for older callers.
+      blue: accentBadge("secondary"),
+      red: accentBadge("primary"),
+      yellow: accentBadge("highlight"),
     },
   };
 }

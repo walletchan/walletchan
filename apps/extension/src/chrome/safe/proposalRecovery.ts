@@ -32,38 +32,21 @@ export function recoverInterruptedSafeProposalRecords(input: {
       (input.safeAccountId && record.safeAccountId !== input.safeAccountId)
     ) return record;
 
-    let updated: SafeProposalRecord;
+    let state: SafeProposalRecord["state"] = "ambiguous";
+    let error: string;
     if (claim.kind === "publish") {
-      updated = {
-        ...record,
-        state: "ambiguous",
-        effectClaim: undefined,
-        error: "Publication was interrupted; reconcile before retrying",
-        updatedAt: input.now,
-      };
+      error = "Publication was interrupted; reconcile before retrying";
     } else if (claim.kind === "execute" && (record.serializedExecution || record.transactionHash || record.userOperationHash)) {
-      updated = {
-        ...record,
-        state: "ambiguous",
-        effectClaim: undefined,
-        error: "Execution was interrupted; reconciling exact signed bytes",
-        updatedAt: input.now,
-      };
+      error = "Execution was interrupted; reconciling exact signed bytes";
     } else {
-      updated = {
-        ...record,
-        state: claim.kind === "execute"
-          ? "readyToExecute"
-          : record.state === "authorizing"
-            ? record.confirmations.length > 0
-              ? "approvedLocally"
-              : "draft"
-            : record.state,
-        effectClaim: undefined,
-        error: "Interrupted Safe action can be retried",
-        updatedAt: input.now,
-      };
+      state = claim.kind === "execute"
+        ? "readyToExecute"
+        : record.state === "authorizing"
+          ? record.confirmations.length > 0 ? "approvedLocally" : "draft"
+          : record.state;
+      error = "Interrupted Safe action can be retried";
     }
+    const updated = { ...record, state, effectClaim: undefined, error, updatedAt: input.now };
     recovered.push(updated);
     return updated;
   });

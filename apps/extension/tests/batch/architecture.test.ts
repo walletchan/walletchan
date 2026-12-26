@@ -1,3 +1,4 @@
+import { batchBudgets } from "../helpers/moduleBudgets";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -486,12 +487,7 @@ test("batch facade preserves remaining focused implementation identities", async
 
 test("batch facade and focused modules remain one-way and audit-sized", async () => {
   const budgets: Record<string, number> = {
-    "batchTxHandlers.ts": 50,
-    "batch/batchCapabilities.ts": 170,
-    "batch/batchCompletionTracking.ts": 220,
-    "batch/batchLocalAuthorization.ts": 60,
-    "batch/batchLocalCoordinator.ts": 120,
-    "batch/batchSingleExecution.ts": 200,
+    ...batchBudgets,
   };
   for (const [name, maximumLines] of Object.entries(budgets)) {
     const source = await readFile(

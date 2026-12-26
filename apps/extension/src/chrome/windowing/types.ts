@@ -8,8 +8,6 @@ export interface SidePanelModeState {
   sidePanelMode?: boolean;
 }
 
-export type RequestWindowState = chrome.windows.Window["state"];
-
 export type WindowBounds = Pick<
   chrome.windows.Window,
   "height" | "left" | "top" | "width"

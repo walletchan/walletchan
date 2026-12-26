@@ -115,8 +115,8 @@ export async function revokeErc7715PermissionGrant({
   grantId: string;
   accountId?: string;
 }): Promise<Erc7715PermissionGrant> {
-  let revoked: Erc7715PermissionGrant | null = null;
-  await withStorageLock(GRANTS_STORAGE_LOCK_KEY, async () => {
+  return withStorageLock(GRANTS_STORAGE_LOCK_KEY, async () => {
+    let revoked: Erc7715PermissionGrant | null = null;
     const grants = await getErc7715PermissionGrants();
     const next = grants.map((grant) => {
       if (grant.id !== grantId) return grant;
@@ -132,7 +132,6 @@ export async function revokeErc7715PermissionGrant({
     });
     if (!revoked) throw new Error("Permission grant not found");
     await chrome.storage.local.set({ [GRANTS_STORAGE_KEY]: next });
+    return revoked;
   });
-  if (!revoked) throw new Error("Permission grant not found");
-  return revoked;
 }

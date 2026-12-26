@@ -42,7 +42,7 @@ export async function submitTransactionDirect(
   await verifyBankrCredentialAddress(apiKey, tx.from, signal);
 
   // Bankr rejects non-whitelisted transaction keys and handles gas server-side.
-  const body: Record<string, any> = {
+  const body = {
     transaction: {
       to: tx.to || undefined,
       chainId: tx.chainId,
@@ -51,9 +51,6 @@ export async function submitTransactionDirect(
     },
     waitForConfirmation: true,
   };
-  body.transaction = Object.fromEntries(
-    Object.entries(body.transaction).filter(([, value]) => value !== undefined),
-  );
 
   let response: Response;
   let text: string;

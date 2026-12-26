@@ -1,8 +1,5 @@
 import { createPublicClient, type Address } from "viem";
-import {
-  CHAIN_REGISTRY,
-  getNativeCurrencySymbol,
-} from "@/constants/chainRegistry";
+import { getNativeCurrencySymbol } from "@/constants/chainRegistry";
 import { secureHttpTransport } from "../network/rpcClient";
 import { getRpcUrl } from "../transactions/rpcConfig";
 import { RpcEndpointError } from "../network/rpcDiagnostics";
@@ -17,13 +14,10 @@ import {
   type BatchEstimateContext,
 } from "./batchResult";
 import { tryEthSimulateV1 } from "./batchSimulation";
-import { serializeFeeTiers } from "./singlePolicy";
+import { GAS_CHAIN_BY_ID, serializeFeeTiers } from "./singlePolicy";
 import type { BatchGasCall, GasEstimate } from "./types";
 
 const RPC_TIMEOUT = 15_000;
-const CHAIN_BY_ID = new Map(
-  CHAIN_REGISTRY.map((chain) => [chain.chainId, chain]),
-);
 
 export async function estimateBatchGasSequential(
   calls: BatchGasCall[],
@@ -32,11 +26,9 @@ export async function estimateBatchGasSequential(
 ): Promise<GasEstimate[]> {
   const rpcUrl = await getRpcUrl(chainId);
   if (!rpcUrl) {
-    return Promise.all(
-      calls.map(() =>
-        makeFailedBatchEstimate(chainId, "No RPC URL configured"),
-      ),
-    );
+    if (calls.length === 0) return [];
+    const failed = await makeFailedBatchEstimate(chainId, "No RPC URL configured");
+    return calls.map(() => ({ ...failed }));
   }
   try {
     console.log(
@@ -71,7 +63,7 @@ export async function estimateBatchGasSequential(
   };
 
   const nonStandardGas =
-    CHAIN_BY_ID.get(chainId)?.usesNonStandardGasModel;
+    GAS_CHAIN_BY_ID.get(chainId)?.usesNonStandardGasModel;
   if (!nonStandardGas) {
     const simulated = await tryEthSimulateV1(
       calls,
@@ -84,7 +76,7 @@ export async function estimateBatchGasSequential(
       calls,
       fromAddress,
       chainId,
-      rpcUrl,
+      client,
     );
     if (injected) return buildBatchEstimates(injected, context);
   }

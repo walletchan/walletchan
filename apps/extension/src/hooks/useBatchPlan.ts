@@ -1,15 +1,5 @@
 import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
-/**
- * Resolve the EIP-7702 plan for a PK/SP batch confirmation surface.
- *
- * Asks the background script (`getDelegationStatus`) what delegate would be
- * used if the batch were confirmed right now. Returns the resolved strategy
- * (atomic-7702, auto-sequential, atomic-bankr) along with the data the
- * confirmation UI needs to render the authorization banner.
- *
- * Bankr/impersonator inputs short-circuit to a known strategy without
- * hitting background — the resolver only matters for PK/SP accounts.
- */
+// Resolve the current delegation strategy for the batch confirmation banner.
 
 import { useEffect, useState } from "react";
 

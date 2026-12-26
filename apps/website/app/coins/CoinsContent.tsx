@@ -202,7 +202,6 @@ export default function CoinsContent() {
   const { switchChain } = useSwitchChain();
   const isWrongChain = isWalletConnected && chainId !== SWAP_CHAIN_ID;
 
-  // Insta Buy
   const { instaBuy, isBuying } = useInstaBuy();
   const [buyingCoinId, setBuyingCoinId] = useState<string | null>(null);
   const [instaBuyAmount, setInstaBuyAmount] = useState(

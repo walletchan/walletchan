@@ -168,7 +168,6 @@ export function renderLeafRow(id: LeafId, ctx: RowContext) {
           icon={<PaletteIcon boxSize={5} />}
           iconBg="accent.secondary"
           iconColor="accentFg.secondary"
-          cornerAccent="secondary"
           showChevron
           onClick={() => ctx.onNavigate(id)}
         />
@@ -184,7 +183,6 @@ export function renderLeafRow(id: LeafId, ctx: RowContext) {
           icon={<LockIcon boxSize={5} />}
           iconBg="accent.highlight"
           iconColor="accentFg.highlight"
-          cornerAccent="highlight"
           showChevron={!disabled}
           onClick={() => ctx.onNavigate(id)}
           disabled={disabled}
@@ -192,49 +190,11 @@ export function renderLeafRow(id: LeafId, ctx: RowContext) {
       );
     }
 
-    case "agentPassword": {
-      const on = ctx.isAgentPasswordEnabled;
-      const tileBg = on
-        ? "accent.secondary"
-        : ctx.isDarkTheme
-          ? "border.strong"
-          : "surface.sunken";
-      const tileFg = on
-        ? "accentFg.secondary"
-        : ctx.isDarkTheme
-          ? "fg.primary"
-          : "fg.muted";
-      return (
-        <SettingsRow
-          key={id}
-          title="Agent Password"
-          subtitle="Allow AI agents to unlock wallet"
-          icon={<AgentIcon boxSize={5} />}
-          iconBg={tileBg}
-          iconColor={tileFg}
-          cornerAccent="secondary"
-          showChevron
-          onClick={() => ctx.onNavigate(id)}
-          badge={
-            <Badge
-              bg={tileBg}
-              color={tileFg}
-              border="2px solid"
-              borderColor="border.default"
-              fontSize="xs"
-              fontWeight="700"
-            >
-              {on ? "ON" : "OFF"}
-            </Badge>
-          }
-        />
-      );
-    }
-
+    case "agentPassword":
     case "biometricUnlock": {
-      if (ctx.passwordType === "agent") return null;
-
-      const on = ctx.isPasskeyUnlockEnabled;
+      const biometric = id === "biometricUnlock";
+      if (biometric && ctx.passwordType === "agent") return null;
+      const on = biometric ? ctx.isPasskeyUnlockEnabled : ctx.isAgentPasswordEnabled;
       const tileBg = on
         ? "accent.secondary"
         : ctx.isDarkTheme
@@ -248,12 +208,11 @@ export function renderLeafRow(id: LeafId, ctx: RowContext) {
       return (
         <SettingsRow
           key={id}
-          title="Biometric Unlock"
-          subtitle="Unlock this device with a passkey"
-          icon={<FingerprintIcon boxSize={5} />}
+          title={biometric ? "Biometric Unlock" : "Agent Password"}
+          subtitle={biometric ? "Unlock this device with a passkey" : "Allow AI agents to unlock wallet"}
+          icon={biometric ? <FingerprintIcon boxSize={5} /> : <AgentIcon boxSize={5} />}
           iconBg={tileBg}
           iconColor={tileFg}
-          cornerAccent="secondary"
           showChevron
           onClick={() => ctx.onNavigate(id)}
           badge={
@@ -285,7 +244,6 @@ export function renderLeafRow(id: LeafId, ctx: RowContext) {
           icon={<ClockIcon boxSize={5} />}
           iconBg="accent.highlight"
           iconColor="accentFg.highlight"
-          cornerAccent="highlight"
           showChevron
           onClick={() => ctx.onNavigate(id)}
         />
@@ -295,7 +253,7 @@ export function renderLeafRow(id: LeafId, ctx: RowContext) {
       return ctx.passwordType === "master" ? (
         <SettingsRow key={id} title="Gas Tank" subtitle="Choose the active Gas Tank"
           icon={<Fuel />} iconBg="accent.highlight" iconColor="accentFg.highlight"
-          cornerAccent="highlight" showChevron onClick={() => ctx.onNavigate(id)} />
+          showChevron onClick={() => ctx.onNavigate(id)} />
       ) : null;
     case "addressBook":
       return (
@@ -306,7 +264,6 @@ export function renderLeafRow(id: LeafId, ctx: RowContext) {
           icon={<BookUserIcon />}
           iconBg="accent.secondary"
           iconColor="accentFg.secondary"
-          cornerAccent="secondary"
           showChevron
           onClick={() => ctx.onNavigate(id)}
         />
@@ -321,7 +278,6 @@ export function renderLeafRow(id: LeafId, ctx: RowContext) {
           icon={<LinkIcon boxSize={5} />}
           iconBg="accent.highlight"
           iconColor="accentFg.highlight"
-          cornerAccent="highlight"
           showChevron
           onClick={() => ctx.onNavigate(id)}
         />
@@ -339,7 +295,6 @@ export function renderLeafRow(id: LeafId, ctx: RowContext) {
           iconBg={ctx.isDarkTheme ? "border.strong" : ctx.chainStripBg}
           iconColor={ctx.isDarkTheme ? "fg.primary" : ctx.chainStripFg}
           iconHoverColor="fg.primary"
-          cornerBg="border.default"
           showChevron
           onClick={() => ctx.onNavigate(id)}
         />
@@ -359,7 +314,6 @@ export function renderLeafRow(id: LeafId, ctx: RowContext) {
           icon={<GlobeIcon boxSize={5} />}
           iconBg="chart.positive"
           iconColor="surface.base"
-          cornerAccent="primary"
           showChevron
           onClick={() => ctx.onNavigate(id)}
         />
@@ -375,7 +329,6 @@ export function renderLeafRow(id: LeafId, ctx: RowContext) {
           iconBg="accent.primary"
           iconColor="accentFg.primary"
           iconHoverColor="chart.negative"
-          cornerAccent="primary"
           showChevron
           onClick={() => ctx.onNavigate(id)}
         />

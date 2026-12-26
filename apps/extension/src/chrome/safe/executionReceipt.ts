@@ -57,10 +57,8 @@ async function reconciliationRpcUrls(chainId: number): Promise<string[]> {
   // A custom Ethereum endpoint is an explicit provider choice, including during outages.
   if (chainId === 1 && configured && configured !== builtIn) return [configured];
   const canonical = VIEM_CHAINS[chainId]?.rpcUrls.default.http ?? [];
-  return [...new Set(
-    [configured, builtIn, ...canonical]
-      .filter((rpcUrl): rpcUrl is string => typeof rpcUrl === "string" && !!rpcUrl),
-  )];
+  return [configured, builtIn, ...canonical]
+    .filter((rpcUrl): rpcUrl is string => typeof rpcUrl === "string" && !!rpcUrl);
 }
 
 /**

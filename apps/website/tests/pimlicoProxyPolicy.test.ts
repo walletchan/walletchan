@@ -13,58 +13,20 @@ const USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 const USDT = "0xfde4C96c8593536E31F229EA8f37b2ADa2699bb2";
 
 test("allows only exact catalog tokens on their configured chain", () => {
-  assert.equal(
-    parsePimlicoProxyEnvelope(
-      {
-        jsonrpc: "2.0",
-        id: 1,
-        method: "pimlico_getTokenQuotes",
-        params: [{ tokens: [USDC] }, ENTRY_POINT_V07, "0x2105"],
-      },
-      8453,
-    ).ok,
-    true,
-  );
-  assert.equal(
-    parsePimlicoProxyEnvelope(
-      {
-        jsonrpc: "2.0",
-        id: 2,
-        method: "pimlico_getTokenQuotes",
-        params: [{ tokens: [USDT] }, ENTRY_POINT_V07, "0x2105"],
-      },
-      8453,
-    ).ok,
-    true,
-  );
-  assert.equal(
-    parsePimlicoProxyEnvelope(
-      {
-        jsonrpc: "2.0",
-        id: 3,
-        method: "pimlico_getTokenQuotes",
-        params: [{ tokens: [USDT] }, ENTRY_POINT_V07, "0xa4b1"],
-      },
-      42161,
-    ).ok,
-    false,
-  );
-  assert.equal(
-    parsePimlicoProxyEnvelope(
-      {
-        jsonrpc: "2.0",
-        id: 1,
-        method: "pimlico_getTokenQuotes",
-        params: [
-          { tokens: ["0x1111111111111111111111111111111111111111"] },
-          ENTRY_POINT_V07,
-          "0x2105",
-        ],
-      },
-      8453,
-    ).ok,
-    false,
-  );
+  for (const [id, token, chainId, expected] of [
+    [1, USDC, 8453, true],
+    [2, USDT, 8453, true],
+    [3, USDT, 42161, false],
+    [1, "0x1111111111111111111111111111111111111111", 8453, false],
+  ] as const) {
+    const result = parsePimlicoProxyEnvelope({
+      jsonrpc: "2.0",
+      id,
+      method: "pimlico_getTokenQuotes",
+      params: [{ tokens: [token] }, ENTRY_POINT_V07, `0x${chainId.toString(16)}`],
+    }, chainId);
+    assert.equal(result.ok, expected, `${chainId} / ${token}`);
+  }
 });
 
 test("rejects arbitrary methods and unsupported chains", () => {

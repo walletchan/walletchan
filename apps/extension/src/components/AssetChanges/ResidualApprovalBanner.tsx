@@ -53,6 +53,30 @@ export function ResidualApprovalBanner({
   );
   const showRevokeAll = !!cleanup && remainingApprovals.length > 1;
 
+  async function revoke(approval?: ResidualApproval) {
+    if (!cleanup) return;
+    const fallback = approval ? "Could not add approval cleanup" : "Could not add all approval cleanups";
+    if (approval) setPendingKey(approvalKey(approval));
+    else setAllPending(true);
+    setError(null);
+    try {
+      const result = approval
+        ? await cleanup.onRevoke(approval)
+        : await cleanup.onRevokeAll(remainingApprovals);
+      if (!result.success) {
+        setError(result.error || fallback);
+        return;
+      }
+      const added = approval ? [approval] : remainingApprovals;
+      setCompleted((current) => new Set([...current, ...added.map(approvalKey)]));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : fallback);
+    } finally {
+      if (approval) setPendingKey(null);
+      else setAllPending(false);
+    }
+  }
+
   return (
     <VStack
       align="stretch"
@@ -146,33 +170,7 @@ export function ResidualApprovalBanner({
                       }
                       loadingText="Adding"
                       aria-label="Add an approval revoke call after this transaction"
-                      onClick={() => {
-                        setPendingKey(key);
-                        setError(null);
-                        void cleanup
-                          .onRevoke(approval)
-                          .then((result) => {
-                            setPendingKey(null);
-                            if (!result.success) {
-                              setError(
-                                result.error ||
-                                  "Could not add approval cleanup",
-                              );
-                              return;
-                            }
-                            setCompleted((current) =>
-                              new Set(current).add(key),
-                            );
-                          })
-                          .catch((caught) => {
-                            setPendingKey(null);
-                            setError(
-                              caught instanceof Error
-                                ? caught.message
-                                : "Could not add approval cleanup",
-                            );
-                          });
-                      }}
+                      onClick={() => void revoke(approval)}
                     >
                       {isComplete ? "Added" : "Revoke?"}
                     </Button>
@@ -226,37 +224,7 @@ export function ResidualApprovalBanner({
             isDisabled={!!pendingKey || !!cleanup.disabledReason}
             loadingText="Adding all"
             aria-label={`Add ${remainingApprovals.length} approval revoke calls after this transaction`}
-            onClick={() => {
-              setAllPending(true);
-              setError(null);
-              void cleanup
-                .onRevokeAll(remainingApprovals)
-                .then((result) => {
-                  setAllPending(false);
-                  if (!result.success) {
-                    setError(
-                      result.error ||
-                        "Could not add all approval cleanups",
-                    );
-                    return;
-                  }
-                  setCompleted((current) => {
-                    const next = new Set(current);
-                    remainingApprovals.forEach((approval) =>
-                      next.add(approvalKey(approval))
-                    );
-                    return next;
-                  });
-                })
-                .catch((caught) => {
-                  setAllPending(false);
-                  setError(
-                    caught instanceof Error
-                      ? caught.message
-                      : "Could not add all approval cleanups",
-                  );
-                });
-            }}
+            onClick={() => void revoke()}
           >
             Revoke all
           </Button>

@@ -1,6 +1,6 @@
 import type { Hex } from "viem";
 
-import { handleUnlockWallet } from "../authHandlers";
+import { decryptAllKeysWithVaultKey, handleUnlockWallet } from "../authHandlers";
 import {
   getCachedVaultKey,
   getPrivateKeyFromCache,
@@ -28,10 +28,7 @@ export async function getLocalPrivateKeyForAccount(
 
   const cachedVaultKey = getCachedVaultKey();
   const vault = cachedVaultKey
-    ? await (async () => {
-        const { decryptAllKeysWithVaultKey } = await import("../authHandlers");
-        return decryptAllKeysWithVaultKey(cachedVaultKey);
-      })()
+    ? await decryptAllKeysWithVaultKey(cachedVaultKey)
     : await decryptAllKeys(password);
 
   if (!vault) return null;

@@ -1,8 +1,8 @@
+import { captureRoute } from "./responseCapture";
 import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  BACKGROUND_BANKR_CREDENTIAL_MESSAGE_TYPES,
   createBackgroundBankrCredentialMessageRouter,
   type BackgroundBankrCredentialDependencies,
 } from "../../src/chrome/background/bankrCredentialRouter";
@@ -40,7 +40,6 @@ function createDependencies(
     sendAccountToTab: async () => {},
     sendRuntimeMessage: async () => undefined,
     getCachedApiKey: () => "cached-api-key",
-    getAutoLockTimeout: async () => 60_000,
     tryRestoreSession: async () => false,
     handleUnlockWallet: async () => ({ success: true }),
     getPasswordType: () => "master",
@@ -54,21 +53,10 @@ function dispatch(
   message: Record<string, unknown>,
   sender = trustedSender,
 ): Promise<{ response: any; route: any }> {
-  return new Promise((resolve) => {
-    const router = createBackgroundBankrCredentialMessageRouter(dependencies);
-    let route: any;
-    route = router(message, sender, (response) => {
-      queueMicrotask(() => resolve({ response, route }));
-    });
-  });
-}
-
-test("Bankr credential transport declares one unique route set", () => {
-  assert.equal(
-    new Set(BACKGROUND_BANKR_CREDENTIAL_MESSAGE_TYPES).size,
-    BACKGROUND_BANKR_CREDENTIAL_MESSAGE_TYPES.length,
+  return captureRoute((respond) =>
+    createBackgroundBankrCredentialMessageRouter(dependencies)(message, sender, respond),
   );
-});
+}
 
 test("credential proof, auth epoch, and atomic storage precede cache publication", async () => {
   const events: string[] = [];
@@ -205,7 +193,6 @@ test("API-key reads require the exact wallet UI, restore Never sessions, and blo
   const restoredRead = await dispatch(
     createDependencies({
       getCachedApiKey: () => (restored ? "restored-key" : null),
-      getAutoLockTimeout: async () => 0,
       tryRestoreSession: async () => {
         restored = true;
         return true;

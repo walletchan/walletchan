@@ -82,12 +82,12 @@ test("WCHAN fallback uses staking price and exact chain/address without replacin
   assert.deepEqual((await applyPortfolioFallback([], ignored)).defiPositions, ignored);
   assert.equal(calls, afterPositionCalls + 1);
 
-  for (const invalid of [0, -1, NaN, Infinity, "bad"]) {
-    response = { success: true, priceUsd: invalid };
-    assert.deepEqual(await applyWchanPriceFallback([token]), [token]);
-    assert.deepEqual((await applyPortfolioFallback([], [position])).defiPositions, [position]);
-  }
-  for (const failure of [{ success: false, priceUsd: 1 }, undefined, new Error("offline")]) {
+  for (const failure of [
+    ...[0, -1, NaN, Infinity, "bad"].map((priceUsd) => ({ success: true, priceUsd })),
+    { success: false, priceUsd: 1 },
+    undefined,
+    new Error("offline"),
+  ]) {
     response = failure;
     assert.deepEqual(await applyWchanPriceFallback([token]), [token]);
     assert.deepEqual((await applyPortfolioFallback([], [position])).defiPositions, [position]);

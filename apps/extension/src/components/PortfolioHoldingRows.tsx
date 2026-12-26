@@ -39,7 +39,6 @@ import type { NetworksInfo } from "@/types";
 import { playInteractionSound } from "@/sounds/soundManager";
 
 const ERC20_ADDRESS_REGEX = /^0x[a-fA-F0-9]{40}$/;
-const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
 const SendIcon = (props: IconProps) => (
   <Icon viewBox="0 0 24 24" fill="none" {...props}>
@@ -164,14 +163,10 @@ export function PortfolioTokenRow({
     `Chain ${token.chainId}`;
   const isNativeToken = isNativePortfolioToken(token);
   const canSwap = !!onSwapClick && resolvedChain?.isSwapSupported === true;
-  const canHide =
-    !isNativeToken &&
-    ERC20_ADDRESS_REGEX.test(token.contractAddress) &&
-    token.contractAddress.toLowerCase() !== ZERO_ADDRESS;
-  const canCopy =
+  const isTokenContract =
     !isNativeToken && ERC20_ADDRESS_REGEX.test(token.contractAddress);
   const explorer = resolvedChain?.explorer ?? getChainConfig(token.chainId).explorer;
-  const tokenExplorerUrl = canCopy && explorer
+  const tokenExplorerUrl = isTokenContract && explorer
     ? `${explorer.replace(/\/$/, "")}/token/${token.contractAddress}`
     : null;
   const isTestnet =
@@ -254,92 +249,88 @@ export function PortfolioTokenRow({
     </HStack>
   );
 
-  const sheetFooter = (canCopy || canHide) ? (
+  const sheetFooter = isTokenContract ? (
     <Box>
-      {canCopy && (
-        <HStack minH="52px" px={3} spacing={3}>
+      <HStack minH="52px" px={3} spacing={3}>
+        <Flex
+          boxSize="24px"
+          flexShrink={0}
+          align="center"
+          justify="center"
+          color="fg.secondary"
+        >
+          <LinkIcon boxSize="17px" />
+        </Flex>
+        <Box minW={0} flex={1}>
+          <HStack spacing={1.5}>
+            <Text fontSize="sm" fontWeight="600" color="fg.primary">
+              Address
+            </Text>
+            <CopyButton
+              value={token.contractAddress}
+              label={`Copy ${token.symbol} token address`}
+            />
+            {tokenExplorerUrl && (
+              <IconButton
+                as="a"
+                href={tokenExplorerUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`View ${token.symbol} on ${chainName} explorer`}
+                icon={<ExternalLinkIcon boxSize="14px" />}
+                size="xs"
+                minW="24px"
+                w="24px"
+                h="24px"
+                variant="ghost"
+                color="fg.secondary"
+                _hover={{ color: "accent.highlight", bg: "surface.raisedHover" }}
+              />
+            )}
+          </HStack>
+          <HStack minW={0} color="fg.secondary">
+            <MiddleTruncatedAddress address={token.contractAddress} />
+          </HStack>
+        </Box>
+      </HStack>
+
+      <Button
+        type="button"
+        variant="ghost"
+        w="full"
+        minH="48px"
+        mt={3}
+        px={3}
+        justifyContent="flex-start"
+        color="status.error.emphasis"
+        borderTopWidth="1px"
+        borderTopColor="border.subtle"
+        borderRadius={0}
+        _hover={{ bg: "status.error.bg", color: "status.error.fg" }}
+        _active={{
+          bg: "status.error.bg",
+          color: "status.error.fg",
+          transform: "none",
+        }}
+        onClick={() => {
+          setIsActionsOpen(false);
+          onHideToken(token);
+        }}
+      >
+        <HStack w="full" spacing={3} align="center">
           <Flex
             boxSize="24px"
             flexShrink={0}
             align="center"
             justify="center"
-            color="fg.secondary"
           >
-            <LinkIcon boxSize="17px" />
+            <ViewOffIcon boxSize="18px" />
           </Flex>
-          <Box minW={0} flex={1}>
-            <HStack spacing={1.5}>
-              <Text fontSize="sm" fontWeight="600" color="fg.primary">
-                Address
-              </Text>
-              <CopyButton
-                value={token.contractAddress}
-                label={`Copy ${token.symbol} token address`}
-              />
-              {tokenExplorerUrl && (
-                <IconButton
-                  as="a"
-                  href={tokenExplorerUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`View ${token.symbol} on ${chainName} explorer`}
-                  icon={<ExternalLinkIcon boxSize="14px" />}
-                  size="xs"
-                  minW="24px"
-                  w="24px"
-                  h="24px"
-                  variant="ghost"
-                  color="fg.secondary"
-                  _hover={{ color: "accent.highlight", bg: "surface.raisedHover" }}
-                />
-              )}
-            </HStack>
-            <HStack minW={0} color="fg.secondary">
-              <MiddleTruncatedAddress address={token.contractAddress} />
-            </HStack>
-          </Box>
+          <Text as="span" fontSize="md" fontWeight="600">
+            Hide token
+          </Text>
         </HStack>
-      )}
-
-      {canHide && (
-        <Button
-          type="button"
-          variant="ghost"
-          w="full"
-          minH="48px"
-          mt={3}
-          px={3}
-          justifyContent="flex-start"
-          color="status.error.emphasis"
-          borderTopWidth="1px"
-          borderTopColor="border.subtle"
-          borderRadius={0}
-          _hover={{ bg: "status.error.bg", color: "status.error.fg" }}
-          _active={{
-            bg: "status.error.bg",
-            color: "status.error.fg",
-            transform: "none",
-          }}
-          onClick={() => {
-            setIsActionsOpen(false);
-            onHideToken(token);
-          }}
-        >
-          <HStack w="full" spacing={3} align="center">
-            <Flex
-              boxSize="24px"
-              flexShrink={0}
-              align="center"
-              justify="center"
-            >
-              <ViewOffIcon boxSize="18px" />
-            </Flex>
-            <Text as="span" fontSize="md" fontWeight="600">
-              Hide token
-            </Text>
-          </HStack>
-        </Button>
-      )}
+      </Button>
     </Box>
   ) : undefined;
 

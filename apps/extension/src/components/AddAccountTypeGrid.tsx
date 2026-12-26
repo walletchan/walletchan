@@ -85,7 +85,6 @@ const accountTypes = [
   {
     type: "safeBunker" as const,
     title: "Safe Bunker",
-    description: "with automatic owner rotation",
     icon: SafeIcon,
     iconBg: "surface.raised",
     iconColor: "accent.highlight",

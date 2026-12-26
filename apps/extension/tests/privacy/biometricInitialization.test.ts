@@ -25,45 +25,56 @@ function account(type: Account["type"]): Account {
     : base as Account;
 }
 
-test("an existing biometric factor initializes Shield for every custody wallet type", async () => {
+async function withBiometricSession(
+  type: Account["type"],
+  check: (context: {
+    selected: Account;
+    session: typeof import("../../src/chrome/sessionCache");
+    harness: ReturnType<typeof createChromeStorageHarness>;
+    prfKeyMaterial: string;
+  }) => Promise<void>,
+) {
   const authTransition = await import("../../src/chrome/authTransition");
   const cryptoModule = await import("../../src/chrome/crypto");
-  const identity = await import("../../src/chrome/privacy/identity");
   const passkey = await import("../../src/chrome/passkeyUnlock");
   const passkeyCrypto = await import("../../src/chrome/passkeyUnlockCrypto");
+  const session = await import("../../src/chrome/sessionCache");
+  const selected = account(type);
+  const harness = createChromeStorageHarness({
+    local: { accounts: [selected] },
+    sync: { activeAccountId: selected.id, autoLockTimeout: 60_000 },
+  });
+  const vaultKeyBytes = cryptoModule.generateVaultKey();
+  const prfKeyMaterial = Buffer.alloc(32, type === "impersonator" ? 0x73 : type.length).toString("base64url");
+  const payload = {
+    credentialId: Buffer.alloc(64, type === "impersonator" ? 0x71 : type.length + 1).toString("base64url"),
+    prfSalt: Buffer.alloc(32, type === "impersonator" ? 0x72 : type.length + 2).toString("base64url"),
+    prfKeyMaterial,
+    authCeremonyEpoch: authTransition.getAuthCeremonyEpoch(),
+  };
+
+  session.clearInMemoryAuthCache();
+  try {
+    const built = await passkeyCrypto.buildPasskeyRecord(payload, vaultKeyBytes);
+    assert.ok(built.record);
+    harness.stores.local.passkeyUnlock = built.record;
+    assert.deepEqual(await passkey.handleUnlockWithPasskey(payload), { success: true });
+    await check({ selected, session, harness, prfKeyMaterial });
+  } finally {
+    vaultKeyBytes.fill(0);
+    session.clearInMemoryAuthCache();
+    harness.restore();
+  }
+}
+
+test("an existing biometric factor initializes Shield for every custody wallet type", async () => {
+  const identity = await import("../../src/chrome/privacy/identity");
   const privacyCrypto = await import("../../src/chrome/privacy/crypto");
   const privacyDeposit = await import("../../src/chrome/privacy/deposit/prepare");
   const privacyOperation = await import("../../src/chrome/privacy/operations/prepare");
   const privacyVault = await import("../../src/chrome/privacy/vault");
-  const session = await import("../../src/chrome/sessionCache");
-
   for (const type of ["bankr", "privateKey", "seedPhrase", "ledger"] as const) {
-    const selected = account(type);
-    const harness = createChromeStorageHarness({
-      local: { accounts: [selected] },
-      sync: { activeAccountId: selected.id, autoLockTimeout: 60_000 },
-    });
-    const vaultKeyBytes = cryptoModule.generateVaultKey();
-    const prfKeyMaterial = Buffer.alloc(32, type.length).toString("base64url");
-    const payload = {
-      credentialId: Buffer.alloc(64, type.length + 1).toString("base64url"),
-      prfSalt: Buffer.alloc(32, type.length + 2).toString("base64url"),
-      prfKeyMaterial,
-      authCeremonyEpoch: authTransition.getAuthCeremonyEpoch(),
-    };
-
-    session.clearInMemoryAuthCache();
-    try {
-      const built = await passkeyCrypto.buildPasskeyRecord(
-        payload,
-        vaultKeyBytes,
-      );
-      assert.ok(built.record);
-      harness.stores.local.passkeyUnlock = built.record;
-
-      assert.deepEqual(await passkey.handleUnlockWithPasskey(payload), {
-        success: true,
-      });
+    await withBiometricSession(type, async ({ selected, session, harness, prfKeyMaterial }) => {
       const scaffold = harness.stores.local.privacyVault as {
         masterWrappedKey?: unknown;
         passkeyWrappedKey?: unknown;
@@ -79,6 +90,19 @@ test("an existing biometric factor initializes Shield for every custody wallet t
         status: "ready",
       });
 
+      const quotePrivacyShield = async () => ({
+        chainId: 11_155_111,
+        amountWei: "101010101010101010",
+        balanceWei: "500000000000000000",
+        minimumAmountWei: "1000000000000000",
+        protocolFeeWei: "1010101010101010",
+        shieldedAmountWei: "100000000000000000",
+        gasReserveWei: "200000000000000",
+        totalRequiredWei: "101210101010101010",
+        maxShieldableWei: "494802000000000000",
+        vettingFeeBPS: "100",
+        canAfford: true,
+      } as const);
       const review = await privacyDeposit.preparePrivacyShieldReview(
         {
           accountId: selected.id,
@@ -86,21 +110,7 @@ test("an existing biometric factor initializes Shield for every custody wallet t
           accountType: selected.type,
           amount: "0.1",
         },
-        {
-          quotePrivacyShield: async () => ({
-            chainId: 11_155_111,
-            amountWei: "101010101010101010",
-            balanceWei: "500000000000000000",
-            minimumAmountWei: "1000000000000000",
-            protocolFeeWei: "1010101010101010",
-            shieldedAmountWei: "100000000000000000",
-            gasReserveWei: "200000000000000",
-            totalRequiredWei: "101210101010101010",
-            maxShieldableWei: "494802000000000000",
-            vettingFeeBPS: "100",
-            canAfford: true,
-          }),
-        },
+        { quotePrivacyShield },
       );
       assert.equal(review.intent.submittable, false);
       assert.equal(review.accountType, type);
@@ -116,19 +126,7 @@ test("an existing biometric factor initializes Shield for every custody wallet t
           },
           {
             verifyDeployment: async () => {},
-            quotePrivacyShield: async () => ({
-              chainId: 11_155_111,
-              amountWei: "101010101010101010",
-              balanceWei: "500000000000000000",
-              minimumAmountWei: "1000000000000000",
-              protocolFeeWei: "1010101010101010",
-              shieldedAmountWei: "100000000000000000",
-              gasReserveWei: "200000000000000",
-              totalRequiredWei: "101210101010101010",
-              maxShieldableWei: "494802000000000000",
-              vettingFeeBPS: "100",
-              canAfford: true,
-            }),
+            quotePrivacyShield,
             getAccountById: async () => selected,
             findOperation: async () => null,
             readNextDepositIndex: async () => 0,
@@ -170,48 +168,17 @@ test("an existing biometric factor initializes Shield for every custody wallet t
         ),
       );
       unlockedPrivacy.keyBytes.fill(0);
-    } finally {
-      vaultKeyBytes.fill(0);
-      session.clearInMemoryAuthCache();
-      harness.restore();
-    }
+    });
   }
 });
 
 test("biometric unlock does not initialize recovery for an impersonator", async () => {
-  const authTransition = await import("../../src/chrome/authTransition");
-  const cryptoModule = await import("../../src/chrome/crypto");
   const identity = await import("../../src/chrome/privacy/identity");
-  const passkey = await import("../../src/chrome/passkeyUnlock");
-  const passkeyCrypto = await import("../../src/chrome/passkeyUnlockCrypto");
-  const session = await import("../../src/chrome/sessionCache");
-  const selected = account("impersonator");
-  const harness = createChromeStorageHarness({
-    local: { accounts: [selected] },
-    sync: { activeAccountId: selected.id, autoLockTimeout: 60_000 },
-  });
-  const vaultKeyBytes = cryptoModule.generateVaultKey();
-  const payload = {
-    credentialId: Buffer.alloc(64, 0x71).toString("base64url"),
-    prfSalt: Buffer.alloc(32, 0x72).toString("base64url"),
-    prfKeyMaterial: Buffer.alloc(32, 0x73).toString("base64url"),
-    authCeremonyEpoch: authTransition.getAuthCeremonyEpoch(),
-  };
-
-  session.clearInMemoryAuthCache();
-  try {
-    const built = await passkeyCrypto.buildPasskeyRecord(payload, vaultKeyBytes);
-    assert.ok(built.record);
-    harness.stores.local.passkeyUnlock = built.record;
-    assert.equal((await passkey.handleUnlockWithPasskey(payload)).success, true);
+  await withBiometricSession("impersonator", async ({ harness }) => {
     assert.equal((await identity.ensurePrivacyIdentityInitialized()).success, false);
     assert.equal(
       (harness.stores.local.privacyVault as { recovery: unknown }).recovery,
       null,
     );
-  } finally {
-    vaultKeyBytes.fill(0);
-    session.clearInMemoryAuthCache();
-    harness.restore();
-  }
+  });
 });

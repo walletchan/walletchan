@@ -98,11 +98,6 @@ export async function handleWalletSendCalls(
       });
       return;
     }
-    if (!params.calls?.length || params.calls.some(call => !call.to)) {
-      const error = params.calls?.length ? "Each call must have a 'to' address" : "No calls provided";
-      await writeResultToStorage(`batchTxAck:${bundleId}`, { success: false, error, code: -32602 });
-      return;
-    }
     const normalizedCalls = normalizeBatchCallValues(params.calls);
     if (!normalizedCalls.ok) {
       await writeResultToStorage(`batchTxAck:${bundleId}`, {

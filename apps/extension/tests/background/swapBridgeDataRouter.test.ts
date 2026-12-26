@@ -2,15 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  BACKGROUND_SWAP_BRIDGE_DATA_MESSAGE_TYPES,
   createBackgroundSwapBridgeDataMessageRouter,
 } from "../../src/chrome/background/swapBridgeDataRouter";
 
-test("swap/bridge data transport declares unique routes and exact arguments", async () => {
-  assert.equal(
-    new Set(BACKGROUND_SWAP_BRIDGE_DATA_MESSAGE_TYPES).size,
-    BACKGROUND_SWAP_BRIDGE_DATA_MESSAGE_TYPES.length,
-  );
+test("swap/bridge data transport preserves exact arguments", async () => {
   const calls: unknown[][] = [];
   const call = (name: string) => async (...args: unknown[]) => {
     calls.push([name, ...args]);

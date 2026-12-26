@@ -22,9 +22,7 @@ export function SafeHomeApprovalRail({ accountId, accounts, onOpen, onAddOwner }
   return <VStack align="stretch" spacing={2}><SafeOwnerReminder accountId={accountId} accounts={accounts} onAddOwner={onAddOwner} /><SafeHomeAlert safeAccountId={accountId} onOpen={onOpen} /></VStack>;
 }
 
-export function SafeHomeQuickActions({ hasConnectedApps, onSend, onSwap, onMore }: { hasConnectedApps?: boolean; onSend: () => void; onSwap: () => void; onMore: () => void }) {
-  return <SafeQuickActions hasConnectedApps={hasConnectedApps} onSend={onSend} onSwap={onSwap} onMore={onMore} />;
-}
+export { SafeQuickActions as SafeHomeQuickActions };
 
 export function SafeHomeActivity({ accountId, accounts, chainId, onOpen, onVisibilityChange }: { accountId: string; accounts: Account[]; chainId: number | null; onOpen: (proposalId: string) => void; onVisibilityChange: (visible: boolean) => void }) {
   return <SafeProposalActivity safeAccountId={accountId} accounts={accounts} filterChainId={chainId} onOpen={onOpen} onVisibilityChange={onVisibilityChange} />;

@@ -1,4 +1,4 @@
-// Background account-state transport contract.
+import { responseCapture } from "./responseCapture";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -7,14 +7,6 @@ import {
   BACKGROUND_ACCOUNT_STATE_MESSAGE_TYPES,
   createBackgroundAccountStateMessageRouter,
 } from "../../src/chrome/background/accountStateRouter";
-
-function responseCapture() {
-  let resolve!: (value: unknown) => void;
-  const response = new Promise<unknown>((done) => {
-    resolve = done;
-  });
-  return { response, sendResponse: resolve };
-}
 
 test("account-state transport stays focused and declares every route", async () => {
   const source = await readFile(

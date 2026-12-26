@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import { estimateIndividualWithFallback } from "../../src/chrome/gas/batchFallback";
+import { failedEstimate } from "../../src/chrome/gas/failedEstimate";
 import { buildBatchEstimates } from "../../src/chrome/gas/batchResult";
 
 test("independent batch fallback retains 20% estimates and the 500k dependent-call limit", async () => {
@@ -67,7 +68,16 @@ test("batch coordinator preserves simulation order and conservative buffers", as
   assert.match(injection, /gasLimit: gas \* 2n/);
 
   const single = await readFile(new URL("singleEstimator.ts", root), "utf8");
-  assert.match(single, /estimationError: "No RPC URL configured for this chain"/);
+  assert.match(single, /return failedEstimate\("No RPC URL configured for this chain", nativeCurrencySymbol\)/);
   assert.match(single, /gasLimit = 200_000n/);
   assert.match(single, /stateOverride/);
+});
+
+test("failed estimates keep the original error, native currency and per-path limit", () => {
+  const failure = failedEstimate("no endpoint", "BNB");
+  assert.equal(failure.estimationFailed, true);
+  assert.equal(failure.estimationError, "no endpoint");
+  assert.equal(failure.nativeCurrencySymbol, "BNB");
+  assert.equal(failure.gasLimit, "0");
+  assert.equal(failedEstimate("batch", "ETH", "200000").gasLimit, "200000");
 });

@@ -77,9 +77,7 @@ export async function shipCrossDappBatchBankr(
     if (result.status === "reverted") {
       return { kind: "reverted", txHash, error: "Transaction reverted" };
     }
-    return result.status === "success" && txHash
-      ? { kind: "ok", txHash, status: "success" }
-      : { kind: "ok", txHash, status: "pending" };
+    return { kind: "ok", txHash, status: result.status };
   } catch (error) {
     return {
       kind: "error",

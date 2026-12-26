@@ -1,3 +1,4 @@
+import { captureRoute } from "./responseCapture";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -39,7 +40,6 @@ function createDependencies(
     getSeedGroups: async () => [],
     renameSeedGroup: async () => {},
     getCachedPassword: () => "cached-password",
-    getAutoLockTimeout: async () => 60_000,
     tryRestoreSession: async () => false,
     getCachedVaultKey: () => null,
     handleAddPrivateKeyAccount: async () => ({ success: true }),
@@ -68,13 +68,9 @@ function dispatch(
   response: any;
   route: ReturnType<ReturnType<typeof createBackgroundAccountManagementMessageRouter>>;
 }> {
-  return new Promise((resolve) => {
-    const router = createBackgroundAccountManagementMessageRouter(dependencies);
-    let route!: ReturnType<typeof router>;
-    route = router(message, sender, (response) => {
-      queueMicrotask(() => resolve({ response, route }));
-    });
-  });
+  return captureRoute((respond) =>
+    createBackgroundAccountManagementMessageRouter(dependencies)(message, sender, respond),
+  );
 }
 
 test("account management declares one unique route set", () => {
@@ -209,7 +205,6 @@ test("passwordless passkey private-key import keeps the live vault capability", 
   const dependencies = createDependencies({
     getCachedPassword: () => null,
     getCachedVaultKey: () => liveVaultKey,
-    getAutoLockTimeout: async () => 0,
     tryRestoreSession: async () => {
       restoreCalls += 1;
       return true;
@@ -246,7 +241,6 @@ test("locked Never password session restores before private-key import", async (
   const dependencies = createDependencies({
     getCachedPassword: () => (restored ? "restored-password" : null),
     getCachedVaultKey: () => null,
-    getAutoLockTimeout: async () => 0,
     tryRestoreSession: async () => {
       restored = true;
       return true;

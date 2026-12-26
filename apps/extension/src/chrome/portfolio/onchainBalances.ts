@@ -1,3 +1,4 @@
+import { isNativeToken } from "./catalogTransforms";
 import {
   createPublicClient,
   erc20Abi,
@@ -75,10 +76,7 @@ export async function fetchOnchainBalances(
   // Some EVM-compatible chains expose an eth_getBalance sentinel even though
   // they have no native token. Drop those synthetic rows before any RPC work.
   const eligibleTokens = tokens.filter((token) => {
-    const isNative =
-      token.contractAddress === "native" ||
-      token.contractAddress === "0x0000000000000000000000000000000000000000";
-    return !isNative || chainHasNativeToken(token.chainId);
+    return !isNativeToken(token) || chainHasNativeToken(token.chainId);
   });
 
   // Group tokens by chainId
@@ -119,14 +117,10 @@ export async function fetchOnchainBalances(
       const calls: OnchainBalanceCall[] = [];
 
       for (const entry of entries) {
-        const isNative =
-          entry.token.contractAddress === "native" ||
-          entry.token.contractAddress === "0x0000000000000000000000000000000000000000";
-
         calls.push({
           entryIndex: entry.index,
           token: entry.token,
-          contract: isNative
+          contract: isNativeToken(entry.token)
             ? {
                 address: MULTICALL3_ADDRESS,
                 abi: multicall3Abi,
@@ -142,7 +136,6 @@ export async function fetchOnchainBalances(
         });
       }
 
-      if (calls.length === 0) return;
       checkedChainIds.add(chainId);
 
       // Process in chunks to avoid oversized RPC requests

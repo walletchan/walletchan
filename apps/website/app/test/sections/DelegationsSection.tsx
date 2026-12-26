@@ -9,7 +9,7 @@ import {
   type Hex,
 } from "viem";
 import { TEST_CHAINS } from "../constants";
-import { useEip1193 } from "../hooks/useEip1193";
+import { useEip1193, type RpcRequest } from "../hooks/useEip1193";
 import { DelegationContextHelper } from "./DelegationContextHelper";
 import { TestButton } from "./TestButton";
 import {
@@ -96,11 +96,6 @@ function getConsumeBlockReason({
 
   return null;
 }
-
-type RpcRequest = (args: {
-  method: string;
-  params?: readonly unknown[] | Record<string, unknown>;
-}) => Promise<unknown>;
 
 function InlineConsumePermissionAction({
   value,

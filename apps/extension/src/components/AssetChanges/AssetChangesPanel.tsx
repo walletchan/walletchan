@@ -16,7 +16,7 @@ import {
   usePrefersReducedMotion,
   VStack,
 } from "@chakra-ui/react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { AssetChange, SimulationResult } from "@/chrome/txSimulation";
 import { ShapesLoader } from "@/components/Chat/ShapesLoader";
 import { useTheme } from "@/theme";
@@ -152,6 +152,19 @@ export function AssetChangesPanel({
     );
   }
 
+  const approvalSection = (
+    <>
+      <ApprovalChangesGroup
+        chainId={chainId}
+        changes={approvals}
+        detectionIncomplete={result.approvalDetectionIncomplete}
+        explorerUrl={explorerUrl}
+      />
+      {approvals.length > 0 && hasAssetChanges && (
+        <Divider mt={themeId === "midnight" ? 0 : 2} borderColor="border.subtle" opacity={1} />
+      )}
+    </>
+  );
   if (embedded) {
     return (
       <VStack
@@ -159,15 +172,7 @@ export function AssetChangesPanel({
         spacing={0}
         pb={residualApprovals.length > 0 ? 0 : 2}
       >
-        <ApprovalChangesGroup
-          chainId={chainId}
-          changes={approvals}
-          detectionIncomplete={result.approvalDetectionIncomplete}
-          explorerUrl={explorerUrl}
-        />
-        {approvals.length > 0 && hasAssetChanges && (
-          <Divider mt={themeId === "midnight" ? 0 : 2} borderColor="border.subtle" opacity={1} />
-        )}
+        {approvalSection}
         {outgoing.length > 0 && (
           <EmbeddedAssetGroup
             changes={outgoing}
@@ -269,63 +274,33 @@ export function AssetChangesPanel({
           <VStack align="stretch" spacing={0} px={3} pb={3} pt={1}>
             <Box h="1px" bg="border.subtle" />
 
-            <ApprovalChangesGroup
+            {approvalSection}
 
-              chainId={chainId}
-              changes={approvals}
-              detectionIncomplete={result.approvalDetectionIncomplete}
-              explorerUrl={explorerUrl}
-            />
-
-            {approvals.length > 0 && hasAssetChanges && (
-              <Divider mt={themeId === "midnight" ? 0 : 2} borderColor="border.subtle" opacity={1} />
-            )}
-
-            {outgoing.length > 0 && (
-              <>
+            {[
+              { direction: "out", changes: outgoing, label: "Send", color: "chart.negative" },
+              { direction: "in", changes: incoming, label: "Receive", color: "chart.positive" },
+            ].map(({ direction, changes, label, color }) => changes.length > 0 && (
+              <Fragment key={direction}>
                 <Text
                   fontSize="2xs"
                   fontWeight="700"
-                  color="chart.negative"
-                  pt={2}
+                  color={color}
+                  pt={direction === "in" && outgoing.length > 0 ? 2.5 : 2}
                   pb={1}
                 >
-                  Send
+                  {label}
                 </Text>
                 <VStack spacing={1.5} align="stretch">
-                  {outgoing.map((change, index) => (
+                  {changes.map((change, index) => (
                     <AssetRow
-                      key={`out-${change.address}-${index}`}
+                      key={`${direction}-${change.address}-${index}`}
                       change={change}
                       explorerUrl={explorerUrl}
                     />
                   ))}
                 </VStack>
-              </>
-            )}
-
-            {incoming.length > 0 && (
-              <>
-                <Text
-                  fontSize="2xs"
-                  fontWeight="700"
-                  color="chart.positive"
-                  pt={outgoing.length > 0 ? 2.5 : 2}
-                  pb={1}
-                >
-                  Receive
-                </Text>
-                <VStack spacing={1.5} align="stretch">
-                  {incoming.map((change, index) => (
-                    <AssetRow
-                      key={`in-${change.address}-${index}`}
-                      change={change}
-                      explorerUrl={explorerUrl}
-                    />
-                  ))}
-                </VStack>
-              </>
-            )}
+              </Fragment>
+            ))}
             <ResidualApprovalBanner
               approvals={residualApprovals}
               cleanup={approvalCleanup}

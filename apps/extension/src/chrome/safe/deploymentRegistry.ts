@@ -131,34 +131,15 @@ export function getSafeSingletonAllowlist(
   const byAddress = new Map<string, SafeDeploymentIdentity>();
 
   for (const version of SAFE_SUPPORTED_VERSIONS) {
-    const networkCandidates = [
-      ...identitiesForDeployment(
-        deploymentFor(version, "singleton"),
-        chainId,
-        version,
-        "singleton",
-      ),
-      ...identitiesForDeployment(
-        deploymentFor(version, "l2Singleton"),
-        chainId,
-        version,
-        "l2Singleton",
-      ),
-    ];
+    const kinds = ["singleton", "l2Singleton"] as const;
+    const networkCandidates = kinds.flatMap((kind) =>
+      identitiesForDeployment(deploymentFor(version, kind), chainId, version, kind),
+    );
     const candidates = networkCandidates.length > 0
       ? networkCandidates
-      : [
-          ...globalIdentitiesForDeployment(
-            deploymentFor(version, "singleton"),
-            version,
-            "singleton",
-          ),
-          ...globalIdentitiesForDeployment(
-            deploymentFor(version, "l2Singleton"),
-            version,
-            "l2Singleton",
-          ),
-        ];
+      : kinds.flatMap((kind) =>
+          globalIdentitiesForDeployment(deploymentFor(version, kind), version, kind),
+        );
     for (const candidate of candidates) {
       byAddress.set(candidate.address.toLowerCase(), candidate);
     }

@@ -1,6 +1,7 @@
 import type { ThemeTokens } from "../tokens";
 
 function buildMidnightField(t: ThemeTokens) {
+  const invalid = { borderColor: "status.error.border", boxShadow: t.shadows.errorFocus };
   return {
     bg: "surface.sunken",
     border: t.borders.thin,
@@ -26,18 +27,7 @@ function buildMidnightField(t: ThemeTokens) {
       borderColor: "border.focus",
       boxShadow: t.shadows.focus,
     },
-    _invalid: {
-      borderColor: "status.error.border",
-      boxShadow: t.shadows.errorFocus,
-      _focus: {
-        borderColor: "status.error.border",
-        boxShadow: t.shadows.errorFocus,
-      },
-      _focusVisible: {
-        borderColor: "status.error.border",
-        boxShadow: t.shadows.errorFocus,
-      },
-    },
+    _invalid: { ...invalid, _focus: invalid, _focusVisible: invalid },
     _disabled: {
       bg: "surface.sunken",
       borderColor: "border.subtle",

@@ -34,11 +34,11 @@ const DEFAULT_DEPENDENCIES: CalldataDescriptorDependencies = {
   match: matchCalldataFormat,
 };
 
-export async function resolveMatchedCalldataDescriptorWithDependencies(
+export async function resolveMatchedCalldataDescriptor(
   to: string,
   data: string,
   chainId: number,
-  dependencies: CalldataDescriptorDependencies,
+  dependencies: CalldataDescriptorDependencies = DEFAULT_DEPENDENCIES,
 ): Promise<{ descriptor: Erc7730Descriptor; match: MatchedFormat } | null> {
   const selector =
     data?.startsWith("0x") && data.length >= 10
@@ -64,19 +64,6 @@ export async function resolveMatchedCalldataDescriptorWithDependencies(
   if (!local) return null;
   const localMatch = dependencies.match(local, data);
   return localMatch ? { descriptor: local, match: localMatch } : null;
-}
-
-export async function resolveMatchedCalldataDescriptor(
-  to: string,
-  data: string,
-  chainId: number,
-): Promise<{ descriptor: Erc7730Descriptor; match: MatchedFormat } | null> {
-  return resolveMatchedCalldataDescriptorWithDependencies(
-    to,
-    data,
-    chainId,
-    DEFAULT_DEPENDENCIES,
-  );
 }
 
 export async function buildErc7730Meta(

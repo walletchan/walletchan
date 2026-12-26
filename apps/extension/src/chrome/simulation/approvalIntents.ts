@@ -111,7 +111,9 @@ function erc20Intent(
   }
   try {
     const decoded = decodeFunctionData({ abi: ERC20_MUTATION_ABI, data });
-    if (decoded.functionName === "increaseAllowance" || decoded.functionName === "increaseApproval") {
+    if (decoded.functionName !== "permit") {
+      const increase = decoded.functionName === "increaseAllowance" ||
+        decoded.functionName === "increaseApproval";
       return [{
         system: "erc20",
         tokenAddress: to,
@@ -119,19 +121,7 @@ function erc20Intent(
         spender: getAddress(decoded.args[0]),
         requestedAmount: decoded.args[1],
         expiration: null,
-        grantLike: decoded.args[1] > 0n,
-        order,
-      }];
-    }
-    if (decoded.functionName === "decreaseAllowance" || decoded.functionName === "decreaseApproval") {
-      return [{
-        system: "erc20",
-        tokenAddress: to,
-        owner,
-        spender: getAddress(decoded.args[0]),
-        requestedAmount: decoded.args[1],
-        expiration: null,
-        grantLike: false,
+        grantLike: increase && decoded.args[1] > 0n,
         order,
       }];
     }

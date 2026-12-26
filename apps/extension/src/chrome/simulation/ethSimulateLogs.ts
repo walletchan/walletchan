@@ -112,7 +112,6 @@ export function parseEthSimulateV1CallResults(
     }
   }
 
-  tokenDeltas.delete(NATIVE_TRANSFER_SENTINEL);
   for (const address of nftAddresses) tokenDeltas.delete(address);
 
   const tokens: Address[] = [];

@@ -21,7 +21,6 @@ test("legacy favicon-service URLs are rejected before cache lookup, fetch or red
 test("browser favicon lookup stays inside this extension and fails closed on Firefox", () => {
   const page = "https://app.aave.com/swap?secret=value#state";
   const cache = new URL(buildBrowserFaviconUrl(page, "chrome-extension://walletchan/")!);
-  assert.equal(cache.origin, "null"); // URL's opaque extension origin; compare host/protocol explicitly.
   assert.equal(cache.protocol, "chrome-extension:");
   assert.equal(cache.host, "walletchan");
   assert.equal(cache.pathname, "/_favicon/");

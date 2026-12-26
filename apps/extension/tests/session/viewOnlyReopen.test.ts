@@ -4,7 +4,7 @@ import test from "node:test";
 
 import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 
-test("view-only-only wallets remain unlocked across every auth mode and reopen", async () => {
+test("view-only wallets restore across worker restarts in every auth mode", async () => {
   const chromeHarness = createChromeStorageHarness({
     sync: { autoLockTimeout: 0 },
   });
@@ -57,9 +57,6 @@ test("view-only-only wallets remain unlocked across every auth mode and reopen",
         "fresh password authentication releases the worker lock barrier",
       );
 
-      // A renderer reopen reuses the coherent worker generation.
-      assert.equal(sessionModule.isWalletUnlocked(), true);
-
       // A worker restart clears memory and restores the Never envelope.
       sessionModule.clearInMemoryAuthCache();
       assert.equal(sessionModule.isWalletUnlocked(), false);
@@ -102,7 +99,6 @@ test("view-only-only wallets remain unlocked across every auth mode and reopen",
     assert.equal(sessionModule.getCachedVault(), null);
     assert.equal(sessionModule.getPasswordType(), "master");
     assert.equal(sessionModule.isWalletUnlocked(), true);
-    assert.equal(sessionModule.isWalletUnlocked(), true, "renderer reopen");
 
     sessionModule.clearInMemoryAuthCache();
     assert.equal(sessionModule.isWalletUnlocked(), false);

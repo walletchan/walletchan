@@ -25,13 +25,6 @@ export function hasRenderablePortfolioToken(token: PortfolioToken): boolean {
   return hasPositiveBalance(token) || Number(token.valueUsd || 0) > 0;
 }
 
-export function collectTokenLogoUrls(
-  token: PortfolioToken,
-  urls: Array<string | null | undefined>,
-): void {
-  urls.push(token.logoUrl);
-}
-
 export function mergeTokenEnrichment(
   currentTokens: PortfolioToken[],
   enrichedTokens: PortfolioToken[],
@@ -101,8 +94,9 @@ export function buildAssetDisplayRows(
   lowValueAssetRows: AssetDisplayRow[];
   lowValueTotalUsd: number;
 } {
+  const shouldAggregate = unifyBalances && filterChainId == null;
   const ethTokens =
-    filterChainId == null
+    shouldAggregate
       ? filteredTokens.filter(
           (token) =>
             isNativePortfolioToken(token) &&
@@ -111,7 +105,7 @@ export function buildAssetDisplayRows(
         )
       : [];
   const usdcTokens =
-    filterChainId == null
+    shouldAggregate
       ? filteredTokens.filter(
           (token) =>
             CANONICAL_USDC_BY_CHAIN_ID.get(token.chainId) ===
@@ -119,20 +113,18 @@ export function buildAssetDisplayRows(
         )
       : [];
   const usdtTokens =
-    filterChainId == null
+    shouldAggregate
       ? filteredTokens.filter(
           (token) =>
             CANONICAL_USDT_BY_CHAIN_ID.get(token.chainId) ===
             token.contractAddress.toLowerCase(),
         )
       : [];
-  const aggregateGroups = unifyBalances
-    ? [
-        { symbol: "ETH" as const, tokens: ethTokens },
-        { symbol: "USDC" as const, tokens: usdcTokens },
-        { symbol: "USDT" as const, tokens: usdtTokens },
-      ].filter((group) => group.tokens.length > 1)
-    : [];
+  const aggregateGroups = [
+    { symbol: "ETH" as const, tokens: ethTokens },
+    { symbol: "USDC" as const, tokens: usdcTokens },
+    { symbol: "USDT" as const, tokens: usdtTokens },
+  ].filter((group) => group.tokens.length > 1);
   const aggregatedTokenKeys = new Set(
     aggregateGroups.flatMap((group) =>
       group.tokens.map((token) =>
@@ -164,7 +156,6 @@ export function buildAssetDisplayRows(
 
   for (const [index, row] of displayRows.entries()) {
     const belongsInLowValueGroup =
-      displayRows.length > MIN_PRIMARY_TOKEN_ROWS &&
       index >= MIN_PRIMARY_TOKEN_ROWS &&
       row.valueUsd < LOW_VALUE_TOKEN_THRESHOLD_USD;
     (belongsInLowValueGroup ? lowValueAssetRows : primaryAssetRows).push(row);

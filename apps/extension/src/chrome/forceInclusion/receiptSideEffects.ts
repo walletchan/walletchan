@@ -45,7 +45,6 @@ export async function applyReceiptStateMirrors(args: {
 export async function applyPostNotificationReceiptEffects(args: {
   txId: string;
   txHash: string;
-  chainId: number;
   receipt: any;
   succeeded: boolean;
 }): Promise<void> {

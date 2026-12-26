@@ -52,7 +52,6 @@ const StatusIcon = ({ status }: { status: ToastStatus }) => {
     case "success":
       return <CheckIcon boxSize={3} />;
     case "error":
-      return <WarningIcon boxSize={3} />;
     case "warning":
       return <WarningIcon boxSize={3} />;
     case "info":

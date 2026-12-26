@@ -94,11 +94,10 @@ for (const provider of ["ledger", "trezor", "keycardShell"] as const) test(`Bunk
     }
     await submitBunkerOuter(input);
     assert.deepEqual(state.events, ["device approval", "final preflight and durable save", "broadcast"]);
-    state.events = []; state.changed = true;
+    state.events = [];
     await assert.rejects(submitBunkerOuter({ ...input, current: () => {}, beforeBroadcast: async () => { state.events.push("final preflight"); throw Error("Safe owner changed during device approval"); } }), /Safe owner changed/);
     assert.deepEqual(state.events, ["device approval", "final preflight"]);
     assert.equal(state.resets, 1);
-    state.changed = false;
     for (const replacement of [
       { ...account, hdPath: "m/44'/60'/1'/0/0" },
       { ...account, deviceId: "0x" + "22".repeat(20) },

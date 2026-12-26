@@ -6,12 +6,11 @@ import { composeAdvancedRoutes } from "./advancedRoutes";
 import { composeDataRoutes } from "./dataRoutes";
 import { composeExecutionRoutes } from "./executionRoutes";
 import { composeIdentityRoutes } from "./identityRoutes";
-import { createPendingResolutionComposition } from "./pendingResolution";
+import { pendingResolution as pending } from "./pendingResolution";
 import { createProviderContextComposition } from "./providerContext";
 import { composeProviderRoutes } from "./providerRoutes";
 
 export function composeBackgroundRoutes() {
-  const pending = createPendingResolutionComposition();
   const provider = createProviderContextComposition();
 
   return {

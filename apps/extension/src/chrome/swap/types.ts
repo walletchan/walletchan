@@ -68,14 +68,9 @@ export interface SwapPriceParams {
   slippageBps?: number;
 }
 
-export interface SwapQuoteParams {
-  chainId: number;
-  sellToken: string;
-  buyToken: string;
-  sellAmount: string;
+export interface SwapQuoteParams extends SwapPriceParams {
   taker: string;
   recipient?: string;
-  slippageBps?: number;
 }
 
 export interface TokenInfo {

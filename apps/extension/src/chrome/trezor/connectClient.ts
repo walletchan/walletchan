@@ -28,7 +28,6 @@ export function createTrezorConnectClient(
 ) {
   let active: {
     opId: string;
-    operation: ConnectOperation;
     abort: AbortController;
   } | null = null;
 
@@ -52,7 +51,7 @@ export function createTrezorConnectClient(
       );
     const abort = new AbortController();
     const operation = { callId: crypto.randomUUID(), signal: abort.signal };
-    const current = { opId, operation, abort };
+    const current = { opId, abort };
     active = current;
     let timer: ReturnType<typeof setTimeout>;
     const cancelled = new Promise<never>((_, reject) => {

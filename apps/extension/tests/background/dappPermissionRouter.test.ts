@@ -1,4 +1,5 @@
 // Background dapp-permission transport contract.
+import { responseCapture } from "./responseCapture";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -7,14 +8,6 @@ import {
   BACKGROUND_DAPP_PERMISSION_MESSAGE_TYPES,
   createBackgroundDappPermissionMessageRouter,
 } from "../../src/chrome/background/dappPermissionRouter";
-
-function responseCapture() {
-  let resolve!: (value: unknown) => void;
-  const response = new Promise<unknown>((done) => {
-    resolve = done;
-  });
-  return { response, sendResponse: resolve };
-}
 
 function dependencies(overrides: Record<string, unknown> = {}): any {
   return {

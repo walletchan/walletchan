@@ -46,12 +46,9 @@ test("state-changing provider messages require an exact content-script chain pin
     valid: true,
     chainId: 8453,
   });
-  assert.match(
-    validateProviderChainBoundary(1, 8453).valid
-      ? ""
-      : validateProviderChainBoundary(1, 8453).error,
-    /active chain/i,
-  );
+  const mismatch = validateProviderChainBoundary(1, 8453);
+  assert.equal(mismatch.valid, false);
+  assert.match(mismatch.error, /active chain/i);
 
   const validMessages = [
     {

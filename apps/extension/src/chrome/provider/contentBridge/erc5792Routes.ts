@@ -1,4 +1,4 @@
-import { providerRequestId, providerOrigin } from "./transport";
+import { post, providerRequestId, providerOrigin } from "./transport";
 import { waitForStorageResult } from "../../storageResultWaiter";
 import { validateProviderChainBoundary } from "../chainBoundary";
 import {
@@ -6,32 +6,36 @@ import {
   pageFaviconUrl,
 } from "./bridgeState";
 
-function post(type: string, msg: Record<string, unknown>): void {
-  window.postMessage({ type, msg }, "*");
-}
-
-async function handleGetCapabilities(msg: any): Promise<void> {
-  const { id, address, chainIds } = msg;
-  const requestId = providerRequestId();
-  waitForStorageResult<any>(`capabilitiesResult:${requestId}`, 15_000)
+function forwardQueryResult(
+  id: unknown,
+  key: string,
+  type: "walletGetCapabilitiesResult" | "walletGetCallsStatusResult",
+): void {
+  waitForStorageResult<any>(key, 15_000)
     .then((result) => {
       if (result?.success === false) {
-        post("walletGetCapabilitiesResult", {
+        post(type, {
           id,
           success: false,
           error: result.error,
         });
       } else {
-        post("walletGetCapabilitiesResult", { id, success: true, result });
+        post(type, { id, success: true, result });
       }
     })
     .catch((error) =>
-      post("walletGetCapabilitiesResult", {
+      post(type, {
         id,
         success: false,
         error: error.message,
       }),
     );
+}
+
+async function handleGetCapabilities(msg: any): Promise<void> {
+  const { id, address, chainIds } = msg;
+  const requestId = providerRequestId();
+  forwardQueryResult(id, `capabilitiesResult:${requestId}`, "walletGetCapabilitiesResult");
   chrome.runtime.sendMessage({
     type: "walletGetCapabilities",
     requestId,
@@ -101,25 +105,7 @@ async function handleSendCalls(msg: any): Promise<void> {
 async function handleGetCallsStatus(msg: any): Promise<void> {
   const { id, bundleId } = msg;
   const requestId = providerRequestId();
-  waitForStorageResult<any>(`callsStatusResult:${requestId}`, 15_000)
-    .then((result) => {
-      if (result?.success === false) {
-        post("walletGetCallsStatusResult", {
-          id,
-          success: false,
-          error: result.error,
-        });
-      } else {
-        post("walletGetCallsStatusResult", { id, success: true, result });
-      }
-    })
-    .catch((error) =>
-      post("walletGetCallsStatusResult", {
-        id,
-        success: false,
-        error: error.message,
-      }),
-    );
+  forwardQueryResult(id, `callsStatusResult:${requestId}`, "walletGetCallsStatusResult");
   chrome.runtime.sendMessage({
     type: "walletGetCallsStatus",
     requestId,

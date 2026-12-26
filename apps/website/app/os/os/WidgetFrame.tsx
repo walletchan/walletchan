@@ -14,7 +14,6 @@ import {
 interface WidgetFrameProps {
   widget: WidgetState;
   widgetDef: WidgetTypeDef;
-  isFocused: boolean;
   onFocus: () => void;
   onClose: () => void;
   onDragStop: (position: { x: number; y: number }) => void;
@@ -28,7 +27,6 @@ interface WidgetFrameProps {
 export function WidgetFrame({
   widget,
   widgetDef,
-  isFocused,
   onFocus,
   onClose,
   onDragStop,

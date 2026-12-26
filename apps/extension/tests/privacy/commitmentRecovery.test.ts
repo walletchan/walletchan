@@ -80,6 +80,23 @@ test("private commitment details are encrypted with revision-bound AAD", async (
   );
 });
 
+function depositEvent(precommitment: bigint, commitment: string) {
+  return {
+    version: 1,
+    id: `${TX_HASH}:0`,
+    chainId: 11_155_111,
+    blockNumber: "100",
+    blockHash: BLOCK_HASH,
+    logIndex: 0,
+    transactionHash: TX_HASH,
+    depositor: DEPOSITOR,
+    commitment,
+    label: "456",
+    valueWei: "99000",
+    precommitment: precommitment.toString(),
+  } as const;
+}
+
 test("phrase rescan finds a sparse WalletChan deposit and verifies its commitment", async () => {
   const masterKeys = derivePrivacyPoolMasterKeys(PHRASE);
   const index = 5n;
@@ -92,20 +109,7 @@ test("phrase rescan finds a sparse WalletChan deposit and verifies its commitmen
   const commitment = derivePrivacyPoolCommitment(99_000n, 456n, secrets);
   const recovered = await recoverPrivacyCommitmentsFromEvents({
     masterKeys,
-    events: [{
-      version: 1,
-      id: `${TX_HASH}:0`,
-      chainId: 11_155_111,
-      blockNumber: "100",
-      blockHash: BLOCK_HASH,
-      logIndex: 0,
-      transactionHash: TX_HASH,
-      depositor: DEPOSITOR,
-      commitment: commitment.hash.toString(),
-      label: "456",
-      valueWei: "99000",
-      precommitment: precommitment.toString(),
-    }],
+    events: [depositEvent(precommitment, commitment.hash.toString())],
     createId: () => ID,
     maxIndex: 20,
     missGap: 8,
@@ -128,27 +132,14 @@ test("phrase rescan fails on a matching precommitment with altered commitment", 
   const precommitment = derivePrivacyPoolDepositPrecommitment(secrets);
   await assert.rejects(() => recoverPrivacyCommitmentsFromEvents({
     masterKeys,
-    events: [{
-      version: 1,
-      id: `${TX_HASH}:0`,
-      chainId: 11_155_111,
-      blockNumber: "100",
-      blockHash: BLOCK_HASH,
-      logIndex: 0,
-      transactionHash: TX_HASH,
-      depositor: DEPOSITOR,
-      commitment: "123",
-      label: "456",
-      valueWei: "99000",
-      precommitment: precommitment.toString(),
-    }],
+    events: [depositEvent(precommitment, "123")],
     createId: () => ID,
     maxIndex: 2,
     missGap: 2,
   }), /does not match/);
 });
 
-test("phrase rescan follows partial withdrawals to the active replacement commitment", async () => {
+function partialWithdrawal() {
   const masterKeys = derivePrivacyPoolMasterKeys(PHRASE);
   const depositSecrets = derivePrivacyPoolDepositSecrets(
     masterKeys,
@@ -159,35 +150,29 @@ test("phrase rescan follows partial withdrawals to the active replacement commit
   const deposit = derivePrivacyPoolCommitment(99_000n, 456n, depositSecrets);
   const replacementSecrets = derivePrivacyPoolWithdrawalSecrets(masterKeys, 456n, 0n);
   const replacement = derivePrivacyPoolCommitment(60_000n, 456n, replacementSecrets);
+  const withdrawal = {
+    version: 1,
+    id: `0x${"44".repeat(32)}:1`,
+    chainId: 11_155_111,
+    blockNumber: "110",
+    blockHash: `0x${"55".repeat(32)}`,
+    logIndex: 1,
+    transactionHash: `0x${"44".repeat(32)}`,
+    processooor: PRIVACY_POOLS_DEPLOYMENT.contracts.entrypointProxy.address,
+    valueWei: "39000",
+    spentNullifier: deposit.nullifierHash.toString(),
+    newCommitment: replacement.hash.toString(),
+  } as const;
+  const event = depositEvent(precommitment, deposit.hash.toString());
+  return { masterKeys, event, withdrawal, replacement };
+}
+
+test("phrase rescan follows partial withdrawals to the active replacement commitment", async () => {
+  const { masterKeys, event, withdrawal, replacement } = partialWithdrawal();
   const recovered = await recoverPrivacyCommitmentsFromEvents({
     masterKeys,
-    events: [{
-      version: 1,
-      id: `${TX_HASH}:0`,
-      chainId: 11_155_111,
-      blockNumber: "100",
-      blockHash: BLOCK_HASH,
-      logIndex: 0,
-      transactionHash: TX_HASH,
-      depositor: DEPOSITOR,
-      commitment: deposit.hash.toString(),
-      label: "456",
-      valueWei: "99000",
-      precommitment: precommitment.toString(),
-    }],
-    withdrawals: [{
-      version: 1,
-      id: `0x${"44".repeat(32)}:1`,
-      chainId: 11_155_111,
-      blockNumber: "110",
-      blockHash: `0x${"55".repeat(32)}`,
-      logIndex: 1,
-      transactionHash: `0x${"44".repeat(32)}`,
-      processooor: PRIVACY_POOLS_DEPLOYMENT.contracts.entrypointProxy.address,
-      valueWei: "39000",
-      spentNullifier: deposit.nullifierHash.toString(),
-      newCommitment: replacement.hash.toString(),
-    }],
+    events: [event],
+    withdrawals: [withdrawal],
     createId: () => ID,
     maxIndex: 2,
     missGap: 2,
@@ -199,19 +184,7 @@ test("phrase rescan follows partial withdrawals to the active replacement commit
 });
 
 test("phrase rescan follows consecutive partial withdrawals without restoring an older note", async () => {
-  const masterKeys = derivePrivacyPoolMasterKeys(PHRASE);
-  const depositSecrets = derivePrivacyPoolDepositSecrets(
-    masterKeys,
-    PRIVACY_POOLS_DEPLOYMENT.scope,
-    0n,
-  );
-  const precommitment = derivePrivacyPoolDepositPrecommitment(depositSecrets);
-  const deposit = derivePrivacyPoolCommitment(99_000n, 456n, depositSecrets);
-  const firstReplacement = derivePrivacyPoolCommitment(
-    60_000n,
-    456n,
-    derivePrivacyPoolWithdrawalSecrets(masterKeys, 456n, 0n),
-  );
+  const { masterKeys, event, withdrawal, replacement } = partialWithdrawal();
   const secondReplacement = derivePrivacyPoolCommitment(
     50_000n,
     456n,
@@ -219,33 +192,8 @@ test("phrase rescan follows consecutive partial withdrawals without restoring an
   );
   const recovered = await recoverPrivacyCommitmentsFromEvents({
     masterKeys,
-    events: [{
-      version: 1,
-      id: `${TX_HASH}:0`,
-      chainId: 11_155_111,
-      blockNumber: "100",
-      blockHash: BLOCK_HASH,
-      logIndex: 0,
-      transactionHash: TX_HASH,
-      depositor: DEPOSITOR,
-      commitment: deposit.hash.toString(),
-      label: "456",
-      valueWei: "99000",
-      precommitment: precommitment.toString(),
-    }],
-    withdrawals: [{
-      version: 1,
-      id: `0x${"44".repeat(32)}:1`,
-      chainId: 11_155_111,
-      blockNumber: "110",
-      blockHash: `0x${"55".repeat(32)}`,
-      logIndex: 1,
-      transactionHash: `0x${"44".repeat(32)}`,
-      processooor: PRIVACY_POOLS_DEPLOYMENT.contracts.entrypointProxy.address,
-      valueWei: "39000",
-      spentNullifier: deposit.nullifierHash.toString(),
-      newCommitment: firstReplacement.hash.toString(),
-    }, {
+    events: [event],
+    withdrawals: [withdrawal, {
       version: 1,
       id: `0x${"66".repeat(32)}:2`,
       chainId: 11_155_111,
@@ -255,7 +203,7 @@ test("phrase rescan follows consecutive partial withdrawals without restoring an
       transactionHash: `0x${"66".repeat(32)}`,
       processooor: PRIVACY_POOLS_DEPLOYMENT.contracts.entrypointProxy.address,
       valueWei: "10000",
-      spentNullifier: firstReplacement.nullifierHash.toString(),
+      spentNullifier: replacement.nullifierHash.toString(),
       newCommitment: secondReplacement.hash.toString(),
     }],
     createId: () => ID,
@@ -269,47 +217,12 @@ test("phrase rescan follows consecutive partial withdrawals without restoring an
 });
 
 test("phrase rescan recognizes a public emergency exit after a partial withdrawal", async () => {
-  const masterKeys = derivePrivacyPoolMasterKeys(PHRASE);
-  const depositSecrets = derivePrivacyPoolDepositSecrets(
-    masterKeys,
-    PRIVACY_POOLS_DEPLOYMENT.scope,
-    0n,
-  );
-  const precommitment = derivePrivacyPoolDepositPrecommitment(depositSecrets);
-  const deposit = derivePrivacyPoolCommitment(99_000n, 456n, depositSecrets);
-  const replacementSecrets = derivePrivacyPoolWithdrawalSecrets(masterKeys, 456n, 0n);
-  const replacement = derivePrivacyPoolCommitment(60_000n, 456n, replacementSecrets);
-  const withdrawalTx = `0x${"44".repeat(32)}` as const;
+  const { masterKeys, event, withdrawal, replacement } = partialWithdrawal();
   const ragequitTx = `0x${"66".repeat(32)}` as const;
   const recovered = await recoverPrivacyCommitmentsFromEvents({
     masterKeys,
-    events: [{
-      version: 1,
-      id: `${TX_HASH}:0`,
-      chainId: 11_155_111,
-      blockNumber: "100",
-      blockHash: BLOCK_HASH,
-      logIndex: 0,
-      transactionHash: TX_HASH,
-      depositor: DEPOSITOR,
-      commitment: deposit.hash.toString(),
-      label: "456",
-      valueWei: "99000",
-      precommitment: precommitment.toString(),
-    }],
-    withdrawals: [{
-      version: 1,
-      id: `${withdrawalTx}:1`,
-      chainId: 11_155_111,
-      blockNumber: "110",
-      blockHash: `0x${"55".repeat(32)}`,
-      logIndex: 1,
-      transactionHash: withdrawalTx,
-      processooor: PRIVACY_POOLS_DEPLOYMENT.contracts.entrypointProxy.address,
-      valueWei: "39000",
-      spentNullifier: deposit.nullifierHash.toString(),
-      newCommitment: replacement.hash.toString(),
-    }],
+    events: [event],
+    withdrawals: [withdrawal],
     ragequits: [{
       version: 1,
       id: `${ragequitTx}:0`,

@@ -5,11 +5,9 @@ export function buildDivider(t: ThemeTokens) {
   return {
     baseStyle: {
       borderColor: isDarkTheme ? "border.subtle" : "border.default",
-      borderWidth: isDarkTheme
+      borderWidth: isDarkTheme || t.decorators?.dividerStyle === "solid-thin"
         ? "1px"
-        : t.decorators?.dividerStyle === "solid-thin"
-          ? "1px"
-          : "2px",
+        : "2px",
     },
   };
 }

@@ -1,3 +1,4 @@
+import { storageArea } from "../helpers/storageArea";
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { accountExecutionTypedData, safeTransactionTypedData } from "../signatures/accountDomainFixture";
@@ -10,33 +11,6 @@ import { createServer } from "vite";
 type StorageRecord = Record<string, unknown>;
 
 const clone = <T>(value: T): T => structuredClone(value);
-
-function storageArea(storage: StorageRecord) {
-  return {
-    async get(keys?: string | string[] | StorageRecord | null) {
-      if (keys == null) return clone(storage);
-      if (typeof keys === "string") return { [keys]: clone(storage[keys]) };
-      if (Array.isArray(keys)) {
-        return Object.fromEntries(keys.map((key) => [key, clone(storage[key])]));
-      }
-      return Object.fromEntries(
-        Object.entries(keys).map(([key, fallback]) => [
-          key,
-          clone(storage[key] ?? fallback),
-        ]),
-      );
-    },
-    async set(values: StorageRecord) {
-      Object.assign(storage, clone(values));
-    },
-    async remove(keys: string | string[]) {
-      for (const key of Array.isArray(keys) ? keys : [keys]) delete storage[key];
-    },
-    async clear() {
-      for (const key of Object.keys(storage)) delete storage[key];
-    },
-  };
-}
 
 async function waitFor(predicate: () => boolean): Promise<void> {
   for (let attempt = 0; attempt < 100; attempt += 1) {

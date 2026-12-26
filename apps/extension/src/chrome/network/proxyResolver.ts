@@ -75,18 +75,12 @@ function slotToAddress(slot: Hex | undefined | null): string | null {
   if (!slot || typeof slot !== "string" || !slot.startsWith("0x")) return null;
   // Strip 0x, pad to 64 (some RPCs return shortened hex for small values).
   const body = slot.slice(2).padStart(64, "0");
-  if (/^0+$/.test(body)) return null;
   const addr = `0x${body.slice(-40)}`.toLowerCase();
   if (/^0x0+$/.test(addr)) return null;
   return addr;
 }
 
-/**
- * Try to resolve `address` to an implementation address. Returns null when
- * the address doesn't look like a proxy or the RPC isn't reachable. Reads
- * all three candidate slots in parallel (single batched RPC round-trip on
- * providers that support it; three sequential calls otherwise — still cheap).
- */
+/** Read candidate slots concurrently. Return null if no proxy resolves. */
 export async function resolveProxyImplementation(
   chainId: number,
   address: string,
@@ -170,12 +164,7 @@ async function readImplementation(client: PublicClient, address: string, tag: st
     }
   }
 
-  // Safe-specific slot 0. Validate it looks like a Safe singleton by checking
-  // it's a non-precompile address — slot 0 IS the first variable on many
-  // contracts (LP pairs, ERC-20s, etc.) so without additional sanity we'd
-  // happily resolve every USDT call to "0x000...01". Heuristic: at least one
-  // upper-nibble bit must be set (the singleton addresses we care about all
-  // have high-entropy addresses; precompiles + literal small numbers don't).
+  // Slot 0 can hold an ordinary storage value instead of a Safe singleton.
   const safeImpl = slotToAddress(safeSlot);
   if (safeImpl) {
     if (looksLikeRealAddress(safeImpl)) {

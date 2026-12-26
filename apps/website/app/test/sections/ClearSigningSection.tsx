@@ -75,22 +75,13 @@ const PERMIT2_PERMIT_SINGLE_TYPES = {
 } as const;
 
 const PERMIT2_PERMIT_BATCH_TYPES = {
-  EIP712Domain: [
-    { name: "name", type: "string" },
-    { name: "chainId", type: "uint256" },
-    { name: "verifyingContract", type: "address" },
-  ],
+  EIP712Domain: PERMIT2_PERMIT_SINGLE_TYPES.EIP712Domain,
   PermitBatch: [
     { name: "details", type: "PermitDetails[]" },
     { name: "spender", type: "address" },
     { name: "sigDeadline", type: "uint256" },
   ],
-  PermitDetails: [
-    { name: "token", type: "address" },
-    { name: "amount", type: "uint160" },
-    { name: "expiration", type: "uint48" },
-    { name: "nonce", type: "uint48" },
-  ],
+  PermitDetails: PERMIT2_PERMIT_SINGLE_TYPES.PermitDetails,
 } as const;
 
 const UNI_SPENDER: Address = "0x000000000022D473030F116dDEE9F6B43aC78BA3"; // Permit2 itself, harmless target

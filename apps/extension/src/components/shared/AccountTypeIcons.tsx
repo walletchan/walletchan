@@ -1,8 +1,6 @@
 import { Box, Icon } from "@chakra-ui/react";
 
 // Robot icon for Bankr accounts — Material Design "android" silhouette
-// (rounded head + two stubby antennae + symmetric eye dots). Reads cleanly
-// at small sizes and unambiguously says "bot" without the busy AI-image vibe.
 export const RobotIcon = (props: any) => (
   <Icon viewBox="0 0 24 24" display="block" {...props}>
     <path
@@ -13,8 +11,6 @@ export const RobotIcon = (props: any) => (
 );
 
 // Key icon for Private Key accounts — Material Design horizontal key
-// (round bow on the right with a teardrop hole + flat shaft + teeth on the
-// left). Single recognizable silhouette, no extraneous detail.
 export const KeyIcon = (props: any) => (
   <Icon viewBox="0 0 24 24" display="block" {...props}>
     <path
@@ -25,8 +21,7 @@ export const KeyIcon = (props: any) => (
 );
 
 // Wallet icon for Seed Phrase accounts — Material Design
-// "account-balance-wallet" (billfold with a coin slot). Replaces the old
-// sprout/leaf icon, which didn't read as "wallet seed" at a glance.
+// "account-balance-wallet"
 export const SeedIcon = (props: any) => (
   <Icon viewBox="0 0 24 24" display="block" {...props}>
     <path

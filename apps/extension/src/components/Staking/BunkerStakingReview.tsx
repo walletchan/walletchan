@@ -14,7 +14,7 @@ export function BunkerStakingReview({ account, plan, priceUsd, onBack, onSubmitt
     isPopup={isPopup} rejectOnBack onBack={onBack} onSubmitted={onSubmitted}
     presentation={{ title: `Review ${plan.action}`, confirmLabel: "Confirm", rejectLabel: "Back", blocked: false,
       content: estimated => <VStack align="stretch" spacing={4}>
-        <StakingReviewScreen embedded plan={plan} owner={account.address} accountType="safeBunker" priceUsd={priceUsd}
+        <StakingReviewScreen embedded plan={plan} accountType="safeBunker" priceUsd={priceUsd}
           submitting={false} onBack={onBack} onConfirm={() => {}} />
         {estimated}
       </VStack> }} />;

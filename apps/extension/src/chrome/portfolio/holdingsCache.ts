@@ -1,6 +1,7 @@
 import type { DefiPosition, PortfolioToken } from "./api";
 import {
   PORTFOLIO_HOLDINGS_CACHE_VERSION,
+  isFresh,
   prunePortfolioHoldingsCacheValue,
   readPortfolioHoldingsCacheStore,
 } from "./holdingsCachePolicy";
@@ -9,8 +10,6 @@ export { prunePortfolioHoldingsCacheValue } from "./holdingsCachePolicy";
 
 export const PORTFOLIO_HOLDINGS_CACHE_KEY = "portfolioHoldingsCache";
 
-const HOUR = 60 * 60 * 1000;
-const MAX_AGE_MS = 24 * HOUR;
 export const PORTFOLIO_HOLDINGS_LOCAL_MIRROR_KEY =
   "walletchan:portfolioHoldingsCache:v1";
 
@@ -40,13 +39,6 @@ export interface PortfolioHoldingsCachePruneResult {
   next?: PortfolioHoldingsCacheStore;
 }
 
-function isFreshSnapshot(
-  snapshot: PortfolioHoldingsCacheSnapshot,
-  now: number,
-): boolean {
-  return snapshot.timestamp <= now + HOUR && now - snapshot.timestamp <= MAX_AGE_MS;
-}
-
 function hasSnapshotContent(snapshot: PortfolioHoldingsCacheSnapshot): boolean {
   return snapshot.tokens.length > 0 || snapshot.defiPositions.length > 0;
 }
@@ -57,16 +49,6 @@ function getLocalStorage(): Storage | null {
   } catch {
     return null;
   }
-}
-
-export function getPortfolioHoldingsSnapshotSync(
-  _cacheKey: string,
-): PortfolioHoldingsCacheSnapshot | null {
-  void _cacheKey;
-  // DOM localStorage is not wallet-reset-aware. The asynchronous
-  // chrome.storage cache is canonical so a replacement wallet cannot inherit
-  // the prior wallet's addresses, balances, or token imagery.
-  return null;
 }
 
 export function clearPortfolioHoldingsLocalMirror(): void {
@@ -92,7 +74,7 @@ export async function getPortfolioHoldingsSnapshots(keys: string[]) {
   const result = new Map<string, PortfolioHoldingsCacheSnapshot>();
   for (const key of keys) {
     const entry = entries[key];
-    if (entry && hasSnapshotContent(entry) && isFreshSnapshot(entry, Date.now())) {
+    if (entry && hasSnapshotContent(entry) && isFresh(entry, Date.now())) {
       result.set(key, entry);
     }
   }
@@ -106,7 +88,7 @@ export async function getPortfolioHoldingsSnapshot(
   const snapshot = store.entries[cacheKey];
   if (!snapshot) return null;
 
-  if (!hasSnapshotContent(snapshot) || !isFreshSnapshot(snapshot, Date.now())) {
+  if (!hasSnapshotContent(snapshot) || !isFresh(snapshot, Date.now())) {
     await prunePortfolioHoldingsCache();
     return null;
   }
@@ -127,10 +109,20 @@ export async function getLatestPortfolioHoldingsSnapshotForAddress(
       ([key, snapshot]) =>
         key.startsWith(prefix) &&
         hasSnapshotContent(snapshot) &&
-        isFreshSnapshot(snapshot, Date.now()),
+        isFresh(snapshot, Date.now()),
     )
     .sort((a, b) => b[1].timestamp - a[1].timestamp)[0]?.[1];
   return latest ?? null;
+}
+
+async function persistHoldingsCache(next?: PortfolioHoldingsCacheStore): Promise<void> {
+  if (next) {
+    await chrome.storage.local.set({
+      [PORTFOLIO_HOLDINGS_CACHE_KEY]: next,
+    });
+  } else {
+    await chrome.storage.local.remove(PORTFOLIO_HOLDINGS_CACHE_KEY);
+  }
 }
 
 export async function savePortfolioHoldingsSnapshot(
@@ -141,13 +133,7 @@ export async function savePortfolioHoldingsSnapshot(
   store.entries[cacheKey] = snapshot;
   const pruned = prunePortfolioHoldingsCacheValue(store);
 
-  if (pruned.next) {
-    await chrome.storage.local.set({
-      [PORTFOLIO_HOLDINGS_CACHE_KEY]: pruned.next,
-    });
-  } else {
-    await chrome.storage.local.remove(PORTFOLIO_HOLDINGS_CACHE_KEY);
-  }
+  await persistHoldingsCache(pruned.next);
 }
 
 export async function clearPortfolioHoldingsCache(): Promise<void> {
@@ -162,11 +148,5 @@ export async function prunePortfolioHoldingsCache(): Promise<void> {
   );
   if (!pruned.changed) return;
 
-  if (pruned.next) {
-    await chrome.storage.local.set({
-      [PORTFOLIO_HOLDINGS_CACHE_KEY]: pruned.next,
-    });
-  } else {
-    await chrome.storage.local.remove(PORTFOLIO_HOLDINGS_CACHE_KEY);
-  }
+  await persistHoldingsCache(pruned.next);
 }

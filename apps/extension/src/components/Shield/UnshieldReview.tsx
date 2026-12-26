@@ -13,8 +13,8 @@ import { ConfirmationScreen, ListSurface } from "@/components/ui";
 import type { PrivacyPoolsMutationAccount } from "@/chrome/privacy/deployment/accountPolicy";
 import LoadingDots from "@/components/LoadingDots";
 import { LabeledAddressPopover } from "@/components/shared/LabeledAddressPopover";
-import type { ReturnTypeUseUnshield } from "./hooks/useUnshield.types";
-import type { ReturnTypeUseDirectUnshield } from "./hooks/useDirectUnshield.types";
+import type { ReturnTypeUseUnshield } from "./hooks/useUnshield";
+import type { ReturnTypeUseDirectUnshield } from "./hooks/useDirectUnshield";
 import { useAutoRefreshUnshieldQuote } from "./hooks/useAutoRefreshUnshieldQuote";
 import {
   SHIELDED_ETH_CHAIN_ID, SHIELDED_ETH_LOGO_URL,

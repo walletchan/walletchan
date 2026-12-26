@@ -200,6 +200,17 @@ export async function getSafeAccountRecord(
   );
 }
 
+async function readAccountStorage() {
+  const stored = await chrome.storage.local.get([
+    ACCOUNTS_STORAGE_KEY,
+    SAFE_ACCOUNTS_STORAGE_KEY,
+  ]);
+  const accounts = Array.isArray(stored[ACCOUNTS_STORAGE_KEY])
+    ? (stored[ACCOUNTS_STORAGE_KEY] as Account[])
+    : [];
+  return { accounts, stored };
+}
+
 export async function importVerifiedSafeAccount(input: {
   address: SafeAddress;
   displayName?: string;
@@ -213,13 +224,7 @@ export async function importVerifiedSafeAccount(input: {
   const decodedSnapshots = input.snapshots.map(decodeSafeChainSnapshot);
 
   return withStorageLock(WALLET_SECRET_STORAGE_LOCK_KEY, async () => {
-    const stored = await chrome.storage.local.get([
-      ACCOUNTS_STORAGE_KEY,
-      SAFE_ACCOUNTS_STORAGE_KEY,
-    ]);
-    const accounts = Array.isArray(stored[ACCOUNTS_STORAGE_KEY])
-      ? (stored[ACCOUNTS_STORAGE_KEY] as Account[])
-      : [];
+    const { accounts, stored } = await readAccountStorage();
     const envelope = decodeSafeAccountsEnvelope(stored[SAFE_ACCOUNTS_STORAGE_KEY]);
     const existingRecord = envelope.records.find(
       (record) => record.address === normalizedAddress,
@@ -291,13 +296,7 @@ export async function removeSafeAccountRecord(
   // only WalletChan's local display records after the UI warning.
   await removeSafeProposalsForAccount(accountId);
   const removeMetadata = async () => {
-    const stored = await chrome.storage.local.get([
-      ACCOUNTS_STORAGE_KEY,
-      SAFE_ACCOUNTS_STORAGE_KEY,
-    ]);
-    const accounts = Array.isArray(stored[ACCOUNTS_STORAGE_KEY])
-      ? (stored[ACCOUNTS_STORAGE_KEY] as Account[])
-      : [];
+    const { accounts, stored } = await readAccountStorage();
     const account = accounts.find((candidate) => candidate.id === accountId);
     if (account && account.type !== "safe") {
       throw new Error("Account is not a Safe");

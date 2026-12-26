@@ -1,5 +1,6 @@
 "use client";
 
+import type { RpcRequest } from "../hooks/useEip1193";
 import {
   Box,
   Button,
@@ -28,11 +29,6 @@ import {
   stringifyForDisplay,
   type Erc7715PermissionResponse,
 } from "./erc7715TestUtils";
-
-type RpcRequest = (args: {
-  method: string;
-  params?: readonly unknown[] | Record<string, unknown>;
-}) => Promise<unknown>;
 
 type DelegationContextHelperProps = {
   selectedResponse: Erc7715PermissionResponse | null;

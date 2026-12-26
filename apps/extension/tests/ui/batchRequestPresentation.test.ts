@@ -87,5 +87,8 @@ test("cross-dapp call attribution keeps dapp marks legible and identifies wallet
     crossDappSource,
     /entry\.source\?\.kind === "walletGenerated"[\s\S]*"\/walletchan-icon\.png"/,
   );
-  assert.equal(callCardSource.match(/\n\s+flat\n/g)?.length, 2);
+  assert.match(callCardSource, /hasCalldata && call\.to \? \(\s*<CalldataCallContent/);
+  const decoders = callCardSource.match(/<CalldataDecoder\b[^>]*\/>/g) ?? [];
+  assert.equal(decoders.length, 1);
+  assert.match(decoders[0], /\bflat\b/);
 });

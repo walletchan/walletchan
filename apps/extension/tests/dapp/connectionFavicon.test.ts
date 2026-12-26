@@ -35,7 +35,6 @@ test("request-bound favicon lookup reads only Chrome's local processed cache", a
   assert.ok(result.favicon?.startsWith("data:image/png;base64,"));
   assert.equal(h.calls.length, 1);
   const url = new URL(h.calls[0]);
-  assert.equal(url.origin, "null");
   assert.equal(url.protocol, "chrome-extension:");
   assert.equal(url.host, "walletchan");
   assert.equal(url.pathname, "/_favicon/");

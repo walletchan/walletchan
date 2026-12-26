@@ -13,8 +13,6 @@ interface TokenSymbolFallbackProps {
    * badge.
    */
   nativeChainId?: number;
-  /** Reserved for existing call sites; native logo resolution uses chain id. */
-  nativeChainName?: string;
 }
 
 /**

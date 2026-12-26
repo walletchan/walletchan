@@ -1,11 +1,10 @@
+import { getUnlockedBankrApiKey } from "../transactions/bankrSession";
 import { resolveEoaExecutionSigner } from "../eoaExecution/signer";
 import { rescueOnly } from "@/chrome/rescue/policy";
 import { signMessageViaApi } from "../bankr/signing";
 import { encryptWithVaultKey } from "../crypto";
 import { signTypedData } from "../localSigner";
 import {
-  getCachedApiKey,
-  getCachedPassword,
   getCachedVaultKey,
   getPrivateKeyFromCache,
   setCachedVault,
@@ -98,11 +97,7 @@ export async function createSponsoredTransferAuthorization(input: {
     const signer = await resolveEoaExecutionSigner(account, "", intentId);
     signature = await signer.signTypedData(typedData, 8453);
   } else {
-    let apiKey = getCachedApiKey();
-    if (!apiKey && !getCachedPassword()) {
-      await tryRestoreSession(handleUnlockWallet);
-      apiKey = getCachedApiKey();
-    }
+    const apiKey = await getUnlockedBankrApiKey();
     if (!apiKey) {
       return { success: false, error: "Wallet must be unlocked" };
     }

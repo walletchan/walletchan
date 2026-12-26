@@ -25,37 +25,24 @@ export function createBatchApprovalCleanup(input: {
   handler?: CleanupHandler;
   allHandler?: CleanupAllHandler;
 }): NonNullable<AssetChangesDisplayProps["approvalCleanup"]> {
+  const revokeAll: CleanupAllHandler = (approvals) => {
+    const evidence = approvalCleanupEvidence(approvals);
+    if (!evidence) {
+      return Promise.resolve({
+        success: false,
+        error: "Approval evidence expired",
+      });
+    }
+    return sendApprovalCleanupMessage({
+      type: "appendApprovalRevokeToPendingBatch",
+      bundleId: input.bundleId,
+      ...evidence,
+    });
+  };
+
   return {
     disabledReason: getApprovalCleanupDisabledReason(input),
-    onRevoke: input.handler ??
-      ((approval) => {
-        const evidence = approvalCleanupEvidence([approval]);
-        if (!evidence) {
-          return Promise.resolve({
-            success: false,
-            error: "Approval evidence expired",
-          });
-        }
-        return sendApprovalCleanupMessage({
-          type: "appendApprovalRevokeToPendingBatch",
-          bundleId: input.bundleId,
-          ...evidence,
-        });
-      }),
-    onRevokeAll: input.allHandler ??
-      ((approvals) => {
-        const evidence = approvalCleanupEvidence(approvals);
-        if (!evidence) {
-          return Promise.resolve({
-            success: false,
-            error: "Approval evidence expired",
-          });
-        }
-        return sendApprovalCleanupMessage({
-          type: "appendApprovalRevokeToPendingBatch",
-          bundleId: input.bundleId,
-          ...evidence,
-        });
-      }),
+    onRevoke: input.handler ?? ((approval) => revokeAll([approval])),
+    onRevokeAll: input.allHandler ?? revokeAll,
   };
 }

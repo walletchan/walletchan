@@ -22,9 +22,48 @@ import { detectNftStandards, enrichReceivedNfts } from "./nftEnrichment";
 import { getPortfolioPriceMap } from "./portfolioPrices";
 import type {
   AssetChange,
-  NftStandard,
   RawNftReceived,
 } from "./types";
+
+// Keep one entry per input so duplicate tokens still contribute to completeness.
+export async function readErc20Metadata(client: PublicClient, tokens: Address[]) {
+  const contracts = tokens.flatMap((address) => [
+    { address, abi: erc20Abi, functionName: "name" as const },
+    { address, abi: erc20Abi, functionName: "symbol" as const },
+    { address, abi: erc20Abi, functionName: "decimals" as const },
+  ]);
+  const fallback = (token: Address) => `${token.slice(0, 6)}...${token.slice(-4)}`;
+  try {
+    const results = await client.multicall({
+      contracts,
+      allowFailure: true,
+      multicallAddress: MULTICALL3_ADDRESS,
+    });
+    return tokens.map((token, index) => {
+      const nameResult = results[index * 3];
+      const symbolResult = results[index * 3 + 1];
+      const decimalsResult = results[index * 3 + 2];
+      const name =
+        nameResult?.status === "success" && typeof nameResult.result === "string"
+          ? nameResult.result
+          : "";
+      const symbol =
+        symbolResult?.status === "success" && typeof symbolResult.result === "string"
+          ? symbolResult.result
+          : fallback(token);
+      const decimals =
+        decimalsResult?.status === "success" && typeof decimalsResult.result === "number"
+          ? decimalsResult.result
+          : 18;
+      return [token.toLowerCase(), { name, symbol, decimals }] as const;
+    });
+  } catch {
+    return tokens.map((token) => [
+      token.toLowerCase(),
+      { name: "", symbol: fallback(token), decimals: 18 },
+    ] as const);
+  }
+}
 
 export async function enrichTokenChanges(
   client: PublicClient,
@@ -71,13 +110,10 @@ export async function enrichTokenChanges(
   // 2b. Detect which unknown tokens are actually NFT contracts so we can
   //     keep `decimals = 0`, skip price fetches, and tag the row.
   //     Tokens already in the swap token list are guaranteed to be ERC-20s.
-  const nftStandards =
-    unknownIndices.length > 0
-      ? await detectNftStandards(
-          client,
-          unknownIndices.map((idx) => tokens[idx]),
-        )
-      : new Map<string, NftStandard>();
+  const nftStandards = await detectNftStandards(
+    client,
+    unknownIndices.map((idx) => tokens[idx]),
+  );
 
   // 3. Onchain multicall for unknown ERC-20s only: name(), symbol(), decimals().
   //    NFTs use a separate (lighter) lookup path below since they have no decimals.
@@ -90,52 +126,10 @@ export async function enrichTokenChanges(
   );
 
   if (erc20Unknown.length > 0) {
-    const contracts = erc20Unknown.flatMap((idx) => [
-      { address: tokens[idx], abi: erc20Abi, functionName: "name" as const },
-      { address: tokens[idx], abi: erc20Abi, functionName: "symbol" as const },
-      { address: tokens[idx], abi: erc20Abi, functionName: "decimals" as const },
-    ]);
-
-    try {
-      const results = await client.multicall({
-        contracts,
-        allowFailure: true,
-        multicallAddress: MULTICALL3_ADDRESS,
-      });
-      for (let j = 0; j < erc20Unknown.length; j++) {
-        const idx = erc20Unknown[j];
-        const nameResult = results[j * 3];
-        const symbolResult = results[j * 3 + 1];
-        const decimalsResult = results[j * 3 + 2];
-
-        const name =
-          nameResult?.status === "success" && typeof nameResult.result === "string"
-            ? nameResult.result
-            : "";
-        const symbol =
-          symbolResult?.status === "success" && typeof symbolResult.result === "string"
-            ? symbolResult.result
-            : `${tokens[idx].slice(0, 6)}...${tokens[idx].slice(-4)}`;
-        const decimals =
-          decimalsResult?.status === "success" && typeof decimalsResult.result === "number"
-            ? decimalsResult.result
-            : 18;
-
-        // If symbol still looks like an address, metadata is incomplete
-        if (symbol.includes("...")) metadataComplete = false;
-
-        onchainMeta.set(tokens[idx].toLowerCase(), { name, symbol, decimals });
-      }
-    } catch {
-      // Multicall failed entirely — mark as incomplete for retry
-      metadataComplete = false;
-      for (const idx of erc20Unknown) {
-        onchainMeta.set(tokens[idx].toLowerCase(), {
-          name: "",
-          symbol: `${tokens[idx].slice(0, 6)}...${tokens[idx].slice(-4)}`,
-          decimals: 18,
-        });
-      }
+    const entries = await readErc20Metadata(client, erc20Unknown.map((idx) => tokens[idx]));
+    for (const [key, metadata] of entries) {
+      if (metadata.symbol.includes("...")) metadataComplete = false;
+      onchainMeta.set(key, metadata);
     }
   }
 
@@ -190,13 +184,7 @@ export async function enrichTokenChanges(
       ? Promise.resolve(cached)
       : fetchTokenPrice(chainId, addr).catch(() => 0);
   });
-  let prices: number[];
-  try {
-    prices = await Promise.all(pricePromises);
-  } catch {
-    prices = tokens.map(() => 0);
-    metadataComplete = false;
-  }
+  const prices = await Promise.all(pricePromises);
 
   // Resolve logos absent from the primary catalog through the same cached
   // per-address fallback used by confirmed transaction details. NFT contracts

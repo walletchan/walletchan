@@ -88,10 +88,28 @@ export function useTransferSubmission({
     }
   };
 
-  const submit = async (canSubmit: boolean) => {
-    if (!canSubmit || !token || !recipientSafetyPasses || (expectedRecipientChainId != null && expectedRecipientChainId !== token.chainId)) return;
+  const runSubmission = async (send: () => Promise<void>) => {
     setIsSubmitting(true);
     try {
+      await send();
+    } catch (error) {
+      toast({
+        title: "Error",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Failed to initiate transfer",
+        status: "error",
+        duration: 3000,
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const submit = async (canSubmit: boolean) => {
+    if (!canSubmit || !token || !recipientSafetyPasses || (expectedRecipientChainId != null && expectedRecipientChainId !== token.chainId)) return;
+    return runSubmission(async () => {
       if (sponsored.isSponsoredFlow) {
         const result = await sponsored.execute({
           to: resolvedAddress!,
@@ -109,40 +127,15 @@ export function useTransferSubmission({
         return;
       }
       await initiateNormalTransfer(isContractDeployment);
-    } catch (error) {
-      toast({
-        title: "Error",
-        description:
-          error instanceof Error
-            ? error.message
-            : "Failed to initiate transfer",
-        status: "error",
-        duration: 3000,
-      });
-    } finally {
-      setIsSubmitting(false);
-    }
+    });
   };
 
   const sendFallback = async () => {
     if (!token || !resolvedAddress || !tokenAmount || !recipientSafetyPasses || (expectedRecipientChainId != null && expectedRecipientChainId !== token.chainId)) return;
-    setIsSubmitting(true);
-    sponsored.clearFailure();
-    try {
-      await initiateNormalTransfer(false);
-    } catch (error) {
-      toast({
-        title: "Error",
-        description:
-          error instanceof Error
-            ? error.message
-            : "Failed to initiate transfer",
-        status: "error",
-        duration: 3000,
-      });
-    } finally {
-      setIsSubmitting(false);
-    }
+    return runSubmission(() => {
+      sponsored.clearFailure();
+      return initiateNormalTransfer(false);
+    });
   };
 
   return { isSubmitting, submit, sendFallback };

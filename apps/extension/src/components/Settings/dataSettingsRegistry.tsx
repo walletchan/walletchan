@@ -92,7 +92,6 @@ export function renderDataSettingsRow(id: LeafId, ctx: RowContext) {
           iconBg="accent.primary"
           iconColor="accentFg.primary"
           iconHoverColor="chart.negative"
-          cornerAccent="primary"
           showChevron
           onClick={() => ctx.onNavigate(id)}
         />
@@ -107,7 +106,6 @@ export function renderDataSettingsRow(id: LeafId, ctx: RowContext) {
           icon={<ResetIcon boxSize={5} />}
           iconBg="accent.secondary"
           iconColor="accentFg.secondary"
-          cornerAccent="secondary"
           onClick={() => ctx.onAction(id)}
         />
       );
@@ -122,8 +120,6 @@ export function renderDataSettingsRow(id: LeafId, ctx: RowContext) {
           iconBg="accent.primary"
           iconColor="accentFg.primary"
           iconHoverColor="chart.negative"
-          cornerAccent="primary"
-          borderRadiusFull
           onClick={() => ctx.onAction(id)}
         />
       );

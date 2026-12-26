@@ -1,65 +1,11 @@
+import { installRestoreStorage } from "./restoreStorage";
+import { restoreChrome } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-type StorageRecord = Record<string, unknown>;
-
-function selectStorageValues(
-  storage: StorageRecord,
-  keys?: string | string[] | StorageRecord | null,
-): StorageRecord {
-  if (keys == null) return { ...storage };
-  if (typeof keys === "string") return { [keys]: storage[keys] };
-  if (Array.isArray(keys)) {
-    return Object.fromEntries(keys.map((key) => [key, storage[key]]));
-  }
-  return Object.fromEntries(
-    Object.entries(keys).map(([key, fallback]) => [
-      key,
-      storage[key] ?? fallback,
-    ]),
-  );
-}
-
 test("manual lock cannot be overtaken by an in-flight session restore", async () => {
   const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  const local: StorageRecord = {};
-  const sync: StorageRecord = { autoLockTimeout: 0 };
-  const session: StorageRecord = {};
-
-  const storageArea = (storage: StorageRecord) => ({
-    get(
-      keys?: string | string[] | StorageRecord | null,
-      callback?: (values: StorageRecord) => void,
-    ) {
-      const values = selectStorageValues(storage, keys);
-      if (callback) {
-        callback(values);
-        return;
-      }
-      return Promise.resolve(values);
-    },
-    async set(values: StorageRecord) {
-      Object.assign(storage, values);
-    },
-    async remove(keys: string | string[]) {
-      for (const key of Array.isArray(keys) ? keys : [keys]) delete storage[key];
-    },
-    async clear() {
-      for (const key of Object.keys(storage)) delete storage[key];
-    },
-  });
-
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      storage: {
-        local: storageArea(local),
-        sync: storageArea(sync),
-        session: storageArea(session),
-      },
-      runtime: { lastError: undefined },
-    },
-  });
+  const { local, session } = installRestoreStorage({ cloneWrites: false });
 
   try {
     const sessionModule = await import("../../src/chrome/sessionCache");
@@ -112,54 +58,13 @@ test("manual lock cannot be overtaken by an in-flight session restore", async ()
     assert.deepEqual(session, {});
     assert.equal(local.sessionEncKey, undefined);
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });
 
 test("session restore rejects a persisted master type that decrypts as agent", async () => {
   const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  const local: StorageRecord = {};
-  const sync: StorageRecord = { autoLockTimeout: 0 };
-  const session: StorageRecord = {};
-
-  const storageArea = (storage: StorageRecord) => ({
-    get(
-      keys?: string | string[] | StorageRecord | null,
-      callback?: (values: StorageRecord) => void,
-    ) {
-      const values = selectStorageValues(storage, keys);
-      if (callback) {
-        callback(values);
-        return;
-      }
-      return Promise.resolve(values);
-    },
-    async set(values: StorageRecord) {
-      Object.assign(storage, structuredClone(values));
-    },
-    async remove(keys: string | string[]) {
-      for (const key of Array.isArray(keys) ? keys : [keys]) delete storage[key];
-    },
-    async clear() {
-      for (const key of Object.keys(storage)) delete storage[key];
-    },
-  });
-
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      storage: {
-        local: storageArea(local),
-        sync: storageArea(sync),
-        session: storageArea(session),
-      },
-      runtime: { lastError: undefined },
-    },
-  });
+  const { local, session } = installRestoreStorage();
 
   try {
     const cryptoModule = await import("../../src/chrome/crypto");
@@ -195,52 +100,13 @@ test("session restore rejects a persisted master type that decrypts as agent", a
     assert.deepEqual(session, {});
     assert.equal(local.sessionEncKey, undefined);
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });
 
 test("the restore primitive rejects and clears a stale Never envelope under a timed setting", async () => {
   const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  const local: StorageRecord = {};
-  const sync: StorageRecord = { autoLockTimeout: 0 };
-  const session: StorageRecord = {};
-  const storageArea = (storage: StorageRecord) => ({
-    get(
-      keys?: string | string[] | StorageRecord | null,
-      callback?: (values: StorageRecord) => void,
-    ) {
-      const values = selectStorageValues(storage, keys);
-      if (callback) {
-        callback(values);
-        return;
-      }
-      return Promise.resolve(values);
-    },
-    async set(values: StorageRecord) {
-      Object.assign(storage, structuredClone(values));
-    },
-    async remove(keys: string | string[]) {
-      for (const key of Array.isArray(keys) ? keys : [keys]) delete storage[key];
-    },
-    async clear() {
-      for (const key of Object.keys(storage)) delete storage[key];
-    },
-  });
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      storage: {
-        local: storageArea(local),
-        sync: storageArea(sync),
-        session: storageArea(session),
-      },
-      runtime: { lastError: undefined },
-    },
-  });
+  const { local, sync, session } = installRestoreStorage();
 
   try {
     const sessionModule = await import("../../src/chrome/sessionCache");
@@ -268,19 +134,12 @@ test("the restore primitive rejects and clears a stale Never envelope under a ti
     assert.deepEqual(session, {});
     assert.equal(local.sessionEncKey, undefined);
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });
 
 test("enabling Never auto-lock cannot recreate a session after manual lock", async () => {
   const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  const local: StorageRecord = {};
-  const sync: StorageRecord = { autoLockTimeout: 300_000 };
-  const session: StorageRecord = {};
   let releaseSyncWrite!: () => void;
   let syncWriteStarted!: () => void;
   const syncWriteGate = new Promise<void>((resolve) => {
@@ -290,42 +149,11 @@ test("enabling Never auto-lock cannot recreate a session after manual lock", asy
     syncWriteStarted = resolve;
   });
 
-  const storageArea = (storage: StorageRecord, gateSet = false) => ({
-    get(
-      keys?: string | string[] | StorageRecord | null,
-      callback?: (values: StorageRecord) => void,
-    ) {
-      const values = selectStorageValues(storage, keys);
-      if (callback) {
-        callback(values);
-        return;
-      }
-      return Promise.resolve(values);
-    },
-    async set(values: StorageRecord) {
-      if (gateSet && values.autoLockTimeout === 0) {
-        syncWriteStarted();
-        await syncWriteGate;
-      }
-      Object.assign(storage, structuredClone(values));
-    },
-    async remove(keys: string | string[]) {
-      for (const key of Array.isArray(keys) ? keys : [keys]) delete storage[key];
-    },
-    async clear() {
-      for (const key of Object.keys(storage)) delete storage[key];
-    },
-  });
-
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      storage: {
-        local: storageArea(local),
-        sync: storageArea(sync, true),
-        session: storageArea(session),
-      },
-      runtime: { lastError: undefined },
+  const { local, session } = installRestoreStorage({
+    autoLockTimeout: 300_000,
+    onDisable() {
+      syncWriteStarted();
+      return syncWriteGate;
     },
   });
 
@@ -359,10 +187,6 @@ test("enabling Never auto-lock cannot recreate a session after manual lock", asy
     assert.equal(sessionModule.getCachedPassword(), null);
     assert.equal(sessionModule.getPasswordType(), null);
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });

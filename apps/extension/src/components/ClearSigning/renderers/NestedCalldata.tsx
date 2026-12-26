@@ -140,13 +140,7 @@ function NestedCalldataCard({
   );
 }
 
-/**
- * Shown when an inner embedded call has no descriptor (or we've hit the
- * recursion cap). Renders as flat field rows (To / Value / Selector / Data)
- * with a thin left-border accent so it reads as a continuation of the parent
- * card rather than its own mini-card. No header, no "no descriptor" badge —
- * the rows speak for themselves; jargon noise just makes the parent louder.
- */
+/** Fall back to inline calldata for unmatched calls and at the recursion limit. */
 function RawNestedCalldataFallback({
   value,
   chainId,
@@ -178,12 +172,6 @@ function RawNestedCalldataFallback({
             />
           </NestedFallbackRow>
         )}
-        {/* Inline calldata row — keeps the label-left / value-right rhythm
-            of "To" / "Value" above. Left: literal "Calldata". Right: the
-            decoded function name as a pill + expand chevron. Expanding
-            unfurls a quiet param list below the row. Function-name lookup
-            uses `decodeRecursive`, so Safe MultiSend / 4byte / on-chain ABI
-            all just work. */}
         {hasCalldata && (
           <InlineCalldataRow
             calldata={value.data}
@@ -199,15 +187,13 @@ function RawNestedCalldataFallback({
 function NestedFallbackRow({
   label,
   children,
-  alignTop,
 }: {
   label: string;
   children: ReactNode;
-  alignTop?: boolean;
 }) {
   return (
     <HStack
-      align={alignTop ? "start" : "center"}
+      align="center"
       spacing={3}
       justify="space-between"
       w="full"
@@ -217,7 +203,7 @@ function NestedFallbackRow({
         color="fg.secondary"
         fontWeight="600"
         flexShrink={0}
-        pt={alignTop ? "1px" : 0}
+        pt={0}
       >
         {label}
       </Text>

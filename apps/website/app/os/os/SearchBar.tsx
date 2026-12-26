@@ -172,13 +172,10 @@ export function SearchBar({ onOpenUrl }: SearchBarProps) {
         setSelectedIndex((prev) => (prev > 0 ? prev - 1 : totalItems - 1));
       } else if (e.key === "Enter") {
         e.preventDefault();
-        if (selectedIndex === -1 && isUrl(query)) {
-          // Enter with no selection on a URL — open it directly
-          setIsOpen(false);
-          setQuery("");
-          const url = normalizeUrl(query);
-          onOpenUrl(url, customUrlMeta?.title ?? undefined);
-        } else if (hasCustomUrl && selectedIndex === 0) {
+        if (
+          (selectedIndex === -1 && isUrl(query)) ||
+          (hasCustomUrl && selectedIndex === 0)
+        ) {
           setIsOpen(false);
           setQuery("");
           const url = normalizeUrl(query);

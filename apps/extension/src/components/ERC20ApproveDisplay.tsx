@@ -89,25 +89,7 @@ interface ERC20ApproveDisplayProps {
   isReadOnly?: boolean;
 }
 
-/**
- * Format an ERC20 approval amount for compact display on the approval card.
- *
- * Small values (≤9 integer digits) render with comma separators; the decimal
- * part is trimmed of trailing zeros and capped at 6 dp so "100.000000" doesn't
- * waste card width over "100".
- *
- * Larger values abbreviate with B / T / Q suffixes — approvals in the billions
- * and above stop being readable as comma-separated strings and the exact
- * number is rarely the thing the user is deciding on. Two decimal places are
- * retained so `1,234,567,890` → `1.23B` distinguishes from `9.99B`.
- *
- * Beyond quadrillion (>18 integer digits) falls back to scientific notation
- * (`1.15e20`) — at that point the user just needs to see the order of
- * magnitude; the `Tooltip` in the caller always carries the exact value.
- *
- * BigInt math is used throughout so we stay accurate against arbitrary
- * uint256 amounts; Number() would silently lose precision past 2^53.
- */
+/** Keep uint256 precision during abbreviation. The tooltip shows the exact amount. */
 interface FormattedApprovalAmount {
   /** The numeric portion, shown in the primary text color. */
   value: string;
@@ -175,27 +157,10 @@ export default function ERC20ApproveDisplay({
   const [currentAmount, setCurrentAmount] = useState(approval.amount);
   const [isInfinite, setIsInfinite] = useState(approval.isInfinite);
   const [isRevoke, setIsRevoke] = useState(approval.isRevoke);
-  // Approval card bg. MUST be declared after `isRevoke` — referencing the
-  // state in initializer order earlier hit the TDZ once Vite minified the
-  // identifier.
-  //   Approve (any amount > 0):
-  //     Bauhaus uses cornsilk `status.warning.tint` (#FFF8DC) — a warm pale
-  //       yellow that reads "caution / approve with care", ties in with the
-  //       amber header pill without competing, and keeps dark text legible.
-  //     Midnight uses `surface.raisedHover` (#1A2033) — a clearly lifted navy
-  //       against the darker surface.raised info card below.
-  //   Revoke (amount === 0):
-  //     Bauhaus swaps to `status.success.tint` because revoking is a
-  //       protective action — the warning yellow would lie about the risk.
-  //     Midnight keeps the same lifted navy so the card still reads as a
-  //       distinct surface against the modal's other rows. The green REVOKE
-  //       chip below carries the "this is safe" semantic on its own.
-  const approvalCardBg = isRevoke
-    ? isDarkTheme
-      ? "surface.raisedHover"
-      : "status.success.tint"
-    : isDarkTheme
-      ? "surface.raisedHover"
+  const approvalCardBg = isDarkTheme
+    ? "surface.raisedHover"
+    : isRevoke
+      ? "status.success.tint"
       : "status.warning.tint";
   const [spenderLabels, setSpenderLabels] = useState<string[]>([]);
   const { identities: resolvedNames } = useEnsIdentities(approval.spender ? [approval.spender] : [], chainId);
@@ -396,13 +361,6 @@ export default function ERC20ApproveDisplay({
       position="relative"
     >
       <VStack spacing={0} align="stretch">
-        {/* Token header strip — identifies which token is being approved.
-            Midnight gets a recessed sunken navy so the strip reads as a
-            subtle title bar against the raisedHover card bg. Bauhaus
-            leaves the strip transparent (inheriting card bg); the bottom
-            divider + logo + bold name already signal "token header", and
-            a grey-on-grey lip would be invisible since Bauhaus's
-            `bg.muted` resolves to the same value as `surface.raisedHover`. */}
         <HStack
           w="full"
           py={1.5}
@@ -459,11 +417,6 @@ export default function ERC20ApproveDisplay({
           )}
         </HStack>
 
-        {/* Approve amount — the dominant line. Users should answer "how
-            much am I handing over?" by glancing at this one block. Label
-            sits above; the value below is noticeably bigger than anything
-            else on the card. Edit button keeps the inline affordance but
-            docked to the right so it doesn't compete with the number. */}
         <Box
           w="full"
           py={3}
@@ -622,14 +575,7 @@ export default function ERC20ApproveDisplay({
                     minW={0}
                   >
                     {formattedAmount?.value}
-                    {/* Magnitude suffix ("B", "e20", etc.) so users
-                        skimming a huge number can't mistake `1.15` for a
-                        normal amount.
-                        Midnight: `chart.numeric` (amber) — pops on dark
-                          navy without fighting the violet accents.
-                        Bauhaus: `chart.negative` (red) — amber would fade
-                          into the cornsilk card bg, whereas red flags the
-                          magnitude as "be careful, this is large". */}
+                    {/* Highlight the magnitude so a large approval cannot be mistaken for a small one. */}
                     {formattedAmount?.suffix && (
                       <Text
                         as="span"
@@ -647,11 +593,6 @@ export default function ERC20ApproveDisplay({
                   </Text>
                 </Tooltip>
               )}
-              {/* Edit button. Bauhaus: hard square pill in amber with the
-                  thick-border look. Midnight: a soft-radius chip with the
-                  same amber fill but no hard stroke — Midnight borrows
-                  weight from luminous shadows instead of thick borders, so
-                  the Bauhaus rectangle reads as out-of-place there. */}
               {(txId || onSaveCalldata) && (
                 <IconButton
                   aria-label="Edit amount"

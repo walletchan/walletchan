@@ -1,3 +1,4 @@
+import { HardwareWalletOnboardingStep } from "./onboarding/HardwareWalletOnboardingStep";
 import { EthereumRpcSetupStep } from "./onboarding/EthereumRpcSetupStep";
 import { WalletConnectOnboardingStep } from "./onboarding/WalletConnectOnboardingStep";
 import { WALLET_CONNECT_STEPS, BUNKER_ONBOARDING_STEPS } from "./onboarding/onboardingTypes";
@@ -15,8 +16,8 @@ import {
 } from "./onboarding/OnboardingIntroSteps";
 import { PasswordStep } from "./onboarding/PasswordStep";
 import { PrivateKeySetupStep } from "./onboarding/PrivateKeySetupStep";
-import { LedgerOnboardingStep } from "./onboarding/LedgerOnboardingStep";
-import { TrezorOnboardingStep } from "./onboarding/TrezorOnboardingStep";
+import { ledgerHardwareWalletProvider } from "@/components/Ledger/ledgerFlowAdapter";
+import { trezorHardwareWalletProvider } from "@/components/Trezor/trezorFlowAdapter";
 import { SeedPhraseOnboardingStep } from "./onboarding/SeedPhraseOnboardingStep";
 import { useOnboardingController } from "./onboarding/useOnboardingController";
 import { ViewOnlySetupStep } from "./onboarding/ViewOnlySetupStep";
@@ -154,7 +155,9 @@ function Onboarding() {
   if (step === "keycardShell" && KEYCARD_SHELL_BUILD_ENABLED) return <HardwareSetupStep shell onBack={handleBack} onProgressStepClick={handleProgressStepClick} onCollect={async selection => { setShellSelection(selection); setStep("password"); }} />;
   if (step === "ledger") {
     return (
-      <LedgerOnboardingStep
+      <HardwareWalletOnboardingStep
+        key="ledger"
+        provider={ledgerHardwareWalletProvider}
         onBack={handleBack}
         onProgressStepClick={handleProgressStepClick}
         onCollect={async (selection) => {
@@ -167,7 +170,9 @@ function Onboarding() {
 
   if (TREZOR_BUILD_ENABLED && step === "trezor") {
     return (
-      <TrezorOnboardingStep
+      <HardwareWalletOnboardingStep
+        key="trezor"
+        provider={trezorHardwareWalletProvider}
         onBack={handleBack}
         onProgressStepClick={handleProgressStepClick}
         onCollect={async (selection) => {

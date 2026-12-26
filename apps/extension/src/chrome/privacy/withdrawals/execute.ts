@@ -1,3 +1,4 @@
+import { pad32 } from "../prover/proofEncoding";
 import {
   calculateContext,
   generateMerkleProof,
@@ -28,52 +29,14 @@ import {
 import { decryptPrivacyUnshieldDetails } from "./crypto";
 import { derivePrivacyWithdrawalLineage } from "./lineage";
 import { startPrivacyUnshieldReceiptTracking } from "./lifecycle";
-import {
-  getPrivacyUnshieldById,
-  updatePrivacyUnshieldTracking,
-} from "./repository";
+import { getPrivacyUnshieldById } from "./repository";
+import { setState } from "./tracking";
 import type {
   PrivacyUnshieldSummaryV1,
-  PrivacyUnshieldState,
-  PrivacyUnshieldTrackingV1,
   StoredPrivacyUnshieldV1,
 } from "./types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function advance(
-  current: Readonly<PrivacyUnshieldTrackingV1>,
-  state: PrivacyUnshieldState,
-  patch: Partial<Omit<PrivacyUnshieldTrackingV1, "version" | "revision" | "state" | "updatedAt">> = {},
-): PrivacyUnshieldTrackingV1 {
-  return {
-    ...current,
-    ...patch,
-    version: 1,
-    revision: current.revision + 1,
-    state,
-    updatedAt: Math.max(Date.now(), current.updatedAt),
-  };
-}
-
-function pad32(values: readonly bigint[]): string[] {
-  if (values.length > 32) throw new Error("Privacy Pools Merkle proof is too deep");
-  return [...values, ...Array<bigint>(32 - values.length).fill(0n)]
-    .map((value) => value.toString());
-}
-
-async function setState(
-  operationId: string,
-  state: PrivacyUnshieldState,
-  patch: Partial<Omit<PrivacyUnshieldTrackingV1, "version" | "revision" | "state" | "updatedAt">> = {},
-): Promise<StoredPrivacyUnshieldV1> {
-  const record = await updatePrivacyUnshieldTracking(
-    operationId,
-    (current) => advance(current, state, patch),
-  );
-  if (!record) throw new Error("Unshield operation is unavailable");
-  return record;
-}
 
 /** Generate an exact local proof and submit it through the intent-bound relayer. */
 export async function executePrivacyUnshield(

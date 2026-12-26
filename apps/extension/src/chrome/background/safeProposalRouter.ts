@@ -30,16 +30,12 @@ function run(work: Promise<unknown>, sendResponse: (value: any) => void) {
   void work.then((result) => sendResponse({ success: true, result })).catch((error) => sendResponse({ success: false, error: error instanceof Error ? error.message : "Safe proposal operation failed" }));
 }
 
-function gated(
+async function gated(
   feature: "proposalInbox" | "sendProposal" | "executeProposal",
   operation: () => Promise<unknown>,
 ): Promise<unknown> {
-  try {
-    requireSafeFeature(feature);
-    return operation();
-  } catch (error) {
-    return Promise.reject(error);
-  }
+  requireSafeFeature(feature);
+  return operation();
 }
 
 export function routeBackgroundSafeProposalMessage(

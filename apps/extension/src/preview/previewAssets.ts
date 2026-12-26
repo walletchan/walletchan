@@ -65,5 +65,3 @@ export const previewAssets = {
     blockscan: "/blockscan-icon.png",
   },
 } as const satisfies PreviewAssetManifest;
-
-export type PreviewAssets = typeof previewAssets;

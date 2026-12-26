@@ -1,8 +1,9 @@
+import { exactKeys } from "../validation";
 import type { Address, Hex } from "viem";
 
 import { decodeBase64Bounded, decodeBase64Exact } from "../../cryptography/base64";
 import { PRIVACY_POOLS_DEPLOYMENT } from "../deployment/manifest";
-import { PRIVACY_SNARK_SCALAR_FIELD } from "../asp/types";
+import { parsePrivacyFieldElement } from "../asp/types";
 
 export const PRIVACY_COMMITMENTS_DATABASES = Object.freeze([
   "walletchan-privacy-commitments-v1",
@@ -15,16 +16,19 @@ export const PRIVACY_COMMITMENTS_DATABASE_VERSION = 1;
 export const PRIVACY_COMMITMENTS_STORE = "commitments";
 export const MAX_PRIVACY_COMMITMENTS = 1_024;
 
-export type PrivacyCommitmentStatus =
-  | "awaiting_asp"
-  | "asp_unavailable"
-  | "private_ready"
-  | "withdrawal_pending"
-  | "ragequit_pending"
-  | "asp_declined"
-  | "asp_removed"
-  | "spent"
-  | "ragequit_recovered";
+const COMMITMENT_STATUSES = [
+  "awaiting_asp",
+  "asp_unavailable",
+  "private_ready",
+  "withdrawal_pending",
+  "ragequit_pending",
+  "asp_declined",
+  "asp_removed",
+  "spent",
+  "ragequit_recovered",
+] as const;
+
+export type PrivacyCommitmentStatus = (typeof COMMITMENT_STATUSES)[number];
 
 export interface PrivacyCommitmentDetailsV1 {
   version: 1;
@@ -68,17 +72,7 @@ const UUID =
 const UINT = /^(?:0|[1-9]\d{0,79})$/;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const HASH = /^0x[0-9a-fA-F]{64}$/;
-const STATUS = new Set<PrivacyCommitmentStatus>([
-  "awaiting_asp",
-  "asp_unavailable",
-  "private_ready",
-  "withdrawal_pending",
-  "ragequit_pending",
-  "asp_declined",
-  "asp_removed",
-  "spent",
-  "ragequit_recovered",
-]);
+const STATUS = new Set(COMMITMENT_STATUSES);
 
 export function isPrivacyCommitmentPubliclyRecoverableStatus(
   status: PrivacyCommitmentStatus,
@@ -89,13 +83,6 @@ export function isPrivacyCommitmentPubliclyRecoverableStatus(
     status === "asp_removed";
 }
 
-function exactKeys(value: object, expected: readonly string[]): boolean {
-  const actual = Object.keys(value).sort();
-  const sorted = [...expected].sort();
-  return actual.length === sorted.length &&
-    actual.every((key, index) => key === sorted[index]);
-}
-
 function uint(value: unknown): bigint | null {
   if (typeof value !== "string" || !UINT.test(value)) return null;
   try {
@@ -103,13 +90,6 @@ function uint(value: unknown): bigint | null {
   } catch {
     return null;
   }
-}
-
-function field(value: unknown): bigint | null {
-  const parsed = uint(value);
-  return parsed !== null && parsed > 0n && parsed < PRIVACY_SNARK_SCALAR_FIELD
-    ? parsed
-    : null;
 }
 
 export function isValidPrivacyCommitmentDetails(
@@ -154,9 +134,9 @@ export function isValidPrivacyCommitmentDetails(
     typeof details.poolAddress === "string" && ADDRESS.test(details.poolAddress) &&
     details.poolAddress.toLowerCase() ===
       PRIVACY_POOLS_DEPLOYMENT.contracts.ethPool.address.toLowerCase() &&
-    field(details.commitment) !== null &&
-    field(details.label) !== null &&
-    field(details.precommitment) !== null &&
+    parsePrivacyFieldElement(details.commitment) !== null &&
+    parsePrivacyFieldElement(details.label) !== null &&
+    parsePrivacyFieldElement(details.precommitment) !== null &&
     valueWei !== null && valueWei > 0n &&
     balanceWei !== null && balanceWei <= valueWei &&
     depositIndex !== null && depositIndex <= 0xffff_ffffn &&

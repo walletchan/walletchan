@@ -63,9 +63,6 @@ const STORAGE_LOCK_KEY = `local:${STORAGE_KEY}`;
 const MAX_PENDING_SIGNATURE_REQUESTS = 50;
 const MAX_PENDING_SIGNATURE_REQUESTS_PER_ORIGIN = 10;
 
-/**
- * Get all pending signature requests
- */
 export async function getPendingSignatureRequests(): Promise<PendingSignatureRequest[]> {
   const { pendingSignatureRequests } = (await chrome.storage.local.get(STORAGE_KEY)) as {
     pendingSignatureRequests?: PendingSignatureRequest[];
@@ -73,9 +70,6 @@ export async function getPendingSignatureRequests(): Promise<PendingSignatureReq
   return pendingSignatureRequests || [];
 }
 
-/**
- * Save a new pending signature request
- */
 export async function savePendingSignatureRequest(
   request: PinnedSignatureRequest
 ): Promise<void> {
@@ -100,9 +94,6 @@ export async function savePendingSignatureRequest(
   await updateSignatureBadge();
 }
 
-/**
- * Remove a pending signature request by ID
- */
 export async function removePendingSignatureRequest(sigId: string): Promise<void> {
   await withStorageLock(STORAGE_LOCK_KEY, async () => {
     const requests = await getPendingSignatureRequests();
@@ -112,9 +103,6 @@ export async function removePendingSignatureRequest(sigId: string): Promise<void
   await updateSignatureBadge();
 }
 
-/**
- * Get a specific pending signature request by ID
- */
 export async function getPendingSignatureRequestById(
   sigId: string
 ): Promise<PendingSignatureRequest | null> {
@@ -131,14 +119,4 @@ export async function getPendingSignatureRequestById(
 export async function updateSignatureBadge(): Promise<void> {
   const { updateBadge } = await import("./pendingTxStorage");
   await updateBadge();
-}
-
-/**
- * Clear all pending signature requests
- */
-export async function clearAllPendingSignatureRequests(): Promise<void> {
-  await withStorageLock(STORAGE_LOCK_KEY, async () => {
-    await chrome.storage.local.set({ [STORAGE_KEY]: [] });
-  });
-  await updateSignatureBadge();
 }

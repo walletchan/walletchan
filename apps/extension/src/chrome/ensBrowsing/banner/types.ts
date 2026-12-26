@@ -1,15 +1,6 @@
-export type ResolveKind = "ipfs" | "ipns" | "web3";
+export type { ResolveKind, TabContext as BannerTabContext } from "../types";
 
-export interface BannerTabContext {
-  ensName: string;
-  kind: ResolveKind;
-  value: string;
-  path: string;
-  trustedDirectly: boolean;
-  contractAddress?: `0x${string}`;
-  fromCache?: boolean;
-}
-
+// The worker supplies flat theme colors because content scripts cannot load Chakra.
 export interface BannerTheme {
   themeId: "bauhaus" | "midnight";
   isDark: boolean;

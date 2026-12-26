@@ -1,3 +1,4 @@
+import { bytesToHex } from "viem";
 import { fetchRpcResult } from "@/chrome/network/rpcClient";
 
 /**
@@ -58,15 +59,6 @@ function encodeUint256(n: bigint | number): string {
 
 function encodeAddress(addr: string): string {
   return addr.toLowerCase().replace("0x", "").padStart(64, "0");
-}
-
-function bytesToHex(bytes: Uint8Array): string {
-  return (
-    "0x" +
-    Array.from(bytes)
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("")
-  );
 }
 
 // Minimal ABI decoding

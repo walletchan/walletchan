@@ -59,10 +59,6 @@ export function getRouteForPath(pathname: string): SiteRoute | null {
   );
 }
 
-export function getRouteForSlug(slug: string): SiteRoute | null {
-  return SITE_ROUTES.find((route) => route.slug === slug) ?? null;
-}
-
 export function getHostMode(hostname: string): HostMode {
   const host = normalizeHostname(hostname);
 
@@ -87,18 +83,8 @@ export function getHostMode(hostname: string): HostMode {
   return "unknown";
 }
 
-export function isPathBasedHost(hostname: string): boolean {
-  const mode = getHostMode(hostname);
-  return mode === "localhost" || mode === "path-base";
-}
-
 export function isOnSubdomain(hostname: string): boolean {
   return getHostMode(hostname) === "subdomain-route";
-}
-
-export function hostnameMatchesSlug(hostname: string, slug: string): boolean {
-  const host = normalizeHostname(hostname);
-  return SUBDOMAIN_BASE_HOSTS.some((baseHost) => host === `${slug}.${baseHost}`);
 }
 
 export function getCurrentSubdomainRoute(
@@ -135,25 +121,9 @@ export function getBasePath(
   return currentRoute === route ? "" : route;
 }
 
-export function getPathForRedirectHost(
-  pathname: string,
-  prefix: string | null | undefined
-): string {
-  const normalizedPath = pathname.startsWith("/") ? pathname : `/${pathname}`;
-  if (!prefix || prefix === "/") return normalizedPath;
-  const normalizedPrefix = prefix.startsWith("/") ? prefix : `/${prefix}`;
-  if (normalizedPath === "/") return normalizedPrefix;
-  return `${normalizedPrefix}${normalizedPath}`;
-}
-
 export function getCanonicalUrl(pathname: string = "/"): string {
   const normalizedPath = pathname.startsWith("/") ? pathname : `/${pathname}`;
   return `https://${PRIMARY_HOST}${normalizedPath === "/" ? "" : normalizedPath}`;
-}
-
-export function getFallbackUrl(pathname: string = "/"): string {
-  const normalizedPath = pathname.startsWith("/") ? pathname : `/${pathname}`;
-  return `https://${FALLBACK_HOST}${normalizedPath === "/" ? "" : normalizedPath}`;
 }
 
 function withSuffix(base: string, suffix: string): string {

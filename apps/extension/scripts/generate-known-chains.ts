@@ -12,11 +12,6 @@
  * Run via `pnpm regen-chains` whenever MM publishes a new release of the
  * delegation-deployments package. Commit the generated file so consumers
  * don't need the dev dependency at runtime.
- *
- * Source-of-truth precedence:
- *   1. viem's chains export (name, native currency, default RPC, explorer)
- *   2. MANUAL_OVERRIDES below (for chains viem doesn't ship yet)
- *   3. skip + warn (chain in MM's list but we can't source metadata)
  */
 
 import { readFileSync, writeFileSync } from "node:fs";

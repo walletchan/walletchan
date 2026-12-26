@@ -1,3 +1,4 @@
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -61,31 +62,9 @@ test("released private portfolio view rejects impossible totals and unordered po
   }), null);
 });
 
-test("released aggregate and chart survive auth-only cache expiry until session teardown", async () => {
-  const storage = new Map<string, unknown>();
-  Object.assign(globalThis, {
-    chrome: {
-      runtime: { lastError: undefined },
-      storage: {
-        local: {
-          async get(keys: string | string[] | null) {
-            const selected = keys === null
-              ? [...storage.keys()]
-              : Array.isArray(keys) ? keys : [keys];
-            return Object.fromEntries(selected
-              .filter((key) => storage.has(key))
-              .map((key) => [key, storage.get(key)]));
-          },
-          async set(items: Record<string, unknown>) {
-            for (const [key, value] of Object.entries(items)) storage.set(key, value);
-          },
-          async remove(keys: string | string[]) {
-            for (const key of Array.isArray(keys) ? keys : [keys]) storage.delete(key);
-          },
-        },
-      },
-    },
-  });
+test("released aggregate and chart survive auth-only cache expiry until session teardown", async (t) => {
+  const harness = createChromeStorageHarness();
+  t.after(harness.restore);
 
   await storeReleasedPrivacyPortfolio(valid.portfolio);
   await storeReleasedPrivacyPortfolioSeries({

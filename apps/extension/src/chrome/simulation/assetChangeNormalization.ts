@@ -68,13 +68,6 @@ export function buildNativeChange(
   };
 }
 
-export function buildUnpricedNativeChange(
-  delta: bigint,
-  native: NativeCurrencyMetadata,
-): AssetChange | null {
-  return buildNativeChange(delta, native, null);
-}
-
 export function normalizeRawNftsReceived(
   entries: readonly {
     token: Address;

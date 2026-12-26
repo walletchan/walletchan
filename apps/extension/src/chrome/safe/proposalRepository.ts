@@ -255,17 +255,7 @@ export function decodeSafeProposal(value: unknown): SafeProposalRecord {
   if (recomputed !== record.safeTxHash) throw new Error("Safe proposal hash mismatch");
   const identity = `${record.chainId}:${record.safeAddress}:${record.safeTxHash}`;
   if (record.id !== identity) throw new Error("Safe proposal identity mismatch");
-  if (record.purpose === "rejection" && !(
-    record.calls.length === 1 &&
-    record.calls[0]?.to === record.safeAddress &&
-    record.calls[0]?.value === "0" &&
-    record.calls[0]?.data === "0x" &&
-    record.calls[0]?.operation === 0 &&
-    record.transaction.to === record.safeAddress &&
-    record.transaction.value === "0" &&
-    record.transaction.data === "0x" &&
-    record.transaction.operation === 0
-  )) {
+  if (record.purpose === "rejection" && !isCanonicalSafeRejection(record)) {
     throw new Error("Invalid Safe rejection transaction");
   }
   if (record.rejectedBySafeTxHash === record.safeTxHash) {
@@ -394,33 +384,7 @@ export async function recoverInterruptedSafeProposalEffects(
 
 /** Atomically replaces only an unsigned, editable proposal with a new nonce. */
 export async function replaceUnsignedSafeProposal(id: string, replacement: SafeProposalRecord) {
-  const decoded = decodeSafeProposal(replacement);
-  return mutate((records) => {
-    const index = records.findIndex((record) => record.id === id);
-    if (index < 0) throw new Error("Safe proposal not found");
-    const current = records[index];
-    if (!isUnsignedSafeNonceEditable(current) || !isUnsignedSafeNonceEditable(decoded)) {
-      throw new Error("Safe nonce can only be changed before signing");
-    }
-    if (
-      decoded.safeAccountId !== current.safeAccountId ||
-      decoded.chainId !== current.chainId ||
-      decoded.safeAddress !== current.safeAddress ||
-      decoded.safeVersion !== current.safeVersion ||
-      decoded.safeConfigEpoch !== current.safeConfigEpoch ||
-      decoded.createdAt !== current.createdAt ||
-      JSON.stringify(decoded.calls) !== JSON.stringify(current.calls) ||
-      JSON.stringify(decoded.route) !== JSON.stringify(current.route)
-    ) {
-      throw new Error("Safe nonce update changed immutable proposal data");
-    }
-    if (records.some((record, candidate) => candidate !== index && record.id === decoded.id)) {
-      throw new Error("An identical Safe proposal already uses this nonce");
-    }
-    const next = [...records];
-    next[index] = { ...decoded, note: current.note };
-    return { records: next, result: next[index] };
-  });
+  return replaceUnsigned(id, replacement, 0);
 }
 
 /** Atomically append an exact number of already-validated calls. */
@@ -435,13 +399,20 @@ export async function replaceUnsignedSafeProposalCalls(
   ) {
     throw new Error("Invalid Safe approval cleanup call count");
   }
+  return replaceUnsigned(id, replacement, appendedCallCount);
+}
+
+function replaceUnsigned(id: string, replacement: SafeProposalRecord, appendedCallCount: number) {
+  const changingNonce = appendedCallCount === 0;
   const decoded = decodeSafeProposal(replacement);
   return mutate((records) => {
     const index = records.findIndex((record) => record.id === id);
     if (index < 0) throw new Error("Safe proposal not found");
     const current = records[index];
     if (!isUnsignedSafeNonceEditable(current) || !isUnsignedSafeNonceEditable(decoded)) {
-      throw new Error("Safe request can only be changed before signing");
+      throw new Error(changingNonce
+        ? "Safe nonce can only be changed before signing"
+        : "Safe request can only be changed before signing");
     }
     if (
       decoded.safeAccountId !== current.safeAccountId ||
@@ -450,18 +421,22 @@ export async function replaceUnsignedSafeProposalCalls(
       decoded.safeVersion !== current.safeVersion ||
       decoded.safeConfigEpoch !== current.safeConfigEpoch ||
       decoded.createdAt !== current.createdAt ||
-      decoded.transaction.nonce !== current.transaction.nonce ||
-      JSON.stringify(decoded.route) !== JSON.stringify(current.route) ||
-      decoded.calls.length !== current.calls.length + appendedCallCount ||
-      JSON.stringify(decoded.calls.slice(0, current.calls.length)) !==
-        JSON.stringify(current.calls)
+      (changingNonce
+        ? JSON.stringify(decoded.calls) !== JSON.stringify(current.calls) ||
+          JSON.stringify(decoded.route) !== JSON.stringify(current.route)
+        : decoded.transaction.nonce !== current.transaction.nonce ||
+          JSON.stringify(decoded.route) !== JSON.stringify(current.route) ||
+          decoded.calls.length !== current.calls.length + appendedCallCount ||
+          JSON.stringify(decoded.calls.slice(0, current.calls.length)) !== JSON.stringify(current.calls))
     ) {
-      throw new Error("Safe approval cleanup changed immutable request data");
+      throw new Error(changingNonce
+        ? "Safe nonce update changed immutable proposal data"
+        : "Safe approval cleanup changed immutable request data");
     }
-    if (records.some((record, candidate) =>
-      candidate !== index && record.id === decoded.id
-    )) {
-      throw new Error("An identical Safe proposal already exists");
+    if (records.some((record, candidate) => candidate !== index && record.id === decoded.id)) {
+      throw new Error(changingNonce
+        ? "An identical Safe proposal already uses this nonce"
+        : "An identical Safe proposal already exists");
     }
     const next = [...records];
     next[index] = { ...decoded, note: current.note };

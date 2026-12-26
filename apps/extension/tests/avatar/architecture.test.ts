@@ -1,3 +1,4 @@
+import { avatarBudgets } from "../helpers/moduleBudgets";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
@@ -55,17 +56,8 @@ test("avatar modules retain one-way trust and effect boundaries", async () => {
 
 test("avatar facade and implementations remain audit-sized", async () => {
   const budgets: Record<string, number> = {
-    "avatarImageCache.ts": 15,
-    "avatar/constants.ts": 20,
-    "avatar/types.ts": 12,
-    "avatar/policy.ts": 40,
-    "avatar/bodyReader.ts": 55,
+    ...avatarBudgets,
     "avatar/rasterSignature.ts": 60,
-    "avatar/scheduler.ts": 100,
-    "avatar/transport.ts": 90,
-    "avatar/rasterizer.ts": 90,
-    "avatar/repository.ts": 150,
-    "avatar/coordinator.ts": 75,
   };
   for (const [name, maximum] of Object.entries(budgets)) {
     const source = await readChrome(name);

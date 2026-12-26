@@ -1,3 +1,4 @@
+import { result } from "./result";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -17,19 +18,6 @@ function change(address: string, nft = false): AssetChange {
     ...(nft
       ? { nft: { standard: "erc721" as const, tokenId: "1", amount: "1" } }
       : {}),
-  };
-}
-
-function result(overrides: Partial<SimulationResult> = {}): SimulationResult {
-  return {
-    txSuccess: true,
-    nativeChange: null,
-    tokenChanges: [],
-    approvalChanges: [],
-    approvalDetectionIncomplete: false,
-    simulationFailed: false,
-    metadataComplete: true,
-    ...overrides,
   };
 }
 

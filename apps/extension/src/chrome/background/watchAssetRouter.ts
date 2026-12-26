@@ -1,5 +1,6 @@
 /** Focused transport for EIP-747 intake and trusted-UI decisions. */
 
+import { errorMessage } from "./routerResponses";
 import type * as DappRequestPolicy from "../dapp/requestPolicy";
 import type * as MetadataPromptLifecycle from "../requests/pendingMetadataPromptLifecycle";
 import type * as PendingResolution from "../requests/pendingRequestResolution";
@@ -50,10 +51,6 @@ const HANDLED_SYNC: BackgroundWatchAssetRouteResult = {
   handled: true,
   keepChannelOpen: false,
 };
-
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
 
 export function createBackgroundWatchAssetMessageRouter(
   dependencies: Dependencies,

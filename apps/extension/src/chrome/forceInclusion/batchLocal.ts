@@ -26,10 +26,8 @@ export async function processForceInclusionBatchLocal(
     if (!info) {
       await writeBatchForceInclusionFailure(
         bundleId,
-        pending,
         "Chain does not support force inclusion",
       );
-      effectGuard.releaseIfSafe();
       return;
     }
 
@@ -47,10 +45,8 @@ export async function processForceInclusionBatchLocal(
     } catch (error: any) {
       await writeBatchForceInclusionFailure(
         bundleId,
-        pending,
         `Failed to build deposit txs: ${error?.message || "Unknown error"}`,
       );
-      effectGuard.releaseIfSafe();
       return;
     }
     const results = await broadcastLocalForceInclusionBatch({
@@ -69,7 +65,6 @@ export async function processForceInclusionBatchLocal(
   } catch (error) {
     await writeBatchForceInclusionFailure(
       bundleId,
-      pending,
       error instanceof Error ? error.message : "Force inclusion failed",
     );
   } finally {

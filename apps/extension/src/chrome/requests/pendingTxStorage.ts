@@ -3,6 +3,7 @@
  * Transactions are stored in chrome.storage.local and survive popup closes
  */
 
+import type { PendingSignatureRequest } from "./pendingSignatureStorage";
 import type { TransactionParams } from "../bankr/submission";
 import { bindPendingBankrCredential } from "../bankr/credentialBinding";
 import { assertCurrentMasterAuthorization } from "../masterAuthorization";
@@ -77,14 +78,7 @@ export interface PendingTxRequest {
     version: 1;
     operationId: string;
   };
-  walletConnect?: {
-    topic: string;
-    requestId: number;
-    method: string;
-    peerName: string;
-    peerUrl?: string;
-    peerIcon?: string | null;
-  };
+  walletConnect?: PendingSignatureRequest["walletConnect"];
   // Split mode: this request is one slice of a wallet_sendCalls bundle the
   // user manually split into N sequential single-tx confirmations. The
   // confirmation UI uses these to (a) show "Step N of M", (b) gate the
@@ -133,9 +127,6 @@ const STORAGE_LOCK_KEY = `local:${STORAGE_KEY}`;
 const MAX_PENDING_TX_REQUESTS = 50;
 const MAX_PENDING_TX_REQUESTS_PER_ORIGIN = 10;
 
-/**
- * Get all pending transaction requests
- */
 export async function getPendingTxRequests(): Promise<PendingTxRequest[]> {
   const { pendingTxRequests } = (await chrome.storage.local.get(STORAGE_KEY)) as {
     pendingTxRequests?: PendingTxRequest[];
@@ -143,9 +134,6 @@ export async function getPendingTxRequests(): Promise<PendingTxRequest[]> {
   return pendingTxRequests || [];
 }
 
-/**
- * Save a new pending transaction request
- */
 export async function savePendingTxRequest(
   request: PinnedTxRequest,
   expectedMasterAuthEpoch?: string,
@@ -174,9 +162,6 @@ export async function savePendingTxRequest(
   await updateBadge();
 }
 
-/**
- * Remove a pending transaction request by ID
- */
 export async function removePendingTxRequest(txId: string): Promise<void> {
   await withStorageLock(STORAGE_LOCK_KEY, async () => {
     const requests = await getPendingTxRequests();
@@ -186,9 +171,6 @@ export async function removePendingTxRequest(txId: string): Promise<void> {
   await updateBadge();
 }
 
-/**
- * Get a specific pending transaction request by ID
- */
 export async function getPendingTxRequestById(
   txId: string
 ): Promise<PendingTxRequest | null> {
@@ -247,9 +229,6 @@ export async function updateBadge(): Promise<void> {
   }
 }
 
-/**
- * Update the calldata of a pending transaction request (e.g. modified approval amount)
- */
 export async function updatePendingTxRequestData(
   txId: string,
   newData: string,
@@ -264,14 +243,4 @@ export async function updatePendingTxRequestData(
     requests[idx].tx.data = newData;
     await chrome.storage.local.set({ [STORAGE_KEY]: requests });
   });
-}
-
-/**
- * Clear all pending transaction requests
- */
-export async function clearAllPendingTxRequests(): Promise<void> {
-  await withStorageLock(STORAGE_LOCK_KEY, async () => {
-    await chrome.storage.local.set({ [STORAGE_KEY]: [] });
-  });
-  await updateBadge();
 }

@@ -31,6 +31,40 @@ interface VerifyInfo {
   error?: string;
 }
 
+function VerificationResult({ title, children, href, action, invalid = false, success = false }: {
+  title: string;
+  children: React.ReactNode;
+  href?: string | null;
+  action: string;
+  invalid?: boolean;
+  success?: boolean;
+}) {
+  const Icon = success ? CheckCircle : AlertTriangle;
+  const link = success ? href : "https://t.me/WalletChanBot?start=verify";
+  return (
+    <Container maxW="lg" pt={10} pb={40}>
+      <Box bg="white" border="4px solid" borderColor="bauhaus.black"
+        boxShadow="8px 8px 0px 0px #121212" p={8} textAlign="center">
+        <Icon size={48} style={{ margin: "0 auto 16px", color: success ? "#16a34a" : invalid ? "#D02020" : undefined }} />
+        <Text fontSize={success ? "xl" : "lg"} fontWeight="900" textTransform="uppercase"
+          color={success ? "green.600" : invalid ? "bauhaus.red" : undefined}>
+          {title}
+        </Text>
+        <Text fontSize="sm" color="gray.600" mt={2}>{children}</Text>
+        {link && (
+          <Link href={link} isExternal display="inline-flex" alignItems="center" gap={1}
+            mt={4} bg="bauhaus.blue" color="white" px={6} py={3} fontWeight="900"
+            textTransform="uppercase" letterSpacing="wider"
+            _hover={{ opacity: 0.9, textDecoration: "none" }}>
+            {action}
+            <ExternalLink size={14} />
+          </Link>
+        )}
+      </Box>
+    </Container>
+  );
+}
+
 function VerifyContent() {
   const toast = useToast();
   const { href } = useSiteNav();
@@ -172,44 +206,9 @@ function VerifyContent() {
   // No token in URL
   if (!token) {
     return (
-      <Container maxW="lg" pt={10} pb={40}>
-        <Box
-          bg="white"
-          border="4px solid"
-          borderColor="bauhaus.black"
-          boxShadow="8px 8px 0px 0px #121212"
-          p={8}
-          textAlign="center"
-        >
-          <AlertTriangle size={48} style={{ margin: "0 auto 16px" }} />
-          <Text fontSize="lg" fontWeight="900" textTransform="uppercase">
-            Missing Token
-          </Text>
-          <Text fontSize="sm" color="gray.600" mt={2}>
-            Please use the /verify command in the Telegram bot to get a
-            verification link.
-          </Text>
-          <Link
-            href="https://t.me/WalletChanBot?start=verify"
-            isExternal
-            display="inline-flex"
-            alignItems="center"
-            gap={1}
-            mt={4}
-            bg="bauhaus.blue"
-            color="white"
-            px={6}
-            py={3}
-            fontWeight="900"
-            textTransform="uppercase"
-            letterSpacing="wider"
-            _hover={{ opacity: 0.9, textDecoration: "none" }}
-          >
-            Open Bot
-            <ExternalLink size={14} />
-          </Link>
-        </Box>
-      </Container>
+      <VerificationResult title="Missing Token" action="Open Bot">
+        Please use the /verify command in the Telegram bot to get a verification link.
+      </VerificationResult>
     );
   }
 
@@ -230,89 +229,18 @@ function VerifyContent() {
   // Invalid token
   if (!verifyInfo?.valid) {
     return (
-      <Container maxW="lg" pt={10} pb={40}>
-        <Box
-          bg="white"
-          border="4px solid"
-          borderColor="bauhaus.black"
-          boxShadow="8px 8px 0px 0px #121212"
-          p={8}
-          textAlign="center"
-        >
-          <AlertTriangle size={48} style={{ margin: "0 auto 16px", color: "#D02020" }} />
-          <Text fontSize="lg" fontWeight="900" textTransform="uppercase" color="bauhaus.red">
-            Invalid or Expired Token
-          </Text>
-          <Text fontSize="sm" color="gray.600" mt={2}>
-            This verification link has expired or has already been used.
-            Use /verify in the Telegram bot to get a new link.
-          </Text>
-          <Link
-            href="https://t.me/WalletChanBot?start=verify"
-            isExternal
-            display="inline-flex"
-            alignItems="center"
-            gap={1}
-            mt={4}
-            bg="bauhaus.blue"
-            color="white"
-            px={6}
-            py={3}
-            fontWeight="900"
-            textTransform="uppercase"
-            letterSpacing="wider"
-            _hover={{ opacity: 0.9, textDecoration: "none" }}
-          >
-            Get New Link
-            <ExternalLink size={14} />
-          </Link>
-        </Box>
-      </Container>
+      <VerificationResult invalid title="Invalid or Expired Token" action="Get New Link">
+        This verification link has expired or has already been used. Use /verify in the Telegram bot to get a new link.
+      </VerificationResult>
     );
   }
 
   // Verified successfully
   if (isVerified) {
     return (
-      <Container maxW="lg" pt={10} pb={40}>
-        <Box
-          bg="white"
-          border="4px solid"
-          borderColor="bauhaus.black"
-          boxShadow="8px 8px 0px 0px #121212"
-          p={8}
-          textAlign="center"
-        >
-          <CheckCircle size={48} style={{ margin: "0 auto 16px", color: "#16a34a" }} />
-          <Text fontSize="xl" fontWeight="900" textTransform="uppercase" color="green.600">
-            Verified!
-          </Text>
-          <Text fontSize="sm" color="gray.600" mt={2}>
-            Check your Telegram DMs for the invite link to the private group.
-          </Text>
-          {inviteLink && (
-            <Link
-              href={inviteLink}
-              isExternal
-              display="inline-flex"
-              alignItems="center"
-              gap={1}
-              mt={4}
-              bg="bauhaus.blue"
-              color="white"
-              px={6}
-              py={3}
-              fontWeight="900"
-              textTransform="uppercase"
-              letterSpacing="wider"
-              _hover={{ opacity: 0.9, textDecoration: "none" }}
-            >
-              Join Group
-              <ExternalLink size={14} />
-            </Link>
-          )}
-        </Box>
-      </Container>
+      <VerificationResult success title="Verified!" href={inviteLink} action="Join Group">
+        Check your Telegram DMs for the invite link to the private group.
+      </VerificationResult>
     );
   }
 

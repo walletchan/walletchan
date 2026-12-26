@@ -51,49 +51,25 @@ function parseTarget(): ParsedTarget | null {
     return null;
   }
   const host = u.hostname.replace(/\.$/, "").toLowerCase();
+  const target = (ensName: string) => ({ ensName, path: u.pathname || "/", search: u.search, hash: u.hash });
   const w3linkMatch = host.match(/^(0x[a-f0-9]{40})\.1\.w3link\.io$/i);
   if (w3linkMatch?.[1]) {
-    return {
-      ensName: `${w3linkMatch[1].toLowerCase()}.eth`,
-      path: u.pathname || "/",
-      search: u.search,
-      hash: u.hash,
-    };
+    return target(`${w3linkMatch[1].toLowerCase()}.eth`);
   }
   const w3ethMatch = host.match(/^([a-z0-9-]+(?:\.[a-z0-9-]+)*)\.w3eth\.io$/i);
   if (w3ethMatch?.[1]) {
-    return {
-      ensName: `${w3ethMatch[1].toLowerCase()}.eth`,
-      path: u.pathname || "/",
-      search: u.search,
-      hash: u.hash,
-    };
+    return target(`${w3ethMatch[1].toLowerCase()}.eth`);
   }
   const weiGateway = host.match(/^((?:[a-z0-9-]+\.)+wei)\.(?:limo|domains)$/);
   if (weiGateway?.[1]) {
-    return {
-      ensName: weiGateway[1],
-      path: u.pathname || "/",
-      search: u.search,
-      hash: u.hash,
-    };
+    return target(weiGateway[1]);
   }
   const gweiDomainsMatch = host.match(/^((?:[a-z0-9-]+\.)+gwei)\.domains$/i);
   if (gweiDomainsMatch?.[1]) {
-    return {
-      ensName: gweiDomainsMatch[1].toLowerCase(),
-      path: u.pathname || "/",
-      search: u.search,
-      hash: u.hash,
-    };
+    return target(gweiDomainsMatch[1].toLowerCase());
   }
   if (!/^(?:[a-z0-9-]+\.)+(?:eth|gwei|wei)$/.test(host)) return null;
-  return {
-    ensName: host,
-    path: u.pathname || "/",
-    search: u.search,
-    hash: u.hash,
-  };
+  return target(host);
 }
 
 type ResolveResult = { ok: true } | { ok: false; error: string; code?: string };
@@ -121,12 +97,7 @@ export default function EnsInterstitial() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!target) {
-      setError(
-        "Couldn't parse the .eth / .wei / .gwei URL from this navigation.",
-      );
-      return;
-    }
+    if (!target) return;
     document.title = `Resolving ${displayName(target.ensName)}…`;
 
     let cancelled = false;
@@ -161,8 +132,6 @@ export default function EnsInterstitial() {
         if (cancelled) return;
         if (resp && !resp.ok) {
           // Pin-onchain-HTML path: Kubo is up but its CORS allowlist hasn't been updated.
-          // Bounce to the setup screen with a `return` param so the user can
-          // come back to this navigation after fixing it.
           if (resp.code === "kubo-cors-blocked") {
             const setup = new URL(chrome.runtime.getURL("setup-kubo.html"));
             location.replace(setup.toString());

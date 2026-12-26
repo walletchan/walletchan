@@ -1,5 +1,7 @@
 /** Trusted-UI transport for token metadata, storage, prices, and balances. */
 
+import { promiseError, respondWithData } from "./routerResponses";
+
 export const BACKGROUND_TOKEN_DATA_MESSAGE_TYPES = [
   "fetchTokenInfo",
   "resolveTokenMetadata",
@@ -82,24 +84,11 @@ const HANDLED_SYNC: BackgroundTokenDataRouteResult = {
   keepChannelOpen: false,
 };
 
-function promiseError(error: any): { success: false; error: unknown } {
-  return { success: false, error: error?.message };
-}
-
 function caughtError(error: unknown): { success: false; error: string } {
   return {
     success: false,
     error: error instanceof Error ? error.message : String(error),
   };
-}
-
-function respondWithData(
-  request: Promise<any>,
-  sendResponse: (response?: any) => void,
-): void {
-  request
-    .then((data) => sendResponse({ success: true, data }))
-    .catch((error) => sendResponse(promiseError(error)));
 }
 
 async function lookupCustomToken(
@@ -341,10 +330,7 @@ export function createBackgroundTokenDataMessageRouter(
         return HANDLED_ASYNC;
 
       case "getWchanVaultApy":
-        dependencies
-          .fetchWchanVaultApy()
-          .then((data) => sendResponse({ success: true, data }))
-          .catch((error) => sendResponse(promiseError(error)));
+        respondWithData(dependencies.fetchWchanVaultApy(), sendResponse);
         return HANDLED_ASYNC;
 
       default:

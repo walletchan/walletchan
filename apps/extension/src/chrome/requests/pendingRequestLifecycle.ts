@@ -57,6 +57,10 @@ export interface PendingRequestAuthorizationCommitSnapshot {
   isCurrent: () => boolean;
 }
 
+function authorizationRevoked(): LifecycleValidationResult {
+  return { authorized: false, error: PROVIDER_AUTHORIZATION_REVOKED_ERROR, code: 4100 };
+}
+
 function normalizedInjectedOrigin(
   pending: PendingRequestLifecycleContext,
 ): string | null {
@@ -113,10 +117,7 @@ export function pendingRequestMatchesInjectedOrigin(
   pending: PendingRequestLifecycleContext,
   origin: string,
 ): boolean {
-  return (
-    typeof pending.tabId === "number" &&
-    normalizedInjectedOrigin(pending) === origin
-  );
+  return normalizedInjectedOrigin(pending) === origin;
 }
 
 /**
@@ -134,30 +135,18 @@ export async function validateInjectedPendingRequestAuthorization(
   const origin = normalizedInjectedOrigin(pending);
   if (origin === null) {
     if (typeof pending.tabId === "number" && !pending.walletConnect?.topic) {
-      return {
-        authorized: false,
-        error: PROVIDER_AUTHORIZATION_REVOKED_ERROR,
-        code: 4100,
-      };
+      return authorizationRevoked();
     }
     return { authorized: true };
   }
 
   if (revokingDappOrigins.has(origin)) {
-    return {
-      authorized: false,
-      error: PROVIDER_AUTHORIZATION_REVOKED_ERROR,
-      code: 4100,
-    };
+    return authorizationRevoked();
   }
   const revocationEpoch = dappOriginRevocationEpochs.get(origin) ?? 0;
 
   if (pending.frameId !== undefined && pending.frameId !== 0) {
-    return {
-      authorized: false,
-      error: PROVIDER_AUTHORIZATION_REVOKED_ERROR,
-      code: 4100,
-    };
+    return authorizationRevoked();
   }
 
   const [permission, tab, currentDocument] = await Promise.all([
@@ -173,11 +162,7 @@ export async function validateInjectedPendingRequestAuthorization(
     revokingDappOrigins.has(origin) ||
     (dappOriginRevocationEpochs.get(origin) ?? 0) !== revocationEpoch
   ) {
-    return {
-      authorized: false,
-      error: PROVIDER_AUTHORIZATION_REVOKED_ERROR,
-      code: 4100,
-    };
+    return authorizationRevoked();
   }
 
   return { authorized: true };
@@ -221,11 +206,7 @@ export async function validatePendingRequestAuthorization(
   // Missing fields indicate a legacy/partial record that cannot be safely
   // reauthorized after an extension update.
   if (typeof pending.tabId !== "number") {
-    return {
-      authorized: false,
-      error: PROVIDER_AUTHORIZATION_REVOKED_ERROR,
-      code: 4100,
-    };
+    return authorizationRevoked();
   }
 
   return validateInjectedPendingRequestAuthorization(pending, true);

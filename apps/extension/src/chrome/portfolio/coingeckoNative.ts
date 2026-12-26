@@ -26,14 +26,10 @@ const RESOLUTION_CACHE_TTL = 7 * 24 * 60 * 60_000;
 const MARKET_BATCH_DELAY_MS = 150;
 const RATE_LIMIT_BACKOFF_MS = 60_000;
 
+type MarketRequests = Map<string, Array<(entry: CachedMarketEntry | undefined) => void>>;
+
 export class CoinGeckoNativeService {
-  private readonly pendingMarketRequests = new Map<
-    string,
-    Array<{
-      resolve: (value: CachedMarketEntry | undefined) => void;
-      reject: (reason?: unknown) => void;
-    }>
-  >();
+  private readonly pendingMarketRequests: MarketRequests = new Map();
   private marketFlushTimer: number | null = null;
 
   constructor(private readonly state: CoinGeckoState) {}
@@ -155,9 +151,9 @@ export class CoinGeckoNativeService {
       });
     }
 
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
       const waiters = this.pendingMarketRequests.get(id) || [];
-      waiters.push({ resolve, reject });
+      waiters.push(resolve);
       this.pendingMarketRequests.set(id, waiters);
       if (this.marketFlushTimer !== null) return;
       this.marketFlushTimer = setTimeout(() => {
@@ -177,10 +173,7 @@ export class CoinGeckoNativeService {
     if (ids.length === 0) return;
 
     if (Date.now() < this.state.marketBackoffUntil) {
-      ids.forEach((id) => {
-        const cached = this.state.marketCache.get(id);
-        requestEntries.get(id)?.forEach(({ resolve }) => resolve(cached));
-      });
+      this.resolveCachedEntries(ids, requestEntries);
       return;
     }
 
@@ -216,7 +209,7 @@ export class CoinGeckoNativeService {
       await this.state.persistMarketCache();
       ids.forEach((id) => {
         const entry = byId.get(id) || this.state.marketCache.get(id);
-        requestEntries.get(id)?.forEach(({ resolve }) => resolve(entry));
+        requestEntries.get(id)?.forEach((resolve) => resolve(entry));
       });
     } catch {
       this.resolveCachedEntries(ids, requestEntries);
@@ -225,17 +218,11 @@ export class CoinGeckoNativeService {
 
   private resolveCachedEntries(
     ids: string[],
-    requests: Map<
-      string,
-      Array<{
-        resolve: (value: CachedMarketEntry | undefined) => void;
-        reject: (reason?: unknown) => void;
-      }>
-    >,
+    requests: MarketRequests,
   ): void {
     ids.forEach((id) => {
       const cached = this.state.marketCache.get(id);
-      requests.get(id)?.forEach(({ resolve }) => resolve(cached));
+      requests.get(id)?.forEach((resolve) => resolve(cached));
     });
   }
 }

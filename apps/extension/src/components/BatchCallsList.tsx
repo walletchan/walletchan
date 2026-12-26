@@ -64,10 +64,6 @@ export const CALL_ACCENT_FGS = [
   "accentFg.highlight",
 ];
 
-// ---------------------------------------------------------------------------
-// CallCard — individual call in the batch (collapsible)
-// ---------------------------------------------------------------------------
-
 export function CallCard({
   call,
   index,
@@ -478,23 +474,6 @@ export function CallCard({
               </HStack>
             )}
 
-            {hasCalldata && call.to && (
-              <Box
-                w="full"
-                px={2}
-                py={1.5}
-                borderTop={call.to || hasValue ? "1px solid" : undefined}
-                borderColor={call.to || hasValue ? "border.subtle" : undefined}
-              >
-                <CalldataDecoder
-                  calldata={call.data!}
-                  to={call.to}
-                  chainId={chainId}
-                  onFunctionName={onFunctionName}
-                  flat
-                />
-              </Box>
-            )}
             {hasCalldata && !hideCalldataDigest && (
               <Box w="full" px={2} pb={1.5}>
                 <CalldataDigestDisplay calldata={call.data!} />
@@ -741,11 +720,6 @@ function CalldataCallContent({
     </VStack>
   );
 }
-
-// ---------------------------------------------------------------------------
-// BatchCallsList — read-only convenience wrapper for the same unified call
-// cards used on confirmation surfaces.
-// ---------------------------------------------------------------------------
 
 export function BatchCallsList({
   calls,

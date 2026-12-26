@@ -112,9 +112,8 @@ test("strict relayer codecs accept the live Sepolia response shape", async () =>
   );
 });
 
-test("verified quote binds fee data, recipient, economics, and signer", async () => {
-  const value = await fixture();
-  const selection = await verifyPrivacyRelayerQuote({
+function verificationInput(value: Awaited<ReturnType<typeof fixture>>) {
+  return {
     pin: {
       name: "Fixture Relay",
       url: "https://fixture.invalid",
@@ -122,10 +121,15 @@ test("verified quote binds fee data, recipient, economics, and signer", async ()
     } as typeof PRIVACY_POOLS_DEPLOYMENT.services.relayers[1],
     details: value.details,
     quote: value.quote,
-    amountWei: amount,
+    amountWei: value.withdrawalAmount,
     recipient,
     now: value.now,
-  });
+  };
+}
+
+test("verified quote binds fee data, recipient, economics, and signer", async () => {
+  const value = await fixture();
+  const selection = await verifyPrivacyRelayerQuote(verificationInput(value));
   assert.equal(selection.signerAddress, account.address);
   assert.equal(selection.feeBPS, feeBPS);
   assert.equal(selection.netRecipientAmountWei, amount - amount * feeBPS / 10_000n);
@@ -136,16 +140,8 @@ test("quote validation rejects tampered economics and extra response fields", as
   assert.equal(parsePrivacyRelayerQuote({ ...value.rawQuote, injected: true }), null);
   await assert.rejects(
     verifyPrivacyRelayerQuote({
-      pin: {
-        name: "Fixture Relay",
-        url: "https://fixture.invalid",
-        signerPolicy: "fee-recipient",
-      } as typeof PRIVACY_POOLS_DEPLOYMENT.services.relayers[1],
-      details: value.details,
+      ...verificationInput(value),
       quote: { ...value.quote, relayCostWei: value.quote.relayCostWei + 1n },
-      amountWei: amount,
-      recipient,
-      now: value.now,
     }),
     /policy checks/,
   );
@@ -155,69 +151,32 @@ test("quote validation rejects a signature not controlled by the fee recipient",
   const value = await fixture();
   await assert.rejects(
     verifyPrivacyRelayerQuote({
-      pin: {
-        name: "Fixture Relay",
-        url: "https://fixture.invalid",
-        signerPolicy: "fee-recipient",
-      } as typeof PRIVACY_POOLS_DEPLOYMENT.services.relayers[1],
+      ...verificationInput(value),
       details: {
         ...value.details,
         feeReceiverAddress: recipient,
       },
-      quote: value.quote,
-      amountWei: amount,
-      recipient,
-      now: value.now,
     }),
     /withdrawal data did not match/,
   );
 });
 
-test("a signed quote above the Entrypoint cap is retained as a verified diagnostic", async () => {
-  const value = await fixture(1_750_000_000_000, 100_000_000_000_000_000n);
-  await assert.rejects(
-    verifyPrivacyRelayerQuote({
-      pin: {
-        name: "Fixture Relay",
-        url: "https://fixture.invalid",
-        signerPolicy: "fee-recipient",
-      } as typeof PRIVACY_POOLS_DEPLOYMENT.services.relayers[1],
-      details: value.details,
-      quote: value.quote,
-      amountWei: value.withdrawalAmount,
-      recipient,
-      now: value.now,
-    }),
-    (error: unknown) => {
-      assert.ok(error instanceof PrivacyRelayerFeeCapError);
-      assert.equal(error.relayerName, "Fixture Relay");
-      assert.equal(error.feeBPS, value.quotedFeeBPS);
-      assert.equal(error.maxFeeBPS, PRIVACY_POOLS_DEPLOYMENT.assetConfig.maxRelayFeeBPS);
-      return true;
-    },
-  );
-});
-
-test("a signed quote above 100 percent still becomes a fee-cap diagnostic", async () => {
-  const value = await fixture(1_750_000_000_000, 5_000_000_000_000_000n);
-  assert.ok(value.quotedFeeBPS > 10_000n);
-  await assert.rejects(
-    verifyPrivacyRelayerQuote({
-      pin: {
-        name: "Fixture Relay",
-        url: "https://fixture.invalid",
-        signerPolicy: "fee-recipient",
-      } as typeof PRIVACY_POOLS_DEPLOYMENT.services.relayers[1],
-      details: value.details,
-      quote: value.quote,
-      amountWei: value.withdrawalAmount,
-      recipient,
-      now: value.now,
-    }),
-    (error: unknown) => {
-      assert.ok(error instanceof PrivacyRelayerFeeCapError);
-      assert.equal(error.feeBPS, value.quotedFeeBPS);
-      return true;
-    },
-  );
-});
+for (const [label, withdrawalAmount, overHundredPercent] of [
+  ["Entrypoint cap", 100_000_000_000_000_000n, false],
+  ["100 percent", 5_000_000_000_000_000n, true],
+] as const) {
+  test(`a signed quote above ${label} is retained as a verified diagnostic`, async () => {
+    const value = await fixture(1_750_000_000_000, withdrawalAmount);
+    if (overHundredPercent) assert.ok(value.quotedFeeBPS > 10_000n);
+    await assert.rejects(
+      verifyPrivacyRelayerQuote(verificationInput(value)),
+      (error: unknown) => {
+        assert.ok(error instanceof PrivacyRelayerFeeCapError);
+        assert.equal(error.relayerName, "Fixture Relay");
+        assert.equal(error.feeBPS, value.quotedFeeBPS);
+        assert.equal(error.maxFeeBPS, PRIVACY_POOLS_DEPLOYMENT.assetConfig.maxRelayFeeBPS);
+        return true;
+      },
+    );
+  });
+}

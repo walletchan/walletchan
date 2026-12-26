@@ -37,11 +37,6 @@ export function getDirectClient(url: string): PublicClient {
   return client;
 }
 
-export type ResolveOptions = {
-  /** Reserved for the future Helios verified-state transport. */
-  bypassHelios?: boolean;
-};
-
 function dnsEncodeName(name: string): Hex {
   let hex = "0x";
   for (const label of name.split(".")) {

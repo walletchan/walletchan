@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { resetMnemonicSession, resetMnemonicStores } from "./resetSession";
 import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 
 test("master mnemonic access is call-stack-only and preserves wallet-version compatibility", async (t) => {
@@ -19,12 +20,8 @@ test("master mnemonic access is call-stack-only and preserves wallet-version com
     const password = "master-password";
 
     const reset = () => {
-      for (const store of Object.values(chromeHarness.stores)) {
-        for (const key of Object.keys(store)) delete store[key];
-      }
-      chromeHarness.stores.sync.autoLockTimeout = 60_000;
-      sessionModule.clearInMemoryAuthCache();
-      sessionModule.updateCachedAutoLockTimeout(60_000);
+      resetMnemonicStores(chromeHarness);
+      resetMnemonicSession(sessionModule);
       chromeHarness.clearObservations();
     };
 
@@ -50,7 +47,6 @@ test("master mnemonic access is call-stack-only and preserves wallet-version com
 
       const result = await accessModule.resolveMasterMnemonicAccess();
       assert.equal(result.success, true);
-      if (!result.success) return;
       assert.equal(result.password, password);
       assert.equal(typeof result.authEpoch, "string");
       assert.deepEqual(Object.keys(result), ["success"]);
@@ -59,12 +55,7 @@ test("master mnemonic access is call-stack-only and preserves wallet-version com
       assert.equal(Object.isFrozen(result), true);
     });
 
-    await t.test("V2 biometric sessions work without a plaintext password", async () => {
-      reset();
-      await mnemonicModule.storeMnemonic("group-1", mnemonic, {
-        kind: "password",
-        password,
-      });
+    async function installV2Vault() {
       const keyBytes = cryptoModule.generateVaultKey();
       const key = await cryptoModule.importVaultKey(keyBytes);
       const keyId = "mnemonic-key-v2";
@@ -80,13 +71,22 @@ test("master mnemonic access is call-stack-only and preserves wallet-version com
       );
       assert.ok(v2Vault);
       chromeHarness.stores.local.mnemonicVault = v2Vault;
+      return { key, keyId };
+    }
+
+    await t.test("V2 biometric sessions work without a plaintext password", async () => {
+      reset();
+      await mnemonicModule.storeMnemonic("group-1", mnemonic, {
+        kind: "password",
+        password,
+      });
+      const { key, keyId } = await installV2Vault();
       sessionModule.setCachedPasswordType("master");
       sessionModule.setCachedMnemonicKey({ key, keyId });
       chromeHarness.clearObservations();
 
       const result = await accessModule.resolveMasterMnemonicAccess();
       assert.equal(result.success, true);
-      if (!result.success) return;
       assert.equal(result.password, null);
       assert.equal(result.mnemonicKey?.keyId, keyId);
       assert.equal(
@@ -121,19 +121,7 @@ test("master mnemonic access is call-stack-only and preserves wallet-version com
 
     await t.test("a V2 vault without its cached key fails closed", async () => {
       reset();
-      const keyBytes = cryptoModule.generateVaultKey();
-      const key = await cryptoModule.importVaultKey(keyBytes);
-      const masterWrappedKey = await cryptoModule.encryptVaultKey(
-        keyBytes,
-        password,
-      );
-      chromeHarness.stores.local.mnemonicVault =
-        await mnemonicModule.prepareMnemonicKeyVault(
-          password,
-          key,
-          "mnemonic-key-v2",
-          masterWrappedKey,
-        );
+      await installV2Vault();
       sessionModule.setCachedPasswordType("master");
       chromeHarness.clearObservations();
 

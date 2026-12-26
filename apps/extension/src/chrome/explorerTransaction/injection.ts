@@ -179,7 +179,6 @@ function mountInputDataTabs(
 
   let frame: HTMLIFrameElement | null = null;
   let token: string | null = null;
-  let listening = false;
   const onMessage = (message: ExplorerFrameMessage) => {
     if (
       !token ||
@@ -212,7 +211,6 @@ function mountInputDataTabs(
     frame.style.colorScheme = "light dark";
     framePanel.appendChild(frame);
     chrome.runtime.onMessage.addListener(onMessage);
-    listening = true;
   };
 
   let selectedTab: "explorer" | "wallet" = "explorer";
@@ -248,7 +246,7 @@ function mountInputDataTabs(
 
   removeMountedFrame = () => {
     setNativeElementsVisible(nativeElements, true);
-    if (listening) chrome.runtime.onMessage.removeListener(onMessage);
+    chrome.runtime.onMessage.removeListener(onMessage);
     host.remove();
   };
 }
@@ -258,11 +256,7 @@ async function mountExplorerTabs(): Promise<void> {
     removeExistingHost();
     return;
   }
-  const pathname = window.location.pathname;
-  if (
-    typeof pathname !== "string" ||
-    !extractExplorerTransactionHash(pathname)
-  ) {
+  if (!extractExplorerTransactionHash(window.location.pathname)) {
     removeExistingHost();
     return;
   }

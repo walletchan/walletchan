@@ -1,9 +1,4 @@
-/**
- * Compatibility facade for biometric/passkey orchestration.
- *
- * Existing callers retain one stable API while status/preflight, setup,
- * unlock hydration, and removal remain independently auditable boundaries.
- */
+/** Compatibility facade for biometric/passkey orchestration. */
 
 export {
   isValidPasskeyCredentialPayload,

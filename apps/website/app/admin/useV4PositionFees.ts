@@ -5,7 +5,7 @@ import {
   encodePacked,
   type Address,
 } from "viem";
-import { ADDRESSES } from "@/lib/wchan-swap/addresses";
+import { ADDRESSES } from "@walletchan/wchan-swap";
 
 const BASE_CHAIN_ID = 8453;
 const TOKEN_ID = 1956399n;

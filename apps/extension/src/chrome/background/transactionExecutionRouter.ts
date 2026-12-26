@@ -45,8 +45,8 @@ export function createBackgroundTransactionExecutionMessageRouter(
       }
       case "confirmTransaction": {
         const txId = typeof message.txId === "string" ? message.txId : "";
-        dependencies
-          .runPendingRequestResolution({
+        return respondToTransactionExecution(
+          dependencies.runPendingRequestResolution({
             family: "transaction",
             requestId: txId,
             action: "confirm",
@@ -73,20 +73,15 @@ export function createBackgroundTransactionExecutionMessageRouter(
               }
               return result;
             },
-          })
-          .then(sendResponse)
-          .catch((error) =>
-            sendResponse({
-              success: false,
-              error: errorMessage(error, "Failed to confirm transaction"),
-            }),
-          );
-        return HANDLED_ASYNC;
+          }),
+          sendResponse,
+          "Failed to confirm transaction",
+        );
       }
       case "confirmTransactionAsync": {
         const txId = typeof message.txId === "string" ? message.txId : "";
-        dependencies
-          .runPendingRequestResolution({
+        return respondToTransactionExecution(
+          dependencies.runPendingRequestResolution({
             family: "transaction",
             requestId: txId,
             action: "confirm",
@@ -103,21 +98,16 @@ export function createBackgroundTransactionExecutionMessageRouter(
                 message.feePaymentQuoteId,
               ),
             conflictResult: dependencies.pendingResolutionConflict,
-          })
-          .then(sendResponse)
-          .catch((error) =>
-            sendResponse({
-              success: false,
-              error: errorMessage(error, "Failed to confirm transaction"),
-            }),
-          );
-        return HANDLED_ASYNC;
+          }),
+          sendResponse,
+          "Failed to confirm transaction",
+        );
       }
       case "confirmTransactionAsyncPK": {
         const tabId = message.tabId || sender.tab?.id;
         const txId = typeof message.txId === "string" ? message.txId : "";
-        dependencies
-          .runPendingRequestResolution({
+        return respondToTransactionExecution(
+          dependencies.runPendingRequestResolution({
             family: "transaction",
             requestId: txId,
             action: "confirm",
@@ -137,15 +127,10 @@ export function createBackgroundTransactionExecutionMessageRouter(
                 ...(message.gasTankQuoteId !== undefined ? [message.gasTankQuoteId] : []),
               ),
             conflictResult: dependencies.pendingResolutionConflict,
-          })
-          .then(sendResponse)
-          .catch((error) =>
-            sendResponse({
-              success: false,
-              error: errorMessage(error, "Failed to confirm transaction"),
-            }),
-          );
-        return HANDLED_ASYNC;
+          }),
+          sendResponse,
+          "Failed to confirm transaction",
+        );
       }
       case "confirmTransactionAsyncKeycardShell":
       case "confirmTransactionAsyncLedger":
@@ -154,8 +139,8 @@ export function createBackgroundTransactionExecutionMessageRouter(
         const tabId = message.tabId || sender.tab?.id;
         const txId = typeof message.txId === "string" ? message.txId : "";
         const confirmHardwareTransaction = getHardwareTransactionHandler(dependencies, message.type);
-        dependencies
-          .runPendingRequestResolution({
+        return respondToTransactionExecution(
+          dependencies.runPendingRequestResolution({
             family: "transaction",
             requestId: txId,
             action: "confirm",
@@ -173,20 +158,15 @@ export function createBackgroundTransactionExecutionMessageRouter(
                 ...(message.gasTankQuoteId !== undefined ? [message.gasTankQuoteId] : []),
               ),
             conflictResult: dependencies.pendingResolutionConflict,
-          })
-          .then(sendResponse)
-          .catch((error) =>
-            sendResponse({
-              success: false,
-              error: errorMessage(error, "Failed to confirm hardware transaction"),
-            }),
-          );
-        return HANDLED_ASYNC;
+          }),
+          sendResponse,
+          "Failed to confirm hardware transaction",
+        );
       }
       case "confirmImpersonatedTransaction": {
         const txId = typeof message.txId === "string" ? message.txId : "";
-        dependencies
-          .runPendingRequestResolution({
+        return respondToTransactionExecution(
+          dependencies.runPendingRequestResolution({
             family: "transaction",
             requestId: txId,
             action: "confirm",
@@ -197,15 +177,10 @@ export function createBackgroundTransactionExecutionMessageRouter(
                 message.gasOverrides,
               ),
             conflictResult: dependencies.pendingResolutionConflict,
-          })
-          .then(sendResponse)
-          .catch((error) =>
-            sendResponse({
-              success: false,
-              error: errorMessage(error, "Failed to submit transaction"),
-            }),
-          );
-        return HANDLED_ASYNC;
+          }),
+          sendResponse,
+          "Failed to submit transaction",
+        );
       }
       case "initiateTransfer": {
         dependencies.handleInitiateTransfer(message).then(sendResponse);

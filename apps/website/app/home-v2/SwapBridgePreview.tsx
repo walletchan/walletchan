@@ -8,7 +8,6 @@ import { warmMockup } from "./design";
 const preserve3d = { transformStyle: "preserve-3d" } as const;
 const FACE_RADIUS = 238;
 const frames = ["bridge-entry", "bridge-confirm", "swap-entry", "swap-confirm"] as const;
-type Frame = (typeof frames)[number];
 
 export function SwapBridgePreview() {
   const [rotationStep, setRotationStep] = useState(0);

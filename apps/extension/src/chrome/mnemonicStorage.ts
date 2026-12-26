@@ -1,9 +1,4 @@
-/**
- * Compatibility facade for encrypted mnemonic storage.
- *
- * Keep existing imports stable while record validation, cryptography,
- * persistence, and coordination remain independently auditable modules.
- */
+/** Compatibility facade for encrypted mnemonic storage. */
 
 export type {
   LegacyMnemonicVaultEntry,

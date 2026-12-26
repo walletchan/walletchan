@@ -58,42 +58,16 @@ test("force inclusion spends nonzero transaction value from L2 without minting L
 });
 
 test("force-inclusion balances keep L1 gas and L2 transaction value independent", () => {
-  assert.deepEqual(
-    evaluateForceInclusionBalances({
-      l1Balance: 40n,
-      l1GasCost: 10n,
-      l2Balance: 200n,
-      l2TransactionValue: 100n,
-    }),
-    {
-      insufficientGasBalance: false,
-      insufficientTransactionValueBalance: false,
-    },
-  );
-  assert.deepEqual(
-    evaluateForceInclusionBalances({
-      l1Balance: 5n,
-      l1GasCost: 10n,
-      l2Balance: 200n,
-      l2TransactionValue: 100n,
-    }),
-    {
-      insufficientGasBalance: true,
-      insufficientTransactionValueBalance: false,
-    },
-  );
-  assert.deepEqual(
-    evaluateForceInclusionBalances({
-      l1Balance: 40n,
-      l1GasCost: 10n,
-      l2Balance: 50n,
-      l2TransactionValue: 100n,
-    }),
-    {
-      insufficientGasBalance: false,
-      insufficientTransactionValueBalance: true,
-    },
-  );
+  for (const [l1Balance, l2Balance, insufficientGasBalance, insufficientTransactionValueBalance] of [
+    [40n, 200n, false, false],
+    [5n, 200n, true, false],
+    [40n, 50n, false, true],
+  ] as const) {
+    assert.deepEqual(
+      evaluateForceInclusionBalances({ l1Balance, l1GasCost: 10n, l2Balance, l2TransactionValue: 100n }),
+      { insufficientGasBalance, insufficientTransactionValueBalance },
+    );
+  }
 });
 
 test("Bankr, private-key, and seed-phrase single and batch paths share the zero-mint builder", async () => {

@@ -1,3 +1,5 @@
+import { formatUnits } from "viem";
+
 const SUBSCRIPT_DIGITS = "₀₁₂₃₄₅₆₇₈₉";
 
 function toSubscript(value: number): string {
@@ -86,12 +88,7 @@ export function formatTokenBaseUnits(
   const baseUnitLabel = formatSmallBaseUnitLabel(magnitude, decimals);
   if (baseUnitLabel) return baseUnitLabel;
 
-  const divisor = 10n ** BigInt(decimals);
-  const whole = magnitude / divisor;
-  const fraction = magnitude % divisor;
-  const fractionText = fraction.toString().padStart(decimals, "0").replace(/0+$/, "");
-  const decimal = fractionText ? `${whole}.${fractionText}` : whole.toString();
-  return formatTokenDecimalAmount(decimal, compactTiny);
+  return formatTokenDecimalAmount(formatUnits(magnitude, decimals), compactTiny);
 }
 
 export function appendTokenSymbol(amount: string, symbol: string): string {

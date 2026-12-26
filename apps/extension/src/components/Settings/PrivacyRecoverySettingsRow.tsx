@@ -17,7 +17,6 @@ export function PrivacyRecoverySettingsRow({ disabled, onClick }: Props) {
       iconBg="status.warning.tint"
       iconColor="status.warning.emphasis"
       iconHoverColor="status.warning.emphasis"
-      cornerAccent="highlight"
       showChevron={!disabled}
       onClick={onClick}
       disabled={disabled}

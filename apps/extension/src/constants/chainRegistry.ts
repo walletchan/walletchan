@@ -178,7 +178,6 @@ export interface ChainConfig {
 const ETH_CURRENCY = { name: "Ether", symbol: "ETH", decimals: 18 };
 
 export const MAINNET_CHAIN_REGISTRY: readonly ChainEntry[] = [
-  // Ethereum first, then alphabetical
   {
     chainId: 1,
     testnetChainIds: [11155111, 560048],
@@ -484,10 +483,7 @@ export const MAINNET_CHAIN_REGISTRY: readonly ChainEntry[] = [
     nativeCurrency: ETH_CURRENCY,
     isOpStack: true,
     supportsSyncSend: true,
-    // MegaETH's dual gas model (compute + storage with SSTORE bucket
-    // multipliers) differs from standard EVM. Locally-computed gas values
-    // (dapp-provided, GAS-opcode-based simulation) are systematically wrong;
-    // we must defer to the chain's own eth_estimateGas which is accurate.
+    // Defer to eth_estimateGas for MegaETH’s nonstandard gas model.
     usesNonStandardGasModel: true,
     isBankrSupported: false,
     isSwapSupported: false,
@@ -1066,48 +1062,6 @@ export async function getNativeCurrencySymbol(chainId: number): Promise<string> 
   }
 
   return "ETH";
-}
-
-/**
- * Resolve explorer URL for any chainId.
- * Checks CHAIN_CONFIG first, then falls back to networksInfo in chrome.storage.
- * Returns "" if no explorer configured.
- */
-export async function getExplorerUrl(chainId: number): Promise<string> {
-  // Fast path: hardcoded chain
-  if (CHAIN_CONFIG[chainId]?.explorer) return CHAIN_CONFIG[chainId].explorer;
-
-  // Slow path: check custom chains in storage
-  try {
-    const { networksInfo } = await chrome.storage.sync.get("networksInfo");
-    if (networksInfo) {
-      for (const name of Object.keys(networksInfo)) {
-        if (networksInfo[name].chainId === chainId) {
-          return networksInfo[name].explorer || "";
-        }
-      }
-    }
-  } catch {
-    // Storage may be unavailable in some execution contexts.
-  }
-
-  return "";
-}
-
-/**
- * Synchronous explorer URL resolver — checks CHAIN_CONFIG then networksInfo entry.
- * Use in React components where you already have networksInfo from context.
- */
-export function getExplorerUrlSync(chainId: number, networksInfo?: Record<string, { chainId: number; explorer?: string }>): string {
-  if (CHAIN_CONFIG[chainId]?.explorer) return CHAIN_CONFIG[chainId].explorer;
-  if (networksInfo) {
-    for (const name of Object.keys(networksInfo)) {
-      if (networksInfo[name].chainId === chainId) {
-        return networksInfo[name].explorer || "";
-      }
-    }
-  }
-  return "";
 }
 
 // ---------------------------------------------------------------------------

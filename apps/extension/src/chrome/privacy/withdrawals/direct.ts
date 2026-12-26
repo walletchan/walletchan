@@ -1,9 +1,10 @@
+import { createPrivacyWithdrawalClient } from "./onchain";
+import { pad32, proofTuple } from "../prover/proofEncoding";
 import {
   calculateContext,
   generateMerkleProof,
 } from "@0xbow/privacy-pools-core-sdk";
 import {
-  createPublicClient,
   encodeFunctionData,
   type Address,
   type Hex,
@@ -12,7 +13,6 @@ import {
 import { getAccountById } from "../../accounts/repository";
 import { estimateFees } from "../../gas/feeEstimator";
 import { DEFAULT_GAS_BUFFER_PCT } from "../../gas/singlePolicy";
-import { secureHttpTransport } from "../../network/rpcClient";
 import {
   WALLET_SECRET_OPERATION_LOCK_KEY,
   withStorageLock,
@@ -33,7 +33,6 @@ import {
   repairPrivacyCommitmentLineages,
 } from "../commitments/lineageIntegrity";
 import { assertPrivacyCommitmentSpendable } from "../commitments/spendability";
-import { PRIVACY_POOLS_VIEM_CHAIN } from "../deployment/chain";
 import {
   resolvePrivacyPoolsRpcUrl,
   verifyPrivacyPoolsDeployment,
@@ -45,9 +44,12 @@ import {
 import { PRIVACY_POOLS_DEPLOYMENT } from "../deployment/manifest";
 import { provePrivacyWithdrawal } from "../prover/coordinator";
 import type { PrivacyGroth16Proof } from "../prover/messages";
-import { PRIVACY_POOLS_RPC_BATCH_SIZE } from "../rpcPolicy";
 import { encryptPrivacyUnshieldDetails } from "./crypto";
-import { derivePrivacyWithdrawalLineage } from "./lineage";
+import {
+  derivePrivacyWithdrawalLineage,
+  findCurrentWithdrawalCommitment,
+  serializeWithdrawalLineage,
+} from "./lineage";
 import {
   commitPrivacyUnshield,
   deletePrivacyUnshield,
@@ -108,23 +110,6 @@ export class PrivacyDirectUnshieldError extends Error {
   }
 }
 
-function pad32(values: readonly bigint[]): string[] {
-  if (values.length > 32) throw new Error("Privacy Pools Merkle proof is too deep");
-  return [...values, ...Array<bigint>(32 - values.length).fill(0n)]
-    .map((value) => value.toString());
-}
-
-function proofTuple(proof: PrivacyGroth16Proof) {
-  return {
-    pA: [BigInt(proof.pi_a[0]), BigInt(proof.pi_a[1])] as const,
-    pB: [
-      [BigInt(proof.pi_b[0][1]), BigInt(proof.pi_b[0][0])],
-      [BigInt(proof.pi_b[1][1]), BigInt(proof.pi_b[1][0])],
-    ] as const,
-    pC: [BigInt(proof.pi_c[0]), BigInt(proof.pi_c[1])] as const,
-  };
-}
-
 function encodeDirectWithdrawalCall(input: {
   accountAddress: Address;
   proof: PrivacyGroth16Proof;
@@ -171,14 +156,7 @@ export async function resolveDirectAccount(input: {
 
 async function estimateDirectGas(account: Address, callData: Hex) {
   const rpcUrl = await resolvePrivacyPoolsRpcUrl();
-  const client = createPublicClient({
-    chain: PRIVACY_POOLS_VIEM_CHAIN,
-    transport: secureHttpTransport(rpcUrl, {
-      batch: { batchSize: PRIVACY_POOLS_RPC_BATCH_SIZE, wait: 0 },
-      retryCount: 1,
-      timeout: 12_000,
-    }),
-  });
+  const client = createPrivacyWithdrawalClient(rpcUrl);
   const [balanceWei, estimatedGas, fees] = await Promise.all([
     client.getBalance({ address: account }),
     client.estimateGas({
@@ -335,17 +313,7 @@ export async function preparePrivacyDirectUnshield(input: {
     version: 1,
     method: "direct",
     operationId,
-    commitmentId: selected.record.id,
-    commitmentRevision: selected.record.revision,
-    commitmentHash: selected.details.commitment,
-    label: selected.details.label,
-    balanceWei: selected.details.balanceWei,
-    depositIndex: selected.details.depositIndex,
-    withdrawalIndex: selected.details.withdrawalIndex,
-    expectedSpentNullifier: lineage.spentNullifier.toString(),
-    expectedNewCommitment: lineage.newCommitment.toString(),
-    expectedNewBalanceWei: lineage.newBalanceWei.toString(),
-    expectedNewWithdrawalIndex: lineage.newWithdrawalIndex.toString(),
+    ...serializeWithdrawalLineage(selected, lineage),
     stateRoot: stateProof.root.toString(),
     associationRoot: aspProof.root.toString(),
     callData,
@@ -362,14 +330,11 @@ export async function preparePrivacyDirectUnshield(input: {
       throw new PrivacyDirectUnshieldError("auth-required");
     }
     await resolveDirectAccount(input);
-    const latest = (await readPrivacyCommitments(material.key, material.keyId))
-      .find((item) => item.record.id === selected.record.id);
-    if (
-      !latest || latest.record.revision !== selected.record.revision ||
-      latest.details.status !== "private_ready" ||
-      latest.details.commitment !== selected.details.commitment ||
-      latest.details.balanceWei !== selected.details.balanceWei
-    ) throw new PrivacyDirectUnshieldError("operation-unavailable");
+    const latest = findCurrentWithdrawalCommitment(
+      await readPrivacyCommitments(material.key, material.keyId),
+      selected,
+    );
+    if (!latest) throw new PrivacyDirectUnshieldError("operation-unavailable");
     await assertPrivacyCommitmentSpendable({
       commitment: latest.details,
       masterKeys: material.masterKeys,

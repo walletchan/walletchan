@@ -3,7 +3,7 @@ import type {
   BungeeQuoteResponse,
   BungeeStatusResponse,
 } from "@walletchan/shared/bungee";
-import { fetchTextBounded } from "../network/boundedHttp";
+import { boundedApiError, fetchTextBounded } from "../network/boundedHttp";
 
 export const BRIDGE_REQUEST_TIMEOUT_MS = 15_000;
 export const BRIDGE_QUOTE_RESPONSE_MAX_BYTES = 2 * 1024 * 1024;
@@ -29,19 +29,6 @@ export async function fetchBridgeJson<T>(
     throw new Error("Bridge API returned an invalid response");
   }
   return { response, data: data as T };
-}
-
-function bridgeApiError(
-  data: { error?: unknown; reason?: unknown },
-  status: number,
-): string {
-  const remote =
-    typeof data.error === "string"
-      ? data.error
-      : typeof data.reason === "string"
-        ? data.reason
-        : `API error ${status}`;
-  return remote.slice(0, 1_000);
 }
 
 export interface BridgeQuoteParams {
@@ -77,7 +64,7 @@ export async function fetchBridgeQuote(
     `${WALLETCHAN_BRIDGE_API_BASE}/quote?${query}`,
     BRIDGE_QUOTE_RESPONSE_MAX_BYTES,
   );
-  if (!response.ok) throw new Error(bridgeApiError(data, response.status));
+  if (!response.ok) throw new Error(boundedApiError(data, response.status));
   return data;
 }
 
@@ -99,6 +86,6 @@ export async function fetchBridgeStatus(
     `${WALLETCHAN_BRIDGE_API_BASE}/status?${query}`,
     BRIDGE_QUOTE_RESPONSE_MAX_BYTES,
   );
-  if (!response.ok) throw new Error(bridgeApiError(data, response.status));
+  if (!response.ok) throw new Error(boundedApiError(data, response.status));
   return data;
 }

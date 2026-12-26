@@ -8,33 +8,12 @@ interface TokenRowProps extends AssetRowPresentationProps {
   displayMode?: "token" | "chainBreakdown";
 }
 
-export function TokenRow({
-  token,
-  customTokenKeys,
-  networksInfo,
-  onTokenClick,
-  onSwapClick,
-  onEditToken,
-  onHideToken,
-  resolveLogo,
-  hideValue,
-  formatUsd,
-  displayMode,
-}: TokenRowProps) {
+export function TokenRow(props: TokenRowProps) {
+  const { token } = props;
   return (
     <PortfolioTokenRow
-      token={token}
+      {...props}
       tokenKey={getPortfolioTokenKey(token.chainId, token.contractAddress)}
-      customTokenKeys={customTokenKeys}
-      networksInfo={networksInfo}
-      onTokenClick={onTokenClick}
-      onSwapClick={onSwapClick}
-      onEditToken={onEditToken}
-      onHideToken={onHideToken}
-      resolveLogo={resolveLogo}
-      hideValue={hideValue}
-      formatUsd={formatUsd}
-      displayMode={displayMode}
     />
   );
 }

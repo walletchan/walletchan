@@ -23,7 +23,6 @@ interface EvidenceTarget extends ApprovalCleanupTarget {
 }
 
 interface EvidenceRecord {
-  detectionId: string;
   ref: ResidualApprovalRequestRef;
   fingerprint: string;
   createdAt: number;
@@ -31,10 +30,6 @@ interface EvidenceRecord {
 }
 
 const records = new Map<string, EvidenceRecord>();
-
-function id(): string {
-  return crypto.randomUUID();
-}
 
 function prune(now = Date.now()): void {
   for (const [detectionId, record] of records) {
@@ -56,15 +51,14 @@ export function registerResidualApprovalEvidence(input: {
   metadataComplete: boolean;
 }): ResidualApprovalDetectionResult {
   prune();
-  const detectionId = id();
+  const detectionId = crypto.randomUUID();
   const targets = input.approvals.slice(0, MAX_TARGETS).map((approval) => ({
-    evidenceId: id(),
+    evidenceId: crypto.randomUUID(),
     tokenAddress: approval.tokenAddress,
     spender: approval.spender,
     sourceCallIndex: approval.sourceCallIndex,
   }));
   records.set(detectionId, {
-    detectionId,
     ref: input.request.ref,
     fingerprint: input.request.fingerprint,
     createdAt: Date.now(),

@@ -54,13 +54,11 @@ interface Win95WindowProps {
 /** macOS-style traffic light button */
 function TrafficLightButton({
   color,
-  hoverColor,
   icon,
   onClick,
   ariaLabel,
 }: {
   color: string;
-  hoverColor: string;
   icon: string;
   onClick: (e: React.MouseEvent) => void;
   ariaLabel: string;
@@ -238,11 +236,10 @@ export function Win95Window({
         >
           {/* Traffic light buttons (macOS style) */}
           <HStack spacing="6px" mr="6px">
-            <TrafficLightButton color="#FF5F57" hoverColor="#E04440" icon="✕" onClick={handleClose} ariaLabel="Close" />
-            <TrafficLightButton color="#FEBC2E" hoverColor="#D4A123" icon="−" onClick={handleMinimize} ariaLabel="Minimize" />
+            <TrafficLightButton color="#FF5F57" icon="✕" onClick={handleClose} ariaLabel="Close" />
+            <TrafficLightButton color="#FEBC2E" icon="−" onClick={handleMinimize} ariaLabel="Minimize" />
             <TrafficLightButton
               color="#28C840"
-              hoverColor="#1EAD31"
               icon={isMaximized ? "↙" : "↗"}
               onClick={handleMaximize}
               ariaLabel={isMaximized ? "Restore" : "Maximize"}

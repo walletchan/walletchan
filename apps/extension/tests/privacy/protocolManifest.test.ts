@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFile, stat } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
@@ -116,11 +116,8 @@ test("every packaged artifact matches the pinned byte length and SHA-256", async
       `public/${manifest.artifacts.basePath}/${entry.file}`,
       extensionRoot,
     );
-    const [fileStat, bytes] = await Promise.all([
-      stat(artifactUrl),
-      readFile(artifactUrl),
-    ]);
-    assert.equal(fileStat.size, entry.bytes, `${entry.id} size`);
+    const bytes = await readFile(artifactUrl);
+    assert.equal(bytes.byteLength, entry.bytes, `${entry.id} size`);
     assert.equal(
       createHash("sha256").update(bytes).digest("hex"),
       entry.sha256,

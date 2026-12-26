@@ -277,43 +277,18 @@ test("Ledger pending requests cross the terminal boundary only after device appr
                   };
                 };`;
             }
-            if (id === "\0ledger-privacy-shield") {
+            for (const [event, operation, metadata] of [
+              ["shield", "Shield", "privacyShieldMeta"],
+              ["ragequit", "Ragequit", "privacyRagequitMeta"],
+              ["unshield", "DirectUnshield", "privacyUnshieldMeta"],
+            ]) {
+              if (id !== "\0ledger-privacy-" + event) continue;
               return `
-                export const beginPrivacyShieldSubmission = async (pending) => {
-                  if (pending.privacyShieldMeta) {
-                    globalThis.__walletchanLedgerLifecycle.events.push("privacy-begin-shield");
-                  }
+                export const beginPrivacy${operation}Submission = async (pending) => {
+                  if (pending.${metadata}) globalThis.__walletchanLedgerLifecycle.events.push("privacy-begin-${event}");
                 };
-                export const recordPrivacyShieldSubmitted = async (pending) => {
-                  if (pending.privacyShieldMeta) {
-                    globalThis.__walletchanLedgerLifecycle.events.push("privacy-record-shield");
-                  }
-                };`;
-            }
-            if (id === "\0ledger-privacy-ragequit") {
-              return `
-                export const beginPrivacyRagequitSubmission = async (pending) => {
-                  if (pending.privacyRagequitMeta) {
-                    globalThis.__walletchanLedgerLifecycle.events.push("privacy-begin-ragequit");
-                  }
-                };
-                export const recordPrivacyRagequitSubmitted = async (pending) => {
-                  if (pending.privacyRagequitMeta) {
-                    globalThis.__walletchanLedgerLifecycle.events.push("privacy-record-ragequit");
-                  }
-                };`;
-            }
-            if (id === "\0ledger-privacy-unshield") {
-              return `
-                export const beginPrivacyDirectUnshieldSubmission = async (pending) => {
-                  if (pending.privacyUnshieldMeta) {
-                    globalThis.__walletchanLedgerLifecycle.events.push("privacy-begin-unshield");
-                  }
-                };
-                export const recordPrivacyDirectUnshieldSubmitted = async (pending) => {
-                  if (pending.privacyUnshieldMeta) {
-                    globalThis.__walletchanLedgerLifecycle.events.push("privacy-record-unshield");
-                  }
+                export const recordPrivacy${operation}Submitted = async (pending) => {
+                  if (pending.${metadata}) globalThis.__walletchanLedgerLifecycle.events.push("privacy-record-${event}");
                 };`;
             }
             if (id === "\0ledger-runtime") {
@@ -329,9 +304,10 @@ test("Ledger pending requests cross the terminal boundary only after device appr
             if (id === "\0ledger-session") {
               return "export const ensureLedgerSigningSession = async () => globalThis.__walletchanLedgerLifecycle.events.push('session');";
             }
-            if (id === "\0ledger-signing") {
+            if (id === "\0ledger-signing" || id === "\0trezor-signing") {
+              const device = id === "\0ledger-signing" ? "Ledger" : "Trezor";
               return `
-                export const signAndBroadcastLedgerTransaction = async (input) => {
+                export const signAndBroadcast${device}Transaction = async (input) => {
                   const hooks = globalThis.__walletchanLedgerLifecycle;
                   hooks.transactionNonces.push(input.tx.nonce);
                   hooks.events.push("device-tx");
@@ -341,7 +317,7 @@ test("Ledger pending requests cross the terminal boundary only after device appr
                   hooks.events.push("broadcast");
                   return { txHash: "0xhash" };
                 };
-                export const signLedgerSignatureRequest = async () => {
+                export const sign${device}SignatureRequest = async () => {
                   const hooks = globalThis.__walletchanLedgerLifecycle;
                   hooks.events.push("device-signature");
                   await hooks.deviceGate.promise;
@@ -374,26 +350,6 @@ test("Ledger pending requests cross the terminal boundary only after device appr
             }
             if (id === "\0trezor-session") {
               return "export const ensureTrezorSigningSession = async () => globalThis.__walletchanLedgerLifecycle.events.push('session');";
-            }
-            if (id === "\0trezor-signing") {
-              return `
-                export const signAndBroadcastTrezorTransaction = async (input) => {
-                  const hooks = globalThis.__walletchanLedgerLifecycle;
-                  hooks.transactionNonces.push(input.tx.nonce);
-                  hooks.events.push("device-tx");
-                  await hooks.deviceGate.promise;
-                  if (hooks.deviceError) throw new Error(hooks.deviceError);
-                  await input.beforeBroadcast();
-                  hooks.events.push("broadcast");
-                  return { txHash: "0xhash" };
-                };
-                export const signTrezorSignatureRequest = async () => {
-                  const hooks = globalThis.__walletchanLedgerLifecycle;
-                  hooks.events.push("device-signature");
-                  await hooks.deviceGate.promise;
-                  if (hooks.deviceError) throw new Error(hooks.deviceError);
-                  return "0xsignature";
-                };`;
             }
             if (id === "\0ledger-signature-release") {
               return "export const revalidatePendingSignatureBeforeRelease = async (_pending, _provider, _binding, beforeRelease) => { await beforeRelease?.(); return { authorized: true }; };";

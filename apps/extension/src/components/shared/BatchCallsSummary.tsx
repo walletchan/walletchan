@@ -4,15 +4,7 @@ import type { ERC5792Call } from "@/chrome/erc5792Types";
 import type { TxCallOrigin } from "@/chrome/txHistoryStorage";
 import { BatchCallsList } from "@/components/BatchCallsList";
 
-export default function BatchCallsSummary({
-  calls,
-  chainId,
-  origin,
-  favicon,
-  originPerCall,
-  originCallIndex,
-  hideCalldataDigest = false,
-}: {
+export default function BatchCallsSummary(props: {
   calls: ERC5792Call[];
   chainId: number;
   origin?: string;
@@ -43,18 +35,10 @@ export default function BatchCallsSummary({
           border="1px solid"
           borderColor="accent.highlight"
         >
-          {calls.length}
+          {props.calls.length}
         </Badge>
       </HStack>
-      <BatchCallsList
-        calls={calls}
-        chainId={chainId}
-        origin={origin}
-        favicon={favicon}
-        originPerCall={originPerCall}
-        originCallIndex={originCallIndex}
-        hideCalldataDigest={hideCalldataDigest}
-      />
+      <BatchCallsList {...props} />
     </VStack>
   );
 }

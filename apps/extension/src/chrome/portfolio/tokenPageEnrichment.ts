@@ -8,22 +8,11 @@ import {
   isNativeToken,
   isTestnetChain,
 } from "./catalogTransforms";
-import { getStoredNetworksInfo, getVisibleChains } from "@/lib/chains";
+import type { NetworksInfo } from "@/types";
+import { getStoredNetworksInfo, getVisibleChains, type ResolvedChain } from "@/lib/chains";
 
-/**
- * Enrich one rendered token page without refetching the complete portfolio.
- * The caller bounds page size, so metadata messages and native price lookups
- * remain proportional to what the user can currently see.
- */
-export async function enrichPortfolioTokenPage(
-  tokens: PortfolioToken[],
-): Promise<PortfolioToken[]> {
-  if (tokens.length === 0) return [];
-  const networksInfo = await getStoredNetworksInfo();
-  const visibleChainsById = new Map(
-    getVisibleChains(networksInfo).map((chain) => [chain.chainId, chain] as const),
-  );
-  const metadataRequests = Array.from(
+export function buildMetadataRequests(tokens: PortfolioToken[]) {
+  return Array.from(
     new Map(
       tokens
         .filter(
@@ -41,7 +30,14 @@ export async function enrichPortfolioTokenPage(
         }),
     ).values(),
   );
-  const nativePriceRequests = Array.from(
+}
+
+export function buildNativePriceRequests(
+  tokens: PortfolioToken[],
+  visibleChainsById: ReadonlyMap<number, ResolvedChain>,
+  networksInfo: NetworksInfo,
+) {
+  return Array.from(
     new Map(
       tokens
         .filter((token) => {
@@ -67,6 +63,23 @@ export async function enrichPortfolioTokenPage(
         }),
     ).values(),
   );
+}
+
+/**
+ * Enrich one rendered token page without refetching the complete portfolio.
+ * The caller bounds page size, so metadata messages and native price lookups
+ * remain proportional to what the user can currently see.
+ */
+export async function enrichPortfolioTokenPage(
+  tokens: PortfolioToken[],
+): Promise<PortfolioToken[]> {
+  if (tokens.length === 0) return [];
+  const networksInfo = await getStoredNetworksInfo();
+  const visibleChainsById = new Map(
+    getVisibleChains(networksInfo).map((chain) => [chain.chainId, chain] as const),
+  );
+  const metadataRequests = buildMetadataRequests(tokens);
+  const nativePriceRequests = buildNativePriceRequests(tokens, visibleChainsById, networksInfo);
   const [metadata, nativePrices] = await Promise.all([
     resolveTokenMetadataBatch(metadataRequests),
     resolveCustomNativePricesBatch(nativePriceRequests),

@@ -35,37 +35,27 @@ export function createTransactionApprovalCleanup(input: {
               ? "This request surface cannot open an approval cleanup batch."
               : null;
 
+  const revokeAll: NonNullable<AssetChangesDisplayProps["approvalCleanup"]>["onRevokeAll"] = async (approvals) => {
+    const evidence = approvalCleanupEvidence(approvals);
+    if (!evidence) {
+      return { success: false, error: "Approval evidence expired" };
+    }
+    const result = await sendApprovalCleanupMessage({
+      type: "addApprovalRevokeToTransactionBatch",
+      txId: input.txId,
+      ...evidence,
+    });
+    if (result.success) input.onAddedToBatch?.();
+    return result;
+  };
+
   return {
     disabledReason: getApprovalCleanupDisabledReason({
       accountType: input.accountType,
       batchStrategy: input.batchStrategy,
       requestBlockedReason,
     }),
-    onRevoke: async (approval) => {
-      const evidence = approvalCleanupEvidence([approval]);
-      if (!evidence) {
-        return { success: false, error: "Approval evidence expired" };
-      }
-      const result = await sendApprovalCleanupMessage({
-        type: "addApprovalRevokeToTransactionBatch",
-        txId: input.txId,
-        ...evidence,
-      });
-      if (result.success) input.onAddedToBatch?.();
-      return result;
-    },
-    onRevokeAll: async (approvals) => {
-      const evidence = approvalCleanupEvidence(approvals);
-      if (!evidence) {
-        return { success: false, error: "Approval evidence expired" };
-      }
-      const result = await sendApprovalCleanupMessage({
-        type: "addApprovalRevokeToTransactionBatch",
-        txId: input.txId,
-        ...evidence,
-      });
-      if (result.success) input.onAddedToBatch?.();
-      return result;
-    },
+    onRevoke: (approval) => revokeAll([approval]),
+    onRevokeAll: revokeAll,
   };
 }

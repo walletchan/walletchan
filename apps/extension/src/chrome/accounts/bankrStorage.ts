@@ -4,6 +4,7 @@ import type { BankrAccount } from "../types";
 import { withStorageLock } from "../storageLock";
 import {
   ACCOUNTS_LOCK_KEY,
+  assertUniqueSignerAddress,
   ACCOUNTS_STORAGE_KEY,
   getAccounts,
   normalizeEvmAccountAddress,
@@ -44,16 +45,7 @@ export async function addBankrAccountWithCredentialUpdate(
       );
     }
     const normalizedAddress = normalizeEvmAccountAddress(address);
-    if (
-      accounts.some(
-        (account) =>
-          account.type !== "impersonator" &&
-          account.address.toLowerCase() === normalizedAddress,
-      )
-    ) {
-      throw new Error("An account with this address already exists");
-    }
-
+    assertUniqueSignerAddress(accounts, normalizedAddress);
     const account: BankrAccount = {
       id: crypto.randomUUID(),
       type: "bankr",
@@ -75,8 +67,16 @@ export async function validateBankrAccountAddressUpdate(
   accountId: string,
   address: string,
 ): Promise<void> {
-  const accounts = await getAccounts();
-  const account = accounts.find((candidate) => candidate.id === accountId);
+  resolveAddressUpdate(await getAccounts(), accountId, address);
+}
+
+function resolveAddressUpdate(
+  accounts: Awaited<ReturnType<typeof getAccounts>>,
+  accountId: string,
+  address: string,
+) {
+  const index = accounts.findIndex((account) => account.id === accountId);
+  const account = accounts[index];
   if (!account) throw new Error("Account not found");
   if (account.type !== "bankr") {
     throw new Error("Only Bankr accounts can update API wallet addresses");
@@ -92,19 +92,7 @@ export async function validateBankrAccountAddressUpdate(
   ) {
     throw new Error("An account with this address already exists");
   }
-}
-
-export async function updateBankrAccountAddress(
-  accountId: string,
-  address: string,
-  expectedAuthEpoch?: string,
-): Promise<BankrAccount> {
-  return updateBankrAccountAddressWithCredentialUpdate(
-    accountId,
-    address,
-    {},
-    expectedAuthEpoch,
-  );
+  return { account, index, normalized };
 }
 
 /**
@@ -120,24 +108,7 @@ export async function updateBankrAccountAddressWithCredentialUpdate(
   return withStorageLock(ACCOUNTS_LOCK_KEY, async () => {
     const accounts = await getAccounts();
     assertAccountStorageAuthorized(expectedAuthEpoch);
-    const index = accounts.findIndex((account) => account.id === accountId);
-    const account = accounts[index];
-    if (!account) throw new Error("Account not found");
-    if (account.type !== "bankr") {
-      throw new Error("Only Bankr accounts can update API wallet addresses");
-    }
-
-    const normalized = normalizeEvmAccountAddress(address);
-    if (
-      accounts.some(
-        (candidate) =>
-          candidate.id !== accountId &&
-          candidate.address.toLowerCase() === normalized,
-      )
-    ) {
-      throw new Error("An account with this address already exists");
-    }
-
+    const { account, index, normalized } = resolveAddressUpdate(accounts, accountId, address);
     const updated: BankrAccount = {
       ...account,
       type: "bankr",

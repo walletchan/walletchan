@@ -11,7 +11,6 @@ import {
   reopenPopup,
   startDappServer,
   waitForPopup,
-  waitForProvider,
   type WalletProfile,
   type WalletType,
 } from "./extension-negative-batch-qa-support";
@@ -81,8 +80,7 @@ async function addAndSelectViewOnly(profile: WalletProfile): Promise<void> {
 async function openDapp(profile: WalletProfile, origin: string): Promise<Page> {
   const dapp = await profile.context.newPage();
   await dapp.goto(origin, { waitUntil: "domcontentloaded" });
-  await waitForProvider(dapp);
-  await connectQaDapp(dapp, profile.extensionId, "__walletQa");
+  await connectQaDapp(dapp, profile.extensionId, "__walletQa", 15_000);
   return dapp;
 }
 

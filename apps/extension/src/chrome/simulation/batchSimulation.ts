@@ -146,7 +146,6 @@ export async function simulateBatchAssetChanges(
       nftsReceivedCount: nftsReceived.length,
     });
 
-    // Step 4: Enrich token metadata + prices (reuse existing function)
     console.log("[batchSim] Step 4: Enriching token metadata...");
     const { changes: tokenChanges, metadataComplete } = await enrichTokenChanges(
       client,

@@ -77,7 +77,9 @@ test("every extension-owned Core explicitly opts out of telemetry", () => {
   const source = fs.readFileSync(
     new URL("../../src/chrome/walletConnect/client.ts", import.meta.url), "utf8",
   );
-  const constructors = source.match(/new Core\(\{[\s\S]*?\}\)/g) ?? [];
+  const constructors = source.match(/new Core\(\{/g) ?? [];
   assert.equal(constructors.length, 1);
-  assert.match(constructors[0], /telemetryEnabled:\s*false/);
+  const options = source.match(/new Core\(\{(?<options>[\s\S]*?)\n\s*\}\)/)?.groups?.options;
+  assert.ok(options, "WalletConnect Core options were not found");
+  assert.match(options, /\btelemetryEnabled:\s*false\b/);
 });

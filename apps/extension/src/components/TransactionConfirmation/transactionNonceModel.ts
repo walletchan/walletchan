@@ -1,12 +1,8 @@
+import { getAccountTypeCapabilities } from "@/chrome/hardware/accountCapabilities";
 import type { TransactionAccountType } from "./types";
 
 export function supportsEditableTransactionNonce(
   accountType: TransactionAccountType | undefined,
 ): boolean {
-  return (
-    accountType === "privateKey" ||
-    accountType === "seedPhrase" ||
-    accountType === "ledger" || accountType === "keycardShell" ||
-    (accountType === "trezor" || accountType === "gridplus")
-  );
+  return accountType !== undefined && getAccountTypeCapabilities(accountType).customNonce;
 }

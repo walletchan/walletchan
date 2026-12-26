@@ -29,7 +29,7 @@ test("seed picker paints immediately and only discovers all balances on explicit
           import {createRoot} from 'react-dom/client';
           import {ChakraProvider} from '@chakra-ui/react';
           import SeedAddressPicker from '/src/components/SeedAddressPicker.tsx';
-          window.calls = []; window.active = 0; window.maxActive = 0; window.identitiesRequested = [];
+          window.calls = []; window.active = 0; window.maxActive = 0;
           const items = Array.from({length: 5}, (_,index) => ({index,address:'0x'+String(index+1).padStart(40,'0'),exists:false}));
           window.chrome = {
             runtime: {id:"walletchan-preview", getURL: p => location.origin+'/'+p, onMessage: {addListener(){},removeListener(){}},
@@ -51,7 +51,6 @@ test("seed picker paints immediately and only discovers all balances on explicit
           export const isCacheValid = () => false;
           export const resolveAndCacheIdentity = async () => ({name:null,avatar:null});
           export const resolveAndCacheIdentities = async (addresses) => {
-            window.identitiesRequested.push(...addresses);
             return new Map(addresses.map(a => [a,{name:null,avatar:null}]));
           };
         `;

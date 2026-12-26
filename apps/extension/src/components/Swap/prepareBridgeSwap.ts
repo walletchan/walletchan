@@ -1,4 +1,4 @@
-import { parseEther, parseUnits } from "viem";
+import { prepareSellAmount } from "./prepareSellAmount";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
 import {
   NATIVE_TOKEN_ADDRESS,
@@ -9,7 +9,7 @@ import {
 import type { useThemedToast } from "@/hooks/useThemedToast";
 import { BUNGEE_NATIVE_TOKEN, type BungeeQuoteResponse } from "@walletchan/shared/bungee";
 import type { PreparedSwapTxEntry } from "./swapViewTypes";
-import { getExecutableBridgeRouteSelection } from "./bridgeRouteUtils";
+import { getExecutableBridgeRoute } from "./bridgeRouteUtils";
 import { reviewedSwapValue } from "./swapValue";
 import { buildSwapBatchPlan } from "./swapBatchPlan";
 import type {
@@ -52,39 +52,10 @@ export async function prepareBridgeSwap({
   rescueRecipient,
   toast,
 }: PrepareBridgeSwapOptions): Promise<PreparedSwapPlan | null> {
-  let sellAmountWei: string;
-  try {
-    sellAmountWei =
-      sellToken.contractAddress === "native"
-        ? parseEther(sellTokenAmount).toString()
-        : parseUnits(sellTokenAmount, sellToken.decimals).toString();
-  } catch {
-    toast({ title: "Invalid amount", status: "error", duration: 3000 });
-    return null;
-  }
-
-  if (sellToken.contractAddress !== "native") {
-    const balanceResponse = await new Promise<{
-      success: boolean;
-      balance?: string;
-    }>((resolve) => {
-      chrome.runtime.sendMessage(
-        {
-          type: "getTokenBalanceWei",
-          tokenAddress: sellToken.contractAddress,
-          owner: fromAddress,
-          chainId: sellChainId,
-        },
-        resolve,
-      );
-    });
-    if (balanceResponse.success && balanceResponse.balance) {
-      const onchainBalance = BigInt(balanceResponse.balance);
-      if (BigInt(sellAmountWei) > onchainBalance) {
-        sellAmountWei = onchainBalance.toString();
-      }
-    }
-  }
+  const sellAmountWei = await prepareSellAmount(
+    sellToken, sellTokenAmount, fromAddress, sellChainId, toast,
+  );
+  if (sellAmountWei === null) return null;
 
   const freshQuote = await new Promise<{
     success: boolean;
@@ -114,10 +85,9 @@ export async function prepareBridgeSwap({
       resolve,
     );
   });
-  const routeSelection = freshQuote.success
-    ? getExecutableBridgeRouteSelection(freshQuote.data)
+  const route = freshQuote.success
+    ? getExecutableBridgeRoute(freshQuote.data)
     : null;
-  const route = routeSelection?.route;
   if (!freshQuote.success || !route) {
     toast({
       title: "Bridge quote failed",

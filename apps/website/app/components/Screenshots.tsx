@@ -19,7 +19,6 @@ interface ScreenshotProps {
   alt: string;
   label: string;
   rotation: number;
-  featured?: boolean;
   delay?: number;
 }
 
@@ -28,7 +27,6 @@ function Screenshot({
   alt,
   label,
   rotation,
-  featured = false,
   delay = 0,
 }: ScreenshotProps) {
   const ref = useRef(null);
@@ -55,8 +53,8 @@ function Screenshot({
             src={src}
             alt={alt}
             w={{
-              base: featured ? "250px" : "180px",
-              md: featured ? "320px" : "220px",
+              base: "180px",
+              md: "220px",
             }}
             transition="filter 0.3s"
             _groupHover={{ filter: "grayscale(0)" }}

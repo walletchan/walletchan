@@ -1,17 +1,8 @@
+import { MULTISEND_ABI, SAFE_TX_FIELDS } from "./transactionSchema";
 import { decodeFunctionData, encodeFunctionData } from "viem";
 import metadata from "./deploymentMetadata.generated.json";
 import { decodeMultiSendTransactions } from "./multiSend";
 
-const SAFE_TX_FIELDS = [
-  ["to", "address"], ["value", "uint256"], ["data", "bytes"],
-  ["operation", "uint8"], ["safeTxGas", "uint256"], ["baseGas", "uint256"],
-  ["gasPrice", "uint256"], ["gasToken", "address"], ["refundReceiver", "address"],
-  ["nonce", "uint256"],
-] as const;
-const MULTISEND_ABI = [{
-  type: "function", name: "multiSend", stateMutability: "payable",
-  inputs: [{ name: "transactions", type: "bytes" }], outputs: [],
-}] as const;
 // The existing decoder allows 100 entries, 85-byte headers, and 128 KiB of data.
 const MAX_MULTISEND_BYTES = 4 + 64 + 100 * 85 + 128 * 1024 + 32;
 
@@ -113,7 +104,7 @@ export function analyzeSafeTypedDataRisk(typedData: unknown, requestChainId: num
   if (!data || data.primaryType !== "SafeTx") return null;
   const fields = record(data.types)?.SafeTx;
   if (!Array.isArray(fields) || fields.length !== SAFE_TX_FIELDS.length ||
-      !SAFE_TX_FIELDS.every(([name, type], index) => {
+      !SAFE_TX_FIELDS.every(({ name, type }, index) => {
         const field = record(fields[index]);
         return field?.name === name && field.type === type;
       })) return null;

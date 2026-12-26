@@ -10,7 +10,6 @@ export function approvalCleanupEvidence(
   const detectionId = approvals[0]?.detectionId;
   if (
     !detectionId ||
-    approvals.length === 0 ||
     approvals.some(
       (approval) =>
         approval.detectionId !== detectionId || !approval.evidenceId,

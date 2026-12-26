@@ -64,32 +64,6 @@ test("Permit2 intent formats base units with runtime ERC-20 metadata", () => {
   assert.equal(resolveIntentText(format, input, descriptor), "Transfer 1 USDC");
 });
 
-test("Permit2 intent is identical for every signing wallet type", () => {
-  const input: RenderInput = {
-    ...baseInput,
-    tokenMetadata: {
-      [runtimeTokenMetadataKey(chainId, tokenAddress)]: {
-        symbol: "USDC",
-        decimals: 6,
-      },
-    },
-  };
-  const signingWalletTypes = [
-    "bankr",
-    "privateKey",
-    "seedPhrase",
-    "ledger",
-  ] as const;
-
-  for (const accountType of signingWalletTypes) {
-    assert.equal(
-      resolveIntentText(format, input, descriptor),
-      "Transfer 1 USDC",
-      accountType,
-    );
-  }
-});
-
 test("Permit2 intent retains raw base units when token metadata is unavailable", () => {
   assert.equal(
     resolveIntentText(format, baseInput, descriptor),

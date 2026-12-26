@@ -47,6 +47,11 @@ export async function prepareLocalForceInclusionBatch(args: {
   const viemAccount = privateKeyToAccount(privateKey);
   const l1PublicClient = createL1PublicClient(l1RpcUrl);
   const { calls } = pending.params;
+  const transactions = calls.map((call) => ({
+    to: call.to || "0x0000000000000000000000000000000000000000",
+    data: call.data || "0x",
+    value: call.value || "0x0",
+  }));
 
   let l2GasEstimates: GasEstimate[];
   if (precomputedL2GasEstimates?.length === calls.length) {
@@ -54,23 +59,17 @@ export async function prepareLocalForceInclusionBatch(args: {
   } else {
     const { estimateBatchGasSequential } = await import("../batchGasEstimation");
     l2GasEstimates = await estimateBatchGasSequential(
-      calls.map((call) => ({
-        to: call.to || "0x0000000000000000000000000000000000000000",
-        data: call.data || "0x",
-        value: call.value || "0x0",
-      })),
+      transactions,
       account.address,
       pending.chainId,
     );
   }
 
   const depositParams = await Promise.all(
-    calls.map((call, index) => {
+    transactions.map((transaction, index) => {
       const syntheticTx: TransactionParams = {
         from: account.address,
-        to: call.to || "0x0000000000000000000000000000000000000000",
-        data: call.data || "0x",
-        value: call.value || "0x0",
+        ...transaction,
         chainId: pending.chainId,
       };
       const estimate = l2GasEstimates[index];
@@ -108,9 +107,7 @@ export async function prepareLocalForceInclusionBatch(args: {
       status: "processing",
       tx: {
         from: account.address,
-        to: call.to || "0x0000000000000000000000000000000000000000",
-        data: call.data || "0x",
-        value: call.value || "0x0",
+        ...transactions[index],
         chainId: pending.chainId,
       },
       origin: pending.origin,
@@ -136,7 +133,6 @@ export async function prepareLocalForceInclusionBatch(args: {
       txId,
       nonce: startNonce + index,
       l1TxParams: depositParams[index],
-      functionName,
     });
   }
 

@@ -1,3 +1,4 @@
+import { bridgeBudgets } from "../helpers/moduleBudgets";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
@@ -89,18 +90,7 @@ test("bridge modules retain one-way effect boundaries", async () => {
 
 test("bridge facades and implementations stay audit-sized", async () => {
   const budgets: Record<string, number> = {
-    "bridgeApi.ts": 20,
-    "bridgeChainsResolver.ts": 15,
-    "bridgeStatusPoller.ts": 15,
-    "bridge/types.ts": 20,
-    "bridge/client.ts": 130,
-    "bridge/catalogPolicy.ts": 50,
-    "bridge/catalogCache.ts": 170,
-    "bridge/chainPolicy.ts": 110,
-    "bridge/chainResolver.ts": 40,
-    "bridge/statusNotification.ts": 110,
-    "bridge/statusApplication.ts": 140,
-    "bridge/statusPolling.ts": 110,
+    ...bridgeBudgets,
   };
   for (const [name, maximum] of Object.entries(budgets)) {
     const source = await readModule(name);

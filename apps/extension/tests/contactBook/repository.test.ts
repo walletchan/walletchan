@@ -9,19 +9,12 @@ import {
   reorderAddressContacts,
   updateAddressContactLabel,
 } from "../../src/chrome/contactBook/repository";
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 
 function installStorage(initial: unknown = []) {
-  let value = initial;
-  const previous = globalThis.chrome;
-  globalThis.chrome = {
-    storage: {
-      local: {
-        get: async () => ({ [ADDRESS_CONTACTS_STORAGE_KEY]: value }),
-        set: async (record: Record<string, unknown>) => { value = record[ADDRESS_CONTACTS_STORAGE_KEY]; },
-      },
-    },
-  } as any;
-  return { read: () => value, restore: () => { globalThis.chrome = previous; } };
+  return createChromeStorageHarness({
+    local: { [ADDRESS_CONTACTS_STORAGE_KEY]: initial },
+  });
 }
 
 test("contacts normalize addresses, insert alphabetically, and retain edit position", async () => {
@@ -57,6 +50,6 @@ test("contacts persist exact manual order and delete by normalized address", asy
     assert.deepEqual(reordered.map(({ label }) => label), ["Bob", "Alice"]);
     const remaining = await removeAddressContact("0x2222222222222222222222222222222222222222");
     assert.deepEqual(remaining.map(({ label }) => label), ["Alice"]);
-    assert.ok(Array.isArray(storage.read()));
+    assert.ok(Array.isArray(storage.snapshot("local")[ADDRESS_CONTACTS_STORAGE_KEY]));
   } finally { storage.restore(); }
 });

@@ -28,48 +28,11 @@ export async function handleExecutionPermissionPageMessage(
   }
 
   try {
-    if (method === "wallet_requestExecutionPermissions") {
-      const requestId = providerRequestId();
-      const enqueueResult = await chrome.runtime.sendMessage({
-        type: "walletExecutionPermissions",
-        requestId,
-        method,
-        params,
-        chainId: boundary.chainId,
-        providerChainId: boundary.chainId,
-        origin: providerOrigin(),
-        favicon: pageFaviconUrl(),
-      });
-      if (enqueueResult?.success !== true) {
-        post({
-          id,
-          success: false,
-          error: enqueueResult?.error || `${method} failed`,
-        });
-        return true;
-      }
-      const result = await waitForStorageResult<{
-        success: boolean;
-        result?: unknown;
-        error?: string;
-      }>(
-        `${RESULT_PREFIX}${requestId}`,
-        null,
-      );
-      post({
-        id,
-        success: result.success === true,
-        result: result.result,
-        error:
-          result.success === true
-            ? undefined
-            : result.error || `${method} failed`,
-      });
-      return true;
-    }
-
-    const result = await chrome.runtime.sendMessage({
+    const needsApproval = method === "wallet_requestExecutionPermissions";
+    const requestId = needsApproval ? providerRequestId() : undefined;
+    const response = await chrome.runtime.sendMessage({
       type: "walletExecutionPermissions",
+      ...(needsApproval ? { requestId } : {}),
       method,
       params,
       chainId: boundary.chainId,
@@ -77,6 +40,25 @@ export async function handleExecutionPermissionPageMessage(
       origin: providerOrigin(),
       favicon: pageFaviconUrl(),
     });
+    let result = response;
+    if (needsApproval) {
+      if (response?.success !== true) {
+        post({
+          id,
+          success: false,
+          error: response?.error || `${method} failed`,
+        });
+        return true;
+      }
+      result = await waitForStorageResult<{
+        success: boolean;
+        result?: unknown;
+        error?: string;
+      }>(
+        `${RESULT_PREFIX}${requestId}`,
+        null,
+      );
+    }
     post({
       id,
       success: result?.success === true,

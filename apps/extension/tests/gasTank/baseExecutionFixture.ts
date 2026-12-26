@@ -13,6 +13,19 @@ const tank = "0x6564dC6dD4d02A0Dd13bE03E9C9AFE4442a9762F";
 const source = "0x"+"34".repeat(32);
 
 
+export function installExecutionBrowser(
+  harness: ReturnType<typeof createChromeStorageHarness>,
+  onAlarm: (key: string) => void,
+) {
+  Object.assign(globalThis,{indexedDB:new IDBFactory(),IDBKeyRange});
+  Object.assign(chrome,{alarms:{create: async (key:string)=>{onAlarm(key);},clear:async()=>true},
+    action:{setBadgeText:async()=>{},setBadgeBackgroundColor:async()=>{}},
+    notifications:{create:(id:string,_o:unknown,done:(s:string)=>void)=>done(id)}});
+  Object.assign(chrome.runtime,{getURL:(p:string)=>"chrome-extension://test/"+p});
+  const original = globalThis.fetch;
+  process.once("beforeExit",()=>{globalThis.fetch=original;harness.restore();});
+}
+
 export async function exerciseBase(t:import("node:test").TestContext, device:boolean, rejectOriginal = false, lostReceipt: false | "restart" | "session" = false) {
   const pending = { id:"refill-test", accountId:"a", accountAddress:owner.address, accountType:device?"ledger":"privateKey",
     tx:{from:owner.address,chainId:8453,to:"0xCD8a6B04d43c9f12E1319603Ab73881A30dF7a21",value:"0x0",data:"0xabcdef01"},
@@ -23,14 +36,8 @@ export async function exerciseBase(t:import("node:test").TestContext, device:boo
     local:{accounts:[{id:"a",type:pending.accountType,address:owner.address,...(device && {deviceId:"test",hdPath:"m/44'/60'/0'/0/0",hdIndex:0})}],
       seedGroups:[{id:"s",accountCount:1}],pendingTxRequests:[pending]},
   });
-  Object.assign(globalThis,{indexedDB:new IDBFactory(),IDBKeyRange});
   let alarm="";
-  Object.assign(chrome,{alarms:{create: async (key:string)=>{alarm=key;},clear:async()=>true},
-    action:{setBadgeText:async()=>{},setBadgeBackgroundColor:async()=>{}},
-    notifications:{create:(id:string,_o:unknown,done:(s:string)=>void)=>done(id)}});
-  Object.assign(chrome.runtime,{getURL:(p:string)=>"chrome-extension://test/"+p});
-  const original = globalThis.fetch;
-  process.once("beforeExit",()=>{globalThis.fetch=original;harness.restore();});
+  installExecutionBrowser(harness, (key) => { alarm = key; });
   const {quoteRefill}=await import("../../src/chrome/gasTank/refillReview");
   const {recoverRefill}=await import("../../src/chrome/gasTank/refillJob");
   const {handleConfirmTransactionAsyncPK:confirm}=await import("../../src/chrome/transactions/localConfirmation");
@@ -301,7 +308,6 @@ export async function exerciseBase(t:import("node:test").TestContext, device:boo
       assert.equal(harness.stores.session[alarm],undefined,mode);
       assert.equal(signed.length,1,mode);
     }
-    assert.equal(harness.stores.session[alarm],undefined);
     assert.equal((harness.stores.local["txResult:"+pending.id] as any).result.txHash,keccak256(signed[0]));
   }
   assert.equal(broadcasts,1);

@@ -74,7 +74,6 @@ function AccountStakingScreen(props: StakingScreenProps) {
     return (
       <StakingReviewScreen
         plan={controller.plan}
-        owner={props.fromAddress}
         accountType={props.accountType}
         priceUsd={priceUsd}
         submitting={controller.submitting}

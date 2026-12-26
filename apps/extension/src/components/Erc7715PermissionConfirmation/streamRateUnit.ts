@@ -1,3 +1,4 @@
+import { compactDecimal } from "@/lib/erc7715AmountFormat";
 import { formatUnits, parseUnits } from "viem";
 
 export const STREAM_RATE_DAY_SECONDS = 86_400n;
@@ -55,12 +56,6 @@ export function parseStreamRateInput(
     requestedAmountInUnit,
     roundedDown: effectiveAmountInUnit !== requestedAmountInUnit,
   };
-}
-
-function compactDecimal(value: string): string {
-  const [whole, fraction = ""] = value.split(".");
-  const compactFraction = fraction.slice(0, 6).replace(/0+$/u, "");
-  return compactFraction ? `${whole}.${compactFraction}` : whole;
 }
 
 export function streamRateRoundingNotice(

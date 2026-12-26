@@ -4,9 +4,8 @@ import {
   HStack,
   Text,
   VStack,
-  usePrefersReducedMotion,
 } from "@chakra-ui/react";
-import { useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import type { PendingErc7715PermissionRequest } from "@/chrome/pendingErc7715PermissionStorage";
 import TokenLogo from "@/components/TokenLogo";
@@ -38,20 +37,6 @@ export function PermissionLimits({
   validationError: string | null;
   children: ReactNode;
 }) {
-  const disclosureRef = useRef<HTMLDetailsElement>(null);
-  const prefersReducedMotion = usePrefersReducedMotion();
-
-  const handleEditOpenChange = (open: boolean) => {
-    if (!open) return;
-    requestAnimationFrame(() => {
-      if (!disclosureRef.current?.open) return;
-      disclosureRef.current.scrollIntoView({
-        behavior: prefersReducedMotion ? "auto" : "smooth",
-        block: "start",
-      });
-    });
-  };
-
   return (
     <VStack align="stretch" spacing={4}>
       <Box
@@ -169,9 +154,8 @@ export function PermissionLimits({
       </Box>
 
       <InlineDisclosure
-        ref={disclosureRef}
+        autoScrollOnOpen
         label="Edit Parameters"
-        onOpenChange={handleEditOpenChange}
       >
         <VStack align="stretch" spacing={4} pt={2}>
           {children}

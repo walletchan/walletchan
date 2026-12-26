@@ -1,4 +1,4 @@
-import { providerRequestId, providerOrigin } from "./transport";
+import { post, providerRequestId, providerOrigin } from "./transport";
 import type { NetworksInfo } from "@/types";
 import { getResolvedChainById } from "@/lib/chains";
 import { parseProviderChainId } from "../chainBoundary";
@@ -10,10 +10,6 @@ import {
   getPermissionRevision,
   setProviderChain,
 } from "./bridgeState";
-
-function post(type: string, msg: Record<string, unknown>): void {
-  window.postMessage({ type, msg }, "*");
-}
 
 async function handleDappAccounts(msg: any): Promise<void> {
   const { id, method } = msg as {

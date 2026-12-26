@@ -25,6 +25,7 @@ import { ExternalLinkIcon } from "@chakra-ui/icons";
 
 import ChainIcon from "@/components/ChainIcon";
 import { CopyButton } from "@/components/CopyButton";
+import { sendCustomTokenWrite } from "@/components/Portfolio/customTokenWrite";
 import { FullScreenPickerLayer } from "@/components/FullScreenPickerLayer";
 import {
   AppHeader,
@@ -53,19 +54,6 @@ interface EditCustomTokenModalProps {
     name: string;
     decimals: number;
   } | null;
-}
-
-async function sendCustomTokenWrite(
-  message: Record<string, unknown>,
-): Promise<void> {
-  const response = await new Promise<{ success: boolean; error?: string }>(
-    (resolve) => {
-      chrome.runtime.sendMessage(message, resolve);
-    },
-  );
-  if (!response?.success) {
-    throw new Error(response?.error || "Failed to save token");
-  }
 }
 
 export default function EditCustomTokenModal({

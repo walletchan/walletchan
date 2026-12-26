@@ -60,3 +60,5 @@ coordinators when enabled. Batch force inclusion remains unsupported.
 Before asynchronous GridPlus handoff, `batchLocalConfirmation.ts` requests a
 pairing check from the EOA signer so a disconnected device leaves the batch
 available for review. The signing operation repeats live identity checks.
+
+`batchChainMetadata.ts` projects custom chain metadata for single, sequential and atomic local batches.

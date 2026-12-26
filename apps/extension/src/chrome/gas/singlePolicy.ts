@@ -2,7 +2,7 @@ import {
   CHAIN_REGISTRY,
   NON_STANDARD_GAS_CHAIN_IDS,
 } from "@/constants/chainRegistry";
-import type { EstimatedFees, GasEstimateTiers } from "./types";
+import type { EstimatedFees, FeeTier, GasEstimateTier, GasEstimateTiers } from "./types";
 
 export const GAS_CHAIN_BY_ID = new Map(
   CHAIN_REGISTRY.map((chain) => [chain.chainId, chain]),
@@ -22,24 +22,20 @@ export function bumpGasForEip7702Auth(
   return bumped > floor ? bumped : floor;
 }
 
+function serializeFeeTier(tier: FeeTier): GasEstimateTier {
+  return {
+    maxFeePerGas: tier.maxFeePerGas.toString(),
+    maxPriorityFeePerGas: tier.maxPriorityFeePerGas.toString(),
+  };
+}
+
 export function serializeFeeTiers(
   fees: EstimatedFees | null,
 ): GasEstimateTiers | undefined {
   if (!fees?.tiers) return undefined;
   return {
-    slow: {
-      maxFeePerGas: fees.tiers.slow.maxFeePerGas.toString(),
-      maxPriorityFeePerGas:
-        fees.tiers.slow.maxPriorityFeePerGas.toString(),
-    },
-    standard: {
-      maxFeePerGas: fees.tiers.standard.maxFeePerGas.toString(),
-      maxPriorityFeePerGas:
-        fees.tiers.standard.maxPriorityFeePerGas.toString(),
-    },
-    fast: {
-      maxFeePerGas: fees.tiers.fast.maxFeePerGas.toString(),
-      maxPriorityFeePerGas: fees.tiers.fast.maxPriorityFeePerGas.toString(),
-    },
+    slow: serializeFeeTier(fees.tiers.slow),
+    standard: serializeFeeTier(fees.tiers.standard),
+    fast: serializeFeeTier(fees.tiers.fast),
   };
 }

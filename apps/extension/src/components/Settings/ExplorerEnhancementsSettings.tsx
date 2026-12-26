@@ -31,7 +31,6 @@ export function ExplorerEnhancementsSettingsRow({
       icon={<ExplorerIcon boxSize={5} />}
       iconBg="accent.secondary"
       iconColor="accentFg.secondary"
-      cornerAccent="secondary"
       showChevron
       onClick={onClick}
     />

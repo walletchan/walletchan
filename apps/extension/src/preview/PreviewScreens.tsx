@@ -523,7 +523,6 @@ export function PreviewScreen({
             sigRequest={signatureRequest}
             currentIndex={1}
             totalCount={5}
-            isInSidePanel={mode === "sidepanel"}
             accountType={
               scenario === "safe-no-owner" ? "safe" : effectiveWallet === "viewOnly"
                 ? "impersonator"
@@ -619,7 +618,6 @@ export function PreviewScreen({
             permissionRequest={permissionRequest}
             currentIndex={4}
             totalCount={5}
-            isInSidePanel={mode === "sidepanel"}
             accountType={
               wallet === "viewOnly" ? "impersonator" : getPreviewWallet(wallet).accountType
             }

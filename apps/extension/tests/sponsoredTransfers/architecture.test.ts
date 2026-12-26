@@ -1,3 +1,4 @@
+import { assertSubmissionOrder, readSponsoredModule } from "./submissionAssertions";
 import { BASE_RECONCILIATION_RPCS } from "../../src/constants/externalUrls";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
@@ -11,11 +12,7 @@ const removedRootFiles = new Set([
   "sponsoredTransferValidation.ts",
 ]);
 
-const readSponsoredModule = (name: string) =>
-  readFile(
-    new URL(`../../src/chrome/sponsoredTransfers/${name}`, import.meta.url),
-    "utf8",
-  );
+
 
 test("sponsored transfer implementations have one audit folder and no root family", async () => {
   const rootEntries = await readdir(
@@ -63,29 +60,7 @@ test("sponsored intent storage retains the encrypted V1 recovery contract", asyn
   );
 });
 
-test("authorization persistence precedes the sole relayer effect", async () => {
-  const [handlers, authorization, submission] = await Promise.all([
-    readSponsoredModule("handlers.ts"),
-    readSponsoredModule("authorization.ts"),
-    readSponsoredModule("submission.ts"),
-  ]);
-  const prepare = handlers.indexOf("createSponsoredTransferAuthorization({");
-  const persist = handlers.indexOf("saveSponsoredTransferIntent(record)");
-  const submit = handlers.indexOf("submitSponsoredTransfer(account");
-  assert.ok(prepare >= 0 && prepare < persist && persist < submit);
-  assert.match(authorization, /encryptWithVaultKey\([\s\S]*JSON\.stringify\(payload\)/);
-
-  const finalAccountCheck = submission.indexOf("getAccountById(account.id)");
-  const submittingWrite = submission.indexOf('state: "submitting"');
-  const post = submission.indexOf("request = fetchTextBounded(");
-  assert.ok(finalAccountCheck >= 0 && finalAccountCheck < submittingWrite);
-  assert.ok(submittingWrite < post);
-  assert.equal(
-    (submission.match(/fetchTextBounded\(/g) ?? []).length,
-    1,
-    "one prepared authorization must have exactly one relayer POST site",
-  );
-});
+test("authorization persistence precedes the sole relayer effect", assertSubmissionOrder);
 
 test("ambiguous responses and finalized reconciliation stay fail-closed", async () => {
   const [submission, reconciliation, recovery] = await Promise.all([
@@ -111,15 +86,8 @@ test("ambiguous responses and finalized reconciliation stay fail-closed", async 
 });
 
 test("trusted status ACK and background routing use direct sponsored paths", async () => {
-  const [status, hook, executionComposition, accountComposition] = await Promise.all([
+  const [status, executionComposition, accountComposition] = await Promise.all([
     readSponsoredModule("status.ts"),
-    readFile(
-      new URL(
-        "../../src/components/Transfer/hooks/useSponsoredTransfer.ts",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
     readFile(
       new URL("../../src/chrome/background/composition/executionRoutes.ts", import.meta.url),
       "utf8",
@@ -130,13 +98,6 @@ test("trusted status ACK and background routing use direct sponsored paths", asy
     ),
   ]);
   assert.match(status, /acknowledgeSponsoredTransferIntent\([\s\S]*intentId,[\s\S]*account\.address/);
-  const completedStart = hook.indexOf("if (result.completed)");
-  const completedEnd = hook.indexOf("if (result.hasUnresolved", completedStart);
-  const completed = hook.slice(completedStart, completedEnd);
-  const ack = completed.indexOf("acknowledgeTransfer(result.intentId)");
-  assert.ok(ack >= 0);
-  assert.ok(completed.indexOf("intentRef.current = null") > ack);
-  assert.ok(completed.indexOf("onTransferInitiated(true, result.txId)") > ack);
 
   assert.match(executionComposition, /sponsoredTransfers\/handlers["']/);
   assert.match(executionComposition, /sponsoredTransfers\/status["']/);

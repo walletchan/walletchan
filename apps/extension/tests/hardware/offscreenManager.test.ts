@@ -5,14 +5,6 @@ import {
   type HardwareOffscreenManagerDependencies,
 } from "../../src/chrome/hardware/offscreenManager";
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
-
 test("concurrent hardware requests share one document and one idle teardown", async () => {
   const documentUrl = "chrome-extension://walletchan/offscreen.html";
   const timers: Array<() => void> = [];
@@ -37,8 +29,8 @@ test("concurrent hardware requests share one document and one idle teardown", as
     cancelScheduled: () => undefined,
   };
   const manager = createHardwareOffscreenManager(dependencies, 10);
-  const first = deferred<string>();
-  const second = deferred<string>();
+  const first = Promise.withResolvers<string>();
+  const second = Promise.withResolvers<string>();
 
   const firstRequest = manager.withRequest(() => first.promise);
   const secondRequest = manager.withRequest(() => second.promise);

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 
 import { ensureNetworksInfo } from "../../src/chrome/network/networkMutations";
 
@@ -18,30 +19,17 @@ test("v3.19 Tempo settings migrate atomically without touching unrelated sync st
       },
     },
   };
-  const writes: Record<string, unknown>[] = [];
-  const previousChrome = globalThis.chrome;
-
-  globalThis.chrome = {
-    storage: {
-      sync: {
-        get: async (keys: string[]) =>
-          Object.fromEntries(keys.map((key) => [key, syncState[key]])),
-        set: async (updates: Record<string, unknown>) => {
-          writes.push(structuredClone(updates));
-          Object.assign(syncState, updates);
-        },
-      },
-    },
-  } as typeof chrome;
+  const harness = createChromeStorageHarness({ sync: syncState });
 
   try {
     const result = await ensureNetworksInfo();
 
     assert.equal(result.success, true);
-    assert.equal(writes.length, 1);
-    assert.equal(writes[0]?.chainName, "Tempo");
+    assert.equal(harness.writes.length, 1);
+    const update = harness.writes[0].value as Record<string, unknown>;
+    assert.equal(update.chainName, "Tempo");
     assert.deepEqual(
-      (writes[0]?.networksInfo as Record<string, unknown>).Tempo,
+      (update.networksInfo as Record<string, unknown>).Tempo,
       {
         chainId: 4217,
         rpcUrl: "https://tempo.drpc.org",
@@ -49,9 +37,9 @@ test("v3.19 Tempo settings migrate atomically without touching unrelated sync st
         hidden: true,
       },
     );
-    assert.equal("My Tempo" in (writes[0]?.networksInfo as object), false);
-    assert.equal(syncState.autoLockTimeout, 15);
+    assert.equal("My Tempo" in (update.networksInfo as object), false);
+    assert.equal(harness.stores.sync.autoLockTimeout, 15);
   } finally {
-    globalThis.chrome = previousChrome;
+    harness.restore();
   }
 });

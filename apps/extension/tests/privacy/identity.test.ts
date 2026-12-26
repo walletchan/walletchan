@@ -1,42 +1,10 @@
+import { account, establishSession } from "./shieldFixture";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { Account } from "../../src/chrome/types";
 import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 
 const MASTER_PASSWORD = "privacy-master-password";
-
-function account(type: Account["type"]): Account {
-  const base = {
-    id: `${type}-account`,
-    type,
-    address: `0x${"11".repeat(20)}`,
-    createdAt: 1,
-  };
-  return type === "seedPhrase"
-    ? { ...base, type, seedGroupId: "seed-group", derivationIndex: 0 }
-    : type === "ledger"
-      ? {
-          ...base,
-          type,
-          deviceId: base.address.toLowerCase(),
-          hdPath: "m/44'/60'/0'/0/0",
-          hdIndex: 0,
-        }
-    : base as Account;
-}
-
-async function establishSession(passwordType: "master" | "agent") {
-  const cryptoModule = await import("../../src/chrome/crypto");
-  const session = await import("../../src/chrome/sessionCache");
-  session.clearInMemoryAuthCache();
-  session.setCachedVaultKey(
-    await cryptoModule.importVaultKey(cryptoModule.generateVaultKey()),
-  );
-  session.setCachedPasswordType(passwordType);
-  session.setCachedPasswordDirect(MASTER_PASSWORD);
-  return session;
-}
 
 test("first Private-mode initialization creates one encrypted identity for every custody wallet type", async () => {
   const identity = await import("../../src/chrome/privacy/identity");
@@ -44,12 +12,12 @@ test("first Private-mode initialization creates one encrypted identity for every
   const privacyVault = await import("../../src/chrome/privacy/vault");
 
   for (const type of ["bankr", "privateKey", "seedPhrase", "ledger"] as const) {
-    const selected = account(type);
+    const selected = account(type, "account", undefined, "seed-group");
     const harness = createChromeStorageHarness({
       local: { accounts: [selected] },
       sync: { activeAccountId: selected.id, autoLockTimeout: 60_000 },
     });
-    const session = await establishSession("master");
+    const session = await establishSession(MASTER_PASSWORD, "master");
     try {
       const first = await identity.ensurePrivacyIdentityInitialized();
       assert.deepEqual(first, { success: true, status: "ready" });
@@ -94,12 +62,12 @@ test("agent and impersonator sessions cannot create privacy recovery", async () 
     { accountType: "bankr" as const, passwordType: "agent" as const },
     { accountType: "impersonator" as const, passwordType: "master" as const },
   ]) {
-    const selected = account(scenario.accountType);
+    const selected = account(scenario.accountType, "account", undefined, "seed-group");
     const harness = createChromeStorageHarness({
       local: { accounts: [selected] },
       sync: { activeAccountId: selected.id, autoLockTimeout: 60_000 },
     });
-    const session = await establishSession(scenario.passwordType);
+    const session = await establishSession(MASTER_PASSWORD, scenario.passwordType);
     try {
       const result = await identity.ensurePrivacyIdentityInitialized();
       assert.equal(result.success, false);
@@ -113,12 +81,12 @@ test("agent and impersonator sessions cannot create privacy recovery", async () 
 
 test("an existing private identity still requires a live master session", async () => {
   const identity = await import("../../src/chrome/privacy/identity");
-  const selected = account("bankr");
+  const selected = account("bankr", "account", undefined, "seed-group");
   const harness = createChromeStorageHarness({
     local: { accounts: [selected] },
     sync: { activeAccountId: selected.id, autoLockTimeout: 60_000 },
   });
-  const session = await establishSession("master");
+  const session = await establishSession(MASTER_PASSWORD, "master");
   try {
     assert.equal((await identity.ensurePrivacyIdentityInitialized()).success, true);
     const before = structuredClone(harness.stores.local.privacyVault);
@@ -139,12 +107,12 @@ test("an existing private identity still requires a live master session", async 
 
 test("malformed privacy storage fails closed without replacement", async () => {
   const malformed = { version: 1, recovery: "plaintext should survive audit" };
-  const selected = account("privateKey");
+  const selected = account("privateKey", "account", undefined, "seed-group");
   const harness = createChromeStorageHarness({
     local: { accounts: [selected], privacyVault: malformed },
     sync: { activeAccountId: selected.id, autoLockTimeout: 60_000 },
   });
-  const session = await establishSession("master");
+  const session = await establishSession(MASTER_PASSWORD, "master");
   try {
     const identity = await import("../../src/chrome/privacy/identity");
     const result = await identity.ensurePrivacyIdentityInitialized();

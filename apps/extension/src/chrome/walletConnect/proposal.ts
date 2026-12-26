@@ -13,9 +13,8 @@ import {
   WALLETCONNECT_SUPPORTED_METHODS,
   boundedWalletConnectText,
   chainIdFromCaip2,
-  sanitizeWalletConnectMetadataUrl,
+  getSessionMetadata,
 } from "./sessionPolicy";
-import { sanitizeUntrustedImageUrl } from "@/lib/remoteImagePolicy";
 
 type WalletConnectNamespace = {
   chains?: string[];
@@ -70,7 +69,7 @@ export async function buildProposalRejection(
   const unconfiguredChains = requestedChainIds
     .filter((chainId) => !configuredChainIds.has(chainId))
     .map((chainId) => getRequestedChainMetadata(chainId));
-  const metadata = getProposalMetadata(proposal.params);
+  const metadata = getSessionMetadata({ peer: proposal.params?.proposer });
   const fallbackError = boundedWalletConnectText(
     error instanceof Error ? error.message : undefined,
     "Failed to approve session",
@@ -127,29 +126,6 @@ export function hasApprovedNamespaces(
       Array.isArray(namespace.methods) &&
       namespace.methods.length > 0,
   );
-}
-
-function getProposalMetadata(params: any): {
-  name: string;
-  url: string;
-  icon: string | null;
-} {
-  const metadata = params?.proposer?.metadata || {};
-  const icons = Array.isArray(metadata.icons)
-    ? metadata.icons
-        .slice(0, 5)
-        .map(sanitizeUntrustedImageUrl)
-        .filter((icon: string | null): icon is string => icon !== null)
-    : [];
-  return {
-    name: boundedWalletConnectText(
-      metadata.name,
-      "WalletConnect Dapp",
-      200,
-    ),
-    url: sanitizeWalletConnectMetadataUrl(metadata.url),
-    icon: icons[0] || null,
-  };
 }
 
 function getProposalRequestedChainIds(

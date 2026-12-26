@@ -97,10 +97,7 @@ export function decodeDeliveredMessage(
         data: log.data,
         topics: log.topics,
       });
-      if (
-        decoded.eventName === "MessageDelivered" &&
-        decoded.args.inbox.toLowerCase() === inbox.toLowerCase()
-      ) {
+      if (decoded.args.inbox.toLowerCase() === inbox.toLowerCase()) {
         return decoded.args;
       }
     } catch {
@@ -128,4 +125,22 @@ export function decodeInboxMessage(
     }
   }
   throw new Error("Arbitrum inbox message data was not found in the L1 receipt");
+}
+
+export function deliveredMessageFields(
+  delivered: ReturnType<typeof decodeDeliveredMessage>,
+  receipt: TransactionReceipt,
+  deadline: bigint,
+) {
+  return {
+    messageIndex: delivered.messageIndex.toString(),
+    messageBlockNumber: receipt.blockNumber.toString(),
+    messageBlockHash: receipt.blockHash,
+    messageTimestamp: delivered.timestamp.toString(),
+    kind: delivered.kind,
+    sender: delivered.sender as `0x${string}`,
+    baseFeeL1: delivered.baseFeeL1.toString(),
+    messageDataHash: delivered.messageDataHash,
+    forceDeadlineBlock: deadline.toString(),
+  };
 }

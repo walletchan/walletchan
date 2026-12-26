@@ -33,8 +33,6 @@ export function useBatchReviewState(requestId: string, callCount: number) {
 
     if (requestChanged || callCountChanged) {
       setExpandedCalls(getInitialExpandedCalls());
-    }
-    if (requestChanged || callCountChanged) {
       setDecodedFunctionNames({});
       setClearSigningActionNames({});
     }

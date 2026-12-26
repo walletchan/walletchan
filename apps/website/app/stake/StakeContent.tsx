@@ -1,6 +1,9 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useVaultData } from "../contexts/VaultDataContext";
+import { transactionError } from "../utils/transactionError";
+import { formatBalance, formatTokenUsd as formatUsd } from "../utils/tokenDisplay";
+import { useRef, useEffect, useCallback } from "react";
 import {
   Box,
   Container,
@@ -25,9 +28,6 @@ import { motion, useInView } from "framer-motion";
 import { AlertTriangle, ExternalLink } from "lucide-react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import {
-  useAccount,
-  useChainId,
-  useSwitchChain,
   useReadContract,
   useWriteContract,
   useWaitForTransactionReceipt,
@@ -35,12 +35,11 @@ import {
   useSendCalls,
   useCallsStatus,
 } from "wagmi";
-import { formatUnits, parseUnits, encodeFunctionData, maxUint256 } from "viem";
+import { erc20Abi, formatUnits, encodeFunctionData } from "viem";
 import { palette } from "../home-v2/design";
-import { useVaultData } from "../contexts/VaultDataContext";
-import { useTokenData } from "../contexts/TokenDataContext";
+import { PENALTY_DURATION, useStaking } from "./useStaking";
 import { StakeFooter, StakeNavigation } from "./StakeChrome";
-import { erc20Abi, wchanVaultAbi, migrateZapAbi } from "./abi";
+import { wchanVaultAbi, migrateZapAbi } from "./abi";
 import {
   STAKE_CHAIN_ID,
   WCHAN_VAULT_ADDR,
@@ -51,23 +50,45 @@ import {
 
 const MotionBox = motion(Box);
 
-type TabType = "deposit" | "withdraw";
+function useStakeBatch(address: `0x${string}` | undefined) {
+  const { data: walletCapabilities } = useCapabilities({
+    account: address,
+    chainId: STAKE_CHAIN_ID,
+    query: { enabled: !!address },
+  });
+  const atomicStatus = walletCapabilities?.atomic?.status;
+  const supportsAtomicBatch =
+    atomicStatus === "supported" || atomicStatus === "ready";
 
-function formatBalance(raw: bigint | undefined, decimals: number = 18): string {
-  if (!raw) return "0";
-  const formatted = formatUnits(raw, decimals);
-  const num = parseFloat(formatted);
-  if (num === 0) return "0";
-  if (num < 0.01) return "<0.01";
-  return num.toLocaleString(undefined, { maximumFractionDigits: 2 });
-}
+  const {
+    sendCalls,
+    data: batchData,
+    isPending: isBatchSending,
+    reset: resetBatch,
+  } = useSendCalls();
+  const bundleId = batchData?.id;
+  const { data: batchStatus } = useCallsStatus({
+    id: bundleId ?? "",
+    query: {
+      enabled: !!bundleId,
+      refetchInterval: ({ state }) =>
+        state.data?.status === "pending" || state.data?.status === undefined
+          ? 1500
+          : false,
+    },
+  });
+  const isBatchConfirming =
+    !!bundleId &&
+    (batchStatus?.status === "pending" ||
+      batchStatus?.status === undefined);
+  const isBatchConfirmed = batchStatus?.status === "success";
+  const batchTxHash =
+    batchStatus?.receipts?.[0]?.transactionHash;
 
-function formatUsd(value: number): string {
-  if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(2)}M`;
-  if (value >= 1_000) return `$${(value / 1_000).toFixed(2)}K`;
-  if (value >= 0.01) return `$${value.toFixed(2)}`;
-  if (value > 0) return `<$0.01`;
-  return `$0.00`;
+  return {
+    supportsAtomicBatch, sendCalls, resetBatch, bundleId, isBatchSending,
+    isBatchConfirming, isBatchConfirmed, batchTxHash,
+  };
 }
 
 // ═══════════════════════════════════════════════════════
@@ -137,40 +158,16 @@ function MigrationBanner({
   const { isLoading: isMigrateConfirming, isSuccess: isMigrateConfirmed } =
     useWaitForTransactionReceipt({ hash: migrateTxHash });
 
-  // ERC-5792 capability check — bundle approve+migrate into a single popup when supported
-  const { data: walletCapabilities } = useCapabilities({
-    account: address,
-    chainId: STAKE_CHAIN_ID,
-    query: { enabled: !!address },
-  });
-  const atomicStatus = walletCapabilities?.atomic?.status;
-  const supportsAtomicBatch =
-    atomicStatus === "supported" || atomicStatus === "ready";
-
   const {
+    supportsAtomicBatch,
     sendCalls: sendMigrateCalls,
-    data: migrateBatchData,
-    isPending: isMigrateBatchSending,
-    reset: resetMigrateBatch,
-  } = useSendCalls();
-  const migrateBundleId = migrateBatchData?.id;
-  const { data: migrateBatchStatus } = useCallsStatus({
-    id: migrateBundleId ?? "",
-    query: {
-      enabled: !!migrateBundleId,
-      refetchInterval: ({ state }) =>
-        state.data?.status === "pending" || state.data?.status === undefined
-          ? 1500
-          : false,
-    },
-  });
-  const isMigrateBatchConfirming =
-    !!migrateBundleId &&
-    (migrateBatchStatus?.status === "pending" ||
-      migrateBatchStatus?.status === undefined);
-  const isMigrateBatchConfirmed = migrateBatchStatus?.status === "success";
-  const migrateBatchTxHash =
-    migrateBatchStatus?.receipts?.[0]?.transactionHash;
+    resetBatch: resetMigrateBatch,
+    bundleId: migrateBundleId,
+    isBatchSending: isMigrateBatchSending,
+    isBatchConfirming: isMigrateBatchConfirming,
+    isBatchConfirmed: isMigrateBatchConfirmed,
+    batchTxHash: migrateBatchTxHash,
+  } = useStakeBatch(address);
 
   const isBusy =
     isApproving ||
@@ -243,16 +240,7 @@ function MigrationBanner({
         chainId: STAKE_CHAIN_ID,
       },
       {
-        onError: (err) => {
-          toast({
-            title: "Approval failed",
-            description: err.message.split("\n")[0],
-            status: "error",
-            duration: 5000,
-            isClosable: true,
-            position: "bottom-right",
-          });
-        },
+        onError: transactionError(toast, "Approval failed"),
       },
     );
   }, [balance, writeApprove, toast]);
@@ -268,16 +256,7 @@ function MigrationBanner({
         chainId: STAKE_CHAIN_ID,
       },
       {
-        onError: (err) => {
-          toast({
-            title: "Migration failed",
-            description: err.message.split("\n")[0],
-            status: "error",
-            duration: 5000,
-            isClosable: true,
-            position: "bottom-right",
-          });
-        },
+        onError: transactionError(toast, "Migration failed"),
       },
     );
   }, [balance, writeMigrate, toast]);
@@ -317,16 +296,7 @@ function MigrationBanner({
         forceAtomic: true,
       },
       {
-        onError: (err) => {
-          toast({
-            title: "Migration failed",
-            description: err.message.split("\n")[0],
-            status: "error",
-            duration: 5000,
-            isClosable: true,
-            position: "bottom-right",
-          });
-        },
+        onError: transactionError(toast, "Migration failed"),
       },
     );
   }, [balance, needsApproval, sendMigrateCalls, toast]);
@@ -504,496 +474,32 @@ function MigrationBanner({
 // ═══════════════════════════════════════════════════════
 
 export default function StakeContent() {
-  const [activeTab, setActiveTab] = useState<TabType>("deposit");
-  const [amount, setAmount] = useState("");
-  const [sliderValue, setSliderValue] = useState(0);
   const headingRef = useRef(null);
   const isHeadingInView = useInView(headingRef, { once: true });
-  const toast = useToast();
-
-  // Wallet
-  const { address, isConnected: isWalletConnected } = useAccount();
-  const chainId = useChainId();
-  const { switchChain } = useSwitchChain();
-  const isWrongChain = isWalletConnected && chainId !== STAKE_CHAIN_ID;
-
-  // Vault data from indexer
   const {
-    vaultData,
-    isLoading: isVaultLoading,
-    refetchVaultData,
-  } = useVaultData();
-
-  // Token price
-  const { tokenData } = useTokenData();
-  const tokenPrice = tokenData?.priceRaw ?? 0;
-
-  // ETH price for WETH rewards USD display
-  const [ethPrice, setEthPrice] = useState<number>(0);
-  useEffect(() => {
-    const fetchEthPrice = async () => {
-      try {
-        const res = await fetch("/api/eth-price");
-        const data = await res.json();
-        if (data?.ethereum?.usd) setEthPrice(data.ethereum.usd);
-      } catch {
-        // silent
-      }
-    };
-    fetchEthPrice();
-    const interval = setInterval(fetchEthPrice, 30_000);
-    return () => clearInterval(interval);
-  }, []);
-
-  // WCHAN balance
-  const { data: wchanBalance, refetch: refetchWchan } = useReadContract({
-    address: WCHAN_TOKEN_ADDR,
-    abi: erc20Abi,
-    functionName: "balanceOf",
-    args: address ? [address] : undefined,
-    chainId: STAKE_CHAIN_ID,
-    query: { enabled: !!address, refetchInterval: 2000 },
-  });
-
-  // sWCHAN (staked) balance
-  const { data: stakedBalance, refetch: refetchStaked } = useReadContract({
-    address: WCHAN_VAULT_ADDR,
-    abi: wchanVaultAbi,
-    functionName: "balanceOf",
-    args: address ? [address] : undefined,
-    chainId: STAKE_CHAIN_ID,
-    query: { enabled: !!address, refetchInterval: 2000 },
-  });
-
-  // WCHAN allowance for vault
-  const { data: allowance, refetch: refetchAllowance } = useReadContract({
-    address: WCHAN_TOKEN_ADDR,
-    abi: erc20Abi,
-    functionName: "allowance",
-    args: address ? [address, WCHAN_VAULT_ADDR] : undefined,
-    chainId: STAKE_CHAIN_ID,
-    query: { enabled: !!address, refetchInterval: 2000 },
-  });
-
-  // Penalty info (needed on both deposit and withdraw tabs)
-  const { data: penaltyBps } = useReadContract({
-    address: WCHAN_VAULT_ADDR,
-    abi: wchanVaultAbi,
-    functionName: "getPenaltyBps",
-    args: address ? [address] : undefined,
-    chainId: STAKE_CHAIN_ID,
-    query: {
-      enabled: !!address,
-      refetchInterval: 5000,
-    },
-  });
-
-  // Last deposit timestamp (for penalty countdown)
-  const { data: lastDepositTs } = useReadContract({
-    address: WCHAN_VAULT_ADDR,
-    abi: wchanVaultAbi,
-    functionName: "lastDepositTimestamp",
-    args: address ? [address] : undefined,
-    chainId: STAKE_CHAIN_ID,
-    query: {
-      enabled: !!address,
-      refetchInterval: 5000,
-    },
-  });
-
-  // Preview deposit (WCHAN -> sWCHAN)
-  const parsedAmount =
-    amount && parseFloat(amount) > 0 ? parseUnits(amount, 18) : undefined;
-
-  const { data: previewShares } = useReadContract({
-    address: WCHAN_VAULT_ADDR,
-    abi: wchanVaultAbi,
-    functionName: "previewDeposit",
-    args: parsedAmount ? [parsedAmount] : undefined,
-    chainId: STAKE_CHAIN_ID,
-    query: { enabled: activeTab === "deposit" && !!parsedAmount },
-  });
-
-  // Preview redeem net (sWCHAN -> WCHAN, after penalty)
-  const { data: previewAssetsNet } = useReadContract({
-    address: WCHAN_VAULT_ADDR,
-    abi: wchanVaultAbi,
-    functionName: "previewRedeemNet",
-    args: parsedAmount && address ? [parsedAmount, address] : undefined,
-    chainId: STAKE_CHAIN_ID,
-    query: { enabled: activeTab === "withdraw" && !!parsedAmount && !!address },
-  });
-
-  // Write contracts
+    activeTab, setActiveTab, amount, setAmount, sliderValue, setSliderValue, toast,
+    address, isWalletConnected, switchChain, isWrongChain, vaultData,
+    isVaultLoading, refetchVaultData, tokenPrice, ethPrice, refetchWchan, stakedBalance,
+    refetchStaked, refetchAllowance, lastDepositTs, parsedAmount, previewShares,
+    previewAssetsNet, approveTxHash, isApproving, depositTxHash, isDepositing,
+    redeemTxHash, isRedeeming, earnedWeth, isClaiming, isClaimConfirming,
+    isApproveConfirming, isDepositConfirming, isRedeemConfirming, currentBalance,
+    currentSymbol, needsApproval, hasInsufficientBalance, isBusy: isSingleBusy, penaltyPct,
+    zeroPenaltyDate, handleAmountChange, handleApprove, handleDeposit, handleRedeem,
+    handleClaim,
+  } = useStaking();
   const {
-    writeContract: writeApprove,
-    data: approveTxHash,
-    isPending: isApproving,
-    reset: resetApprove,
-  } = useWriteContract();
-
-  const {
-    writeContract: writeDeposit,
-    data: depositTxHash,
-    isPending: isDepositing,
-    reset: resetDeposit,
-  } = useWriteContract();
-
-  const {
-    writeContract: writeRedeem,
-    data: redeemTxHash,
-    isPending: isRedeeming,
-    reset: resetRedeem,
-  } = useWriteContract();
-
-  // WETH rewards
-  const { data: earnedWeth, refetch: refetchEarned } = useReadContract({
-    address: WCHAN_VAULT_ADDR,
-    abi: wchanVaultAbi,
-    functionName: "earned",
-    args: address ? [address] : undefined,
-    chainId: STAKE_CHAIN_ID,
-    query: { enabled: !!address, refetchInterval: 5000 },
-  });
-
-  const {
-    writeContract: writeClaim,
-    data: claimTxHash,
-    isPending: isClaiming,
-    reset: resetClaim,
-  } = useWriteContract();
-
-  const { isLoading: isClaimConfirming, isSuccess: isClaimConfirmed } =
-    useWaitForTransactionReceipt({ hash: claimTxHash });
-
-  // Wait for tx receipts
-  const { isLoading: isApproveConfirming, isSuccess: isApproveConfirmed } =
-    useWaitForTransactionReceipt({ hash: approveTxHash });
-
-  const { isLoading: isDepositConfirming, isSuccess: isDepositConfirmed } =
-    useWaitForTransactionReceipt({ hash: depositTxHash });
-
-  const { isLoading: isRedeemConfirming, isSuccess: isRedeemConfirmed } =
-    useWaitForTransactionReceipt({ hash: redeemTxHash });
-
-  // ERC-5792 capability check: does the connected wallet support atomic batching?
-  // When supported, deposit bundles approve+deposit into a single popup.
-  const { data: walletCapabilities } = useCapabilities({
-    account: address,
-    chainId: STAKE_CHAIN_ID,
-    query: { enabled: !!address },
-  });
-  const atomicStatus = walletCapabilities?.atomic?.status;
-  const supportsAtomicBatch =
-    atomicStatus === "supported" || atomicStatus === "ready";
-
-  // Batched deposit (ERC-5792)
-  const {
+    supportsAtomicBatch,
     sendCalls: sendDepositCalls,
-    data: depositBatchData,
-    isPending: isDepositBatchSending,
-    reset: resetDepositBatch,
-  } = useSendCalls();
-  const depositBundleId = depositBatchData?.id;
-  const { data: depositBatchStatus } = useCallsStatus({
-    id: depositBundleId ?? "",
-    query: {
-      enabled: !!depositBundleId,
-      refetchInterval: ({ state }) =>
-        state.data?.status === "pending" || state.data?.status === undefined
-          ? 1500
-          : false,
-    },
-  });
-  const isDepositBatchConfirming =
-    !!depositBundleId &&
-    (depositBatchStatus?.status === "pending" ||
-      depositBatchStatus?.status === undefined);
-  const isDepositBatchConfirmed = depositBatchStatus?.status === "success";
-  const depositBatchTxHash =
-    depositBatchStatus?.receipts?.[0]?.transactionHash;
+    resetBatch: resetDepositBatch,
+    bundleId: depositBundleId,
+    isBatchSending: isDepositBatchSending,
+    isBatchConfirming: isDepositBatchConfirming,
+    isBatchConfirmed: isDepositBatchConfirmed,
+    batchTxHash: depositBatchTxHash,
+  } = useStakeBatch(address);
 
-  // Derived state
-  const currentBalance = activeTab === "deposit" ? wchanBalance : stakedBalance;
-  const currentSymbol = activeTab === "deposit" ? "WCHAN" : "sWCHAN";
-
-  const needsApproval =
-    activeTab === "deposit" &&
-    parsedAmount !== undefined &&
-    allowance !== undefined &&
-    (allowance as bigint) < parsedAmount;
-
-  const hasInsufficientBalance =
-    parsedAmount !== undefined &&
-    currentBalance !== undefined &&
-    parsedAmount > (currentBalance as bigint);
-
-  const isBusy =
-    isApproving ||
-    isApproveConfirming ||
-    isDepositing ||
-    isDepositConfirming ||
-    isRedeeming ||
-    isRedeemConfirming ||
-    isDepositBatchSending ||
-    isDepositBatchConfirming;
-
-  const penaltyPct =
-    penaltyBps !== undefined ? Number(penaltyBps as bigint) / 100 : 0;
-
-  const PENALTY_DURATION = 7 * 24 * 60 * 60; // 7 days in seconds
-  const zeroPenaltyDate =
-    lastDepositTs !== undefined && (lastDepositTs as bigint) > 0n
-      ? new Date((Number(lastDepositTs as bigint) + PENALTY_DURATION) * 1000)
-      : null;
-
-  // After approve confirms
-  useEffect(() => {
-    if (isApproveConfirmed) {
-      refetchAllowance().then(() => {
-        toast({
-          title: "Approval confirmed",
-          description: "You can now deposit your WCHAN.",
-          status: "success",
-          duration: 3000,
-          isClosable: true,
-          position: "bottom-right",
-        });
-        resetApprove();
-      });
-    }
-  }, [isApproveConfirmed, refetchAllowance, toast, resetApprove]);
-
-  // After deposit confirms
-  useEffect(() => {
-    if (isDepositConfirmed && depositTxHash) {
-      refetchWchan();
-      refetchStaked();
-      refetchAllowance();
-      refetchVaultData();
-      setAmount("");
-      const txUrl = `https://basescan.org/tx/${depositTxHash}`;
-      toast({
-        title: "Deposit successful",
-        description: (
-          <>
-            Your WCHAN has been staked.{" "}
-            <a
-              href={txUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ textDecoration: "underline" }}
-            >
-              View on BaseScan
-            </a>
-          </>
-        ),
-        status: "success",
-        duration: 10000,
-        isClosable: true,
-        position: "bottom-right",
-      });
-      resetDeposit();
-    }
-  }, [
-    isDepositConfirmed,
-    depositTxHash,
-    refetchWchan,
-    refetchStaked,
-    refetchAllowance,
-    refetchVaultData,
-    toast,
-    resetDeposit,
-  ]);
-
-  // After redeem confirms
-  useEffect(() => {
-    if (isRedeemConfirmed && redeemTxHash) {
-      refetchWchan();
-      refetchStaked();
-      refetchVaultData();
-      setAmount("");
-      const txUrl = `https://basescan.org/tx/${redeemTxHash}`;
-      toast({
-        title: "Withdrawal successful",
-        description: (
-          <>
-            Your WCHAN has been unstaked.{" "}
-            <a
-              href={txUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ textDecoration: "underline" }}
-            >
-              View on BaseScan
-            </a>
-          </>
-        ),
-        status: "success",
-        duration: 10000,
-        isClosable: true,
-        position: "bottom-right",
-      });
-      resetRedeem();
-    }
-  }, [
-    isRedeemConfirmed,
-    redeemTxHash,
-    refetchWchan,
-    refetchStaked,
-    refetchVaultData,
-    toast,
-    resetRedeem,
-  ]);
-
-  // After claim confirms
-  useEffect(() => {
-    if (isClaimConfirmed && claimTxHash) {
-      refetchEarned();
-      const txUrl = `https://basescan.org/tx/${claimTxHash}`;
-      toast({
-        title: "WETH claimed",
-        description: (
-          <>
-            Your WETH rewards have been claimed.{" "}
-            <a
-              href={txUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ textDecoration: "underline" }}
-            >
-              View on BaseScan
-            </a>
-          </>
-        ),
-        status: "success",
-        duration: 10000,
-        isClosable: true,
-        position: "bottom-right",
-      });
-      resetClaim();
-    }
-  }, [isClaimConfirmed, claimTxHash, refetchEarned, toast, resetClaim]);
-
-  const handleAmountChange = (val: string) => {
-    if (val === "" || /^\d*\.?\d*$/.test(val)) {
-      setAmount(val);
-      if (
-        val === "" ||
-        parseFloat(val) === 0 ||
-        !currentBalance ||
-        (currentBalance as bigint) === 0n
-      ) {
-        setSliderValue(0);
-      } else {
-        try {
-          const parsed = parseUnits(val, 18);
-          const bal = currentBalance as bigint;
-          const pct = Number((parsed * 100n) / bal);
-          setSliderValue(Math.min(pct, 100));
-        } catch {
-          setSliderValue(0);
-        }
-      }
-    }
-  };
-
-  const handleApprove = useCallback(() => {
-    writeApprove(
-      {
-        address: WCHAN_TOKEN_ADDR,
-        abi: erc20Abi,
-        functionName: "approve",
-        args: [WCHAN_VAULT_ADDR, parsedAmount!],
-        chainId: STAKE_CHAIN_ID,
-      },
-      {
-        onError: (err) => {
-          toast({
-            title: "Approval failed",
-            description: err.message.split("\n")[0],
-            status: "error",
-            duration: 5000,
-            isClosable: true,
-            position: "bottom-right",
-          });
-        },
-      },
-    );
-  }, [writeApprove, parsedAmount, toast]);
-
-  const handleDeposit = useCallback(() => {
-    if (!parsedAmount || !address) return;
-    writeDeposit(
-      {
-        address: WCHAN_VAULT_ADDR,
-        abi: wchanVaultAbi,
-        functionName: "deposit",
-        args: [parsedAmount, address],
-        chainId: STAKE_CHAIN_ID,
-      },
-      {
-        onError: (err) => {
-          toast({
-            title: "Deposit failed",
-            description: err.message.split("\n")[0],
-            status: "error",
-            duration: 5000,
-            isClosable: true,
-            position: "bottom-right",
-          });
-        },
-      },
-    );
-  }, [parsedAmount, address, writeDeposit, toast]);
-
-  const handleRedeem = useCallback(() => {
-    if (!parsedAmount || !address) return;
-    writeRedeem(
-      {
-        address: WCHAN_VAULT_ADDR,
-        abi: wchanVaultAbi,
-        functionName: "redeem",
-        args: [parsedAmount, address, address],
-        chainId: STAKE_CHAIN_ID,
-      },
-      {
-        onError: (err) => {
-          toast({
-            title: "Withdrawal failed",
-            description: err.message.split("\n")[0],
-            status: "error",
-            duration: 5000,
-            isClosable: true,
-            position: "bottom-right",
-          });
-        },
-      },
-    );
-  }, [parsedAmount, address, writeRedeem, toast]);
-
-  const handleClaim = useCallback(() => {
-    writeClaim(
-      {
-        address: WCHAN_VAULT_ADDR,
-        abi: wchanVaultAbi,
-        functionName: "claimRewards",
-        chainId: STAKE_CHAIN_ID,
-      },
-      {
-        onError: (err) => {
-          toast({
-            title: "Claim failed",
-            description: err.message.split("\n")[0],
-            status: "error",
-            duration: 5000,
-            isClosable: true,
-            position: "bottom-right",
-          });
-        },
-      },
-    );
-  }, [writeClaim, toast]);
+  const isBusy = isSingleBusy || isDepositBatchSending || isDepositBatchConfirming;
 
   const handleBatchedDeposit = useCallback(() => {
     if (!parsedAmount || !address) return;
@@ -1008,7 +514,7 @@ export default function StakeContent() {
         data: encodeFunctionData({
           abi: erc20Abi,
           functionName: "approve",
-          args: [WCHAN_VAULT_ADDR, maxUint256],
+          args: [WCHAN_VAULT_ADDR, parsedAmount],
         }),
       });
     }
@@ -1030,16 +536,7 @@ export default function StakeContent() {
         forceAtomic: true,
       },
       {
-        onError: (err) => {
-          toast({
-            title: "Deposit failed",
-            description: err.message.split("\n")[0],
-            status: "error",
-            duration: 5000,
-            isClosable: true,
-            position: "bottom-right",
-          });
-        },
+        onError: transactionError(toast, "Deposit failed"),
       },
     );
   }, [parsedAmount, address, needsApproval, sendDepositCalls, toast]);
@@ -1483,58 +980,35 @@ export default function StakeContent() {
                 border="1px solid rgba(255,255,255,0.08)"
                 borderRadius="10px"
               >
-                <Box
-                  as="button"
-                  flex={1}
-                  py={3}
-                  bg={activeTab === "deposit" ? palette.yellow : "transparent"}
-                  color={activeTab === "deposit" ? palette.ink : palette.muted}
-                  borderRadius="7px"
-                  fontWeight="800"
-                  fontSize="sm"
-                  transition="background 180ms ease, color 180ms ease"
-                  _hover={{
-                    bg:
-                      activeTab === "deposit"
-                        ? palette.yellow
-                        : "rgba(255,255,255,0.06)",
-                    color:
-                      activeTab === "deposit" ? palette.ink : palette.white,
-                  }}
-                  onClick={() => {
-                    setActiveTab("deposit");
-                    setAmount("");
-                    setSliderValue(0);
-                  }}
-                >
-                  Deposit
-                </Box>
-                <Box
-                  as="button"
-                  flex={1}
-                  py={3}
-                  bg={activeTab === "withdraw" ? palette.yellow : "transparent"}
-                  color={activeTab === "withdraw" ? palette.ink : palette.muted}
-                  borderRadius="7px"
-                  fontWeight="800"
-                  fontSize="sm"
-                  transition="background 180ms ease, color 180ms ease"
-                  _hover={{
-                    bg:
-                      activeTab === "withdraw"
-                        ? palette.yellow
-                        : "rgba(255,255,255,0.06)",
-                    color:
-                      activeTab === "withdraw" ? palette.ink : palette.white,
-                  }}
-                  onClick={() => {
-                    setActiveTab("withdraw");
-                    setAmount("");
-                    setSliderValue(0);
-                  }}
-                >
-                  Withdraw
-                </Box>
+                {(["deposit", "withdraw"] as const).map((tab) => (
+                  <Box
+                    key={tab}
+                    as="button"
+                    flex={1}
+                    py={3}
+                    bg={activeTab === tab ? palette.yellow : "transparent"}
+                    color={activeTab === tab ? palette.ink : palette.muted}
+                    borderRadius="7px"
+                    fontWeight="800"
+                    fontSize="sm"
+                    transition="background 180ms ease, color 180ms ease"
+                    _hover={{
+                      bg:
+                        activeTab === tab
+                          ? palette.yellow
+                          : "rgba(255,255,255,0.06)",
+                      color:
+                        activeTab === tab ? palette.ink : palette.white,
+                    }}
+                    onClick={() => {
+                      setActiveTab(tab);
+                      setAmount("");
+                      setSliderValue(0);
+                    }}
+                  >
+                    {tab === "deposit" ? "Deposit" : "Withdraw"}
+                  </Box>
+                ))}
               </Flex>
 
               {/* Content */}

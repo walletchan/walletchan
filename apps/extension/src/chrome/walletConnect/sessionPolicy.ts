@@ -7,7 +7,6 @@ import {
 
 export { isSigningAccount, type SigningAccount };
 import { parseProviderChainId } from "../provider/chainBoundary";
-import type { SignatureMethod } from "../requests/pendingSignatureStorage";
 import { sanitizeUntrustedImageUrl } from "@/lib/remoteImagePolicy";
 
 const MAX_WALLETCONNECT_NAME_CHARS = 200;
@@ -107,16 +106,6 @@ export function isAddress(value: unknown): value is string {
 export function requestSignerAddress(method: string, params: any[]): string | null {
   if (method === "personal_sign") return isAddress(params?.[1]) ? params[1] : null;
   return isAddress(params?.[0]) ? params[0] : null;
-}
-
-export function isSignatureMethod(method: string): method is SignatureMethod {
-  return (
-    method === "personal_sign" ||
-    method === "eth_sign" ||
-    method === "eth_signTypedData" ||
-    method === "eth_signTypedData_v3" ||
-    method === "eth_signTypedData_v4"
-  );
 }
 
 export function getSessionMetadata(session: any): {

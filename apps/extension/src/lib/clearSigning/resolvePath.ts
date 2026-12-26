@@ -20,7 +20,6 @@
 export type PathValue = unknown;
 
 interface Segment {
-  raw: string;
   kind: "key" | "index" | "iter" | "slice";
   key?: string;
   index?: number;
@@ -48,13 +47,13 @@ function parsePart(part: string): Segment[] {
   const segments: Segment[] = [];
   const keyMatch = part.match(/^[^[]+/);
   if (keyMatch) {
-    segments.push({ raw: keyMatch[0], kind: "key", key: keyMatch[0] });
+    segments.push({ kind: "key", key: keyMatch[0] });
   }
 
   let rest = part.slice(keyMatch?.[0].length ?? 0);
   while (rest.length > 0) {
     if (rest === "[]") {
-      segments.push({ raw: "[]", kind: "iter" });
+      segments.push({ kind: "iter" });
       rest = "";
       continue;
     }
@@ -62,7 +61,6 @@ function parsePart(part: string): Segment[] {
     const indexMatch = rest.match(/^\[(-?\d+)\]/);
     if (indexMatch) {
       segments.push({
-        raw: indexMatch[0],
         kind: "index",
         index: parseInt(indexMatch[1], 10),
       });
@@ -77,7 +75,6 @@ function parsePart(part: string): Segment[] {
       const end =
         sliceMatch[2] !== undefined ? parseInt(sliceMatch[2], 10) : null;
       segments.push({
-        raw: sliceMatch[0],
         kind: "slice",
         sliceStart: start,
         sliceEnd: end,
@@ -88,7 +85,7 @@ function parsePart(part: string): Segment[] {
 
     // Malformed bracket syntax. Keep it as an impossible key so callers get
     // `undefined` instead of silently resolving a different path.
-    segments.push({ raw: rest, kind: "key", key: rest });
+    segments.push({ kind: "key", key: rest });
     rest = "";
   }
 

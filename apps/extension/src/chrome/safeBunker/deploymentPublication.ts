@@ -51,18 +51,32 @@ export async function ensureBunkerDeploymentHistory(state: BunkerState, uncertai
 }
 
 /** Called only after a broadcast attempt; confirmation remains a separate authority gate. */
+export function findBunkerAccount(state: BunkerState, accounts: Awaited<ReturnType<typeof getAccounts>>) {
+  const existing = accounts.find((a) => a.id === state.accountId);
+  if (existing && (existing.type !== "safeBunker" || existing.bunkerId !== state.id || existing.address !== state.plan.address)) {
+    throw new Error("Bunker account identity collision");
+  }
+  if (accounts.some((a) => a.id !== state.accountId && a.address.toLowerCase() === state.plan.address && (a.type !== "safeBunker" || a.chainId === state.chainId))) {
+    throw new Error("Safe address is already present in this wallet");
+  }
+  return existing;
+}
+
+export function deploymentAccount(state: BunkerState, entry: Awaited<ReturnType<typeof bunkerEntry>>): SafeBunkerAccount {
+  return {
+    id: state.accountId, type: "safeBunker", address: state.plan.address,
+    displayName: entry.header.name, chainId: state.chainId, bunkerId: state.id,
+    derivationVersion: 2, seedGroupId: state.seedGroupId, createdAt: entry.header.createdAt,
+  };
+}
+
 export async function publishBunkerDeployment(state: BunkerState, current: BunkerAccess, uncertain: boolean) {
   await readSignedBunkerDeployment(state);
   await withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {
     current();
     const entry = await bunkerEntry(state.id), accounts = await getAccounts();
-    const existing = accounts.find(a => a.id === state.accountId);
-    if (existing && (existing.type !== "safeBunker" || existing.bunkerId !== state.id || existing.address !== state.plan.address))
-      throw new Error("Bunker account identity collision");
-    if (accounts.some(a => a.id !== state.accountId && a.address.toLowerCase() === state.plan.address && (a.type !== "safeBunker" || a.chainId === state.chainId))) throw new Error("Safe address is already present in this wallet");
-    const pending: SafeBunkerAccount = { id: state.accountId, type: "safeBunker", address: state.plan.address,
-      displayName: entry.header.name, chainId: state.chainId, bunkerId: state.id, derivationVersion: 2, seedGroupId: state.seedGroupId,
-      createdAt: entry.header.createdAt, deploymentPending: true };
+    const existing = findBunkerAccount(state, accounts);
+    const pending: SafeBunkerAccount = { ...deploymentAccount(state, entry), deploymentPending: true };
     current(); await writeBunkerState(state, current, { accounts: existing ? accounts : [...accounts, pending] });
     await ensureBunkerDeploymentHistory(state, uncertain); current();
     await setActiveAccountId(state.accountId); current();

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatTokenUsd as formatUsd } from "../../utils/tokenDisplay";
 import { useState, useMemo, useCallback, useEffect } from "react";
 import {
   Box,
@@ -13,8 +14,6 @@ import {
   SliderTrack,
   SliderFilledTrack,
   SliderThumb,
-  Skeleton,
-  Image,
   useToast,
 } from "@chakra-ui/react";
 import { AlertTriangle } from "lucide-react";
@@ -38,25 +37,15 @@ import { base } from "viem/chains";
 
 const POLL_MS = 5_000;
 
-function formatUsd(value: number): string {
-  if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(2)}M`;
-  if (value >= 1_000) return `$${(value / 1_000).toFixed(2)}K`;
-  if (value >= 0.01) return `$${value.toFixed(2)}`;
-  if (value > 0) return `<$0.01`;
-  return `$0.00`;
-}
-
 function weiToUsd(wei: bigint | undefined, price: number | null): string | null {
   if (!wei || !price) return null;
   const num = parseFloat(formatUnits(wei, 18));
-  if (num === 0) return null;
   return formatUsd(num * price);
 }
 
 function fmtBal(wei: bigint | undefined, decimals = 4): string {
   if (!wei) return "0";
   const num = parseFloat(formatUnits(wei, 18));
-  if (num === 0) return "0";
   if (num < 0.0001) return "<0.0001";
   return num.toLocaleString(undefined, {
     minimumFractionDigits: decimals,

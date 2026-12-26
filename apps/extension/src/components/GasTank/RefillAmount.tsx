@@ -6,10 +6,6 @@ import { StickyActionBar } from "@/components/ui";
 import { Fuel, Row } from "./TankOverview";
 
 const options = ["0.50", "1.00", "Custom"] as const;
-const card = {
-  bg: "surface.raised", borderWidth: "1px", borderColor: "border.default",
-  borderRadius: "xl", overflow: "hidden",
-};
 
 export function RefillSetting({ amount, open }: { amount: string; open: () => void }) {
   return <Row showChevron title="Refill per transaction" end={"$" + amount} click={open} />;
@@ -74,7 +70,6 @@ export function RefillAmount({ amount, onSelect }: {
               isDisabled={saving} isInvalid={invalid} _placeholder={{ color: "fg.muted" }}
               onChange={event => {
                 setDraft(event.target.value.replace(",", "."));
-                setChoice("Custom");
                 setFailed(false);
               }} />
           </> : (

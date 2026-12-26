@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { source } from "../helpers/chromeSource";
 import test from "node:test";
 
-const CHROME_ROOT = new URL("../../src/chrome/", import.meta.url);
 const PROVIDER_MODULES = [
   "validation.ts",
   "limits.ts",
@@ -15,10 +14,6 @@ const PROVIDER_MODULES = [
   "metadataValidation.ts",
   "messageValidation.ts",
 ];
-
-async function source(path: string): Promise<string> {
-  return readFile(new URL(path, CHROME_ROOT), "utf8");
-}
 
 test("provider policy cannot acquire storage, network, or secret effects", async () => {
   for (const name of PROVIDER_MODULES) {

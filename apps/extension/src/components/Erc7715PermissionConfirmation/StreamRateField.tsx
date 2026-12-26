@@ -11,6 +11,58 @@ import {
 
 import type { StreamRateUnit } from "./streamRateUnit";
 
+export function PermissionAmountInput({
+  value,
+  disabled,
+  onValueChange,
+  usdEstimate,
+  layout,
+}: {
+  value: string;
+  disabled: boolean;
+  onValueChange: (value: string) => void;
+  usdEstimate: string | null;
+  layout: "periodic" | "single" | "stream";
+}) {
+  const inset = { periodic: "86px", single: "96px", stream: "110px" }[layout];
+  const maxWidth = { periodic: "78px", single: "88px", stream: "104px" }[layout];
+  return (
+    <InputGroup>
+      <Input
+        value={value}
+        inputMode="decimal"
+        isDisabled={disabled}
+        pr={usdEstimate ? inset : undefined}
+        fontSize="md"
+        fontWeight="600"
+        sx={{ fontVariantNumeric: "tabular-nums" }}
+        _disabled={{ cursor: "not-allowed" }}
+        onChange={(event) => onValueChange(event.target.value)}
+      />
+      {usdEstimate && (
+        <Box
+          maxW={maxWidth}
+          pointerEvents="none"
+          position="absolute"
+          right={layout === "single" ? 4 : 3}
+          top="50%"
+          transform="translateY(-50%)"
+          zIndex={1}
+        >
+          <Text
+            color="chart.numeric"
+            fontSize="xs"
+            fontWeight="600"
+            noOfLines={1}
+            textAlign="right"
+          >
+            {usdEstimate}
+          </Text>
+        </Box>
+      )}
+    </InputGroup>
+  );
+}
 export function StreamRateField({
   value,
   unit,
@@ -49,40 +101,13 @@ export function StreamRateField({
           <option value="day">Per day</option>
         </Select>
       </HStack>
-      <InputGroup>
-        <Input
-          value={value}
-          inputMode="decimal"
-          isDisabled={disabled}
-          pr={usdEstimate ? "110px" : undefined}
-          fontSize="md"
-          fontWeight="600"
-          sx={{ fontVariantNumeric: "tabular-nums" }}
-          _disabled={{ cursor: "not-allowed" }}
-          onChange={(event) => onValueChange(event.target.value)}
-        />
-        {usdEstimate && (
-          <Box
-            maxW="104px"
-            pointerEvents="none"
-            position="absolute"
-            right={3}
-            top="50%"
-            transform="translateY(-50%)"
-            zIndex={1}
-          >
-            <Text
-              color="chart.numeric"
-              fontSize="xs"
-              fontWeight="600"
-              noOfLines={1}
-              textAlign="right"
-            >
-              {usdEstimate}
-            </Text>
-          </Box>
-        )}
-      </InputGroup>
+      <PermissionAmountInput
+        layout="stream"
+        value={value}
+        disabled={disabled}
+        usdEstimate={usdEstimate}
+        onValueChange={onValueChange}
+      />
       {roundingMessage && (
         <Text
           mt={1.5}

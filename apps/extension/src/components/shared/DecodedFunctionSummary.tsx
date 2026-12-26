@@ -1,41 +1,12 @@
-import { Box, HStack, Text, VStack } from "@chakra-ui/react";
 import type { ReactNode } from "react";
+import { Box, Text, VStack } from "@chakra-ui/react";
+import { SummaryRow } from "@/components/shared/SummaryRow";
 
 import { AddressParam } from "@/components/decodedParams/AddressParam";
 import {
   appendTokenSymbol,
   formatTokenBaseUnits,
 } from "@/lib/tokenAmountFormat";
-
-function SummaryRow({
-  label,
-  children,
-  divider = true,
-}: {
-  label: string;
-  children: ReactNode;
-  divider?: boolean;
-}) {
-  return (
-    <HStack
-      minH="48px"
-      px={3}
-      py={2.5}
-      spacing={3}
-      justify="space-between"
-      borderTopWidth={divider ? "1px" : 0}
-      borderTopStyle="solid"
-      borderTopColor="border.subtle"
-    >
-      <Text color="fg.secondary" fontSize="xs" fontWeight="600" flexShrink={0}>
-        {label}
-      </Text>
-      <Box minW={0} textAlign="right">
-        {children}
-      </Box>
-    </HStack>
-  );
-}
 
 function formatNativeValue(value: string | undefined, symbol: string): string {
   if (!value) return `0 ${symbol}`;

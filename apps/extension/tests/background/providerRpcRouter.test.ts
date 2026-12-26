@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  BACKGROUND_PROVIDER_RPC_MESSAGE_TYPES,
   createBackgroundProviderRpcMessageRouter,
 } from "../../src/chrome/background/providerRpcRouter";
 
@@ -11,19 +10,17 @@ const sender = {
   origin: "https://dapp.example",
 } as chrome.runtime.MessageSender;
 
-test("provider RPC transport declares one unique route", () => {
-  assert.equal(
-    new Set(BACKGROUND_PROVIDER_RPC_MESSAGE_TYPES).size,
-    BACKGROUND_PROVIDER_RPC_MESSAGE_TYPES.length,
-  );
-});
-
-test("unauthorized RPC requests publish the exact durable rejection", async () => {
-  let forwarded = false;
+function capturePublication() {
   let finish!: (value: unknown) => void;
   const published = new Promise((resolve) => {
     finish = resolve;
   });
+  return { published, finish };
+}
+
+test("unauthorized RPC requests publish the exact durable rejection", async () => {
+  let forwarded = false;
+  const { published, finish } = capturePublication();
   const router = createBackgroundProviderRpcMessageRouter({
     authorizeConnectedDappRequest: async (received) => {
       assert.equal(received, sender);
@@ -47,10 +44,7 @@ test("unauthorized RPC requests publish the exact durable rejection", async () =
 });
 
 test("authorized RPC requests preserve origin, arguments, and durable success", async () => {
-  let finish!: (value: unknown) => void;
-  const published = new Promise((resolve) => {
-    finish = resolve;
-  });
+  const { published, finish } = capturePublication();
   const calls: unknown[][] = [];
   const router = createBackgroundProviderRpcMessageRouter({
     authorizeConnectedDappRequest: async () => ({
@@ -90,10 +84,7 @@ test("authorized RPC requests preserve origin, arguments, and durable success", 
 });
 
 test("safe-RPC failures become durable errors without opening a response channel", async () => {
-  let finish!: (value: unknown) => void;
-  const published = new Promise((resolve) => {
-    finish = resolve;
-  });
+  const { published, finish } = capturePublication();
   const router = createBackgroundProviderRpcMessageRouter({
     authorizeConnectedDappRequest: async () => ({
       authorized: true,

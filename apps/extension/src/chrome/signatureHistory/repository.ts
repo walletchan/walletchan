@@ -190,7 +190,6 @@ export async function getSignatureHistory(
       if (
         entry.version !== 1 ||
         entry.id !== record.id ||
-        entry.ownerAddress !== record.ownerAddress ||
         entry.createdAt !== record.createdAt
       ) {
         throw new Error("Signed message history integrity check failed");

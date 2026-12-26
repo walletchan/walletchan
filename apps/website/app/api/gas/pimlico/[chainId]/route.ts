@@ -1,3 +1,4 @@
+import { clientKey } from "../../../clientKey";
 import { NextRequest, NextResponse } from "next/server";
 import {
   parsePimlicoProxyEnvelope,
@@ -72,14 +73,6 @@ function logUpstreamDiagnostic(
         ? requestOperation.paymasterPostOpGasLimit
         : undefined,
   });
-}
-
-function clientKey(request: NextRequest): string {
-  return (
-    request.headers.get("x-vercel-forwarded-for") ||
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "unknown"
-  );
 }
 
 function consumeRateLimit(key: string, maximum: number): boolean {

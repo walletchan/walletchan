@@ -270,9 +270,6 @@ export default function PortfolioTabs({ address, activeAccount, accounts = EMPTY
         );
       if (!shouldRefreshBalances) return;
 
-      // Clear any pending refresh and schedule a new one.
-      // This ensures only one refresh fires even if multiple txHistoryUpdated
-      // messages arrive in quick succession (e.g., non-atomic batch).
       if (refreshTimer) clearTimeout(refreshTimer);
       refreshTimer = setTimeout(() => {
         refreshTimer = null;

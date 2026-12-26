@@ -11,34 +11,19 @@ const lookup: DescriptorLookup = {
   selector: "0xa9059cbb",
 };
 
-async function withoutConsole<T>(operation: () => Promise<T>): Promise<T> {
-  const originalLog = console.log;
-  const originalWarn = console.warn;
-  console.log = () => undefined;
-  console.warn = () => undefined;
-  try {
-    return await operation();
-  } finally {
-    console.log = originalLog;
-    console.warn = originalWarn;
-  }
-}
-
 test("a direct local descriptor wins without proxy RPC", async () => {
   const { resolveLocalDescriptor } = await import(
     "../../src/chrome/clearSigning/descriptorResolver"
   );
   const direct = { metadata: { contractName: "Direct" } };
   let proxyCalls = 0;
-  const result = await withoutConsole(() =>
-    resolveLocalDescriptor(lookup, {
-      fetchDescriptor: async () => direct,
-      resolveProxy: async () => {
-        proxyCalls += 1;
-        return null;
-      },
-    }),
-  );
+  const result = await resolveLocalDescriptor(lookup, {
+    fetchDescriptor: async () => direct,
+    resolveProxy: async () => {
+      proxyCalls += 1;
+      return null;
+    },
+  });
   assert.equal(result, direct);
   assert.equal(proxyCalls, 0);
 });
@@ -56,18 +41,16 @@ test("proxy fallback looks up implementation and extends a cloned deployment", a
     metadata: { contractName: "Implementation" },
   };
   const fetches: DescriptorLookup[] = [];
-  const result = await withoutConsole(() =>
-    resolveLocalDescriptor(lookup, {
-      fetchDescriptor: async (candidate) => {
-        fetches.push(candidate);
-        return candidate.address === PROXY ? null : implementationDescriptor;
-      },
-      resolveProxy: async () => ({
-        implementation: IMPLEMENTATION,
-        kind: "eip1967",
-      }),
+  const result = await resolveLocalDescriptor(lookup, {
+    fetchDescriptor: async (candidate) => {
+      fetches.push(candidate);
+      return candidate.address === PROXY ? null : implementationDescriptor;
+    },
+    resolveProxy: async () => ({
+      implementation: IMPLEMENTATION,
+      kind: "eip1967",
     }),
-  );
+  });
 
   assert.deepEqual(fetches, [lookup, { ...lookup, address: IMPLEMENTATION }]);
   assert.notEqual(result, implementationDescriptor);
@@ -107,26 +90,22 @@ test("proxy resolver or implementation failures remain a null descriptor", async
     "../../src/chrome/clearSigning/descriptorResolver"
   );
   assert.equal(
-    await withoutConsole(() =>
-      resolveLocalDescriptor(lookup, {
-        fetchDescriptor: async () => null,
-        resolveProxy: async () => {
-          throw new Error("RPC unavailable");
-        },
-      }),
-    ),
+    await resolveLocalDescriptor(lookup, {
+      fetchDescriptor: async () => null,
+      resolveProxy: async () => {
+        throw new Error("RPC unavailable");
+      },
+    }),
     null,
   );
   assert.equal(
-    await withoutConsole(() =>
-      resolveLocalDescriptor(lookup, {
-        fetchDescriptor: async () => null,
-        resolveProxy: async () => ({
-          implementation: IMPLEMENTATION,
-          kind: "safe",
-        }),
+    await resolveLocalDescriptor(lookup, {
+      fetchDescriptor: async () => null,
+      resolveProxy: async () => ({
+        implementation: IMPLEMENTATION,
+        kind: "safe",
       }),
-    ),
+    }),
     null,
   );
 });

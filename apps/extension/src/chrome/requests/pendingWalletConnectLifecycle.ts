@@ -21,10 +21,7 @@ import {
 } from "./pendingRequestLifecycle";
 import { terminalizeUnauthorizedPendingRequest } from "./pendingRequestTerminalization";
 import { runErc7715PermissionResolution } from "../erc7715/resolution";
-import {
-  runPendingRequestResolution,
-  type PendingRequestFamily,
-} from "./pendingRequestResolution";
+import { runPendingRequestResolution } from "./pendingRequestResolution";
 import {
   getWalletConnectPendingRequest,
   getWalletConnectPendingRequests,
@@ -73,11 +70,8 @@ function topicFromOrigin(origin: string): string | null {
 function expectedRouteKind(
   kind: PendingRequestLifecycleKind,
 ): WalletConnectPendingRequest["kind"] | null {
-  if (kind === "transaction") return "transaction";
-  if (kind === "signature") return "signature";
-  if (kind === "erc7715Permission") return "erc7715Permission";
   // Batch metadata also covers previously acknowledged bundles and split calls.
-  return null;
+  return kind === "batchTransaction" ? null : kind;
 }
 
 export async function validateWalletConnectPendingRequestAuthorization(
@@ -137,41 +131,6 @@ const terminalFailure = {
   code: 4100,
 };
 
-async function cancelClaimedPending<T extends PendingRequestLifecycleContext>({
-  family,
-  kind,
-  requestId,
-  topic,
-  routedIds,
-  getCurrent,
-  onCancelled,
-}: {
-  family: PendingRequestFamily;
-  kind: Exclude<PendingRequestLifecycleKind, "erc7715Permission">;
-  requestId: string;
-  topic: string;
-  routedIds: ReadonlySet<string>;
-  getCurrent: () => Promise<T | null>;
-  onCancelled: () => void;
-}): Promise<void> {
-  await runPendingRequestResolution({
-    family,
-    requestId,
-    action: "expire",
-    conflictResult: () => undefined,
-    resolve: async () => {
-      const current = await getCurrent();
-      if (!current || !matchesTopic(current, topic, routedIds)) return;
-      await terminalizeUnauthorizedPendingRequest(
-        kind,
-        current,
-        terminalFailure,
-      );
-      onCancelled();
-    },
-  });
-}
-
 export interface WalletConnectPendingCancellationSummary {
   transactions: number;
   signatures: number;
@@ -210,52 +169,34 @@ export async function cancelPendingRequestsForWalletConnectTopic(
       .map((route) => route.id),
   );
 
+  function cancelFamily<T extends PendingRequestLifecycleContext>(
+    kind: Exclude<PendingRequestLifecycleKind, "erc7715Permission">,
+    requests: T[],
+    getCurrent: (id: string) => Promise<T | null>,
+    counter: "transactions" | "signatures" | "batches",
+  ) {
+    return requests
+      .filter((pending) => matchesTopic(pending, topic, routedIds))
+      .map((pending) =>
+        runPendingRequestResolution({
+          family: kind,
+          requestId: pending.id,
+          action: "expire",
+          conflictResult: () => undefined,
+          resolve: async () => {
+            const current = await getCurrent(pending.id);
+            if (!current || !matchesTopic(current, topic, routedIds)) return;
+            await terminalizeUnauthorizedPendingRequest(kind, current, terminalFailure);
+            summary[counter] += 1;
+          },
+        }),
+      );
+  }
+
   await Promise.all([
-    ...transactions
-      .filter((pending) => matchesTopic(pending, topic, routedIds))
-      .map((pending) =>
-        cancelClaimedPending({
-          family: "transaction",
-          kind: "transaction",
-          requestId: pending.id,
-          topic,
-          routedIds,
-          getCurrent: () => getPendingTxRequestById(pending.id),
-          onCancelled: () => {
-            summary.transactions += 1;
-          },
-        }),
-      ),
-    ...signatures
-      .filter((pending) => matchesTopic(pending, topic, routedIds))
-      .map((pending) =>
-        cancelClaimedPending({
-          family: "signature",
-          kind: "signature",
-          requestId: pending.id,
-          topic,
-          routedIds,
-          getCurrent: () => getPendingSignatureRequestById(pending.id),
-          onCancelled: () => {
-            summary.signatures += 1;
-          },
-        }),
-      ),
-    ...batches
-      .filter((pending) => matchesTopic(pending, topic, routedIds))
-      .map((pending) =>
-        cancelClaimedPending({
-          family: "batchTransaction",
-          kind: "batchTransaction",
-          requestId: pending.id,
-          topic,
-          routedIds,
-          getCurrent: () => getPendingBatchTxRequestById(pending.id),
-          onCancelled: () => {
-            summary.batches += 1;
-          },
-        }),
-      ),
+    ...cancelFamily("transaction", transactions, getPendingTxRequestById, "transactions"),
+    ...cancelFamily("signature", signatures, getPendingSignatureRequestById, "signatures"),
+    ...cancelFamily("batchTransaction", batches, getPendingBatchTxRequestById, "batches"),
     ...permissions
       .filter((pending) => matchesTopic(pending, topic, routedIds))
       .map((pending) =>
@@ -310,7 +251,3 @@ export function resetPendingWalletConnectLifecycleForTests(): void {
   terminatingTopics.clear();
   topicTerminationEpochs.clear();
 }
-
-export const pendingWalletConnectLifecycleErrors = {
-  sessionEnded: SESSION_ENDED_ERROR,
-} as const;

@@ -132,13 +132,7 @@ function normalize(input: AbiParameter, value: unknown): unknown {
       }
       return obj;
     }
-    if (Array.isArray(value)) {
-      const obj: Record<string, unknown> = {};
-      components.forEach((comp, i) => {
-        obj[comp.name || String(i)] = normalize(comp, (value as unknown[])[i]);
-      });
-      return obj;
-    }
+    if (Array.isArray(value)) return zipInputs(components, value);
     return value;
   }
 

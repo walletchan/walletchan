@@ -41,10 +41,9 @@ export async function addLedgerAccounts(input: {
       throw new Error("Select between 1 and 20 Ledger accounts.");
     }
     const accounts = await getAccounts();
-    const existingAddresses = new Set(
+    const seenAddresses = new Set(
       accounts.filter((account) => account.type !== "impersonator").map((account) => account.address.toLowerCase()),
     );
-    const selectedAddresses = new Set<string>();
     const created = input.addresses.map((entry): LedgerAccount => {
       if (!isAddress(entry.address) || !isValidBip32Path(entry.hdPath)) {
         throw new Error("Invalid Ledger account details.");
@@ -54,10 +53,10 @@ export async function addLedgerAccounts(input: {
       }
       const checksummedAddress = getAddress(entry.address);
       const normalized = normalizeEvmAccountAddress(checksummedAddress);
-      if (existingAddresses.has(normalized) || selectedAddresses.has(normalized)) {
+      if (seenAddresses.has(normalized)) {
         throw new Error(`${checksummedAddress} is already in this wallet.`);
       }
-      selectedAddresses.add(normalized);
+      seenAddresses.add(normalized);
       return {
         id: crypto.randomUUID(), type: "ledger", address: checksummedAddress, deviceId,
         hdPath: entry.hdPath, hdIndex: entry.hdIndex,

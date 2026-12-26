@@ -107,16 +107,9 @@ const erc7715Resolution = await import(
   "../../src/chrome/erc7715/resolution"
 );
 
-function transaction(id: string, origin: string, tabId = 7) {
+function requestContext(id: string, origin: string, tabId = 7) {
   return {
     id,
-    tx: {
-      from: "0x0000000000000000000000000000000000000001",
-      to: "0x0000000000000000000000000000000000000002",
-      value: "0x0",
-      data: "0x",
-      chainId: 1,
-    },
     origin,
     senderOrigin: origin,
     tabId,
@@ -130,20 +123,23 @@ function transaction(id: string, origin: string, tabId = 7) {
   };
 }
 
+function transaction(id: string, origin: string, tabId = 7) {
+  return {
+    ...requestContext(id, origin, tabId),
+    tx: {
+      from: "0x0000000000000000000000000000000000000001",
+      to: "0x0000000000000000000000000000000000000002",
+      value: "0x0",
+      data: "0x",
+      chainId: 1,
+    },
+  };
+}
+
 function signature(id: string, origin: string, tabId = 7) {
   return {
-    id,
+    ...requestContext(id, origin, tabId),
     signature: { method: "personal_sign", params: [], chainId: 1 },
-    origin,
-    senderOrigin: origin,
-    tabId,
-    frameId: 0,
-    favicon: null,
-    chainName: "Ethereum",
-    timestamp: Date.now(),
-    accountId: "account-1",
-    accountAddress: "0x0000000000000000000000000000000000000001",
-    accountType: "privateKey" as const,
   };
 }
 
@@ -170,18 +166,10 @@ function pendingForFinalEffectRoute(
   const transport = walletConnect
     ? { origin: `walletconnect:${walletConnect.topic}`, walletConnect }
     : { origin, senderOrigin: origin, tabId: 7, frameId: 0 };
-  if (route.kind === "transaction") {
+  if (route.kind !== "batchTransaction") {
+    const createRequest = route.kind === "transaction" ? transaction : signature;
     return {
-      ...transaction(id, transport.origin),
-      ...transport,
-      accountType: route.accountType,
-      bankrCredentialTag:
-        route.accountType === "bankr" ? bankrCredentialTag : undefined,
-    };
-  }
-  if (route.kind === "signature") {
-    return {
-      ...signature(id, transport.origin),
+      ...createRequest(id, transport.origin),
       ...transport,
       accountType: route.accountType,
       bankrCredentialTag:
@@ -253,6 +241,29 @@ afterEach(() => {
   tabReadGates.clear();
 });
 
+function approvalContext(id: string, origin: string, timestamp: number) {
+  return {
+    id, origin, senderOrigin: origin, tabId: 7, frameId: 0, favicon: null,
+    chainName: "Ethereum", chainId: 1, timestamp, accountId: "account-1",
+    accountAddress: "0x0000000000000000000000000000000000000001",
+    accountType: "privateKey" as const,
+  };
+}
+
+function batchRequest(id: string, origin: string, timestamp = Date.now()) {
+  return {
+    ...approvalContext(id, origin, timestamp),
+    params: { version: "2.0.0", chainId: "0x1", calls: [] },
+  };
+}
+
+function permissionRequest(id: string, origin: string, timestamp = Date.now()) {
+  return {
+    ...approvalContext(id, origin, timestamp),
+    request: {}, permissionType: "native-token-stream", caveats: [],
+  };
+}
+
 test("saving new prompts preserves every aged pending request", async () => {
   const origin = "https://app.example";
   const otherOrigin = "https://other.example";
@@ -266,23 +277,7 @@ test("saving new prompts preserves every aged pending request", async () => {
   store.pendingSignatureRequests = [
     { ...signature("sig-aged", origin), timestamp: agedAt },
   ];
-  store.pendingBatchTxRequests = [
-    {
-      id: "batch-aged",
-      params: { version: "2.0.0", chainId: "0x1", calls: [] },
-      origin,
-      senderOrigin: origin,
-      tabId: 7,
-      frameId: 0,
-      favicon: null,
-      chainName: "Ethereum",
-      chainId: 1,
-      timestamp: agedAt,
-      accountId: "account-1",
-      accountAddress: "0x0000000000000000000000000000000000000001",
-      accountType: "privateKey",
-    },
-  ];
+  store.pendingBatchTxRequests = [batchRequest("batch-aged", origin, agedAt)];
   store.pendingDappConnectionRequests = [{
     id: "connect-aged",
     origin,
@@ -316,23 +311,7 @@ test("saving new prompts preserves every aged pending request", async () => {
     favicon: null,
     timestamp: agedAt,
   }];
-  store.pendingErc7715PermissionRequests = [{
-    id: "permission-aged",
-    origin,
-    senderOrigin: origin,
-    tabId: 7,
-    frameId: 0,
-    favicon: null,
-    chainName: "Ethereum",
-    chainId: 1,
-    timestamp: agedAt,
-    request: {},
-    permissionType: "native-token-stream",
-    caveats: [],
-    accountId: "account-1",
-    accountAddress: "0x0000000000000000000000000000000000000001",
-    accountType: "privateKey",
-  }];
+  store.pendingErc7715PermissionRequests = [permissionRequest("permission-aged", origin, agedAt)];
 
   await pendingTxStorage.savePendingTxRequest(transaction("tx-new", origin));
   await pendingSignatureStorage.savePendingSignatureRequest(
@@ -367,34 +346,21 @@ test("saving new prompts preserves every aged pending request", async () => {
     timestamp: Date.now(),
   });
 
-  assert.deepEqual(
-    store.pendingTxRequests.map((request: { id: string }) => request.id),
-    ["tx-aged", "tx-new"],
-  );
-  assert.deepEqual(
-    store.pendingSignatureRequests.map((request: { id: string }) => request.id),
-    ["sig-aged", "sig-new"],
-  );
-  assert.deepEqual(
-    store.pendingBatchTxRequests.map((request: { id: string }) => request.id),
-    ["batch-aged", "batch-new"],
-  );
-  assert.deepEqual(
-    store.pendingDappConnectionRequests.map((request: { id: string }) => request.id),
-    ["connect-aged", "connect-new"],
-  );
-  assert.deepEqual(
-    store.pendingAddChainRequests.map((request: { id: string }) => request.id),
-    ["add-aged", "add-new"],
-  );
-  assert.deepEqual(
-    store.pendingWatchAssetRequests.map((request: { id: string }) => request.id),
-    ["watch-aged", "watch-new"],
-  );
-  assert.deepEqual(
-    store.pendingErc7715PermissionRequests.map((request: { id: string }) => request.id),
-    ["permission-aged", "permission-new"],
-  );
+  for (const [queue, prefix] of [
+    ["pendingTxRequests", "tx"],
+    ["pendingSignatureRequests", "sig"],
+    ["pendingBatchTxRequests", "batch"],
+    ["pendingDappConnectionRequests", "connect"],
+    ["pendingAddChainRequests", "add"],
+    ["pendingWatchAssetRequests", "watch"],
+    ["pendingErc7715PermissionRequests", "permission"],
+  ] as const) {
+    assert.deepEqual(
+      store[queue].map((request: { id: string }) => request.id),
+      [`${prefix}-aged`, `${prefix}-new`],
+      queue,
+    );
+  }
   assert.equal(store["txResult:tx-aged"], undefined);
   assert.equal(store["sigResult:sig-aged"], undefined);
   assert.equal(store["batchTxAck:batch-aged"], undefined);
@@ -407,38 +373,8 @@ test("revoking one exact origin cancels all of its approval families only", asyn
   const otherTx = transaction("tx-other", otherOrigin, 8);
   const ownSig = signature("sig-own", origin);
   const otherSig = signature("sig-other", otherOrigin, 8);
-  const batch = {
-    id: "batch-own",
-    params: { version: "2.0.0", chainId: "0x1", calls: [] },
-    origin,
-    senderOrigin: origin,
-    tabId: 7,
-    frameId: 0,
-    favicon: null,
-    chainName: "Ethereum",
-    chainId: 1,
-    timestamp: Date.now(),
-    accountId: "account-1",
-    accountAddress: ownTx.accountAddress,
-    accountType: "privateKey",
-  };
-  const permission = {
-    id: "permission-own",
-    origin,
-    senderOrigin: origin,
-    tabId: 7,
-    frameId: 0,
-    favicon: null,
-    chainName: "Ethereum",
-    chainId: 1,
-    timestamp: Date.now(),
-    request: {},
-    permissionType: "native-token-stream",
-    caveats: [],
-    accountId: "account-1",
-    accountAddress: ownTx.accountAddress,
-    accountType: "privateKey",
-  };
+  const batch = batchRequest("batch-own", origin);
+  const permission = permissionRequest("permission-own", origin);
   store.pendingTxRequests = [ownTx, otherTx];
   store.pendingSignatureRequests = [ownSig, otherSig];
   store.pendingBatchTxRequests = [batch];
@@ -529,20 +465,11 @@ test("a completed revoke still invalidates an authorization read already in flig
 });
 
 for (const route of finalEffectRoutes) {
-  test(`${route.name}: revoke while final removal is held produces zero effect`, async () => {
-    const origin = "https://final-effect.example";
-    const id = `revoke-${route.kind}-${route.accountType}`;
-    tabUrls.set(7, `${origin}/confirm`);
-    store.dappPermissions = {
-      [origin]: {
-        origin,
-        hostname: "final-effect.example",
-        approvedAt: 1,
-        lastConnectedAt: 1,
-      },
-    };
-    const pending = pendingForFinalEffectRoute(route, id, origin);
-    const removePending = storeFinalEffectPending(route.kind, pending);
+  function beginGatedConfirmation(
+    id: string,
+    pending: ReturnType<typeof pendingForFinalEffectRoute>,
+    removePending: ReturnType<typeof storeFinalEffectPending>,
+  ) {
     let releaseRemoval!: () => void;
     const removalGate = new Promise<void>((resolve) => {
       releaseRemoval = resolve;
@@ -566,6 +493,24 @@ for (const route of finalEffectRoutes) {
         return authorization;
       },
     });
+    return { releaseRemoval, confirm, effects: () => effects };
+  }
+
+  test(`${route.name}: revoke while final removal is held produces zero effect`, async () => {
+    const origin = "https://final-effect.example";
+    const id = `revoke-${route.kind}-${route.accountType}`;
+    tabUrls.set(7, `${origin}/confirm`);
+    store.dappPermissions = {
+      [origin]: {
+        origin,
+        hostname: "final-effect.example",
+        approvedAt: 1,
+        lastConnectedAt: 1,
+      },
+    };
+    const pending = pendingForFinalEffectRoute(route, id, origin);
+    const removePending = storeFinalEffectPending(route.kind, pending);
+    const { releaseRemoval, confirm, effects } = beginGatedConfirmation(id, pending, removePending);
     await new Promise<void>((resolve) => setImmediate(resolve));
 
     lifecycle.beginDappOriginRevocation(origin);
@@ -575,7 +520,7 @@ for (const route of finalEffectRoutes) {
 
     const result = await confirm;
     assert.equal(result.authorized, false);
-    assert.equal(effects, 0);
+    assert.equal(effects(), 0);
   });
 
   test(`${route.name}: WalletConnect termination while final removal is held produces zero effect`, async () => {
@@ -607,29 +552,7 @@ for (const route of finalEffectRoutes) {
         },
       };
     }
-    let releaseRemoval!: () => void;
-    const removalGate = new Promise<void>((resolve) => {
-      releaseRemoval = resolve;
-    });
-    let effects = 0;
-
-    const confirm = resolution.runPendingRequestResolution({
-      family: route.family,
-      requestId: id,
-      action: "confirm",
-      conflictResult: () => ({ authorized: false as const, error: "conflict" }),
-      resolve: async () => {
-        await removalGate;
-        await removePending();
-        const authorization =
-          await lifecycle.enforcePendingRequestAuthorizationAtConfirmation(
-            route.kind,
-            pending,
-          );
-        if (authorization.authorized) effects += 1;
-        return authorization;
-      },
-    });
+    const { releaseRemoval, confirm, effects } = beginGatedConfirmation(id, pending, removePending);
     await new Promise<void>((resolve) => setImmediate(resolve));
 
     await walletConnectLifecycle.cancelPendingRequestsForWalletConnectTopic(
@@ -639,9 +562,37 @@ for (const route of finalEffectRoutes) {
 
     const result = await confirm;
     assert.equal(result.authorized, false);
-    assert.equal(effects, 0);
+    assert.equal(effects(), 0);
   });
 }
+
+const makeEntry = (
+  bundleId: string,
+  origin: string,
+  transport:
+    | { tabId: number; senderOrigin: string }
+    | { walletConnect: { topic: string; requestId: number; method: string } },
+) => ({
+  txId: `${bundleId}:0`,
+  tx: {
+    from: "0x0000000000000000000000000000000000000001",
+    to: "0x0000000000000000000000000000000000000002",
+    value: "0x0",
+    data: "0x",
+    chainId: 1,
+  },
+  origin,
+  favicon: null,
+  addedAt: Date.now(),
+  source: {
+    kind: "wallet_sendCalls" as const,
+    bundleId,
+    callIndex: 0,
+    totalCalls: 1,
+  },
+  frameId: 0,
+  ...transport,
+});
 
 test("cross-dapp commit rejects origin A revoked while origin B is still awaiting", async () => {
   const originA = "https://a.example";
@@ -662,39 +613,16 @@ test("cross-dapp commit rejects origin A revoked while origin B is still awaitin
       lastConnectedAt: 1,
     },
   };
-  const entry = (
-    bundleId: string,
-    origin: string,
-    tabId: number,
-  ) => ({
-    txId: `${bundleId}:0`,
-    tx: {
-      from: "0x0000000000000000000000000000000000000001",
-      to: "0x0000000000000000000000000000000000000002",
-      value: "0x0",
-      data: "0x",
-      chainId: 1,
-    },
-    origin,
-    favicon: null,
-    addedAt: Date.now(),
-    source: {
-      kind: "wallet_sendCalls" as const,
-      bundleId,
-      callIndex: 0,
-      totalCalls: 1,
-    },
-    tabId,
-    frameId: 0,
-    senderOrigin: origin,
-  });
   const batch = {
     fromAddress: "0x0000000000000000000000000000000000000001",
     chainId: 1,
     chainName: "Ethereum",
     accountType: "privateKey" as const,
     accountId: "account-1",
-    entries: [entry("bundle-a", originA, 7), entry("bundle-b", originB, 8)],
+    entries: [
+      makeEntry("bundle-a", originA, { tabId: 7, senderOrigin: originA }),
+      makeEntry("bundle-b", originB, { tabId: 8, senderOrigin: originB }),
+    ],
     createdAt: Date.now(),
   };
   store.crossDappBatch = batch;
@@ -724,13 +652,11 @@ test("cross-dapp commit rejects origin A revoked while origin B is still awaitin
   const prepared = await authorization;
   assert.equal(prepared.authorized, true);
   let effects = 0;
-  if (prepared.authorized) {
-    const committed = prepared.commit();
-    if (committed.authorized) {
-      effects += 1;
-    } else {
-      await committed.terminalize();
-    }
+  const committed = prepared.commit();
+  if (committed.authorized) {
+    effects += 1;
+  } else {
+    await committed.terminalize();
   }
 
   assert.equal(effects, 0);
@@ -745,33 +671,6 @@ test("cross-dapp commit rejects origin A revoked while origin B is still awaitin
 });
 
 test("cross-dapp cancellation removes only the exact origin or WalletConnect topic", async () => {
-  const makeEntry = (
-    bundleId: string,
-    origin: string,
-    transport:
-      | { tabId: number; senderOrigin: string }
-      | { walletConnect: { topic: string; requestId: number; method: string } },
-  ) => ({
-    txId: `${bundleId}:0`,
-    tx: {
-      from: "0x0000000000000000000000000000000000000001",
-      to: "0x0000000000000000000000000000000000000002",
-      value: "0x0",
-      data: "0x",
-      chainId: 1,
-    },
-    origin,
-    favicon: null,
-    addedAt: Date.now(),
-    source: {
-      kind: "wallet_sendCalls" as const,
-      bundleId,
-      callIndex: 0,
-      totalCalls: 1,
-    },
-    frameId: 0,
-    ...transport,
-  });
   const origin = "https://kept-by-topic.example";
   const batch = {
     fromAddress: "0x0000000000000000000000000000000000000001",
@@ -852,23 +751,7 @@ test("an ERC-7715 revoke during local signing prevents grant publication", async
       lastConnectedAt: 1,
     },
   };
-  const pending = {
-    id: "permission-sign-race",
-    origin,
-    senderOrigin: origin,
-    tabId: 7,
-    frameId: 0,
-    favicon: null,
-    chainName: "Ethereum",
-    chainId: 1,
-    timestamp: Date.now(),
-    request: {},
-    permissionType: "native-token-stream",
-    caveats: [],
-    accountId: "account-1",
-    accountAddress: "0x0000000000000000000000000000000000000001",
-    accountType: "privateKey",
-  };
+  const pending = permissionRequest("permission-sign-race", origin);
   store.pendingErc7715PermissionRequests = [pending];
 
   assert.deepEqual(
@@ -901,35 +784,9 @@ test("an ERC-7715 revoke during local signing prevents grant publication", async
   );
 });
 
-test("ERC-7715 confirmation claimed before revoke cannot publish after signing", async () => {
-  const origin = "https://erc-final.example";
-  tabUrls.set(7, `${origin}/`);
-  store.dappPermissions = {
-    [origin]: {
-      origin,
-      hostname: "erc-final.example",
-      approvedAt: 1,
-      lastConnectedAt: 1,
-    },
-  };
-  const pending = {
-    id: "erc-final-revoke",
-    origin,
-    senderOrigin: origin,
-    tabId: 7,
-    frameId: 0,
-    favicon: null,
-    chainName: "Ethereum",
-    chainId: 1,
-    timestamp: Date.now(),
-    request: {},
-    permissionType: "native-token-stream",
-    caveats: [],
-    accountId: "account-1",
-    accountAddress: "0x0000000000000000000000000000000000000001",
-    accountType: "privateKey",
-  };
-  store.pendingErc7715PermissionRequests = [pending];
+function startGatedGrant(
+  pending: Parameters<typeof lifecycle.enforcePendingRequestAuthorizationAtConfirmation>[1],
+) {
   let releaseSigning!: () => void;
   const signingGate = new Promise<void>((resolve) => {
     releaseSigning = resolve;
@@ -950,6 +807,23 @@ test("ERC-7715 confirmation claimed before revoke cannot publish after signing",
         : { success: false, error: authorization.error };
     },
   );
+  return { grant, releaseSigning, published: () => grantsPublished };
+}
+
+test("ERC-7715 confirmation claimed before revoke cannot publish after signing", async () => {
+  const origin = "https://erc-final.example";
+  tabUrls.set(7, `${origin}/`);
+  store.dappPermissions = {
+    [origin]: {
+      origin,
+      hostname: "erc-final.example",
+      approvedAt: 1,
+      lastConnectedAt: 1,
+    },
+  };
+  const pending = permissionRequest("erc-final-revoke", origin);
+  store.pendingErc7715PermissionRequests = [pending];
+  const { grant, releaseSigning, published } = startGatedGrant(pending);
   await new Promise<void>((resolve) => setImmediate(resolve));
 
   lifecycle.beginDappOriginRevocation(origin);
@@ -958,7 +832,7 @@ test("ERC-7715 confirmation claimed before revoke cannot publish after signing",
   releaseSigning();
 
   assert.equal((await grant).success, false);
-  assert.equal(grantsPublished, 0);
+  assert.equal(published(), 0);
 });
 
 test("ERC-7715 confirmation claimed before WalletConnect termination cannot publish after signing", async () => {
@@ -980,7 +854,7 @@ test("ERC-7715 confirmation claimed before WalletConnect termination cannot publ
     caveats: [],
     accountId: "account-1",
     accountAddress: "0x0000000000000000000000000000000000000001",
-    accountType: "privateKey",
+    accountType: "privateKey" as const,
   };
   store.pendingErc7715PermissionRequests = [pending];
   store.walletConnectPendingRequests = {
@@ -993,26 +867,7 @@ test("ERC-7715 confirmation claimed before WalletConnect termination cannot publ
       timestamp: Date.now(),
     },
   };
-  let releaseSigning!: () => void;
-  const signingGate = new Promise<void>((resolve) => {
-    releaseSigning = resolve;
-  });
-  let grantsPublished = 0;
-  const grant = erc7715Resolution.runErc7715PermissionResolution(
-    pending.id,
-    async () => {
-      await signingGate;
-      const authorization =
-        await lifecycle.enforcePendingRequestAuthorizationAtConfirmation(
-          "erc7715Permission",
-          pending,
-        );
-      if (authorization.authorized) grantsPublished += 1;
-      return authorization.authorized
-        ? { success: true, result: [] }
-        : { success: false, error: authorization.error };
-    },
-  );
+  const { grant, releaseSigning, published } = startGatedGrant(pending);
   await new Promise<void>((resolve) => setImmediate(resolve));
 
   const disconnect =
@@ -1022,7 +877,7 @@ test("ERC-7715 confirmation claimed before WalletConnect termination cannot publ
 
   const [grantResult] = await Promise.all([grant, disconnect]);
   assert.equal(grantResult.success, false);
-  assert.equal(grantsPublished, 0);
+  assert.equal(published(), 0);
 });
 
 test("WalletConnect disconnect cancels only its topic and drops routes only after confirmation", async () => {

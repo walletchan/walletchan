@@ -1,3 +1,4 @@
+import { isExecutionPending } from "./proposalStatus";
 import { isTransactionBroadcastRejected } from "../localSigning/broadcastRejection";
 import { ensureGridPlusSigningSession } from "../gridplus/client";
 import { signAndBroadcastGridPlusTransaction } from "../gridplus/signing";
@@ -31,7 +32,7 @@ import { buildSafeExecutionData } from "./executionData";
 import type { SafeProposalRecord } from "./types";
 import { writeResultToStorage } from "../transactions/runtime";
 import { updateBundleStatus } from "../bundleStatusStorage";
-import { BUNDLE_STATUS } from "../erc5792Types";
+import { BUNDLE_STATUS, type BundleReceipt } from "../erc5792Types";
 import { notifySafeExecutionResult } from "./notifications";
 import {
   enforceSafeExecutionSimulation,
@@ -224,57 +225,33 @@ export async function executeSafeProposal(input: {
       }));
       await ensureSafeExecutorHistory(prepared, true);
     };
-    const result = account.type === "ledger" || account.type === "keycardShell"
-      ? await (async () => {
-          const nonce = await getNextNonce(account.address, proposal.chainId);
-          hardwareNonceReserved = true;
-          return signAndBroadcastLedgerTransaction({
-            opId: `safe-execution:${proposal.id}`,
-            account,
-            tx: {
-              ...transaction,
-              nonce,
-            },
-            gasOverrides: gas
-              ? {
-                  gasLimit: gas.gas,
-                  maxFeePerGas: gas.maxFeePerGas,
-                  maxPriorityFeePerGas: gas.maxPriorityFeePerGas,
-                }
-              : undefined,
-            beforeBroadcast,
-          });
-        })()
-      : account.type === "trezor" || account.type === "gridplus"
-        ? await (async () => {
-            const nonce = await getNextNonce(account.address, proposal.chainId);
-            hardwareNonceReserved = true;
-            const signerInput = {
-              opId: createTrezorOperationId(),
-              tx: {
-                ...transaction,
-                nonce,
-              },
-              gasOverrides: gas
-                ? {
-                    gasLimit: gas.gas,
-                    maxFeePerGas: gas.maxFeePerGas,
-                    maxPriorityFeePerGas: gas.maxPriorityFeePerGas,
-                  }
-                : undefined,
-              beforeBroadcast,
-            };
-            return account.type === "gridplus"
-              ? signAndBroadcastGridPlusTransaction({ ...signerInput, account })
-              : signAndBroadcastTrezorTransaction({ ...signerInput, account });
-          })()
-      : await signAndBroadcastTransaction(
-          key!,
-          transaction,
-          rpcUrl,
-          undefined,
-          beforeBroadcast,
-        );
+    let result;
+    if (account.type === "ledger" || account.type === "keycardShell" ||
+        account.type === "trezor" || account.type === "gridplus") {
+      const nonce = await getNextNonce(account.address, proposal.chainId);
+      hardwareNonceReserved = true;
+      const signerInput = {
+        opId: account.type === "ledger" || account.type === "keycardShell"
+          ? `safe-execution:${proposal.id}`
+          : createTrezorOperationId(),
+        tx: { ...transaction, nonce },
+        gasOverrides: gas
+          ? {
+              gasLimit: gas.gas,
+              maxFeePerGas: gas.maxFeePerGas,
+              maxPriorityFeePerGas: gas.maxPriorityFeePerGas,
+            }
+          : undefined,
+        beforeBroadcast,
+      };
+      result = account.type === "ledger" || account.type === "keycardShell"
+        ? await signAndBroadcastLedgerTransaction({ ...signerInput, account })
+        : account.type === "gridplus"
+          ? await signAndBroadcastGridPlusTransaction({ ...signerInput, account })
+          : await signAndBroadcastTrezorTransaction({ ...signerInput, account });
+    } else {
+      result = await signAndBroadcastTransaction(key!, transaction, rpcUrl, undefined, beforeBroadcast);
+    }
     if (!/^0x[0-9a-fA-F]{64}$/.test(result.txHash)) {
       throw new Error("Executor returned an invalid transaction hash");
     }
@@ -331,6 +308,35 @@ export async function executeSafeProposal(input: {
 export { buildSafeExecutionData } from "./executionData";
 export { validateSafeGasOverrides } from "./executionGas";
 
+export async function publishSafeExecutionResult(
+  proposal: SafeProposalRecord,
+  updated: SafeProposalRecord,
+  state: "executed" | "failed",
+  txHash: SafeProposalRecord["transactionHash"],
+  bundleReceipt: () => BundleReceipt,
+  bundleError?: string,
+) {
+  const { route } = proposal;
+  if ((route.kind === "injected" || route.kind === "walletConnect") && !route.detachedAt && route.requestId) {
+    await writeResultToStorage(`txResult:${route.requestId}`, state === "executed"
+      ? { success: true, txHash }
+      : { success: false, error: "Safe execution reverted" });
+  }
+  if (route.kind === "erc5792" && route.bundleId) {
+    await updateBundleStatus(route.bundleId, {
+      status: state === "executed" ? BUNDLE_STATUS.CONFIRMED : BUNDLE_STATUS.REVERTED,
+      txHash,
+      completedAt: Date.now(),
+      receipts: [bundleReceipt()],
+      ...(bundleError ? { error: bundleError } : {}),
+    });
+  }
+  if (state === "executed") await settleCompetingSafeProposals(updated);
+  if (proposal.confirmations.some((confirmation) => !!confirmation.accountId)) {
+    await notifySafeExecutionResult({ proposalId: proposal.id, state });
+  }
+}
+
 export async function reconcileSafeExecution(id: string): Promise<SafeProposalRecord> {
   let proposal = await getSafeProposal(id);
   if (!proposal) throw new Error("Safe proposal not found");
@@ -372,34 +378,18 @@ export async function reconcileSafeExecution(id: string): Promise<SafeProposalRe
     const state = receipt.status === "success" ? "executed" : "failed";
     const executionAt = proposal.executionAt ?? await resolveSafeExecutionTime({ chainId: proposal.chainId, blockNumber: receipt.blockNumber, client });
     const updated = await updateSafeProposal(id, (record) => ({ ...record, state, executionAt, serializedExecution: undefined, executionPreparedAt: undefined, error: state === "failed" ? "Safe execution reverted" : undefined, updatedAt: Date.now() }));
-    if ((proposal.route.kind === "injected" || proposal.route.kind === "walletConnect") && !proposal.route.detachedAt && proposal.route.requestId) {
-      await writeResultToStorage(`txResult:${proposal.route.requestId}`, state === "executed" ? { success: true, txHash: proposal.transactionHash } : { success: false, error: "Safe execution reverted" });
-    }
-    if (proposal.route.kind === "erc5792" && proposal.route.bundleId) {
-      await updateBundleStatus(proposal.route.bundleId, {
-        status: state === "executed" ? BUNDLE_STATUS.CONFIRMED : BUNDLE_STATUS.REVERTED,
-        txHash: proposal.transactionHash,
-        completedAt: Date.now(),
-        receipts: [{
-          status: receipt.status === "success" ? "0x1" : "0x0",
-          blockHash: receipt.blockHash,
-          blockNumber: toHex(receipt.blockNumber),
-          gasUsed: toHex(receipt.gasUsed),
-          transactionHash: receipt.transactionHash,
-          logs: receipt.logs.map((log) => ({
-            address: log.address as `0x${string}`,
-            topics: [...log.topics] as `0x${string}`[],
-            data: log.data,
-          })),
-        }],
-      });
-    }
-    if (state === "executed") {
-      await settleCompetingSafeProposals(updated);
-    }
-    if (proposal.confirmations.some((confirmation) => !!confirmation.accountId)) {
-      await notifySafeExecutionResult({ proposalId: proposal.id, state });
-    }
+    await publishSafeExecutionResult(proposal, updated, state, proposal.transactionHash, () => ({
+      status: receipt.status === "success" ? "0x1" : "0x0",
+      blockHash: receipt.blockHash,
+      blockNumber: toHex(receipt.blockNumber),
+      gasUsed: toHex(receipt.gasUsed),
+      transactionHash: receipt.transactionHash,
+      logs: receipt.logs.map((log) => ({
+        address: log.address as `0x${string}`,
+        topics: [...log.topics] as `0x${string}`[],
+        data: log.data,
+      })),
+    }));
     return updated;
   }
   const live = await verifySafeOnchainState({
@@ -448,11 +438,6 @@ export async function reconcileSafeExecution(id: string): Promise<SafeProposalRe
     });
   }
   return proposal;
-}
-
-function isExecutionPending(proposal: SafeProposalRecord): boolean {
-  return (!!proposal.transactionHash || !!proposal.userOperationHash) &&
-    (proposal.state === "executing" || proposal.state === "ambiguous");
 }
 
 export function startSafeExecutionReconciliation(id: string): void {

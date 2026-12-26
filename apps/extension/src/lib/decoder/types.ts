@@ -4,23 +4,8 @@ export type DecodeBytesParamResult = {
   decoded: DecodeRecursiveResult;
 };
 
-export type DecodeTupleParamResult =
-  | {
-      name: string;
-      baseType: string;
-      type: string;
-      rawValue: any;
-      value: DecodeParamTypesResult;
-    }[]
-  | null;
-
-export type DecodeArrayParamResult = {
-  name: string;
-  baseType: string;
-  type: string;
-  rawValue: any;
-  value: DecodeParamTypesResult;
-}[];
+export type DecodeTupleParamResult = Arg[] | null;
+export type DecodeArrayParamResult = Arg[];
 
 export interface ParsedTransaction extends TransactionDescription {
   txType?: "safeMultiSend" | "7821Execute" | "utf8TextMessage";

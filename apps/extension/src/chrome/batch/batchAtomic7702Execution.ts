@@ -1,3 +1,4 @@
+import { batchChainMetadata } from "./batchChainMetadata";
 import { isTransactionBroadcastRejected } from "../localSigning/broadcastRejection";
 import { eoaExecutionSigner, type EoaSigningMaterial } from "../eoaExecution/signer";
 /** Atomic EIP-7702 + ERC-7821 local batch execution. */
@@ -61,19 +62,13 @@ export async function processAtomic7702LocalBatch(
     return { success: false, error: message };
   }
   const rpcUrl = resolvedChain?.rpcUrl;
-  const customChainMeta = resolvedChain?.isCustom
-    ? {
-        name: resolvedChain.name,
-        nativeCurrency: resolvedChain.nativeCurrency,
-        explorer: resolvedChain.explorer || undefined,
-      }
-    : undefined;
+  const customChainMeta = batchChainMetadata(resolvedChain);
 
   const displayName = functionNames?.length
     ? `Batch: ${functionNames.join(", ")}`
     : `Batch (${calls.length} calls)`;
 
-  let outerBatchTx: ReturnType<typeof omitOuterValueForEip7702> | null = null;
+  let outerBatchTx: ReturnType<typeof omitOuterValueForEip7702>;
   try {
     // ERC-7821 calldata, target = the EOA itself (which becomes a smart account
     // for the duration of this tx via the 7702 delegation designator).
@@ -122,10 +117,6 @@ export async function processAtomic7702LocalBatch(
   let reserved: number | undefined;
   let submittedHash: string | undefined;
   try {
-    if (!outerBatchTx) {
-      throw new Error("Failed to encode batch transaction");
-    }
-
     // Reserve the nonce for our tx. If we also need to bundle an authorization,
     // that auth must reference EOA.nonce AFTER this tx is included — which is
     // txNonce + 1 (the EOA's nonce is bumped by inclusion before the auth list

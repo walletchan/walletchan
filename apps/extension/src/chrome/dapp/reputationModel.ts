@@ -36,12 +36,6 @@ export interface MetaMaskReputationResult {
   };
 }
 
-function record(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
-
 function normalizedHostname(value: unknown): string | null {
   if (typeof value !== "string" || value.length === 0 || value.length > 253) {
     return null;
@@ -58,46 +52,6 @@ function normalizedHostname(value: unknown): string | null {
 function directoryComparisonHostname(value: string): string | null {
   const hostname = normalizedHostname(value);
   return hostname?.replace(/^www\./u, "") ?? null;
-}
-
-export function parseMetaMaskReputationResult(
-  value: unknown,
-): MetaMaskReputationResult | null {
-  const candidate = record(value);
-  const snapshot = record(candidate?.snapshot);
-  const matchedHostname = candidate?.matchedHostname;
-  const validResult =
-    (candidate?.outcome === "blocked" &&
-      candidate.matchType === "blocklist") ||
-    (candidate?.outcome === "suspicious" &&
-      candidate.matchType === "fuzzylist") ||
-    (candidate?.outcome === "trusted" &&
-      candidate.matchType === "allowlist" &&
-      normalizedHostname(matchedHostname) !== null) ||
-    (candidate?.outcome === "no_match" && candidate.matchType === "none");
-  if (
-    !candidate ||
-    !validResult ||
-    (matchedHostname !== undefined &&
-      normalizedHostname(matchedHostname) === null) ||
-    !snapshot ||
-    !Number.isSafeInteger(snapshot.version) ||
-    typeof snapshot.fetchedAt !== "string" ||
-    !Number.isFinite(Date.parse(snapshot.fetchedAt)) ||
-    typeof snapshot.stale !== "boolean"
-  ) {
-    return null;
-  }
-  return {
-    outcome: candidate.outcome as MetaMaskReputationResult["outcome"],
-    matchType: candidate.matchType as MetaMaskReputationResult["matchType"],
-    ...(typeof matchedHostname === "string" ? { matchedHostname } : {}),
-    snapshot: {
-      version: Number(snapshot.version),
-      fetchedAt: snapshot.fetchedAt,
-      stale: snapshot.stale,
-    },
-  };
 }
 
 export function exactDirectoryMatch(

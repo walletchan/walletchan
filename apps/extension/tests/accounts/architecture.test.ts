@@ -87,13 +87,12 @@ test("local key resolution delegates restoration policy before decrypt fallback"
   assert.match(resolver, /if \(!vault\) return null/);
 });
 
-test("background, dapp, transaction, and delegated callers use direct account paths", async () => {
-  const [accountComposition, lifecycleComposition, accountRouter, dappArchitecture, localBroadcast, delegated] =
+test("background, transaction, and delegated callers use direct account paths", async () => {
+  const [accountComposition, lifecycleComposition, accountRouter, localBroadcast, delegated] =
     await Promise.all([
       readChromeModule("background/composition/accountRoutes.ts"),
       readChromeModule("background/composition/lifecycle.ts"),
       readChromeModule("background/accountStateRouter.ts"),
-      readFile(new URL("../dapp/architecture.test.ts", import.meta.url), "utf8"),
       readChromeModule("transactions/swaps/localBroadcast.ts"),
       readChromeModule("erc7715/confirmation.ts"),
     ]);
@@ -101,7 +100,6 @@ test("background, dapp, transaction, and delegated callers use direct account pa
   assert.match(accountComposition, /from ["']\.\.\/\.\.\/accounts\/legacyMigration["']/);
   assert.match(lifecycleComposition, /from ["']\.\.\/\.\.\/accounts\/tabResolver["']/);
   assert.match(accountRouter, /from ["']\.\.\/accounts\/tabResolver["']/);
-  assert.match(dappArchitecture, /chrome\/accounts\/tabResolver\.ts/);
   assert.match(
     localBroadcast,
     /from ["']\.\.\/\.\.\/accounts\/localEffectBoundary["']/,

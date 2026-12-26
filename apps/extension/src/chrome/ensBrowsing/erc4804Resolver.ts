@@ -14,7 +14,7 @@ import type { ResolveResponse } from "./types";
 import { fetchErc4804, Web3FetchError, type Web3FetchResult } from "./web3url";
 import {
   bumpWeb3LastAccess,
-  getWeb3Budgets,
+  WEB3_BUDGETS,
   getWeb3CacheEntry,
   mfsPathFor,
   planEviction,
@@ -143,8 +143,7 @@ export async function fetchPinAndCacheErc4804(
 
   let cid: string;
   try {
-    const budgets = await getWeb3Budgets();
-    const plan = await planEviction(body.byteLength, budgets);
+    const plan = await planEviction(body.byteLength, WEB3_BUDGETS);
     for (const stale of plan.toEvict) {
       await evictWeb3(stale).catch((error) =>
         console.warn(

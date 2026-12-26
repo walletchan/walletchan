@@ -1,7 +1,7 @@
 import type { Address } from "viem";
 
-import { getAccountById } from "../../accounts/repository";
 import {
+  getAccountById,
   normalizeEvmAccountAddress,
 } from "../../accounts/repository";
 import type { Account, AccountType } from "../../types";

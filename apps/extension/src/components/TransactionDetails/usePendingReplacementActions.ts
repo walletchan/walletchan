@@ -18,8 +18,6 @@ export function usePendingReplacementActions(txId: string) {
             description: result?.error || "Could not prepare the replacement transaction",
             status: "error",
           });
-          setPreparing(null);
-          return;
         }
         setPreparing(null);
       },

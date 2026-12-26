@@ -95,3 +95,5 @@ Mirrored tests and fixture intent are documented in `tests/safe/README.md`.
 `transactionRisk.ts` is presentation-only SafeTx/delegatecall/refund analysis. It
 never authorizes signing or changes imported fields; canonical batch exemptions
 require an explicit chain deployment and complete bounded CALL-only decoding.
+
+`transactionSchema.ts` defines the SafeTx fields and MultiSend ABI shared by transaction construction and review.

@@ -2,9 +2,7 @@ import * as errors from "../../src/chrome/gridplus/errors";
 import * as recovery from "../../src/lib/gridPlusRecovery";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFile } from "node:fs/promises";
-import { runInNewContext } from "node:vm";
-import ts from "typescript";
+import { loadModule } from "./loadModule";
 import { decodeGridPlusAccount, gridPlusWalletUid } from "../../src/chrome/gridplus/codecs";
 import * as executionPolicy from "../../src/chrome/gridplus/executionPolicy";
 import { createGridPlusOperationRunner } from "../../src/chrome/gridplus/operation";
@@ -32,13 +30,8 @@ async function harness() {
     "./errors": errors,
     "./sdk": { gridPlusSdk: { create: (_key: string, relayUrl?: string) => { state.relayUrl = relayUrl; return sdk; } } },
   };
-  const text = await readFile(new URL("../../src/chrome/gridplus/client.ts", import.meta.url), "utf8");
-  const code = ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} as any };
-  runInNewContext(`(function(require,module,exports) { ${code}\n})`)((name: string) => {
-    assert.ok(mocks[name], `unexpected authority dependency ${name}`); return mocks[name];
-  }, module, module.exports);
-  return { state, capturePairing: module.exports.captureGridPlusPairingGuard, run: (work: (client: unknown, guard: () => Promise<void>, beginEffect: () => void) => Promise<unknown>, requires7702 = false) => module.exports.withGridPlusClient({ opId: "operation-1", account, requires7702 }, work) };
+  const loaded = await loadModule("../../src/chrome/gridplus/client.ts", mocks);
+  return { state, capturePairing: loaded.captureGridPlusPairingGuard, run: (work: (client: unknown, guard: () => Promise<void>, beginEffect: () => void) => Promise<unknown>, requires7702 = false) => loaded.withGridPlusClient({ opId: "operation-1", account, requires7702 }, work) };
 }
 
 test("disabled/locked/unpaired/wrong-wallet GridPlus clients never reach signing", async () => {

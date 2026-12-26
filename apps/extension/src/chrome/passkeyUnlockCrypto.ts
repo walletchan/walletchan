@@ -1,10 +1,4 @@
-/**
- * Compatibility facade for passkey unlock record handling.
- *
- * Keep this module as the stable import boundary for existing callers while
- * the record codec, key-wrapping cryptography, and storage repository remain
- * independently auditable.
- */
+/** Compatibility facade for passkey unlock record handling. */
 
 export {
   PASSKEY_PRF_BYTE_LENGTH,

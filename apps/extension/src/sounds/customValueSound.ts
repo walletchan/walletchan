@@ -35,10 +35,7 @@ function getAudioContext(): AudioContext | null {
   if (sharedContext) return sharedContext;
   if (typeof window === "undefined") return null;
 
-  const AudioContextConstructor =
-    window.AudioContext ??
-    (window as Window & { webkitAudioContext?: typeof AudioContext })
-      .webkitAudioContext;
+  const AudioContextConstructor = window.AudioContext;
   if (!AudioContextConstructor) return null;
 
   try {

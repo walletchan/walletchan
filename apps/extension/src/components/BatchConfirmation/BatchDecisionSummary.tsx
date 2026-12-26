@@ -16,11 +16,7 @@ import {
 } from "@/components/FeePaymentSelector";
 import type { NativeFeePaymentSummary } from "@/components/feePaymentUi";
 
-interface EncodedBatch {
-  to: string;
-  data: string;
-  value: string;
-}
+import type { EncodedBatch } from "./helpers";
 
 interface BatchDecisionSummaryProps {
   calls: PendingBatchTxRequest["params"]["calls"];

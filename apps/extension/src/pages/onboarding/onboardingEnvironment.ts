@@ -1,15 +1,6 @@
 export const ONBOARDING_OWNER_SESSION_KEY = "walletchanOnboardingOwner";
 
-export function isArcBrowser(): boolean {
-  try {
-    const title = getComputedStyle(document.documentElement).getPropertyValue(
-      "--arc-palette-title",
-    );
-    return !!title && title.trim().length > 0;
-  } catch {
-    return false;
-  }
-}
+export { isArcBrowser } from "@/lib/arcBrowser";
 
 export function getOrCreateOnboardingOwnerId(): string {
   try {

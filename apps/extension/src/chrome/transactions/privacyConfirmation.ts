@@ -62,9 +62,8 @@ export async function authorizePrivacyConfirmation(
       confirmationKind,
       reason,
     });
-    const authRequired = error instanceof Error &&
-      (error.message === "auth-required" ||
-        error.message === "privacy-master-authorization-required");
+    const authRequired = reason === "auth-required" ||
+      reason === "privacy-master-authorization-required";
     return {
       ok: false,
       error: authRequired

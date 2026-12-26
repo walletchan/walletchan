@@ -17,14 +17,8 @@ export interface AssetChangeGroups {
   summary: string;
 }
 
-function approvalMetadataIsIncomplete(change: ApprovalChange): boolean {
+function approvalMetadataIsIncomplete(change: ApprovalChange | ResidualApproval): boolean {
   return change.symbol.includes("...") || !change.logoUrl;
-}
-
-function residualApprovalMetadataIsIncomplete(
-  approval: ResidualApproval,
-): boolean {
-  return approval.symbol.includes("...") || !approval.logoUrl;
 }
 
 export function makeSimulationFailureResult(error: string): SimulationResult {
@@ -106,7 +100,7 @@ export function shouldRetryMetadata(result: SimulationResult): boolean {
       (change) => !approvalMetadataIsIncomplete(change),
     ) &&
     (result.residualApprovals ?? []).every(
-      (approval) => !residualApprovalMetadataIsIncomplete(approval),
+      (approval) => !approvalMetadataIsIncomplete(approval),
     )
   );
 }
@@ -127,7 +121,7 @@ export function isMetadataIncomplete(
     ) ||
     !!(nativeChange && nativeChange.valueUsd === null) ||
     approvalChanges.some(approvalMetadataIsIncomplete) ||
-    residualApprovals.some(residualApprovalMetadataIsIncomplete)
+    residualApprovals.some(approvalMetadataIsIncomplete)
   );
 }
 

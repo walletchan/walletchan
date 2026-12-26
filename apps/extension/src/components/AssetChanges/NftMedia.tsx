@@ -169,7 +169,6 @@ export function NftPreview({ change }: { change: AssetChange }) {
   const isClickable = !!showImage;
   const altText = metadata?.name || change.symbol;
   const tokenId = change.nft.tokenId;
-  const modalTitle = metadata?.name || change.symbol;
   const modalSubtitle = tokenId ? `#${tokenId}` : undefined;
 
   return (
@@ -223,7 +222,7 @@ export function NftPreview({ change }: { change: AssetChange }) {
           onClose={onClose}
           src={metadata!.image!}
           alt={altText}
-          title={modalTitle}
+          title={altText}
           subtitle={modalSubtitle}
         />
       )}

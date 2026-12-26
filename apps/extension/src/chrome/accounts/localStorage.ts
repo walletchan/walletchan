@@ -5,6 +5,7 @@ import type { ImpersonatorAccount, PrivateKeyAccount } from "../types";
 import { withStorageLock } from "../storageLock";
 import {
   ACCOUNTS_LOCK_KEY,
+  assertUniqueSignerAddress,
   ACCOUNTS_STORAGE_KEY,
   getAccounts,
   normalizeEvmAccountAddress,
@@ -16,21 +17,6 @@ import {
   repairSelectionAfterRemoval,
   setActiveAccountId,
 } from "./selectionStorage";
-
-function assertUniqueSignerAddress(
-  accounts: Awaited<ReturnType<typeof getAccounts>>,
-  address: string,
-): void {
-  if (
-    accounts.some(
-      (account) =>
-        account.type !== "impersonator" &&
-        account.address.toLowerCase() === address,
-    )
-  ) {
-    throw new Error("An account with this address already exists");
-  }
-}
 
 export async function addPrivateKeyAccount(
   address: string,

@@ -9,6 +9,7 @@ Stable caller paths remain policy-free facades:
 
 Focused ownership:
 
+- `failedEstimate.ts` builds the common failure result for single, batch and force-inclusion gas estimates.
 - `types.ts` contains JSON-safe gas results and bigint fee-tier contracts.
 - `feePolicy.ts` owns per-chain priority floors, percentile math, tier spacing,
   base-fee prediction, and custom-tier constants.

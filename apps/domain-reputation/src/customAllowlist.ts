@@ -1,15 +1,9 @@
 import { readFileSync } from "node:fs";
-import { normalizeLookupHostname } from "./validation.js";
+import { normalizeLookupHostname, record } from "./validation.js";
 
 export interface CustomAllowlistEntry {
   hostname: string;
   allowAllSubdomains: boolean;
-}
-
-function record(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
 }
 
 export function parseCustomAllowlist(value: unknown): CustomAllowlistEntry[] {

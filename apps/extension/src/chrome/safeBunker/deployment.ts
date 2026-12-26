@@ -1,8 +1,7 @@
-import { SAFE_4337_MODULE, SAFE_MODULE_SETUP } from "@walletchan/shared/safe4337";
-import { publishBunkerDeployment, ensureBunkerDeploymentHistory } from "./deploymentPublication";
+import { deploymentAccount, findBunkerAccount, publishBunkerDeployment, ensureBunkerDeploymentHistory } from "./deploymentPublication";
 import { requireOrdinaryRetrySigner } from "../rescue/ordinarySigner";
 import { broadcastBunkerBytes } from "./broadcast";
-import { TransactionReceiptNotFoundError, concatHex, decodeEventLog, decodeFunctionData, encodeAbiParameters, encodeFunctionData, getCreate2Address, keccak256, parseAbi, zeroAddress, type Hex, type PublicClient, type TransactionReceipt } from "viem";
+import { TransactionReceiptNotFoundError, decodeEventLog, encodeFunctionData, keccak256, parseAbi, type Hex, type PublicClient, type TransactionReceipt } from "viem";
 import { getAccounts, setActiveAccountId } from "../accountStorage";
 import { BUNKER_PINS, BUNKER_CONFIRMATIONS, verifyBunkerInfrastructure } from "./network";
 import { captureBunkerAccess } from "./access";
@@ -18,17 +17,7 @@ import { deriveBunkerOwner } from "./derivation";
 import { validateSafeGasOverrides } from "../safe/executionGas";
 
 export const FACTORY_ABI = parseAbi(["function createProxyWithNonce(address _singleton,bytes initializer,uint256 saltNonce) returns(address)", "function proxyCreationCode() view returns(bytes)", "event ProxyCreation(address indexed proxy,address singleton)"]);
-export const SETUP_ABI = parseAbi(["function setup(address[] owners,uint256 threshold,address to,bytes data,address fallbackHandler,address paymentToken,uint256 payment,address paymentReceiver)"]);
-export function bunkerInitializer(owner: Hex) {
-  return encodeFunctionData({ abi: SETUP_ABI, functionName: "setup", args: [[owner], 1n, SAFE_MODULE_SETUP, encodeFunctionData({ abi: parseAbi(["function enableModules(address[] modules)"]), functionName: "enableModules", args: [[SAFE_4337_MODULE]] }), SAFE_4337_MODULE, zeroAddress, 0n, zeroAddress] });
-}
-export async function predictBunker(client: PublicClient, initializer: Hex, salt: string): Promise<Hex> {
-  const code = await client.readContract({ address: BUNKER_PINS.factory.address as Hex, abi: FACTORY_ABI, functionName: "proxyCreationCode" });
-  if (code.length > 8192) throw new Error("Invalid Safe proxy creation code");
-  return getCreate2Address({ from: BUNKER_PINS.factory.address as Hex,
-    salt: keccak256(concatHex([keccak256(initializer), encodeAbiParameters([{ type: "uint256" }], [BigInt(salt)])])),
-    bytecode: concatHex([code, encodeAbiParameters([{ type: "uint256" }], [BigInt(BUNKER_PINS.singleton.address)])]) }).toLowerCase() as Hex;
-}
+
 export function deploymentData(plan: BunkerPlan) { return encodeFunctionData({ abi: FACTORY_ABI, functionName: "createProxyWithNonce", args: [BUNKER_PINS.singleton.address as Hex, plan.initializer, BigInt(plan.salt)] }); }
 export async function prepareBunkerDeployment(id: string, client: PublicClient): Promise<BunkerState> {
   const current = captureBunkerAccess(); current();
@@ -68,14 +57,11 @@ export async function activateBunker(state: BunkerState, client: PublicClient, c
   const owner = await withBunkerDraftSeed(entry, current(), (seed) => deriveBunkerOwner(seed, state.chainId, state.ownerIndex));
   if (live.owners[0] !== owner) throw new BunkerOwnerMismatchError();
   const accounts = await getAccounts();
-  const existing = accounts.find((a) => a.id === state.accountId);
-  if (existing && (existing.type !== "safeBunker" || existing.bunkerId !== state.id || existing.address !== state.plan.address)) throw new Error("Bunker account identity collision");
-  if (accounts.some((a) => a.id !== state.accountId && a.address.toLowerCase() === state.plan.address && (a.type !== "safeBunker" || a.chainId === state.chainId))) throw new Error("Safe address is already present in this wallet");
+  const existing = findBunkerAccount(state, accounts);
   const confirmed = existing ? { ...existing } : null;
   if (confirmed?.type === "safeBunker") delete confirmed.deploymentPending;
   state.activated = true; state.archived = false;
-  await writeBunkerState(state, current, { accounts: confirmed ? accounts.map(a => a.id === state.accountId ? confirmed : a) : [...accounts, { id: state.accountId, type: "safeBunker", address: state.plan.address,
-    displayName: entry.header.name, chainId: state.chainId, bunkerId: state.id, derivationVersion: 2, seedGroupId: state.seedGroupId, createdAt: entry.header.createdAt }] });
+  await writeBunkerState(state, current, { accounts: confirmed ? accounts.map(a => a.id === state.accountId ? confirmed : a) : [...accounts, deploymentAccount(state, entry)] });
   await ensureBunkerDeploymentHistory(state); current();
   if (!existing) { await setActiveAccountId(state.accountId); current(); }
   chrome.runtime.sendMessage({ type: "accountsUpdated" }).catch(() => {});
@@ -141,4 +127,3 @@ export async function deployBunker(id: string, payerId: string, gas: GasOverride
     return state;
   });
 }
-export function decodeBunkerDeploymentTransaction(input: Hex) { return decodeFunctionData({ abi: FACTORY_ABI, data: input }); }

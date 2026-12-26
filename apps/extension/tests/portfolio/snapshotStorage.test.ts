@@ -1,3 +1,4 @@
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { recentChartSnapshots } from "../../src/chrome/portfolio/snapshotHistory";
@@ -7,36 +8,12 @@ import {
 } from "../../src/chrome/portfolio/snapshotStorage";
 
 test("portfolio snapshot V2 ignores and removes sentinel-era history", async (t) => {
-  const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
   const address = "0x00000000000000000000000000000000000000aa";
-  const values: Record<string, unknown> = {
-    portfolioSnapshots: {
-      [address]: [{ timestamp: Date.now(), totalValueUsd: 4.24e69 }],
-    },
-  };
-
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      storage: {
-        local: {
-          async get(key: string) {
-            return { [key]: values[key] };
-          },
-          async set(update: Record<string, unknown>) {
-            Object.assign(values, update);
-          },
-          async remove(key: string) {
-            delete values[key];
-          },
-        },
-      },
-    },
+  const harness = createChromeStorageHarness({
+    local: { portfolioSnapshots: { [address]: [{ timestamp: Date.now(), totalValueUsd: 4.24e69 }] } },
   });
-  t.after(() => {
-    if (originalChrome) Object.defineProperty(globalThis, "chrome", originalChrome);
-    else Reflect.deleteProperty(globalThis, "chrome");
-  });
+  t.after(harness.restore);
+  const values = harness.stores.local;
 
   assert.deepEqual(await getSnapshots(address), []);
   assert.equal(values.portfolioSnapshots, undefined);

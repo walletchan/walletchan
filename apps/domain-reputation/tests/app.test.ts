@@ -45,26 +45,12 @@ test("lookup requires authentication and a hostname-only body", async () => {
     (await app().request("/v1/domain/check", { method: "POST" })).status,
     401,
   );
-  const invalid = await app().request("/v1/domain/check", {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${token}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({ hostname: "https://blocked.example" }),
-  });
+  const invalid = await lookup("https://blocked.example");
   assert.equal(invalid.status, 400);
 });
 
 test("lookup stops reading a chunked body at the byte ceiling", async () => {
-  const oversized = await app().request("/v1/domain/check", {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${token}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({ hostname: "a".repeat(REQUEST_OVERFLOW_BYTES) }),
-  });
+  const oversized = await lookup("a".repeat(REQUEST_OVERFLOW_BYTES));
   assert.equal(oversized.status, 413);
 });
 

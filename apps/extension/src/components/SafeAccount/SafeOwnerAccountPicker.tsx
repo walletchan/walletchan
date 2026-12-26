@@ -26,22 +26,10 @@ export function SafeOwnerAccountPicker({
   accounts,
   selectedAccountId,
   onSelect,
-  title = "Choose owner account",
-  changeLabel = "Change owner account",
-  backLabel = "Back to Add Safe",
-  description = "Sent directly to Safe for this search",
-  disabled = false,
-  compact = false,
 }: {
   accounts: Account[];
   selectedAccountId: string | null;
   onSelect: (accountId: string) => void;
-  title?: string;
-  changeLabel?: string;
-  backLabel?: string;
-  description?: string;
-  disabled?: boolean;
-  compact?: boolean;
 }) {
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -59,11 +47,9 @@ export function SafeOwnerAccountPicker({
     (account) => account.id === selectedAccountId,
   );
 
-  const closePicker = useCallback((restoreFocus = true) => {
+  const closePicker = useCallback(() => {
     setIsPickerOpen(false);
-    if (restoreFocus) {
-      requestAnimationFrame(() => triggerRef.current?.focus());
-    }
+    requestAnimationFrame(() => triggerRef.current?.focus());
   }, []);
 
   useEffect(() => {
@@ -103,16 +89,12 @@ export function SafeOwnerAccountPicker({
             type="button"
             aria-haspopup="listbox"
             aria-expanded={isPickerOpen}
-            aria-label={
-              selectedAccount ? changeLabel : title
-            }
-            disabled={disabled}
-            opacity={disabled ? 0.6 : 1}
+            aria-label={selectedAccount ? "Change owner account" : "Choose owner account"}
             minW={0}
             flex={1}
-            minH={compact ? "40px" : "72px"}
+            minH="72px"
             px={3}
-            py={compact ? 1 : 2.5}
+            py={2.5}
             gap={3}
             align="center"
             textAlign="start"
@@ -122,7 +104,7 @@ export function SafeOwnerAccountPicker({
             _focusVisible={{
               boxShadow: "inset 0 0 0 2px var(--chakra-colors-border-focus)",
             }}
-            onClick={() => { if (!disabled) setIsPickerOpen(true); }}
+            onClick={() => setIsPickerOpen(true)}
           >
             {selectedAccount ? (
               <>
@@ -130,24 +112,24 @@ export function SafeOwnerAccountPicker({
                   <AccountAvatar
                     account={selectedAccount}
                     ensAvatar={getEnsAvatar(selectedAccount)}
-                    size={compact ? 24 : 36}
+                    size={36}
                   />
                 </ListItemMedia>
                 <ListItemContent>
                   <ListItemTitle noOfLines={1}>
                     {getDisplayName(selectedAccount)}
                   </ListItemTitle>
-                  {!compact && <ListItemDescription fontFamily="mono" noOfLines={1}>
+                  <ListItemDescription fontFamily="mono" noOfLines={1}>
                     {getSecondaryIdentity(selectedAccount)}
-                  </ListItemDescription>}
-                  {!compact && <Text as="span" color="fg.muted" fontSize="xs" lineHeight="1.4">
+                  </ListItemDescription>
+                  <Text as="span" color="fg.muted" fontSize="xs" lineHeight="1.4">
                     {getWalletTypeLabel(selectedAccount, seedGroupMap)}
-                  </Text>}
+                  </Text>
                 </ListItemContent>
               </>
             ) : (
               <ListItemContent>
-                <ListItemTitle>{title}</ListItemTitle>
+                <ListItemTitle>Choose owner account</ListItemTitle>
               </ListItemContent>
             )}
             <ChevronRightIcon boxSize={5} color="fg.muted" flexShrink={0} />
@@ -159,13 +141,13 @@ export function SafeOwnerAccountPicker({
         <FullScreenPickerLayer>
           <FullScreenPicker
             ref={pickerRef}
-            title={title}
-            onBack={() => closePicker()}
-            backLabel={backLabel}
+            title="Choose owner account"
+            onBack={closePicker}
+            backLabel="Back to Add Safe"
           >
             <FullScreenPickerGroup
               label="Your accounts"
-              description={description}
+              description="Sent directly to Safe for this search"
             >
               {accounts.map((account) => (
                 <AccountPickerRow

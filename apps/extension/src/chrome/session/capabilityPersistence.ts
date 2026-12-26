@@ -43,10 +43,7 @@ const MAX_PRIVACY_KEY_ID_LENGTH = 128;
 export type SessionUnlockMethod = "password" | "passkey";
 export type SessionLeaseState = "active" | "idle";
 
-interface EncryptedSessionCapabilityV1 {
-  version: 1;
-  data: string;
-  iv: string;
+interface SessionCapabilityMetadata {
   sessionId: string;
   unlockMethod: SessionUnlockMethod;
   passwordType: PasswordType;
@@ -59,19 +56,15 @@ interface EncryptedSessionCapabilityV1 {
   privacyKeyId: string | null;
 }
 
-export interface DecryptedSessionCapability {
-  sessionId: string;
-  unlockMethod: SessionUnlockMethod;
-  passwordType: PasswordType;
-  factorBinding: string;
-  autoLockTimeout: number;
-  leaseState: SessionLeaseState;
-  activeSurfaceIds: string[];
-  lastActiveAt: number;
-  idleExpiresAt: number | null;
+interface EncryptedSessionCapabilityV1 extends SessionCapabilityMetadata {
+  version: 1;
+  data: string;
+  iv: string;
+}
+
+export interface DecryptedSessionCapability extends SessionCapabilityMetadata {
   vaultKeyBytes: Uint8Array;
   privacyKeyBytes: Uint8Array | null;
-  privacyKeyId: string | null;
 }
 
 export interface StoreSessionCapabilityInput {
@@ -282,14 +275,11 @@ async function decryptCapability(
   const iv = decodeBase64Exact(record.iv, SESSION_CAPABILITY_IV_BYTES);
   if (!ciphertext || !iv) return null;
   try {
-    const metadata = { ...record };
-    delete (metadata as Partial<EncryptedSessionCapabilityV1>).data;
-    delete (metadata as Partial<EncryptedSessionCapabilityV1>).iv;
     const plaintext = new Uint8Array(await crypto.subtle.decrypt(
       {
         name: "AES-GCM",
         iv: iv.buffer as ArrayBuffer,
-        additionalData: additionalData(metadata).buffer as ArrayBuffer,
+        additionalData: additionalData(record).buffer as ArrayBuffer,
       },
       sessionKey,
       ciphertext.buffer as ArrayBuffer,

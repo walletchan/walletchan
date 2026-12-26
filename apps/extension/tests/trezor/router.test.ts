@@ -48,10 +48,6 @@ test("declares an exact unique Trezor account-management route set", () => {
     "addTrezorAccounts",
     "getTrezorDevices",
   ]);
-  assert.equal(
-    new Set(BACKGROUND_TREZOR_MESSAGE_TYPES).size,
-    BACKGROUND_TREZOR_MESSAGE_TYPES.length,
-  );
 });
 
 test("routes Trezor connection, scanning, storage, reads, and cancellation", async () => {

@@ -78,11 +78,8 @@ async function derivePasskeySubkey(
 
 async function wrapKeyBytes(
   keyBytes: Uint8Array,
-  wrappingKey: CryptoKey,
-): Promise<PasskeyWrappedKey | null> {
-  const key = wrappingKey;
-  if (!key) return null;
-
+  key: CryptoKey,
+): Promise<PasskeyWrappedKey> {
   const iv = crypto.getRandomValues(new Uint8Array(IV_LENGTH));
   const ciphertext = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv: iv.buffer as ArrayBuffer },
@@ -177,13 +174,6 @@ export async function buildPasskeyRecord(
     };
   }
   const wrappedVaultKey = await wrapKeyBytes(vaultKeyBytes, vaultWrappingKey);
-  if (!wrappedVaultKey) {
-    return {
-      success: false,
-      error: "Biometric unlock is not supported on this device",
-    };
-  }
-
   if (mnemonic) {
     const mnemonicWrappingKey = await derivePasskeySubkey(
       payload.prfKeyMaterial,
@@ -199,12 +189,6 @@ export async function buildPasskeyRecord(
       mnemonic.keyBytes,
       mnemonicWrappingKey,
     );
-    if (!wrappedMnemonicKey) {
-      return {
-        success: false,
-        error: "Failed to protect seed phrases for biometric unlock",
-      };
-    }
     return {
       success: true,
       record: {

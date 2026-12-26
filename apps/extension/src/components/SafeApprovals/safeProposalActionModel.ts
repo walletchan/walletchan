@@ -39,11 +39,7 @@ const APPROVABLE_STATES = new Set<SafeProposalRecord["state"]>([
   "awaitingApprovals",
 ]);
 
-export function canRejectSafeProposal(proposal: SafeProposalRecord): boolean {
-  return canStartSafeProposalRejection(proposal);
-}
-
-export { hasSafeProposalSignatures };
+export { canStartSafeProposalRejection as canRejectSafeProposal, hasSafeProposalSignatures };
 
 export function getSafeOwnerAccounts(
   accounts: readonly Account[],

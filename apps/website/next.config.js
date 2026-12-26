@@ -87,15 +87,11 @@ function buildHeaders() {
       headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
     });
 
-    for (const { slug } of routing.routes) {
-      headers.push({
-        source: "/:path*",
-        has: [{ type: "host", value: `${slug}.${host}` }],
-        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
-      });
-    }
-
-    for (const slug of routing.retiredSubdomainSlugs) {
+    const slugs = [
+      ...routing.routes.map(({ slug }) => slug),
+      ...routing.retiredSubdomainSlugs,
+    ];
+    for (const slug of slugs) {
       headers.push({
         source: "/:path*",
         has: [{ type: "host", value: `${slug}.${host}` }],

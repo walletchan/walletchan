@@ -69,7 +69,6 @@ export async function processForceInclusionLocal(
 
   let historyInitialized = false;
   let submittedHash: string | undefined;
-  let resultHash: string | undefined;
   try {
     const signer = typeof privateKey === "string" ? localForceInclusionSigner(privateKey) : privateKey;
     if (!lifecycle) {
@@ -168,7 +167,6 @@ export async function processForceInclusionLocal(
     );
     const l1Hash = broadcast.txHash;
     submittedHash = l1Hash;
-    resultHash = l1Hash;
     await updateTxInHistory(txId, {
       status: "pending",
       txHash: l1Hash,
@@ -227,7 +225,7 @@ export async function processForceInclusionLocal(
       effectGuard.settleEffect();
       effectGuard.releaseIfSafe();
       lifecycle?.submitted();
-      await writeResultToStorage(`txResult:${txId}`, { success: true, txHash: resultHash }).catch(() => undefined);
+      await writeResultToStorage(`txResult:${txId}`, { success: true, txHash: submittedHash }).catch(() => undefined);
       return;
     }
     const message =

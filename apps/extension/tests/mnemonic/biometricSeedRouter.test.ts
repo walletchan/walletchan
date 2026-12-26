@@ -1,73 +1,12 @@
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 // Biometric seed-route compatibility.
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import test from "node:test";
 
-type StorageRecord = Record<string, unknown>;
-
-const clone = <T>(value: T): T => structuredClone(value);
-
-function selectStorageValues(
-  storage: StorageRecord,
-  keys?: string | string[] | StorageRecord | null,
-): StorageRecord {
-  if (keys == null) return clone(storage);
-  const names =
-    typeof keys === "string"
-      ? [keys]
-      : Array.isArray(keys)
-        ? keys
-        : Object.keys(keys);
-  return Object.fromEntries(
-    names.map((key) => [key, clone(storage[key])]),
-  );
-}
-
 test("addSeedPhraseGroup supports passwordless V2 biometric sessions", async (t) => {
-  const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  const local: StorageRecord = {};
-  const sync: StorageRecord = { autoLockTimeout: 60_000 };
-  const session: StorageRecord = {};
-
-  const storageArea = (storage: StorageRecord) => ({
-    get(
-      keys?: string | string[] | StorageRecord | null,
-      callback?: (values: StorageRecord) => void,
-    ) {
-      const values = selectStorageValues(storage, keys);
-      if (callback) {
-        callback(values);
-        return;
-      }
-      return Promise.resolve(values);
-    },
-    async set(values: StorageRecord) {
-      Object.assign(storage, clone(values));
-    },
-    async remove(keys: string | string[]) {
-      for (const key of Array.isArray(keys) ? keys : [keys]) {
-        delete storage[key];
-      }
-    },
-    async clear() {
-      for (const key of Object.keys(storage)) delete storage[key];
-    },
-  });
-
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      runtime: {
-        lastError: undefined,
-        async sendMessage() {},
-      },
-      storage: {
-        local: storageArea(local),
-        sync: storageArea(sync),
-        session: storageArea(session),
-      },
-    },
-  });
+  const harness = createChromeStorageHarness({ sync: { autoLockTimeout: 60_000 } });
+  const { local } = harness.stores;
 
   try {
     const accountModule = await import("../../src/chrome/accountStorage");
@@ -225,10 +164,6 @@ test("addSeedPhraseGroup supports passwordless V2 biometric sessions", async (t)
     });
 
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    harness.restore();
   }
 });

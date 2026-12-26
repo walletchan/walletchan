@@ -43,3 +43,5 @@ rows. It validates and deduplicates a bounded bulk set before entering the
 pending-batch storage lock, rejects aggregate over-limit edits, preserves every
 dapp-authored prefix call and route field, and marks the request
 atomic-required.
+
+`metadataRequestQueue.ts` shares locked storage and prompt limits for add-chain and watch-asset requests. Their storage keys and locks remain separate.

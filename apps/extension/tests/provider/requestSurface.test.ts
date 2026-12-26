@@ -72,6 +72,43 @@ test("early panel hop respects mode, activation, and non-request 7715 methods", 
   );
 });
 
+function approvalRequests(address: string, from = address) {
+  return [
+    [
+      "i_sendTransaction",
+      {
+        id: "tx-request",
+        from,
+        to: address,
+        data: "0x",
+        value: "0x0",
+        chainId: 1,
+      },
+    ],
+    [
+      "i_signatureRequest",
+      {
+        id: "sig-request",
+        method: "personal_sign",
+        params: ["hello", from],
+        chainId: 1,
+      },
+    ],
+    [
+      "i_walletSendCalls",
+      {
+        id: "batch-request",
+        params: {
+          version: "2.0.0",
+          chainId: "0x1",
+          from,
+          calls: [{ to: address }],
+        },
+      },
+    ],
+  ] as const;
+}
+
 test("provider-rejected account bindings never trigger the early sidepanel hop", () => {
   const activeAddress = "0x0000000000000000000000000000000000000001";
   const otherAddress = "0x0000000000000000000000000000000000000002";
@@ -83,38 +120,7 @@ test("provider-rejected account bindings never trigger the early sidepanel hop",
   };
 
   for (const [type, message] of [
-    [
-      "i_sendTransaction",
-      {
-        id: "tx-request",
-        from: otherAddress,
-        to: activeAddress,
-        data: "0x",
-        value: "0x0",
-        chainId: 1,
-      },
-    ],
-    [
-      "i_signatureRequest",
-      {
-        id: "sig-request",
-        method: "personal_sign",
-        params: ["hello", otherAddress],
-        chainId: 1,
-      },
-    ],
-    [
-      "i_walletSendCalls",
-      {
-        id: "batch-request",
-        params: {
-          version: "2.0.0",
-          chainId: "0x1",
-          from: otherAddress,
-          calls: [{ to: activeAddress }],
-        },
-      },
-    ],
+    ...approvalRequests(activeAddress, otherAddress),
     [
       "i_walletExecutionPermissions",
       {
@@ -135,40 +141,7 @@ test("provider-rejected account bindings never trigger the early sidepanel hop",
 
 test("valid approval requests pass surface preflight for every wallet path", () => {
   const address = "0x0000000000000000000000000000000000000001";
-  const requests = [
-    [
-      "i_sendTransaction",
-      {
-        id: "tx-request",
-        from: address,
-        to: address,
-        data: "0x",
-        value: "0x0",
-        chainId: 1,
-      },
-    ],
-    [
-      "i_signatureRequest",
-      {
-        id: "sig-request",
-        method: "personal_sign",
-        params: ["hello", address],
-        chainId: 1,
-      },
-    ],
-    [
-      "i_walletSendCalls",
-      {
-        id: "batch-request",
-        params: {
-          version: "2.0.0",
-          chainId: "0x1",
-          from: address,
-          calls: [{ to: address }],
-        },
-      },
-    ],
-  ] as const;
+  const requests = approvalRequests(address);
 
   for (const accountType of ["bankr", "privateKey", "seedPhrase", "ledger"]) {
     assert.equal(
@@ -382,40 +355,24 @@ test("provider schema and chain rejections cannot open an approval sidepanel", (
       Message: [{ name: "contents", type: "string" }],
     },
     primaryType: "Message",
-    domain: { chainId: 1 },
     message: { contents: "hello" },
   };
-  assert.equal(
-    providerRequestPassesSurfacePreflight(
-      "i_signatureRequest",
-      {
-        id: "typed-signature-request",
-        method: "eth_signTypedData_v4",
-        params: [address, JSON.stringify(typedData)],
-        chainId: 8453,
-      },
-      { ...state, chainId: 8453 },
-    ),
-    false,
-    "typed-data domain.chainId mismatch",
-  );
-  assert.equal(
-    providerRequestPassesSurfacePreflight(
-      "i_signatureRequest",
-      {
-        id: "typed-signature-request",
-        method: "eth_signTypedData_v4",
-        params: [
-          address,
-          JSON.stringify({ ...typedData, domain: { chainId: 8453 } }),
-        ],
-        chainId: 8453,
-      },
-      { ...state, chainId: 8453 },
-    ),
-    true,
-    "matching typed-data domain.chainId",
-  );
+  for (const [chainId, expected] of [[1, false], [8453, true]] as const) {
+    assert.equal(
+      providerRequestPassesSurfacePreflight(
+        "i_signatureRequest",
+        {
+          id: "typed-signature-request",
+          method: "eth_signTypedData_v4",
+          params: [address, JSON.stringify({ ...typedData, domain: { chainId } })],
+          chainId: 8453,
+        },
+        { ...state, chainId: 8453 },
+      ),
+      expected,
+      `typed-data domain.chainId ${chainId} on Base`,
+    );
+  }
   assert.equal(
     providerRequestPassesSurfacePreflight(
       "i_walletSendCalls",

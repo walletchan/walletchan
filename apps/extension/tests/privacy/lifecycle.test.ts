@@ -44,7 +44,6 @@ test("privacy recovery survives passkey removal and master-password rotation", a
     assert.ok(initiallyUnlocked);
     const initialStored = await repository.readPrivacyVault();
     assert.equal(initialStored.status, "valid");
-    if (initialStored.status !== "valid") return;
     assert.ok(initialStored.record.recovery);
     const originalPhrase = await privacyCrypto.decryptPrivacyRecovery(
       initiallyUnlocked.key,
@@ -79,7 +78,6 @@ test("privacy recovery survives passkey removal and master-password rotation", a
       OLD_PASSWORD,
     );
     assert.ok(withoutPasskey);
-    if (!withoutPasskey) return;
     assert.equal("passkeyWrappedKey" in withoutPasskey, false);
     await repository.savePrivacyVault(withoutPasskey);
     assert.equal(
@@ -100,7 +98,6 @@ test("privacy recovery survives passkey removal and master-password rotation", a
       NEW_PASSWORD,
     );
     assert.ok(rotated);
-    if (!rotated) return;
     assert.equal("passkeyWrappedKey" in rotated, false);
     await repository.savePrivacyVault(rotated);
     assert.equal(
@@ -137,7 +134,6 @@ test("passkey-only compatibility state gains master recovery before factor remov
       PRF_MATERIAL,
     );
     assert.ok(prepared?.recordToCommit);
-    if (!prepared?.recordToCommit) return;
     const phrase = privacyCrypto.generatePrivacyRecoveryPhrase();
     const passkeyOnly = {
       ...prepared.recordToCommit,
@@ -155,7 +151,6 @@ test("passkey-only compatibility state gains master recovery before factor remov
       prepared.unlocked,
     );
     assert.ok(removed);
-    if (!removed) return;
     assert.ok(removed.masterWrappedKey);
     assert.equal("passkeyWrappedKey" in removed, false);
     await repository.savePrivacyVault(removed);

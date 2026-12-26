@@ -11,5 +11,14 @@ export function assertSupportedSignatureMethod(method: SignatureMethod): void {
       "eth_signTypedData (v1) is deprecated; please use eth_signTypedData_v4",
     );
   }
+}
 
+export function isSignatureMethod(method: string): method is SignatureMethod {
+  return (
+    method === "personal_sign" ||
+    method === "eth_sign" ||
+    method === "eth_signTypedData" ||
+    method === "eth_signTypedData_v3" ||
+    method === "eth_signTypedData_v4"
+  );
 }

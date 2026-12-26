@@ -59,7 +59,7 @@ ETH ↔ WCHAN swaps on Base **bypass 0x** and route through Uniswap V4's Univers
 |---|---|
 | `apps/website/app/api/swap/wchanRoute.ts` | Detection (`detectWchanSwap`), quote fetcher (`fetchWchanQuote`), comparison (`compareBestRoute`), response shaping (`formatWchanResponse`) |
 | `packages/wchan-swap/` | Shared package: V4 quoter ABI, pool keys, encoders (`encodeBuyWchan`, `encodeBuyWchanViaBnkrw`, `encodeSellWchan*`), slippage, addresses |
-| `apps/website/lib/wchan-swap/` | Thin wrapper that forwards to the shared package — used by the website's own `/swap-wchan` page (which calls the V4 quoter directly client-side) |
+| `apps/website/app/swap-wchan/hooks/useSwapQuote.ts` | Imports `@walletchan/wchan-swap` directly for client-side V4 quotes. |
 
 **Routes:**
 - `direct` — single-hop WETH↔WCHAN (UR commands: `WRAP_ETH → V4_SWAP → SWEEP`)
@@ -102,7 +102,7 @@ The component now **floors each estimate to the dapp/API-provided `tx.gas`**: `g
 ```
 apps/website/app/
 ├── swap/
-│   ├── page.tsx                    # Page layout (Bauhaus blue bg, decorators)
+│   ├── page.tsx                    # Route entry using SwapPageShell, shared with /swap-wchan
 │   ├── constants.ts                # Chain ID, token addresses, slippage presets
 │   ├── hooks/
 │   │   ├── useTokenInfo.ts         # Fetches ERC20 name/symbol/decimals via multicall
@@ -114,16 +114,20 @@ apps/website/app/
 │       └── SlippageSettings.tsx    # Popover with preset buttons + custom input
 ├── api/swap/
 │   ├── feeResolver.ts              # Resolves fee BPS per taker (premium vs default)
-│   ├── price/route.ts              # Proxy to 0x /price endpoint (adds fees + slippage)
-│   └── quote/route.ts              # Proxy to 0x /quote endpoint (adds fees + slippage)
+│   ├── handleSwap.ts               # Shared validation, fee resolution and routing
+│   ├── price/route.ts              # Next.js entry point for indicative prices
+│   └── quote/route.ts              # Next.js entry point for executable quotes
 ```
 
 ## Key UI Behaviors
 
 ### Quote Fetching
-- **Debounced auto-fetch** (500ms) when inputs change — no "Get Quote" button needed
-- **No periodic refresh** — minimizes API calls (free tier)
-- Quote clears automatically when token or amount changes
+- Debounce price requests for 500 ms without periodic polling. Invalidate the
+  displayed quote immediately when the token pair, amount, taker, slippage or
+  enabled state changes. Only the current request may update price or loading.
+- Test with delayed responses. Change the amount while a price is pending,
+  then resolve the older request last. Swap must stay disabled during the
+  debounce and the older result must never replace the new one.
 
 ### Swap Flow (SwapButton)
 1. Switch chain to Base (if needed)

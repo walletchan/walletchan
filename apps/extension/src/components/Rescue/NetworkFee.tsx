@@ -91,7 +91,7 @@ function GasPicker(props: PickerProps) {
         ? { gasUsed: BigInt(options.estimatedGas), baseFee: BigInt(options.baseFee) }
         : undefined}
       feeNote={`Maximum · ${formatCompactFee(review.maxCost, symbol)}`}
-      nativeCurrencySymbol={symbol} nativePriceUsd={price}
+      nativePriceUsd={price}
       showPicker tiers={options.tiers} gasLimit={BigInt(options.defaultGas)}
       tier={options.tier} selectedTier={options.tier}
       onTierChange={(tier) => {

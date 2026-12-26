@@ -1,16 +1,5 @@
-/**
- * Pre-React theme bootstrap.
- *
- * Called from `index.tsx` and `onboarding.tsx` BEFORE `ReactDOM.render`. Its
- * job is to synchronously set `document.documentElement.dataset.theme` so the
- * very first paint matches the user's selection — no flash of the wrong theme.
- *
- * `chrome.storage.local` is async-only, so we can't read it synchronously.
- * We mirror the canonical preference in `window.localStorage` (which IS
- * synchronous) on every write, then read from there on bootstrap. The mirror
- * is opportunistic — if it's missing or out of sync, we fall back to default
- * and rely on the async hydration in `useThemeSelection` to catch up.
- */
+// Mirror the theme in synchronous storage for the first paint. Async
+// hydration corrects stale or missing preferences after React mounts.
 
 import { loadSelectedThemeId } from "./useThemeSelection";
 import { DEFAULT_THEME_ID, isThemeId, type ThemeId } from "./tokens";

@@ -16,6 +16,7 @@ Implemented modules:
 - `authorization.ts` owns first-use third-party EIP-7702 authorization.
 - `paymaster.ts` computes the token bound and exact approval.
 - `prepareUserOperation.ts` assembles the final unsigned provider envelope.
+- `executionSupport.ts` checks allowance and balance and polls for verified receipts for single and batch execution.
 - `chainState.ts` owns delegation, nonce, balance, and allowance reads.
   It batches catalog balances only for review and retains unknown balances on RPC failure.
 - `capabilities.ts` gates pinned single/ERC-5792/cross-dapp/Safe-execution

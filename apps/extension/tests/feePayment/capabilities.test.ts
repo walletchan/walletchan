@@ -3,7 +3,7 @@ import test from "node:test";
 
 import {
   buildFeePaymentTokenOptions,
-  evaluateUsdcFeePaymentEligibility,
+  evaluateTokenFeePaymentEligibility,
 } from "../../src/chrome/feePayment/capabilities";
 import { WALLETCHAN_OFFICIAL_DELEGATE } from "../../src/chrome/feePayment/constants";
 import { getPimlicoFeeTokens } from "../../src/chrome/feePayment/tokens";
@@ -11,7 +11,7 @@ import { getPimlicoFeeTokens } from "../../src/chrome/feePayment/tokens";
 for (const accountType of ["privateKey", "seedPhrase"] as const) {
   test(`${accountType} can include the one-time official delegation`, () => {
     assert.deepEqual(
-      evaluateUsdcFeePaymentEligibility({
+      evaluateTokenFeePaymentEligibility({
         accountType,
         chainId: 8453,
         hasDeployment: false,
@@ -24,7 +24,7 @@ for (const accountType of ["privateKey", "seedPhrase"] as const) {
 
 test("Bankr is enabled only after the official delegation already exists", () => {
   assert.deepEqual(
-    evaluateUsdcFeePaymentEligibility({
+    evaluateTokenFeePaymentEligibility({
       accountType: "bankr",
       chainId: 8453,
       hasDeployment: false,
@@ -33,7 +33,7 @@ test("Bankr is enabled only after the official delegation already exists", () =>
     { available: true },
   );
   assert.match(
-    evaluateUsdcFeePaymentEligibility({
+    evaluateTokenFeePaymentEligibility({
       accountType: "bankr",
       chainId: 8453,
       hasDeployment: false,
@@ -45,7 +45,7 @@ test("Bankr is enabled only after the official delegation already exists", () =>
 
 for (const onchainDelegate of [null, WALLETCHAN_OFFICIAL_DELEGATE] as const) {
   test(`Ledger fails closed with ${onchainDelegate ? "the official delegate" : "no delegate"}`, () => {
-    const eligibility = evaluateUsdcFeePaymentEligibility({
+    const eligibility = evaluateTokenFeePaymentEligibility({
       accountType: "ledger",
       chainId: 8453,
       hasDeployment: false,
@@ -59,7 +59,7 @@ for (const onchainDelegate of [null, WALLETCHAN_OFFICIAL_DELEGATE] as const) {
 
 test("view-only, deployment, and foreign-delegate requests fail closed", () => {
   assert.equal(
-    evaluateUsdcFeePaymentEligibility({
+    evaluateTokenFeePaymentEligibility({
       accountType: "impersonator",
       chainId: 8453,
       hasDeployment: false,
@@ -68,7 +68,7 @@ test("view-only, deployment, and foreign-delegate requests fail closed", () => {
     false,
   );
   assert.match(
-    evaluateUsdcFeePaymentEligibility({
+    evaluateTokenFeePaymentEligibility({
       accountType: "privateKey",
       chainId: 8453,
       hasDeployment: true,
@@ -77,7 +77,7 @@ test("view-only, deployment, and foreign-delegate requests fail closed", () => {
     /contract deployment/,
   );
   assert.match(
-    evaluateUsdcFeePaymentEligibility({
+    evaluateTokenFeePaymentEligibility({
       accountType: "seedPhrase",
       chainId: 8453,
       hasDeployment: false,
@@ -124,7 +124,7 @@ for (const accountType of [
 ] as const) {
   test(`${accountType} can inspect but cannot select a zero-balance fee token`, () => {
     const [token] = getPimlicoFeeTokens(8453);
-    const eligibility = evaluateUsdcFeePaymentEligibility({
+    const eligibility = evaluateTokenFeePaymentEligibility({
       accountType,
       chainId: 8453,
       hasDeployment: false,

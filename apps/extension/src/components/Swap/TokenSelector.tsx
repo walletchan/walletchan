@@ -59,13 +59,11 @@ export default function TokenSelector({
   const lastSubmittedRef = useRef("");
   const searchTerm = search.trim().toLowerCase();
   const excludeLower = excludeAddress?.toLowerCase();
-  const closeDropdown = useCallback((restoreFocus = true) => {
+  const closeDropdown = useCallback(() => {
     setIsOpen(false);
     setPanel("tokens");
     setSearch("");
-    if (restoreFocus) {
-      requestAnimationFrame(() => triggerRef.current?.focus());
-    }
+    requestAnimationFrame(() => triggerRef.current?.focus());
   }, []);
   const handleTriggerClick = () => {
     setPanel("tokens");
@@ -223,7 +221,7 @@ export default function TokenSelector({
               inputRef={inputRef}
               search={search}
               onSearchChange={setSearch}
-              onBack={() => closeDropdown()}
+              onBack={closeDropdown}
               holdings={visibleHoldings}
               catalog={visibleRest}
               navigation={page.navigation}

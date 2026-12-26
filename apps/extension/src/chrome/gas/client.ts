@@ -57,10 +57,7 @@ export async function estimateGasLimitWithBuffer(
 ): Promise<bigint | null> {
   const client = await getGasClient(tx.chainId);
   if (!client) return null;
-  const value =
-    tx.value && tx.value !== "0x0" && tx.value !== "0"
-      ? BigInt(tx.value)
-      : 0n;
+  const value = BigInt(tx.value || 0);
   const data =
     tx.data && tx.data !== "0x"
       ? (tx.data as `0x${string}`)

@@ -219,12 +219,7 @@ test("request reuses the panel opened by the early user-activation hop", async (
     await openRequestSidePanelWith(
       { id: 4 } as chrome.windows.Window,
       true,
-      panelDependencies(events, {
-        getContexts: async () => {
-          events.push("contexts");
-          return [{}];
-        },
-      }),
+      panelDependencies(events),
     ),
     true,
   );

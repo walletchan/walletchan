@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 
 import {
   getLatestPortfolioHoldingsSnapshotForAddress,
@@ -97,42 +98,27 @@ test("holdings cache enforces token and entry ceilings", () => {
 });
 
 test("background consumers receive the latest reset-aware portfolio snapshot for an address", async (t) => {
-  const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
   const address = "0x00000000000000000000000000000000000000aa";
   const older = snapshot([token("OLD")], Date.now() - 1000);
   const latest = snapshot([token("BNKR")], Date.now());
   latest.tokens[0].priceUsd = 0.000241;
 
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      storage: {
-        local: {
-          async get() {
-            return {
-              portfolioHoldingsCache: {
-                version: PORTFOLIO_HOLDINGS_CACHE_VERSION,
-                entries: {
-                  [`${address}|older-chains`]: older,
-                  [`${address}|latest-chains`]: latest,
-                  "0x00000000000000000000000000000000000000bb|chains": {
-                    ...latest,
-                    timestamp: Date.now() + 1,
-                  },
-                },
-              },
-            };
+  const harness = createChromeStorageHarness({
+    local: {
+      portfolioHoldingsCache: {
+        version: PORTFOLIO_HOLDINGS_CACHE_VERSION,
+        entries: {
+          [`${address}|older-chains`]: older,
+          [`${address}|latest-chains`]: latest,
+          "0x00000000000000000000000000000000000000bb|chains": {
+            ...latest,
+            timestamp: Date.now() + 1,
           },
-          async set() {},
-          async remove() {},
         },
       },
     },
   });
-  t.after(() => {
-    if (originalChrome) Object.defineProperty(globalThis, "chrome", originalChrome);
-    else Reflect.deleteProperty(globalThis, "chrome");
-  });
+  t.after(harness.restore);
 
   const cachedSnapshot = await getLatestPortfolioHoldingsSnapshotForAddress(address);
   assert.equal(cachedSnapshot?.tokens[0]?.symbol, "BNKR");

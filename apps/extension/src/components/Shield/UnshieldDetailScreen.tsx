@@ -1,7 +1,6 @@
 import {
   CheckCircleIcon,
   ExternalLinkIcon,
-  TimeIcon,
   WarningIcon,
 } from "@chakra-ui/icons";
 import { Button, HStack, Spinner, Text, VStack } from "@chakra-ui/react";
@@ -86,7 +85,7 @@ export default function UnshieldDetailScreen({
   const tone = unshieldBadgeVariant(current.state, current.method, current.errorCode);
   const complete = tone === "success";
   const failed = tone === "error";
-  const StatusIcon = complete ? CheckCircleIcon : failed ? WarningIcon : TimeIcon;
+  const StatusIcon = complete ? CheckCircleIcon : WarningIcon;
   const explorerUrl = current.txHash
     ? `${SHIELDED_ETH_EXPLORER_URL}/tx/${current.txHash}`
     : null;

@@ -1,3 +1,4 @@
+import { compactDecimal, periodName } from "@/lib/erc7715AmountFormat";
 import { formatUnits } from "viem";
 
 import type {
@@ -41,29 +42,8 @@ export interface PermissionPresentation {
   exposureMeta: string;
 }
 
-function compactDecimal(value: string): string {
-  const [whole, fraction = ""] = value.split(".");
-  const compactFraction = fraction.slice(0, 6).replace(/0+$/u, "");
-  return compactFraction ? `${whole}.${compactFraction}` : whole;
-}
-
 function frequencyLabel(seconds: number | null): string {
-  switch (seconds) {
-    case 60 * 60:
-      return "hour";
-    case 24 * 60 * 60:
-      return "day";
-    case 7 * 24 * 60 * 60:
-      return "week";
-    case 14 * 24 * 60 * 60:
-      return "2 weeks";
-    case 30 * 24 * 60 * 60:
-      return "month";
-    case 365 * 24 * 60 * 60:
-      return "year";
-    default:
-      return seconds ? `${seconds} seconds` : "period";
-  }
+  return periodName(seconds) ?? (seconds ? `${seconds} seconds` : "period");
 }
 
 function durationUnit(value: number, unit: string): string {

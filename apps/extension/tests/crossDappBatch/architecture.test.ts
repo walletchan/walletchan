@@ -1,3 +1,4 @@
+import { crossDappBatchBudgets } from "../helpers/moduleBudgets";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
@@ -44,23 +45,7 @@ test("cross-dapp facade preserves every public implementation identity", async (
 
 test("cross-dapp domain is one-way, audit-sized, and has no root clutter", async () => {
   const budgets: Record<string, number> = {
-    "crossDappBatchHandlers.ts": 30,
-    "crossDappBatch/accountPolicy.ts": 120,
-    "crossDappBatch/approvalCleanup.ts": 130,
-    "crossDappBatch/approvalCleanupEntries.ts": 130,
-    "crossDappBatch/bankr.ts": 130,
-    "crossDappBatch/completion.ts": 280,
-    "crossDappBatch/confirmation.ts": 180,
-    "crossDappBatch/feePayment.ts": 300,
-    "crossDappBatch/feePaymentCompletion.ts": 150,
-    "crossDappBatch/intake.ts": 270,
-    "crossDappBatch/lifecycle.ts": 320,
-    "crossDappBatch/local.ts": 340,
-    "crossDappBatch/runtime.ts": 30,
-    "crossDappBatch/resultRoute.ts": 80,
-    "crossDappBatch/staging.ts": 150,
-    "crossDappBatch/storage.ts": 120,
-    "crossDappBatch/types.ts": 50,
+    ...crossDappBatchBudgets,
   };
   for (const [path, maximumLines] of Object.entries(budgets)) {
     const source = await readChrome(path);

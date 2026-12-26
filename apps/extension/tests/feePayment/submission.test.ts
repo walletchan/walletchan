@@ -1,46 +1,23 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 
 import {
   PimlicoClient,
   PimlicoRpcError,
 } from "../../src/chrome/feePayment/pimlicoClient";
-import type { PackedUserOperationV07 } from "../../src/chrome/feePayment/pimlicoTypes";
+import { operationFixture } from "./userOperationFixture";
 import {
   getPackedUserOperationHash,
   submitUserOperationRecoverably,
 } from "../../src/chrome/feePayment/submission";
 
-const operation: PackedUserOperationV07 = {
-  sender: "0x1111111111111111111111111111111111111111",
-  nonce: "0x7",
-  callData: "0x1234",
-  callGasLimit: "0x100",
-  verificationGasLimit: "0x200",
-  preVerificationGas: "0x300",
-  maxFeePerGas: "0x400",
-  maxPriorityFeePerGas: "0x500",
-  paymaster: "0x4444444444444444444444444444444444444444",
-  paymasterVerificationGasLimit: "0x600",
-  paymasterPostOpGasLimit: "0x700",
-  paymasterData: "0xabcd",
-  signature: `0x${"11".repeat(65)}`,
-};
+const operation = { ...operationFixture };
 
-function installChromeStorage() {
-  const values: Record<string, unknown> = {};
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      storage: {
-        local: {
-          get: async (key: string) => ({ [key]: values[key] }),
-          set: async (next: Record<string, unknown>) => Object.assign(values, next),
-        },
-      },
-    },
-  });
-  return values;
+function installChromeStorage(t: TestContext) {
+  const harness = createChromeStorageHarness();
+  t.after(harness.restore);
+  return harness.stores.local;
 }
 
 function record() {
@@ -53,8 +30,8 @@ function record() {
   };
 }
 
-test("pins a deterministic v0.7 hash before Pimlico submission", async () => {
-  const values = installChromeStorage();
+test("pins a deterministic v0.7 hash before Pimlico submission", async (t) => {
+  const values = installChromeStorage(t);
   const expected = getPackedUserOperationHash(operation, 8453);
   let wasPersistedAtSend = false;
   const client = {
@@ -74,8 +51,8 @@ test("pins a deterministic v0.7 hash before Pimlico submission", async () => {
   assert.equal(result.outcomeUnknown, false);
 });
 
-test("retains the deterministic hash when the submit response is lost", async () => {
-  const values = installChromeStorage();
+test("retains the deterministic hash when the submit response is lost", async (t) => {
+  const values = installChromeStorage(t);
   const client = {
     sendUserOperation: async () => {
       throw new Error("network disconnected");
@@ -95,8 +72,8 @@ test("retains the deterministic hash when the submit response is lost", async ()
   );
 });
 
-test("removes recovery state after a definite JSON-RPC rejection", async () => {
-  const values = installChromeStorage();
+test("removes recovery state after a definite JSON-RPC rejection", async (t) => {
+  const values = installChromeStorage(t);
   const client = {
     sendUserOperation: async () => {
       throw new PimlicoRpcError("AA23 reverted", -32500, undefined, true);
@@ -114,8 +91,8 @@ test("removes recovery state after a definite JSON-RPC rejection", async () => {
   assert.deepEqual(values.pendingUserOperations, []);
 });
 
-test("removes recovery state when the durable pre-broadcast hook fails", async () => {
-  const values = installChromeStorage();
+test("removes recovery state when the durable pre-broadcast hook fails", async (t) => {
+  const values = installChromeStorage(t);
   let sent = false;
   const client = {
     sendUserOperation: async () => {
@@ -138,8 +115,8 @@ test("removes recovery state when the durable pre-broadcast hook fails", async (
   assert.deepEqual(values.pendingUserOperations, []);
 });
 
-test("treats a mismatched provider hash as outcome unknown", async () => {
-  installChromeStorage();
+test("treats a mismatched provider hash as outcome unknown", async (t) => {
+  installChromeStorage(t);
   const client = {
     sendUserOperation: async () => `0x${"ff".repeat(32)}`,
   } as PimlicoClient;
@@ -152,8 +129,8 @@ test("treats a mismatched provider hash as outcome unknown", async () => {
   assert.match(result.warning ?? "", /different UserOperation hash/);
 });
 
-test("a final synchronous commit blocks authority revoked while async preparation completes", async () => {
-  const values = installChromeStorage();
+test("a final synchronous commit blocks authority revoked while async preparation completes", async (t) => {
+  const values = installChromeStorage(t);
   let sent = false;
   let authorized = true;
   const client = { sendUserOperation: async () => { sent = true; return getPackedUserOperationHash(operation, 8453); } } as PimlicoClient;
@@ -168,8 +145,8 @@ test("a final synchronous commit blocks authority revoked while async preparatio
   assert.deepEqual(values.pendingUserOperations, []);
 });
 
-test("final commit executes directly before submission", async () => {
-  installChromeStorage();
+test("final commit executes directly before submission", async (t) => {
+  installChromeStorage(t);
   const order: string[] = [];
   const client = { sendUserOperation: async () => { order.push("send"); return getPackedUserOperationHash(operation, 8453); } } as PimlicoClient;
   await submitUserOperationRecoverably({
@@ -179,8 +156,8 @@ test("final commit executes directly before submission", async () => {
   assert.deepEqual(order, ["prepare", "commit", "send"]);
 });
 
-test("a pending private payer can use an EntryPoint nonce but cannot release a 7702 authorization", async () => {
-  const values = installChromeStorage();
+test("a pending private payer can use an EntryPoint nonce but cannot release a 7702 authorization", async (t) => {
+  const values = installChromeStorage(t);
   const recordOnMainnet = { ...record(), chainId: 1 };
   values.accounts = [{
     address: operation.paymaster,

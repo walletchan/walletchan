@@ -167,7 +167,6 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
   const [isLoading, setIsLoading] = useState(true);
   const [isApprovalRequestLoading, setIsApprovalRequestLoading] = useState(false);
   const [address, setAddress] = useState<string>("");
-  const [displayAddress, setDisplayAddress] = useState<string>("");
   const [chainName, setChainName] = useState<string>();
   const [hasApiKey, setHasApiKey] = useState(false);
   const [pendingRequests, setPendingRequests] = useState<PendingTxRequest[]>([]);
@@ -249,7 +248,6 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
     useState<AddChainReturnTarget | null>(null);
   const [walletConnectRetryNotice, setWalletConnectRetryNotice] =
     useState<WalletConnectRetryNotice | null>(null);
-  const [, setOnboardingTabId] = useState<number | null>(null);
   const [startChatWithNew, setStartChatWithNew] = useState(false);
   const [returnToChatAfterUnlock, setReturnToChatAfterUnlock] = useState(false);
   const [returnToConversationId, setReturnToConversationId] = useState<
@@ -520,7 +518,6 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
     // Sync address/displayAddress to match active account
     if (syncAddress && active) {
       setAddress(active.address);
-      setDisplayAddress(active.displayName || active.address);
       await chrome.storage.sync.set({
         address: active.address,
         displayAddress: active.displayName || active.address,
@@ -572,9 +569,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
     }
     setActiveAccount(account);
 
-    // Update address and displayAddress
     setAddress(account.address);
-    setDisplayAddress(account.displayName || account.address);
 
     // If switching to a Bankr account, ensure current chain is supported
     if (account.type === "bankr" && chainName && networksInfo) {
@@ -752,7 +747,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
       setHasApiKey(apiKeyConfigured);
 
       if (!apiKeyConfigured) {
-        await openOrFocusOnboarding(setOnboardingTabId);
+        await openOrFocusOnboarding();
         setView("waitingForOnboarding");
         setIsLoading(false);
         return;
@@ -867,15 +862,12 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
       }
 
       const {
-        displayAddress: storedDisplayAddress,
         address: storedAddress,
         chainName: storedChainName,
       } = (await chrome.storage.sync.get([
-        "displayAddress",
         "address",
         "chainName",
       ])) as {
-        displayAddress: string | undefined;
         address: string | undefined;
         chainName: string | undefined;
       };
@@ -883,12 +875,6 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
       // Use active account if available, otherwise fall back to stored address
       if (loadedActive) {
         setAddress(loadedActive.address);
-        setDisplayAddress(loadedActive.displayName || loadedActive.address);
-      } else if (storedDisplayAddress) {
-        setDisplayAddress(storedDisplayAddress);
-        if (storedAddress) {
-          setAddress(storedAddress);
-        }
       } else if (storedAddress) {
         setAddress(storedAddress);
       }
@@ -903,14 +889,12 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
         { type: "getInfo" },
         (store: {
           address: string;
-          displayAddress: string;
           chainName: string;
         }) => {
           // Ignore errors (tab might not have content script, e.g. chrome:// pages)
           if (chrome.runtime.lastError) return;
           if (store?.chainName && store.chainName.length > 0) {
             if (store.address) setAddress(store.address);
-            if (store.displayAddress) setDisplayAddress(store.displayAddress);
             if (store.chainName) setChainName(store.chainName);
           }
         },
@@ -1337,7 +1321,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
           if (
             selectedBatchRequest && !holdsWalletReview("batchTx", selectedBatchRequest.id) &&
             !awaitingBatchSubmission.has(selectedBatchRequest.id) &&
-            !updated.find((r) => r.id === selectedBatchRequest.id)
+            !stillPresent
           ) {
             const wasUserRejected = rejectingBatchIdsRef.current.delete(
               selectedBatchRequest.id,
@@ -1424,7 +1408,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
 
     chrome.storage.onChanged.addListener(handleStorageChange);
     return () => chrome.storage.onChanged.removeListener(handleStorageChange);
-  }, [chainName, address, displayAddress, selectedTxRequest, selectedSignatureRequest, selectedErc7715PermissionRequest, selectedBatchRequest, pendingWatchAssetRequest, pendingRequests, pendingBatchRequests, pendingSignatureRequests, pendingErc7715PermissionRequests, crossDappBatch, view, isInSidePanel, isFullscreenTab, activityTabTrigger, requestActivity, openPrivateActivity, openSubmittedTransaction, setCrossDappBatch, setWalletHomeMode]);
+  }, [chainName, address, selectedTxRequest, selectedSignatureRequest, selectedErc7715PermissionRequest, selectedBatchRequest, pendingWatchAssetRequest, pendingRequests, pendingBatchRequests, pendingSignatureRequests, pendingErc7715PermissionRequests, crossDappBatch, view, isInSidePanel, isFullscreenTab, activityTabTrigger, requestActivity, openPrivateActivity, openSubmittedTransaction, setCrossDappBatch, setWalletHomeMode]);
 
   // Keep the Home dapp context synchronized with both tab switches and
   // same-tab navigations (for example New Tab -> app.aave.com).
@@ -1441,7 +1425,6 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
         if (!account) return;
         setActiveAccount(account);
         setAddress(account.address);
-        setDisplayAddress(account.displayName || account.address);
       });
       // Query the newly active tab for its chain info
       chrome.tabs.sendMessage(
@@ -1449,7 +1432,6 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
         { type: "getInfo" },
         (store: {
           address: string;
-          displayAddress: string;
           chainName: string;
         }) => {
           // Ignore errors (tab might not have content script injected)
@@ -2562,7 +2544,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
         isFullscreenTab={isFullscreenTab} mode={privacyAction.mode}
         unshieldTarget={privacyAction.unshieldTarget}
         account={activeAccount && isPrivacyPoolsMutationAccount(activeAccount) ? activeAccount : null}
-        accounts={accounts} fallback={<LoadingFallback />}
+        accounts={accounts}
         onBack={() => setView("main")}
         onUnlockRequired={() => requestUnlockReturn({ view: "privacyAction" })}
         onOpenBiometricSettings={() => { setSettingsInitialTab("biometricUnlock"); setView("settings"); }}
@@ -2593,81 +2575,48 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
 
   if (view === "hideTokens") {
     return (
-      <Box bg="bg.base" h="100%" display="flex" flexDirection="column">
-        <Box
-          maxW={isFullscreenTab ? "480px" : "100%"}
-          mx="auto"
-          w="100%"
-          h="100%"
-          display="flex"
-          flexDirection="column"
-        >
-          <Suspense fallback={<LoadingFallback />}>
-            <HideTokensView
-              address={address}
-              onBack={() => setView("main")}
-              onOpenHidden={() => setView("hiddenTokens")}
-              onHiddenTokensChanged={handleHiddenTokensChanged}
-            />
-          </Suspense>
-        </Box>
-      </Box>
+      <AppFeatureFrame isFullscreenTab={isFullscreenTab}>
+        <HideTokensView
+          address={address}
+          onBack={() => setView("main")}
+          onOpenHidden={() => setView("hiddenTokens")}
+          onHiddenTokensChanged={handleHiddenTokensChanged}
+        />
+      </AppFeatureFrame>
     );
   }
 
   if (view === "hiddenTokens") {
     return (
-      <Box bg="bg.base" h="100%" display="flex" flexDirection="column">
-        <Box
-          maxW={isFullscreenTab ? "480px" : "100%"}
-          mx="auto"
-          w="100%"
-          h="100%"
-          display="flex"
-          flexDirection="column"
-        >
-          <Suspense fallback={<LoadingFallback />}>
-            <HiddenPortfolioTokensView
-              address={address}
-              onBack={() => setView("hideTokens")}
-              onHiddenTokensChanged={handleHiddenTokensChanged}
-            />
-          </Suspense>
-        </Box>
-      </Box>
+      <AppFeatureFrame isFullscreenTab={isFullscreenTab}>
+        <HiddenPortfolioTokensView
+          address={address}
+          onBack={() => setView("hideTokens")}
+          onHiddenTokensChanged={handleHiddenTokensChanged}
+        />
+      </AppFeatureFrame>
     );
   }
 
   if (view === "walletConnect") {
     return (
-      <Box bg="bg.base" h="100%" display="flex" flexDirection="column">
-        <Box
-          maxW={isFullscreenTab ? "480px" : "100%"}
-          mx="auto"
-          w="100%"
-          h="100%"
-          display="flex"
-          flexDirection="column"
-        >
-          <Suspense fallback={<LoadingFallback />}>
-            <WalletConnectView
-              accounts={accounts}
-              activeAccount={activeAccount}
-              selectedChain={walletConnectSelectedChain}
-              visibleChains={visibleChains} selectableChainIds={activeSafeChainIds ?? undefined}
-              onBack={() => setView("more")}
-              onAccountSelect={handleAccountSwitch}
-              onAddAccount={() => setView("addAccount")}
-              onAccountSettings={(account) => openAccountSettingsView(account, "home")}
-              onChainSelect={handleWalletConnectChainSelect}
-              onAddChain={() => openWalletConnectAddChain()}
-              onAddChainRequest={openWalletConnectAddChain}
-              retryNotice={walletConnectRetryNotice}
-              onDismissRetryNotice={dismissWalletConnectRetryNotice}
-            />
-          </Suspense>
-        </Box>
-      </Box>
+      <AppFeatureFrame isFullscreenTab={isFullscreenTab}>
+        <WalletConnectView
+          accounts={accounts}
+          activeAccount={activeAccount}
+          selectedChain={walletConnectSelectedChain}
+          visibleChains={visibleChains} selectableChainIds={activeSafeChainIds ?? undefined}
+          onBack={() => setView("more")}
+          onAccountSelect={handleAccountSwitch}
+          onAddAccount={() => setView("addAccount")}
+          onAccountSettings={(account) => openAccountSettingsView(account, "home")}
+          onChainSelect={handleWalletConnectChainSelect}
+          onAddChain={() => openWalletConnectAddChain()}
+          onAddChainRequest={openWalletConnectAddChain}
+          retryNotice={walletConnectRetryNotice}
+          onDismissRetryNotice={dismissWalletConnectRetryNotice}
+        />
+      </AppFeatureFrame>
     );
   }
   if (view === "txDetail" && (loadingSubmission || selectedUnshieldOperation || selectedCompletedTx)) {
@@ -2688,45 +2637,34 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
   // Pending tx list view
   if (view === "pendingTxList") {
     return (
-      <Box bg="bg.base" h="100%" display="flex" flexDirection="column">
-        <Box
-          maxW={isFullscreenTab ? "480px" : "100%"}
-          mx="auto"
-          w="100%"
-          h="100%"
-          display="flex"
-          flexDirection="column"
-        >
-          <Suspense fallback={<LoadingFallback />}>
-            <PendingTxList
-              txRequests={pendingRequests}
-              signatureRequests={pendingSignatureRequests}
-              permissionRequests={pendingErc7715PermissionRequests}
-              batchRequests={pendingBatchRequests}
-              crossDappBatch={crossDappBatch} bunkerRequests={pendingBunkerRequests} onSelectBunker={openPendingBunker}
-              onBack={() => setView("main")}
-              onSelectTx={(tx) => {
-                setSelectedTxRequest(tx);
-                setView("txConfirm");
-              }}
-              onSelectSignature={(sig) => {
-                setSelectedSignatureRequest(sig);
-                setView("signatureConfirm");
-              }}
-              onSelectPermission={(request) => {
-                setSelectedErc7715PermissionRequest(request);
-                setView("erc7715PermissionConfirm");
-              }}
-              onSelectBatch={(batch) => {
-                setSelectedBatchRequest(batch);
-                setView("batchTxConfirm");
-              }}
-              onSelectCrossDappBatch={() => setView("crossDappBatchConfirm")}
-              onRejectAll={handleRejectAll}
-            />
-          </Suspense>
-        </Box>
-      </Box>
+      <AppFeatureFrame isFullscreenTab={isFullscreenTab}>
+        <PendingTxList
+          txRequests={pendingRequests}
+          signatureRequests={pendingSignatureRequests}
+          permissionRequests={pendingErc7715PermissionRequests}
+          batchRequests={pendingBatchRequests}
+          crossDappBatch={crossDappBatch} bunkerRequests={pendingBunkerRequests} onSelectBunker={openPendingBunker}
+          onBack={() => setView("main")}
+          onSelectTx={(tx) => {
+            setSelectedTxRequest(tx);
+            setView("txConfirm");
+          }}
+          onSelectSignature={(sig) => {
+            setSelectedSignatureRequest(sig);
+            setView("signatureConfirm");
+          }}
+          onSelectPermission={(request) => {
+            setSelectedErc7715PermissionRequest(request);
+            setView("erc7715PermissionConfirm");
+          }}
+          onSelectBatch={(batch) => {
+            setSelectedBatchRequest(batch);
+            setView("batchTxConfirm");
+          }}
+          onSelectCrossDappBatch={() => setView("crossDappBatchConfirm")}
+          onRejectAll={handleRejectAll}
+        />
+      </AppFeatureFrame>
     );
   }
 
@@ -2744,79 +2682,68 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
     );
     const totalCount = combinedRequests.length;
     return (
-      <Box bg="bg.base" h="100%" display="flex" flexDirection="column">
-        <Box
-          maxW={isFullscreenTab ? "480px" : "100%"}
-          mx="auto"
-          w="100%"
-          h="100%"
-          display="flex"
-          flexDirection="column"
+      <AppFeatureFrame isFullscreenTab={isFullscreenTab}>
+        <TransactionConfirmationErrorBoundary
+          txId={selectedTxRequest.id}
+          totalCount={totalCount}
+          onRejected={handleTxRejected}
+          onRejectAll={handleRejectAll}
+          onBeforeReject={handleBeforeTxReject}
         >
-          <Suspense fallback={<LoadingFallback />}>
-            <TransactionConfirmationErrorBoundary
-              txId={selectedTxRequest.id}
-              totalCount={totalCount}
-              onRejected={handleTxRejected}
-              onRejectAll={handleRejectAll}
-              onBeforeReject={handleBeforeTxReject}
-            >
-              <TransactionConfirmation
-                key={selectedTxRequest.id}
-                txRequest={selectedTxRequest} rescueAccount={accounts.find(a => a.id === selectedTxRequest.accountId && a.compromised)}
-                currentIndex={currentIndex >= 0 ? currentIndex : 0}
-                totalCount={totalCount}
-                isInSidePanel={isInSidePanel || isFullscreenTab}
-                accountType={
-                  selectedTxRequest.accountType ??
-                  toLegacyAccountType(activeAccount?.type)
+          <TransactionConfirmation
+            key={selectedTxRequest.id}
+            txRequest={selectedTxRequest} rescueAccount={accounts.find(a => a.id === selectedTxRequest.accountId && a.compromised)}
+            currentIndex={currentIndex >= 0 ? currentIndex : 0}
+            totalCount={totalCount}
+            isInSidePanel={isInSidePanel || isFullscreenTab}
+            accountType={
+              selectedTxRequest.accountType ??
+              toLegacyAccountType(activeAccount?.type)
+            }
+            crossDappBatch={crossDappBatch}
+            onBack={() => {
+              if (selectedTxRequest.replacement) {
+                setSelectedTxRequest(null); returnToActivity("restore");
+              } else setView(totalCount > 1 ? "pendingTxList" : "main");
+            }}
+            onConfirmed={() => void handleTxConfirmed()}
+            onRejected={handleTxRejected}
+            onRejectAll={handleRejectAll}
+            onBeforeReject={handleBeforeTxReject}
+            onAddedToBatch={showStagedTransaction}
+            onNavigate={(direction) => {
+              const currentIdx = combinedRequests.findIndex(
+                (r) =>
+                  r.type === "tx" &&
+                  r.request.id === selectedTxRequest.id,
+              );
+              const newIdx =
+                direction === "prev" ? currentIdx - 1 : currentIdx + 1;
+              if (newIdx >= 0 && newIdx < combinedRequests.length) {
+                const nextRequest = combinedRequests[newIdx];
+                if (nextRequest.type === "tx") {
+                  setSelectedTxRequest(nextRequest.request);
+                } else if (nextRequest.type === "batch") {
+                  setSelectedTxRequest(null);
+                  setSelectedBatchRequest(nextRequest.request);
+                  setView("batchTxConfirm");
+                } else if (nextRequest.type === "crossDappBatch") {
+                  setSelectedTxRequest(null);
+                  setView("crossDappBatchConfirm");
+                } else if (nextRequest.type === "permission") {
+                  setSelectedTxRequest(null);
+                  setSelectedErc7715PermissionRequest(nextRequest.request);
+                  setView("erc7715PermissionConfirm");
+                } else {
+                  setSelectedTxRequest(null);
+                  setSelectedSignatureRequest(nextRequest.request);
+                  setView("signatureConfirm");
                 }
-                crossDappBatch={crossDappBatch}
-                onBack={() => {
-                  if (selectedTxRequest.replacement) {
-                    setSelectedTxRequest(null); returnToActivity("restore");
-                  } else setView(totalCount > 1 ? "pendingTxList" : "main");
-                }}
-                onConfirmed={() => void handleTxConfirmed()}
-                onRejected={handleTxRejected}
-                onRejectAll={handleRejectAll}
-                onBeforeReject={handleBeforeTxReject}
-                onAddedToBatch={showStagedTransaction}
-                onNavigate={(direction) => {
-                  const currentIdx = combinedRequests.findIndex(
-                    (r) =>
-                      r.type === "tx" &&
-                      r.request.id === selectedTxRequest.id,
-                  );
-                  const newIdx =
-                    direction === "prev" ? currentIdx - 1 : currentIdx + 1;
-                  if (newIdx >= 0 && newIdx < combinedRequests.length) {
-                    const nextRequest = combinedRequests[newIdx];
-                    if (nextRequest.type === "tx") {
-                      setSelectedTxRequest(nextRequest.request);
-                    } else if (nextRequest.type === "batch") {
-                      setSelectedTxRequest(null);
-                      setSelectedBatchRequest(nextRequest.request);
-                      setView("batchTxConfirm");
-                    } else if (nextRequest.type === "crossDappBatch") {
-                      setSelectedTxRequest(null);
-                      setView("crossDappBatchConfirm");
-                    } else if (nextRequest.type === "permission") {
-                      setSelectedTxRequest(null);
-                      setSelectedErc7715PermissionRequest(nextRequest.request);
-                      setView("erc7715PermissionConfirm");
-                    } else {
-                      setSelectedTxRequest(null);
-                      setSelectedSignatureRequest(nextRequest.request);
-                      setView("signatureConfirm");
-                    }
-                  }
-                }}
-              />
-            </TransactionConfirmationErrorBoundary>
-          </Suspense>
-        </Box>
-      </Box>
+              }
+            }}
+          />
+        </TransactionConfirmationErrorBoundary>
+      </AppFeatureFrame>
     );
   }
 
@@ -2847,122 +2774,111 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
         ? undefined
         : toLegacyAccountType(activeAccount?.type));
     return (
-      <Box bg="bg.base" h="100%" display="flex" flexDirection="column">
-        <Box
-          maxW={isFullscreenTab ? "480px" : "100%"}
-          mx="auto"
-          w="100%"
-          h="100%"
-          display="flex"
-          flexDirection="column"
-        >
-          <Suspense fallback={<LoadingFallback />}>
-            <BatchTransactionConfirmation
-              key={selectedBatchRequest.id}
-              batchRequest={selectedBatchRequest} rescueAccount={storedBatchAccount?.compromised ? storedBatchAccount : undefined}
-              currentIndex={currentIndex >= 0 ? currentIndex : 0}
-              totalCount={totalCount}
-              isInSidePanel={isInSidePanel || isFullscreenTab}
-              accountType={batchAccountType}
-              accountAddress={batchAccountAddress}
-              crossDappBatch={crossDappBatch}
-              onAddedToBatch={() => {
+      <AppFeatureFrame isFullscreenTab={isFullscreenTab}>
+        <BatchTransactionConfirmation
+          key={selectedBatchRequest.id}
+          batchRequest={selectedBatchRequest} rescueAccount={storedBatchAccount?.compromised ? storedBatchAccount : undefined}
+          currentIndex={currentIndex >= 0 ? currentIndex : 0}
+          totalCount={totalCount}
+          isInSidePanel={isInSidePanel || isFullscreenTab}
+          accountType={batchAccountType}
+          accountAddress={batchAccountAddress}
+          crossDappBatch={crossDappBatch}
+          onAddedToBatch={() => {
+            setSelectedBatchRequest(null);
+            setView("crossDappBatchConfirm");
+          }}
+          onRemoveCall={(callIndex) => {
+            // Background updates pendingBatchTxRequests; the storage
+            // listener above swaps in the new params so the UI re-renders.
+            // If the user removes the last call, the handler rejects the
+            // whole batch and the listener clears the selection.
+            chrome.runtime.sendMessage(
+              {
+                type: "removeCallFromPendingBatch",
+                bundleId: selectedBatchRequest.id,
+                callIndex,
+              },
+              () => {},
+            );
+          }}
+          onBack={() => {
+            if (totalCount > 1) {
+              setView("pendingTxList");
+            } else {
+              setView("main");
+            }
+          }}
+          onConfirmed={(_, remoteHistoryId) => {
+            const id = selectedBatchRequest.id;
+            if (requestNavigation.current.visibleRequest !== id) return;
+            const next = requestNavigation.current.pendingBatchRequests.find(request => request.id !== id);
+            if (next) { setSelectedBatchRequest(next); return; }
+            if (selectedBatchRequest.privacyRagequitMeta) openPrivateActivity();
+            if (batchAccountType === "walletConnect") openSubmittedTransaction(remoteHistoryId);
+            else openSubmittedTransaction(id, undefined, true);
+            setSelectedBatchRequest(null);
+          }}
+          onRejected={() => {
+            requestActivity("restore");
+            // Pre-nav has already routed to an adjacent request (if any).
+            // Skip fallback routing to avoid a second transition.
+            if (preNavigatedRef.current) {
+              preNavigatedRef.current = false;
+              return;
+            }
+            setSelectedBatchRequest(null);
+            if (pendingBatchRequests.length > 1) {
+              const remaining = pendingBatchRequests.filter(
+                (r) => r.id !== selectedBatchRequest.id,
+              );
+              if (remaining.length > 0) {
+                setSelectedBatchRequest(remaining[0]);
+              } else if (isInSidePanel || isFullscreenTab) {
+                setView("main");
+              } else {
+                window.close();
+              }
+            } else if (isInSidePanel || isFullscreenTab) {
+              setView("main");
+            } else {
+              window.close();
+            }
+          }}
+          onRejectAll={handleRejectAll}
+          onBeforeReject={handleBeforeBatchReject}
+          onNavigate={(direction) => {
+            const currentIdx = combinedRequests.findIndex(
+              (r) =>
+                r.type === "batch" &&
+                r.request.id === selectedBatchRequest.id,
+            );
+            const newIdx =
+              direction === "prev" ? currentIdx - 1 : currentIdx + 1;
+            if (newIdx >= 0 && newIdx < combinedRequests.length) {
+              const nextRequest = combinedRequests[newIdx];
+              if (nextRequest.type === "batch") {
+                setSelectedBatchRequest(nextRequest.request);
+              } else if (nextRequest.type === "tx") {
+                setSelectedBatchRequest(null);
+                setSelectedTxRequest(nextRequest.request);
+                setView("txConfirm");
+              } else if (nextRequest.type === "crossDappBatch") {
                 setSelectedBatchRequest(null);
                 setView("crossDappBatchConfirm");
-              }}
-              onRemoveCall={(callIndex) => {
-                // Background updates pendingBatchTxRequests; the storage
-                // listener above swaps in the new params so the UI re-renders.
-                // If the user removes the last call, the handler rejects the
-                // whole batch and the listener clears the selection.
-                chrome.runtime.sendMessage(
-                  {
-                    type: "removeCallFromPendingBatch",
-                    bundleId: selectedBatchRequest.id,
-                    callIndex,
-                  },
-                  () => {},
-                );
-              }}
-              onBack={() => {
-                if (totalCount > 1) {
-                  setView("pendingTxList");
-                } else {
-                  setView("main");
-                }
-              }}
-              onConfirmed={(_, remoteHistoryId) => {
-                const id = selectedBatchRequest.id;
-                if (requestNavigation.current.visibleRequest !== id) return;
-                const next = requestNavigation.current.pendingBatchRequests.find(request => request.id !== id);
-                if (next) { setSelectedBatchRequest(next); return; }
-                if (selectedBatchRequest.privacyRagequitMeta) openPrivateActivity();
-                if (batchAccountType === "walletConnect") openSubmittedTransaction(remoteHistoryId);
-                else openSubmittedTransaction(id, undefined, true);
+              } else if (nextRequest.type === "permission") {
                 setSelectedBatchRequest(null);
-              }}
-              onRejected={() => {
-                requestActivity("restore");
-                // Pre-nav has already routed to an adjacent request (if any).
-                // Skip fallback routing to avoid a second transition.
-                if (preNavigatedRef.current) {
-                  preNavigatedRef.current = false;
-                  return;
-                }
+                setSelectedErc7715PermissionRequest(nextRequest.request);
+                setView("erc7715PermissionConfirm");
+              } else {
                 setSelectedBatchRequest(null);
-                if (pendingBatchRequests.length > 1) {
-                  const remaining = pendingBatchRequests.filter(
-                    (r) => r.id !== selectedBatchRequest.id,
-                  );
-                  if (remaining.length > 0) {
-                    setSelectedBatchRequest(remaining[0]);
-                  } else if (isInSidePanel || isFullscreenTab) {
-                    setView("main");
-                  } else {
-                    window.close();
-                  }
-                } else if (isInSidePanel || isFullscreenTab) {
-                  setView("main");
-                } else {
-                  window.close();
-                }
-              }}
-              onRejectAll={handleRejectAll}
-              onBeforeReject={handleBeforeBatchReject}
-              onNavigate={(direction) => {
-                const currentIdx = combinedRequests.findIndex(
-                  (r) =>
-                    r.type === "batch" &&
-                    r.request.id === selectedBatchRequest.id,
-                );
-                const newIdx =
-                  direction === "prev" ? currentIdx - 1 : currentIdx + 1;
-                if (newIdx >= 0 && newIdx < combinedRequests.length) {
-                  const nextRequest = combinedRequests[newIdx];
-                  if (nextRequest.type === "batch") {
-                    setSelectedBatchRequest(nextRequest.request);
-                  } else if (nextRequest.type === "tx") {
-                    setSelectedBatchRequest(null);
-                    setSelectedTxRequest(nextRequest.request);
-                    setView("txConfirm");
-                  } else if (nextRequest.type === "crossDappBatch") {
-                    setSelectedBatchRequest(null);
-                    setView("crossDappBatchConfirm");
-                  } else if (nextRequest.type === "permission") {
-                    setSelectedBatchRequest(null);
-                    setSelectedErc7715PermissionRequest(nextRequest.request);
-                    setView("erc7715PermissionConfirm");
-                  } else {
-                    setSelectedBatchRequest(null);
-                    setSelectedSignatureRequest(nextRequest.request);
-                    setView("signatureConfirm");
-                  }
-                }
-              }}
-            />
-          </Suspense>
-        </Box>
-      </Box>
+                setSelectedSignatureRequest(nextRequest.request);
+                setView("signatureConfirm");
+              }
+            }
+          }}
+        />
+      </AppFeatureFrame>
     );
   }
 
@@ -3050,69 +2966,57 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
     );
     const totalCount = combinedRequests.length;
     return (
-      <Box bg="bg.base" h="100%" display="flex" flexDirection="column">
-        <Box
-          maxW={isFullscreenTab ? "480px" : "100%"}
-          mx="auto"
-          w="100%"
-          h="100%"
-          display="flex"
-          flexDirection="column"
-        >
-          <Suspense fallback={<LoadingFallback />}>
-            <Erc7715PermissionConfirmation
-              key={selectedErc7715PermissionRequest.id}
-              permissionRequest={selectedErc7715PermissionRequest}
-              currentIndex={currentIndex >= 0 ? currentIndex : 0}
-              totalCount={totalCount}
-              isInSidePanel={isInSidePanel || isFullscreenTab}
-              accountType={selectedErc7715PermissionRequest.accountType}
-              onBack={() => {
+      <AppFeatureFrame isFullscreenTab={isFullscreenTab}>
+        <Erc7715PermissionConfirmation
+          key={selectedErc7715PermissionRequest.id}
+          permissionRequest={selectedErc7715PermissionRequest}
+          currentIndex={currentIndex >= 0 ? currentIndex : 0}
+          totalCount={totalCount}
+          accountType={selectedErc7715PermissionRequest.accountType}
+          onBack={() => {
+            setSelectedErc7715PermissionRequest(null);
+            if (totalCount > 1) {
+              setView("pendingTxList");
+            } else {
+              setView("main");
+            }
+          }}
+          onCancelled={handleErc7715PermissionCancelled}
+          onCancelAll={handleRejectAll}
+          onBeforeCancel={navigateToAdjacentRequest}
+          onConfirmed={handleErc7715PermissionCancelled}
+          onNavigate={(direction) => {
+            const currentIdx = combinedRequests.findIndex(
+              (r) =>
+                r.type === "permission" &&
+                r.request.id === selectedErc7715PermissionRequest.id,
+            );
+            const newIdx =
+              direction === "prev" ? currentIdx - 1 : currentIdx + 1;
+            if (newIdx >= 0 && newIdx < combinedRequests.length) {
+              const nextRequest = combinedRequests[newIdx];
+              if (nextRequest.type === "permission") {
+                setSelectedErc7715PermissionRequest(nextRequest.request);
+              } else if (nextRequest.type === "tx") {
                 setSelectedErc7715PermissionRequest(null);
-                if (totalCount > 1) {
-                  setView("pendingTxList");
-                } else {
-                  setView("main");
-                }
-              }}
-              onCancelled={handleErc7715PermissionCancelled}
-              onCancelAll={handleRejectAll}
-              onBeforeCancel={navigateToAdjacentRequest}
-              onConfirmed={handleErc7715PermissionCancelled}
-              onNavigate={(direction) => {
-                const currentIdx = combinedRequests.findIndex(
-                  (r) =>
-                    r.type === "permission" &&
-                    r.request.id === selectedErc7715PermissionRequest.id,
-                );
-                const newIdx =
-                  direction === "prev" ? currentIdx - 1 : currentIdx + 1;
-                if (newIdx >= 0 && newIdx < combinedRequests.length) {
-                  const nextRequest = combinedRequests[newIdx];
-                  if (nextRequest.type === "permission") {
-                    setSelectedErc7715PermissionRequest(nextRequest.request);
-                  } else if (nextRequest.type === "tx") {
-                    setSelectedErc7715PermissionRequest(null);
-                    setSelectedTxRequest(nextRequest.request);
-                    setView("txConfirm");
-                  } else if (nextRequest.type === "batch") {
-                    setSelectedErc7715PermissionRequest(null);
-                    setSelectedBatchRequest(nextRequest.request);
-                    setView("batchTxConfirm");
-                  } else if (nextRequest.type === "crossDappBatch") {
-                    setSelectedErc7715PermissionRequest(null);
-                    setView("crossDappBatchConfirm");
-                  } else if (nextRequest.type === "sig") {
-                    setSelectedErc7715PermissionRequest(null);
-                    setSelectedSignatureRequest(nextRequest.request);
-                    setView("signatureConfirm");
-                  }
-                }
-              }}
-            />
-          </Suspense>
-        </Box>
-      </Box>
+                setSelectedTxRequest(nextRequest.request);
+                setView("txConfirm");
+              } else if (nextRequest.type === "batch") {
+                setSelectedErc7715PermissionRequest(null);
+                setSelectedBatchRequest(nextRequest.request);
+                setView("batchTxConfirm");
+              } else if (nextRequest.type === "crossDappBatch") {
+                setSelectedErc7715PermissionRequest(null);
+                setView("crossDappBatchConfirm");
+              } else if (nextRequest.type === "sig") {
+                setSelectedErc7715PermissionRequest(null);
+                setSelectedSignatureRequest(nextRequest.request);
+                setView("signatureConfirm");
+              }
+            }
+          }}
+        />
+      </AppFeatureFrame>
     );
   }
 
@@ -3130,101 +3034,78 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
     );
     const totalCount = combinedRequests.length;
     return (
-      <Box bg="bg.base" h="100%" display="flex" flexDirection="column">
-        <Box
-          maxW={isFullscreenTab ? "480px" : "100%"}
-          mx="auto"
-          w="100%"
-          h="100%"
-          display="flex"
-          flexDirection="column"
-        >
-          <Suspense fallback={<LoadingFallback />}>
-            <SignatureRequestConfirmation
-              key={selectedSignatureRequest.id}
-              sigRequest={selectedSignatureRequest}
-              currentIndex={currentIndex >= 0 ? currentIndex : 0}
-              totalCount={totalCount}
-              isInSidePanel={isInSidePanel || isFullscreenTab}
-              accountType={
-                selectedSignatureRequest.accountType ??
-                toLegacyAccountType(activeAccount?.type)
-              }
-              onBack={() => {
+      <AppFeatureFrame isFullscreenTab={isFullscreenTab}>
+        <SignatureRequestConfirmation
+          key={selectedSignatureRequest.id}
+          sigRequest={selectedSignatureRequest}
+          currentIndex={currentIndex >= 0 ? currentIndex : 0}
+          totalCount={totalCount}
+          accountType={
+            selectedSignatureRequest.accountType ??
+            toLegacyAccountType(activeAccount?.type)
+          }
+          onBack={() => {
+            setSelectedSignatureRequest(null);
+            if (totalCount > 1) {
+              setView("pendingTxList");
+            } else {
+              setView("main");
+            }
+          }}
+          onCancelled={() => finishSignatureReview()}
+          onRejectAll={handleRejectAll}
+          onBeforeCancel={navigateToAdjacentRequest}
+          onConfirmed={() => finishSignatureReview(selectedSignatureRequest.accountType === "walletConnect")}
+          onNavigate={(direction) => {
+            const currentIdx = combinedRequests.findIndex(
+              (r) =>
+                r.type === "sig" &&
+                r.request.id === selectedSignatureRequest.id,
+            );
+            const newIdx =
+              direction === "prev" ? currentIdx - 1 : currentIdx + 1;
+            if (newIdx >= 0 && newIdx < combinedRequests.length) {
+              const nextRequest = combinedRequests[newIdx];
+              if (nextRequest.type === "sig") {
+                setSelectedSignatureRequest(nextRequest.request);
+              } else if (nextRequest.type === "tx") {
                 setSelectedSignatureRequest(null);
-                if (totalCount > 1) {
-                  setView("pendingTxList");
-                } else {
-                  setView("main");
-                }
-              }}
-              onCancelled={() => finishSignatureReview()}
-              onRejectAll={handleRejectAll}
-              onBeforeCancel={navigateToAdjacentRequest}
-              onConfirmed={() => finishSignatureReview(selectedSignatureRequest.accountType === "walletConnect")}
-              onNavigate={(direction) => {
-                const currentIdx = combinedRequests.findIndex(
-                  (r) =>
-                    r.type === "sig" &&
-                    r.request.id === selectedSignatureRequest.id,
-                );
-                const newIdx =
-                  direction === "prev" ? currentIdx - 1 : currentIdx + 1;
-                if (newIdx >= 0 && newIdx < combinedRequests.length) {
-                  const nextRequest = combinedRequests[newIdx];
-                  if (nextRequest.type === "sig") {
-                    setSelectedSignatureRequest(nextRequest.request);
-                  } else if (nextRequest.type === "tx") {
-                    setSelectedSignatureRequest(null);
-                    setSelectedTxRequest(nextRequest.request);
-                    setView("txConfirm");
-                  } else if (nextRequest.type === "batch") {
-                    setSelectedSignatureRequest(null);
-                    setSelectedBatchRequest(nextRequest.request);
-                    setView("batchTxConfirm");
-                  } else if (nextRequest.type === "crossDappBatch") {
-                    setSelectedSignatureRequest(null);
-                    setView("crossDappBatchConfirm");
-                  } else if (nextRequest.type === "permission") {
-                    setSelectedSignatureRequest(null);
-                    setSelectedErc7715PermissionRequest(nextRequest.request);
-                    setView("erc7715PermissionConfirm");
-                  }
-                }
-              }}
-            />
-          </Suspense>
-        </Box>
-      </Box>
+                setSelectedTxRequest(nextRequest.request);
+                setView("txConfirm");
+              } else if (nextRequest.type === "batch") {
+                setSelectedSignatureRequest(null);
+                setSelectedBatchRequest(nextRequest.request);
+                setView("batchTxConfirm");
+              } else if (nextRequest.type === "crossDappBatch") {
+                setSelectedSignatureRequest(null);
+                setView("crossDappBatchConfirm");
+              } else if (nextRequest.type === "permission") {
+                setSelectedSignatureRequest(null);
+                setSelectedErc7715PermissionRequest(nextRequest.request);
+                setView("erc7715PermissionConfirm");
+              }
+            }
+          }}
+        />
+      </AppFeatureFrame>
     );
   }
 
   if (view === "watchAssetConfirm" && pendingWatchAssetRequest) {
     return (
-      <Box bg="bg.base" h="100%" display="flex" flexDirection="column">
-        <Box
-          maxW={isFullscreenTab ? "480px" : "100%"}
-          mx="auto"
-          w="100%"
-          h="100%"
-          display="flex"
-          flexDirection="column"
-        >
-          <Suspense fallback={<LoadingFallback />}>
-            <WatchAssetConfirmation
-              request={pendingWatchAssetRequest}
-              onConfirmed={() => {
-                setPendingWatchAssetRequest(null);
-                setView("main");
-              }}
-              onRejected={() => {
-                setPendingWatchAssetRequest(null);
-                setView("main");
-              }}
-            />
-          </Suspense>
-        </Box>
-      </Box>
+      <AppFeatureFrame isFullscreenTab={isFullscreenTab}>
+        <WatchAssetConfirmation
+          request={pendingWatchAssetRequest}
+          onConfirmed={() => {
+            setPendingWatchAssetRequest(null);
+            setView("main");
+          }}
+          onRejected={() => {
+            setPendingWatchAssetRequest(null);
+            setView("main");
+          }}
+        />
+      </AppFeatureFrame>
     );
   }
 
@@ -3234,76 +3115,54 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
     activeAccount
   ) {
     return (
-      <Box bg="bg.base" h="100%" display="flex" flexDirection="column">
-        <Box
-          maxW={isFullscreenTab ? "480px" : "100%"}
-          mx="auto"
-          w="100%"
-          h="100%"
-          display="flex"
-          flexDirection="column"
-        >
-          <Suspense fallback={<LoadingFallback />}>
-            <DappConnectionConfirmation
-              key={pendingDappConnectionRequest.id}
-              request={pendingDappConnectionRequest}
-              accounts={accounts}
-              account={activeAccount}
-              sidePanelSupported={sidePanelSupported}
-              sidePanelMode={sidePanelMode}
-              isFullscreenTab={isFullscreenTab}
-              onToggleSidePanel={toggleSidePanelMode}
-              onOpenFullscreen={openInFullscreenTab}
-              onFinished={() => {
-                setPendingDappConnectionRequest(null);
-                void loadActiveDappContext();
-                if (isInSidePanel || isFullscreenTab) setView("main");
-                else window.close();
-              }}
-            />
-          </Suspense>
-        </Box>
-      </Box>
+      <AppFeatureFrame isFullscreenTab={isFullscreenTab}>
+        <DappConnectionConfirmation
+          key={pendingDappConnectionRequest.id}
+          request={pendingDappConnectionRequest}
+          accounts={accounts}
+          account={activeAccount}
+          sidePanelSupported={sidePanelSupported}
+          sidePanelMode={sidePanelMode}
+          isFullscreenTab={isFullscreenTab}
+          onToggleSidePanel={toggleSidePanelMode}
+          onOpenFullscreen={openInFullscreenTab}
+          onFinished={() => {
+            setPendingDappConnectionRequest(null);
+            void loadActiveDappContext();
+            if (isInSidePanel || isFullscreenTab) setView("main");
+            else window.close();
+          }}
+        />
+      </AppFeatureFrame>
     );
   }
 
   if (view === "addChainConfirm" && pendingAddChainRequest) {
     return (
-      <Box bg="bg.base" h="100%" display="flex" flexDirection="column">
-        <Box
-          maxW={isFullscreenTab ? "480px" : "100%"}
-          mx="auto"
-          w="100%"
-          h="100%"
-          display="flex"
-          flexDirection="column"
-        >
-          <Suspense fallback={<LoadingFallback />}>
-            <AddChain
-              initialRequest={pendingAddChainRequest}
-              mode="dapp"
-              back={(options) => {
-                if (!options?.added) {
-                  chrome.runtime.sendMessage({
-                    type: "rejectAddChain",
-                    requestId: pendingAddChainRequest.id,
-                  });
-                }
-                setPendingAddChainRequest(null);
-                if (isInSidePanel || isFullscreenTab) {
-                  setView("main");
-                } else {
-                  window.close();
-                }
-              }}
-              onAdded={() => {
-                setPendingAddChainRequest(null);
-                setView("main");
-              }}
-            />
-          </Suspense>
-        </Box>
-      </Box>
+      <AppFeatureFrame isFullscreenTab={isFullscreenTab}>
+        <AddChain
+          initialRequest={pendingAddChainRequest}
+          mode="dapp"
+          back={(options) => {
+            if (!options?.added) {
+              chrome.runtime.sendMessage({
+                type: "rejectAddChain",
+                requestId: pendingAddChainRequest.id,
+              });
+            }
+            setPendingAddChainRequest(null);
+            if (isInSidePanel || isFullscreenTab) {
+              setView("main");
+            } else {
+              window.close();
+            }
+          }}
+          onAdded={() => {
+            setPendingAddChainRequest(null);
+            setView("main");
+          }}
+        />
+      </AppFeatureFrame>
     );
   }
   // Main view
@@ -3487,14 +3346,14 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
                       onShield={privateHomeEnabled && activeAccount && isPrivacyPoolsMutationAccount(activeAccount) ? () => openPrivacyAction("shield") : undefined}
                       onMore={() => setView("more")}
                     />
-                  ) : activeAccount?.type === "safe" ? (
+                  ) : (
                     <SafeHomeQuickActions
                       hasConnectedApps={walletConnectSessionCount > 0}
                       onSend={() => { setTransferToken(null); setView("transfer"); }}
                       onSwap={() => { setSwapInitialBuyToken(undefined); setSwapInitialSellToken(undefined); setView("swap"); }}
                       onMore={() => setView("more")}
                     />
-                  ) : undefined
+                  )
                 }
                 activityTabTrigger={activityTabTrigger}
                 initialActivityView={showSignedMessage ? "signatures" : "transactions"}

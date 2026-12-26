@@ -77,7 +77,7 @@ import {
   getPermit2Allowance,
   buildPermitSingle,
   getPermitTypedData,
-} from "../../../lib/wchan-swap";
+} from "@walletchan/wchan-swap";
 import { palette } from "../../home-v2/design";
 
 type SwapStep =

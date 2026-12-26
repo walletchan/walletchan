@@ -1,5 +1,6 @@
 import { makeProviderError } from "../errors";
 import {
+  scheduleQueryTimeout,
   pendingBatchCallbacks,
   pendingCallsStatusCallbacks,
   pendingCapabilitiesCallbacks,
@@ -19,11 +20,7 @@ export function requestCapabilities(
       { type: "i_walletGetCapabilities", msg: { id, address, chainIds } },
       "*",
     );
-    setTimeout(() => {
-      if (!pendingCapabilitiesCallbacks.has(id)) return;
-      pendingCapabilitiesCallbacks.delete(id);
-      reject(makeProviderError("wallet_getCapabilities timeout"));
-    }, 15_000);
+    scheduleQueryTimeout(pendingCapabilitiesCallbacks, id, reject, "wallet_getCapabilities");
   });
 }
 
@@ -49,11 +46,7 @@ export function requestCallsStatus(params: any[]): Promise<any> {
       { type: "i_walletGetCallsStatus", msg: { id, bundleId } },
       "*",
     );
-    setTimeout(() => {
-      if (!pendingCallsStatusCallbacks.has(id)) return;
-      pendingCallsStatusCallbacks.delete(id);
-      reject(makeProviderError("wallet_getCallsStatus timeout"));
-    }, 15_000);
+    scheduleQueryTimeout(pendingCallsStatusCallbacks, id, reject, "wallet_getCallsStatus");
   });
 }
 

@@ -16,10 +16,6 @@ interface StringParamProps {
 
 type TabKey = "rich" | "raw" | "image" | "rawSvg";
 
-function isEvmAddress(value: string): boolean {
-  return isAddress(value);
-}
-
 export function StringParam({ value, chainId, disableRich }: StringParamProps) {
   // See UintParam for the rationale behind chart.numeric.
   const numericColor = "chart.numeric";
@@ -30,7 +26,7 @@ export function StringParam({ value, chainId, disableRich }: StringParamProps) {
   const base64Result = !isJSON ? decodeBase64(str) : null;
   const isSVG = base64Result?.isSVG || str.trimStart().startsWith("<svg");
   const isURL = /^https?:\/\//.test(str) || str.startsWith("ipfs://");
-  const isAddressValue = isEvmAddress(str);
+  const isAddressValue: boolean = isAddress(str);
 
   const remoteImageUrl = isURL
     ? str.startsWith("ipfs://")
@@ -88,6 +84,11 @@ export function StringParam({ value, chainId, disableRich }: StringParamProps) {
     ? base64Result.decoded
     : null;
 
+  const rawText =
+    activeTab === "raw" && jsonContent
+      ? JSON.stringify(JSON.parse(jsonContent), null, 2)
+      : activeTab === "rawSvg" ? svgContent : null;
+
   return (
     <VStack align="start" spacing={1.5} w="full">
       {/* Tab bar */}
@@ -132,11 +133,10 @@ export function StringParam({ value, chainId, disableRich }: StringParamProps) {
         </Box>
       )}
 
-      {/* Raw JSON view */}
-      {activeTab === "raw" && jsonContent && (
+      {rawText && (
         <Box w="full">
           <HStack justify="flex-end" mb={1}>
-            <CopyButton value={JSON.stringify(JSON.parse(jsonContent), null, 2)} />
+            <CopyButton value={rawText} />
           </HStack>
           <Box
             as="pre"
@@ -155,7 +155,7 @@ export function StringParam({ value, chainId, disableRich }: StringParamProps) {
               "&::-webkit-scrollbar-thumb": { background: "var(--chakra-colors-border-default)" },
             }}
           >
-            {JSON.stringify(JSON.parse(jsonContent), null, 2)}
+            {rawText}
           </Box>
         </Box>
       )}
@@ -179,33 +179,6 @@ export function StringParam({ value, chainId, disableRich }: StringParamProps) {
         </Box>
       )}
 
-      {/* Raw SVG view */}
-      {activeTab === "rawSvg" && svgContent && (
-        <Box w="full">
-          <HStack justify="flex-end" mb={1}>
-            <CopyButton value={svgContent} />
-          </HStack>
-          <Box
-            as="pre"
-            p={2}
-            bg="bg.muted"
-            border="2px solid"
-            borderColor="border.default"
-            fontSize="10px"
-            fontFamily="mono"
-            maxH="120px"
-            overflowY="auto"
-            whiteSpace="pre-wrap"
-            wordBreak="break-all"
-            css={{
-              "&::-webkit-scrollbar": { width: "4px" },
-              "&::-webkit-scrollbar-thumb": { background: "var(--chakra-colors-border-default)" },
-            }}
-          >
-            {svgContent}
-          </Box>
-        </Box>
-      )}
     </VStack>
   );
 }
@@ -273,9 +246,7 @@ function RichJsonTable({
       return <ScrollableText value={json} />;
     }
 
-    const entries = Array.isArray(parsed)
-      ? parsed.map((v, i) => [String(i), v] as const)
-      : Object.entries(parsed);
+    const entries = Object.entries(parsed);
 
     return (
       <VStack align="start" spacing={1} w="full">

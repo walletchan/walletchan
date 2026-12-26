@@ -80,22 +80,7 @@ export async function setWalletConnectActiveChain(
   chainId: number,
   options: { emitEvents?: boolean } = {},
 ): Promise<ResolvedChain> {
-  const chain = await resolveVisibleWalletConnectChain(chainId);
-  if (!chain) {
-    throw new Error("Unrecognized chain");
-  }
-
-  const previousChainId = await getWalletConnectChainId();
-  if (previousChainId !== chain.chainId) {
-    await saveWalletConnectChainId(chain.chainId);
-    broadcastWalletConnectChainChanged(chain.chainId);
-  }
-
-  if (options.emitEvents !== false) {
-    await emitWalletConnectChainChanged(kit, chain.chainId);
-  }
-
-  return chain;
+  return activateChain(kit, await resolveVisibleWalletConnectChain(chainId), options);
 }
 
 export async function setWalletConnectActiveKnownChain(
@@ -103,7 +88,14 @@ export async function setWalletConnectActiveKnownChain(
   chainId: number,
   options: { emitEvents?: boolean } = {},
 ): Promise<ResolvedChain> {
-  const chain = await resolveKnownWalletConnectChain(chainId);
+  return activateChain(kit, await resolveKnownWalletConnectChain(chainId), options);
+}
+
+async function activateChain(
+  kit: WalletKitChainEmitter | null,
+  chain: ResolvedChain | null,
+  options: { emitEvents?: boolean },
+): Promise<ResolvedChain> {
   if (!chain) {
     throw new Error("Unrecognized chain");
   }

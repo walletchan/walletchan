@@ -42,9 +42,7 @@ test("portfolio timer refreshes at 60 seconds, uses the latest loader, skips bus
   t.mock.timers.tick(59_999);
   assert.equal(calls.length, 0);
   t.mock.timers.tick(1);
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0][0], true);
-  assert.equal((calls[0][1] as any).suppressSkeleton, true);
+  assert.deepEqual(structuredClone(calls), [[{ suppressSkeleton: true }]]);
   await new Promise<void>((resolve) => setImmediate(resolve));
   state.portfolioBalanceRefreshing = true;
   t.mock.timers.tick(60_000);

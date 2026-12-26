@@ -1,14 +1,8 @@
+import { addressMatchesActive } from "../primitives";
 import {
   ALLOWED_CHAIN_IDS,
   BANKR_SUPPORTED_CHAIN_IDS,
 } from "@/constants/chainRegistry";
-
-function addressMatches(value: unknown, activeAddress: string): boolean {
-  return (
-    typeof value === "string" &&
-    value.toLowerCase() === activeAddress.toLowerCase()
-  );
-}
 
 /** Mirrors every synchronous ERC-5792 rejection that runs before persistence. */
 export function batchPassesSurfacePreflight(
@@ -31,7 +25,7 @@ export function batchPassesSurfacePreflight(
   if (!supportedChains.has(chainId)) return false;
   if (
     params.from !== undefined &&
-    !addressMatches(params.from, activeAddress)
+    !addressMatchesActive(params.from, activeAddress)
   ) {
     return false;
   }
@@ -39,11 +33,11 @@ export function batchPassesSurfacePreflight(
   for (const call of params.calls as Array<Record<string, any>>) {
     if (
       call.from !== undefined &&
-      !addressMatches(call.from, activeAddress)
+      !addressMatchesActive(call.from, activeAddress)
     ) {
       return false;
     }
-    if (!addressMatches(call.to, activeAddress)) continue;
+    if (!addressMatchesActive(call.to, activeAddress)) continue;
     const data = call.data ?? "0x";
     const value = call.value ?? "0x0";
     const hasPayload =

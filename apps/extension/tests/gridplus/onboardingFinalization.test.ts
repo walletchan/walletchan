@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFile } from "node:fs/promises";
-import { runInNewContext } from "node:vm";
-import ts from "typescript";
+import { loadModule } from "./loadModule";
 
 async function harness(failure?: string) {
   const setups = new Map<string, any>(); const documents = new Set(["document-1"]);
@@ -24,11 +22,8 @@ async function harness(failure?: string) {
     "./accountHandlers": { importGridPlusAccounts: async () => { calls.push("import"); const setup = setups.get("pairing-1"); assert.equal(setup.onboarding, false); assert.equal(setup.epoch, "after-password"); assert.equal(setup.credential.privateKey, secret); if (failure === "import") throw new Error("device changed"); setups.delete("pairing-1"); return [{ id: "account-1", type: "gridplus", address: "0xpublic" }]; } },
     "./codecs": { gridPlusId: (id: string) => id },
   };
-  const source = await readFile(new URL("../../src/chrome/gridplus/onboarding.ts", import.meta.url), "utf8");
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} as any };
-  runInNewContext(`(function(require,module,exports){${code}\n})`)((name: string) => { assert.ok(mocks[name], name); return mocks[name]; }, module, module.exports);
-  const run = (owner = "document-1", password = "walletchan-test-password") => module.exports.completeGridPlusOnboarding({ deviceId: "pairing-1", initializationId: "initialization-1", password }, owner, { retireIdentity: async () => { calls.push("retire-identity"); }, invalidateCaches: () => { calls.push("invalidate-caches"); } });
+  const loaded = await loadModule("../../src/chrome/gridplus/onboarding.ts", mocks);
+  const run = (owner = "document-1", password = "walletchan-test-password") => loaded.completeGridPlusOnboarding({ deviceId: "pairing-1", initializationId: "initialization-1", password }, owner, { retireIdentity: async () => { calls.push("retire-identity"); }, invalidateCaches: () => { calls.push("invalidate-caches"); } });
   return { calls, setups, run, secret };
 }
 

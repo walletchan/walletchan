@@ -1,3 +1,4 @@
+import { restoreChrome } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -305,9 +306,6 @@ test("WalletConnect pending routes are compensated, bounded, and pruned", async 
       const duplicate = first.acquired ? second : first;
       assert.equal(winner.acquired, true);
       assert.equal(duplicate.acquired, false);
-      if (!winner.acquired || duplicate.acquired) {
-        assert.fail("expected exactly one remote request claim");
-      }
       assert.equal(duplicate.existing.id, winner.claimId);
       assert.equal(duplicate.existing.kind, "claim");
 
@@ -332,7 +330,6 @@ test("WalletConnect pending routes are compensated, bounded, and pruned", async 
           method,
         );
         assert.equal(claim.acquired, true);
-        if (!claim.acquired) assert.fail("claim unexpectedly lost");
         const pending: WalletConnectPendingRequest = {
           id: `${kind}-internal-id`,
           kind,
@@ -414,9 +411,6 @@ test("WalletConnect pending routes are compensated, bounded, and pruned", async 
       const retained = Object.values(await getWalletConnectPendingRequests());
       assert.equal(retained.length, 1);
       assert.equal(retained[0].terminalResponse?.kind, "result");
-      if (retained[0].terminalResponse?.kind !== "result") {
-        assert.fail("terminal result was not retained");
-      }
       assert.deepEqual(retained[0].terminalResponse.value, { id: "bundle-1" });
 
       // A conflicting terminal write cannot replace the committed bundle id.
@@ -436,7 +430,6 @@ test("WalletConnect pending routes are compensated, bounded, and pruned", async 
         "wallet_sendCalls",
       );
       assert.equal(duplicate.acquired, false);
-      if (duplicate.acquired) assert.fail("terminal outbox was not deduped");
 
       const replayedResponses: any[] = [];
       const recoveredKit = {
@@ -544,33 +537,22 @@ test("WalletConnect pending routes are compensated, bounded, and pruned", async 
           timestamp: Date.now() - 31 * 60 * 1000,
         },
       };
-      storage.walletConnectPendingRequests = {
+      const surviving = {
         [active.id]: active,
         [agedTransaction.id]: agedTransaction,
         [agedSignature.id]: agedSignature,
         [agedPermission.id]: agedPermission,
+      };
+      storage.walletConnectPendingRequests = {
+        ...surviving,
         [delivered.id]: delivered,
         malformed: { topic: "missing fields" },
       };
       await clearExpiredWalletConnectPendingRequests();
-      assert.deepEqual(await getWalletConnectPendingRequests(), {
-        [active.id]: active,
-        [agedTransaction.id]: agedTransaction,
-        [agedSignature.id]: agedSignature,
-        [agedPermission.id]: agedPermission,
-      });
-      assert.deepEqual(storage.walletConnectPendingRequests, {
-        [active.id]: active,
-        [agedTransaction.id]: agedTransaction,
-        [agedSignature.id]: agedSignature,
-        [agedPermission.id]: agedPermission,
-      });
+      assert.deepEqual(await getWalletConnectPendingRequests(), surviving);
+      assert.deepEqual(storage.walletConnectPendingRequests, surviving);
     });
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });

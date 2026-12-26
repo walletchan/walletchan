@@ -67,13 +67,11 @@ function MessageField({
   value,
   chainId,
   explorer,
-  depth = 0,
 }: {
   name: string;
   value: unknown;
   chainId?: number;
   explorer?: string;
-  depth?: number;
 }) {
   if (value === null || value === undefined) return null;
 
@@ -85,7 +83,6 @@ function MessageField({
         align="center"
         justify="space-between"
         spacing={3}
-        pl={depth * 3}
       >
         <Text color="fg.secondary" fontSize="xs" fontWeight="600">
           {name}
@@ -95,11 +92,15 @@ function MessageField({
     );
   }
 
-  if (Array.isArray(value)) {
+  if (Array.isArray(value) || isRecord(value)) {
+    const array = Array.isArray(value);
+    const entries = array
+      ? value.map((item, index) => [String(index), item] as const)
+      : Object.entries(value);
     return (
-      <VStack w="full" align="stretch" spacing={1.5} pl={depth * 3}>
+      <VStack w="full" align="stretch" spacing={1.5}>
         <Text color="fg.secondary" fontSize="xs" fontWeight="600">
-          {name} · {value.length} item{value.length === 1 ? "" : "s"}
+          {name}{array && ` · ${value.length} item${value.length === 1 ? "" : "s"}`}
         </Text>
         <VStack
           align="stretch"
@@ -108,37 +109,10 @@ function MessageField({
           borderLeftWidth="1px"
           borderColor="border.subtle"
         >
-          {value.map((item, index) => (
+          {entries.map(([nestedName, nestedValue], index) => (
             <MessageField
-              key={`${name}-${index}`}
-              name={`#${index + 1}`}
-              value={item}
-              chainId={chainId}
-              explorer={explorer}
-            />
-          ))}
-        </VStack>
-      </VStack>
-    );
-  }
-
-  if (isRecord(value)) {
-    return (
-      <VStack w="full" align="stretch" spacing={1.5} pl={depth * 3}>
-        <Text color="fg.secondary" fontSize="xs" fontWeight="600">
-          {name}
-        </Text>
-        <VStack
-          align="stretch"
-          spacing={1.5}
-          pl={3}
-          borderLeftWidth="1px"
-          borderColor="border.subtle"
-        >
-          {Object.entries(value).map(([nestedName, nestedValue]) => (
-            <MessageField
-              key={nestedName}
-              name={nestedName}
+              key={array ? `${name}-${index}` : nestedName}
+              name={array ? `#${index + 1}` : nestedName}
               value={nestedValue}
               chainId={chainId}
               explorer={explorer}
@@ -161,7 +135,6 @@ function MessageField({
       align="flex-start"
       justify="space-between"
       spacing={3}
-      pl={depth * 3}
     >
       <Text color="fg.secondary" fontSize="xs" fontWeight="600" flexShrink={0}>
         {name}

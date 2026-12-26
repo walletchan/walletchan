@@ -3,5 +3,3 @@ import { startExplorerTransactionInjection } from "./explorerTransaction/injecti
 
 startProviderContentBridge();
 startExplorerTransactionInjection();
-
-export {};

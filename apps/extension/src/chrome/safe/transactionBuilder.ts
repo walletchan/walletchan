@@ -1,3 +1,4 @@
+import { MULTISEND_ABI } from "./transactionSchema";
 import { encodeFunctionData, getAddress } from "viem";
 import { getCanonicalMultiSendAddress } from "./deploymentRegistry";
 import { encodeMultiSendTransactions } from "./multiSend";
@@ -10,14 +11,6 @@ import type {
 } from "./types";
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000" as const;
-const MULTISEND_ABI = [{
-  type: "function",
-  name: "multiSend",
-  stateMutability: "payable",
-  inputs: [{ name: "transactions", type: "bytes" }],
-  outputs: [],
-}] as const;
-
 function normalizeCall(call: SafeCall): SafeCall {
   if (call.operation !== 0) throw new Error("Safe delegatecall is not supported");
   if (!/^0x[0-9a-fA-F]*$/.test(call.data) || call.data.length % 2 !== 0) {
@@ -47,16 +40,19 @@ export function buildSafeTransaction(input: {
     throw new Error("Unsupported Safe nonce");
   }
   const calls = input.calls.map(normalizeCall);
+  const defaults = {
+    safeTxGas: "0",
+    baseGas: "0",
+    gasPrice: "0",
+    gasToken: ZERO_ADDRESS,
+    refundReceiver: ZERO_ADDRESS,
+    nonce: Number(input.nonce),
+  } as const;
   let transaction: SafeTransactionData;
   if (calls.length === 1) {
     transaction = {
       ...calls[0],
-      safeTxGas: "0",
-      baseGas: "0",
-      gasPrice: "0",
-      gasToken: ZERO_ADDRESS,
-      refundReceiver: ZERO_ADDRESS,
-      nonce: Number(input.nonce),
+      ...defaults,
     };
   } else {
     const multiSend = getCanonicalMultiSendAddress(input.chainId, input.safeVersion);
@@ -70,12 +66,7 @@ export function buildSafeTransaction(input: {
         args: [encodeMultiSendTransactions(calls)],
       }),
       operation: 1,
-      safeTxGas: "0",
-      baseGas: "0",
-      gasPrice: "0",
-      gasToken: ZERO_ADDRESS,
-      refundReceiver: ZERO_ADDRESS,
-      nonce: Number(input.nonce),
+      ...defaults,
     };
   }
   return {

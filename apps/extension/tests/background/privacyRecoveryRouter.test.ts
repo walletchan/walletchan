@@ -6,14 +6,7 @@ import {
   createBackgroundPrivacyRecoveryMessageRouter,
 } from "../../src/chrome/background/privacyRecoveryRouter";
 import { PrivacyRecoveryError } from "../../src/chrome/privacy/recovery/operations";
-
-function capture() {
-  let resolve!: (value: unknown) => void;
-  const response = new Promise<unknown>((done) => {
-    resolve = done;
-  });
-  return { response, sendResponse: resolve };
-}
+import { responseCapture } from "./responseCapture";
 
 test("privacy recovery router declares only explicit backup and rescan routes", () => {
   assert.deepEqual(BACKGROUND_PRIVACY_RECOVERY_MESSAGE_TYPES, [
@@ -27,8 +20,8 @@ test("privacy recovery router declares only explicit backup and rescan routes", 
 });
 
 test("recovery status and rescan expose only bounded public state", async () => {
-  const statusCapture = capture();
-  const rescanCapture = capture();
+  const statusCapture = responseCapture();
+  const rescanCapture = responseCapture();
   const route = createBackgroundPrivacyRecoveryMessageRouter({
     readPrivacyRecoveryStatus: async () => ({
       success: true,
@@ -62,8 +55,8 @@ test("recovery status and rescan expose only bounded public state", async () => 
 });
 
 test("reveal releases a phrase only for the exact dedicated request", async () => {
-  const invalidCapture = capture();
-  const revealCapture = capture();
+  const invalidCapture = responseCapture();
+  const revealCapture = responseCapture();
   let observedPassword = "";
   const phrase =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
@@ -97,8 +90,8 @@ test("reveal releases a phrase only for the exact dedicated request", async () =
 });
 
 test("restore validates its exact envelope and bounds domain failures", async () => {
-  const invalidCapture = capture();
-  const confirmationCapture = capture();
+  const invalidCapture = responseCapture();
+  const confirmationCapture = responseCapture();
   const route = createBackgroundPrivacyRecoveryMessageRouter({
     restorePrivacyRecovery: async () => {
       throw new PrivacyRecoveryError("replacement-confirmation-required");
@@ -137,15 +130,15 @@ test("backup reminder returns only a boolean and requires explicit confirmation 
     needsShieldBackup: async () => true,
     confirmShieldBackup: async (revealId) => { seen.push(revealId); },
   });
-  const pending = capture();
+  const pending = responseCapture();
   route({ type: "privacyNeedsBackup" }, pending.sendResponse);
   assert.deepEqual(await pending.response, { success: true, pending: true });
   for (const fields of [{}, { confirmed: false }, { confirmed: true, extra: true }]) {
-    const invalid = capture();
+    const invalid = responseCapture();
     route({ type: "privacyConfirmBackup", revealId: id, ...fields }, invalid.sendResponse);
     assert.deepEqual(await invalid.response, { success: false, error: "Invalid request" });
   }
-  const saved = capture();
+  const saved = responseCapture();
   route({ type: "privacyConfirmBackup", revealId: id, confirmed: true }, saved.sendResponse);
   assert.deepEqual(await saved.response, { success: true });
   assert.deepEqual(seen, [id]);

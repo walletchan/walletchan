@@ -30,7 +30,6 @@ pnpm test:extension-ui  # UI architecture, facade, pure-model, and size guardrai
 cd /path/to/contracts && forge install <org>/<repo>   # Do NOT use --no-git
 
 # Release: use the PR-based workflow in _docs/PUBLISHING.md.
-# Do not run legacy pnpm release:* commands; they push directly to master.
 
 # Store artifacts (required after every extension version bump)
 pnpm zip:cws            # Fresh Chrome Web Store zip + Firefox zip for store uploads
@@ -155,14 +154,70 @@ local, Ledger, Trezor, Safe, or optional Bankr execution path
 
 ### Reuse Over Duplication
 
-- **Extract shared utilities** when the same logic appears in 2+ files. See `cryptoUtils.ts` for the pattern (shared constants + functions used by both `crypto.ts` and `vault/entryCrypto.ts`).
-- **Search before building** any component, hook, utility, storage helper, or
-  handler. Extend an existing implementation when it already covers most of
-  the behavior. Shared primitives include `CopyButton`, `useCachedAvatarSrc`,
-  `useCachedAvatarMap`, `ERC20ApproveDisplay`, `TokenAmount`, `AddressValue`,
-  `useThemedToast`, `useStripTokens`, `getEthShLabels`, `fetchTokenInfo`, and
-  `getCachedTokenLogo`.
-- **Use dependency injection** to avoid circular imports (e.g., `tryRestoreSession(unlockFn)` in `sessionCache.ts` takes a callback instead of importing `authHandlers.ts` directly).
+- **Compare sibling callers first.** Look for an existing component, hook,
+  policy, cache or package export. Share the part that must change together.
+  Ledger and Trezor share [transaction preparation](../apps/extension/src/chrome/hardware/transactionPreparation.ts)
+  while each owns its session, cancellation and device cleanup. If a helper
+  needs flags to reconstruct each caller's policy, narrow the extraction.
+- **Search by behavior as well as name.** Check `useCachedAvatarSrc` and
+  `useCachedAvatarMap` before adding image requests, `ERC20ApproveDisplay` for
+  allowances, `useThemedToast` for feedback and `useStripTokens` for themed
+  controls. Compare loading, fallback and accessibility behavior before
+  substituting a similarly named component.
+- **Keep simple paths direct.** Derive types from runtime constants. Skip
+  forwarding layers without an adapter or compatibility role. Use comments
+  to explain non-obvious constraints. Before dropping a guard, find where the
+  input is validated, including messages, stored records and remote data.
+- **Challenge removals.** Check Next.js routes, manifest entries, build
+  scripts, Firefox replacements, lazy imports and package exports even when
+  no static imports remain. Trace known desktop and fork consumers. Check
+  old persisted records before retiring migrations. Preserve public entry
+  points that callers still need. Flag unverified consumers.
+- **Avoid import cycles.** When a lower layer needs a caller's operation,
+  pass it in. [Session restoration](../apps/extension/src/chrome/session/restoration.ts)
+  accepts an unlock callback so it can stay independent of auth handlers.
+
+### Cleanup and audits
+
+- For a full audit, inventory source and tests before dividing work. Record
+  which files were read in full, including new files outside the index.
+  Reconcile assignments and gaps before claiming coverage. Search hits help
+  locate callers but cannot establish full coverage.
+- For each proposed removal, name the strongest reason to keep it and check
+  that path. If an independent review is requested, give the reviewer the
+  location, proposed change and suspected contract. Resolve objections
+  against the current tree. Keep uncertain public or persisted contracts
+  out of mechanical cleanup.
+- Group findings by the behavior that could break. Give file locations,
+  evidence and a verification plan. Separate lines that can be deleted
+  outright from estimates that require replacement code. Keep excluded
+  items out of later batches even when they touch the same file.
+
+### Regression tests
+
+- **Name the failure the test catches.** Change the input or state in each
+  matrix case. A signer name used only in the assertion message adds no
+  coverage. Exercise the real helper and mock its external effects. For a
+  bug fix, reproduce the failure against the old behavior when feasible.
+- **Assert observable effects.** Compare outputs, arguments and call order
+  before and after a refactor. Assert both calls occurred before comparing
+  their positions. Check what must never happen too. A synchronous `false`
+  from a handled [background message](../apps/extension/src/chrome/background/messagePipeline.ts)
+  must stop later handlers. A valid cached miss should issue zero fetches.
+- **Control timing explicitly.** For quotes, previews and account-scoped
+  data, start A, switch to B, resolve B, then complete or reject A.
+  Check what the user can submit throughout. A stale result must never
+  restore old data, clear a newer error or enable the wrong action. Use a
+  deferred promise so the test controls the order without sleeps.
+- **Reuse setup without hiding differences.** Check [extension test helpers](../apps/extension/tests/helpers/)
+  for storage and deferred promises. Keep distinct failure, timing and teardown
+  behavior visible. Reserve source checks for structural contracts such as
+  dependency boundaries and size budgets.
+- **Report what ran.** Distinguish a scan from a full read and focused
+  reruns from a passing suite. For cleanup, separate reproduced bugs, test
+  gaps and refactor risks. Name the behavior at risk. Count overlapping
+  estimates once and measure actual net savings against the starting tree,
+  including new helpers, tests and docs.
 
 ### Naming & Organization
 

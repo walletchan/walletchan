@@ -8,30 +8,16 @@ import { refreshPrivacyAspEligibility } from "./eligibility";
 import { refreshPrivacyCommitmentEligibility } from "./commitmentEligibility";
 import {
   clearPrivacyAspRefresh,
+  isScheduledPrivacyAspOperation,
   schedulePrivacyAspRefresh,
 } from "./alarmSchedule";
 import { listAllPrivacyShieldOperations } from "../operations/repository";
 import type {
-  PrivacyShieldTrackingState,
   StoredPrivacyShieldOperationV1,
 } from "../operations/types";
 import { logPrivacyAspScheduledRefresh } from "./diagnostics";
 
-const SCHEDULED_ASP_STATES = new Set<PrivacyShieldTrackingState>([
-  "awaiting_asp",
-  "asp_unavailable",
-  "asp_poi_required",
-]);
-
-export function hasScheduledPrivacyAspWork(
-  operations: readonly StoredPrivacyShieldOperationV1[],
-): boolean {
-  return operations.some((operation) =>
-    SCHEDULED_ASP_STATES.has(
-      operation.tracking?.state ?? operation.summary.state,
-    )
-  );
-}
+export { hasScheduledPrivacyAspWork } from "./alarmSchedule";
 
 export type PrivacyAspScheduledRefreshDependencies = {
   listOperations: typeof listAllPrivacyShieldOperations;
@@ -71,16 +57,12 @@ export async function runPrivacyAspScheduledRefresh(
     dependencies.scheduleNext();
     throw error;
   }
-  if (!hasScheduledPrivacyAspWork(before)) {
+  const pendingBefore = before.filter(isScheduledPrivacyAspOperation).length;
+  if (pendingBefore === 0) {
     dependencies.clearScheduled();
     return "idle";
   }
 
-  const pendingBefore = before.filter((operation) =>
-    SCHEDULED_ASP_STATES.has(
-      operation.tracking?.state ?? operation.summary.state,
-    )
-  ).length;
   let privacyKey: "available" | "restored" | "locked" =
     dependencies.getPrivacyKey() ? "available" : "locked";
   dependencies.diagnose?.({
@@ -103,11 +85,7 @@ export async function runPrivacyAspScheduledRefresh(
     }
   } finally {
     const after = await dependencies.listOperations().catch(() => before);
-    const pendingAfter = after.filter((operation) =>
-      SCHEDULED_ASP_STATES.has(
-        operation.tracking?.state ?? operation.summary.state,
-      )
-    ).length;
+    const pendingAfter = after.filter(isScheduledPrivacyAspOperation).length;
     if (pendingAfter > 0) {
       dependencies.scheduleNext();
     } else {

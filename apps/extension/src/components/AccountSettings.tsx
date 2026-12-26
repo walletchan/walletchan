@@ -245,8 +245,9 @@ function AccountSettings({
 
   const needsPassword = !isWalletUnlocked;
 
-  const validateApiKeyForm = async (): Promise<boolean> => {
+  const validateApiKeyForm = async (): Promise<string | null> => {
     const newErrors: typeof apiKeyErrors = {};
+    let resolved: string | null = null;
 
     if (!apiKey.trim()) {
       newErrors.apiKey = "API key is required";
@@ -257,7 +258,7 @@ function AccountSettings({
     } else {
       setIsResolvingAddress(true);
       try {
-        const resolved = await resolveAddress(walletAddress.trim());
+        resolved = await resolveAddress(walletAddress.trim());
         if (!resolved) {
           newErrors.walletAddress = "Invalid address or name";
         }
@@ -273,25 +274,17 @@ function AccountSettings({
     }
 
     setApiKeyErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    return Object.keys(newErrors).length === 0 ? resolved : null;
   };
 
   const handleSaveApiKey = async () => {
-    const isValid = await validateApiKeyForm();
-    if (!isValid) return;
+    const resolvedAddress = await validateApiKeyForm();
+    if (!resolvedAddress) return;
 
     setIsSubmittingApiKey(true);
 
     try {
-      const resolvedAddress = await resolveAddress(walletAddress.trim());
-      if (!resolvedAddress) {
-        setApiKeyErrors({ walletAddress: "Invalid address or name" });
-        setIsSubmittingApiKey(false);
-        return;
-      }
-
       if (!account || account.type !== "bankr") {
-        setIsSubmittingApiKey(false);
         return;
       }
 
@@ -313,7 +306,6 @@ function AccountSettings({
             duration: 5000,
             isClosable: true,
           });
-          setIsSubmittingApiKey(false);
           return;
         }
       }
@@ -332,7 +324,6 @@ function AccountSettings({
       if (!saveResult.success) {
         if (isWalletLockedError(saveResult.error) && onSessionExpired) {
           onSessionExpired("changeApiKey");
-          setIsSubmittingApiKey(false);
           return;
         }
         toast({
@@ -342,7 +333,6 @@ function AccountSettings({
           duration: 5000,
           isClosable: true,
         });
-        setIsSubmittingApiKey(false);
         return;
       }
 
@@ -476,14 +466,6 @@ function AccountSettings({
     }
   };
 
-  const handleRevealKey = () => {
-    if (account) setView("revealPrivateKey");
-  };
-
-  const handleRevealSeedPhrase = () => {
-    if (account) setView("revealSeedPhrase");
-  };
-
   const openDeleteModal = () => {
     setDeleteStep("review");
     setIsDeleteOpen(true);
@@ -552,7 +534,6 @@ function AccountSettings({
               accountId={account.id}
               resolvedName={ensIdentity.name}
               resolvedAvatar={ensIdentity.avatar}
-              standalone
             />
           </ScreenSection>
         </ScreenBody>
@@ -572,7 +553,7 @@ function AccountSettings({
             title="App permissions"
             description="Review active access and revoke it onchain."
           >
-            <DelegatedPermissionsSection accountId={account.id} standalone />
+            <DelegatedPermissionsSection accountId={account.id} />
           </ScreenSection>
         </ScreenBody>
       </AppScreen>
@@ -904,7 +885,7 @@ function AccountSettings({
             <ScreenSection title="Sensitive actions">
               <ListSurface>
                 {canReveal && (
-                  <ListItem interactive onClick={handleRevealKey}>
+                  <ListItem interactive onClick={() => setView("revealPrivateKey")}>
                     <ListItemMedia><ViewIcon color="status.warning.fg" boxSize={5} /></ListItemMedia>
                     <ListItemContent>
                       <ListItemTitle>Reveal private key</ListItemTitle>
@@ -912,7 +893,7 @@ function AccountSettings({
                   </ListItem>
                 )}
                 {account.type === "seedPhrase" && (
-                  <ListItem interactive onClick={handleRevealSeedPhrase}>
+                  <ListItem interactive onClick={() => setView("revealSeedPhrase")}>
                     <ListItemMedia><ViewIcon color="status.warning.fg" boxSize={5} /></ListItemMedia>
                     <ListItemContent>
                       <ListItemTitle>Reveal seed phrase</ListItemTitle>

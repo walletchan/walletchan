@@ -36,10 +36,6 @@ export default class TransactionConfirmationErrorBoundary extends Component<
     return { hasError: false, txId: props.txId };
   }
 
-  componentDidCatch() {
-    // Deliberately avoid logging dapp-provided transaction data here.
-  }
-
   render() {
     if (!this.state.hasError) return this.props.children;
     return (

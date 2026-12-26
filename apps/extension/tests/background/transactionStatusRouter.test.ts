@@ -1,3 +1,4 @@
+import { responseCapture } from "./responseCapture";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -6,14 +7,6 @@ import {
   BACKGROUND_TRANSACTION_STATUS_MESSAGE_TYPES,
   createBackgroundTransactionStatusMessageRouter,
 } from "../../src/chrome/background/transactionStatusRouter";
-
-function responseCapture() {
-  let resolve!: (value: unknown) => void;
-  const response = new Promise<unknown>((done) => {
-    resolve = done;
-  });
-  return { response, sendResponse: resolve };
-}
 
 function dependencies(overrides: Record<string, unknown> = {}): any {
   return {

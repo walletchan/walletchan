@@ -68,35 +68,9 @@ export type BackgroundAuthRouteResult = { handled: false } | {
   keepChannelOpen: boolean;
 };
 
-type Dependencies = {
-  getCurrentSessionId: typeof getCurrentSessionId;
-  getAutoLockTimeout: typeof getAutoLockTimeout;
-  getCachedPassword: typeof getCachedPassword;
-  isApiKeyCached: typeof isApiKeyCached;
-  isWalletUnlocked: typeof isWalletUnlocked;
-  resolvePasswordType: typeof resolvePasswordType;
-  setAutoLockTimeout: typeof setAutoLockTimeout;
-  tryRestoreSession: typeof tryRestoreSession;
-  handleChangePassword: typeof handleChangePassword;
-  handleRemoveAgentPassword: typeof handleRemoveAgentPassword;
-  handleSetAgentPassword: typeof handleSetAgentPassword;
-  handleUnlockWallet: typeof handleUnlockWallet;
-  verifyMasterPassword: typeof verifyMasterPassword;
-  handleCanSetupPasskeyUnlock: typeof handleCanSetupPasskeyUnlock;
-  handleGetPasskeyUnlockStatus: typeof handleGetPasskeyUnlockStatus;
-  handleRemovePasskeyUnlock: typeof handleRemovePasskeyUnlock;
-  handleSetupPasskeyUnlock: typeof handleSetupPasskeyUnlock;
-  handleSetupPasskeyUnlockWithPassword: typeof handleSetupPasskeyUnlockWithPassword;
-  handleUnlockWithPasskey: typeof handleUnlockWithPasskey;
-  handleVerifyPasskeySetupPassword: typeof handleVerifyPasskeySetupPassword;
-  invalidateAuthCeremonies: typeof invalidateAuthCeremonies;
-  runSerializedAuthTransition: typeof runSerializedAuthTransition;
-  terminateActiveAuthSession: typeof terminateActiveAuthSession;
-  readLocal: (key: string) => Promise<Record<string, unknown>>;
-  sendRuntimeMessage: (message: Record<string, unknown>) => Promise<unknown>;
-};
+type Dependencies = typeof productionDependencies;
 
-const productionDependencies: Dependencies = {
+const productionDependencies = {
   getCurrentSessionId,
   getAutoLockTimeout,
   getCachedPassword,
@@ -120,8 +94,8 @@ const productionDependencies: Dependencies = {
   invalidateAuthCeremonies,
   runSerializedAuthTransition,
   terminateActiveAuthSession,
-  readLocal: (key) => chrome.storage.local.get(key),
-  sendRuntimeMessage: (message) => chrome.runtime.sendMessage(message),
+  readLocal: (key: string): Promise<Record<string, unknown>> => chrome.storage.local.get(key),
+  sendRuntimeMessage: (message: Record<string, unknown>): Promise<unknown> => chrome.runtime.sendMessage(message),
 };
 
 const HANDLED_ASYNC: BackgroundAuthRouteResult = { handled: true, keepChannelOpen: true };

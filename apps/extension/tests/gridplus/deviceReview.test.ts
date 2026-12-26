@@ -19,11 +19,12 @@ test("proxy or ABI drift before device approval or before broadcast requires fre
   }), /changed/);
 });
 
+const multi = parseAbi(["function multicall(bytes[] calls)"])[0];
+const wrap = (data: DeviceReview["data"]) =>
+  encodeFunctionData({ abi: [multi], functionName: "multicall", args: [[data]] });
+
 test("multicalls retain preflight and opaque children use only the outer decoder", async () => {
   const { resolveDeviceDecoder } = await import("../../src/chrome/gridplus/deviceReview");
-  const multi = parseAbi(["function multicall(bytes[] calls)"])[0];
-  const wrap = (data: DeviceReview["data"]) =>
-    encodeFunctionData({ abi: [multi], functionName: "multicall", args: [[data]] });
   const resolve = (input: DeviceReview, canNest: boolean) =>
     resolveDeviceDecoder(input, canNest, async () => ({ abi: [multi, abi], implementation: undefined }));
   const nested = { ...tx, data: wrap(wrap(tx.data)) };
@@ -62,8 +63,6 @@ test("each transaction field is pinned and session changes invalidate signing", 
 test("ERC-7821 binds every target, value and nested argument while device bytes remain opaque", async () => {
   const { encodeBatchCalls } = await import("../../src/chrome/batch/batchTxEncoding");
   const { resolveDeviceDecoder } = await import("../../src/chrome/gridplus/deviceReview");
-  const multi = parseAbi(["function multicall(bytes[] calls)"])[0];
-  const wrap = (data: DeviceReview["data"]) => encodeFunctionData({ abi: [multi], functionName: "multicall", args: [[data]] });
   const target = "0x1111111111111111111111111111111111111111";
   const calls = [{ to: target, value: "0x5", data: "0x" }, { to: target, data: wrap(wrap(tx.data)) },
     { to: target, data: "0xdeadbeef" }] as const;

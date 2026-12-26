@@ -1,3 +1,4 @@
+import { readTextBounded } from "./readTextBounded.js";
 import { parsePhishingConfig } from "./validation.js";
 import type { LegacyPhishingConfig } from "./types.js";
 
@@ -10,25 +11,11 @@ export type SourceFetchResult =
   | { kind: "not-modified" }
   | { kind: "updated"; config: LegacyPhishingConfig; etag: string | null };
 
-async function readTextBounded(response: Response): Promise<string> {
+async function readSourceText(response: Response): Promise<string> {
+  const tooLarge = () => new Error("source response is too large");
   const declared = Number(response.headers.get("content-length") || 0);
-  if (declared > SOURCE_MAX_BYTES) throw new Error("source response is too large");
-  if (!response.body) return "";
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let received = 0;
-  let text = "";
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    received += value.byteLength;
-    if (received > SOURCE_MAX_BYTES) {
-      await reader.cancel();
-      throw new Error("source response is too large");
-    }
-    text += decoder.decode(value, { stream: true });
-  }
-  return text + decoder.decode();
+  if (declared > SOURCE_MAX_BYTES) throw tooLarge();
+  return readTextBounded(response.body, SOURCE_MAX_BYTES, tooLarge);
 }
 
 export async function fetchSourceConfig(
@@ -54,7 +41,7 @@ export async function fetchSourceConfig(
     if (!response.ok) throw new Error(`source returned HTTP ${response.status}`);
     let payload: unknown;
     try {
-      payload = JSON.parse(await readTextBounded(response));
+      payload = JSON.parse(await readSourceText(response));
     } catch (error) {
       if (error instanceof SyntaxError) throw new Error("source returned invalid JSON");
       throw error;

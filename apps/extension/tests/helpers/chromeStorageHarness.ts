@@ -46,6 +46,11 @@ function selectValues(
   );
 }
 
+export function restoreChrome(originalChrome: PropertyDescriptor | undefined) {
+  if (originalChrome) Object.defineProperty(globalThis, "chrome", originalChrome);
+  else Reflect.deleteProperty(globalThis, "chrome");
+}
+
 export function createChromeStorageHarness(
   initial: Partial<Record<StorageAreaName, StorageRecord>> = {},
 ) {
@@ -58,7 +63,6 @@ export function createChromeStorageHarness(
   const writes: StorageWrite[] = [];
   const failures: StorageFailure[] = [];
   const runtimeMessages: unknown[] = [];
-  const storageListeners = new Set<(...args: unknown[]) => void>();
 
   const takeFailure = (
     area: StorageAreaName,
@@ -146,12 +150,8 @@ export function createChromeStorageHarness(
         sync: storageArea("sync"),
         session: storageArea("session"),
         onChanged: {
-          addListener(listener: (...args: unknown[]) => void) {
-            storageListeners.add(listener);
-          },
-          removeListener(listener: (...args: unknown[]) => void) {
-            storageListeners.delete(listener);
-          },
+          addListener() {},
+          removeListener() {},
         },
       },
     },
@@ -173,11 +173,7 @@ export function createChromeStorageHarness(
       failures.length = 0;
     },
     restore(): void {
-      if (originalChrome) {
-        Object.defineProperty(globalThis, "chrome", originalChrome);
-      } else {
-        Reflect.deleteProperty(globalThis, "chrome");
-      }
+      restoreChrome(originalChrome);
     },
   };
 }

@@ -1,5 +1,6 @@
+import { delegationBudgets } from "../helpers/moduleBudgets";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { source } from "../helpers/chromeSource";
 import test from "node:test";
 
 import * as authorityFacade from "../../src/chrome/delegatedAuthorityPolicy";
@@ -11,12 +12,6 @@ import * as revoke from "../../src/chrome/delegation/revokeRequest";
 import * as set from "../../src/chrome/delegation/setRequest";
 import * as status from "../../src/chrome/delegation/status";
 import * as storage from "../../src/chrome/delegation/storage";
-
-const CHROME_ROOT = new URL("../../src/chrome/", import.meta.url);
-
-async function source(path: string): Promise<string> {
-  return readFile(new URL(path, CHROME_ROOT), "utf8");
-}
 
 test("delegation facades preserve every public runtime identity", () => {
   assert.equal(handlerFacade.handleGetDelegationStatus, status.handleGetDelegationStatus);
@@ -109,16 +104,7 @@ test("delegation dependency direction keeps revoke free of grant expansion", asy
 
 test("delegation modules remain independently auditable", async () => {
   const budgets: Record<string, number> = {
-    "delegation/types.ts": 40,
-    "delegation/constants.ts": 15,
-    "delegation/storage.ts": 105,
-    "delegation/authorityPolicy.ts": 75,
-    "delegation/status.ts": 70,
-    "delegation/probe.ts": 60,
-    "delegation/requestConstruction.ts": 55,
-    "delegation/requestQueue.ts": 60,
-    "delegation/setRequest.ts": 155,
-    "delegation/revokeRequest.ts": 75,
+    ...delegationBudgets,
   };
   for (const [path, maximum] of Object.entries(budgets)) {
     const lines = (await source(path)).split("\n").length;

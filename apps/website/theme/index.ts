@@ -16,6 +16,16 @@ const config: ThemeConfig = {
   useSystemColorMode: false,
 };
 
+const raisedButton = {
+  border: "2px solid",
+  borderColor: "bauhaus.black",
+  boxShadow: bauhausShadows.md,
+  _active: {
+    transform: "translate(2px, 2px)",
+    boxShadow: "none",
+  },
+};
+
 const theme = extendTheme({
   config,
   colors: {
@@ -70,18 +80,12 @@ const theme = extendTheme({
         primary: {
           bg: "bauhaus.red",
           color: "white",
-          border: "2px solid",
-          borderColor: "bauhaus.black",
-          boxShadow: bauhausShadows.md,
+          ...raisedButton,
           _hover: {
             bg: "bauhaus.red",
             opacity: 0.9,
             transform: "translateY(-2px)",
             boxShadow: bauhausShadows.lg,
-          },
-          _active: {
-            transform: "translate(2px, 2px)",
-            boxShadow: "none",
           },
           _disabled: {
             bg: "bauhaus.red",
@@ -96,62 +100,38 @@ const theme = extendTheme({
         secondary: {
           bg: "bauhaus.blue",
           color: "white",
-          border: "2px solid",
-          borderColor: "bauhaus.black",
-          boxShadow: bauhausShadows.md,
+          ...raisedButton,
           _hover: {
             bg: "bauhaus.blue",
             opacity: 0.9,
-          },
-          _active: {
-            transform: "translate(2px, 2px)",
-            boxShadow: "none",
           },
         },
         yellow: {
           bg: "bauhaus.yellow",
           color: "bauhaus.black",
-          border: "2px solid",
-          borderColor: "bauhaus.black",
-          boxShadow: bauhausShadows.md,
+          ...raisedButton,
           _hover: {
             bg: "bauhaus.yellow",
             opacity: 0.9,
-          },
-          _active: {
-            transform: "translate(2px, 2px)",
-            boxShadow: "none",
           },
         },
         green: {
           bg: "bauhaus.green",
           color: "white",
-          border: "2px solid",
-          borderColor: "bauhaus.black",
-          boxShadow: bauhausShadows.md,
+          ...raisedButton,
           _hover: {
             bg: "bauhaus.green",
             opacity: 0.9,
             transform: "translateY(-2px)",
             boxShadow: bauhausShadows.lg,
           },
-          _active: {
-            transform: "translate(2px, 2px)",
-            boxShadow: "none",
-          },
         },
         outline: {
           bg: "white",
           color: "bauhaus.black",
-          border: "2px solid",
-          borderColor: "bauhaus.black",
-          boxShadow: bauhausShadows.md,
+          ...raisedButton,
           _hover: {
             bg: "gray.100",
-          },
-          _active: {
-            transform: "translate(2px, 2px)",
-            boxShadow: "none",
           },
         },
         ghost: {

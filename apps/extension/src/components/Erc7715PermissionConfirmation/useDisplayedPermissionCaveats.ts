@@ -15,11 +15,7 @@ function delegationNonceFromCaveats(
   if (!nonceCaveat || !/^0x[0-9a-f]+$/iu.test(nonceCaveat.terms)) {
     return undefined;
   }
-  try {
-    return BigInt(nonceCaveat.terms);
-  } catch {
-    return undefined;
-  }
+  return BigInt(nonceCaveat.terms);
 }
 
 export function useDisplayedPermissionCaveats(

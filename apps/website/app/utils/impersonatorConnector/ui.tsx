@@ -155,25 +155,13 @@ export const ImpersonatorModal = ({
       if (isAddress(addressInput)) {
         resolvedAddress = getAddress(addressInput);
       } else {
-        try {
-          const nameResolvedAddress = await resolveNameToAddress(addressInput);
-          if (nameResolvedAddress) {
-            resolvedAddress = nameResolvedAddress;
-            if (isResolvableName(addressInput)) {
-              ensName = addressInput;
-            }
-          } else {
-            setIsValidAddress(false);
-            toast({
-              title: "Invalid Input",
-              description: "Please enter a valid Ethereum address or ENS name.",
-              status: "error",
-              duration: 3000,
-              isClosable: true,
-            });
-            return;
+        const nameResolvedAddress = await resolveNameToAddress(addressInput);
+        if (nameResolvedAddress) {
+          resolvedAddress = nameResolvedAddress;
+          if (isResolvableName(addressInput)) {
+            ensName = addressInput;
           }
-        } catch (error) {
+        } else {
           setIsValidAddress(false);
           toast({
             title: "Invalid Input",

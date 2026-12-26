@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { spawn } from "node:child_process";
+import { startRescueNode } from "./startRescueNode";
 import { createTestClient, http, parseAbi, publicActions, zeroAddress, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { mainnet, bsc, sepolia, base, monad } from "viem/chains";
@@ -28,29 +28,7 @@ for (const [chain, prefix] of [
     { skip: !dir, timeout: 20000 },
     async (t) => {
       const chainId = chain.id;
-      const node = spawn("anvil", [
-        "--chain-id",
-        String(chainId),
-        "--hardfork",
-        "prague",
-        "--host",
-        "127.0.0.1",
-        "--port",
-        "0",
-        "--block-base-fee-per-gas",
-        chainId === 56 ? "0" : "1000000000",
-      ]);
-      t.after(() => {
-        node.kill();
-      });
-      const rpcUrl = await new Promise<string>((resolve, reject) => {
-        node.on("error", reject);
-        node.on("exit", () => reject(Error("Anvil exited")));
-        node.stdout.on("data", (chunk) => {
-          const port = /Listening on 127\.0\.0\.1:(\d+)/.exec(String(chunk))?.[1];
-          if (port) resolve("http://127.0.0.1:" + port);
-        });
-      });
+      const rpcUrl = await startRescueNode(t, chainId, chainId === 56 ? "0" : "1000000000");
       let includeDataFee = false;
       const originalFetch = globalThis.fetch;
       const requestSizes: number[] = [];

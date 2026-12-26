@@ -5,6 +5,8 @@ import { encodeBatchCalls } from "@/chrome/batchTxHandlers";
 import { detectAbiEncodingError } from "@/lib/calldataValidation";
 import { normalizeTransactionValue } from "@/chrome/transactionValidation";
 
+export type EncodedBatch = { to: string; data: string; value: string };
+
 type BatchCalls = PendingBatchTxRequest["params"]["calls"];
 
 export function getOriginHostname(origin: string): string | null {
@@ -23,19 +25,6 @@ export function findMalformedValue(calls: BatchCalls) {
   return null;
 }
 
-export function sumNativeValue(calls: BatchCalls): bigint {
-  let total = 0n;
-  for (const call of calls) {
-    if (!call.value || call.value === "0x" || call.value === "0x0") continue;
-    try {
-      total += BigInt(call.value);
-    } catch {
-      // The malformed-value guard owns user-facing validation.
-    }
-  }
-  return total;
-}
-
 export function findMalformedCalldata(calls: BatchCalls) {
   for (let index = 0; index < calls.length; index++) {
     const result = detectAbiEncodingError(calls[index].data);
@@ -52,11 +41,7 @@ export function tryEncodeBatch(calls: BatchCalls, fromAddress: string) {
     };
   } catch (error) {
     return {
-      encodedBatch: {
-        to: fromAddress,
-        data: "0x" as `0x${string}`,
-        value: "0x0",
-      },
+      encodedBatch: emptyEncodedBatch(fromAddress).encodedBatch,
       encodingError: error instanceof Error ? error.message : String(error),
     };
   }
@@ -88,7 +73,7 @@ export function emptyEncodedBatch(fromAddress: string) {
 export function makeSyntheticTxRequest(
   batchRequest: PendingBatchTxRequest,
   fromAddress: string,
-  encodedBatch: { to: string; data: string; value: string },
+  encodedBatch: EncodedBatch,
 ): PendingTxRequest {
   return {
     id: batchRequest.id,
@@ -109,7 +94,7 @@ export function makeSyntheticTxRequest(
 export function makeTenderlyUrl(
   fromAddress: string,
   chainId: number,
-  encodedBatch: { to: string; data: string; value: string },
+  encodedBatch: EncodedBatch,
 ): string {
   const params = new URLSearchParams({
     from: fromAddress,

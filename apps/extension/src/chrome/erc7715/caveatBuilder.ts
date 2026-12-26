@@ -1,7 +1,7 @@
 import { approvalRevocationMask } from "@/lib/erc7715ApprovalRevocation";
+import { normalizeErc7715Address } from "./address";
 import { type Erc7715MappedCaveat } from "./caveatDefinitions";
 import {
-  addressValue,
   approvalRevocationTerms,
   asObject,
   caveat,
@@ -37,6 +37,11 @@ export function buildErc7715PermissionCaveats(
   const exactCalldataCaveat = exactEmptyCalldataCaveat();
   const valueLteCaveat = zeroNativeValueCaveat();
 
+  function withConstraints(...primary: Erc7715MappedCaveat[]) {
+    const timestamp = maybeTimestampCaveat(0, expiry);
+    return timestamp ? [...primary, nonceCaveat, timestamp] : [...primary, nonceCaveat];
+  }
+
   switch (permissionType) {
     case "native-token-allowance": {
       const amountCaveat = caveat(
@@ -53,13 +58,7 @@ export function buildErc7715PermissionCaveats(
           ),
         }),
       );
-      const timestampCaveat = maybeTimestampCaveat(0, expiry);
-      return [
-        amountCaveat,
-        exactCalldataCaveat,
-        nonceCaveat,
-        ...(timestampCaveat ? [timestampCaveat] : []),
-      ];
+      return withConstraints(amountCaveat, exactCalldataCaveat);
     }
 
     case "native-token-periodic": {
@@ -80,13 +79,7 @@ export function buildErc7715PermissionCaveats(
           ),
         }),
       );
-      const timestampCaveat = maybeTimestampCaveat(0, expiry);
-      return [
-        periodCaveat,
-        exactCalldataCaveat,
-        nonceCaveat,
-        ...(timestampCaveat ? [timestampCaveat] : []),
-      ];
+      return withConstraints(periodCaveat, exactCalldataCaveat);
     }
 
     case "native-token-stream": {
@@ -113,20 +106,14 @@ export function buildErc7715PermissionCaveats(
           ),
         }),
       );
-      const timestampCaveat = maybeTimestampCaveat(0, expiry);
-      return [
-        streamCaveat,
-        exactCalldataCaveat,
-        nonceCaveat,
-        ...(timestampCaveat ? [timestampCaveat] : []),
-      ];
+      return withConstraints(streamCaveat, exactCalldataCaveat);
     }
 
     case "erc20-token-allowance": {
       const amountCaveat = caveat(
         "ERC20PeriodTransferEnforcer",
         erc20PeriodTransferTerms({
-          tokenAddress: addressValue(
+          tokenAddress: normalizeErc7715Address(
             data.tokenAddress,
             "erc20-token-allowance.data.tokenAddress",
           ),
@@ -141,20 +128,14 @@ export function buildErc7715PermissionCaveats(
           ),
         }),
       );
-      const timestampCaveat = maybeTimestampCaveat(0, expiry);
-      return [
-        amountCaveat,
-        valueLteCaveat,
-        nonceCaveat,
-        ...(timestampCaveat ? [timestampCaveat] : []),
-      ];
+      return withConstraints(amountCaveat, valueLteCaveat);
     }
 
     case "erc20-token-periodic": {
       const periodCaveat = caveat(
         "ERC20PeriodTransferEnforcer",
         erc20PeriodTransferTerms({
-          tokenAddress: addressValue(
+          tokenAddress: normalizeErc7715Address(
             data.tokenAddress,
             "erc20-token-periodic.data.tokenAddress",
           ),
@@ -172,20 +153,14 @@ export function buildErc7715PermissionCaveats(
           ),
         }),
       );
-      const timestampCaveat = maybeTimestampCaveat(0, expiry);
-      return [
-        periodCaveat,
-        valueLteCaveat,
-        nonceCaveat,
-        ...(timestampCaveat ? [timestampCaveat] : []),
-      ];
+      return withConstraints(periodCaveat, valueLteCaveat);
     }
 
     case "erc20-token-stream": {
       const streamCaveat = caveat(
         "ERC20StreamingEnforcer",
         erc20StreamingTerms({
-          tokenAddress: addressValue(
+          tokenAddress: normalizeErc7715Address(
             data.tokenAddress,
             "erc20-token-stream.data.tokenAddress",
           ),
@@ -209,13 +184,7 @@ export function buildErc7715PermissionCaveats(
           ),
         }),
       );
-      const timestampCaveat = maybeTimestampCaveat(0, expiry);
-      return [
-        streamCaveat,
-        valueLteCaveat,
-        nonceCaveat,
-        ...(timestampCaveat ? [timestampCaveat] : []),
-      ];
+      return withConstraints(streamCaveat, valueLteCaveat);
     }
 
     case "token-approval-revocation": {
@@ -223,10 +192,7 @@ export function buildErc7715PermissionCaveats(
         "ApprovalRevocationEnforcer",
         approvalRevocationTerms(approvalRevocationMask(data)),
       );
-      const timestampCaveat = maybeTimestampCaveat(0, expiry);
-      return timestampCaveat
-        ? [approvalCaveat, nonceCaveat, timestampCaveat]
-        : [approvalCaveat, nonceCaveat];
+      return withConstraints(approvalCaveat);
     }
   }
 }

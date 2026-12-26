@@ -7,10 +7,6 @@ const TERMINAL_STATES = new Set<SafeProposalRecord["state"]>([
   "failed",
 ]);
 
-export function futureSafeNonceError(nonce: bigint, liveNonce: bigint): string {
-  return `Future Safe nonce ${nonce}; executable nonce is ${liveNonce}`;
-}
-
 export function isFutureSafeNonceError(error?: string): boolean {
   return !!error?.startsWith("Future Safe nonce ");
 }

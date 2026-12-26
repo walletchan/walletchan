@@ -110,13 +110,12 @@ function SponsoredCalls({
   );
   const payer = payers.find((a) => a.id === payerId);
   const output = target.kind === "swap" ? target.entries.find((e) => e.rescueOutput)?.rescueOutput : undefined;
-  const allowClaim = allowForward;
   const recipientInput = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<ClaimDraft>("pending");
-  const forward = allowClaim && typeof draft === "object" ? draft : undefined;
+  const forward = allowForward && typeof draft === "object" ? draft : undefined;
   const quotes = useGuidedQuotes();
   const { relay, rpcUrl } = quotes.routeFor(chainId);
-  const canQuote = !!payer && (!allowClaim || draft === "off" || !!forward);
+  const canQuote = !!payer && (!allowForward || draft === "off" || !!forward);
   const savePayer = remember && payerId !== defaultId;
   const load = (update?: QuoteUpdate) => {
     setFailure("");
@@ -178,9 +177,9 @@ function SponsoredCalls({
       {...screen}
       {...(busy ? { inert: "" } : {})}
       isBackDisabled={busy || screen.isBackDisabled}
-      sectionSpacing={allowClaim ? 3 : screen.sectionSpacing}
-      financialImpactTitle={allowClaim && !screen.financialImpact ? null : screen.financialImpactTitle}
-      financialImpact={allowClaim ? (
+      sectionSpacing={allowForward ? 3 : screen.sectionSpacing}
+      financialImpactTitle={allowForward && !screen.financialImpact ? null : screen.financialImpactTitle}
+      financialImpact={allowForward ? (
         <ForwardClaim inputRef={recipientInput} chainId={chainId} source={source} accounts={accounts} busy={busy} onChange={setDraft}>
           {screen.financialImpact}
         </ForwardClaim>
@@ -224,7 +223,7 @@ function SponsoredCalls({
           )}
         </VStack>
       }
-      confirmAction={allowClaim && draft === "recipient" ? (
+      confirmAction={allowForward && draft === "recipient" ? (
         <Button variant="brand" fontSize="sm" px={2} isDisabled={busy || disabled} onClick={() => {
           recipientInput.current?.scrollIntoView({ block: "center" });
           recipientInput.current?.focus({ preventScroll: true });

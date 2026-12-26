@@ -137,24 +137,6 @@ export function ChatView({ onBack, startWithNewChat = false, returnToConversatio
     }
   }, [enteredDirectly, onBack]);
 
-  const handleBackFromList = useCallback(() => {
-    onBack();
-  }, [onBack]);
-
-  const handleDeleteConversation = useCallback(
-    async (id: string) => {
-      await deleteChat(id);
-    },
-    [deleteChat]
-  );
-
-  const handleToggleFavorite = useCallback(
-    async (id: string) => {
-      await toggleFavorite(id);
-    },
-    [toggleFavorite]
-  );
-
   // Handle unlock - pass current conversation ID so we can return to it
   const handleUnlock = useCallback(() => {
     if (onUnlock) {
@@ -167,11 +149,11 @@ export function ChatView({ onBack, startWithNewChat = false, returnToConversatio
     return (
       <ChatList
         conversations={conversations}
-        onBack={handleBackFromList}
+        onBack={onBack}
         onSelectConversation={handleSelectConversation}
         onNewChat={handleNewChat}
-        onDeleteConversation={handleDeleteConversation}
-        onToggleFavorite={handleToggleFavorite}
+        onDeleteConversation={deleteChat}
+        onToggleFavorite={toggleFavorite}
       />
     );
   }

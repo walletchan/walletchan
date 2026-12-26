@@ -1,3 +1,4 @@
+import { exactKeys } from "../validation";
 import { decodeBase64Bounded, decodeBase64Exact } from "../../cryptography/base64";
 import { PRIVACY_POOLS_DEPLOYMENT } from "../deployment/manifest";
 
@@ -38,13 +39,6 @@ export interface StoredPrivacyPortfolioSnapshotV1 {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const UINT = /^(?:0|[1-9]\d{0,79})$/;
-
-function exactKeys(value: object, expected: readonly string[]): boolean {
-  const actual = Object.keys(value).sort();
-  const sorted = [...expected].sort();
-  return actual.length === sorted.length &&
-    actual.every((key, index) => key === sorted[index]);
-}
 
 export function isValidPrivacyPortfolioSnapshotDetails(
   value: unknown,

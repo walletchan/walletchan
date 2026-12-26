@@ -10,6 +10,7 @@ import { normalize, packetToBytes, parseAvatarRecord } from "viem/ens";
 import { L2ResolverAbi } from "@/lib/L2ResolverAbi";
 import {
   BASENAME_L2_RESOLVER_ADDRESS,
+  GWEI_NAME_NFT_AVATAR_ABI,
   convertReverseNodeToBytes,
   getBaseNameServiceClient,
   getMainnetNameServiceClient,
@@ -50,17 +51,6 @@ const ENS_REVERSE_ABI = [{
   ],
 }] as const;
 
-const TEXT_RESOLVER_ABI = [{
-  name: "text",
-  type: "function",
-  stateMutability: "view",
-  inputs: [
-    { name: "node", type: "bytes32" },
-    { name: "key", type: "string" },
-  ],
-  outputs: [{ name: "", type: "string" }],
-}] as const;
-
 const ENS_RESOLVE_ABI = [{
   name: "resolveWithGateways",
   type: "function",
@@ -75,26 +65,6 @@ const ENS_RESOLVE_ABI = [{
     { name: "resolver", type: "address" },
   ],
 }] as const;
-
-const GWEI_AVATAR_ABI = [
-  {
-    name: "computeId",
-    type: "function",
-    stateMutability: "pure",
-    inputs: [{ name: "fullName", type: "string" }],
-    outputs: [{ name: "", type: "uint256" }],
-  },
-  {
-    name: "text",
-    type: "function",
-    stateMutability: "view",
-    inputs: [
-      { name: "tokenId", type: "uint256" },
-      { name: "key", type: "string" },
-    ],
-    outputs: [{ name: "", type: "string" }],
-  },
-] as const;
 
 interface BatchResult {
   status: "success" | "failure";
@@ -130,7 +100,7 @@ function normalizedEnsAvatarCall(name: string) {
     args: [
       toHex(packetToBytes(normalizedName)),
       encodeFunctionData({
-        abi: TEXT_RESOLVER_ABI,
+        abi: L2ResolverAbi,
         functionName: "text",
         args: [namehash(normalizedName), "avatar"],
       }),
@@ -143,7 +113,7 @@ function decodeEnsAvatarRecord(value: unknown): string | null {
   if (!Array.isArray(value) || typeof value[0] !== "string" || value[0] === "0x") return null;
   try {
     const record = decodeFunctionResult({
-      abi: TEXT_RESOLVER_ABI,
+      abi: L2ResolverAbi,
       functionName: "text",
       data: value[0] as Hex,
     });
@@ -239,7 +209,7 @@ async function resolveAvatars(names: Map<string, string | null>): Promise<Map<st
   const [ensResults, basenameResults, gweiIdResults, megaResults] = await Promise.all([
     ensCandidates.length ? mainnetClient.multicall({ contracts: ensCandidates.map(([, name]) => normalizedEnsAvatarCall(name)), allowFailure: true, multicallAddress: MULTICALL3_ADDRESS }).catch(() => []) : [],
     basenameCandidates.length ? baseClient.multicall({ contracts: basenameCandidates.map(([, name]) => ({ address: BASENAME_L2_RESOLVER_ADDRESS, abi: L2ResolverAbi, functionName: "text" as const, args: [namehash(name), "avatar"] as const })), allowFailure: true, multicallAddress: MULTICALL3_ADDRESS }).catch(() => []) : [],
-    gweiCandidates.length ? mainnetClient.multicall({ contracts: gweiCandidates.map(([, name]) => ({ address: GWEI_CONTRACT as Address, abi: GWEI_AVATAR_ABI, functionName: "computeId" as const, args: [name] as const })), allowFailure: true, multicallAddress: MULTICALL3_ADDRESS }).catch(() => []) : [],
+    gweiCandidates.length ? mainnetClient.multicall({ contracts: gweiCandidates.map(([, name]) => ({ address: GWEI_CONTRACT as Address, abi: GWEI_NAME_NFT_AVATAR_ABI, functionName: "computeId" as const, args: [name] as const })), allowFailure: true, multicallAddress: MULTICALL3_ADDRESS }).catch(() => []) : [],
     megaCandidates.length ? megaClient.multicall({ contracts: megaCandidates.map(([, name]) => ({ address: MEGA_NAMES_CONTRACT, abi: megaNamesAbi, functionName: "text" as const, args: [BigInt(namehash(name.toLowerCase())), "avatar"] as const })), allowFailure: true, multicallAddress: MULTICALL3_ADDRESS }).catch(() => []) : [],
   ]) as [BatchResult[], BatchResult[], BatchResult[], BatchResult[]];
 
@@ -248,7 +218,7 @@ async function resolveAvatars(names: Map<string, string | null>): Promise<Map<st
     return typeof id === "bigint" && id !== 0n ? [[entry, id] as const] : [];
   });
   const gweiAvatarResults = (gweiWithIds.length ? await mainnetClient.multicall({
-    contracts: gweiWithIds.map(([, id]) => ({ address: GWEI_CONTRACT as Address, abi: GWEI_AVATAR_ABI, functionName: "text" as const, args: [id, "avatar"] as const })),
+    contracts: gweiWithIds.map(([, id]) => ({ address: GWEI_CONTRACT as Address, abi: GWEI_NAME_NFT_AVATAR_ABI, functionName: "text" as const, args: [id, "avatar"] as const })),
     allowFailure: true,
     multicallAddress: MULTICALL3_ADDRESS,
   }).catch(() => []) : []) as BatchResult[];

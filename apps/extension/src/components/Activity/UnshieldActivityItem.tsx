@@ -34,12 +34,7 @@ export default function UnshieldActivityItem({
     "public_reverted",
     "failed_recoverable",
     "failed_needs_support",
-  ].includes(operation.state) || (
-    operation.method === "direct" && operation.state === "failed_recoverable" &&
-    (operation.errorCode === "submission-failed" ||
-      operation.errorCode === "interrupted-before-confirmation" ||
-      operation.errorCode === "interrupted-before-submission")
-  );
+  ].includes(operation.state);
   const complete = operation.state === "private_balance_updated";
   const recipient = getLiveActivityAddressLabel(operation.recipient, addressLabels) ??
     formatActivityAddress(operation.recipient);

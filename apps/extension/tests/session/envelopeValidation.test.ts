@@ -1,65 +1,11 @@
+import { installRestoreStorage } from "./restoreStorage";
+import { restoreChrome } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-type StorageRecord = Record<string, unknown>;
-
-function selectStorageValues(
-  storage: StorageRecord,
-  keys?: string | string[] | StorageRecord | null,
-): StorageRecord {
-  if (keys == null) return { ...storage };
-  if (typeof keys === "string") return { [keys]: storage[keys] };
-  if (Array.isArray(keys)) {
-    return Object.fromEntries(keys.map((key) => [key, storage[key]]));
-  }
-  return Object.fromEntries(
-    Object.entries(keys).map(([key, fallback]) => [
-      key,
-      storage[key] ?? fallback,
-    ]),
-  );
-}
-
 test("session password envelopes are exact-sized and allocation bounded", async () => {
   const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  const local: StorageRecord = {};
-  const sync: StorageRecord = { autoLockTimeout: 0 };
-  const session: StorageRecord = {};
-
-  const storageArea = (storage: StorageRecord) => ({
-    get(
-      keys?: string | string[] | StorageRecord | null,
-      callback?: (values: StorageRecord) => void,
-    ) {
-      const values = selectStorageValues(storage, keys);
-      if (callback) {
-        callback(values);
-        return;
-      }
-      return Promise.resolve(values);
-    },
-    async set(values: StorageRecord) {
-      Object.assign(storage, structuredClone(values));
-    },
-    async remove(keys: string | string[]) {
-      for (const key of Array.isArray(keys) ? keys : [keys]) delete storage[key];
-    },
-    async clear() {
-      for (const key of Object.keys(storage)) delete storage[key];
-    },
-  });
-
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      storage: {
-        local: storageArea(local),
-        sync: storageArea(sync),
-        session: storageArea(session),
-      },
-      runtime: { lastError: undefined },
-    },
-  });
+  const { local, session } = installRestoreStorage();
 
   try {
     const sessionModule = await import("../../src/chrome/sessionCache");
@@ -93,10 +39,6 @@ test("session password envelopes are exact-sized and allocation bounded", async 
     };
     assert.equal(await sessionModule.getSessionPassword(), null);
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });

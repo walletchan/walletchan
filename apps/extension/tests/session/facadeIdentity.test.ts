@@ -56,7 +56,13 @@ const owners = {
 
 test("sessionCache preserves the complete public API by runtime identity", () => {
   assert.deepEqual(Object.keys(facade).sort(), Object.keys(owners).sort());
+  assert.equal(facade.DEFAULT_AUTO_LOCK_TIMEOUT, 900_000);
+  assert.equal(facade.AUTO_LOCK_STORAGE_KEY, "autoLockTimeout");
+  assert.equal(facade.VALID_AUTO_LOCK_TIMEOUTS.has(0), true);
   for (const [name, owner] of Object.entries(owners)) {
+    if (!["AUTO_LOCK_STORAGE_KEY", "DEFAULT_AUTO_LOCK_TIMEOUT", "VALID_AUTO_LOCK_TIMEOUTS"].includes(name)) {
+      assert.equal(typeof facade[name as keyof typeof facade], "function", name);
+    }
     assert.equal(
       facade[name as keyof typeof facade],
       owner[name as keyof typeof owner],

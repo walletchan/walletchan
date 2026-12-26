@@ -94,12 +94,12 @@ test("other wallet types retain account-only removal copy", () => {
   }
 });
 
+const bunker: Readonly<Account> = {
+  id: "bunker", type: "safeBunker", address: seedAccount.address, createdAt: 5,
+  seedGroupId: "seed-group-a", bunkerId: "binding", chainId: 84532, derivationVersion: 2,
+};
 
 test("a remaining Bunker keeps regular-account removal copy account-only", () => {
-  const bunker: Account = {
-    id: "bunker", type: "safeBunker", address: seedAccount.address, createdAt: 5,
-    seedGroupId: "seed-group-a", bunkerId: "binding", chainId: 84532, derivationVersion: 2,
-  };
   const accounts = [seedAccount, bunker, bankrAccount];
   assert.equal(willDeleteSeedPhrase(seedAccount, accounts), false);
   for (const step of ["review", "final"] as const) {
@@ -112,10 +112,6 @@ test("a remaining Bunker keeps regular-account removal copy account-only", () =>
 
 
 test("Bunker modals warn about phrase deletion only for the final shared-seed account", () => {
-  const bunker: Account = {
-    id: "bunker", type: "safeBunker", address: seedAccount.address, createdAt: 5,
-    seedGroupId: "seed-group-a", bunkerId: "binding", chainId: 84532, derivationVersion: 2,
-  };
   const otherChain: Account = { ...bunker, id: "other-chain", chainId: 11155111 };
   for (const step of ["review", "final"] as const) {
     assert.deepEqual(getAccountRemovalCopy(bunker, [bunker, bankrAccount], step),

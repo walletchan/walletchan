@@ -1,5 +1,4 @@
 import { encodeFunctionData, getAddress, parseAbi, zeroAddress, type Hex } from "viem";
-import { encodeMultiSendTransactions } from "../safe/multiSend";
 import { computeSafeTransactionHash } from "../safe/transactionHash";
 import { buildSafeTransaction } from "../safe/transactionBuilder";
 import type { SafeCall, SafeTransactionData } from "../safe/types";
@@ -27,7 +26,6 @@ export function buildBunkerTransaction(safe: Hex, nonce: bigint, owner: Hex, nex
   // Bunker pins CALL-only MultiSend; the general Safe builder uses MultiSend.
   if (built.calls.length > 1) {
     built.transaction.to = BUNKER_PINS.multiSend.address.toLowerCase() as Hex;
-    built.transaction.data = encodeFunctionData({ abi: parseAbi(["function multiSend(bytes transactions) payable"]), functionName: "multiSend", args: [encodeMultiSendTransactions(built.calls)] });
     built.safeTxHash = computeSafeTransactionHash({ chainId, safeAddress: safe, safeVersion: "1.4.1", transaction: built.transaction });
   }
   return { ...built, userCalls: normalized };

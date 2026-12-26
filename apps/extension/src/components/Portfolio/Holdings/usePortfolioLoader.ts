@@ -44,7 +44,6 @@ export function usePortfolioLoader({
 }: UsePortfolioLoaderOptions) {
   const {
     tokens,
-    lastFetched,
     loadVersionRef,
     portfolioAbortControllerRef,
     verifiedBalanceKeysRef,
@@ -55,7 +54,6 @@ export function usePortfolioLoader({
     setDefiPositions,
     setError,
     setHiddenTokenKeys,
-    setLastFetched,
     setLoading,
     setOnchainFetchedTokenKeys,
     setOmittedTokenCount,
@@ -66,17 +64,14 @@ export function usePortfolioLoader({
     setTotalValueUsd,
   } = state;
   return useCallback(
-    async (force = false, options: LoadPortfolioOptions = {}) => {
+    async (options: LoadPortfolioOptions = {}) => {
       if (!address) return;
       if (options.forceSnapshot) await clearHoldingsCaches();
-      if (!force && Date.now() - lastFetched < 60_000 && tokens.length > 0) {
-        return;
-      }
       const loadStartedAt = portfolioPerformanceNow();
       const elapsedLoadMs = () =>
         Number((portfolioPerformanceNow() - loadStartedAt).toFixed(2));
       logPortfolioPerformance("portfolio-load-start", {
-        force,
+        force: true,
         existingTokenCount: tokens.length,
         forcedTokenCount: options.forceRefreshTokenKeys?.size ?? 0,
         suppressSkeleton: options.suppressSkeleton ?? false,
@@ -95,7 +90,7 @@ export function usePortfolioLoader({
       try {
         const catalog = await loadPortfolioTokenCatalog(address, {
           enrich: false,
-          forceRefresh: force,
+          forceRefresh: true,
           signal: abortController.signal,
         });
         if (!isCurrentLoad()) return;
@@ -110,9 +105,6 @@ export function usePortfolioLoader({
         const receiptTokenStubs = (options.forceRefreshTokens ?? []).filter(
           (token) =>
             !catalogTokenKeys.has(
-              getPortfolioTokenKey(token.chainId, token.contractAddress),
-            ) &&
-            !catalog.hiddenTokenKeys.has(
               getPortfolioTokenKey(token.chainId, token.contractAddress),
             ),
         );
@@ -156,7 +148,6 @@ export function usePortfolioLoader({
         setTotalValueUsd(initialTotal);
         setLoading(false);
         const fetchedAt = Date.now();
-        setLastFetched(fetchedAt);
         const cacheKey = holdingsCacheKey(address, chainReloadKey);
 
         const initialSnapshot = {
@@ -201,7 +192,6 @@ export function usePortfolioLoader({
 
             setTokens(enrichedTokens);
             setTotalValueUsd(enrichedTotal);
-            setLastFetched(enrichedAt);
             writeHoldingsSnapshot(cacheKey, {
               ...initialSnapshot,
               tokens: enrichedTokens,
@@ -241,7 +231,6 @@ export function usePortfolioLoader({
         });
         const enrichmentTokenKeys = getTokenKeySet(tokensToRefresh);
         if (tokensToRefresh.length === 0) {
-          setLoading(false);
           setPortfolioBalanceRefreshing(false);
           writeHoldingsSnapshot(cacheKey, initialSnapshot);
           recordLoadedSnapshot(initialTotal);
@@ -278,11 +267,7 @@ export function usePortfolioLoader({
               verifiedBalanceKeysRef.current.add(key);
             }
             const verifiedKeys = new Set(verifiedBalanceKeysRef.current);
-            const displayTokens = mergeVerifiedTokenBalances(
-              mergedTokens,
-              Array.from(verifiedBalanceTokensRef.current.values()),
-              verifiedKeys,
-            );
+            const displayTokens = applyVerifiedBalances(mergedTokens);
             setTokens(displayTokens);
             setOnchainFetchedTokenKeys(verifiedKeys);
             setLoading(false);
@@ -350,7 +335,6 @@ export function usePortfolioLoader({
     [
       address,
       chainReloadKey,
-      lastFetched,
       loadVersionRef,
       portfolioAbortControllerRef,
       onRpcIssuesChange,
@@ -361,7 +345,6 @@ export function usePortfolioLoader({
       setDefiPositions,
       setError,
       setHiddenTokenKeys,
-      setLastFetched,
       setLoading,
       setOnchainFetchedTokenKeys,
       setOmittedTokenCount,

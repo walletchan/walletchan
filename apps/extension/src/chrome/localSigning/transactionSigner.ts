@@ -2,7 +2,6 @@ import { requireOrdinarySigner } from "../rescue/ordinarySigner";
 /** Local transaction and EIP-7702 authorization signing. */
 
 import type { SignedAuthorization } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
 import { signAuthorization } from "viem/actions";
 import { CHAIN_REGISTRY } from "@/constants/chainRegistry";
 import { createLocalSignerClient } from "./client";
@@ -50,14 +49,12 @@ export async function signAndBroadcastTransaction(
   }
   if (tx.gasPrice) txParams.gasPrice = BigInt(tx.gasPrice);
   if (tx.nonce !== undefined) txParams.nonce = tx.nonce;
-  if (tx.authorizationList && tx.authorizationList.length > 0) {
+  const isEip7702Tx = !!tx.authorizationList?.length;
+  if (isEip7702Tx) {
     (txParams as any).authorizationList = tx.authorizationList;
   }
 
   const chainEntry = CHAIN_BY_ID_LOCAL.get(tx.chainId);
-  const isEip7702Tx = !!(
-    tx.authorizationList && tx.authorizationList.length > 0
-  );
   return prepareSignAndBroadcastTransaction(client, txParams as any, {
     chainId: tx.chainId,
     supportsSyncSend: !!chainEntry?.supportsSyncSend && !isEip7702Tx,
@@ -83,13 +80,12 @@ export async function signEip7702Authorization(
     throw new Error("EIP-7702 authorization chainId must be chain-specific");
   }
 
-  const { client } = createLocalSignerClient(
+  const { client, account } = createLocalSignerClient(
     params.chainId,
     privateKey,
     params.rpcUrl,
     params.customChainMeta,
   );
-  const account = privateKeyToAccount(privateKey);
   await requireOrdinarySigner(account.address, params.chainId);
   const authorization: {
     account: typeof account;

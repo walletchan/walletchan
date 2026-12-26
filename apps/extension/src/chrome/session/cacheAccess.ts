@@ -1,13 +1,9 @@
 /** Expiry-aware selectors over one in-memory authorization generation. */
 
 import type { DecryptedEntry, PasswordType } from "../types";
-import { getEffectiveCachedAutoLockTimeout } from "./autoLockPolicy";
+import { getEffectiveCachedAutoLockTimeout as effectiveTimeout } from "./autoLockPolicy";
 import * as memoryCache from "./inMemoryCache";
 import type { CachedMnemonicKey, CachedPrivacyKey } from "./inMemoryCache";
-
-function effectiveTimeout(): number {
-  return getEffectiveCachedAutoLockTimeout();
-}
 
 export function getCachedApiKey(): string | null {
   return memoryCache.getCachedApiKey(effectiveTimeout());

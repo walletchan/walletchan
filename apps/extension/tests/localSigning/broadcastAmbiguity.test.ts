@@ -71,7 +71,6 @@ test("sync and async ambiguity never creates a second transaction", async () => 
     supportsSyncSend: true,
   });
   assert.deepEqual(serialized, [SERIALIZED, SERIALIZED]);
-  assert.equal(new Set(serialized).size, 1);
   assert.equal(result.txHash, LOCAL_HASH);
   assert.equal(result.broadcastUncertain, true);
 });
@@ -105,18 +104,9 @@ test("preparation failure remains definite and never reaches RPC", async () => {
 });
 
 test("authorization revoked after deferred preparation stops before raw broadcast", async () => {
-  let releasePreparation!: () => void;
-  const preparationGate = new Promise<void>((resolve) => {
-    releasePreparation = resolve;
-  });
-  let releaseAuthorization!: () => void;
-  const authorizationGate = new Promise<void>((resolve) => {
-    releaseAuthorization = resolve;
-  });
-  let markAuthorizationStarted!: () => void;
-  const authorizationStarted = new Promise<void>((resolve) => {
-    markAuthorizationStarted = resolve;
-  });
+  const { promise: preparationGate, resolve: releasePreparation } = Promise.withResolvers<void>();
+  const { promise: authorizationGate, resolve: releaseAuthorization } = Promise.withResolvers<void>();
+  const { promise: authorizationStarted, resolve: markAuthorizationStarted } = Promise.withResolvers<void>();
   let authorized = true;
   let signed = false;
   let requested = false;
@@ -161,14 +151,8 @@ test("authorization revoked after deferred preparation stops before raw broadcas
 });
 
 test("account mutation cannot interleave between final validation and raw send", async () => {
-  let releasePreparation!: () => void;
-  const preparationGate = new Promise<void>((resolve) => {
-    releasePreparation = resolve;
-  });
-  let markPreparationStarted!: () => void;
-  const preparationStarted = new Promise<void>((resolve) => {
-    markPreparationStarted = resolve;
-  });
+  const { promise: preparationGate, resolve: releasePreparation } = Promise.withResolvers<void>();
+  const { promise: preparationStarted, resolve: markPreparationStarted } = Promise.withResolvers<void>();
   const events: string[] = [];
   const client = {
     async prepareTransactionRequest() {

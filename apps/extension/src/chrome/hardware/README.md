@@ -1,8 +1,9 @@
-# Shared hardware transport audit domain
+# Shared hardware wallet domain
 
-This domain owns only lifecycle coordination for the single Chromium hardware
-offscreen document.
-
+- `transactionPreparation.ts` resolves the stored RPC and viem chain for
+  Ledger, Keycard Shell and Trezor, then removes client-only context from
+  prepared transaction copies. It does not contact RPCs or devices.
+- `accountCapabilities.ts` defines account capabilities and signer predicates.
 - `offscreenManager.ts` serializes document creation, counts concurrent Ledger and GridPlus
   requests, prevents one request from closing the document while another is
   active, and closes it after the shared idle deadline.
@@ -14,5 +15,5 @@ offscreen document.
   so its credentials are not broadcast to UI listeners. Trezor Connect runs in
   the background worker.
 
-Mirrored concurrency and architecture coverage lives in
+Mirrored test coverage lives in
 `tests/hardware/README.md`.

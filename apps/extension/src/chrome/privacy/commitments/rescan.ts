@@ -1,16 +1,10 @@
-import { getAuthCeremonyEpoch } from "../../authTransition";
-import { handleUnlockWallet } from "../../authHandlers";
 import { assertCurrentMasterAuthorization } from "../../masterAuthorization";
-import {
-  getCachedPrivacyKey,
-  getPasswordType,
-  isWalletUnlocked,
-  tryRestoreSession,
-} from "../../sessionCache";
+import { getCachedPrivacyKey } from "../../sessionCache";
 import {
   WALLET_SECRET_OPERATION_LOCK_KEY,
   withStorageLock,
 } from "../../storageLock";
+import { capturePrivacyMasterAuthorization } from "../authorization";
 import { decryptPrivacyRecovery } from "../crypto";
 import { PRIVACY_POOLS_DEPLOYMENT } from "../deployment/manifest";
 import {
@@ -290,19 +284,11 @@ export async function reconcileKnownPrivacyCommitmentsFromEvents(input: {
   });
 }
 
-async function requireMasterEpoch(): Promise<string> {
-  if (!isWalletUnlocked()) {
-    await tryRestoreSession(handleUnlockWallet).catch(() => false);
-  }
-  if (!isWalletUnlocked() || getPasswordType() !== "master") {
-    throw new Error("Main authorization required");
-  }
-  return getAuthCeremonyEpoch();
-}
-
 /** Rebuild WalletChan-derived deposits from the encrypted phrase and public history. */
 export async function rescanPrivacyCommitmentsWithActiveIdentity(): Promise<PrivacyCommitmentRescanResult> {
-  const expectedEpoch = await requireMasterEpoch();
+  const expectedEpoch = await capturePrivacyMasterAuthorization(
+    () => new Error("Main authorization required"),
+  );
   const sync = await syncPrivacyDepositEvents();
   if (sync.status !== "current") throw new Error("Privacy event sync is incomplete");
 

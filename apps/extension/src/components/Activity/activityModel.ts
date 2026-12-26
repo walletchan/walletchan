@@ -59,7 +59,6 @@ export function activityDateLabeler(today: Date) {
   };
 }
 
-/** Group transactions by date label. */
 export function groupActivityByDate<T extends { createdAt: number }>(
   txs: readonly T[],
   today: Date,
@@ -108,13 +107,7 @@ export function formatTimeAgo(timestamp: number, now: number): string {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
-/** Format a decimal amount string for the Activity row. */
-export function formatActivityAmount(
-  value: string,
-  compactTiny = false,
-): string {
-  return formatTokenDecimalAmount(value, compactTiny);
-}
+export { formatTokenDecimalAmount as formatActivityAmount };
 
 function getActivityTokenDecimals(
   tx: CompletedTransaction,
@@ -155,7 +148,7 @@ function formatActivityValueLabel(
       baseUnits === null ? null : formatSmallBaseUnitLabel(baseUnits, decimals);
     if (baseUnitLabel) return `${prefix}${baseUnitLabel}`;
   }
-  return `${prefix}${formatActivityAmount(amount, compactTiny)} ${symbol}`;
+  return `${prefix}${formatTokenDecimalAmount(amount, compactTiny)} ${symbol}`;
 }
 
 function getCounterpartyDisplay(

@@ -1,3 +1,4 @@
+import { inspectSurface as collectSurfaceIssues, waitForExtensionWorker } from "./extension-runtime-qa-support";
 import { completeQaOnboarding } from "./extension-onboarding-qa-support";
 import {
   chromium,
@@ -25,13 +26,6 @@ const BUILD_DIR = path.join(APP_DIR, "build");
 const PASSWORD = "walletchan-daily-use-qa";
 const TEST_PRIVATE_KEY = `0x${"22".repeat(32)}`;
 const WATCH_ADDRESS = "0x1111111111111111111111111111111111111111";
-
-async function waitForWorker(context: BrowserContext): Promise<Worker> {
-  return (
-    context.serviceWorkers()[0] ||
-    context.waitForEvent("serviceworker", { timeout: 20_000 })
-  );
-}
 
 function observePage(page: Page, errors: string[]) {
   page.on("pageerror", (error) => errors.push(`${page.url()}: ${error.message}`));
@@ -65,21 +59,7 @@ async function onboardPrivateKey(page: Page, extensionId: string) {
 
 async function inspectSurface(page: Page, label: string) {
   await page.waitForTimeout(100);
-  const failures = await page.evaluate(() => {
-    const issues: string[] = [];
-    const width = Math.max(
-      document.documentElement.scrollWidth,
-      document.body?.scrollWidth || 0,
-    );
-    if (width > window.innerWidth + 1) {
-      issues.push(`${width - window.innerWidth}px horizontal overflow`);
-    }
-    const broken = [...document.images].filter(
-      (image) => image.src && image.complete && image.naturalWidth === 0,
-    );
-    if (broken.length) issues.push(`${broken.length} broken image(s)`);
-    return issues;
-  });
+  const failures = await collectSurfaceIssues(page);
   if (failures.length) throw new Error(`${label}: ${failures.join(", ")}`);
 }
 
@@ -241,7 +221,7 @@ async function run(): Promise<DailyUseResult> {
       await route.abort("failed");
     });
 
-    const worker = await waitForWorker(context);
+    const worker = await waitForExtensionWorker(context);
     const extensionId = new URL(worker.url()).host;
     const page = context.pages()[0] || (await context.newPage());
     await onboardPrivateKey(page, extensionId);

@@ -1,7 +1,7 @@
+import { ADDRESS, account, establishSession, publicQuote, requestFor } from "./shieldFixture";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { Account, AccountType } from "../../src/chrome/types";
 import { decodePrivacyShieldReviewIntent } from "../../src/chrome/privacy/deposit/intent";
 import {
   preparePrivacyShieldReview,
@@ -11,73 +11,17 @@ import { PrivacyShieldQuoteError } from "../../src/chrome/privacy/deposit/quoteP
 import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 
 const MASTER_PASSWORD = "privacy-review-master";
-const ADDRESS = "0x1111111111111111111111111111111111111111";
-
-function account(type: AccountType): Account {
-  return {
-    id: `${type}-review`,
-    type,
-    address: ADDRESS,
-    createdAt: 1,
-    ...(type === "seedPhrase"
-      ? { seedGroupId: "seed-review", derivationIndex: 0 }
-      : type === "ledger" || type === "keycardShell"
-        ? {
-            deviceId: type === "keycardShell" ? "0123abcd" : ADDRESS.toLowerCase(),
-            hdPath: "m/44'/60'/0'/0/0",
-            hdIndex: 0,
-          }
-        : {}),
-  } as Account;
-}
-
-function requestFor(source: Account) {
-  return {
-    accountId: source.id,
-    accountAddress: source.address,
-    accountType: source.type,
-    amount: "0.1",
-  };
-}
-
-function publicQuote(canAfford = true) {
-  return Object.freeze({
-    chainId: 11_155_111,
-    amountWei: "101010101010101010",
-    balanceWei: "500000000000000000",
-    minimumAmountWei: "1000000000000000",
-    protocolFeeWei: "1010101010101010",
-    shieldedAmountWei: "100000000000000000",
-    gasReserveWei: "200000000000000",
-    totalRequiredWei: "101210101010101010",
-    maxShieldableWei: "494802000000000000",
-    vettingFeeBPS: "100",
-    canAfford,
-  });
-}
-
-async function establishMasterSession() {
-  const cryptoModule = await import("../../src/chrome/crypto");
-  const session = await import("../../src/chrome/sessionCache");
-  session.clearInMemoryAuthCache();
-  session.setCachedVaultKey(
-    await cryptoModule.importVaultKey(cryptoModule.generateVaultKey()),
-  );
-  session.setCachedPasswordType("master");
-  session.setCachedPasswordDirect(MASTER_PASSWORD);
-  return session;
-}
 
 test("review preparation supports every custody wallet without persistence", async () => {
   const identity = await import("../../src/chrome/privacy/identity");
 
   for (const type of ["bankr", "privateKey", "seedPhrase", "ledger", "keycardShell"] as const) {
-    const source = account(type);
+    const source = account(type, "review");
     const harness = createChromeStorageHarness({
       local: { accounts: [source] },
       sync: { activeAccountId: source.id, autoLockTimeout: 60_000 },
     });
-    const session = await establishMasterSession();
+    const session = await establishSession(MASTER_PASSWORD);
     try {
       assert.deepEqual(await identity.ensurePrivacyIdentityInitialized(), {
         success: true,
@@ -110,12 +54,12 @@ test("review preparation supports every custody wallet without persistence", asy
 
 test("review preparation blocks agent, view-only, and unaffordable paths", async () => {
   const identity = await import("../../src/chrome/privacy/identity");
-  const source = account("privateKey");
+  const source = account("privateKey", "review");
   const harness = createChromeStorageHarness({
     local: { accounts: [source] },
     sync: { activeAccountId: source.id, autoLockTimeout: 60_000 },
   });
-  const session = await establishMasterSession();
+  const session = await establishSession(MASTER_PASSWORD);
   try {
     assert.equal((await identity.ensurePrivacyIdentityInitialized()).success, true);
 
@@ -144,7 +88,7 @@ test("review preparation blocks agent, view-only, and unaffordable paths", async
         error.code === "insufficient-funds",
     );
 
-    const impersonator = account("impersonator");
+    const impersonator = account("impersonator", "review");
     await assert.rejects(
       preparePrivacyShieldReview(requestFor(impersonator), {
         getAccountById: async () => impersonator,

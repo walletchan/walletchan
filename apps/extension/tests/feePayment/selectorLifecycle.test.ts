@@ -2,64 +2,21 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const source = readFileSync(
-  new URL("../../src/components/FeePayment/FeePaymentSelector.tsx", import.meta.url),
-  "utf8",
-);
-const quoteHookSource = readFileSync(
-  new URL("../../src/components/FeePayment/hooks/useFeePaymentQuote.ts", import.meta.url), "utf8",
-);
-const capabilitiesSource = readFileSync(
-  new URL("../../src/chrome/feePayment/capabilities.ts", import.meta.url),
-  "utf8",
-);
-const quotesSource = readFileSync(
-  new URL("../../src/chrome/feePayment/quotes.ts", import.meta.url),
-  "utf8",
-);
-const transactionSummarySource = readFileSync(
-  new URL(
-    "../../src/components/TransactionConfirmation/TransactionDecisionSummary.tsx",
-    import.meta.url,
-  ),
-  "utf8",
-);
-const batchSummarySource = readFileSync(
-  new URL(
-    "../../src/components/BatchConfirmation/BatchDecisionSummary.tsx",
-    import.meta.url,
-  ),
-  "utf8",
-);
-const crossDappSource = readFileSync(
-  new URL(
-    "../../src/components/CrossDappBatchConfirmation.tsx",
-    import.meta.url,
-  ),
-  "utf8",
-);
-const safeSummarySource = readFileSync(
-  new URL(
-    "../../src/components/SafeApprovals/SafeProposalDecisionSummary.tsx",
-    import.meta.url,
-  ),
-  "utf8",
-);
-const internalTransferSource = readFileSync(
-  new URL("../../src/chrome/transactions/internalTransfer.ts", import.meta.url),
-  "utf8",
-);
-const swapExecutionSource = readFileSync(
-  new URL("../../src/components/Swap/executePreparedSwap.ts", import.meta.url),
-  "utf8",
-);
-const swapSummarySource = readFileSync(
-  new URL(
-    "../../src/components/Swap/SwapDecisionSummary.tsx",
-    import.meta.url,
-  ),
-  "utf8",
-);
+function readSource(path: string) {
+  return readFileSync(new URL(`../../src/${path}`, import.meta.url), "utf8");
+}
+
+const source = readSource("components/FeePayment/FeePaymentSelector.tsx");
+const quoteHookSource = readSource("components/FeePayment/hooks/useFeePaymentQuote.ts");
+const capabilitiesSource = readSource("chrome/feePayment/capabilities.ts");
+const quotesSource = readSource("chrome/feePayment/quotes.ts");
+const transactionSummarySource = readSource("components/TransactionConfirmation/TransactionDecisionSummary.tsx");
+const batchSummarySource = readSource("components/BatchConfirmation/BatchDecisionSummary.tsx");
+const crossDappSource = readSource("components/CrossDappBatchConfirmation.tsx");
+const safeSummarySource = readSource("components/SafeApprovals/SafeProposalDecisionSummary.tsx");
+const internalTransferSource = readSource("chrome/transactions/internalTransfer.ts");
+const swapExecutionSource = readSource("components/Swap/executePreparedSwap.ts");
+const swapSummarySource = readSource("components/Swap/SwapDecisionSummary.tsx");
 
 test("fee quote loading has a bounded renderer deadline and explicit retry", () => {
   assert.match(quoteHookSource, /QUOTE_REQUEST_TIMEOUT_MS = 30_000/u);

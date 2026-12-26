@@ -1,8 +1,8 @@
+import { captureRoute } from "./responseCapture";
 import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  BACKGROUND_SPONSORED_TRANSFER_MESSAGE_TYPES,
   createBackgroundSponsoredTransferMessageRouter,
   type BackgroundSponsoredTransferDependencies,
 } from "../../src/chrome/background/sponsoredTransferRouter";
@@ -24,21 +24,10 @@ function dispatch(
   deps: BackgroundSponsoredTransferDependencies,
   message: Record<string, unknown>,
 ): Promise<{ response: any; route: any }> {
-  return new Promise((resolve) => {
-    const router = createBackgroundSponsoredTransferMessageRouter(deps);
-    let route: any;
-    route = router(message, (response) => {
-      queueMicrotask(() => resolve({ response, route }));
-    });
-  });
-}
-
-test("sponsored transfer transport declares one unique recovery route set", () => {
-  assert.equal(
-    new Set(BACKGROUND_SPONSORED_TRANSFER_MESSAGE_TYPES).size,
-    BACKGROUND_SPONSORED_TRANSFER_MESSAGE_TYPES.length,
+  return captureRoute((respond) =>
+    createBackgroundSponsoredTransferMessageRouter(deps)(message, respond),
   );
-});
+}
 
 test("submission enters the reset barrier before forwarding the exact request", async () => {
   const events: unknown[] = [];

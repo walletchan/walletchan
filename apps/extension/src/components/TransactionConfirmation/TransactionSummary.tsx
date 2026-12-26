@@ -8,7 +8,6 @@ import {
 import type { PendingTxRequest } from "@/chrome/requests/pendingTxStorage";
 import AssetChangesDisplay from "@/components/AssetChangesDisplay";
 import type { AssetChangesDisplayProps } from "@/components/AssetChanges/types";
-import { EstimatedChangesHeading } from "@/components/RequestConfirmation/EstimatedChangesHeading";
 import { RequestIdentity } from "@/components/RequestConfirmation/RequestIdentity";
 import { ArrowDownIcon, InfoOutlineIcon } from "@chakra-ui/icons";
 import {
@@ -155,23 +154,6 @@ export function PrivacyShieldRequestContext() {
         This deposit account, amount, and timing will be public. A later relayed withdrawal does not directly link back to it.
       </Text>
     </Box>
-  );
-}
-
-interface TransactionEstimatedChangesTitleProps {
-  txRequest: PendingTxRequest;
-  resolvedChainName: string;
-}
-
-export function TransactionEstimatedChangesTitle({
-  txRequest,
-  resolvedChainName,
-}: TransactionEstimatedChangesTitleProps) {
-  return (
-    <EstimatedChangesHeading
-      chainId={txRequest.tx.chainId}
-      chainName={resolvedChainName}
-    />
   );
 }
 

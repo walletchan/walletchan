@@ -1,3 +1,4 @@
+import { captureRoute } from "./responseCapture";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -56,13 +57,9 @@ function dispatch(
     privacyAcknowledged: false,
   },
 ): Promise<{ response: any; route: any }> {
-  return new Promise((resolve) => {
-    const router = createBackgroundResetMessageRouter(dependencies);
-    let route: any;
-    route = router(message, (response) => {
-      queueMicrotask(() => resolve({ response, route }));
-    });
-  });
+  return captureRoute((respond) =>
+    createBackgroundResetMessageRouter(dependencies)(message, respond),
+  );
 }
 
 test("reset transport declares its exact unique route set", () => {

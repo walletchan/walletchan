@@ -26,19 +26,16 @@ import { handleTransactionFailure } from "./failure";
 import {
   beginPrivacyShieldSubmission,
   recordPrivacyShieldSubmitted,
-  recordPrivacyShieldSubmissionFailure,
 } from "../privacy/operations/lifecycle";
 import type { PrivacyShieldConfirmationAuthorization } from "../privacy/operations/submission";
 import {
   beginPrivacyRagequitSubmission,
   recordPrivacyRagequitSubmitted,
-  recordPrivacyRagequitSubmissionFailure,
 } from "../privacy/ragequit/lifecycle";
 import type { PrivacyRagequitAuthorization } from "../privacy/ragequit/submission";
 import {
   beginPrivacyDirectUnshieldSubmission,
   recordPrivacyDirectUnshieldSubmitted,
-  recordPrivacyDirectUnshieldSubmissionFailure,
 } from "../privacy/withdrawals/lifecycle";
 import type { PrivacyDirectUnshieldAuthorization } from "../privacy/withdrawals/directConfirmation";
 
@@ -77,7 +74,6 @@ export async function processLocalTransactionInBackground(
   activeAbortControllers.set(txId, abortController);
   const effectGuard = guardPendingRequestEffectLease(effectLease);
   let broadcastTxHash: string | undefined;
-  let publishedTxHash: string | null = null;
 
   try {
     const txForHistory = gasOverrides
@@ -142,23 +138,12 @@ export async function processLocalTransactionInBackground(
     await updateTxInHistory(txId, { tx: { ...txForHistory, nonce } }).catch(
       (error) => console.warn("[local-transaction] Nonce history update failed", error),
     );
-    const baseTx = gasOverrides
-      ? {
-          ...pending.tx,
-          data: pending.tx.data ?? "0x",
-          value: pending.tx.value ?? "0x0",
-          nonce,
-          gas: gasOverrides.gasLimit,
-          maxFeePerGas: gasOverrides.maxFeePerGas,
-          maxPriorityFeePerGas: gasOverrides.maxPriorityFeePerGas,
-          gasPrice: undefined,
-        }
-      : {
-          ...pending.tx,
-          data: pending.tx.data ?? "0x",
-          value: pending.tx.value ?? "0x0",
-          nonce,
-        };
+    const baseTx = {
+      ...txForHistory,
+      data: txForHistory.data ?? "0x",
+      value: txForHistory.value ?? "0x0",
+      nonce,
+    };
 
     const meta = pending.delegation7702Meta;
     if (expectedDelegatedAuthorityAuthEpoch) {
@@ -244,7 +229,6 @@ export async function processLocalTransactionInBackground(
       });
     }
     if (txHash) {
-      publishedTxHash = txHash;
       await recordPrivacyShieldSubmitted(pending, txHash).catch((error) =>
         console.warn("[privacy-shield] failed to persist submitted hash", error),
       );
@@ -289,19 +273,8 @@ export async function processLocalTransactionInBackground(
           return error.message;
         }
       }
-      await recordPrivacyShieldSubmissionFailure(pending).catch((trackingError) =>
-        console.warn("[privacy-shield] failed to persist submission failure", trackingError),
-      );
-      await recordPrivacyRagequitSubmissionFailure(pending).catch((trackingError) =>
-        console.warn("[privacy-ragequit] failed to persist submission failure", trackingError),
-      );
-      await recordPrivacyDirectUnshieldSubmissionFailure(pending, {
-        outcomeUncertain: publishedTxHash !== null,
-      }).catch((trackingError) =>
-        console.warn("[privacy-unshield] failed to persist submission failure", trackingError),
-      );
       await handleTransactionFailure(txId, pending, errorMessage, {
-        privacySubmissionOutcomeUncertain: publishedTxHash !== null,
+        privacySubmissionOutcomeUncertain: false,
       });
       if (accepted && isTransactionBroadcastRejected(error)) return error.message;
     }

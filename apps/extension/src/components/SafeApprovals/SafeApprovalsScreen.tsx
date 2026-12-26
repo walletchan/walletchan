@@ -18,14 +18,9 @@ import { SafeProposalRow } from "./SafeProposalRow";
 import { SafeProposalNonceGroup } from "./SafeProposalNonceGroup";
 import { didSafeProposalExecutionConfirm } from "./safeProposalActionModel";
 import { groupSafeProposalsByNonce, sortSafeProposalsByNonceDescending } from "./safeProposalOrdering";
+import { sendSafeProposalMessage as send } from "./safeProposalTransport";
 import { getSafeProposalBlockingNonce } from "./safeProposalSequence";
 
-function send<T>(message: Record<string, unknown>): Promise<T> {
-  return new Promise((resolve, reject) => chrome.runtime.sendMessage(message, (response: T) => {
-    const error = chrome.runtime.lastError;
-    if (error) reject(new Error(error.message)); else resolve(response);
-  }));
-}
 function unnamedAccountLabel(account: Account) {
   if (account.type === "bankr") return "Bankr account";
   if (account.type === "privateKey") return "Private key account";

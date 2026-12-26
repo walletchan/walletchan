@@ -346,8 +346,7 @@ export function ScreenStack({ view, children, homeScrollReset = 0 }: ScreenStack
     | "stable"
     | "enter-slide"
     | "exit-slide"
-    | "enter-fade"
-    | "exit-fade";
+    | "enter-fade";
   interface RenderLayer {
     key: number;
     children: ReactNode;
@@ -373,9 +372,7 @@ export function ScreenStack({ view, children, homeScrollReset = 0 }: ScreenStack
         ? state.above.kind === "fade"
           ? "enter-fade"
           : "enter-slide"
-        : state.above.kind === "fade"
-          ? "exit-fade"
-          : "exit-slide";
+        : "exit-slide";
     layers.push({
       key: state.above.key,
       children: state.above.children,
@@ -424,12 +421,6 @@ export function ScreenStack({ view, children, homeScrollReset = 0 }: ScreenStack
           case "enter-fade":
             initial = { opacity: 0 };
             animate = { opacity: 1 };
-            zIndex = 2;
-            willChange = "opacity";
-            break;
-          case "exit-fade":
-            initial = undefined;
-            animate = { opacity: 0 };
             zIndex = 2;
             willChange = "opacity";
             break;

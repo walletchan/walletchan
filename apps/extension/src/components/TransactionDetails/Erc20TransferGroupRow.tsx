@@ -11,14 +11,7 @@ import type {
   Erc20TransferGroup,
   RenderableErc20Transfer,
 } from "./formatting";
-import Erc20TransferRow, { Erc20TokenIdentity } from "./Erc20TransferRow";
-
-type FormatUsd = (
-  amountWei: string,
-  decimals: number,
-  chainId: number,
-  addressOrNative: string | "native",
-) => string | null;
+import Erc20TransferRow, { Erc20TokenIdentity, type FormatUsd } from "./Erc20TransferRow";
 
 function BreakdownRow({
   item,
@@ -123,8 +116,7 @@ export default function Erc20TransferGroupRow({
   }
 
   const isNegative = group.direction === "out";
-  const count = counterparties.size;
-  const subtitle = `${count} ${group.direction === "out" ? "recipient" : "source"}${count === 1 ? "" : "s"}`;
+  const subtitle = `${counterparties.size} ${group.direction === "out" ? "recipients" : "sources"}`;
   const totalUsd = formatUsd(group.totalWei, group.decimals, chainId, group.token);
 
   return (

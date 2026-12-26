@@ -325,7 +325,6 @@ const CUSTOM_DAPPS: DappInfo[] = [
 const DAPPS_PRIORITY = [
   38, // Uniswap
   1753279954, // DefiLlama Swap
-  155, // Jumper Exchange
   44, // Yearn
   151, // Aerodrome Finance
   74, // CoW Swap

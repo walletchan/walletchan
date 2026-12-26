@@ -20,6 +20,37 @@ interface UseTransferCatalogOptions {
   networksInfo?: NetworksInfo;
 }
 
+async function readTokenBalance(
+  rpcUrl: string,
+  tokenAddress: string,
+  fromAddress: string,
+  decimals: number,
+) {
+  const { createPublicClient, erc20Abi, formatUnits } = await import("viem");
+  const client = createPublicClient({
+    transport: secureHttpTransport(rpcUrl, { timeout: 8000, retryCount: 0 }),
+  });
+  const rawBalance = tokenAddress === "native"
+    ? await client.getBalance({ address: fromAddress as `0x${string}` })
+    : await client.readContract({
+        address: tokenAddress as `0x${string}`,
+        abi: erc20Abi,
+        functionName: "balanceOf",
+        args: [fromAddress as `0x${string}`],
+      });
+  const balance = formatUnits(rawBalance, decimals);
+  const balanceNum = parseFloat(balance);
+  return {
+    rawBalance,
+    balance,
+    balanceNum,
+    balanceFormatted:
+      balanceNum < 0.0001 && balanceNum > 0
+        ? "<0.0001"
+        : parseFloat(balanceNum.toPrecision(6)).toString(),
+  };
+}
+
 export function useTransferCatalog({
   initialToken,
   initialChainId,
@@ -124,32 +155,10 @@ export function useTransferCatalog({
       try {
         const rpcUrl = await getStoredRpcUrl(tokenChainId);
         if (!rpcUrl || cancelled) return;
-        const { createPublicClient, erc20Abi, formatUnits } = await import("viem");
-        const client = createPublicClient({
-          transport: secureHttpTransport(rpcUrl, {
-            timeout: 8000,
-            retryCount: 0,
-          }),
-        });
-        const rawBalance =
-          tokenAddress === "native"
-            ? await client.getBalance({
-                address: fromAddress as `0x${string}`,
-              })
-            : ((await client.readContract({
-                address: tokenAddress as `0x${string}`,
-                abi: erc20Abi,
-                functionName: "balanceOf",
-                args: [fromAddress as `0x${string}`],
-              })) as bigint);
+        const { rawBalance, balance, balanceNum, balanceFormatted } = await readTokenBalance(
+          rpcUrl, tokenAddress, fromAddress, tokenDecimals,
+        );
         if (cancelled || rawBalance === 0n) return;
-
-        const balance = formatUnits(rawBalance, tokenDecimals);
-        const balanceNum = parseFloat(balance);
-        const balanceFormatted =
-          balanceNum > 0 && balanceNum < 0.0001
-            ? "<0.0001"
-            : parseFloat(balanceNum.toPrecision(6)).toString();
         setSelectedToken((previous) => {
           if (
             !previous ||
@@ -247,35 +256,21 @@ export function useTransferCatalog({
         setCustomTokenError("This chain does not have a native token");
         return;
       }
-      const { createPublicClient, erc20Abi, formatUnits } = await import("viem");
       const rpcUrl = await getStoredRpcUrl(selectedChainId);
       if (!rpcUrl) {
         setCustomTokenError("No RPC for this chain");
         return;
       }
-      const client = createPublicClient({
-        transport: secureHttpTransport(rpcUrl, { timeout: 8000, retryCount: 0 }),
-      });
-      const rawBalance = isNative
-        ? await client.getBalance({ address: fromAddress as `0x${string}` })
-        : await client.readContract({
-            address: tokenAddress as `0x${string}`,
-            abi: erc20Abi,
-            functionName: "balanceOf",
-            args: [fromAddress as `0x${string}`],
-          });
-      const balance = formatUnits(rawBalance, decimals);
-      const balanceNum = parseFloat(balance);
+      const { balance, balanceFormatted } = await readTokenBalance(
+        rpcUrl, isNative ? "native" : tokenAddress, fromAddress, decimals,
+      );
       setResolvedCustomToken({
         contractAddress: isNative ? "native" : tokenAddress,
         name,
         symbol,
         decimals,
         balance,
-        balanceFormatted:
-          balanceNum < 0.0001 && balanceNum > 0
-            ? "<0.0001"
-            : parseFloat(balanceNum.toPrecision(6)).toString(),
+        balanceFormatted,
         logoUrl: isNative
           ? getNativeAssetMeta(selectedChainId, networksInfo)?.logoUrl ?? ""
           : "",

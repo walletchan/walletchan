@@ -32,24 +32,9 @@ export type SafeAccountRouteResult =
   | { handled: false }
   | { handled: true; keepChannelOpen: boolean };
 
-type Dependencies = {
-  probeSafeAddress: typeof probeSafeAddress;
-  findSafesOwnedByAccount: typeof findSafesOwnedByAccount;
-  findSafesOwnedByAccountBatch: typeof findSafesOwnedByAccountBatch;
-  getAccounts: typeof getAccounts;
-  getSafeAccountRecords: typeof getSafeAccountRecords;
-  importVerifiedSafeAccount: typeof importVerifiedSafeAccount;
-  refreshSafeAccountState: typeof refreshSafeAccountState;
-  setActiveAccountId: typeof setActiveAccountId;
-  resolvePasswordType: typeof resolvePasswordType;
-  handleUnlockWallet: typeof handleUnlockWallet;
-  sendRuntimeMessage: (message: Record<string, unknown>) => Promise<unknown>;
-  registerSafeImportVerification: typeof registerSafeImportVerification;
-  resolveSafeImportVerifications: typeof resolveSafeImportVerifications;
-  discardSafeImportVerifications: typeof discardSafeImportVerifications;
-};
+type Dependencies = typeof production;
 
-const production: Dependencies = {
+const production = {
   probeSafeAddress,
   findSafesOwnedByAccount,
   findSafesOwnedByAccountBatch,
@@ -60,7 +45,7 @@ const production: Dependencies = {
   setActiveAccountId,
   resolvePasswordType,
   handleUnlockWallet,
-  sendRuntimeMessage: (message) => chrome.runtime.sendMessage(message),
+  sendRuntimeMessage: (message: Record<string, unknown>): Promise<unknown> => chrome.runtime.sendMessage(message),
   registerSafeImportVerification,
   resolveSafeImportVerifications,
   discardSafeImportVerifications,

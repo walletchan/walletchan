@@ -1,6 +1,7 @@
 import type { Submission } from "@/app/submittedTransaction";
 import { Suspense } from "react";
-import { Box, Spinner } from "@chakra-ui/react";
+import LoadingFallback from "@/app/LoadingFallback";
+import { Box } from "@chakra-ui/react";
 
 import { CrossDappBatchConfirmation } from "@/app/lazyScreens";
 import type { CrossDappBatch } from "@/chrome/crossDappBatch/storage";
@@ -18,18 +19,6 @@ type CrossDappBatchRequestScreenProps = {
   onBeforeReject: () => void;
   onNavigate: (direction: "prev" | "next") => void;
 };
-
-const LoadingFallback = () => (
-  <Box
-    minH="200px"
-    display="flex"
-    alignItems="center"
-    justifyContent="center"
-    bg="bg.base"
-  >
-    <Spinner size="lg" color="accent.secondary" thickness="3px" />
-  </Box>
-);
 
 export default function CrossDappBatchRequestScreen({
   batch,

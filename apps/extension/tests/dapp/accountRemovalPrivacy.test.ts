@@ -1,3 +1,4 @@
+import { restoreChrome } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -112,14 +113,8 @@ test("account removal checks closed grants and legacy tabs without revoking unre
       "https://closed.example",
     ]);
     assert.deepEqual(revoked, origins);
-    assert.ok(!revoked.includes("https://unrelated.example"));
-    assert.ok(!revoked.includes("https://not-connected.example"));
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });
 
@@ -207,11 +202,7 @@ test("the privacy boundary completes revocation before deletion and fails closed
     );
     assert.equal(revoked, false, "an invalid removal must not revoke sites");
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });
 
@@ -306,11 +297,7 @@ test("a queued connection confirmation cannot outlive removal of its selected ac
     });
     assert.ok(Number.isFinite(terminal.timestamp));
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });
 

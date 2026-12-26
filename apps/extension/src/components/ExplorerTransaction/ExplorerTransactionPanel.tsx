@@ -127,17 +127,14 @@ export default function ExplorerTransactionPanel({
     () => transaction.to ? decodeExplorerSafeExecution(transaction.input) : null,
     [transaction.input, transaction.to],
   );
-  const action = useMemo(
-    () =>
-      clearIntent ||
-      functionName ||
-      (!transaction.to
-        ? "Contract deployment"
-        : hasCalldata
-          ? "Contract interaction"
-          : "Native transfer"),
-    [clearIntent, functionName, hasCalldata, transaction.to],
-  );
+  const action =
+    clearIntent ||
+    functionName ||
+    (!transaction.to
+      ? "Contract deployment"
+      : hasCalldata
+        ? "Contract interaction"
+        : "Native transfer");
 
   if (safeExecution?.calls?.length) {
     return (

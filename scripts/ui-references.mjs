@@ -25,10 +25,26 @@ export const journeys = [{
   driver: "rescue-qa.mjs",
 }];
 
+// Topics point directly to the closest fixture or family, never another topic.
+export const topics = new Map([
+  ["portfolio", "home"], ["chart", "home"], ["holdings", "home"],
+  ["transactions", "history"], ["tx-detail", "activity"],
+  ["fees", "tx-fees"], ["approval", "tx-approval"], ["batch", "batch-swap"],
+  ["transfer", "send"], ["token-picker", "sell-token"], ["network-picker", "sell-chain"],
+]);
+
+export const choices = [
+  "Families — " + families.join(", "),
+  "References — " + examples.map(item => item.id).join(", "),
+  "Topics — " + Array.from(topics, ([name, target]) => name + " → " + target).join(", "),
+  "Offline journeys (use --matrix for review) — " + journeys.map(item => item.id).join(", "),
+].join("\n");
+
 export function select(key) {
+  key = topics.get(key) ?? key;
   const journey = journeys.find(item => key === item.id);
   if (journey) return [journey];
   const items = examples.filter(item => !key || key === item.family || key === item.id);
-  if (!items.length) throw Error("Choose a reference ID, family or journey — " + [...families, ...journeys.map(item => item.id)].join(", "));
+  if (!items.length) throw Error("Unknown UI topic " + key + "\n" + choices);
   return items;
 }

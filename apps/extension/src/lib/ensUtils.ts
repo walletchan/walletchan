@@ -28,7 +28,7 @@ import { secureHttpTransport } from "@/chrome/network/rpcClient";
 export const BASENAME_L2_RESOLVER_ADDRESS =
   "0xC6d566A56A1aFf6508b41f6c90ff131615583BCD" as const;
 
-const GWEI_NAME_NFT_AVATAR_ABI = [
+export const GWEI_NAME_NFT_AVATAR_ABI = [
   {
     type: "function",
     name: "computeId",
@@ -373,10 +373,6 @@ const getWeiName = async (
   }
 };
 
-const getGweiName = async (address: string): Promise<string | null> => {
-  return getWeiName(address, ".gwei");
-};
-
 export const resolveAddressToName = async (
   address: string,
   chainId = 1,
@@ -386,7 +382,7 @@ export const resolveAddressToName = async (
       getEnsName(address, chainId),
       getBasename(address as Address),
       getWeiName(address),
-      getGweiName(address),
+      getWeiName(address, ".gwei"),
       getMegaName(address),
     ]);
     // Priority: ENS > Basename > WNS > GNS > Mega

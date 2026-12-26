@@ -40,64 +40,26 @@ test("cold approval bootstrap loads every request family once without a hint", a
   ]);
 });
 
-test("hinted approval keeps loading until the matching queue is populated", async () => {
-  const calls = [0, 0, 0, 0, 0];
-  const loaders = [0, 1, 2, 3, 4].map(
-    (index) => async () => {
+for (const { requestType, slot, id, expected } of [
+  { requestType: "i_signatureRequest", slot: 1, id: "sig-1", expected: [1, 2, 1, 1, 1] },
+  { requestType: "i_walletSendCalls", slot: 3, id: "batch-1", expected: [1, 1, 1, 1, 1] },
+  { requestType: "i_dappAccounts", slot: 4, id: "connect-1", expected: [1, 1, 1, 1, 2] },
+] as const) {
+  test(`hinted approval loads ${requestType} until its request is available`, async () => {
+    const calls = [0, 0, 0, 0, 0];
+    const loaders = calls.map((_, index) => async () => {
       calls[index] += 1;
-      if (index === 1 && calls[index] === 2) return [{ id: "sig-1" }];
-      return [];
-    },
-  ) as any;
-
-  const lists = await loadInitialApprovalRequestsWith(
-    { requestType: "i_signatureRequest", createdAt: 0 },
-    loaders,
-    immediateDependencies(),
-  );
-
-  assert.deepEqual(calls, [1, 2, 1, 1, 1]);
-  assert.deepEqual(lists[1], [{ id: "sig-1" }]);
-});
-
-test("hinted approval does not poll when the initial queue read already finds it", async () => {
-  const calls = [0, 0, 0, 0, 0];
-  const loaders = [0, 1, 2, 3, 4].map(
-    (index) => async () => {
-      calls[index] += 1;
-      return index === 3 ? [{ id: "batch-1" }] : [];
-    },
-  ) as any;
-
-  const lists = await loadInitialApprovalRequestsWith(
-    { requestType: "i_walletSendCalls", createdAt: 0 },
-    loaders,
-    immediateDependencies(),
-  );
-
-  assert.deepEqual(calls, [1, 1, 1, 1, 1]);
-  assert.deepEqual(lists[3], [{ id: "batch-1" }]);
-});
-
-test("hinted connection waits for the durable dapp request", async () => {
-  const calls = [0, 0, 0, 0, 0];
-  const loaders = [0, 1, 2, 3, 4].map(
-    (index) => async () => {
-      calls[index] += 1;
-      if (index === 4 && calls[index] === 2) return [{ id: "connect-1" }];
-      return [];
-    },
-  ) as any;
-
-  const lists = await loadInitialApprovalRequestsWith(
-    { requestType: "i_dappAccounts", createdAt: 0 },
-    loaders,
-    immediateDependencies(),
-  );
-
-  assert.deepEqual(calls, [1, 1, 1, 1, 2]);
-  assert.deepEqual(lists[4], [{ id: "connect-1" }]);
-});
+      return index === slot && calls[index] === expected[slot] ? [{ id }] : [];
+    }) as any;
+    const lists = await loadInitialApprovalRequestsWith(
+      { requestType, createdAt: 0 },
+      loaders,
+      immediateDependencies(),
+    );
+    assert.deepEqual(calls, expected);
+    assert.deepEqual(lists[slot], [{ id }]);
+  });
+}
 
 test("hinted approval routing selects the newest request from every family", () => {
   const lists = [

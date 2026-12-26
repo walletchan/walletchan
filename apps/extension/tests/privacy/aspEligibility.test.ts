@@ -109,21 +109,13 @@ function membershipFixture() {
 }
 
 test("ASP codecs accept the live shape and reject drift, duplicates, and oversized trees", () => {
-  assert.deepEqual(parsePrivacyAspRoots({
+  const roots = {
     mtRoot: "1",
     createdAt: "2026-07-17T14:09:02.002Z",
     onchainMtRoot: "2",
-  }), {
-    mtRoot: "1",
-    createdAt: "2026-07-17T14:09:02.002Z",
-    onchainMtRoot: "2",
-  });
-  assert.throws(() => parsePrivacyAspRoots({
-    mtRoot: "1",
-    createdAt: "2026-07-17T14:09:02.002Z",
-    onchainMtRoot: "2",
-    injected: true,
-  }));
+  };
+  assert.deepEqual(parsePrivacyAspRoots({ ...roots }), roots);
+  assert.throws(() => parsePrivacyAspRoots({ ...roots, injected: true }));
   assert.throws(() => parsePrivacyAspLeaves({
     aspLeaves: ["1", "1"],
     stateTreeLeaves: ["2"],

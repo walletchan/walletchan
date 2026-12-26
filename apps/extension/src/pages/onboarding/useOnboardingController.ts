@@ -214,20 +214,22 @@ export function useOnboardingController() {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const validateBankrSetup = async (): Promise<boolean> => {
+  const validateAddressSetup = async (
+    field: "walletAddress" | "viewOnlyAddress",
+    input: string,
+  ): Promise<boolean> => {
     const nextErrors: OnboardingErrors = {};
-    if (!apiKey.trim()) nextErrors.apiKey = "API key is required";
-    if (!walletAddress.trim()) {
-      nextErrors.walletAddress = "Wallet address is required";
+    const bankr = field === "walletAddress";
+    if (bankr && !apiKey.trim()) nextErrors.apiKey = "API key is required";
+    const address = input.trim();
+    if (!address) {
+      nextErrors[field] = bankr ? "Wallet address is required" : "Address or name is required";
     } else {
       setIsResolvingAddress(true);
       try {
-        if (!(await resolveAddress(walletAddress.trim()))) {
-          nextErrors.walletAddress = "Invalid address or name";
-        }
+        if (!(await resolveAddress(address))) nextErrors[field] = "Invalid address or name";
       } catch (error) {
-        nextErrors.walletAddress =
-          error instanceof Error ? error.message : "Failed to resolve name";
+        nextErrors[field] = error instanceof Error ? error.message : "Failed to resolve name";
       } finally {
         setIsResolvingAddress(false);
       }
@@ -236,26 +238,8 @@ export function useOnboardingController() {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const validateViewOnlySetup = async (): Promise<boolean> => {
-    const nextErrors: OnboardingErrors = {};
-    if (!viewOnlyAddress.trim()) {
-      nextErrors.viewOnlyAddress = "Address or name is required";
-    } else {
-      setIsResolvingAddress(true);
-      try {
-        if (!(await resolveAddress(viewOnlyAddress.trim()))) {
-          nextErrors.viewOnlyAddress = "Invalid address or name";
-        }
-      } catch (error) {
-        nextErrors.viewOnlyAddress =
-          error instanceof Error ? error.message : "Failed to resolve name";
-      } finally {
-        setIsResolvingAddress(false);
-      }
-    }
-    setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
-  };
+  const validateBankrSetup = () => validateAddressSetup("walletAddress", walletAddress);
+  const validateViewOnlySetup = () => validateAddressSetup("viewOnlyAddress", viewOnlyAddress);
 
   async function handleContinue() {
     switch (step) {

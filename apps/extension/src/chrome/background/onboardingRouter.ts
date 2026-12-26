@@ -6,6 +6,7 @@
  * response shapes, transition serialization, broadcasts, and channel lifetime.
  */
 
+import { errorMessage } from "./routerResponses";
 import {
   beginOnboardingInitialization,
   completeOnboardingInitialization,
@@ -80,10 +81,6 @@ function initializationId(value: unknown): string {
   return typeof value === "string" && value.length <= 128 ? value : "";
 }
 
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
-
 export function createBackgroundOnboardingMessageRouter(
   environment: EnvironmentDependencies,
   overrides: Partial<Dependencies> = {},
@@ -121,9 +118,7 @@ export function createBackgroundOnboardingMessageRouter(
         dependencies
           .beginOnboardingInitialization(
             initializationId(message.initializationId),
-            async () => {
-              await dependencies.resetWalletConnectForWalletReset();
-            },
+            dependencies.resetWalletConnectForWalletReset,
             dependencies.invalidateAvatarImageCacheForWalletReset,
           )
           .then(sendResponse)

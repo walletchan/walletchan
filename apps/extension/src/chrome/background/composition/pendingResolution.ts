@@ -28,17 +28,13 @@ export function pendingResolutionConflict(
   };
 }
 
-export function createPendingResolutionComposition() {
-  return {
-    canSignalPendingTransactionCancellation,
-    pendingRequestResolutionAction,
-    runPendingRequestResolution,
-    runPendingRequestResolutions,
-    runWalletResetAgainstPendingResolutions,
-    pendingResolutionConflict,
-  };
-}
+export const pendingResolution = {
+  canSignalPendingTransactionCancellation,
+  pendingRequestResolutionAction,
+  runPendingRequestResolution,
+  runPendingRequestResolutions,
+  runWalletResetAgainstPendingResolutions,
+  pendingResolutionConflict,
+};
 
-export type PendingResolutionComposition = ReturnType<
-  typeof createPendingResolutionComposition
->;
+export type PendingResolutionComposition = typeof pendingResolution;

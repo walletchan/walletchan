@@ -107,9 +107,8 @@ export async function getSessionItems<T = unknown>(
 ): Promise<Record<string, T>> {
   if (NATIVE) {
     // `null` reads the entire session storage area.
-    const arg = keys === null ? null : keys;
     return new Promise<Record<string, T>>((resolve, reject) => {
-      chrome.storage.session.get(arg, (items) => {
+      chrome.storage.session.get(keys, (items) => {
         const error = chrome.runtime.lastError;
         if (error) {
           reject(new Error(error.message));

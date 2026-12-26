@@ -24,13 +24,12 @@ import {
   useWriteContract,
   useWaitForTransactionReceipt,
 } from "wagmi";
-import { isAddress, decodeEventLog } from "viem";
+import { erc20Abi, isAddress, decodeEventLog } from "viem";
 import { base, mainnet } from "wagmi/chains";
 import { Navigation } from "../components/Navigation";
 import { Footer } from "../components/Footer";
 import {
   optimismMintableERC20FactoryAbi,
-  erc20MetadataAbi,
 } from "./abi";
 
 const FACTORY_ADDRESS =
@@ -52,7 +51,7 @@ export default function L1BaseDeployContent() {
   // Fetch token name from Base
   const { data: tokenName, isLoading: isLoadingName } = useReadContract({
     address: isValidAddress ? (tokenAddress as `0x${string}`) : undefined,
-    abi: erc20MetadataAbi,
+    abi: erc20Abi,
     functionName: "name",
     chainId: base.id,
     query: { enabled: isValidAddress },
@@ -61,7 +60,7 @@ export default function L1BaseDeployContent() {
   // Fetch token symbol from Base
   const { data: tokenSymbol, isLoading: isLoadingSymbol } = useReadContract({
     address: isValidAddress ? (tokenAddress as `0x${string}`) : undefined,
-    abi: erc20MetadataAbi,
+    abi: erc20Abi,
     functionName: "symbol",
     chainId: base.id,
     query: { enabled: isValidAddress },
@@ -321,58 +320,35 @@ export default function L1BaseDeployContent() {
               {/* Token Name & Symbol Display */}
               {isValidAddress && hasMetadata && (
                 <HStack spacing={4}>
-                  <Box
-                    flex={1}
-                    bg="bauhaus.background"
-                    border="3px solid"
-                    borderColor="bauhaus.black"
-                    p={4}
-                    textAlign="center"
-                  >
-                    <Text
-                      fontSize="xs"
-                      fontWeight="800"
-                      textTransform="uppercase"
-                      letterSpacing="widest"
-                      color="gray.500"
-                      mb={1}
+                  {([["Name", tokenName], ["Symbol", tokenSymbol]] as const).map(([label, value]) => (
+                    <Box
+                      key={label}
+                      flex={1}
+                      bg="bauhaus.background"
+                      border="3px solid"
+                      borderColor="bauhaus.black"
+                      p={4}
+                      textAlign="center"
                     >
-                      Name
-                    </Text>
-                    <Text
-                      fontSize={{ base: "lg", md: "xl" }}
-                      fontWeight="900"
-                      noOfLines={1}
-                    >
-                      {tokenName}
-                    </Text>
-                  </Box>
-                  <Box
-                    flex={1}
-                    bg="bauhaus.background"
-                    border="3px solid"
-                    borderColor="bauhaus.black"
-                    p={4}
-                    textAlign="center"
-                  >
-                    <Text
-                      fontSize="xs"
-                      fontWeight="800"
-                      textTransform="uppercase"
-                      letterSpacing="widest"
-                      color="gray.500"
-                      mb={1}
-                    >
-                      Symbol
-                    </Text>
-                    <Text
-                      fontSize={{ base: "lg", md: "xl" }}
-                      fontWeight="900"
-                      noOfLines={1}
-                    >
-                      {tokenSymbol}
-                    </Text>
-                  </Box>
+                      <Text
+                        fontSize="xs"
+                        fontWeight="800"
+                        textTransform="uppercase"
+                        letterSpacing="widest"
+                        color="gray.500"
+                        mb={1}
+                      >
+                        {label}
+                      </Text>
+                      <Text
+                        fontSize={{ base: "lg", md: "xl" }}
+                        fontWeight="900"
+                        noOfLines={1}
+                      >
+                        {value}
+                      </Text>
+                    </Box>
+                  ))}
                 </HStack>
               )}
 

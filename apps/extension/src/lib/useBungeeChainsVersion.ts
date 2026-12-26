@@ -5,7 +5,7 @@
  * without dragging React in. See header of `bungeeChainCache.ts` for why.
  */
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import {
   getBungeeChainsLoadVersion,
   subscribeBungeeChains,
@@ -16,18 +16,9 @@ import {
  *  `getBungeeChain` should call this so they pick up icons that arrive
  *  after their first render. */
 export function useBungeeChainsVersion(): number {
-  const [v, setV] = useState(getBungeeChainsLoadVersion());
-  useEffect(() => {
-    const unsubscribe = subscribeBungeeChains(() => {
-      setV(getBungeeChainsLoadVersion());
-    });
-    // If a load fired between mount and effect, sync immediately.
-    const current = getBungeeChainsLoadVersion();
-    if (v !== current) setV(current);
-    return unsubscribe;
-    // We intentionally exclude `v` — the listener captures the current
-    // setter and that's enough to deliver updates.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return v;
+  return useSyncExternalStore(
+    subscribeBungeeChains,
+    getBungeeChainsLoadVersion,
+    getBungeeChainsLoadVersion,
+  );
 }

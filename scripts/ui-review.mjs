@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
-import { root, revision, families, journeys, select } from "./ui-references.mjs";
+import { root, revision, choices, select } from "./ui-references.mjs";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -10,9 +10,8 @@ const { values, positionals } = parseArgs({
     matrix: { type: "boolean" }, capture: { type: "boolean" }, help: { type: "boolean" },
   }
 });
-const usage = `pnpm ui:review [family | id | journey] [--matrix | --capture | --candidate image.png] [--before old.png]
-Families — ${families.join(", ")}
-Offline journeys — ${journeys.map(item => item.id).join(", ")} (use --matrix)
+const usage = `pnpm ui:review [family | id | topic | journey] [--matrix | --capture | --candidate image.png] [--before old.png]
+${choices}
 Use one ID for a supplied image pair. --capture builds offline preview fixtures.
 --matrix compares current sizes and themes for one family or ID, including single and multiple Send/Swap.
 Output stays in _temp/ui-review. No reference files are written.`;

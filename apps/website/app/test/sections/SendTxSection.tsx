@@ -48,25 +48,12 @@ export function SendTxSection() {
       ],
     });
 
-  const sendZeroUsdc = () => {
+  const transferUsdc = (amount: bigint) => {
     if (!usdc) throw new Error(`No USDC configured on ${chain?.name ?? chainId}`);
     const data = encodeFunctionData({
       abi: erc20Abi,
       functionName: "transfer",
-      args: [address, 0n],
-    });
-    return request({
-      method: "eth_sendTransaction",
-      params: [{ from: address, to: usdc.address, data, value: "0x0" }],
-    });
-  };
-
-  const sendRevertingUsdc = () => {
-    if (!usdc) throw new Error(`No USDC configured on ${chain?.name ?? chainId}`);
-    const data = encodeFunctionData({
-      abi: erc20Abi,
-      functionName: "transfer",
-      args: [address, maxUint256],
+      args: [address, amount],
     });
     return request({
       method: "eth_sendTransaction",
@@ -77,25 +64,12 @@ export function SendTxSection() {
   // Uniswap Permit2 — deployed at the same address on every chain.
   const PERMIT2 = "0x000000000022D473030F116dDEE9F6B43aC78BA3" as const;
 
-  const approveUsdc = () => {
+  const approveUsdc = (unlimited: boolean) => {
     if (!usdc) throw new Error(`No USDC configured on ${chain?.name ?? chainId}`);
     const data = encodeFunctionData({
       abi: erc20Abi,
       functionName: "approve",
-      args: [PERMIT2, parseUnits("100", usdc.decimals)],
-    });
-    return request({
-      method: "eth_sendTransaction",
-      params: [{ from: address, to: usdc.address, data, value: "0x0" }],
-    });
-  };
-
-  const approveUnlimitedUsdc = () => {
-    if (!usdc) throw new Error(`No USDC configured on ${chain?.name ?? chainId}`);
-    const data = encodeFunctionData({
-      abi: erc20Abi,
-      functionName: "approve",
-      args: [PERMIT2, maxUint256],
+      args: [PERMIT2, unlimited ? maxUint256 : parseUnits("100", usdc.decimals)],
     });
     return request({
       method: "eth_sendTransaction",
@@ -143,26 +117,26 @@ export function SendTxSection() {
       <TestButton
         label={`USDC.transfer(self, 0) on ${chain?.name ?? "…"}`}
         description="Zero-value ERC-20 transfer. Triggers asset-change simulation."
-        onRun={sendZeroUsdc}
+        onRun={() => transferUsdc(0n)}
         isDisabled={!usdc}
       />
       <TestButton
         label="Reverting tx (USDC.transfer of MAX_UINT)"
         description="Simulation should fail → red revert banner in confirmation UI."
-        onRun={sendRevertingUsdc}
+        onRun={() => transferUsdc(maxUint256)}
         variant="outline"
         isDisabled={!usdc}
       />
       <TestButton
         label={`USDC.approve(Permit2, 100) on ${chain?.name ?? "…"}`}
         description="Finite ERC-20 approval. Exercises approval-card editing + re-encoded calldata."
-        onRun={approveUsdc}
+        onRun={() => approveUsdc(false)}
         isDisabled={!usdc}
       />
       <TestButton
         label={`USDC.approve(Permit2, MAX_UINT) on ${chain?.name ?? "…"}`}
         description="Unlimited approval. Shows the red 'Unlimited' warning chip."
-        onRun={approveUnlimitedUsdc}
+        onRun={() => approveUsdc(true)}
         isDisabled={!usdc}
       />
       <TestButton

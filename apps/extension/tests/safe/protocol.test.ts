@@ -35,19 +35,15 @@ const TRANSACTION: SafeTransactionData = {
 };
 
 test("Safe transaction hash fixture is deterministic and chain-bound", () => {
-  const typedData = buildSafeTransactionTypedData({
+  const input = {
     chainId: 8453,
     safeAddress: "0x1111111111111111111111111111111111111111",
     safeVersion: "1.4.1",
     transaction: TRANSACTION,
-  });
+  } as const;
+  const typedData = buildSafeTransactionTypedData(input);
   assert.equal(typedData.domain.chainId, 8453);
-  const baseHash = computeSafeTransactionHash({
-    chainId: 8453,
-    safeAddress: "0x1111111111111111111111111111111111111111",
-    safeVersion: "1.4.1",
-    transaction: TRANSACTION,
-  });
+  const baseHash = computeSafeTransactionHash(input);
   assert.equal(
     baseHash,
     "0xd489f2391a8621d4b811b1f3c6bf5839150a11ecd96c2ab3e2e99bf21ea677f2",
@@ -57,22 +53,12 @@ test("Safe transaction hash fixture is deterministic and chain-bound", () => {
   assert.ok(domainHash && messageHash);
   assert.equal(keccak256(concat(["0x1901", domainHash, messageHash])), baseHash);
   assert.notEqual(
-    computeSafeTransactionHash({
-      chainId: 1,
-      safeAddress: "0x1111111111111111111111111111111111111111",
-      safeVersion: "1.4.1",
-      transaction: TRANSACTION,
-    }),
+    computeSafeTransactionHash({ ...input, chainId: 1 }),
     baseHash,
   );
   for (const safeVersion of ["1.3.0", "1.4.1", "1.5.0"] as const) {
     assert.equal(
-      computeSafeTransactionHash({
-        chainId: 8453,
-        safeAddress: "0x1111111111111111111111111111111111111111",
-        safeVersion,
-        transaction: TRANSACTION,
-      }),
+      computeSafeTransactionHash({ ...input, safeVersion }),
       baseHash,
       `Safe ${safeVersion} must retain the canonical chain-bound hash`,
     );

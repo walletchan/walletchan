@@ -21,7 +21,6 @@ import {
   GitBranch,
   Globe2,
   Layers3,
-  LockKeyhole,
   Menu,
   ScanText,
   ShieldCheck,
@@ -29,7 +28,6 @@ import {
   Usb,
   UsersRound,
   X,
-  Zap,
 } from "lucide-react";
 import { glass, palette } from "./design";
 import { StoryMockup, type StoryId } from "./StoryMockup";
@@ -108,24 +106,6 @@ const storySteps: Array<{
     accent: palette.amberSoft,
     proofs: [],
   },
-  // {
-  //   id: "trust",
-  //   eyebrow: "Open source, no tracking",
-  //   title: "A wallet users can inspect.",
-  //   body: "WalletChan is fully open source, privacy-minded, and built around local secret storage instead of behavioral tracking.",
-  //   icon: <LockKeyhole size={18} />,
-  //   accent: palette.green,
-  //   proofs: ["public source", "no user tracking", "local vault"],
-  // },
-  // {
-  //   id: "token",
-  //   eyebrow: "Powered by $WCHAN",
-  //   title: "The token sits inside the product loop.",
-  //   body: "WCHAN connects wallet routes, staking tiers, community utilities, and the broader WalletChan ecosystem without making Bankr the only story.",
-  //   icon: <Zap size={18} />,
-  //   accent: palette.yellow,
-  //   proofs: ["staking tiers", "wallet routes", "ecosystem identity"],
-  // },
 ];
 
 const navItems = [
@@ -216,7 +196,6 @@ export function HeroStorySection() {
         >
           <VStack align="stretch" spacing={0}>
             <HeroCopy
-              active={active === "home"}
               setRef={(node) => {
                 refs.current.home = node;
               }}
@@ -259,10 +238,8 @@ export function HeroStorySection() {
 }
 
 function HeroCopy({
-  active,
   setRef,
 }: {
-  active: boolean;
   setRef: (node: HTMLElement | null) => void;
 }) {
   const installTarget = useInstallTarget();
@@ -299,7 +276,7 @@ function HeroCopy({
           lineHeight="1.04"
           mt={4}
         >
-          <GradientText>Web3 moves fast</GradientText>
+          <Box as="span" color={palette.yellow}>Web3 moves fast</Box>
           <br />
           Your wallet should too.
         </Text>
@@ -718,14 +695,6 @@ function WalletMark() {
         WalletChan
       </Text>
     </HStack>
-  );
-}
-
-function GradientText({ children }: { children: React.ReactNode }) {
-  return (
-    <Box as="span" color={palette.yellow}>
-      {children}
-    </Box>
   );
 }
 

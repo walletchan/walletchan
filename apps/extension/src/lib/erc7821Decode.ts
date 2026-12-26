@@ -53,9 +53,7 @@ type DecodedCall = { to: `0x${string}`; value: bigint; data: `0x${string}` };
 function toCalls(calls: readonly DecodedCall[]): ERC5792Call[] {
   return calls.map((c) => ({
     to: c.to,
-    value: (c.value > 0n
-      ? `0x${c.value.toString(16)}`
-      : "0x0") as `0x${string}`,
+    value: `0x${c.value.toString(16)}` as `0x${string}`,
     data: c.data,
   }));
 }
@@ -78,7 +76,6 @@ export function decodeErc7821Batch(
       abi: ERC7821_ABI,
       data: data as Hex,
     });
-    if (decoded.functionName !== "execute") return null;
     const [mode, executionData] = decoded.args as [Hex, Hex];
     if (!isBatchExecutionMode(mode)) return null;
 

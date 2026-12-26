@@ -115,9 +115,7 @@ export function registerInstallUpdateLifecycle(
       await dependencies.migrateDappPermissions?.().catch((error) =>
         dependencies.error("[WalletChan] Site account migration failed:", error),
       );
-      await migrateCustomOptimismChain(dependencies).catch((error) =>
-        dependencies.error("[WalletChan] Optimism migration failed:", error),
-      );
+      await migrateCustomOptimismChain(dependencies);
     }
   });
 }

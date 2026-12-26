@@ -36,22 +36,13 @@ export function validateAndDeriveAddress(key: string): ValidateResult {
     return { valid: false, error: "Private key is required" };
   }
 
-  // Normalize: trim whitespace and auto-prefix "0x" if missing
-  let normalizedKey = key.trim();
-  if (!normalizedKey.startsWith("0x") && !normalizedKey.startsWith("0X")) {
-    normalizedKey = `0x${normalizedKey}`;
-  }
-  // Ensure lowercase 0x prefix
-  if (normalizedKey.startsWith("0X")) {
-    normalizedKey = `0x${normalizedKey.slice(2)}`;
-  }
+  const normalizedKey = `0x${key.trim().replace(/^0x/i, "")}`;
 
   // Check length (0x + 64 hex chars)
   if (normalizedKey.length !== 66) {
     return { valid: false, error: "Private key must be 64 hex characters (32 bytes)" };
   }
 
-  // Check if all characters are valid hex
   if (!/^0x[0-9a-fA-F]{64}$/.test(normalizedKey)) {
     return { valid: false, error: "Invalid hex characters in private key" };
   }

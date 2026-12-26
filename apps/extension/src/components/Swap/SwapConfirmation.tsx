@@ -205,6 +205,21 @@ function SwapConfirmation({
     return { amountLabel, usdLabel };
   })();
 
+  const sellFallback = (
+    <TokenSymbolFallback
+      symbol={sellToken.symbol}
+      size="32px"
+      nativeChainId={isSellNative ? sellToken.chainId : undefined}
+    />
+  );
+  const buyFallback = (
+    <TokenSymbolFallback
+      symbol={buyTokenInfo.symbol}
+      size="32px"
+      nativeChainId={isBuyNative ? buyChainId : undefined}
+    />
+  );
+
   return (
     <Box h={embedded ? "auto" : "100%"} display="flex" flexDirection="column" bg="surface.base">
     {!embedded && <AppHeader
@@ -260,22 +275,10 @@ function SwapConfirmation({
                 boxSize="32px"
                 borderRadius="full"
                 flexShrink={0}
-                fallback={
-                  <TokenSymbolFallback
-                    symbol={sellToken.symbol}
-                    size="32px"
-                    nativeChainId={isSellNative ? sellToken.chainId : undefined}
-                    nativeChainName={isSellNative ? chainName : undefined}
-                  />
-                }
+                fallback={sellFallback}
               />
             ) : (
-              <TokenSymbolFallback
-                symbol={sellToken.symbol}
-                size="32px"
-                nativeChainId={isSellNative ? sellToken.chainId : undefined}
-                nativeChainName={isSellNative ? chainName : undefined}
-              />
+              sellFallback
             )}
             <VStack spacing={0} align="flex-start" flex={1} minW={0}>
               <Text fontSize="xs" color="text.tertiary" fontWeight="600">
@@ -333,30 +336,10 @@ function SwapConfirmation({
                 boxSize="32px"
                 borderRadius="full"
                 flexShrink={0}
-                fallback={
-                  <TokenSymbolFallback
-                    symbol={buyTokenInfo.symbol}
-                    size="32px"
-                    nativeChainId={isBuyNative ? buyChainId : undefined}
-                    nativeChainName={
-                      isBuyNative
-                        ? bridgeMeta?.destinationChainName ?? chainName
-                        : undefined
-                    }
-                  />
-                }
+                fallback={buyFallback}
               />
             ) : (
-              <TokenSymbolFallback
-                symbol={buyTokenInfo.symbol}
-                size="32px"
-                nativeChainId={isBuyNative ? buyChainId : undefined}
-                nativeChainName={
-                  isBuyNative
-                    ? bridgeMeta?.destinationChainName ?? chainName
-                    : undefined
-                }
-              />
+              buyFallback
             )}
             <VStack spacing={0} align="flex-start" flex={1} minW={0}>
               <Text fontSize="xs" color="text.tertiary" fontWeight="600">
@@ -495,7 +478,22 @@ function SwapConfirmation({
             const displayName =
               entry.origin || decodedFunctionNames[i] || entry.functionName || "Transaction";
 
-            return (
+            const sellFallback = (
+    <TokenSymbolFallback
+      symbol={sellToken.symbol}
+      size="32px"
+      nativeChainId={isSellNative ? sellToken.chainId : undefined}
+    />
+  );
+  const buyFallback = (
+    <TokenSymbolFallback
+      symbol={buyTokenInfo.symbol}
+      size="32px"
+      nativeChainId={isBuyNative ? buyChainId : undefined}
+    />
+  );
+
+  return (
               <Box
                 key={i}
                 border="1px solid"

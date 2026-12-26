@@ -138,7 +138,7 @@ function TokenHoldings({
       hideValue: state.hideValue,
       toggleHideValue: () => toggleHideValueRef.current(),
       refresh: (options?: LoadPortfolioOptions) =>
-        loadPortfolioRef.current(true, options),
+        loadPortfolioRef.current(options),
       tokenKeys: viewModel.tokenKeys,
       allTokenKeys: state.allTokenKeys,
       hiddenTokenKeys: state.hiddenTokenKeys,
@@ -173,7 +173,7 @@ function TokenHoldings({
           <Button
             leftIcon={<RepeatIcon />}
             variant="secondary"
-            onClick={() => loadPortfolio(true)}
+            onClick={() => loadPortfolio()}
           >
             Try again
           </Button>
@@ -273,7 +273,7 @@ function TokenHoldings({
                 size="sm"
                 variant="ghost"
                 color="fg.secondary"
-                onClick={() => loadPortfolio(true)}
+                onClick={() => loadPortfolio()}
                 isDisabled={state.loading}
               />
             </Tooltip>

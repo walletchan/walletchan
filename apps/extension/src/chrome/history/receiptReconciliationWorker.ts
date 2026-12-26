@@ -47,13 +47,10 @@ export async function reconcileReceiptDerivedHistory(
       receipt,
     );
     if (settled.record) await seedRecentlyReceivedSafely(chainId, settled.record);
-    const gasLimit = gas
-      ? BigInt(gas).toString()
-      : undefined;
     await updateTxInHistory(txId, {
       assetChanges: settled.record ?? undefined,
       ...(settled.payment ? { erc20FeePayment: settled.payment } : {}),
-      gasData: buildHistoryGasData(receipt, chainId, gasLimit),
+      gasData: buildHistoryGasData(receipt, chainId, gas || undefined),
     });
   } catch (error) {
     console.warn("[receipt-reconciliation] failed", error);

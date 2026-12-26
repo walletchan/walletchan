@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { resetMnemonicSession, resetMnemonicStores } from "./resetSession";
 import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 
 test("seed address preview executes the production derivation boundary", async (t) => {
@@ -26,13 +27,9 @@ test("seed address preview executes the production derivation boundary", async (
     );
 
     const reset = () => {
-      for (const store of Object.values(chromeHarness.stores)) {
-        for (const key of Object.keys(store)) delete store[key];
-      }
-      chromeHarness.stores.sync.autoLockTimeout = 60_000;
+      resetMnemonicStores(chromeHarness);
       chromeHarness.clearObservations();
-      sessionModule.clearInMemoryAuthCache();
-      sessionModule.updateCachedAutoLockTimeout(60_000);
+      resetMnemonicSession(sessionModule);
     };
 
     await t.test("raw phrases work while locked and never persist", async () => {
@@ -58,7 +55,6 @@ test("seed address preview executes the production derivation boundary", async (
         count: 2,
       });
       assert.equal(result.success, true);
-      if (!result.success) return;
       assert.deepEqual(
         result.items.map(({ index, address, exists }) => ({
           index,
@@ -102,9 +98,7 @@ test("seed address preview executes the production derivation boundary", async (
         count: 1,
       });
       assert.equal(unsafe.success, false);
-      if (!unsafe.success) {
-        assert.match(unsafe.error, /Derivation index must be between/);
-      }
+      assert.match(unsafe.error, /Derivation index must be between/);
     });
 
     await t.test("stored V1 phrases require a live master session", async () => {
@@ -128,9 +122,7 @@ test("seed address preview executes the production derivation boundary", async (
         count: 1,
       });
       assert.equal(unlocked.success, true);
-      if (unlocked.success) {
-        assert.equal(unlocked.items[0].address.toLowerCase(), firstAddress.toLowerCase());
-      }
+      assert.equal(unlocked.items[0].address.toLowerCase(), firstAddress.toLowerCase());
       assert.deepEqual(chromeHarness.writes, []);
       assert.equal(JSON.stringify(unlocked).includes(mnemonic), false);
     });

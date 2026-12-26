@@ -6,11 +6,11 @@ import TokenLogo from "@/components/TokenLogo";
 import { TokenContractPopover } from "@/components/shared/TokenContractPopover";
 import { appendTokenSymbol } from "@/lib/tokenAmountFormat";
 
-type FormatUsd = (
+export type FormatUsd = (
   amountWei: string,
   decimals: number,
   chainId: number,
-  addressOrNative: string | "native",
+  addressOrNative: string,
 ) => string | null;
 
 export function Erc20TokenIdentity({

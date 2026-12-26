@@ -121,6 +121,21 @@ function Chain({
   );
 }
 
+function updateNetwork(
+  message:
+    | { type: "setNetworkHidden"; chainName: string; hidden: boolean }
+    | { type: "deleteNetwork"; chainName: string },
+): Promise<{ success: boolean; error?: string; fallbackChainName?: string }> {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage(message, (response) =>
+      resolve(response ?? {
+        success: false,
+        error: chrome.runtime.lastError?.message || "Network update failed.",
+      }),
+    );
+  });
+}
+
 function Chains({
   close,
   initialTab = "list",
@@ -164,26 +179,7 @@ function Chains({
     if (!network) return;
 
     const hidden = nextHidden ?? !network.hidden;
-    const result = await new Promise<{
-      success: boolean;
-      error?: string;
-      fallbackChainName?: string;
-    }>((resolve) => {
-      chrome.runtime.sendMessage(
-        {
-          type: "setNetworkHidden",
-          chainName,
-          hidden,
-        },
-        (response) =>
-          resolve(
-            response ?? {
-              success: false,
-              error: chrome.runtime.lastError?.message || "Network update failed.",
-            },
-          ),
-      );
-    });
+    const result = await updateNetwork({ type: "setNetworkHidden", chainName, hidden });
 
     if (!result.success) {
       toast({
@@ -236,25 +232,7 @@ function Chains({
 
   const doDelete = React.useCallback(async () => {
     if (chainToDelete) {
-      const result = await new Promise<{
-        success: boolean;
-        error?: string;
-        fallbackChainName?: string;
-      }>((resolve) => {
-        chrome.runtime.sendMessage(
-          {
-            type: "deleteNetwork",
-            chainName: chainToDelete,
-          },
-          (response) =>
-            resolve(
-              response ?? {
-                success: false,
-                error: chrome.runtime.lastError?.message || "Network update failed.",
-              },
-            ),
-        );
-      });
+      const result = await updateNetwork({ type: "deleteNetwork", chainName: chainToDelete });
       if (!result.success) {
         toast({
           title: "Cannot delete chain",

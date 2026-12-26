@@ -149,7 +149,6 @@ interface SetViewProps {
   };
   submitting: boolean;
   masterPasswordInputRef: RefObject<HTMLInputElement>;
-  passwordInputRef: RefObject<HTMLInputElement>;
   onMasterPasswordChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onConfirmChange: (value: string) => void;
@@ -221,7 +220,6 @@ export function SetAgentPasswordView(props: SetViewProps) {
             <FormLabel>Agent password</FormLabel>
             <InputGroup>
               <Input
-                ref={props.passwordInputRef}
                 type={props.showPassword ? "text" : "password"}
                 placeholder={`At least ${MIN_NEW_PASSWORD_LENGTH} characters`}
                 value={props.password}
@@ -269,11 +267,11 @@ export function SetAgentPasswordView(props: SetViewProps) {
 }
 
 interface RemoveViewProps {
+  passwordInputRef: RefObject<HTMLInputElement>;
   password: string;
   showPassword: boolean;
   error: string;
   submitting: boolean;
-  passwordInputRef: RefObject<HTMLInputElement>;
   onPasswordChange: (value: string) => void;
   onToggleVisibility: () => void;
   onSubmit: () => void;

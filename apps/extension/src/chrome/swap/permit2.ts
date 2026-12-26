@@ -1,38 +1,10 @@
+import { PERMIT2_ALLOWANCE_ABI, PERMIT2_APPROVE_ABI } from "../simulation/approvalAbis";
+import { PERMIT2_ADDRESS } from "../simulation/constants";
 import { encodeFunctionData, type Address } from "viem";
 import { createSwapPublicClient } from "./rpcClient";
 
-export const PERMIT2_ABI = [
-  {
-    inputs: [
-      { name: "owner", type: "address" },
-      { name: "token", type: "address" },
-      { name: "spender", type: "address" },
-    ],
-    name: "allowance",
-    outputs: [
-      { name: "amount", type: "uint160" },
-      { name: "expiration", type: "uint48" },
-      { name: "nonce", type: "uint48" },
-    ],
-    stateMutability: "view",
-    type: "function",
-  },
-  {
-    inputs: [
-      { name: "token", type: "address" },
-      { name: "spender", type: "address" },
-      { name: "amount", type: "uint160" },
-      { name: "expiration", type: "uint48" },
-    ],
-    name: "approve",
-    outputs: [],
-    stateMutability: "nonpayable",
-    type: "function",
-  },
-] as const;
-
-export const PERMIT2_ADDRESS =
-  "0x000000000022D473030F116dDEE9F6B43aC78BA3";
+export { PERMIT2_ADDRESS };
+export const PERMIT2_ABI = [...PERMIT2_ALLOWANCE_ABI, ...PERMIT2_APPROVE_ABI] as const;
 
 export async function checkPermit2Allowance(
   token: string,
@@ -44,7 +16,7 @@ export async function checkPermit2Allowance(
   if (!client) return { amount: 0n, expiration: 0 };
   try {
     const [amount, expiration] = await client.readContract({
-      address: PERMIT2_ADDRESS as Address,
+      address: PERMIT2_ADDRESS,
       abi: PERMIT2_ABI,
       functionName: "allowance",
       args: [owner as Address, token as Address, spender as Address],

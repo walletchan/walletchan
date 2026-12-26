@@ -1,5 +1,12 @@
 import type { ThemeTokens } from "../tokens";
 
+function closeButtonStyle(t: ThemeTokens) {
+  return {
+    borderRadius: t.radii.button,
+    _focusVisible: { boxShadow: t.shadows.focus, outline: "none" },
+  };
+}
+
 export function buildModal(t: ThemeTokens) {
   return {
     baseStyle: {
@@ -18,13 +25,7 @@ export function buildModal(t: ThemeTokens) {
         textTransform: t.labelStyle.transform,
         letterSpacing: t.labelStyle.tracking,
       },
-      closeButton: {
-        borderRadius: t.radii.button,
-        _focusVisible: {
-          boxShadow: t.shadows.focus,
-          outline: "none",
-        },
-      },
+      closeButton: closeButtonStyle(t),
     },
   };
 }
@@ -50,13 +51,7 @@ export function buildDrawer(t: ThemeTokens) {
       footer: {
         borderColor: "border.subtle",
       },
-      closeButton: {
-        borderRadius: t.radii.button,
-        _focusVisible: {
-          boxShadow: t.shadows.focus,
-          outline: "none",
-        },
-      },
+      closeButton: closeButtonStyle(t),
     },
   };
 }
@@ -67,6 +62,7 @@ export function buildMenu(t: ThemeTokens) {
   const isDarkTheme = t.colorMode === "dark";
   const hoverBg = isDarkTheme ? "surface.raisedHover" : "accent.highlight";
   const hoverColor = isDarkTheme ? "fg.primary" : "accentFg.highlight";
+  const hoverStyle = { bg: hoverBg, color: hoverColor };
 
   return {
     baseStyle: {
@@ -84,18 +80,9 @@ export function buildMenu(t: ThemeTokens) {
         borderRadius: isDarkTheme ? t.radii.badge : undefined,
         mx: isDarkTheme ? 1 : undefined,
         fontWeight: isDarkTheme ? 500 : undefined,
-        _hover: {
-          bg: hoverBg,
-          color: hoverColor,
-        },
-        _focus: {
-          bg: hoverBg,
-          color: hoverColor,
-        },
-        _active: {
-          bg: hoverBg,
-          color: hoverColor,
-        },
+        _hover: hoverStyle,
+        _focus: hoverStyle,
+        _active: hoverStyle,
         _disabled: {
           color: "fg.muted",
           opacity: 0.55,

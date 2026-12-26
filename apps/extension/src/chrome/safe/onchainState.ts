@@ -13,7 +13,6 @@ import {
   isCanonicalSafeProxyRuntime,
   isCanonicalFallbackHandler,
   resolveSafeSingleton,
-  type SafeDeploymentIdentity,
 } from "./deploymentRegistry";
 import type {
   SafeAddress,
@@ -136,22 +135,11 @@ export interface VerifySafeOnchainStateInput {
   capability?: SafeCapability;
   transactionService?: SafeChainSnapshot["transactionService"];
   /** Test seam; production always uses the canonical deployment registry. */
-  resolveSingleton?: (
-    chainId: number,
-    singleton: string,
-  ) => SafeDeploymentIdentity | null;
+  resolveSingleton?: typeof resolveSafeSingleton;
   /** Test seam; production always uses the canonical fallback registry. */
-  isFallbackHandlerAllowed?: (
-    chainId: number,
-    version: SafeChainSnapshot["version"],
-    address: string,
-  ) => boolean;
+  isFallbackHandlerAllowed?: typeof isCanonicalFallbackHandler;
   /** Test seam; production pins the released SafeProxy runtime per version. */
-  isProxyRuntimeAllowed?: (
-    chainId: number,
-    version: SafeChainSnapshot["version"],
-    runtimeHash: string,
-  ) => boolean;
+  isProxyRuntimeAllowed?: typeof isCanonicalSafeProxyRuntime;
 }
 
 /** Draft nonce allocation only; this read grants no Safe signing authority. */

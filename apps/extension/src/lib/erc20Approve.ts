@@ -1,3 +1,5 @@
+import { parseErc20Arguments } from "./erc20Arguments";
+
 /**
  * ERC20 approve(address,uint256) detection and parsing utilities.
  *
@@ -39,33 +41,10 @@ export function parseApproveCalldata(
 ): ParsedApproval | null {
   if (!isErc20Approve(data)) return null;
 
-  // Strict length: 4 bytes selector + 32 bytes address + 32 bytes uint256 = 68 bytes = 138 hex chars (with 0x)
-  if (data.length !== 138) return null;
-
-  try {
-    // Bytes 4–36: spender address word. ABI-encoded addresses are right-aligned
-    // in a 32-byte slot — the upper 12 bytes (24 hex chars) MUST be zero. Crafted
-    // calldata with non-zero high bytes can hide the real spender from naive
-    // ".slice(-40)" parsers while remaining non-canonical onchain. Refusing to
-    // parse here hides the structured approval card so the user falls back to
-    // the raw calldata view (and the malformed-calldata banner blocks signing).
-    const spenderWord = data.slice(10, 74).toLowerCase();
-    if (!/^0{24}[0-9a-f]{40}$/.test(spenderWord)) return null;
-    const spender = `0x${spenderWord.slice(-40)}` as `0x${string}`;
-
-    // Bytes 36–68: uint256 amount
-    const amountHex = data.slice(74, 138);
-    const amount = BigInt(`0x${amountHex}`);
-
-    return {
-      spender,
-      amount,
-      isInfinite: amount >= INFINITE_THRESHOLD,
-      isRevoke: amount === 0n,
-    };
-  } catch {
-    return null;
-  }
+  const args = parseErc20Arguments(data);
+  if (!args) return null;
+  const { address: spender, amount } = args;
+  return { spender, amount, isInfinite: amount >= INFINITE_THRESHOLD, isRevoke: amount === 0n };
 }
 
 /**

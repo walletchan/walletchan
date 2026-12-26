@@ -9,7 +9,6 @@ import { fetchTextBounded } from "../../network/boundedHttp";
 
 const API_BASE_URL = BANKR_API_BASE;
 
-// Max prompt length for Bankr API
 const MAX_PROMPT_LENGTH = 10000;
 const CHAT_SUBMIT_TIMEOUT_MS = 30_000;
 const CHAT_RESPONSE_MAX_BYTES = 64 * 1024;
@@ -70,9 +69,6 @@ function formatPromptSubmitError(text: string, status: number): string {
   if (isAgentAccessDisabled(text)) return AGENT_ACCESS_WARNING;
   const message = extractPromptErrorMessage(text);
   if (message) return sanitizeRemoteError(message);
-
-  const trimmed = text.trim();
-  if (trimmed) return sanitizeRemoteError(trimmed);
 
   return `Failed to submit chat prompt (${status})`;
 }
@@ -245,18 +241,12 @@ export async function pollChatJobUntilComplete(
         success: true,
         response: status.response!,
       };
-    } else if (status.status === "failed" || status.status === "completed") {
+    } else {
       return {
         success: false,
         response: "",
         error: remoteError || response ||
           `Bankr returned no chat response. Check that Agent API access is enabled for your key at ${BANKR_BOT_API_KEYS_PAGE}, then try again.`,
-      };
-    } else {
-      return {
-        success: false,
-        response: "",
-        error: "Unexpected job status",
       };
     }
   } catch (error) {

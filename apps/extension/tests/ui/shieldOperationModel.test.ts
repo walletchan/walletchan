@@ -135,44 +135,14 @@ test("Shield activity accepts only aggregate private balance and public operatio
   assert.equal(parsed?.portfolio.confirmedBalanceWei, 99_000_000_000_000_000n);
   assert.equal(parsed?.portfolio.readyBalanceWei, 99_000_000_000_000_000n);
 
-  const secret = operation() as any;
-  secret.callData = "0xsecret";
-  assert.equal(
-    parseShieldOperationListResponse({
-      success: true,
-      operations: [secret],
-      portfolio: portfolio(),
-      series: series(),
-      withdrawals: [],
-      recoveries: [],
-    }),
-    null,
-  );
-
-  const mismatched = operation();
-  mismatched.shieldedAmountWei = "1";
-  assert.equal(
-    parseShieldOperationListResponse({
-      success: true,
-      operations: [mismatched],
-      portfolio: portfolio(),
-      series: series(),
-      withdrawals: [],
-      recoveries: [],
-    }),
-    null,
-  );
-  assert.equal(
-    parseShieldOperationListResponse({
-      success: true,
-      operations: [operation()],
-      portfolio: { ...portfolio(), commitment: "123" },
-      series: series(),
-      withdrawals: [],
-      recoveries: [],
-    }),
-    null,
-  );
+  const activity = { ...valid, recoveries: [] };
+  for (const overrides of [
+    { operations: [{ ...operation(), callData: "0xsecret" }] },
+    { operations: [{ ...operation(), shieldedAmountWei: "1" }] },
+    { portfolio: { ...portfolio(), commitment: "123" } },
+  ]) {
+    assert.equal(parseShieldOperationListResponse({ ...activity, ...overrides }), null);
+  }
 });
 
 test("ASP-pending funds offer a plain-language public withdrawal", () => {
@@ -278,7 +248,7 @@ test("ASP retry and Proof of Association states keep the exact deposit recoverab
   }
 });
 
-test("transaction-detail recovery selects only the clicked Shield operation", () => {
+function pendingDeposits() {
   const first = {
     ...operation(),
     state: "awaiting_asp",
@@ -291,6 +261,11 @@ test("transaction-detail recovery selects only the clicked Shield operation", ()
     shieldedAmountWei: 2n,
     createdAt: 20,
   };
+  return { first, second };
+}
+
+test("transaction-detail recovery selects only the clicked Shield operation", () => {
+  const { first, second } = pendingDeposits();
   assert.deepEqual(getPublicWithdrawalOffer({
     account,
     recoverableBalanceWei: 5n,
@@ -387,18 +362,7 @@ test("Ledger deposits remain eligible for a single public exit", () => {
 });
 
 test("public exit offers one whole deposit instead of aggregating an account", () => {
-  const first = {
-    ...operation(),
-    state: "awaiting_asp",
-    shieldedAmountWei: 3n,
-    createdAt: 10,
-  };
-  const second = {
-    ...first,
-    id: "00000000-0000-4000-8000-000000000002",
-    shieldedAmountWei: 2n,
-    createdAt: 20,
-  };
+  const { first, second } = pendingDeposits();
 
   assert.deepEqual(getPublicWithdrawalOffer({
     account,

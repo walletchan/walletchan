@@ -18,7 +18,6 @@ import {
 export function renderParamTypes(arg: Arg, chainId: number): JSX.Element {
   const { baseType, value, rawValue } = arg;
 
-  // uint types
   if (baseType.startsWith("uint")) {
     return <UintParam value={String(value)} />;
   }
@@ -28,12 +27,10 @@ export function renderParamTypes(arg: Arg, chainId: number): JSX.Element {
     return <IntParam value={String(value)} />;
   }
 
-  // address
   if (baseType === "address") {
     return <AddressParam value={String(value)} chainId={chainId} />;
   }
 
-  // bool
   if (baseType === "bool") {
     return <BoolParam value={String(value)} />;
   }
@@ -47,17 +44,14 @@ export function renderParamTypes(arg: Arg, chainId: number): JSX.Element {
     return <BytesParam value={value as DecodeBytesParamResult | string} rawValue={rawValue} chainId={chainId} />;
   }
 
-  // tuple
   if (baseType === "tuple") {
     return <TupleParam value={value as DecodeTupleParamResult} chainId={chainId} />;
   }
 
-  // array
   if (baseType === "array") {
     return <ArrayParam value={value as DecodeArrayParamResult} type={arg.type} chainId={chainId} />;
   }
 
-  // string / default
   return <StringParam value={String(value)} chainId={chainId} />;
 }
 
@@ -71,7 +65,6 @@ export function renderParams(index: number, arg: Arg, chainId: number): JSX.Elem
   return (
     <Box key={index} w="full" minW={0}>
       <HStack spacing={1} align="center" w="full" minW={0} flexWrap="wrap">
-        {/* Param name */}
         <Text
           fontSize="10px"
           color="text.secondary"
@@ -83,7 +76,6 @@ export function renderParams(index: number, arg: Arg, chainId: number): JSX.Elem
           {arg.name || `arg${index}`}
         </Text>
 
-        {/* Param type */}
         <Text
           fontSize="10px"
           color="text.tertiary"
@@ -95,7 +87,6 @@ export function renderParams(index: number, arg: Arg, chainId: number): JSX.Elem
           {arrayLength !== null && ` [${arrayLength}]`})
         </Text>
 
-        {/* Param value */}
         {renderParamTypes(arg, chainId)}
       </HStack>
     </Box>

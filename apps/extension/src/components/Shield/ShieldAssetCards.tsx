@@ -15,7 +15,7 @@ import {
 } from "@chakra-ui/react";
 import { ArrowDownIcon } from "@chakra-ui/icons";
 import { useState, type ReactNode } from "react";
-import { formatEther, parseEther } from "viem";
+import { formatEther } from "viem";
 import {
   BALANCE_SLIDER_SNAP_POINTS,
   snapBalanceSliderValue,
@@ -72,7 +72,7 @@ interface ShieldSourceCardProps {
   error?: string | null;
   errorId?: string;
   errorPlacement?: "inline" | "external";
-  amountWei?: bigint;
+  amountWei: bigint;
   isUsdMode?: boolean;
   conversionLabel?: string | null;
   onToggleAmountMode?: () => void;
@@ -94,7 +94,7 @@ export function ShieldSourceCard({
   error,
   errorId,
   errorPlacement = "inline",
-  amountWei: controlledAmountWei,
+  amountWei: parsedAmountWei,
   isUsdMode = false,
   conversionLabel,
   onToggleAmountMode,
@@ -105,16 +105,6 @@ export function ShieldSourceCard({
 }: ShieldSourceCardProps) {
   const sliderSound = useSliderValueSound();
   const [dragValue, setDragValue] = useState<number | null>(null);
-  let parsedAmountWei = 0n;
-  if (controlledAmountWei !== undefined) {
-    parsedAmountWei = controlledAmountWei;
-  } else {
-    try {
-      parsedAmountWei = amount ? parseEther(amount) : 0n;
-    } catch {
-      parsedAmountWei = 0n;
-    }
-  }
   const sliderValue = maxWei > 0n
     ? Math.min(100, Number((parsedAmountWei * 100n) / maxWei))
     : 0;

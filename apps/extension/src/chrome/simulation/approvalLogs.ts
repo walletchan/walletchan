@@ -30,7 +30,7 @@ const PERMIT2_LOCKDOWN_TOPIC = keccak256(
   stringToHex("Lockdown(address,address,address)"),
 ).toLowerCase();
 
-function topicAddress(topic: string | undefined): Address | null {
+export function topicAddress(topic: string | undefined): Address | null {
   if (!topic || !/^0x[0-9a-fA-F]{64}$/.test(topic)) return null;
   try {
     return getAddress(`0x${topic.slice(-40)}`);
@@ -39,7 +39,7 @@ function topicAddress(topic: string | undefined): Address | null {
   }
 }
 
-function emitterAddress(log: EthSimulateLog): Address | null {
+export function emitterAddress(log: EthSimulateLog): Address | null {
   if (!log.address) return null;
   try {
     return getAddress(log.address);

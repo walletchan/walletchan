@@ -19,20 +19,14 @@ import { Copy, Check, ExternalLink } from "lucide-react";
 import { useTokenData } from "../contexts/TokenDataContext";
 import {
   TOKEN_ADDRESS,
+  WCHAN_TOKEN,
   DEXSCREENER_URL,
   GECKOTERMINAL_URL,
   GECKOTERMINAL_EMBED_URL,
 } from "../constants";
-import { BuyModal, type BuyToken } from "../coins/components/BuyModal";
+import { BuyModal } from "../coins/components/BuyModal";
 
 const MotionBox = motion(Box);
-
-const WCHAN_TOKEN: BuyToken = {
-  address: TOKEN_ADDRESS,
-  name: "WalletChan",
-  symbol: "WCHAN",
-  imageUrl: "/images/walletchan-icon-nobg.png",
-};
 
 export function TokenSection() {
   const ref = useRef(null);
@@ -40,8 +34,6 @@ export function TokenSection() {
   const { hasCopied, onCopy } = useClipboard(TOKEN_ADDRESS);
   const { tokenData } = useTokenData();
   const { isOpen, onOpen, onClose } = useDisclosure();
-
-  const truncatedAddress = `${TOKEN_ADDRESS.slice(0, 6)}...${TOKEN_ADDRESS.slice(-4)}`;
 
   return (
     <Box

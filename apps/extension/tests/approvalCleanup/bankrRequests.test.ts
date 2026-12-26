@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { handleAppendApprovalRevokeToPendingBatch } from "../../src/chrome/batch/approvalCleanup";
+import { handleAppendApprovalRevokesToPendingBatch } from "../../src/chrome/batch/approvalCleanup";
 import { handleAddToCrossDappBatch } from "../../src/chrome/crossDappBatch/intake";
 import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 import { parseApproveCalldata } from "../../src/lib/erc20Approve";
@@ -19,7 +19,7 @@ for (const family of ["single", "batch"] as const) {
     try {
       const result = family === "single"
         ? await handleAddToCrossDappBatch(request.id, { tokenAddress: token, spender })
-        : await handleAppendApprovalRevokeToPendingBatch(request.id, token, spender);
+        : await handleAppendApprovalRevokesToPendingBatch(request.id, [{ tokenAddress: token, spender }]);
       assert.deepEqual(result, { success: true });
       const stored = harness.snapshot("local") as any;
       const source = family === "single" ? stored.crossDappBatch.entries[0] : stored.pendingBatchTxRequests[0];
@@ -44,7 +44,7 @@ for (const scenario of ["unsupported-chain", "changed-account"] as const) {
     const request = { id: "request", ...pinned, params: { from: wallet, calls: [tx] }, chainId: scenario === "unsupported-chain" ? 31337 : 8453, chainName: "test", timestamp: Date.now() };
     const harness = createChromeStorageHarness({ local: { accounts: [{ ...account, address: scenario === "changed-account" ? spender : wallet }], pendingBatchTxRequests: [request] } });
     try {
-      assert.equal((await handleAppendApprovalRevokeToPendingBatch(request.id, token, spender)).success, false);
+      assert.equal((await handleAppendApprovalRevokesToPendingBatch(request.id, [{ tokenAddress: token, spender }])).success, false);
       assert.deepEqual(harness.snapshot("local").pendingBatchTxRequests, [request]);
     } finally { harness.restore(); }
   });

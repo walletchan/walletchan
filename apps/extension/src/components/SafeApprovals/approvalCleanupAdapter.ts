@@ -13,42 +13,29 @@ export function createSafeApprovalCleanup(input: {
   onReload: () => Promise<void>;
   onOpenProposal: (proposalId: string) => void;
 }): NonNullable<AssetChangesDisplayProps["approvalCleanup"]> {
+  const revokeAll: NonNullable<AssetChangesDisplayProps["approvalCleanup"]>["onRevokeAll"] = async (approvals) => {
+    const evidence = approvalCleanupEvidence(approvals);
+    if (!evidence) {
+      return { success: false, error: "Approval evidence expired" };
+    }
+    const response = await sendApprovalCleanupMessage<SafeProposalRecord>({
+      type: "appendApprovalRevokeToSafeProposal",
+      proposalId: input.proposal.id,
+      ...evidence,
+    });
+    if (response.success && response.result) {
+      await input.onReload();
+      input.onOpenProposal(response.result.id);
+    }
+    return response;
+  };
+
   return {
     disabledReason: getSafeApprovalCleanupDisabledReason({
       editable: isUnsignedSafeNonceEditable(input.proposal),
       busy: input.busy,
     }),
-    onRevoke: async (approval) => {
-      const evidence = approvalCleanupEvidence([approval]);
-      if (!evidence) {
-        return { success: false, error: "Approval evidence expired" };
-      }
-      const response = await sendApprovalCleanupMessage<SafeProposalRecord>({
-        type: "appendApprovalRevokeToSafeProposal",
-        proposalId: input.proposal.id,
-        ...evidence,
-      });
-      if (response.success && response.result) {
-        await input.onReload();
-        input.onOpenProposal(response.result.id);
-      }
-      return response;
-    },
-    onRevokeAll: async (approvals) => {
-      const evidence = approvalCleanupEvidence(approvals);
-      if (!evidence) {
-        return { success: false, error: "Approval evidence expired" };
-      }
-      const response = await sendApprovalCleanupMessage<SafeProposalRecord>({
-        type: "appendApprovalRevokeToSafeProposal",
-        proposalId: input.proposal.id,
-        ...evidence,
-      });
-      if (response.success && response.result) {
-        await input.onReload();
-        input.onOpenProposal(response.result.id);
-      }
-      return response;
-    },
+    onRevoke: (approval) => revokeAll([approval]),
+    onRevokeAll: revokeAll,
   };
 }

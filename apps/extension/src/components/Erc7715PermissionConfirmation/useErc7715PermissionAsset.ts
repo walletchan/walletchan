@@ -25,7 +25,6 @@ export type Erc7715PermissionAsset = {
   priceUsd: number;
   balanceLabel: string;
   balanceUsdLabel: string;
-  tokenExplorerUrl: string | null;
   tokenAddress: string | null;
 };
 
@@ -93,7 +92,6 @@ function fallbackPortfolioToken({
 export function useErc7715PermissionAsset({
   permissionRequest,
   editedRequest,
-  explorer,
   nativeSymbol,
   tokenAddress,
   isNative,
@@ -101,7 +99,6 @@ export function useErc7715PermissionAsset({
 }: {
   permissionRequest: PendingErc7715PermissionRequest;
   editedRequest: Erc7715PermissionRequest;
-  explorer?: string;
   nativeSymbol: string;
   tokenAddress: string | null;
   isNative: boolean;
@@ -114,10 +111,6 @@ export function useErc7715PermissionAsset({
     PortfolioToken | null | undefined
   >(undefined);
 
-  const tokenExplorerUrl =
-    tokenAddress && explorer
-      ? `${explorer.replace(/\/+$/, "")}/address/${tokenAddress}`
-      : null;
   const decimals = isNative
     ? 18
     : tokenInfo?.decimals ?? portfolioToken?.decimals ?? null;
@@ -241,7 +234,6 @@ export function useErc7715PermissionAsset({
       priceUsd: 0,
       balanceLabel: "",
       balanceUsdLabel: "",
-      tokenExplorerUrl: null,
       tokenAddress: null,
     };
   }
@@ -255,7 +247,6 @@ export function useErc7715PermissionAsset({
     priceUsd,
     balanceLabel,
     balanceUsdLabel,
-    tokenExplorerUrl,
     tokenAddress,
   };
 }

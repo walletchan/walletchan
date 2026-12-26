@@ -1,48 +1,10 @@
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
 
-type Store = Record<string, any>;
-const store: Store = {};
-
-function getResult(keys: string | string[] | Record<string, unknown> | null) {
-  if (keys === null) return { ...store };
-  if (typeof keys === "string") return { [keys]: store[keys] };
-  if (Array.isArray(keys)) {
-    return Object.fromEntries(keys.map((key) => [key, store[key]]));
-  }
-  return Object.fromEntries(
-    Object.entries(keys).map(([key, fallback]) => [
-      key,
-      store[key] === undefined ? fallback : store[key],
-    ]),
-  );
-}
-
-Object.defineProperty(globalThis, "chrome", {
-  configurable: true,
-  value: {
-    storage: {
-      local: {
-        async get(keys: string | string[] | Record<string, unknown> | null) {
-          return getResult(keys);
-        },
-        async set(values: Store) {
-          Object.assign(store, structuredClone(values));
-        },
-        async remove(keys: string | string[]) {
-          for (const key of Array.isArray(keys) ? keys : [keys]) {
-            delete store[key];
-          }
-        },
-      },
-    },
-    action: {
-      async setBadgeText() {},
-      async setBadgeBackgroundColor() {},
-    },
-    runtime: { async sendMessage() {} },
-  },
-});
+const harness = createChromeStorageHarness();
+const store: Record<string, any> = harness.stores.local;
+test.after(harness.restore);
 
 const binding = await import("../../src/chrome/bankr/credentialBinding");
 const txStorage = await import("../../src/chrome/requests/pendingTxStorage");
@@ -107,24 +69,18 @@ test("all Bankr signer prompt families bind to the persisted credential generati
   });
 
   const pending = [
-    store.pendingTxRequests[0],
-    store.pendingSignatureRequests[0],
-    store.pendingBatchTxRequests[0],
-  ];
+    ["transaction", store.pendingTxRequests[0]],
+    ["signature", store.pendingSignatureRequests[0]],
+    ["batchTransaction", store.pendingBatchTxRequests[0]],
+  ] as const;
   const originalTag = await binding.getCurrentBankrCredentialTag();
   assert.match(originalTag ?? "", /^[0-9a-f]{64}$/);
   assert.deepEqual(
-    pending.map((request) => request.bankrCredentialTag),
+    pending.map(([, request]) => request.bankrCredentialTag),
     [originalTag, originalTag, originalTag],
   );
 
-  for (const [index, request] of pending.entries()) {
-    const kind =
-      index === 0
-        ? "transaction"
-        : index === 1
-          ? "signature"
-          : "batchTransaction";
+  for (const [kind, request] of pending) {
     assert.deepEqual(
       await lifecycle.validatePendingRequestAuthorization(kind, request),
       { authorized: true },
@@ -135,13 +91,7 @@ test("all Bankr signer prompt families bind to the persisted credential generati
   // irrelevant: a fresh AES-GCM IV creates a new security generation.
   store.encryptedApiKeyVault = structuredClone(credentialB);
   assert.notEqual(await binding.getCurrentBankrCredentialTag(), originalTag);
-  for (const [index, request] of pending.entries()) {
-    const kind =
-      index === 0
-        ? "transaction"
-        : index === 1
-          ? "signature"
-          : "batchTransaction";
+  for (const [kind, request] of pending) {
     const result = await lifecycle.validatePendingRequestAuthorization(
       kind,
       request,

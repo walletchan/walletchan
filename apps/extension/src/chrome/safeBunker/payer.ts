@@ -35,8 +35,12 @@ export async function submitBunkerOuter(input: {
   beforeBroadcast: (prepared: { serializedTransaction: Hex; transactionHash: Hex }) => Promise<void>;
 }) {
   input.current(); const payer = await bunkerPayer(input.payerId, input.payerAddress);
-  const tx = { chainId: input.chainId, from: payer.address, to: input.to, value: "0", data: input.data,
-    gas: input.gas.gasLimit, maxFeePerGas: input.gas.maxFeePerGas, maxPriorityFeePerGas: input.gas.maxPriorityFeePerGas };
+  const localGas = { ...input.gas };
+  const baseTransaction = (gas: GasOverrides) => ({
+    type: "eip1559", chainId: input.chainId, to: input.to, data: input.data, value: 0n,
+    gas: BigInt(gas.gasLimit), maxFeePerGas: BigInt(gas.maxFeePerGas),
+    maxPriorityFeePerGas: BigInt(gas.maxPriorityFeePerGas),
+  } as const);
   const beforeBroadcast = async (p: { serializedTransaction: Hex; transactionHash: Hex }) => {
     input.current(); const live = await bunkerPayer(payer.id, input.payerAddress);
     if (live.type !== payer.type || (isHardwarePayer(payer) && (
@@ -52,8 +56,7 @@ export async function submitBunkerOuter(input: {
     let persisted = false;
     try {
       const client = createWalletClient({ transport: secureHttpTransport(input.rpc, { timeout: 15000, retryCount: 0 }) });
-      const transaction: TransactionSerializable = { type: "eip1559", chainId: input.chainId, to: input.to,
-        data: input.data, value: 0n, nonce, gas: BigInt(input.gas.gasLimit), maxFeePerGas: BigInt(input.gas.maxFeePerGas), maxPriorityFeePerGas: BigInt(input.gas.maxPriorityFeePerGas) };
+      const transaction: TransactionSerializable = { ...baseTransaction(input.gas), nonce };
       const raw = payer.type === "trezor"
         ? await signPreparedTrezorTransaction({ account: payer, opId: createTrezorOperationId(), transaction })
         : await signPreparedLedgerTransaction({
@@ -73,8 +76,7 @@ export async function submitBunkerOuter(input: {
   return withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {
     await requireOrdinarySigner(payer.address, input.chainId);
     input.current();
-    const prepared = await client.prepareTransactionRequest({ type: "eip1559", chainId: input.chainId, parameters: ["nonce"], to: input.to, data: input.data, value: 0n,
-      gas: BigInt(tx.gas), maxFeePerGas: BigInt(tx.maxFeePerGas), maxPriorityFeePerGas: BigInt(tx.maxPriorityFeePerGas) });
+    const prepared = await client.prepareTransactionRequest({ ...baseTransaction(localGas), parameters: ["nonce"] });
     const raw = await client.signTransaction(prepared);
     await beforeBroadcast({ serializedTransaction: raw, transactionHash: keccak256(raw) });
     input.current(); return broadcastBunkerBytes(client, raw);

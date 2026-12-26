@@ -1,9 +1,9 @@
+import { result } from "../simulation/result";
 import assert from "node:assert/strict";
 import test from "node:test";
 import type {
   ApprovalChange,
   AssetChange,
-  SimulationResult,
 } from "../../src/chrome/txSimulation";
 import {
   buildSimulationMessage,
@@ -30,19 +30,6 @@ function asset(
     direction,
     valueUsd: 1,
     logoUrl: "https://example.com/token.png",
-    ...overrides,
-  };
-}
-
-function result(overrides: Partial<SimulationResult> = {}): SimulationResult {
-  return {
-    txSuccess: true,
-    nativeChange: null,
-    tokenChanges: [],
-    approvalChanges: [],
-    approvalDetectionIncomplete: false,
-    simulationFailed: false,
-    metadataComplete: true,
     ...overrides,
   };
 }

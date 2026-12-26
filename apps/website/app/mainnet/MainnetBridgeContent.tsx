@@ -1,5 +1,8 @@
 "use client";
 
+import { SwitchToBaseBanner } from "../components/SwitchToBaseBanner";
+import { transactionError } from "../utils/transactionError";
+import { formatBalance, formatUsd } from "../utils/tokenDisplay";
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -23,7 +26,6 @@ import {
   useClipboard,
 } from "@chakra-ui/react";
 import {
-  AlertTriangle,
   ExternalLink,
   ArrowUpRight,
   Copy,
@@ -41,34 +43,19 @@ import {
   useWriteContract,
   useWaitForTransactionReceipt,
 } from "wagmi";
-import { formatUnits, parseUnits } from "viem";
+import { erc20Abi, formatUnits, parseUnits } from "viem";
 import { base } from "wagmi/chains";
 import { WCHAN_TOKEN_ADDRESS } from "@walletchan/shared/contracts";
 import { Navigation } from "../components/Navigation";
 import { Footer } from "../components/Footer";
 import { WCHAN_L1_ETH_MAINNET } from "../constants";
 import { useTokenData } from "../contexts/TokenDataContext";
-import { erc20Abi, l2StandardBridgeAbi } from "./abi";
+import { l2StandardBridgeAbi } from "./abi";
 
 const TARGET_CHAIN_ID = base.id; // 8453
 const WCHAN_ADDR = WCHAN_TOKEN_ADDRESS as `0x${string}`;
 const WCHAN_L1_ADDR = WCHAN_L1_ETH_MAINNET as `0x${string}`;
 const L2_BRIDGE_ADDR = "0x4200000000000000000000000000000000000010" as const;
-
-function formatBalance(raw: bigint | undefined, decimals: number = 18): string {
-  if (!raw) return "0";
-  const formatted = formatUnits(raw, decimals);
-  const num = parseFloat(formatted);
-  if (num === 0) return "0";
-  if (num < 0.01) return "<0.01";
-  return num.toLocaleString(undefined, { maximumFractionDigits: 2 });
-}
-
-function formatUsd(value: number): string {
-  if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(2)}M`;
-  if (value >= 1_000) return `$${(value / 1_000).toFixed(2)}K`;
-  return `$${value.toFixed(2)}`;
-}
 
 function TokenAddressCard({
   chainLabel,
@@ -386,16 +373,7 @@ export default function MainnetBridgeContent() {
         chainId: TARGET_CHAIN_ID,
       },
       {
-        onError: (err) => {
-          toast({
-            title: "Approval failed",
-            description: err.message.split("\n")[0],
-            status: "error",
-            duration: 5000,
-            isClosable: true,
-            position: "bottom-right",
-          });
-        },
+        onError: transactionError(toast, "Approval failed"),
       },
     );
   }, [writeApprove, parsedAmount, toast]);
@@ -411,16 +389,7 @@ export default function MainnetBridgeContent() {
         chainId: TARGET_CHAIN_ID,
       },
       {
-        onError: (err) => {
-          toast({
-            title: "Bridge failed",
-            description: err.message.split("\n")[0],
-            status: "error",
-            duration: 5000,
-            isClosable: true,
-            position: "bottom-right",
-          });
-        },
+        onError: transactionError(toast, "Bridge failed"),
       },
     );
   }, [writeBridge, parsedAmount, toast]);
@@ -481,44 +450,7 @@ export default function MainnetBridgeContent() {
 
           {/* Wrong Network Banner */}
           {isWrongChain && (
-            <HStack
-              justify="center"
-              spacing={3}
-              bg="bauhaus.red"
-              border="3px solid"
-              borderColor="bauhaus.black"
-              px={4}
-              py={3}
-            >
-              <AlertTriangle size={18} color="white" />
-              <Text
-                fontSize="sm"
-                fontWeight="800"
-                textTransform="uppercase"
-                letterSpacing="wide"
-                color="white"
-              >
-                Wrong Network
-              </Text>
-              <Button
-                size="sm"
-                bg="white"
-                color="bauhaus.black"
-                fontWeight="900"
-                textTransform="uppercase"
-                letterSpacing="wide"
-                borderRadius={0}
-                border="2px solid"
-                borderColor="bauhaus.black"
-                _hover={{ bg: "gray.100" }}
-                onClick={() => switchChain({ chainId: TARGET_CHAIN_ID })}
-                leftIcon={
-                  <Image src="/images/base.svg" alt="Base" w="18px" h="18px" />
-                }
-              >
-                Switch to Base
-              </Button>
-            </HStack>
+            <SwitchToBaseBanner onSwitch={() => switchChain({ chainId: TARGET_CHAIN_ID })} />
           )}
 
           {/* Main Card */}

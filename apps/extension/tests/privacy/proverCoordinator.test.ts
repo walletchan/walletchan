@@ -1,3 +1,4 @@
+import { commitmentProof } from "./commitmentProofFixture";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -120,13 +121,7 @@ test("coordinator carries one validated commitment input through a nonce-bound w
         kind: "result",
         action: "prove-commitment",
         ok: true,
-        proof: {
-          pi_a: ["1", "2", "1"],
-          pi_b: [["3", "4"], ["5", "6"], ["1", "0"]],
-          pi_c: ["7", "8", "1"],
-          protocol: "groth16",
-          curve: "bn128",
-        },
+        proof: commitmentProof(),
         publicSignals: ["1", "2", "3", "4"],
         totalMs: 10,
       };
@@ -140,18 +135,16 @@ test("coordinator carries one validated commitment input through a nonce-bound w
   await assert.rejects(() => coordinator.proveCommitment({ ...input, secret: "0" }));
 });
 
-test("a requested proof gets one clean offscreen retry", async () => {
-  let requests = 0;
+function retryHarness() {
   let closes = 0;
   let uuids = 0;
-  const diagnostics: PrivacyProverDiagnosticEvent[] = [];
   const ids = [
     NONCE,
     REQUEST_ID,
     "22222222-2222-4222-8222-222222222222",
     "33333333-3333-4333-8333-333333333333",
   ];
-  const coordinator = createPrivacyProverCoordinator({
+  const dependencies = {
     getUrl: (path) => `chrome-extension://${EXTENSION_ID}/${path}`,
     available: () => true,
     listOffscreenDocumentUrls: async () => [],
@@ -159,6 +152,17 @@ test("a requested proof gets one clean offscreen retry", async () => {
     closeOffscreenDocument: async () => {
       closes += 1;
     },
+    randomUuid: () => ids[uuids++],
+  } satisfies Partial<PrivacyProverCoordinatorDependencies>;
+  return { ids, dependencies, closeCount: () => closes };
+}
+
+test("a requested proof gets one clean offscreen retry", async () => {
+  let requests = 0;
+  const diagnostics: PrivacyProverDiagnosticEvent[] = [];
+  const { ids, dependencies, closeCount } = retryHarness();
+  const coordinator = createPrivacyProverCoordinator({
+    ...dependencies,
     sendRuntimeMessage: async () => {
       requests += 1;
       const id = ids[requests === 1 ? 1 : 3];
@@ -178,18 +182,11 @@ test("a requested proof gets one clean offscreen retry", async () => {
         kind: "result",
         action: "prove-commitment",
         ok: true,
-        proof: {
-          pi_a: ["1", "2", "1"],
-          pi_b: [["3", "4"], ["5", "6"], ["1", "0"]],
-          pi_c: ["7", "8", "1"],
-          protocol: "groth16",
-          curve: "bn128",
-        },
+        proof: commitmentProof(),
         publicSignals: ["1", "2", "12", "34"],
         totalMs: 10,
       };
     },
-    randomUuid: () => ids[uuids++],
     onDiagnostic: (event) => diagnostics.push(event),
   });
 
@@ -201,7 +198,7 @@ test("a requested proof gets one clean offscreen retry", async () => {
   });
   assert.equal(result.ok, true);
   assert.equal(requests, 2);
-  assert.equal(closes, 2);
+  assert.equal(closeCount(), 2);
   assert.deepEqual(diagnostics, [
     { stage: "request-started", action: "prove-commitment", attempt: 1 },
     {
@@ -222,22 +219,9 @@ test("a requested proof gets one clean offscreen retry", async () => {
 
 test("worker timeout closes the offscreen document and leaves the queue retryable", async () => {
   let requests = 0;
-  let closes = 0;
-  let uuids = 0;
-  const ids = [
-    NONCE,
-    REQUEST_ID,
-    "22222222-2222-4222-8222-222222222222",
-    "33333333-3333-4333-8333-333333333333",
-  ];
+  const { ids, dependencies, closeCount } = retryHarness();
   const coordinator = createPrivacyProverCoordinator({
-    getUrl: (path) => `chrome-extension://${EXTENSION_ID}/${path}`,
-    available: () => true,
-    listOffscreenDocumentUrls: async () => [],
-    createOffscreenDocument: async () => {},
-    closeOffscreenDocument: async () => {
-      closes += 1;
-    },
+    ...dependencies,
     sendRuntimeMessage: async () => {
       requests += 1;
       if (requests === 1) return new Promise(() => {});
@@ -251,13 +235,12 @@ test("worker timeout closes the offscreen document and leaves the queue retryabl
         totalMs: 30,
       };
     },
-    randomUuid: () => ids[uuids++],
     timeoutMs: 5,
   });
 
   await assert.rejects(coordinator.runFixedSelfTest(), /bridge-timeout/);
-  assert.equal(closes, 1);
+  assert.equal(closeCount(), 1);
   assert.equal((await coordinator.runFixedSelfTest()).totalMs, 30);
   assert.equal(requests, 2);
-  assert.equal(closes, 2);
+  assert.equal(closeCount(), 2);
 });

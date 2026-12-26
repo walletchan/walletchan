@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { Box, Button, FormControl, FormLabel, Input, Text, VStack } from "@chakra-ui/react";
 import { LockIcon } from "@chakra-ui/icons";
 import PrivateKeyInput from "@/components/shared/PrivateKeyInput";
@@ -27,17 +27,10 @@ export function PrivateKeySetupStep({
   onProgressStepClick: (step: number) => void;
   onContinue: () => void;
 }) {
-  const [generatedBackupReady, setGeneratedBackupReady] = useState(true);
-  const canContinue = !!derivedAddress && generatedBackupReady;
+  const canContinue = !!derivedAddress;
   const guardedContinue = useCallback(() => {
     if (canContinue) onContinue();
   }, [canContinue, onContinue]);
-  const handleGeneratedBackupStateChange = useCallback(
-    (isGenerated: boolean, isConfirmed: boolean) => {
-      setGeneratedBackupReady(!isGenerated || isConfirmed);
-    },
-    [],
-  );
 
   return (
     <OnboardingCanvas
@@ -73,8 +66,6 @@ export function PrivateKeySetupStep({
             error={error}
             onClearError={onClearError}
             onContinue={guardedContinue}
-            requireGeneratedBackupConfirmation
-            onGeneratedBackupStateChange={handleGeneratedBackupStateChange}
             autoFocus
           />
         </Box>

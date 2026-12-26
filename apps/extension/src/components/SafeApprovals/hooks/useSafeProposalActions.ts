@@ -1,3 +1,4 @@
+import { sendSafeProposalMessage as send } from "@/components/SafeApprovals/safeProposalTransport";
 import { useCallback, useRef, useState } from "react";
 import type { SafeProposalRecord } from "@/chrome/safe/types";
 import type { GasOverrides } from "@/chrome/txHandlers";
@@ -10,16 +11,6 @@ import type {
 import { getSafeProposalDisplayActionKind } from "../safeProposalActionModel";
 
 type SafeProposalOperation = "approve" | "execute" | "signAndExecute" | "reject" | "secondary";
-
-function send<T>(message: Record<string, unknown>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage(message, (response: T) => {
-      const error = chrome.runtime.lastError;
-      if (error) reject(new Error(error.message));
-      else resolve(response);
-    });
-  });
-}
 
 export function useSafeProposalActions({
   proposal,

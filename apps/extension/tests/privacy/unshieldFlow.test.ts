@@ -441,20 +441,16 @@ test("receiver-paid confirmation recovery cannot cancel the live submission hand
     ),
   };
 
-  assert.equal(
-    isAbandonedPrivacyDirectUnshieldConfirmation(operation as any, false, 300_000),
-    false,
-  );
-  assert.equal(
-    isAbandonedPrivacyDirectUnshieldConfirmation(operation as any, false, 359_999),
-    false,
-  );
-  assert.equal(
-    isAbandonedPrivacyDirectUnshieldConfirmation(operation as any, true, 360_000),
-    false,
-  );
-  assert.equal(
-    isAbandonedPrivacyDirectUnshieldConfirmation(operation as any, false, 360_000),
-    true,
-  );
+  for (const [pending, now, expected] of [
+    [false, 300_000, false],
+    [false, 359_999, false],
+    [true, 360_000, false],
+    [false, 360_000, true],
+  ] as const) {
+    assert.equal(
+      isAbandonedPrivacyDirectUnshieldConfirmation(operation as any, pending, now),
+      expected,
+      `pending=${pending}, now=${now}`,
+    );
+  }
 });

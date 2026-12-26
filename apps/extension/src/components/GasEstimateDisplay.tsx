@@ -1,4 +1,3 @@
-import { formatCompactFee } from "@/lib/gasFormatUtils";
 import { useState, useEffect, useCallback, memo, useMemo } from "react";
 import {
   Box,
@@ -13,6 +12,10 @@ import { PendingTxRequest } from "@/chrome/requests/pendingTxStorage";
 import { GasEstimate, GasEstimateTier } from "@/chrome/gasEstimation";
 import { GasOverrides } from "@/chrome/txHandlers";
 import {
+  formatCompactFee,
+  weiToGweiStr,
+  gweiStrToWei,
+  deriveMaxFeeFromPriority,
   formatEth,
   formatEthCompact,
   formatGwei,
@@ -64,38 +67,6 @@ function GasRow({ label, value }: { label: string; value: string }) {
     </HStack>
   );
 }
-
-function weiToGweiStr(wei: string): string {
-  const gwei = Number(BigInt(wei)) / 1e9;
-  if (gwei === 0) return "0";
-  return gwei.toFixed(9).replace(/0+$/, "").replace(/\.$/, "");
-}
-
-
-function gweiStrToWei(gweiStr: string): string | null {
-  const val = Number(gweiStr);
-  if (isNaN(val) || val < 0) return null;
-  try {
-    const wei = BigInt(Math.round(val * 1e9));
-    return wei.toString();
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Compute Max Fee from a Priority Fee in the Custom-tier "linked" mode.
- *   maxFee = predictedNextBaseFee × 1.5 + priority
- * Mirrors the Standard-tier multiplier in feeEstimation.ts so toggling between
- * Standard ↔ Custom doesn't surprise the user with a different headroom.
- */
-function deriveMaxFeeFromPriority(
-  priorityWei: bigint,
-  predictedNextBaseFee: bigint,
-): bigint {
-  return (predictedNextBaseFee * 150n) / 100n + priorityWei;
-}
-
 
 function GasEstimateDisplay({
   txRequest,
@@ -696,13 +667,8 @@ function GasEstimateDisplay({
         nativeFee={formatCompactFee(displayCostWei, sym)}
         tier={showPicker ? tier : undefined}
         onToggle={() => {
-          if (expanded) {
-            setExpanded(false);
-            setCustomEditorOpen(false);
-          } else {
-            setCustomEditorOpen(false);
-            setExpanded(true);
-          }
+          setCustomEditorOpen(false);
+          setExpanded(!expanded);
         }}
         onClose={() => {
           setExpanded(false);
@@ -714,7 +680,6 @@ function GasEstimateDisplay({
         tiers={estimate.tiers}
         gasLimit={pickerGasLimit}
         nativePriceUsd={estimate.nativePriceUsd}
-        nativeCurrencySymbol={sym}
         selectedTier={tier}
         onTierChange={handleTierChange}
         customBadge={estimate.dappProvidedGas ? "Dapp suggested" : undefined}

@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { Hono } from "hono";
+import { readTextBounded } from "./readTextBounded.js";
 import type { SnapshotManager } from "./snapshotManager.js";
 import { normalizeLookupHostname } from "./validation.js";
 
@@ -7,31 +8,6 @@ import type { DirectoryManager } from "./directory/manager.js";
 import { registerSnapshotRoutes } from "./snapshotRoutes.js";
 
 const REQUEST_MAX_BYTES = 1_024;
-
-async function readTextBounded(
-  stream: ReadableStream<Uint8Array> | null,
-  maxBytes: number,
-): Promise<string> {
-  if (!stream) return "";
-  const reader = stream.getReader();
-  const decoder = new TextDecoder();
-  let total = 0;
-  let text = "";
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) return text + decoder.decode();
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel();
-        throw new RangeError("Body is too large");
-      }
-      text += decoder.decode(value, { stream: true });
-    }
-  } finally {
-    reader.releaseLock();
-  }
-}
 
 function secureEqual(value: string, expected: string): boolean {
   const left = Buffer.from(value);
@@ -97,6 +73,7 @@ export function createApp(
       const text = await readTextBounded(
         context.req.raw.body,
         REQUEST_MAX_BYTES,
+        () => new RangeError("Body is too large"),
       );
       body = JSON.parse(text);
     } catch (error) {

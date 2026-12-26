@@ -1,4 +1,4 @@
-import { handleUnlockWallet } from "../authHandlers";
+import { decryptAllKeysWithVaultKey, handleUnlockWallet } from "../authHandlers";
 import { hasEncryptedApiKey, loadDecryptedApiKey } from "../crypto";
 import {
   getCachedVaultKey,
@@ -26,10 +26,7 @@ export async function resolveLocalBatchPrivateKey(
 
   const cachedVaultKey = getCachedVaultKey();
   const vault = cachedVaultKey
-    ? await (async () => {
-        const { decryptAllKeysWithVaultKey } = await import("../authHandlers");
-        return decryptAllKeysWithVaultKey(cachedVaultKey);
-      })()
+    ? await decryptAllKeysWithVaultKey(cachedVaultKey)
     : await decryptAllKeys(password);
   if (!vault) return { ok: false, error: "Invalid password" };
   setCachedVault(vault);

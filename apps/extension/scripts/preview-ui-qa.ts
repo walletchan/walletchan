@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, type Browser, type Page } from "@playwright/test";
 import { createServer, type Server } from "node:http";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -15,10 +15,9 @@ import type {
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const APP_DIR = path.resolve(SCRIPT_DIR, "..");
-const OUTPUT_DIR = path.resolve(
+const outputRoot = path.resolve(
   process.env.PREVIEW_QA_OUTPUT || path.join(APP_DIR, "preview-qa"),
 );
-const SCREENSHOT_DIR = path.join(OUTPUT_DIR, "screenshots");
 const EXTERNAL_BASE_URL = process.env.PREVIEW_QA_BASE_URL;
 const BASE_URL = EXTERNAL_BASE_URL || "http://127.0.0.1:4318";
 const MODE = process.env.PREVIEW_QA_MODE === "full" ? "full" : "smoke";
@@ -270,7 +269,6 @@ async function startPreviewServer(): Promise<Server | null> {
   }
 
   const buildDir = path.join(APP_DIR, "preview-build");
-  const fallbackPath = path.join(buildDir, "preview.html");
   const server = createServer(async (request, response) => {
     try {
       const pathname = decodeURIComponent(
@@ -281,7 +279,7 @@ async function startPreviewServer(): Promise<Server | null> {
         ? "preview.html"
         : pathname.replace(/^\/+/, "");
       const filePath = path.resolve(buildDir, relativePath);
-      if (!filePath.startsWith(`${buildDir}${path.sep}`) && filePath !== fallbackPath) {
+      if (!filePath.startsWith(`${buildDir}${path.sep}`)) {
         response.writeHead(403).end("Forbidden");
         return;
       }
@@ -361,7 +359,7 @@ async function inspectPage(page: Page) {
   });
 }
 
-async function runCase(browser: Browser, item: QaCase): Promise<QaResult> {
+async function runCase(browser: Browser, item: QaCase, outputDir: string): Promise<QaResult> {
   const startedAt = Date.now();
   const frame = FRAMES[item.frame];
   const context = await browser.newContext({
@@ -452,7 +450,7 @@ async function runCase(browser: Browser, item: QaCase): Promise<QaResult> {
       const relativePath = path.join("screenshots", `${id}.png`);
       screenshotPath = relativePath;
       await page.screenshot({
-        path: path.join(OUTPUT_DIR, relativePath),
+        path: path.join(outputDir, relativePath),
         fullPage: false,
         animations: "disabled",
       });
@@ -566,14 +564,15 @@ async function main() {
   if (!cases.length) {
     throw new Error(`No preview QA cases matched PREVIEW_QA_ROUTE=${routeFilter}`);
   }
-  await rm(OUTPUT_DIR, { recursive: true, force: true });
-  await mkdir(SCREENSHOT_DIR, { recursive: true });
+  await mkdir(outputRoot, { recursive: true });
+  const outputDir = await mkdtemp(path.join(outputRoot, "run-"));
+  await mkdir(path.join(outputDir, "screenshots"));
 
   const server = await startPreviewServer();
   let browser: Browser | null = null;
   try {
     browser = await chromium.launch({ headless: true });
-    const results = await runPool(cases, WORKERS, (item) => runCase(browser!, item));
+    const results = await runPool(cases, WORKERS, (item) => runCase(browser!, item, outputDir));
     const generatedAt = new Date().toISOString();
     const report = {
       generatedAt,
@@ -585,19 +584,19 @@ async function main() {
       results,
     };
     await writeFile(
-      path.join(OUTPUT_DIR, "index.json"),
+      path.join(outputDir, "index.json"),
       `${JSON.stringify(report, null, 2)}\n`,
       "utf8",
     );
     await writeFile(
-      path.join(OUTPUT_DIR, "index.html"),
+      path.join(outputDir, "index.html"),
       buildHtmlIndex(results, generatedAt),
       "utf8",
     );
 
     const failed = results.filter((result) => result.failures.length);
     console.log(
-      `Preview QA: ${results.length - failed.length}/${results.length} states passed. Report: ${path.join(OUTPUT_DIR, "index.html")}`,
+      `Preview QA: ${results.length - failed.length}/${results.length} states passed. Report: ${path.join(outputDir, "index.html")}`,
     );
     for (const result of failed) {
       console.error(`- ${result.id}: ${result.failures.join("; ")}`);

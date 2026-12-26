@@ -1,3 +1,4 @@
+import { isNativeToken } from "./catalogTransforms";
 import { erc20Abi, formatUnits, type Address, type PublicClient } from "viem";
 import type { PortfolioToken } from "./api";
 
@@ -41,10 +42,7 @@ export async function fetchSingleBalanceDirectly(
   address: Address,
 ): Promise<boolean> {
   try {
-    const isNative =
-      token.contractAddress === "native" ||
-      token.contractAddress === "0x0000000000000000000000000000000000000000";
-    const rawBalance = isNative
+    const rawBalance = isNativeToken(token)
       ? await client.getBalance({ address })
       : await client.readContract({
           address: token.contractAddress as Address,

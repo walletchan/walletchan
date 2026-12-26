@@ -1,6 +1,6 @@
 import { isSafeRpcForwardingMethod } from "../../network/safeRpcForwarding";
 import { makeProviderError } from "../errors";
-import { pendingRpcCallbacks } from "./pendingRequests";
+import { pendingRpcCallbacks, scheduleQueryTimeout } from "./pendingRequests";
 
 export function requestRpcThroughContentScript(
   method: string,
@@ -18,10 +18,6 @@ export function requestRpcThroughContentScript(
     const id = crypto.randomUUID();
     pendingRpcCallbacks.set(id, { resolve, reject });
     window.postMessage({ type: "i_rpcRequest", msg: { id, method, params } }, "*");
-    setTimeout(() => {
-      if (!pendingRpcCallbacks.has(id)) return;
-      pendingRpcCallbacks.delete(id);
-      reject(makeProviderError("RPC request timeout"));
-    }, 30_000);
+    scheduleQueryTimeout(pendingRpcCallbacks, id, reject, "RPC request", 30_000);
   });
 }

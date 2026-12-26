@@ -10,16 +10,7 @@ import { verifySafeOnchainState } from "./onchainState";
 import { reconcileSafeProposalNonceQueue } from "./proposalNonceReconciliation";
 import type { SafeAccountRecord, SafeChainSnapshot } from "./types";
 
-type RefreshDependencies = {
-  discoverNewSafeDeployments: typeof discoverNewSafeDeployments;
-  getAccounts: typeof getAccounts;
-  getSafeAccountRecord: typeof getSafeAccountRecord;
-  importVerifiedSafeAccount: typeof importVerifiedSafeAccount;
-  verifySafeOnchainState: typeof verifySafeOnchainState;
-  reconcileSafeProposalNonceQueue: typeof reconcileSafeProposalNonceQueue;
-};
-
-const production: RefreshDependencies = {
+const production = {
   discoverNewSafeDeployments,
   getAccounts,
   getSafeAccountRecord,
@@ -27,6 +18,8 @@ const production: RefreshDependencies = {
   verifySafeOnchainState,
   reconcileSafeProposalNonceQueue,
 };
+
+type RefreshDependencies = typeof production;
 
 export interface SafeAccountRefreshResult {
   record: SafeAccountRecord;

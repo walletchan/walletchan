@@ -14,3 +14,18 @@ export function providerOrigin(): string {
 export function providerRequestId(): string {
   return (viewer ? viewer.documentId + "_" : "") + crypto.randomUUID();
 }
+
+export function post(type: string, msg: Record<string, unknown>): void {
+  window.postMessage({ type, msg }, "*");
+}
+
+export function providerTransaction(message: Record<string, unknown>) {
+  const { from, to, data, value, chainId, gas, gasPrice, maxFeePerGas, maxPriorityFeePerGas } = message;
+  return {
+    from, to, data, value, chainId,
+    ...(gas ? { gas } : {}),
+    ...(gasPrice ? { gasPrice } : {}),
+    ...(maxFeePerGas ? { maxFeePerGas } : {}),
+    ...(maxPriorityFeePerGas ? { maxPriorityFeePerGas } : {}),
+  };
+}

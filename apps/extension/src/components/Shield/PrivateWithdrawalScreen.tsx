@@ -43,20 +43,6 @@ interface PrivateWithdrawalScreenProps {
   onUnshieldSubmitted?: (operation: UnshieldOperation) => void;
 }
 
-type PrivacySigningAccount = PrivacyPoolsMutationAccount;
-
-function isRecoveryCapableAccount(
-  account: Account,
-): account is PrivacySigningAccount {
-  return isPrivacyPoolsMutationAccount(account);
-}
-
-function isSigningAccount(
-  account: Account,
-): account is PrivacySigningAccount {
-  return isRecoveryCapableAccount(account);
-}
-
 /** Relayed Unshield flow with contextual public recovery. */
 export default function PrivateWithdrawalScreen({
   onBack,
@@ -103,7 +89,7 @@ export default function PrivateWithdrawalScreen({
     onAuthRequired: markAuthRequired,
   });
   const directRecipientAccount = recipientState.resolvedAddress
-    ? accounts.filter(isSigningAccount).find((candidate) =>
+    ? accounts.filter(isPrivacyPoolsMutationAccount).find((candidate) =>
         candidate.address.toLowerCase() === recipientState.resolvedAddress?.toLowerCase()
       ) ?? null
     : null;
@@ -139,7 +125,7 @@ export default function PrivateWithdrawalScreen({
   const preferredRecoveryAccount = account &&
       isPrivacyPoolsMutationAccountType(account.type)
     ? account
-    : accounts.find(isRecoveryCapableAccount) ?? null;
+    : accounts.find(isPrivacyPoolsMutationAccount) ?? null;
   const publicWithdrawalOffer = getPublicWithdrawalOffer({
     account: preferredRecoveryAccount,
     recoverableBalanceWei: activity.portfolio.recoverableBalanceWei,
@@ -162,11 +148,11 @@ export default function PrivateWithdrawalScreen({
       ...(publicWithdrawalOffer ? [publicWithdrawalOffer.accountAddress] : [])],
   });
   const depositAccount = publicWithdrawalOffer
-    ? accounts.find((candidate): candidate is PrivacySigningAccount =>
+    ? accounts.find((candidate): candidate is PrivacyPoolsMutationAccount =>
         candidate.id === publicWithdrawalOffer.accountId &&
         candidate.address.toLowerCase() === publicWithdrawalOffer.accountAddress.toLowerCase() &&
         candidate.type === publicWithdrawalOffer.accountType &&
-        isRecoveryCapableAccount(candidate)
+        isPrivacyPoolsMutationAccount(candidate)
       ) ?? null
     : null;
   const recoveryDisplayName = depositAccount
@@ -181,11 +167,11 @@ export default function PrivateWithdrawalScreen({
 
   if (publicRecovery.previews.length > 0) {
     const reviewOptions = publicRecovery.previews.map((preview) => {
-      const optionAccount = accounts.find((candidate): candidate is PrivacySigningAccount =>
+      const optionAccount = accounts.find((candidate): candidate is PrivacyPoolsMutationAccount =>
         candidate.id === preview.accountId &&
         candidate.address.toLowerCase() === preview.accountAddress.toLowerCase() &&
         candidate.type === preview.accountType &&
-        isRecoveryCapableAccount(candidate)
+        isPrivacyPoolsMutationAccount(candidate)
       ) ?? null;
       return {
         preview,
@@ -214,11 +200,11 @@ export default function PrivateWithdrawalScreen({
         onRecover={(previews) => {
           const preview = previews[0];
           if (!preview) return;
-          const signer = accounts.find((candidate): candidate is PrivacySigningAccount =>
+          const signer = accounts.find((candidate): candidate is PrivacyPoolsMutationAccount =>
             candidate.id === preview.accountId &&
             candidate.address.toLowerCase() === preview.accountAddress.toLowerCase() &&
             candidate.type === preview.accountType &&
-            isRecoveryCapableAccount(candidate)
+            isPrivacyPoolsMutationAccount(candidate)
           ) ?? null;
           publicRecovery.prepare(signer, previews);
         }}

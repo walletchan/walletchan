@@ -18,15 +18,7 @@ import { Plus, Minus } from "lucide-react";
 import { Navigation } from "../../components/Navigation";
 import AddItemForm from "./AddItemForm";
 import RoadmapItemCard from "./RoadmapItemCard";
-
-interface RoadmapItem {
-  _id: string;
-  title: string;
-  description?: string;
-  status: "done" | "in-progress" | "planned" | "idea";
-  category?: string;
-  order: number;
-}
+import type { RoadmapItem } from "../roadmap";
 
 export default function RoadmapAdminContent() {
   const toast = useToast();
@@ -162,6 +154,19 @@ export default function RoadmapAdminContent() {
     }
   }, [isConnected]);
 
+  const writeRoadmap = useCallback(
+    async (path: "/api/roadmap" | "/api/roadmap/reorder", method: "POST" | "PUT" | "DELETE", body: string) => {
+      const send = (headers: ReturnType<typeof getAuthHeaders>) =>
+        fetch(path, { method, headers: { "Content-Type": "application/json", ...headers }, body });
+      const response = await send(getAuthHeaders());
+      if (response.status === 401 && await handleAuthError(response.status)) {
+        return send(getFreshAuthHeaders());
+      }
+      return response;
+    },
+    [getAuthHeaders, getFreshAuthHeaders, handleAuthError]
+  );
+
   const handleAdd = useCallback(
     async (newItem: {
       title: string;
@@ -170,26 +175,12 @@ export default function RoadmapAdminContent() {
       category: string;
     }) => {
       const body = JSON.stringify(newItem);
-      let res = await fetch("/api/roadmap", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
-        body,
-      });
-      if (!res.ok && res.status === 401) {
-        const reauthOk = await handleAuthError(res.status);
-        if (reauthOk) {
-          res = await fetch("/api/roadmap", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", ...getFreshAuthHeaders() },
-            body,
-          });
-        }
-      }
+      const res = await writeRoadmap("/api/roadmap", "POST", body);
       if (!res.ok) throw new Error("Failed to add item");
       await fetchItems();
       setShowAddForm(false);
     },
-    [getAuthHeaders, getFreshAuthHeaders, fetchItems, handleAuthError]
+    [writeRoadmap, fetchItems]
   );
 
   const handleUpdate = useCallback(
@@ -201,49 +192,21 @@ export default function RoadmapAdminContent() {
         status: item.status,
         category: item.category,
       });
-      let res = await fetch("/api/roadmap", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
-        body,
-      });
-      if (!res.ok && res.status === 401) {
-        const reauthOk = await handleAuthError(res.status);
-        if (reauthOk) {
-          res = await fetch("/api/roadmap", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json", ...getFreshAuthHeaders() },
-            body,
-          });
-        }
-      }
+      const res = await writeRoadmap("/api/roadmap", "PUT", body);
       if (!res.ok) throw new Error("Failed to update item");
       await fetchItems();
     },
-    [getAuthHeaders, getFreshAuthHeaders, fetchItems, handleAuthError]
+    [writeRoadmap, fetchItems]
   );
 
   const handleDelete = useCallback(
     async (id: string) => {
       const body = JSON.stringify({ id });
-      let res = await fetch("/api/roadmap", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
-        body,
-      });
-      if (!res.ok && res.status === 401) {
-        const reauthOk = await handleAuthError(res.status);
-        if (reauthOk) {
-          res = await fetch("/api/roadmap", {
-            method: "DELETE",
-            headers: { "Content-Type": "application/json", ...getFreshAuthHeaders() },
-            body,
-          });
-        }
-      }
+      const res = await writeRoadmap("/api/roadmap", "DELETE", body);
       if (!res.ok) throw new Error("Failed to delete item");
       await fetchItems();
     },
-    [getAuthHeaders, getFreshAuthHeaders, fetchItems, handleAuthError]
+    [writeRoadmap, fetchItems]
   );
 
   const handleMove = useCallback(
@@ -265,24 +228,10 @@ export default function RoadmapAdminContent() {
       setItems(newItems);
 
       const body = JSON.stringify({ items: reorderPayload });
-      let res = await fetch("/api/roadmap/reorder", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
-        body,
-      });
-      if (!res.ok && res.status === 401) {
-        const reauthOk = await handleAuthError(res.status);
-        if (reauthOk) {
-          res = await fetch("/api/roadmap/reorder", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json", ...getFreshAuthHeaders() },
-            body,
-          });
-        }
-      }
+      const res = await writeRoadmap("/api/roadmap/reorder", "PUT", body);
       if (!res.ok) await fetchItems();
     },
-    [items, getAuthHeaders, getFreshAuthHeaders, fetchItems, handleAuthError]
+    [items, writeRoadmap, fetchItems]
   );
 
   // Not connected

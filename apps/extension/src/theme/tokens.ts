@@ -13,7 +13,6 @@ export type * from "./legacyTokenTypes";
  * language without modification.
  */
 
-import type { ComponentType } from "react";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Identity
@@ -290,32 +289,9 @@ export interface ThemeDecorators {
   cardCorner?: CardCornerStyle;
   /** Style of divider lines */
   dividerStyle?: DividerStyle;
-  /** Optional theme-supplied loader (e.g. ShapesLoader replacement) */
-  shapesLogo?: ComponentType<{ size?: number }>;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Legacy aliases — preserves the existing `bauhaus.*`, `bg.*`, `text.*`,
-// `border.*`, `primary.*`, `success.*`, `warning.*`, `error.*`, `info.*`
-// color tokens that 60+ files reference today.
-//
-// Phase 1 introduced these so the migration could land incrementally without
-// breaking unmigrated screens. By Phase 13, components no longer reference
-// `bauhaus.*` (the saturated color names), but `text.*` remains in active
-// use across 600+ sites.
-//
-// **Decision (Phase 13):** keep `text.*` as a permanent compat layer alias
-// for `fg.*`. Renaming all 600+ references to `fg.primary` / `fg.secondary`
-// / `fg.tertiary` would be high-churn, low-value sed work that adds no
-// expressive power — the legacy block already maps `text.*` to the active
-// theme's `fg.*` colors at zero cost. New code should still prefer `fg.*`
-// (it's the intent name), but existing `text.*` usage is fine to leave.
-//
-// The other legacy slots (`bg.*`, `bauhaus.*`, `primary.*`, `success.*`,
-// `warning.*`, `error.*`, `info.*`) are eligible for removal if all
-// references migrate to intent tokens; they're unused in component code as
-// of Phase 13 except for `bg.muted` (button hover bg) and `border.subtle`.
-// ─────────────────────────────────────────────────────────────────────────────
+// Keep text.* as a permanent alias for fg.*. Prefer fg.* in new code.
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Top-level ThemeTokens shape

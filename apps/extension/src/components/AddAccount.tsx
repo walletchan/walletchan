@@ -58,8 +58,6 @@ interface AddAccountProps {
   onOpenBiometricSettings: () => void;
 }
 
-
-
 function AddAccount({
   onBack,
   onAccountAdded,
@@ -76,7 +74,6 @@ function AddAccount({
   const [bankrApiKey, setBankrApiKey] = useState("");
   const [showBankrApiKey, setShowBankrApiKey] = useState(false);
   const [impersonatorAddress, setImpersonatorAddress] = useState("");
-  const [hasBankrAccount, setHasBankrAccount] = useState(false);
   const [seedGroups, setSeedGroups] = useState<SeedGroupSummary[]>([]);
   const [allAccounts, setAllAccounts] = useState<Account[]>([]);
   const [showSeedSetup, setShowSeedSetup] = useState(false);
@@ -114,7 +111,6 @@ function AddAccount({
       (accounts: Account[]) => {
         const list = accounts || [];
         setAllAccounts(list);
-        setHasBankrAccount(list.some((a) => a.type === "bankr"));
       },
     );
     chrome.runtime.sendMessage(
@@ -209,14 +205,12 @@ function AddAccount({
           setErrors({
             privateKey: "Confirm that you saved the generated private key",
           });
-          setIsSubmitting(false);
           return;
         }
         // Validate private key
         const result = validateAndDeriveAddress(privateKey);
         if (!result.valid || !result.address || !result.normalizedKey) {
           setErrors({ privateKey: result.error || "Invalid private key" });
-          setIsSubmitting(false);
           return;
         }
 
@@ -238,7 +232,6 @@ function AddAccount({
 
         if (!response.success || !response.account) {
           setErrors({ privateKey: response.error || "Failed to add account" });
-          setIsSubmitting(false);
           return;
         }
 
@@ -254,13 +247,11 @@ function AddAccount({
         // Impersonator (view-only) account
         if (!impersonatorAddress.trim()) {
           setErrors({ impersonatorAddress: "Address or name is required" });
-          setIsSubmitting(false);
           return;
         }
 
         if (!impersonatorIsValid || !impersonatorResolvedAddress) {
           setErrors({ impersonatorAddress: impersonatorResolverError || "Invalid address or name" });
-          setIsSubmitting(false);
           return;
         }
 
@@ -288,7 +279,6 @@ function AddAccount({
           setErrors({
             impersonatorAddress: response.error || "Failed to add account",
           });
-          setIsSubmitting(false);
           return;
         }
 
@@ -303,19 +293,16 @@ function AddAccount({
         // Bankr account
         if (!bankrApiKey.trim()) {
           setErrors({ bankrApiKey: "API key is required" });
-          setIsSubmitting(false);
           return;
         }
 
         if (!bankrAddress.trim()) {
           setErrors({ bankrAddress: "Address is required" });
-          setIsSubmitting(false);
           return;
         }
 
         if (!isAddress(bankrAddress.trim())) {
           setErrors({ bankrAddress: "Invalid Ethereum address" });
-          setIsSubmitting(false);
           return;
         }
 
@@ -336,7 +323,6 @@ function AddAccount({
           setErrors({
             bankrAddress: response.error || "Failed to add account",
           });
-          setIsSubmitting(false);
           return;
         }
 
@@ -385,7 +371,6 @@ function AddAccount({
       });
 
       if (!response.success || !response.account) {
-        setIsSubmitting(false);
         throw new Error(response.error || "Failed to add accounts");
       }
 
@@ -399,11 +384,9 @@ function AddAccount({
         status: "success",
         duration: 2000,
       });
-      setIsSubmitting(false);
       onAccountAdded(response.account);
-    } catch (error) {
+    } finally {
       setIsSubmitting(false);
-      throw error;
     }
   };
 
@@ -447,7 +430,7 @@ function AddAccount({
   if (!accountType) {
     return (
       <AddAccountTypeSelectionScreen
-        hasBankrAccount={hasBankrAccount}
+        hasBankrAccount={allAccounts.some((account) => account.type === "bankr")}
         seedGroups={seedGroups.map(group => ({
           ...group,
           safeBunkerCount: allAccounts.filter(account => account.type === "safeBunker" && account.seedGroupId === group.id).length,

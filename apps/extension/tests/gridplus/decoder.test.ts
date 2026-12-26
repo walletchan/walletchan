@@ -5,9 +5,7 @@ import * as viem from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import * as viemUtils from "viem/utils";
 import * as viemActions from "viem/actions";
-import { readFile } from "node:fs/promises";
-import { runInNewContext } from "node:vm";
-import ts from "typescript";
+import { loadModule } from "./loadModule";
 import * as executionPolicy from "../../src/chrome/gridplus/executionPolicy";
 import * as authorization from "../../src/chrome/gridplus/authorization";
 import { reviewDeviceCall } from "../../src/chrome/gridplus/deviceReview";
@@ -109,13 +107,8 @@ test("ABI lookup preserves authority and allows raw calldata only when metadata 
         return scenario === "unavailable" ? undefined : { abi: abi[0] };
       }, args[4]) },
   };
-  const source = await readFile(new URL("../../src/chrome/gridplus/signing.ts", import.meta.url), "utf8");
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} as any };
-  runInNewContext(`(function(require,module,exports) { ${code}\n})`)((name: string) => {
-    assert.ok(mocks[name], `unexpected dependency ${name}`); return mocks[name];
-  }, module, module.exports);
-  const pending = module.exports.signAndBroadcastGridPlusTransaction({ account: { address: to }, tx: { from: to, chainId: 1, to, data, nonce: 0 } });
+  const loaded = await loadModule("../../src/chrome/gridplus/signing.ts", mocks);
+  const pending = loaded.signAndBroadcastGridPlusTransaction({ account: { address: to }, tx: { from: to, chainId: 1, to, data, nonce: 0 } });
   await started;
   revoked = scenario === "revoked";
   finishLookup(scenario === "unavailable" ? {} : { abi });

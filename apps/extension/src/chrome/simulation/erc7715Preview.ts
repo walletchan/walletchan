@@ -158,14 +158,9 @@ function addTokenDelta(
   token: Address,
   delta: bigint,
 ) {
-  if (delta === 0n) return;
   const key = token.toLowerCase();
   const existing = tokenDeltas.get(key);
   const nextDelta = (existing?.delta ?? 0n) + delta;
-  if (nextDelta === 0n) {
-    tokenDeltas.delete(key);
-    return;
-  }
   tokenDeltas.set(key, { token: existing?.token ?? token, delta: nextDelta });
 }
 

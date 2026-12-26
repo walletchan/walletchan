@@ -42,7 +42,6 @@ import { previewSeedAddresses } from "../../mnemonic/addressPreview";
 import { generateNewMnemonic } from "../../mnemonic/derivation";
 import { getPendingSignatureRequestById } from "../../requests/pendingSignatureStorage";
 import {
-  getAutoLockTimeout,
   getCachedApiKey,
   getCachedPassword,
   getCachedVaultKey,
@@ -141,7 +140,6 @@ export function composeAccountRoutes(pending: PendingResolutionComposition) {
       getSeedGroups,
       renameSeedGroup,
       getCachedPassword,
-      getAutoLockTimeout,
       tryRestoreSession,
       getCachedVaultKey,
       handleAddPrivateKeyAccount,

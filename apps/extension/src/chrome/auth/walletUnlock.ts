@@ -89,7 +89,6 @@ async function unlockWithVaultKeySystem(
   let passwordType: PasswordType = "master";
   if (masterResult) {
     vaultKeyBytes = masterResult;
-    passwordType = "master";
   } else if (agentResult) {
     vaultKeyBytes = agentResult;
     passwordType = "agent";

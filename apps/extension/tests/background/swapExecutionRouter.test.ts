@@ -1,3 +1,4 @@
+import { captureRoute } from "./responseCapture";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -11,21 +12,10 @@ function dispatch(
   deps: BackgroundSwapExecutionDependencies,
   message: Record<string, unknown>,
 ): Promise<{ response: any; route: any }> {
-  return new Promise((resolve) => {
-    const router = createBackgroundSwapExecutionMessageRouter(deps);
-    let route: any;
-    route = router(message, (response) => {
-      queueMicrotask(() => resolve({ response, route }));
-    });
-  });
-}
-
-test("swap execution declares one unique route set", () => {
-  assert.equal(
-    new Set(BACKGROUND_SWAP_EXECUTION_MESSAGE_TYPES).size,
-    BACKGROUND_SWAP_EXECUTION_MESSAGE_TYPES.length,
+  return captureRoute((respond) =>
+    createBackgroundSwapExecutionMessageRouter(deps)(message, respond),
   );
-});
+}
 
 test("all swap paths enter the reset barrier before exact account-bound execution", async () => {
   const events: unknown[][] = [];

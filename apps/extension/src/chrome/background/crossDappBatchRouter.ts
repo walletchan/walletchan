@@ -1,4 +1,5 @@
 /** Trusted-UI assembly and decision transport for the active cross-dapp batch. */
+import { errorMessage } from "./routerResponses";
 import { crossDappFeePaymentArgs } from "./crossDappBatchRouterSupport";
 export const BACKGROUND_CROSS_DAPP_BATCH_MESSAGE_TYPES = [
   "addToCrossDappBatch",
@@ -32,8 +33,33 @@ const HANDLED_ASYNC: BackgroundCrossDappBatchRouteResult = {
   handled: true,
   keepChannelOpen: true,
 };
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
+function moveToActiveBatch(
+  options: {
+    family: "transaction" | "batchTransaction";
+    requestId: string;
+    resolve: () => Promise<any>;
+    fallback: string;
+  },
+  dependencies: BackgroundCrossDappBatchDependencies,
+  sendResponse: (response?: any) => void,
+): void {
+  dependencies
+    .runPendingRequestResolutions({
+      requests: [
+        { family: options.family, requestId: options.requestId, action: "move" },
+        { family: "crossDappBatch", requestId: "active", action: "move" },
+      ],
+      resolve: options.resolve,
+      conflictResult: (_family: unknown, _requestId: unknown, action: unknown) =>
+        dependencies.pendingResolutionConflict(action),
+    })
+    .then(sendResponse)
+    .catch((error) =>
+      sendResponse({
+        success: false,
+        error: errorMessage(error, options.fallback),
+      }),
+    );
 }
 
 function resolveActiveBatch(
@@ -72,44 +98,24 @@ export function createBackgroundCrossDappBatchMessageRouter(
     switch (message?.type) {
       case "addToCrossDappBatch": {
         const txId = typeof message.txId === "string" ? message.txId : "";
-        dependencies
-          .runPendingRequestResolutions({
-            requests: [
-              { family: "transaction", requestId: txId, action: "move" },
-              {
-                family: "crossDappBatch",
-                requestId: "active",
-                action: "move",
-              },
-            ],
+        moveToActiveBatch(
+          {
+            family: "transaction",
+            requestId: txId,
             resolve: () => dependencies.handleAddToCrossDappBatch(txId),
-            conflictResult: (_family: any, _requestId: any, action: any) =>
-              dependencies.pendingResolutionConflict(action),
-          })
-          .then(sendResponse)
-          .catch((error) =>
-            sendResponse({
-              success: false,
-              error: errorMessage(
-                error,
-                "Failed to add transaction to batch",
-              ),
-            }),
-          );
+            fallback: "Failed to add transaction to batch",
+          },
+          dependencies,
+          sendResponse,
+        );
         return HANDLED_ASYNC;
       }
       case "addApprovalRevokeToTransactionBatch": {
         const txId = typeof message.txId === "string" ? message.txId : "";
-        dependencies
-          .runPendingRequestResolutions({
-            requests: [
-              { family: "transaction", requestId: txId, action: "move" },
-              {
-                family: "crossDappBatch",
-                requestId: "active",
-                action: "move",
-              },
-            ],
+        moveToActiveBatch(
+          {
+            family: "transaction",
+            requestId: txId,
             resolve: async () => {
               const targets = await dependencies.resolveApprovalCleanupEvidence({
                 ref: { family: "transaction", requestId: txId },
@@ -121,50 +127,27 @@ export function createBackgroundCrossDappBatchMessageRouter(
                 targets,
               );
             },
-            conflictResult: (_family: any, _requestId: any, action: any) =>
-              dependencies.pendingResolutionConflict(action),
-          })
-          .then(sendResponse)
-          .catch((error) =>
-            sendResponse({
-              success: false,
-              error: errorMessage(
-                error,
-                "Failed to add approval cleanup",
-              ),
-            }),
-          );
+            fallback: "Failed to add approval cleanup",
+          },
+          dependencies,
+          sendResponse,
+        );
         return HANDLED_ASYNC;
       }
       case "addCallsToCrossDappBatch": {
         const bundleId =
           typeof message.bundleId === "string" ? message.bundleId : "";
-        dependencies
-          .runPendingRequestResolutions({
-            requests: [
-              {
-                family: "batchTransaction",
-                requestId: bundleId,
-                action: "move",
-              },
-              {
-                family: "crossDappBatch",
-                requestId: "active",
-                action: "move",
-              },
-            ],
+        moveToActiveBatch(
+          {
+            family: "batchTransaction",
+            requestId: bundleId,
             resolve: () =>
               dependencies.handleAddCallsToCrossDappBatch(bundleId),
-            conflictResult: (_family: any, _requestId: any, action: any) =>
-              dependencies.pendingResolutionConflict(action),
-          })
-          .then(sendResponse)
-          .catch((error) =>
-            sendResponse({
-              success: false,
-              error: errorMessage(error, "Failed to add calls to batch"),
-            }),
-          );
+            fallback: "Failed to add calls to batch",
+          },
+          dependencies,
+          sendResponse,
+        );
         return HANDLED_ASYNC;
       }
       case "removeFromCrossDappBatch":

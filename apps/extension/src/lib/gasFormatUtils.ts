@@ -1,3 +1,4 @@
+import { formatEther } from "viem";
 import { appendTokenSymbol, formatTokenBaseUnits } from "./tokenAmountFormat";
 
 /**
@@ -14,16 +15,7 @@ export function formatEth(wei: string, symbol = "ETH"): string {
 
 /** Exact native-token amount without floating-point conversion. */
 export function formatEthExact(wei: string, symbol = "ETH"): string {
-  const raw = BigInt(wei);
-  const negative = raw < 0n;
-  const absolute = negative ? -raw : raw;
-  const whole = absolute / 10n ** 18n;
-  const fraction = (absolute % 10n ** 18n)
-    .toString()
-    .padStart(18, "0")
-    .replace(/0+$/, "");
-  const amount = fraction ? `${whole}.${fraction}` : whole.toString();
-  return `${negative ? "-" : ""}${amount} ${symbol}`;
+  return `${formatEther(BigInt(wei))} ${symbol}`;
 }
 
 /**
@@ -113,4 +105,34 @@ export function formatCompactFee(wei: string, symbol: string): string {
     useGrouping: false,
   });
   return `${amount} ${symbol}`;
+}
+
+export function weiToGweiStr(wei: string): string {
+  const gwei = Number(BigInt(wei)) / 1e9;
+  if (gwei === 0) return "0";
+  return gwei.toFixed(9).replace(/0+$/, "").replace(/\.$/, "");
+}
+
+export function gweiStrToWei(gweiStr: string): string | null {
+  const val = Number(gweiStr);
+  if (isNaN(val) || val < 0) return null;
+  try {
+    const wei = BigInt(Math.round(val * 1e9));
+    return wei.toString();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Compute Max Fee from a Priority Fee in the Custom-tier "linked" mode.
+ *   maxFee = predictedNextBaseFee × 1.5 + priority
+ * Mirrors the Standard-tier multiplier in feeEstimation.ts so toggling between
+ * Standard ↔ Custom doesn't surprise the user with a different headroom.
+ */
+export function deriveMaxFeeFromPriority(
+  priorityWei: bigint,
+  predictedNextBaseFee: bigint,
+): bigint {
+  return (predictedNextBaseFee * 150n) / 100n + priorityWei;
 }

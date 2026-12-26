@@ -1,3 +1,4 @@
+import { concatHex, stringToHex, toHex } from "viem";
 import { applyCowSignatureScenario } from "./cowOrderFixtures";
 import type { Account as AnyAccount } from "@/chrome/types";
 type Account = Exclude<AnyAccount, { type: "safeBunker" }>;
@@ -106,14 +107,6 @@ const previewPermissionStart = Math.floor(PREVIEW_EPOCH_MS / 1000);
 const previewPermissionExpiry = previewPermissionStart + 3600;
 const previewPermissionAmount = 1_000_000_000_000_000n;
 
-function fixedWidthHex(value: bigint | number, bytes: number): `0x${string}` {
-  return `0x${BigInt(value).toString(16).padStart(bytes * 2, "0")}`;
-}
-
-function concatHex(parts: `0x${string}`[]): `0x${string}` {
-  return `0x${parts.map((part) => part.slice(2)).join("")}`;
-}
-
 export function toAccount(wallet: PreviewWallet): Account {
   const base = {
     id: wallet.accountId,
@@ -205,12 +198,6 @@ export function createPreviewSignatureRequest(
   };
 }
 
-function utf8ToHex(value: string): `0x${string}` {
-  return `0x${Array.from(new TextEncoder().encode(value), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("")}`;
-}
-
 export function createPreviewSignatureScenario(
   walletType: PreviewWalletType,
   scenario: string,
@@ -287,7 +274,7 @@ export function createPreviewSignatureScenario(
       senderOrigin: "https://wallet.bankr.bot",
       signature: {
         method: "personal_sign",
-        params: [utf8ToHex(message), wallet.address],
+        params: [stringToHex(message), wallet.address],
         chainId: 8453,
       },
     });
@@ -542,7 +529,7 @@ export function createPreviewPermissionRequest(
         enforcerName: "NativeTokenTransferAmountEnforcer",
         enforcer:
           METAMASK_DELEGATOR_V1_3_CAVEAT_ENFORCERS.NativeTokenTransferAmountEnforcer,
-        terms: fixedWidthHex(previewPermissionAmount, 32),
+        terms: toHex(previewPermissionAmount, { size: 32 }),
         args: ERC7710_EMPTY_CAVEAT_ARGS,
       },
       {
@@ -550,8 +537,8 @@ export function createPreviewPermissionRequest(
         enforcer:
           METAMASK_DELEGATOR_V1_3_CAVEAT_ENFORCERS.TimestampEnforcer,
         terms: concatHex([
-          fixedWidthHex(previewPermissionStart, 16),
-          fixedWidthHex(previewPermissionExpiry, 16),
+          toHex(previewPermissionStart, { size: 16 }),
+          toHex(previewPermissionExpiry, { size: 16 }),
         ]),
         args: ERC7710_EMPTY_CAVEAT_ARGS,
       },
@@ -580,17 +567,9 @@ export function createPreviewPermissionScenario(
   const persistedSignerType = walletType === "seedPhrase"
     ? "seedPhrase"
     : "privateKey";
-  const selectedWallet = getPreviewWallet(walletType);
-  const localBase = createPreviewPermissionRequest(persistedSignerType);
-  const base: PendingErc7715PermissionRequest = {
-    ...localBase,
-    accountId: selectedWallet.accountId,
-    accountAddress: selectedWallet.address,
-    request: {
-      ...localBase.request,
-      from: selectedWallet.address as `0x${string}`,
-    },
-  };
+  const base = createPreviewPermissionRequest(walletType, {
+    id: `preview-permission-native-${persistedSignerType}`,
+  });
   if (scenario === "default" || scenario === "submitting") return base;
 
   const startTime = previewPermissionStart;
@@ -650,47 +629,10 @@ export const previewHomeAccount: Account = {
   createdAt: PREVIEW_EPOCH_MS - 172_800_000,
 };
 
-export const previewHomeAccounts: Account[] = [
-  previewHomeAccount,
-  ...previewAccounts.filter(
-    (account) => account.id !== PREVIEW_WALLETS.privateKey.accountId,
-  ),
-];
-
 export const previewVisibleChains = getVisibleChains(
   previewNetworks,
   previewHomeAccount.type,
 ).slice(0, 5);
-
-export const previewTxRequest = createPreviewTxRequest("bankr", {
-  id: "preview-tx-approve",
-});
-
-export const previewSignatureRequest = createPreviewSignatureRequest("bankr", {
-  id: "preview-signature",
-});
-
-export const previewBatchRequest = createPreviewBatchRequest("bankr", {
-  id: "preview-batch",
-});
-
-export const previewCrossDappBatch = createPreviewCrossDappBatch("bankr", {
-  entries: [
-    {
-      ...createPreviewCrossDappBatch("bankr").entries[0],
-      txId: "preview-cross-1",
-    },
-    {
-      ...createPreviewCrossDappBatch("bankr").entries[1],
-      txId: "preview-cross-2",
-    },
-  ],
-});
-
-export const previewPermissionRequest = createPreviewPermissionRequest(
-  "privateKey",
-  { id: "preview-permission-native" },
-);
 
 export function createPreviewWatchAssetRequest(
   scenario = "default",

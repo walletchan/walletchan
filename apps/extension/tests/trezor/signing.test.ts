@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import {
   hashTypedData,
   hashDomain,
@@ -38,7 +38,7 @@ const account: TrezorAccount = {
   createdAt: 1,
 };
 
-test("Trezor signing normalizes omitted domain schemas and verifies the original digest", async (t) => {
+function installSigningRuntime(t: TestContext) {
   const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
   const originalSign = trezorConnectAdapter.signTrezorTypedData;
   Object.defineProperty(globalThis, "chrome", {
@@ -52,6 +52,10 @@ test("Trezor signing normalizes omitted domain schemas and verifies the original
     }
     else Reflect.deleteProperty(globalThis, "chrome");
   });
+}
+
+test("Trezor signing normalizes omitted domain schemas and verifies the original digest", async (t) => {
+  installSigningRuntime(t);
   for (const explicitDomain of [false, true]) {
     const data = {
       types: {
@@ -108,16 +112,7 @@ test("Trezor signing normalizes omitted domain schemas and verifies the original
 });
 
 test("Trezor namespaced signing uses canonical hashes and rejects the old encoder digest", async (t) => {
-  const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  const originalSign = trezorConnectAdapter.signTrezorTypedData;
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true, value: { runtime: { sendMessage: async () => undefined } },
-  });
-  t.after(() => {
-    trezorConnectAdapter.signTrezorTypedData = originalSign;
-    if (originalChrome) Object.defineProperty(globalThis, "chrome", originalChrome);
-    else Reflect.deleteProperty(globalThis, "chrome");
-  });
+  installSigningRuntime(t);
   const types = {
     "App:Envelope": [{ name: "children", type: "Child[]" }],
     Child: [{ name: "value", type: "uint256" }],

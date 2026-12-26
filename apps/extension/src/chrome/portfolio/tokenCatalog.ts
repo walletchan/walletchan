@@ -1,4 +1,5 @@
 import { fetchPortfolio, type PortfolioToken } from "./api";
+import { buildMetadataRequests, buildNativePriceRequests } from "./tokenPageEnrichment";
 import { applyWchanPriceFallback } from "./wchanPrice";
 import { getCustomTokens, type CustomToken } from "../customTokenStorage";
 import { getHiddenPortfolioTokenKeys, getPortfolioTokenKey } from "./hiddenTokens";
@@ -131,15 +132,10 @@ export async function loadPortfolioTokenCatalog(
   // metadata the extractor cached at receipt time — the on-chain balance
   // pass writes the live balance and Coingecko fills in price + logo on
   // the next render. Auto-expires after 5 min (see `recentTokens.ts`).
-  const customKeys = new Set(
-    customAsPortfolio.map(
-      (ct) => getPortfolioTokenKey(ct.chainId, ct.contractAddress),
-    ),
-  );
   const recentAsPortfolio: PortfolioToken[] = recentReceived
     .filter((rt) => {
       const key = getPortfolioTokenKey(rt.chainId, rt.contractAddress);
-      return !apiTokenKeys.has(key) && !customKeys.has(key);
+      return !apiTokenKeys.has(key) && !customTokenKeys.has(key);
     })
     .map((rt) => ({
       symbol: rt.symbol ?? "",
@@ -159,25 +155,7 @@ export async function loadPortfolioTokenCatalog(
     data,
     networksInfo,
   );
-  const metadataRequests = Array.from(
-    new Map(
-      holdings.tokens
-        .filter(
-          (token) =>
-            shouldEnrichToken(token) &&
-            !isNativeToken(token) &&
-            (!token.logoUrl || !token.symbol || !token.name) &&
-            /^0x[a-fA-F0-9]{40}$/.test(token.contractAddress),
-        )
-        .map((token) => {
-          const addr = token.contractAddress.toLowerCase();
-          return [
-            `${token.chainId}-${addr}`,
-            { chainId: token.chainId, contractAddress: addr },
-          ] as const;
-        }),
-    ).values(),
-  );
+  const metadataRequests = buildMetadataRequests(holdings.tokens.filter(shouldEnrichToken));
   const resolvedTokenMetadata = enrich
     ? await resolveTokenMetadataBatch(metadataRequests)
     : new Map<string, TokenMetadata>();
@@ -194,12 +172,7 @@ export async function loadPortfolioTokenCatalog(
     holdings.defiPositions,
   );
   const existingNativeChainIds = new Set(
-    mergedTokens
-      .filter(
-        (t) =>
-          t.contractAddress === "native" ||
-          t.contractAddress === "0x0000000000000000000000000000000000000000",
-      )
+    mergedTokens.filter(isNativeToken)
       .map((t) => t.chainId),
   );
 
@@ -231,9 +204,9 @@ export async function loadPortfolioTokenCatalog(
       logoUrl: undefined,
     }));
 
-  if (!enrich) {
+  function finalize(tokens: PortfolioToken[]): PortfolioTokenCatalog {
     const { visibleTokens, allTokenKeys } = finalizePortfolioTokens(
-      [...mergedTokens, ...missingNativeTokens],
+      tokens,
       excludedKeys,
       networksInfo,
     );
@@ -257,60 +230,32 @@ export async function loadPortfolioTokenCatalog(
     };
   }
 
-  const nativePriceRequests = Array.from(
-    new Map(
-      [...mergedTokens, ...missingNativeTokens]
-        .filter((token) => {
-          const chain = visibleChainsById.get(token.chainId);
-          return (
-            isNativeToken(token) &&
-            !!chain &&
-            token.priceUsd <= 0 &&
-            !isTestnetChain(token.chainId, networksInfo)
-          );
-        })
-        .map((token) => {
-          const chain = visibleChainsById.get(token.chainId)!;
-          return [
-            token.chainId,
-            {
-              chainId: token.chainId,
-              chainName: chain.name,
-              nativeCurrencyName: chain.nativeCurrency.name,
-              symbol: chain.nativeCurrency.symbol,
-            },
-          ] as const;
-        }),
-    ).values(),
-  );
+  const tokens = [...mergedTokens, ...missingNativeTokens];
+  if (!enrich) return finalize(tokens);
 
+  const nativePriceRequests = buildNativePriceRequests(tokens, visibleChainsById, networksInfo);
   const resolvedNativePrices = await resolveCustomNativePricesBatch(
     nativePriceRequests,
   );
 
-  const tokensWithCustomNativePrices = await Promise.all(
-    [...mergedTokens, ...missingNativeTokens].map(async (token) => {
-      const isNative =
-        token.contractAddress === "native" ||
-        token.contractAddress === "0x0000000000000000000000000000000000000000";
-      const chain = visibleChainsById.get(token.chainId);
-      if (!isNative || !chain || token.priceUsd > 0) {
-        return token;
-      }
+  const tokensWithCustomNativePrices = tokens.map((token) => {
+    const chain = visibleChainsById.get(token.chainId);
+    if (!isNativeToken(token) || !chain || token.priceUsd > 0) {
+      return token;
+    }
 
-      const { priceUsd, logoUrl } =
-        resolvedNativePrices.get(token.chainId) || { priceUsd: 0 };
-      if (priceUsd <= 0) return token;
+    const { priceUsd, logoUrl } =
+      resolvedNativePrices.get(token.chainId) || { priceUsd: 0 };
+    if (priceUsd <= 0) return token;
 
-      const balanceNum = parseFloat(token.balance || "0");
-      return {
-        ...token,
-        priceUsd,
-        valueUsd: balanceNum > 0 ? balanceNum * priceUsd : 0,
-        logoUrl: token.logoUrl || logoUrl,
-      };
-    }),
-  );
+    const balanceNum = parseFloat(token.balance || "0");
+    return {
+      ...token,
+      priceUsd,
+      valueUsd: balanceNum > 0 ? balanceNum * priceUsd : 0,
+      logoUrl: token.logoUrl || logoUrl,
+    };
+  });
 
   const erc20PriceRequests = includeErc20PriceFallback
     ? Array.from(
@@ -340,28 +285,5 @@ export async function loadPortfolioTokenCatalog(
 
   const tokensWithErc20Prices = applyErc20Prices(tokensWithCustomNativePrices, resolvedErc20Prices);
 
-  const { visibleTokens, allTokenKeys } = finalizePortfolioTokens(
-    tokensWithErc20Prices,
-    excludedKeys,
-    networksInfo,
-  );
-
-  const totalValueUsd =
-    visibleTokens.reduce((sum, t) => sum + t.valueUsd, 0) +
-    defiPositions.reduce((sum, p) => sum + p.valueUsd, 0) +
-    holdings.omittedTokenValueUsd;
-
-  return {
-    tokens: visibleTokens,
-    defiPositions,
-    totalValueUsd,
-    omittedTokenCount: data.omittedTokenCount,
-    omittedTokenValueUsd: holdings.omittedTokenValueUsd,
-    omittedTokenValueUsdByChain: holdings.omittedTokenValueUsdByChain,
-    customTokenKeys,
-    recentReceivedTokenKeys,
-    allTokenKeys,
-    hiddenTokenKeys,
-    apiUnavailable,
-  };
+  return finalize(tokensWithErc20Prices);
 }

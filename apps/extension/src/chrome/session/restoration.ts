@@ -32,7 +32,7 @@ export async function resolvePasswordType(
   return getPasswordType();
 }
 
-async function restoreSessionWithinAuthTransition(
+export async function tryRestoreSessionAlreadySerialized(
   unlockFn: UnlockFn,
 ): Promise<boolean> {
   if (isSessionRestorationBlockedByManualLock()) return false;
@@ -46,12 +46,6 @@ async function restoreSessionWithinAuthTransition(
 
 export function tryRestoreSession(unlockFn: UnlockFn): Promise<boolean> {
   return runSerializedAuthTransition(() =>
-    restoreSessionWithinAuthTransition(unlockFn),
+    tryRestoreSessionAlreadySerialized(unlockFn),
   );
-}
-
-export function tryRestoreSessionAlreadySerialized(
-  unlockFn: UnlockFn,
-): Promise<boolean> {
-  return restoreSessionWithinAuthTransition(unlockFn);
 }

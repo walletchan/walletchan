@@ -8,26 +8,13 @@ import {
 } from "./database";
 import { selectHistoryGasData } from "./gasDataPolicy";
 import type { CompletedTransaction } from "./types";
-import type { TxHistoryCursor, TxHistoryPage } from "./queryTypes";
 
 /** Legacy key retained only as the idempotent IndexedDB migration source. */
 export const TX_HISTORY_KEY = "txHistory";
 export { notifyTxHistoryUpdated, TX_HISTORY_LOCK_KEY } from "./notifications";
 
 /** Compatibility read for recovery and settings; Activity uses cursor pages. */
-export async function getTxHistory(): Promise<CompletedTransaction[]> {
-  return readAllHistoryTransactions();
-}
-
-export async function getTxHistoryPage(options: {
-  ownerAddress?: string;
-  chainId?: number | null;
-  cursor?: TxHistoryCursor | null;
-  matches?: (row: CompletedTransaction) => boolean;
-  limit?: number;
-}): Promise<TxHistoryPage> {
-  return queryHistoryPage(options);
-}
+export { readAllHistoryTransactions as getTxHistory, queryHistoryPage as getTxHistoryPage };
 
 export async function addTxToHistory(
   tx: CompletedTransaction,
@@ -76,11 +63,11 @@ export async function getTxById(txId: string): Promise<CompletedTransaction | nu
 }
 
 export async function getProcessingTxs(): Promise<CompletedTransaction[]> {
-  const history = await getTxHistory();
+  const history = await readAllHistoryTransactions();
   return history.filter((tx) => tx.status === "processing");
 }
 
 export async function getPendingConfirmationTxs(): Promise<CompletedTransaction[]> {
-  const history = await getTxHistory();
+  const history = await readAllHistoryTransactions();
   return history.filter((tx) => tx.status === "pending" && tx.txHash);
 }

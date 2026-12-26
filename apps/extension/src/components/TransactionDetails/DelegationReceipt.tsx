@@ -1,41 +1,11 @@
-import { Box, HStack, Text, VStack } from "@chakra-ui/react";
-import type { ReactNode } from "react";
+import { Box, Text, VStack } from "@chakra-ui/react";
+import { SummaryRow } from "@/components/shared/SummaryRow";
 
 import { LabeledAddressPopover } from "@/components/shared/LabeledAddressPopover";
 import {
   EIP_7702_DEFAULT_DELEGATE,
   getKnownDelegateName,
 } from "@/constants/chainRegistry";
-
-function SummaryRow({
-  label,
-  children,
-  divider = true,
-}: {
-  label: string;
-  children: ReactNode;
-  divider?: boolean;
-}) {
-  return (
-    <HStack
-      minH="48px"
-      px={3}
-      py={2.5}
-      spacing={3}
-      justify="space-between"
-      borderTopWidth={divider ? "1px" : 0}
-      borderTopStyle="solid"
-      borderTopColor="border.subtle"
-    >
-      <Text color="fg.secondary" fontSize="xs" fontWeight="600" flexShrink={0}>
-        {label}
-      </Text>
-      <Box minW={0} textAlign="right">
-        {children}
-      </Box>
-    </HStack>
-  );
-}
 
 export default function DelegationReceipt({
   chainId,

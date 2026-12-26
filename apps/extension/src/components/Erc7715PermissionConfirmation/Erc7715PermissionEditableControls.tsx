@@ -1,3 +1,4 @@
+import { compactDecimal, FREQUENCY_OPTIONS, periodName } from "@/lib/erc7715AmountFormat";
 import { BRAND_SWITCH_SX } from "@/theme/recipes/selection";
 import { useEffect, useState } from "react";
 import {
@@ -6,7 +7,6 @@ import {
   FormLabel,
   HStack,
   Input,
-  InputGroup,
   Select,
   Switch,
   Text,
@@ -41,7 +41,7 @@ import {
 } from "@/lib/erc7715PermissionEditing";
 import { Erc7715ApprovalRevocationControls } from "./Erc7715ApprovalRevocationControls";
 import { permissionDatePickerError } from "./permissionPresentation";
-import { StreamRateField } from "./StreamRateField";
+import { PermissionAmountInput, StreamRateField } from "./StreamRateField";
 import {
   formatStreamRateInput,
   parseStreamRateInput,
@@ -52,49 +52,22 @@ import type { Erc7715PermissionEditableControlsProps } from "./types";
 
 const DAY_SECONDS = 24 * 60 * 60;
 
-const FREQUENCY_OPTIONS = [
-  { label: "Hourly", seconds: 60 * 60 },
-  { label: "Daily", seconds: 24 * 60 * 60 },
-  { label: "Weekly", seconds: 7 * 24 * 60 * 60 },
-  { label: "Biweekly", seconds: 14 * 24 * 60 * 60 },
-  { label: "Monthly", seconds: 30 * 24 * 60 * 60 },
-  { label: "Yearly", seconds: 365 * 24 * 60 * 60 },
-] as const;
-
-function frequencyLabel(seconds: number): string {
-  const known = FREQUENCY_OPTIONS.find((option) => option.seconds === seconds);
-  if (known) return known.label;
-  return `Custom (${seconds}s)`;
-}
-
-function frequencyPeriodLabel(seconds: number | null): string {
-  switch (seconds) {
-    case 60 * 60:
-      return "hour";
-    case 24 * 60 * 60:
-      return "day";
-    case 7 * 24 * 60 * 60:
-      return "week";
-    case 14 * 24 * 60 * 60:
-      return "2 weeks";
-    case 30 * 24 * 60 * 60:
-      return "month";
-    case 365 * 24 * 60 * 60:
-      return "year";
-    default:
-      return "period";
+function validatePermissionEdit(
+  original: Erc7715PermissionRequest,
+  next: Erc7715PermissionRequest,
+) {
+  assertErc7715PermissionEditIsAllowed(original, next);
+  const expiry = getErc7715PermissionExpiry(next);
+  if (expiry !== null && getErc7715PermissionStartTime(next) >= expiry) {
+    throw new Error("Expiration must be after start time");
   }
 }
-
 function amountFieldLabel(
   permissionType: string,
   periodDuration: number | null,
 ): string {
-  if (isErc7715StreamPermissionType(permissionType)) {
-    return "Stream rate";
-  }
   if (!isErc7715PeriodicPermissionType(permissionType)) return "Amount";
-  return `Amount per ${frequencyPeriodLabel(periodDuration)}`;
+  return `Amount per ${periodName(periodDuration) ?? "period"}`;
 }
 
 function formatAmountForInput(
@@ -114,12 +87,6 @@ function formatAmountUsdEstimate(amountInput: string, priceUsd: number): string 
   const amount = Number(trimmed);
   if (!Number.isFinite(amount) || amount <= 0 || priceUsd <= 0) return "";
   return `~${formatUsd(amount * priceUsd)}`;
-}
-
-function compactDecimal(value: string): string {
-  const [whole, fraction = ""] = value.split(".");
-  const compactFraction = fraction.slice(0, 6).replace(/0+$/u, "");
-  return compactFraction ? `${whole}.${compactFraction}` : whole;
 }
 
 function formatTokenAmount(
@@ -242,15 +209,6 @@ function Erc7715TokenPermissionEditableControls({
       (option) => option.seconds === editedPeriodDuration,
     );
   const amountLabelColor = "fg.primary";
-  const amountEstimateColor = "chart.numeric";
-  const amountInputStyles = {
-    fontSize: "md",
-    fontWeight: "600",
-    sx: { fontVariantNumeric: "tabular-nums" },
-    _disabled: {
-      cursor: "not-allowed",
-    },
-  } as const;
 
   useEffect(() => {
     setExpiryEnabled(editedExpiry !== null);
@@ -270,15 +228,7 @@ function Erc7715TokenPermissionEditableControls({
     }
 
     try {
-      assertErc7715PermissionEditIsAllowed(
-        permissionRequest.request,
-        editedRequest,
-      );
-      const nextStart = getErc7715PermissionStartTime(editedRequest);
-      const nextExpiry = getErc7715PermissionExpiry(editedRequest);
-      if (nextExpiry !== null && nextStart >= nextExpiry) {
-        throw new Error("Expiration must be after start time");
-      }
+      validatePermissionEdit(permissionRequest.request, editedRequest);
       onValidationErrorChange(null);
     } catch (error) {
       onValidationErrorChange(
@@ -335,15 +285,7 @@ function Erc7715TokenPermissionEditableControls({
 
   const commit = (next: Erc7715PermissionRequest): boolean => {
     try {
-      assertErc7715PermissionEditIsAllowed(
-        permissionRequest.request,
-        next,
-      );
-      const nextStart = getErc7715PermissionStartTime(next);
-      const nextExpiry = getErc7715PermissionExpiry(next);
-      if (nextExpiry !== null && nextStart >= nextExpiry) {
-        throw new Error("Expiration must be after start time");
-      }
+      validatePermissionEdit(permissionRequest.request, next);
       onValidationErrorChange(null);
       onEditedRequestChange(next);
       return true;
@@ -542,37 +484,13 @@ function Erc7715TokenPermissionEditableControls({
                 editedPeriodDuration,
               )}
             </FormLabel>
-            <InputGroup>
-              <Input
-                value={amountInput}
-                inputMode="decimal"
-                isDisabled={isAmountInputDisabled}
-                pr={amountUsdEstimate ? "86px" : undefined}
-                onChange={(event) => handleAmountChange(event.target.value)}
-                {...amountInputStyles}
-              />
-              {amountUsdEstimate && (
-                <Box
-                  maxW="78px"
-                  pointerEvents="none"
-                  position="absolute"
-                  right={3}
-                  top="50%"
-                  transform="translateY(-50%)"
-                  zIndex={1}
-                >
-                  <Text
-                    color={amountEstimateColor}
-                    fontSize="xs"
-                    fontWeight="600"
-                    noOfLines={1}
-                    textAlign="right"
-                  >
-                    {amountUsdEstimate}
-                  </Text>
-                </Box>
-              )}
-            </InputGroup>
+            <PermissionAmountInput
+              layout="periodic"
+              value={amountInput}
+              disabled={isAmountInputDisabled}
+              usdEstimate={amountUsdEstimate}
+              onValueChange={handleAmountChange}
+            />
           </FormControl>
 
           <FormControl w="150px" flexShrink={0}>
@@ -586,7 +504,7 @@ function Erc7715TokenPermissionEditableControls({
             >
               {hasCustomFrequency && editedPeriodDuration !== null && (
                 <option value={editedPeriodDuration}>
-                  {frequencyLabel(editedPeriodDuration)}
+                  Custom ({editedPeriodDuration}s)
                 </option>
               )}
               {FREQUENCY_OPTIONS.map((option) => (
@@ -721,37 +639,13 @@ function Erc7715TokenPermissionEditableControls({
               editedPeriodDuration,
             )}
           </FormLabel>
-          <InputGroup>
-            <Input
-              value={amountInput}
-              inputMode="decimal"
-              isDisabled={isAmountInputDisabled}
-              pr={amountUsdEstimate ? "96px" : undefined}
-              onChange={(event) => handleAmountChange(event.target.value)}
-              {...amountInputStyles}
-            />
-            {amountUsdEstimate && (
-              <Box
-                maxW="88px"
-                pointerEvents="none"
-                position="absolute"
-                right={4}
-                top="50%"
-                transform="translateY(-50%)"
-                zIndex={1}
-              >
-                <Text
-                  color={amountEstimateColor}
-                  fontSize="xs"
-                  fontWeight="600"
-                  noOfLines={1}
-                  textAlign="right"
-                >
-                  {amountUsdEstimate}
-                </Text>
-              </Box>
-            )}
-          </InputGroup>
+          <PermissionAmountInput
+            layout="single"
+            value={amountInput}
+            disabled={isAmountInputDisabled}
+            usdEstimate={amountUsdEstimate}
+            onValueChange={handleAmountChange}
+          />
         </FormControl>
       )}
 

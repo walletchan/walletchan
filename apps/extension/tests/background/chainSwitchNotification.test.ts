@@ -108,51 +108,39 @@ test("portfolio relinking bypasses notification cooldown while notification does
   ]);
 });
 
-test("raster notification icons remain on their original bundled path", async () => {
-  let options: unknown;
-  const handler = createDappChainSwitchNotificationHandler({
-    getNetworksInfo: async () => ({}),
-    getResolvedChainById: () => ({
-      chainId: 46630,
-      name: "Robinhood Chain",
-      icon: "/chainIcons/robinhood.webp",
-    }),
-    sendRuntimeMessage: async () => undefined,
-    showNotification: async (_id, _title, _message, received) => {
-      options = received;
-    },
-    getRuntimeUrl: (path) =>
+for (const { title, chain, url, getRuntimeUrl, expected } of [
+  {
+    title: "raster notification icons remain on their original bundled path",
+    chain: { chainId: 46630, name: "Robinhood Chain", icon: "/chainIcons/robinhood.webp" },
+    url: "https://app.example",
+    getRuntimeUrl: (path: string) =>
       `chrome-extension://wallet/${path.replace(/^\//, "")}`,
-    now: () => 5_000,
+    expected: { iconUrl: "chrome-extension://wallet/chainIcons/robinhood.webp" },
+  },
+  {
+    title: "remote notification icons are never loaded",
+    chain: { chainId: 1, name: "Ethereum", icon: "https://tracker.example/icon.svg" },
+    url: "not a URL",
+    getRuntimeUrl: (path: string) => `chrome-extension://wallet/${path}`,
+    expected: { iconUrl: undefined },
+  },
+]) {
+  test(title, async () => {
+    let options: unknown;
+    const handler = createDappChainSwitchNotificationHandler({
+      getNetworksInfo: async () => ({}),
+      getResolvedChainById: () => ({ ...chain }),
+      sendRuntimeMessage: async () => undefined,
+      showNotification: async (_id, _title, _message, received) => {
+        options = received;
+      },
+      getRuntimeUrl,
+      now: () => 5_000,
+    });
+    await handler(
+      { chainId: chain.chainId },
+      { tab: { id: 3 }, url } as chrome.runtime.MessageSender,
+    );
+    assert.deepEqual(options, expected);
   });
-  await handler(
-    { chainId: 46630 },
-    { tab: { id: 3 }, url: "https://app.example" } as chrome.runtime.MessageSender,
-  );
-  assert.deepEqual(options, {
-    iconUrl: "chrome-extension://wallet/chainIcons/robinhood.webp",
-  });
-});
-
-test("remote notification icons are never loaded", async () => {
-  let options: unknown;
-  const handler = createDappChainSwitchNotificationHandler({
-    getNetworksInfo: async () => ({}),
-    getResolvedChainById: () => ({
-      chainId: 1,
-      name: "Ethereum",
-      icon: "https://tracker.example/icon.svg",
-    }),
-    sendRuntimeMessage: async () => undefined,
-    showNotification: async (_id, _title, _message, received) => {
-      options = received;
-    },
-    getRuntimeUrl: (path) => `chrome-extension://wallet/${path}`,
-    now: () => 5_000,
-  });
-  await handler(
-    { chainId: 1 },
-    { tab: { id: 3 }, url: "not a URL" } as chrome.runtime.MessageSender,
-  );
-  assert.deepEqual(options, { iconUrl: undefined });
-});
+}

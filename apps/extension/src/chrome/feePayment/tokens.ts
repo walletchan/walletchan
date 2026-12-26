@@ -148,16 +148,3 @@ export function getFeePaymentTokens(chainId: number): FeePaymentToken[] {
     ...getPimlicoFeeTokens(chainId),
   ];
 }
-
-export const PIMLICO_USDC_BY_CHAIN_ID = Object.freeze(
-  Object.fromEntries(
-    Object.entries(PIMLICO_FEE_TOKENS_BY_CHAIN_ID).flatMap(([chainId, tokens]) => {
-      const match = tokens.find((candidate) => candidate.symbol === "USDC");
-      return match ? [[Number(chainId), match.address]] : [];
-    }),
-  ) as Readonly<Record<number, `0x${string}`>>,
-);
-
-export function getPimlicoUsdcAddress(chainId: number): `0x${string}` | null {
-  return PIMLICO_USDC_BY_CHAIN_ID[chainId] ?? null;
-}

@@ -12,9 +12,7 @@ import {
 
 type PendingSignatureReleaseContext = PendingRequestLifecycleContext & {
   signature: SignatureParams;
-  accountId?: string;
   accountAddress?: string;
-  accountType?: string;
 };
 
 /** Discard a completed signature if account/transport/credential authority moved while signing. */

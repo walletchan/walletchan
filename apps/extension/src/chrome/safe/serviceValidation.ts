@@ -93,7 +93,6 @@ export async function validateServiceTransaction(input: {
       abi: [{ type: "function", name: "multiSend", stateMutability: "payable", inputs: [{ name: "transactions", type: "bytes" }], outputs: [] }] as const,
       data: tx.data,
     });
-    if (decoded.functionName !== "multiSend") throw new Error("Invalid Safe MultiSend calldata");
     calls = decodeMultiSendTransactions(decoded.args[0]);
   }
   const executionHash = typeof raw.transactionHash === "string" && /^0x[0-9a-fA-F]{64}$/.test(raw.transactionHash) ? raw.transactionHash.toLowerCase() as `0x${string}` : undefined;

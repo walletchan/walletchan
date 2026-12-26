@@ -1,5 +1,6 @@
 "use client";
 
+import { formatUsd } from "./claims";
 import { useState, useEffect, useCallback, useRef } from "react";
 import {
   Box,
@@ -33,7 +34,7 @@ import { formatUnits, encodeFunctionData, encodeAbiParameters } from "viem";
 import { Navigation } from "../components/Navigation";
 import { WCHAN_TOKEN_ADDRESS } from "@walletchan/shared/contracts";
 import { erc20Abi, weth9Abi } from "./drip/abi";
-import { ADDRESSES } from "@/lib/wchan-swap/addresses";
+import { ADDRESSES } from "@walletchan/wchan-swap";
 import { useTokenData } from "../contexts/TokenDataContext";
 import {
   useV4PositionFees,
@@ -137,7 +138,6 @@ function formatEth(wei: bigint | undefined): string {
   if (!wei) return "0";
   const eth = formatUnits(wei, 18);
   const num = parseFloat(eth);
-  if (num === 0) return "0";
   if (num < 0.0001) return "<0.0001";
   return num.toLocaleString(undefined, {
     minimumFractionDigits: 4,
@@ -145,11 +145,52 @@ function formatEth(wei: bigint | undefined): string {
   });
 }
 
-function formatUsd(value: number): string {
-  if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(2)}M`;
-  if (value >= 1_000) return `$${(value / 1_000).toFixed(2)}K`;
-  if (value < 0.01 && value > 0) return `<$0.01`;
-  return `$${value.toFixed(2)}`;
+function useClankerClaim(
+  symbol: "WETH" | "BNKRW",
+  refetch: () => void,
+  setHistoryRefreshKey: React.Dispatch<React.SetStateAction<number>>,
+) {
+  const toast = useToast();
+  const { writeContract, data: hash, isPending } = useWriteContract();
+  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({ hash });
+
+  useEffect(() => {
+    if (isSuccess && hash) {
+      const txUrl = `https://basescan.org/tx/${hash}`;
+      toast({
+        title: `Clanker ${symbol} claimed`,
+        description: (
+          <>
+            {symbol} fees have been claimed.{" "}
+            <a href={txUrl} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline" }}>
+              View on BaseScan
+            </a>
+          </>
+        ),
+        status: "success",
+        duration: 10000,
+        isClosable: true,
+        position: "bottom-right",
+      });
+      const timeout = setTimeout(() => {
+        refetch();
+        setHistoryRefreshKey((k) => k + 1);
+      }, 2000);
+      return () => clearTimeout(timeout);
+    }
+  }, [isSuccess, hash, refetch, toast, symbol, setHistoryRefreshKey]);
+
+  const claim = () => {
+    writeContract({
+      address: CLANKER_FEE_LOCKER,
+      abi: CLANKER_FEE_ABI,
+      functionName: "claim",
+      args: [CLANKER_FEE_OWNER, symbol === "WETH" ? WETH_ADDRESS : BNKRW_ADDRESS],
+      chainId: BASE_CHAIN_ID,
+    });
+  };
+
+  return { claim, isPending, isConfirming };
 }
 
 export default function AdminContent() {
@@ -290,23 +331,8 @@ export default function AdminContent() {
     query: { enabled: !!address, refetchInterval: FEES_POLL_MS },
   });
 
-  // Clanker claim WETH
-  const {
-    writeContract: claimClankerWeth,
-    data: clankerWethTxHash,
-    isPending: isClankerWethClaiming,
-  } = useWriteContract();
-  const { isLoading: isClankerWethConfirming, isSuccess: isClankerWethConfirmed } =
-    useWaitForTransactionReceipt({ hash: clankerWethTxHash });
-
-  // Clanker claim BNKRW
-  const {
-    writeContract: claimClankerBnkrw,
-    data: clankerBnkrwTxHash,
-    isPending: isClankerBnkrwClaiming,
-  } = useWriteContract();
-  const { isLoading: isClankerBnkrwConfirming, isSuccess: isClankerBnkrwConfirmed } =
-    useWaitForTransactionReceipt({ hash: clankerBnkrwTxHash });
+  const wethClaim = useClankerClaim("WETH", refetchClankerWeth, setHistoryRefreshKey);
+  const bnkrwClaim = useClankerClaim("BNKRW", refetchClankerBnkrw, setHistoryRefreshKey);
 
   // Batch claim
   const {
@@ -329,7 +355,6 @@ export default function AdminContent() {
   const supportsAtomicBatch =
     atomicStatus === "supported" || atomicStatus === "ready";
 
-  // Claim All — single ERC-5792 sendCalls bundling hook + clanker + v4
   const {
     sendCalls: sendClaimAllCalls,
     data: claimAllSendData,
@@ -352,79 +377,6 @@ export default function AdminContent() {
   const isClaimAllConfirming =
     !!claimAllBundleId && (claimAllStatus === "pending" || claimAllStatus === undefined);
   const isClaimAllConfirmed = claimAllStatus === "success";
-
-  // Refetch after Clanker claims confirm
-  useEffect(() => {
-    if (isClankerWethConfirmed && clankerWethTxHash) {
-      const txUrl = `https://basescan.org/tx/${clankerWethTxHash}`;
-      toast({
-        title: "Clanker WETH claimed",
-        description: (
-          <>
-            WETH fees have been claimed.{" "}
-            <a href={txUrl} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline" }}>
-              View on BaseScan
-            </a>
-          </>
-        ),
-        status: "success",
-        duration: 10000,
-        isClosable: true,
-        position: "bottom-right",
-      });
-      const timeout = setTimeout(() => {
-        refetchClankerWeth();
-        setHistoryRefreshKey((k) => k + 1);
-      }, 2000);
-      return () => clearTimeout(timeout);
-    }
-  }, [isClankerWethConfirmed, clankerWethTxHash, refetchClankerWeth, toast]);
-
-  useEffect(() => {
-    if (isClankerBnkrwConfirmed && clankerBnkrwTxHash) {
-      const txUrl = `https://basescan.org/tx/${clankerBnkrwTxHash}`;
-      toast({
-        title: "Clanker BNKRW claimed",
-        description: (
-          <>
-            BNKRW fees have been claimed.{" "}
-            <a href={txUrl} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline" }}>
-              View on BaseScan
-            </a>
-          </>
-        ),
-        status: "success",
-        duration: 10000,
-        isClosable: true,
-        position: "bottom-right",
-      });
-      const timeout = setTimeout(() => {
-        refetchClankerBnkrw();
-        setHistoryRefreshKey((k) => k + 1);
-      }, 2000);
-      return () => clearTimeout(timeout);
-    }
-  }, [isClankerBnkrwConfirmed, clankerBnkrwTxHash, refetchClankerBnkrw, toast]);
-
-  const handleClaimClankerWeth = () => {
-    claimClankerWeth({
-      address: CLANKER_FEE_LOCKER,
-      abi: CLANKER_FEE_ABI,
-      functionName: "claim",
-      args: [CLANKER_FEE_OWNER, WETH_ADDRESS],
-      chainId: BASE_CHAIN_ID,
-    });
-  };
-
-  const handleClaimClankerBnkrw = () => {
-    claimClankerBnkrw({
-      address: CLANKER_FEE_LOCKER,
-      abi: CLANKER_FEE_ABI,
-      functionName: "claim",
-      args: [CLANKER_FEE_OWNER, BNKRW_ADDRESS],
-      chainId: BASE_CHAIN_ID,
-    });
-  };
 
   // V4 LP position fees
   const {
@@ -502,17 +454,13 @@ export default function AdminContent() {
   //   6. Transfers WCHAN to walletchan.eth (DESTINATION_ADDRESS)
   //   7. Sends ETH to walletchan.eth (DESTINATION_ADDRESS)
   // Steps are conditionally included based on whether each token amount > 0.
-  const handleBatchClaim = () => {
-    if (!address) return;
-
+  const clankerCalls = () => {
     const wethAmount = clankerWethFees ?? 0n;
     const bnkrwAmount = clankerBnkrwFees ?? 0n;
     const hasWeth = wethAmount > 0n;
     const hasBnkrw = bnkrwAmount > 0n;
 
     const calls: { to: `0x${string}`; value: bigint; data: `0x${string}` }[] = [];
-
-    // 1. Claim WETH from Clanker fee locker
     if (hasWeth) {
       calls.push({
         to: CLANKER_FEE_LOCKER,
@@ -520,18 +468,13 @@ export default function AdminContent() {
         data: encodeFunctionData({ abi: CLANKER_FEE_ABI, functionName: "claim", args: [CLANKER_FEE_OWNER, WETH_ADDRESS] }),
       });
     }
-
-    // 2. Claim BNKRW from Clanker fee locker
     if (hasBnkrw) {
       calls.push({
         to: CLANKER_FEE_LOCKER,
         value: 0n,
         data: encodeFunctionData({ abi: CLANKER_FEE_ABI, functionName: "claim", args: [CLANKER_FEE_OWNER, BNKRW_ADDRESS] }),
       });
-    }
-
-    // 3. Approve BNKRW → WCHAN contract (infinite allowance, only if current allowance < claimed amount)
-    if (hasBnkrw) {
+      // Approve BNKRW → WCHAN contract if existing allowance is insufficient
       const currentAllowance = (bnkrwAllowanceForWchan as bigint) ?? 0n;
       if (currentAllowance < bnkrwAmount) {
         calls.push({
@@ -540,18 +483,14 @@ export default function AdminContent() {
           data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [WCHAN_ADDR, MAX_UINT256] }),
         });
       }
-    }
-
-    // 4. Wrap BNKRW → WCHAN (1:1 ratio)
-    if (hasBnkrw) {
+      // Wrap BNKRW → WCHAN (1:1)
       calls.push({
         to: WCHAN_ADDR,
         value: 0n,
         data: encodeFunctionData({ abi: wchanWrapAbi, functionName: "wrap", args: [bnkrwAmount] }),
       });
     }
-
-    // 5. Unwrap WETH → ETH
+    // Unwrap WETH → native ETH
     if (hasWeth) {
       calls.push({
         to: WETH_ADDRESS,
@@ -559,17 +498,19 @@ export default function AdminContent() {
         data: encodeFunctionData({ abi: weth9Abi, functionName: "withdraw", args: [wethAmount] }),
       });
     }
-
-    // 6. Transfer WCHAN to walletchan.eth
+    // Forward wrapped WCHAN to walletchan.eth
     if (hasBnkrw) {
       calls.push({
         to: WCHAN_ADDR,
         value: 0n,
-        data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [DESTINATION_ADDRESS, bnkrwAmount] }),
+        data: encodeFunctionData({
+          abi: erc20Abi,
+          functionName: "transfer",
+          args: [DESTINATION_ADDRESS, bnkrwAmount],
+        }),
       });
     }
-
-    // 7. Send ETH (native) to walletchan.eth
+    // Forward unwrapped ETH to walletchan.eth
     if (hasWeth) {
       calls.push({
         to: DESTINATION_ADDRESS,
@@ -577,6 +518,13 @@ export default function AdminContent() {
         data: "0x" as `0x${string}`,
       });
     }
+    return calls;
+  };
+
+  const handleBatchClaim = () => {
+    if (!address) return;
+
+    const calls = clankerCalls();
 
     // Encode all calls as a single ERC-7821 batched execution on the connected wallet
     writeBatchClaim({
@@ -611,12 +559,7 @@ export default function AdminContent() {
   const handleClaimAll = () => {
     if (!address) return;
 
-    const wethAmount = clankerWethFees ?? 0n;
-    const bnkrwAmount = clankerBnkrwFees ?? 0n;
     const hookHasFees = (pendingFees?.[0] ?? 0n) > 0n;
-    const hasWeth = wethAmount > 0n;
-    const hasBnkrw = bnkrwAmount > 0n;
-
     const calls: { to: `0x${string}`; value: bigint; data: `0x${string}` }[] = [];
 
     // 1. Hook pending fees — claimFees() transfers WETH directly to the
@@ -629,65 +572,7 @@ export default function AdminContent() {
       });
     }
 
-    // 2-3. Clanker fee locker claims (WETH + BNKRW) — leave them as WETH/BNKRW
-    //      in our wallet for now; we wrap/unwrap below.
-    if (hasWeth) {
-      calls.push({
-        to: CLANKER_FEE_LOCKER,
-        value: 0n,
-        data: encodeFunctionData({ abi: CLANKER_FEE_ABI, functionName: "claim", args: [CLANKER_FEE_OWNER, WETH_ADDRESS] }),
-      });
-    }
-    if (hasBnkrw) {
-      calls.push({
-        to: CLANKER_FEE_LOCKER,
-        value: 0n,
-        data: encodeFunctionData({ abi: CLANKER_FEE_ABI, functionName: "claim", args: [CLANKER_FEE_OWNER, BNKRW_ADDRESS] }),
-      });
-      // 4. Approve BNKRW → WCHAN contract if existing allowance is insufficient
-      const currentAllowance = (bnkrwAllowanceForWchan as bigint) ?? 0n;
-      if (currentAllowance < bnkrwAmount) {
-        calls.push({
-          to: BNKRW_ADDRESS,
-          value: 0n,
-          data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [WCHAN_ADDR, MAX_UINT256] }),
-        });
-      }
-      // 5. Wrap BNKRW → WCHAN (1:1)
-      calls.push({
-        to: WCHAN_ADDR,
-        value: 0n,
-        data: encodeFunctionData({ abi: wchanWrapAbi, functionName: "wrap", args: [bnkrwAmount] }),
-      });
-    }
-    // 6. Unwrap WETH → native ETH
-    if (hasWeth) {
-      calls.push({
-        to: WETH_ADDRESS,
-        value: 0n,
-        data: encodeFunctionData({ abi: weth9Abi, functionName: "withdraw", args: [wethAmount] }),
-      });
-    }
-    // 7. Forward wrapped WCHAN to walletchan.eth
-    if (hasBnkrw) {
-      calls.push({
-        to: WCHAN_ADDR,
-        value: 0n,
-        data: encodeFunctionData({
-          abi: erc20Abi,
-          functionName: "transfer",
-          args: [DESTINATION_ADDRESS, bnkrwAmount],
-        }),
-      });
-    }
-    // 8. Forward unwrapped ETH to walletchan.eth
-    if (hasWeth) {
-      calls.push({
-        to: DESTINATION_ADDRESS,
-        value: wethAmount,
-        data: "0x" as `0x${string}`,
-      });
-    }
+    calls.push(...clankerCalls());
 
     if (calls.length === 0) return;
 
@@ -1241,9 +1126,9 @@ export default function AdminContent() {
                         <Button
                           variant="primary"
                           size="sm"
-                          onClick={handleClaimClankerWeth}
-                          isLoading={isClankerWethClaiming || isClankerWethConfirming}
-                          loadingText={isClankerWethConfirming ? "Confirming..." : "Claiming..."}
+                          onClick={wethClaim.claim}
+                          isLoading={wethClaim.isPending || wethClaim.isConfirming}
+                          loadingText={wethClaim.isConfirming ? "Confirming..." : "Claiming..."}
                           isDisabled={!isWalletConnected || isWrongChain || !hasClankerWeth}
                         >
                           Claim
@@ -1286,9 +1171,9 @@ export default function AdminContent() {
                         <Button
                           variant="primary"
                           size="sm"
-                          onClick={handleClaimClankerBnkrw}
-                          isLoading={isClankerBnkrwClaiming || isClankerBnkrwConfirming}
-                          loadingText={isClankerBnkrwConfirming ? "Confirming..." : "Claiming..."}
+                          onClick={bnkrwClaim.claim}
+                          isLoading={bnkrwClaim.isPending || bnkrwClaim.isConfirming}
+                          loadingText={bnkrwClaim.isConfirming ? "Confirming..." : "Claiming..."}
                           isDisabled={!isWalletConnected || isWrongChain || !hasClankerBnkrw}
                         >
                           Claim

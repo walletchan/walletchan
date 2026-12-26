@@ -21,25 +21,7 @@ export { useChainBadgeStyle, resolveChainBadgeStyle } from "./useChainBadgeStyle
 export type { ChainBadgeStyle } from "./useChainBadgeStyle";
 export { useIconChipBg, useIconChipFg } from "./useIconChipBg";
 
-// Phase 2 primitives — see _docs/THEMING_PRD.md
-export {
-  ThemedCard,
-  ThemedPanel,
-  ThemedField,
-  IconBox,
-  Decorator,
-} from "./primitives";
-export type {
-  ThemedCardProps,
-  ThemedCardVariant,
-  ThemedCardWeight,
-  ThemedPanelProps,
-  ThemedFieldProps,
-  IconBoxProps,
-  DecoratorProps,
-  DecoratorPosition,
-  DecoratorAccent,
-} from "./primitives";
+export * from "./primitives";
 export type {
   ThemeId,
   ThemeTokens,

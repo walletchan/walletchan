@@ -161,15 +161,14 @@ export function SignatureSection() {
       ],
     });
 
-  const signPermit = () => {
-    if (!usdc) throw new Error(`No USDC on ${chain?.name ?? chainId}`);
+  const signPermit = (domainChainId: number, contract: Address) => {
     const deadline = Math.floor(Date.now() / 1000) + 3600;
     return request({
       method: "eth_signTypedData_v4",
       params: [
         address,
         JSON.stringify({
-          domain: USDC_PERMIT_DOMAIN(chainId, usdc.address),
+          domain: USDC_PERMIT_DOMAIN(domainChainId, contract),
           types: {
             EIP712Domain: [
               { name: "name", type: "string" },
@@ -288,37 +287,6 @@ export function SignatureSection() {
       ],
     });
 
-  const signPermitWrongChain = () => {
-    const mainnetUsdc = TEST_CHAINS[1]!.usdc!;
-    const deadline = Math.floor(Date.now() / 1000) + 3600;
-    return request({
-      method: "eth_signTypedData_v4",
-      params: [
-        address,
-        JSON.stringify({
-          domain: USDC_PERMIT_DOMAIN(1, mainnetUsdc.address),
-          types: {
-            EIP712Domain: [
-              { name: "name", type: "string" },
-              { name: "version", type: "string" },
-              { name: "chainId", type: "uint256" },
-              { name: "verifyingContract", type: "address" },
-            ],
-            Permit: PERMIT_TYPES.Permit,
-          },
-          primaryType: "Permit",
-          message: {
-            owner: address,
-            spender: PERMIT_SPENDER,
-            value: "1000000",
-            nonce: "0",
-            deadline: deadline.toString(),
-          },
-        }),
-      ],
-    });
-  };
-
   return (
     <>
       <TypedDataChainIdTests />
@@ -366,7 +334,10 @@ export function SignatureSection() {
       <TestButton
         label={`eth_signTypedData_v4 — USDC Permit (${chain?.name ?? "…"})`}
         description="Realistic EIP-2612 Permit payload. Exercises domain + nonce + deadline UI."
-        onRun={signPermit}
+        onRun={() => {
+          if (!usdc) throw new Error(`No USDC on ${chain?.name ?? chainId}`);
+          return signPermit(chainId, usdc.address);
+        }}
         isDisabled={!usdc}
       />
       <TestButton
@@ -390,7 +361,7 @@ export function SignatureSection() {
       <TestButton
         label="eth_signTypedData_v4 — Permit (wrong chain)"
         description='Permit payload with domain.chainId = 1 (Ethereum mainnet) regardless of the wallet&apos;s active chain. Connect on Base (or any non-mainnet chain) and run — WalletChan should reject with "Provided chainId \"1\" must match the active chainId \"<active>\"".'
-        onRun={signPermitWrongChain}
+        onRun={() => signPermit(1, TEST_CHAINS[1]!.usdc!.address)}
         variant="outline"
       />
     </>

@@ -268,10 +268,7 @@ async function run() {
     expect(blocked.success).toBe(false);
     expect(blocked.error).toContain("simulate");
     expect((await confirm()).error).toContain("expired");
-    const stale = await page.evaluate(
-      (selection) => chrome.runtime.sendMessage({ type: "reviewRescue", selection }),
-      selection,
-    );
+    const stale = await getReview();
     expect(stale.success, stale.error).toBe(true);
     await home.getByText("Remove compromised flag", { exact: true }).click();
     await home.getByRole("button", { name: "Remove flag", exact: true }).click();
@@ -281,10 +278,7 @@ async function run() {
         return rows[1].compromised;
       })
       .toBeUndefined();
-    const rejected = await page.evaluate(
-      (selection) => chrome.runtime.sendMessage({ type: "reviewRescue", selection }),
-      selection,
-    );
+    const rejected = await getReview();
     expect(rejected.success).toBe(false);
     const restored = await page.evaluate(
       (accountId) => chrome.runtime.sendMessage({ type: "setCompromised", accountId, enabled: true }),
@@ -384,10 +378,7 @@ async function run() {
       }
       next = await requestReview();
     } else {
-      next = await page.evaluate(
-        (selection) => chrome.runtime.sendMessage({ type: "reviewRescue", selection }),
-        selection,
-      );
+      next = await getReview();
     }
     expect(next.success, next.error).toBe(true);
     expect(next.result.contractRecipient).toBe(contractRecipient);
@@ -424,10 +415,7 @@ async function run() {
     expect(JSON.stringify(persisted)).not.toContain(hash);
     expect(persisted[1].rescuePayerId).toBe(payer.id);
     expect(JSON.stringify(persisted).includes(raw)).toBe(false);
-    const duplicate = await page.evaluate(
-      (selection) => chrome.runtime.sendMessage({ type: "reviewRescue", selection }),
-      selection,
-    );
+    const duplicate = await getReview();
     expect(duplicate.error).toContain("previous rescue submission");
     // Relay acceptance must not show success until both the canonical receipt
     // and the recipient change have been independently checked.

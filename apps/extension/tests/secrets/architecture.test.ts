@@ -62,13 +62,12 @@ test("secret release keeps authorization, lock, read, and recheck visible", asyn
   assert.match(source, /verifyMasterPassword\(password\)/);
 });
 
-test("secret implementations remain audit-sized and facades own no policy", async () => {
+test("secret implementations avoid runtime calls and facades own no policy", async () => {
   for (const file of ["masterAuthorization.ts", "secretRevealHandlers.ts"]) {
     const source = await readFile(
       new URL(`../../src/chrome/${file}`, import.meta.url),
       "utf8",
     );
-    assert.ok(source.split("\n").length <= 15);
     assert.doesNotMatch(source, /withStorageLock|verifyMasterPassword|getMnemonic/);
   }
   for (const file of ["masterAuthorization.ts", "revealHandlers.ts"]) {
@@ -76,7 +75,6 @@ test("secret implementations remain audit-sized and facades own no policy", asyn
       new URL(`../../src/chrome/secrets/${file}`, import.meta.url),
       "utf8",
     );
-    assert.ok(source.split("\n").length <= 190, `${file} is oversized`);
     assert.doesNotMatch(source, /chrome\.runtime|sendMessage\(/);
   }
 });

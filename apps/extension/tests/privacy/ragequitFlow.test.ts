@@ -269,9 +269,6 @@ test("public recovery batch accepts only distinct commitments from one account",
     sourceOperationId: null,
     expectedAmountWei: "300",
   };
-  assert.doesNotThrow(() =>
-    validatePrivacyRagequitBatchSelections(batchId, [first, second])
-  );
   for (const accountType of ["bankr", "privateKey", "seedPhrase"] as const) {
     assert.doesNotThrow(() => validatePrivacyRagequitBatchSelections(batchId, [
       { ...first, accountType },
@@ -293,6 +290,16 @@ test("public recovery batch accepts only distinct commitments from one account",
   assert.throws(() => validatePrivacyRagequitBatchSelections(batchId, [first]));
 });
 
+function ragequitProof() {
+  return {
+    pi_a: ["1", "2", "1"] as const,
+    pi_b: [["3", "4"], ["5", "6"], ["1", "0"]] as const,
+    pi_c: ["7", "8", "1"] as const,
+    protocol: "groth16" as const,
+    curve: "bn128" as const,
+  };
+}
+
 test("public recovery follows the current partial-withdrawal lineage and encodes Solidity proof order", () => {
   const details = currentCommitment();
   const keys = derivePrivacyPoolMasterKeys(PHRASE);
@@ -304,13 +311,7 @@ test("public recovery follows the current partial-withdrawal lineage and encodes
   );
   assert.equal(current.hash.toString(), details.commitment);
 
-  const proof = {
-    pi_a: ["1", "2", "1"] as const,
-    pi_b: [["3", "4"], ["5", "6"], ["1", "0"]] as const,
-    pi_c: ["7", "8", "1"] as const,
-    protocol: "groth16" as const,
-    curve: "bn128" as const,
-  };
+  const proof = ragequitProof();
   const signals = [
     current.hash.toString(),
     current.nullifierHash.toString(),
@@ -352,7 +353,7 @@ test("verified public recovery can finalize after a released pending claim", () 
   ), false);
 });
 
-test("public recovery intent is encrypted and summary-bound", async () => {
+async function encryptedRecovery(previousStatus: PrivacyRagequitDetailsV1["previousStatus"]) {
   const commitment = currentCommitment();
   const keys = derivePrivacyPoolMasterKeys(PHRASE);
   const secrets = derivePrivacyCurrentCommitmentSecrets({ commitment, masterKeys: keys });
@@ -371,13 +372,7 @@ test("public recovery intent is encrypted and summary-bound", async () => {
     poolAddress: PRIVACY_POOLS_DEPLOYMENT.contracts.ethPool.address,
   };
   const callData = encodePrivacyRagequitCallData({
-    proof: {
-      pi_a: ["1", "2", "1"],
-      pi_b: [["3", "4"], ["5", "6"], ["1", "0"]],
-      pi_c: ["7", "8", "1"],
-      protocol: "groth16",
-      curve: "bn128",
-    },
+    proof: ragequitProof(),
     publicSignals: [current.hash.toString(), current.nullifierHash.toString(), "600", "456"],
     expected: [current.hash.toString(), current.nullifierHash.toString(), "600", "456"],
   });
@@ -390,7 +385,7 @@ test("public recovery intent is encrypted and summary-bound", async () => {
     label: "456",
     balanceWei: "600",
     nullifierHash: current.nullifierHash.toString(),
-    previousStatus: "awaiting_asp",
+    previousStatus,
     callData,
   };
   const key = await importVaultKey(generateVaultKey());
@@ -401,6 +396,11 @@ test("public recovery intent is encrypted and summary-bound", async () => {
     encryptedDetails,
     tracking: defaultPrivacyRagequitTracking(summary),
   };
+  return { key, summary, details, record };
+}
+
+test("public recovery intent is encrypted and summary-bound", async () => {
+  const { key, summary, details, record } = await encryptedRecovery("awaiting_asp");
   assert.equal(isValidStoredPrivacyRagequit(record), true);
   assert.deepEqual(await decryptPrivacyRagequitDetails(key, record), details);
   assert.equal(await decryptPrivacyRagequitDetails(key, {
@@ -442,53 +442,8 @@ test("public recovery intent is encrypted and summary-bound", async () => {
 });
 
 test("public recovery intent accepts the ASP-unavailable recovery reason", async () => {
-  const commitment = currentCommitment();
-  const keys = derivePrivacyPoolMasterKeys(PHRASE);
-  const secrets = derivePrivacyCurrentCommitmentSecrets({ commitment, masterKeys: keys });
-  const current = derivePrivacyPoolCommitment(600n, 456n, secrets);
-  const summary: PrivacyRagequitSummaryV1 = {
-    schema: "walletchan-privacy-ragequit-v1",
-    version: 1,
-    id: OPERATION_ID,
-    requestId: REQUEST_ID,
-    createdAt: 1,
-    chainId: 11_155_111,
-    accountId: "pk-1",
-    accountAddress: DEPOSITOR,
-    accountType: "privateKey",
-    amountWei: "600",
-    poolAddress: PRIVACY_POOLS_DEPLOYMENT.contracts.ethPool.address,
-  };
-  const details: PrivacyRagequitDetailsV1 = {
-    version: 1,
-    operationId: OPERATION_ID,
-    commitmentId: COMMITMENT_ID,
-    commitmentRevision: 2,
-    commitmentHash: current.hash.toString(),
-    label: "456",
-    balanceWei: "600",
-    nullifierHash: current.nullifierHash.toString(),
-    previousStatus: "asp_unavailable",
-    callData: encodePrivacyRagequitCallData({
-      proof: {
-        pi_a: ["1", "2", "1"],
-        pi_b: [["3", "4"], ["5", "6"], ["1", "0"]],
-        pi_c: ["7", "8", "1"],
-        protocol: "groth16",
-        curve: "bn128",
-      },
-      publicSignals: [current.hash.toString(), current.nullifierHash.toString(), "600", "456"],
-      expected: [current.hash.toString(), current.nullifierHash.toString(), "600", "456"],
-    }),
-  };
-  const key = await importVaultKey(generateVaultKey());
-  const encryptedDetails = await encryptPrivacyRagequitDetails(key, "key-1", summary, details);
-  assert.equal(isValidStoredPrivacyRagequit({
-    summary,
-    keyId: "key-1",
-    encryptedDetails,
-    tracking: defaultPrivacyRagequitTracking(summary),
-  }), true);
+  const { record } = await encryptedRecovery("asp_unavailable");
+  assert.equal(isValidStoredPrivacyRagequit(record), true);
 });
 
 test("receipt decoder accepts only the exact pinned ETH pool Ragequit event", () => {

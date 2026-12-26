@@ -29,11 +29,10 @@ type ReceiptProps = {
   status: "success" | "pending" | "failed";
   txHash?: string;
   recipient: ReactNode;
-  logoUrl?: string;
 };
 
 // Amount is decimal USDC. The receipt fee is already in six-decimal base units.
-export function WithdrawalReceipt({ tankName, amount, fee, status, txHash, recipient, logoUrl }: ReceiptProps) {
+export function WithdrawalReceipt({ tankName, amount, fee, status, txHash, recipient }: ReceiptProps) {
   const confirmed = status === "success";
   const pending = status === "pending";
   const explorer = getChainConfig(8453).explorer;
@@ -45,12 +44,12 @@ export function WithdrawalReceipt({ tankName, amount, fee, status, txHash, recip
   const feeDollars = Number(feeText).toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 6 });
 
   const usdc = (value: string) => (
-    <TokenAmount value={value + " USDC"} logo={logoUrl ?? USDC_LOGO_URL} />
+    <TokenAmount value={value + " USDC"} logo={USDC_LOGO_URL} />
   );
 
   return <Stack spacing={3} fontSize="sm">
     <Stack align="center" spacing={2} py={4}>
-      <TokenLogo symbol="USDC" size="36px" logoUrl={logoUrl ?? USDC_LOGO_URL} />
+      <TokenLogo symbol="USDC" size="36px" logoUrl={USDC_LOGO_URL} />
       <Text color="fg.secondary">Withdrawal</Text>
       <Text fontSize={headline.length > 13 ? "2xl" : "32px"} lineHeight="1.15" fontWeight="bold"
         letterSpacing="-1px" color={confirmed ? "status.error.emphasis" : "fg.secondary"} overflowWrap="anywhere">

@@ -4,8 +4,7 @@ import { loadBunkerDraftVault } from "./repository";
 /** Recovery proof relative to supplied general vault key; no session cache writes. */
 export async function assertBunkerDraftIntegrity(vaultKey: CryptoKey): Promise<void> {
   const vault = await loadBunkerDraftVault(), journals = await loadStoredBunkerStates();
-  const { accounts = [], seedGroups = [] } = await chrome.storage.local.get(["accounts", "seedGroups"]);
-  const { mnemonicVault } = await chrome.storage.local.get("mnemonicVault");
+  const { accounts = [], seedGroups = [], mnemonicVault } = await chrome.storage.local.get(["accounts", "seedGroups", "mnemonicVault"]);
   for (const entry of vault.entries) {
     if (!seedGroups.some((g: { id: string }) => g.id === entry.header.seedGroupId) ||
         !mnemonicVault?.entries?.some((e: { id: string }) => e.id === entry.header.seedGroupId))

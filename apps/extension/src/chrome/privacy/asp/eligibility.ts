@@ -241,7 +241,14 @@ async function enterAspUnavailableRecoveryMode(
     operation: StoredPrivacyShieldOperationV1;
     tracking: PrivacyShieldOperationTrackingV1;
   }[],
-): Promise<"unavailable"> {
+  phase: "status-fetch" | "status-processing" | "membership-verification",
+  reviewed: number,
+): Promise<PrivacyAspEligibilityRefreshResult> {
+  warnPrivacyAspRefreshDeferred({
+    surface: "shield-operations",
+    phase,
+    candidateCount: candidates.length,
+  });
   const material = await readPrivacyAspMasterMaterial();
   for (const candidate of candidates) {
     await applyPrivacyShieldAspUnavailable(candidate.operation.summary.id);
@@ -259,7 +266,7 @@ async function enterAspUnavailableRecoveryMode(
       });
     }
   }
-  return "unavailable";
+  return { status: "unavailable", reviewed, ready: 0 };
 }
 
 /** Refresh only known labels; no wallet address inventory is sent to the ASP. */
@@ -290,31 +297,13 @@ export async function refreshPrivacyAspEligibility(): Promise<PrivacyAspEligibil
   try {
     deposits = await fetchPrivacyAspStatuses([...byLabel.keys()]);
   } catch {
-    warnPrivacyAspRefreshDeferred({
-      surface: "shield-operations",
-      phase: "status-fetch",
-      candidateCount: candidates.length,
-    });
-    return {
-      status: await enterAspUnavailableRecoveryMode(candidates),
-      reviewed: 0,
-      ready: 0,
-    };
+    return enterAspUnavailableRecoveryMode(candidates, "status-fetch", 0);
   }
   let response: ReturnType<typeof partitionPrivacyAspStatusResponse>;
   try {
     response = partitionPrivacyAspStatusResponse([...byLabel.keys()], deposits);
   } catch {
-    warnPrivacyAspRefreshDeferred({
-      surface: "shield-operations",
-      phase: "status-processing",
-      candidateCount: candidates.length,
-    });
-    return {
-      status: await enterAspUnavailableRecoveryMode(candidates),
-      reviewed: deposits.length,
-      ready: 0,
-    };
+    return enterAspUnavailableRecoveryMode(candidates, "status-processing", deposits.length);
   }
   logPrivacyAspStatusResponse({
     surface: "shield-operations",
@@ -377,16 +366,7 @@ export async function refreshPrivacyAspEligibility(): Promise<PrivacyAspEligibil
       }
     }
   } catch {
-    warnPrivacyAspRefreshDeferred({
-      surface: "shield-operations",
-      phase: "status-processing",
-      candidateCount: candidates.length,
-    });
-    return {
-      status: await enterAspUnavailableRecoveryMode(candidates),
-      reviewed: deposits.length,
-      ready: 0,
-    };
+    return enterAspUnavailableRecoveryMode(candidates, "status-processing", deposits.length);
   }
 
   for (const decision of decisions) {
@@ -414,18 +394,7 @@ export async function refreshPrivacyAspEligibility(): Promise<PrivacyAspEligibil
         });
       }
     } catch {
-      warnPrivacyAspRefreshDeferred({
-        surface: "shield-operations",
-        phase: "membership-verification",
-        candidateCount: approved.length,
-      });
-      return {
-        status: await enterAspUnavailableRecoveryMode(
-          approved.map(({ operation, tracking }) => ({ operation, tracking })),
-        ),
-        reviewed: deposits.length,
-        ready: 0,
-      };
+      return enterAspUnavailableRecoveryMode(approved, "membership-verification", deposits.length);
     }
 
     for (const item of approved) {

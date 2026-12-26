@@ -13,7 +13,6 @@ import {
   createImpersonatorEip1193Provider,
   getStoredImpersonatorAddress,
   setStoredImpersonatorAddress,
-  IMPERSONATOR_ADDRESS_KEY,
 } from "./provider";
 
 export const impersonatorConnectorId = "xyz.impersonator.connector" as const;
@@ -281,23 +280,4 @@ export function impersonator(parameters: ImpersonatorParameters) {
       return currentImpersonatedAddress;
     },
   }));
-}
-
-if (typeof window !== "undefined") {
-  window.addEventListener("storage", (event) => {
-    if (event.key === IMPERSONATOR_ADDRESS_KEY) {
-      const newValue = event.newValue;
-      if (newValue && isAddress(newValue)) {
-        const newAddress = getAddress(newValue);
-        console.log(
-          "[ImpersonatorConnector] Impersonated address changed in another tab to:",
-          newAddress
-        );
-      } else if (!newValue) {
-        console.log(
-          "[ImpersonatorConnector] Impersonated address cleared in another tab."
-        );
-      }
-    }
-  });
 }

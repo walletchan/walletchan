@@ -76,24 +76,22 @@ test("one exhaustive policy defines every account type's Safe capabilities", () 
 });
 
 test("the policy routes existing Safe signers through their central signing paths", () => {
-  assert.equal(getSafeOwnerSigningPath(account("bankr")), "bankr");
-  assert.equal(getSafeOwnerSigningPath(account("privateKey")), "local");
-  assert.equal(getSafeOwnerSigningPath(account("seedPhrase")), "local");
-  assert.equal(getSafeOwnerSigningPath(account("ledger")), "ledger");
-  assert.equal(getSafeOwnerSigningPath(account("keycardShell")), "keycardShell");
-  assert.equal(getSafeOwnerSigningPath(account("trezor")), "trezor");
-  assert.equal(getSafeOwnerSigningPath(account("gridplus")), "gridplus");
-  assert.equal(getSafeExecutionSigningPath(account("gridplus")), "gridplus");
-  assert.equal(canExecuteSafeWithFeeToken(account("gridplus")), false);
+  for (const [type, ownerPath, executionPath] of [
+    ["bankr", "bankr", null],
+    ["privateKey", "local", "local"],
+    ["seedPhrase", "local", "local"],
+    ["ledger", "ledger", "ledger"],
+    ["keycardShell", "keycardShell", "keycardShell"],
+    ["trezor", "trezor", "trezor"],
+    ["gridplus", "gridplus", "gridplus"],
+  ] as const) {
+    assert.equal(getSafeOwnerSigningPath(account(type)), ownerPath, type);
+    assert.equal(getSafeExecutionSigningPath(account(type)), executionPath, type);
+  }
   assert.equal(getSafeOwnerSigningPath(account("impersonator")), null);
   assert.equal(getSafeOwnerSigningPath(account("safe")), null);
 
-  assert.equal(getSafeExecutionSigningPath(account("privateKey")), "local");
-  assert.equal(getSafeExecutionSigningPath(account("seedPhrase")), "local");
-  assert.equal(getSafeExecutionSigningPath(account("ledger")), "ledger");
-  assert.equal(getSafeExecutionSigningPath(account("keycardShell")), "keycardShell");
-  assert.equal(getSafeExecutionSigningPath(account("trezor")), "trezor");
-  assert.equal(getSafeExecutionSigningPath(account("bankr")), null);
+  assert.equal(canExecuteSafeWithFeeToken(account("gridplus")), false);
   assert.equal(canExecuteSafeWithFeeToken(account("privateKey")), true);
   assert.equal(canExecuteSafeWithFeeToken(account("seedPhrase")), true);
   assert.equal(canExecuteSafeWithFeeToken(account("ledger")), false);

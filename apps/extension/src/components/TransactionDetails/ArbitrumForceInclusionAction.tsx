@@ -9,18 +9,6 @@ type ForceStatus = {
   eligible: boolean;
 };
 
-function sendMessage<T>(message: Record<string, unknown>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage(message, (response) => {
-      if (chrome.runtime.lastError) {
-        reject(new Error(chrome.runtime.lastError.message));
-        return;
-      }
-      resolve(response as T);
-    });
-  });
-}
-
 export default function ArbitrumForceInclusionAction({
   isOpen,
   tx,
@@ -42,7 +30,7 @@ export default function ArbitrumForceInclusionAction({
       return;
     }
     try {
-      const next = await sendMessage<ForceStatus>({
+      const next: ForceStatus = await chrome.runtime.sendMessage({
         type: "getArbitrumForceInclusionStatus",
         txId: tx.id,
       });
@@ -59,7 +47,7 @@ export default function ArbitrumForceInclusionAction({
   const submit = async () => {
     setSubmitting(true);
     try {
-      const result = await sendMessage<{ success: boolean; error?: string }>({
+      const result: { success: boolean; error?: string } = await chrome.runtime.sendMessage({
         type: "submitArbitrumForceInclusion",
         txId: tx.id,
       });

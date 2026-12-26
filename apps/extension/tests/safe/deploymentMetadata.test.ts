@@ -8,6 +8,12 @@ const packageName = "@safe-global/safe-deployments";
 const officialPackage = require(`${packageName}/package.json`) as {
   version: string;
 };
+const safeArtifacts = {
+  singleton: "safe",
+  l2Singleton: "safe_l2",
+  multiSend: "multi_send",
+  fallbackHandler: "compatibility_fallback_handler",
+} as const;
 const artifactNames = {
   "1.3.0": {
     singleton: "gnosis_safe",
@@ -15,18 +21,8 @@ const artifactNames = {
     multiSend: "multi_send",
     fallbackHandler: "compatibility_fallback_handler",
   },
-  "1.4.1": {
-    singleton: "safe",
-    l2Singleton: "safe_l2",
-    multiSend: "multi_send",
-    fallbackHandler: "compatibility_fallback_handler",
-  },
-  "1.5.0": {
-    singleton: "safe",
-    l2Singleton: "safe_l2",
-    multiSend: "multi_send",
-    fallbackHandler: "compatibility_fallback_handler",
-  },
+  "1.4.1": safeArtifacts,
+  "1.5.0": safeArtifacts,
 } as const;
 
 test("compact Safe metadata exactly matches every pinned official artifact", () => {

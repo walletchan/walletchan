@@ -95,12 +95,9 @@ export async function handleExecuteSwapWithFeeToken(
     timestamp: Date.now(),
     trustedInternal: true,
   });
-  if (account.type === "bankr") {
-    pending = await bindPendingBankrCredential(pending);
-  }
-
   let signer: FeePaymentSigner;
   if (account.type === "bankr") {
+    pending = await bindPendingBankrCredential(pending);
     const apiKey = await getUnlockedBankrApiKey();
     if (!apiKey) return { success: false, error: "Wallet must be unlocked" };
     signer = { account, apiKey };

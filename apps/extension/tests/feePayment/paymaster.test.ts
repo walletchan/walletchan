@@ -3,9 +3,8 @@ import test from "node:test";
 import { decodeFunctionData, erc20Abi, maxUint256 } from "viem";
 
 import {
-  addBoundedUsdcApproval,
   addBoundedTokenApproval,
-  createDummyUsdcApprovalCall,
+  createDummyTokenApprovalCall,
   getMaxTokenCost,
   getUserOperationMaxGas,
 } from "../../src/chrome/feePayment/paymaster";
@@ -48,10 +47,10 @@ test("calculates Pimlico v0.7 maximum gas and token cost", () => {
 });
 
 test("prepends an exact approval only when allowance is insufficient", () => {
-  const result = addBoundedUsdcApproval(
+  const result = addBoundedTokenApproval(
     [{ to: TARGET, value: 0n, data: "0x1234" }],
     {
-      usdc: USDC,
+      token: USDC,
       quote,
       estimatedUserOperation: userOperation,
       currentAllowance: 0n,
@@ -66,8 +65,8 @@ test("prepends an exact approval only when allowance is insufficient", () => {
   assert.equal(decoded.functionName, "approve");
   assert.deepEqual(decoded.args, [PAYMASTER, result.maximumTokenCost]);
 
-  const sufficient = addBoundedUsdcApproval(result.calls.slice(1), {
-    usdc: USDC,
+  const sufficient = addBoundedTokenApproval(result.calls.slice(1), {
+    token: USDC,
     quote,
     estimatedUserOperation: userOperation,
     currentAllowance: result.maximumTokenCost,
@@ -77,7 +76,7 @@ test("prepends an exact approval only when allowance is insufficient", () => {
 });
 
 test("uses unlimited approval only in the replace-before-sign estimation call", () => {
-  const dummy = createDummyUsdcApprovalCall(USDC, PAYMASTER);
+  const dummy = createDummyTokenApprovalCall(USDC, PAYMASTER);
   const decoded = decodeFunctionData({ abi: erc20Abi, data: dummy.data! });
   assert.deepEqual(decoded.args, [PAYMASTER, maxUint256]);
 });
@@ -85,8 +84,8 @@ test("uses unlimited approval only in the replace-before-sign estimation call", 
 test("rejects a substituted quote token", () => {
   assert.throws(
     () =>
-      addBoundedUsdcApproval([], {
-        usdc: USDC,
+      addBoundedTokenApproval([], {
+        token: USDC,
         quote: {
           ...quote,
           token: "0x4444444444444444444444444444444444444444",

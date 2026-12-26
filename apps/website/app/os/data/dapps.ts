@@ -108,17 +108,6 @@ export function getChainColor(chainId: number): string {
   return CHAIN_COLORS[chainId] || "#888";
 }
 
-/** Returns "white" or "black" for readable text on the chain's brand color */
-export function getChainTextColor(chainId: number): string {
-  const hex = getChainColor(chainId).replace("#", "");
-  const r = parseInt(hex.slice(0, 2), 16);
-  const g = parseInt(hex.slice(2, 4), 16);
-  const b = parseInt(hex.slice(4, 6), 16);
-  // Relative luminance (perceived brightness)
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.55 ? "#121212" : "white";
-}
-
 /** SVG icons available in /public/images/ for select chains */
 // source: https://github.com/rainbow-me/rainbowkit/tree/main/packages/rainbowkit/src/components/RainbowKitProvider/chainIcons
 export const CHAIN_ICONS: Record<number, string> = {

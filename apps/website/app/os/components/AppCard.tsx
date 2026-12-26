@@ -15,12 +15,10 @@ const MAX_VISIBLE_CHAINS = 4;
 
 interface AppCardProps {
   dapp: DappEntry;
-  selectedChain?: number | null;
   onClick: () => void;
-  /** App Store mode: show install/uninstall button */
-  isInstalled?: boolean;
-  onInstall?: () => void;
-  onUninstall?: () => void;
+  isInstalled: boolean;
+  onInstall: () => void;
+  onUninstall: () => void;
 }
 
 function getDappDomain(url: string): string {
@@ -185,27 +183,25 @@ export function AppCard({ dapp, onClick, isInstalled, onInstall, onUninstall }: 
                 </Tooltip>
               )}
             </HStack>
-            {isInstalled !== undefined && (
-              <Text
-                as="span"
-                fontSize="9px"
-                fontWeight="800"
-                color={isInstalled ? "green.500" : "bauhaus.blue"}
-                textTransform="uppercase"
-                cursor="pointer"
-                _hover={{ textDecoration: "underline" }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (isInstalled) {
-                    onUninstall?.();
-                  } else {
-                    onInstall?.();
-                  }
-                }}
-              >
-                {isInstalled ? "✓ Installed" : "+ Install"}
-              </Text>
-            )}
+            <Text
+              as="span"
+              fontSize="9px"
+              fontWeight="800"
+              color={isInstalled ? "green.500" : "bauhaus.blue"}
+              textTransform="uppercase"
+              cursor="pointer"
+              _hover={{ textDecoration: "underline" }}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (isInstalled) {
+                  onUninstall();
+                } else {
+                  onInstall();
+                }
+              }}
+            >
+              {isInstalled ? "✓ Installed" : "+ Install"}
+            </Text>
           </HStack>
         </VStack>
       </HStack>

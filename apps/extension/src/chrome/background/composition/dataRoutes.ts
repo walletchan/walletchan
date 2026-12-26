@@ -151,8 +151,7 @@ export function composeDataRoutes(pending: PendingResolutionComposition) {
     });
 
   const routeBackgroundResetMessage = createBackgroundResetMessageRouter({
-    runWalletResetAgainstPendingResolutions: (options) =>
-      pending.runWalletResetAgainstPendingResolutions(options),
+    runWalletResetAgainstPendingResolutions: pending.runWalletResetAgainstPendingResolutions,
     runSerializedAuthTransition,
     resolvePasswordType,
     handleUnlockWallet,

@@ -268,24 +268,7 @@ export async function addToKubo(
 
 export async function unpinFromKubo(cid: string): Promise<void> {
   const url = `${KUBO_API_BASE}/api/v0/pin/rm?arg=${encodeURIComponent(cid)}`;
-  let resp: Response;
-  try {
-    resp = await kuboApiFetch(url, { method: "POST" });
-  } catch (e) {
-    const cause = e instanceof Error ? e.message : String(e);
-    throw new KuboPinError({ kind: "unreachable", cause });
-  }
-  if (resp.ok) return;
-  const text = await readBoundedKuboResponse(resp).catch(() => "");
-  if (/not pinned/i.test(text)) return;
-  if (resp.status === 403 || resp.status === 405) {
-    throw new KuboPinError({ kind: "cors", cause: text || `HTTP ${resp.status}` });
-  }
-  throw new KuboPinError({
-    kind: "http",
-    status: resp.status,
-    body: text.slice(0, 512),
-  });
+  return removeFromKubo(url, /not pinned/i);
 }
 
 export async function removeMfsPath(path: string): Promise<void> {
@@ -295,6 +278,10 @@ export async function removeMfsPath(path: string): Promise<void> {
     force: "true",
   });
   const url = `${KUBO_API_BASE}/api/v0/files/rm?${params.toString()}`;
+  return removeFromKubo(url, /file does not exist/i);
+}
+
+async function removeFromKubo(url: string, alreadyAbsent: RegExp): Promise<void> {
   let resp: Response;
   try {
     resp = await kuboApiFetch(url, { method: "POST" });
@@ -304,7 +291,7 @@ export async function removeMfsPath(path: string): Promise<void> {
   }
   if (resp.ok) return;
   const text = await readBoundedKuboResponse(resp).catch(() => "");
-  if (/file does not exist/i.test(text)) return;
+  if (alreadyAbsent.test(text)) return;
   if (resp.status === 403 || resp.status === 405) {
     throw new KuboPinError({ kind: "cors", cause: text || `HTTP ${resp.status}` });
   }

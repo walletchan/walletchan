@@ -1,24 +1,11 @@
+import { restoreChrome } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import test from "node:test";
 
 type StorageRecord = Record<string, unknown>;
 
-function selectStorageValues(
-  storage: StorageRecord,
-  keys?: string | string[] | StorageRecord | null,
-): StorageRecord {
-  if (keys == null) return structuredClone(storage);
-  const names =
-    typeof keys === "string"
-      ? [keys]
-      : Array.isArray(keys)
-        ? keys
-        : Object.keys(keys);
-  return Object.fromEntries(
-    names.map((key) => [key, structuredClone(storage[key])]),
-  );
-}
+import { selectStorageValues } from "./testStorage";
 
 test("Firefox local-session fallback never persists password recovery material", async () => {
   const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
@@ -135,10 +122,6 @@ test("Firefox local-session fallback never persists password recovery material",
       false,
     );
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });

@@ -42,29 +42,16 @@ export function useAddressResolver(
     latestInput.current = requestKey;
     setResolvedKey(requestKey);
 
-    // Reset on empty input
-    if (!input) {
-      setResolvedAddress(null);
-      setResolvedName(null);
-      setAvatar(null);
-      setIsResolving(false);
-      setIsLoadingExtras(false);
-      setError(null);
-      return;
-    }
-
     const isAddress = ADDRESS_REGEX.test(input);
-    const isName = isResolvableName(input);
+    const isName = input && isResolvableName(input);
+    setResolvedAddress(isAddress ? input : null);
+    setResolvedName(null);
+    setAvatar(null);
+    setIsResolving(false);
+    setIsLoadingExtras(false);
+    setError(null);
 
-    // If raw address, set immediately then reverse-resolve in background
     if (isAddress) {
-      setResolvedAddress(input);
-      setResolvedName(null);
-      setAvatar(null);
-      setIsResolving(false);
-      setIsLoadingExtras(false);
-      setError(null);
-
       const timer = setTimeout(async () => {
         if (cancelled || latestInput.current !== requestKey) return;
         setIsLoadingExtras(true);
@@ -93,13 +80,6 @@ export function useAddressResolver(
 
     // If resolvable name, forward-resolve with debounce
     if (isName) {
-      setResolvedAddress(null);
-      setResolvedName(null);
-      setAvatar(null);
-      setIsResolving(false);
-      setIsLoadingExtras(false);
-      setError(null);
-
       const timer = setTimeout(async () => {
         if (cancelled || latestInput.current !== requestKey) return;
         setIsResolving(true);
@@ -139,13 +119,6 @@ export function useAddressResolver(
       return () => { cancelled = true; clearTimeout(timer); };
     }
 
-    // Neither valid address nor resolvable name
-    setResolvedAddress(null);
-    setResolvedName(null);
-    setAvatar(null);
-    setIsResolving(false);
-    setIsLoadingExtras(false);
-    setError(null);
   }, [input, debounceMs, chainId, requestKey]);
 
   const isValid = resolvedAddress !== null && ADDRESS_REGEX.test(resolvedAddress);

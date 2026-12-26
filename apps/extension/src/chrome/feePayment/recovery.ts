@@ -38,31 +38,17 @@ async function finalizeTransaction(
   receipt: SettledUserOperationReceipt,
 ) {
   const txHash = receiptTransactionHash(receipt.receipt);
-  if (receipt.success) {
-    await applyReceiptToHistory(
-      record.txId,
-      txHash,
-      record.chainId,
-      receipt.receipt,
-      { feePaymentPaymaster: receipt.paymaster },
-    );
-    await writeResultToStorage(`txResult:${record.txId}`, {
-      success: true,
-      txHash,
-    });
-  } else {
-    await applyReceiptToHistory(
-      record.txId,
-      txHash,
-      record.chainId,
-      { ...receipt.receipt, status: "reverted" },
-      { feePaymentPaymaster: receipt.paymaster },
-    );
-    await writeResultToStorage(`txResult:${record.txId}`, {
-      success: false,
-      error: "Transaction reverted",
-    });
-  }
+  await applyReceiptToHistory(
+    record.txId,
+    txHash,
+    record.chainId,
+    receipt.success ? receipt.receipt : { ...receipt.receipt, status: "reverted" },
+    { feePaymentPaymaster: receipt.paymaster },
+  );
+  await writeResultToStorage(
+    `txResult:${record.txId}`,
+    receipt.success ? { success: true, txHash } : { success: false, error: "Transaction reverted" },
+  );
 }
 
 async function finalizeBatch(

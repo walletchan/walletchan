@@ -1,3 +1,4 @@
+import { isSignatureMethod } from "./signatureMethodPolicy";
 import {
   MAX_PROVIDER_REQUEST_CHARS,
   serializedJsonLength,
@@ -6,14 +7,6 @@ import { validateSignatureRequestPayload } from "../provider/signatureValidation
 import { validateTransactionPayload } from "../provider/transactionValidation";
 import { validateWalletSendCallsPayload } from "../provider/batchValidation";
 import type { ProviderValidationResult } from "../provider/validation";
-
-const SIGNATURE_METHODS = new Set([
-  "personal_sign",
-  "eth_sign",
-  "eth_signTypedData",
-  "eth_signTypedData_v3",
-  "eth_signTypedData_v4",
-]);
 
 function fail(error: string): ProviderValidationResult {
   return { valid: false, error };
@@ -46,7 +39,7 @@ export function validateWalletConnectRequestPayload(
     if (!transactionResult.valid) return transactionResult;
   }
 
-  if (SIGNATURE_METHODS.has(method)) {
+  if (isSignatureMethod(method)) {
     const signatureResult = validateSignatureRequestPayload(method, params, {
       // The request handler emits the wallet's explicit deprecation error for
       // these two methods before any prompt is created.

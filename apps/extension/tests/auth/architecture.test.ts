@@ -1,3 +1,4 @@
+import { authBudgets } from "../helpers/moduleBudgets";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -64,14 +65,7 @@ test("authentication modules retain stable exports with one-way dependencies", a
 test("authentication implementation modules stay within audit-sized budgets", async () => {
   const budgets: Record<string, number> = {
     "authHandlers.ts": 100,
-    "auth/walletUnlock.ts": 220,
-    "auth/sessionHydration.ts": 380,
-    "auth/legacyVaultKeyMigration.ts": 200,
-    "auth/masterPasswordVerification.ts": 120,
-    "auth/agentFactorHandlers.ts": 240,
-    "auth/bankrCredentialUpdate.ts": 200,
-    "auth/masterPasswordRotation.ts": 360,
-    "auth/sessionTermination.ts": 60,
+    ...authBudgets,
   };
 
   for (const [name, maximumLines] of Object.entries(budgets)) {

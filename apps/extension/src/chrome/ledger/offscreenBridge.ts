@@ -1,27 +1,7 @@
 import { LedgerError, LedgerErrorCode, normalizeLedgerError } from "./errors";
-import {
-  ensureHardwareOffscreen,
-  withHardwareOffscreenRequest,
-} from "../hardware/offscreenManager";
+import { withHardwareOffscreenRequest } from "../hardware/offscreenManager";
 
 const TARGET = "walletchan-ledger-offscreen";
-
-export type LedgerStatusUpdate = {
-  opId: string;
-  status: "connecting" | "awaiting-app" | "scanning" | "awaiting-confirmation" | "signing" | "success" | "error";
-  errorCode?: string;
-  interaction?: string;
-};
-
-export async function ensureLedgerOffscreen(): Promise<void> {
-  if (!chrome.offscreen) {
-    throw new LedgerError(
-      LedgerErrorCode.OFFSCREEN_UNAVAILABLE,
-      "Ledger support requires Chrome 124 or newer.",
-    );
-  }
-  await ensureHardwareOffscreen();
-}
 
 async function send<T>(type: string, body: Record<string, unknown>): Promise<T> {
   try {

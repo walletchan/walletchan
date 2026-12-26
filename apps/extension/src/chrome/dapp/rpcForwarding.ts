@@ -68,41 +68,16 @@ function isJsonRpcPayload(payload: unknown): boolean {
 function parseRpcRequestBody(body: unknown): unknown | null {
   if (!body) return null;
 
-  if (typeof body === "string") {
-    try {
-      return JSON.parse(body);
-    } catch {
-      return null;
+  try {
+    if (typeof body === "string") return JSON.parse(body);
+    if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) {
+      const bytes = body instanceof ArrayBuffer
+        ? new Uint8Array(body)
+        : new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
+      return JSON.parse(new TextDecoder("utf-8").decode(bytes));
     }
-  }
-
-  if (body instanceof Uint8Array) {
-    try {
-      return JSON.parse(new TextDecoder("utf-8").decode(body));
-    } catch {
-      return null;
-    }
-  }
-
-  if (body instanceof ArrayBuffer) {
-    try {
-      return JSON.parse(new TextDecoder("utf-8").decode(new Uint8Array(body)));
-    } catch {
-      return null;
-    }
-  }
-
-  if (ArrayBuffer.isView(body)) {
-    const view = body as ArrayBufferView;
-    try {
-      return JSON.parse(
-        new TextDecoder("utf-8").decode(
-          new Uint8Array(view.buffer, view.byteOffset, view.byteLength),
-        ),
-      );
-    } catch {
-      return null;
-    }
+  } catch {
+    return null;
   }
 
   if (typeof body === "object" && isJsonRpcPayload(body)) {

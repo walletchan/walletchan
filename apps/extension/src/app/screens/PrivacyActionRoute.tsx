@@ -1,5 +1,4 @@
-import { Box } from "@chakra-ui/react";
-import { Suspense, type ReactNode } from "react";
+import AppFeatureFrame from "@/app/AppFeatureFrame";
 import type { Account } from "@/chrome/types";
 import { ShieldView } from "@/app/lazyScreens";
 import type { PrivacyActionMode } from "@/components/ShieldView";
@@ -12,7 +11,6 @@ interface PrivacyActionRouteProps {
   unshieldTarget: UnshieldEntryTarget | null;
   account: ShieldSourceAccount | null;
   accounts: Account[];
-  fallback: ReactNode;
   onBack: () => void;
   onUnlockRequired: () => void;
   onOpenBiometricSettings: () => void;
@@ -26,36 +24,24 @@ export default function PrivacyActionRoute({
   unshieldTarget,
   account,
   accounts,
-  fallback,
   onBack,
   onUnlockRequired,
   onOpenBiometricSettings,
   onUnshieldSubmitted,
 }: PrivacyActionRouteProps) {
   return (
-    <Box bg="bg.base" h="100%" display="flex" flexDirection="column">
-      <Box
-        maxW={isFullscreenTab ? "480px" : "100%"}
-        mx="auto"
-        w="100%"
-        h="100%"
-        display="flex"
-        flexDirection="column"
-      >
-        <Suspense fallback={fallback}>
-          <ShieldView
-            key={`${mode}:${unshieldTarget?.operationId ?? ""}`}
-            mode={mode}
-            unshieldTarget={unshieldTarget}
-            onBack={onBack}
-            onUnlockRequired={onUnlockRequired}
-            onOpenBiometricSettings={onOpenBiometricSettings}
-            onUnshieldSubmitted={onUnshieldSubmitted}
-            account={account}
-            accounts={accounts}
-          />
-        </Suspense>
-      </Box>
-    </Box>
+    <AppFeatureFrame isFullscreenTab={isFullscreenTab}>
+      <ShieldView
+        key={`${mode}:${unshieldTarget?.operationId ?? ""}`}
+        mode={mode}
+        unshieldTarget={unshieldTarget}
+        onBack={onBack}
+        onUnlockRequired={onUnlockRequired}
+        onOpenBiometricSettings={onOpenBiometricSettings}
+        onUnshieldSubmitted={onUnshieldSubmitted}
+        account={account}
+        accounts={accounts}
+      />
+    </AppFeatureFrame>
   );
 }

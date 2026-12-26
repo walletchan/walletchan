@@ -50,19 +50,13 @@ export default function HomeQuickActions({
   hasConnectedApps = false,
   disabledActions = {},
 }: HomeQuickActionsProps) {
-  const handlers = {
-    send: onSend,
-    swap: onSwap,
-    shield: onShield,
-    more: onMore,
-  };
   const actions = [
-    { id: "send", label: "Send", icon: <HomeSendIcon /> },
-    { id: "swap", label: "Swap", icon: <SwapIcon /> },
+    { id: "send", label: "Send", onClick: onSend, icon: <HomeSendIcon /> },
+    { id: "swap", label: "Swap", onClick: onSwap, icon: <SwapIcon /> },
     ...(onShield
-      ? [{ id: "shield" as const, label: "Shield", icon: <PrivacyShieldIcon /> }]
+      ? [{ id: "shield" as const, label: "Shield", onClick: onShield, icon: <PrivacyShieldIcon /> }]
       : []),
-    { id: "more", label: "More", icon: <MoreIcon /> },
+    { id: "more", label: "More", onClick: onMore, icon: <MoreIcon /> },
   ] as const;
 
   return (
@@ -80,7 +74,7 @@ export default function HomeQuickActions({
           key={action.id}
           label={action.label}
           icon={action.icon}
-          onClick={handlers[action.id] ?? (() => undefined)}
+          onClick={action.onClick}
           emphasized={action.id === "swap"}
           accentIcon={action.id !== "more"}
           indicator={action.id === "more" && hasConnectedApps}

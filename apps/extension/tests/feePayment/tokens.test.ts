@@ -5,7 +5,7 @@ import { isAddress } from "viem";
 import {
   getFeePaymentTokens,
   getPimlicoFeeToken,
-  getPimlicoUsdcAddress,
+  getPimlicoFeeTokens,
   PIMLICO_FEE_TOKENS_BY_CHAIN_ID,
 } from "../../src/chrome/feePayment/tokens";
 import { PIMLICO_FEE_TOKENS_BY_CHAIN_ID as PROXY_FEE_TOKENS_BY_CHAIN_ID } from "../../../website/app/api/gas/pimlico/[chainId]/tokens";
@@ -59,7 +59,7 @@ test("offers the exact Base fee-token catalog", () => {
     ],
   );
   assert.equal(
-    getPimlicoUsdcAddress(8453),
+    getPimlicoFeeTokens(8453).find((token) => token.symbol === "USDC")?.address ?? null,
     "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
   );
 });
@@ -84,7 +84,7 @@ test("includes every live-quoted USDC testnet and rejects cross-chain addresses"
     assert.equal(getFeePaymentTokens(chainId)[1]?.symbol, "USDC");
   }
   assert.equal(
-    getPimlicoUsdcAddress(84532),
+    getPimlicoFeeTokens(84532).find((token) => token.symbol === "USDC")?.address ?? null,
     "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
   );
   assert.equal(
@@ -95,7 +95,7 @@ test("includes every live-quoted USDC testnet and rejects cross-chain addresses"
 
 test("keeps chains without a Pimlico catalog on native payment only", () => {
   assert.deepEqual(getFeePaymentTokens(130).map((token) => token.symbol), ["ETH"]);
-  assert.equal(getPimlicoUsdcAddress(130), null);
+  assert.equal(getPimlicoFeeTokens(130).find((token) => token.symbol === "USDC")?.address ?? null, null);
 });
 
 test("returns no options for an unknown chain", () => {

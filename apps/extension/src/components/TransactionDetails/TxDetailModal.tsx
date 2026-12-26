@@ -8,8 +8,4 @@ interface TxDetailModalProps {
   tx: CompletedTransaction;
 }
 
-function TxDetailModal(props: TxDetailModalProps) {
-  return <TxDetailController {...props} presentation="modal" />;
-}
-
-export default memo(TxDetailModal);
+export default memo<TxDetailModalProps>(TxDetailController);

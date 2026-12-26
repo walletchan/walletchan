@@ -14,7 +14,6 @@ const MAX_FEE_BUMP_NUMERATOR = 1_300n;
 const BUMP_DENOMINATOR = 1_000n;
 
 function ceilMultiply(value: bigint, numerator: bigint): bigint {
-  if (value === 0n) return 0n;
   return (value * numerator + BUMP_DENOMINATOR - 1n) / BUMP_DENOMINATOR;
 }
 

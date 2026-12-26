@@ -837,17 +837,23 @@ website/
 
 ### Key files
 
-```
-apps/website/
-├── app/
-│   ├── layout.tsx
-│   ├── page.tsx
-│   ├── components/        # Hero, Features, TokenSection, etc.
-│   └── lib/
-│       ├── siteRouting.ts # Domain-aware routing helpers
-│       ├── useSiteNav.ts  # React hook wrapping siteRouting for client components
-│       └── theme.ts       # Chakra UI Bauhaus theme
-```
+Start at the route under `apps/website/app/`. Both `/` and `/home-v2` render
+`home-v2/HomeV2Content.tsx`. Check `/home-old` before removing a legacy component.
+For shared styling, check `apps/website/theme/index.ts` and [homepage tokens](#homepage-warm-midnight-projection).
+For links use `app/lib/useSiteNav.ts` in React or `app/lib/siteRouting.ts` outside React.
+
+### Quotes and approvals
+
+- Follow [swap quote handling](./SWAP.md#quote-fetching) for stale responses.
+  For a bridge, test a spender change between the indicative and firm routes.
+  [BridgeButton](../apps/website/app/bridge/components/BridgeButton.tsx) must
+  validate the token and check the firm spender and amount on the origin chain.
+  In the sequential flow, assert no bridge submission while approval is pending
+  or if it reverts or is replaced.
+- The staking page and OS panel share [useStaking](../apps/website/app/stake/useStaking.tsx)
+  with independent state. Compare decoded calls for sequential and atomic
+  deposits. When approval is needed, both approve the exact deposit amount
+  before depositing. With sufficient allowance, neither sends an approval.
 
 ### Pages that use wagmi / RainbowKit hooks
 
@@ -989,7 +995,7 @@ const isOnStake = isOnPage("/stake");         // true on /stake paths OR stake.w
 
 ## Homepage Warm Midnight projection
 
-The experimental homepage in `apps/website/app/home-v2` follows the extension's
+The homepage in `apps/website/app/home-v2` follows the extension's
 approved Warm Midnight direction. The extension production UI remains the
 visual source of truth for its 3D product mockups.
 

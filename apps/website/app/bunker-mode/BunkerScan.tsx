@@ -58,17 +58,12 @@ export default function BunkerScan({
           />
         </div>
       )}
-      {done &&
-        (card ? (
-          <BunkerCard
-            src={card.url}
-            alt={`${copy.title}. ${anonymous ? "Anonymous address" : identity?.name || identity?.address}. ${copy.caption}`}
-          />
-        ) : (
-          <div className="bunker-card-loading" role="status">
-            Preparing your card…
-          </div>
-        ))}
+      {done && card && (
+        <BunkerCard
+          src={card.url}
+          alt={`${copy.title}. ${anonymous ? "Anonymous address" : identity?.name || identity?.address}. ${copy.caption}`}
+        />
+      )}
       {busy && <NetworkBreakdown results={results} />}
     </section>
   );

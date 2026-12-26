@@ -48,7 +48,6 @@ test("account storage keeps a stable facade over one-way ownership layers", asyn
     readChromeModule("accounts/authorization.ts"),
   ]);
 
-  assert.match(facadeSource, /Stable account-storage facade/);
   assert.doesNotMatch(facadeSource, /chrome\.|\b(?:async )?function\b/);
 
   assert.doesNotMatch(
@@ -84,6 +83,7 @@ test("account storage facade preserves every implementation export identity", as
       import("../../src/chrome/accounts/seedGroupStorage"),
     ]);
 
+  assert.equal("assertUniqueSignerAddress" in facade, false);
   for (const implementation of [
     repository,
     selection,
@@ -97,6 +97,7 @@ test("account storage facade preserves every implementation export identity", as
         name === "ACCOUNTS_LOCK_KEY" ||
         name === "ACCOUNTS_STORAGE_KEY" ||
         name === "saveAccounts" ||
+        name === "assertUniqueSignerAddress" ||
         name === "clearAccountSelection" ||
         name === "repairSelectionAfterRemoval"
       ) {

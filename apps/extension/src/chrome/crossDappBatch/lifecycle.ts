@@ -1,3 +1,4 @@
+import { notifyBatchUpdated } from "./runtime";
 import { updateBundleStatus } from "../batch/bundleStatusStorage";
 import { BUNDLE_STATUS } from "../erc5792Types";
 import { normalizeDappOrigin } from "../requests/dappPermissionStorage";
@@ -61,13 +62,12 @@ function lifecycleContext(
 async function persistRemainingBatch(
   batch: CrossDappBatch,
   removedSourceKeys: ReadonlySet<string>,
-): Promise<CrossDappBatchEntry[]> {
+): Promise<void> {
   const remaining = batch.entries.filter(
     (entry) => !removedSourceKeys.has(sourceKey(entry)),
   );
   if (remaining.length === 0) await clearCrossDappBatch();
   else await setCrossDappBatch({ ...batch, entries: remaining });
-  return remaining;
 }
 
 async function terminalizeSourceGroups(
@@ -106,9 +106,7 @@ async function terminalizeSourceGroups(
       });
     }
   }
-  chrome.runtime
-    .sendMessage({ type: "crossDappBatchUpdated" })
-    .catch(() => {});
+  notifyBatchUpdated();
   return { transactions, bundles, removedEntries: removed.length };
 }
 

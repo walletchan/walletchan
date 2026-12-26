@@ -55,7 +55,6 @@ function PendingTxBanner({
   };
 
   const handleClick = () => {
-    // Priority: pending dapp tx > dapp-initiated batch > cross-dapp batch > sig.
     // Tx requests need user action first; the cross-dapp batch can keep waiting.
     if (txCount > 0) {
       onClickTx();

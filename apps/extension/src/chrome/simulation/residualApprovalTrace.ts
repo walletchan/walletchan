@@ -1,3 +1,4 @@
+import { candidateKey } from "./residualApprovalCandidates";
 import {
   decodeAbiParameters,
   encodeFunctionData,
@@ -135,14 +136,6 @@ function decodeTransferFrom(
 
 function frameCalls(frame: Record<string, unknown>): unknown[] {
   return Array.isArray(frame.calls) ? frame.calls : [];
-}
-
-function candidateKey(candidate: TracedResidualApprovalCandidate): string {
-  return [
-    candidate.tokenAddress.toLowerCase(),
-    candidate.owner.toLowerCase(),
-    candidate.spender.toLowerCase(),
-  ].join(":");
 }
 
 /**
@@ -325,9 +318,4 @@ export async function traceResidualApprovalCandidates(input: {
       activeTraces.delete(endpoint);
     }
   }
-}
-
-export function resetResidualApprovalTraceStateForTests(): void {
-  traceSupport.clear();
-  activeTraces.clear();
 }

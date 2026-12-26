@@ -164,16 +164,10 @@ export function Taskbar({
         <StartMenu
           isOpen={startMenuOpen}
           onClose={() => setStartMenuOpen(false)}
-          onOpenAppStore={() => {
-            onStartClick();
-            setStartMenuOpen(false);
-          }}
+          onOpenAppStore={onStartClick}
           onOpenAbout={onOpenAbout}
           installedApps={installedApps}
-          onOpenApp={(dappId) => {
-            onOpenApp(dappId);
-            setStartMenuOpen(false);
-          }}
+          onOpenApp={onOpenApp}
         />
       </Box>
 

@@ -235,7 +235,6 @@ export async function simulateAssetChanges(
     console.warn("[TxSim] Simulation error:", err.shortMessage || err.message || err);
     return attachApprovals({
       ...EMPTY,
-      metadataComplete: true,
       simulationFailed: true,
       simulationError: err.shortMessage || err.message || "Simulation failed",
     });

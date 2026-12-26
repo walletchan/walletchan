@@ -1,3 +1,4 @@
+import { sendSafeProposalMessage as runtimeMessage } from "@/components/SafeApprovals/safeProposalTransport";
 import { useRef, useState } from "react";
 import type {
   SafeChainSnapshot,
@@ -27,16 +28,6 @@ interface OwnerDiscoveryResponse {
   complete?: boolean;
   success?: false;
   error?: string;
-}
-
-function runtimeMessage<T>(message: Record<string, unknown>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage(message, (response: T) => {
-      const error = chrome.runtime.lastError;
-      if (error) reject(new Error(error.message));
-      else resolve(response);
-    });
-  });
 }
 
 export function useSafeOwnerDiscovery() {

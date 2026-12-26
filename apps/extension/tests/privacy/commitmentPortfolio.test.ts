@@ -53,31 +53,21 @@ test("confirmed onchain Shield operations count before ASP indexing", () => {
   assert.equal(awaitingAsp.recoverableBalanceWei, "0");
 });
 
-test("a cold privacy key keeps public processing deposits visible", () => {
-  const portfolio = aggregateLockedPrivacyCommitmentPortfolio([
-    operation("awaiting_asp"),
-  ]);
+for (const [name, state, pending] of [
+  ["a cold privacy key keeps public processing deposits visible", "awaiting_asp", "4950"],
+  ["public ASP approval is confirmed but not spendable while locked", "asp_approved", "0"],
+] as const) {
+  test(name, () => {
+    const portfolio = aggregateLockedPrivacyCommitmentPortfolio([operation(state)]);
 
-  assert.equal(portfolio.status, "locked");
-  assert.equal(portfolio.confirmedBalanceWei, "4950");
-  assert.equal(portfolio.pendingBalanceWei, "4950");
-  assert.equal(portfolio.readyBalanceWei, "0");
-  assert.equal(portfolio.maxPrivateSendWei, "0");
-  assert.equal(portfolio.recoverableBalanceWei, "0");
-});
-
-test("public ASP approval is confirmed but not spendable while locked", () => {
-  const portfolio = aggregateLockedPrivacyCommitmentPortfolio([
-    operation("asp_approved"),
-  ]);
-
-  assert.equal(portfolio.status, "locked");
-  assert.equal(portfolio.confirmedBalanceWei, "4950");
-  assert.equal(portfolio.pendingBalanceWei, "0");
-  assert.equal(portfolio.readyBalanceWei, "0");
-  assert.equal(portfolio.maxPrivateSendWei, "0");
-  assert.equal(portfolio.recoverableBalanceWei, "0");
-});
+    assert.equal(portfolio.status, "locked");
+    assert.equal(portfolio.confirmedBalanceWei, "4950");
+    assert.equal(portfolio.pendingBalanceWei, pending);
+    assert.equal(portfolio.readyBalanceWei, "0");
+    assert.equal(portfolio.maxPrivateSendWei, "0");
+    assert.equal(portfolio.recoverableBalanceWei, "0");
+  });
+}
 
 test("a cold privacy key exposes ASP retry and POA balances for public recovery", () => {
   for (const state of ["asp_unavailable", "asp_poi_required"] as const) {
@@ -91,7 +81,7 @@ test("a cold privacy key exposes ASP retry and POA balances for public recovery"
   }
 });
 
-test("commitment lineage supersedes its source operation without double counting", () => {
+test("an indexed ASP-pending commitment supersedes its source operation without double counting or requiring attention", () => {
   const portfolio = aggregatePrivacyCommitmentPortfolio(
     [commitment("awaiting_asp")],
     [operation("awaiting_asp")],
@@ -100,6 +90,7 @@ test("commitment lineage supersedes its source operation without double counting
   assert.equal(portfolio.pendingBalanceWei, "4950");
   assert.equal(portfolio.readyBalanceWei, "0");
   assert.equal(portfolio.recoverableBalanceWei, "4950");
+  assert.equal(portfolio.attentionCount, 0);
 });
 
 test("duplicate records from one partial-withdrawal lineage count only the current balance", () => {
@@ -140,17 +131,6 @@ test("a reserved Unshield stays in the displayed balance but cannot be spent twi
   assert.equal(portfolio.pendingBalanceWei, "0");
   assert.equal(portfolio.recoverableBalanceWei, "4950");
   assert.equal(portfolio.attentionCount, 1);
-});
-
-test("an indexed ASP-pending commitment is publicly withdrawable without becoming attention", () => {
-  const portfolio = aggregatePrivacyCommitmentPortfolio(
-    [commitment("awaiting_asp")],
-    [operation("awaiting_asp")],
-  );
-  assert.equal(portfolio.confirmedBalanceWei, "4950");
-  assert.equal(portfolio.pendingBalanceWei, "4950");
-  assert.equal(portfolio.recoverableBalanceWei, "4950");
-  assert.equal(portfolio.attentionCount, 0);
 });
 
 test("public recovery balance is global to the privacy identity", () => {

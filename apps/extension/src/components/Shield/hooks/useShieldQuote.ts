@@ -34,7 +34,6 @@ export interface ShieldQuoteController {
   hasPrice: boolean;
   conversionLabel: string | null;
   setAmount: (amount: string) => void;
-  useMaximum: () => void;
   toggleAmountMode: () => void;
   formatAmountWei: (valueWei: bigint) => string;
 }
@@ -154,11 +153,6 @@ export function useShieldQuote(input: {
     hasPrice,
     conversionLabel,
     setAmount,
-    useMaximum: () => {
-      if (state.quote) {
-        setAmount(formatAmountWei(state.quote.maxShieldableWei));
-      }
-    },
     toggleAmountMode: () => {
       if (!hasPrice) return;
       setAmount(convertShieldAmountInputMode(amount, isUsdMode, priceUsd));

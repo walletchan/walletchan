@@ -37,6 +37,15 @@ export function useSellTokenData({
   useEffect(() => {
     if (!isSwapSupported) return;
     let cancelled = false;
+    const refreshSelection = (tokens: PortfolioToken[]) => {
+      setSellToken((current) => {
+        if (!current) return current;
+        return tokens.find(
+          (token) => token.chainId === current.chainId &&
+            token.contractAddress.toLowerCase() === current.contractAddress.toLowerCase(),
+        ) ?? current;
+      });
+    };
     (async () => {
       try {
         const interactiveTokens = await loadPickerHoldings(
@@ -45,17 +54,7 @@ export function useSellTokenData({
         if (cancelled) return;
 
         setHoldingsAllChains(interactiveTokens);
-        setSellToken((current) => {
-          if (!current) return current;
-          return (
-            interactiveTokens.find(
-              (token) =>
-                token.chainId === current.chainId &&
-                token.contractAddress.toLowerCase() ===
-                  current.contractAddress.toLowerCase(),
-            ) ?? current
-          );
-        });
+        refreshSelection(interactiveTokens);
 
         let tokens = interactiveTokens;
         try {
@@ -69,17 +68,7 @@ export function useSellTokenData({
         if (cancelled) return;
 
         setHoldingsAllChains(tokens);
-        setSellToken((current) => {
-          if (!current) return current;
-          return (
-            tokens.find(
-              (token) =>
-                token.chainId === current.chainId &&
-                token.contractAddress.toLowerCase() ===
-                  current.contractAddress.toLowerCase(),
-            ) ?? current
-          );
-        });
+        refreshSelection(tokens);
       } catch {
         // Portfolio failures do not block manual token selection.
       }

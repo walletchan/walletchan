@@ -1,3 +1,4 @@
+import { failedEstimate } from "./failedEstimate";
 import { getNativeCurrencySymbol } from "@/constants/chainRegistry";
 import type {
   GasEstimate,
@@ -45,18 +46,5 @@ export async function makeFailedBatchEstimate(
   chainId: number,
   error: string,
 ): Promise<GasEstimate> {
-  return {
-    gasLimit: "200000",
-    maxFeePerGas: "0",
-    maxPriorityFeePerGas: "0",
-    baseFee: "0",
-    estimatedCostWei: "0",
-    nativePriceUsd: null,
-    nativeCurrencySymbol: await getNativeCurrencySymbol(chainId),
-    accountBalance: "0",
-    insufficientBalance: false,
-    estimationFailed: true,
-    estimationError: error,
-    dappProvidedGas: false,
-  };
+  return failedEstimate(error, await getNativeCurrencySymbol(chainId), "200000");
 }

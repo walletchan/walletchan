@@ -91,8 +91,6 @@ const PREFIXES = new Map<string, number>([
   ["unichain", 130],
 ]);
 
-PREFIXES.set(String(BASE_SEPOLIA_CHAIN_ID), BASE_SEPOLIA_CHAIN_ID);
-
 function createSafeServiceRateGate() {
   let nextStart = 0;
   return async () => {
@@ -274,7 +272,6 @@ async function findSafesOwnedByAccountOnChains(
   const verify = dependencies.verify ?? verifySafeOnchainState;
   assertDiscoverableOwnerAccount(account);
   const owner = account.address.toLowerCase() as SafeAddress;
-  const pairs = chains.map((chain) => ({ chain, owner }));
 
   const discovered = new Map<string, {
     address: SafeAddress;
@@ -285,8 +282,8 @@ async function findSafesOwnedByAccountOnChains(
   const failures: SafeProbeFailure[] = [];
   let cursor = 0;
   async function worker() {
-    while (cursor < pairs.length) {
-      const { chain, owner } = pairs[cursor++];
+    while (cursor < chains.length) {
+      const chain = chains[cursor++];
       try {
         await waitForSafeServiceSlot();
         const raw = await discover(chain.chainId, owner);
@@ -307,7 +304,7 @@ async function findSafesOwnedByAccountOnChains(
       }
     }
   }
-  await Promise.all(Array.from({ length: Math.min(PROBE_CONCURRENCY, pairs.length) }, () => worker()));
+  await Promise.all(Array.from({ length: Math.min(PROBE_CONCURRENCY, chains.length) }, () => worker()));
   const verified = [];
   for (const candidate of [...discovered.values()].slice(0, 100)) {
     try {
@@ -341,14 +338,16 @@ function assertDiscoverableOwnerAccount(account: Account): void {
   }
 }
 
+type OwnerDiscoveryDependencies = {
+  discover?: typeof discoverSafesByOwner;
+  verify?: typeof verifySafeOnchainState;
+  getServices?: typeof getSafeServiceChains;
+  getNetworksInfo?: typeof getStoredNetworksInfo;
+};
+
 export async function findSafesOwnedByAccount(
   account: Account,
-  dependencies: {
-    discover?: typeof discoverSafesByOwner;
-    verify?: typeof verifySafeOnchainState;
-    getServices?: typeof getSafeServiceChains;
-    getNetworksInfo?: typeof getStoredNetworksInfo;
-  } = {},
+  dependencies: OwnerDiscoveryDependencies = {},
 ) {
   assertDiscoverableOwnerAccount(account);
   const chains = await getSafeEligibleChains(undefined, dependencies);
@@ -358,12 +357,7 @@ export async function findSafesOwnedByAccount(
 export async function findSafesOwnedByAccountBatch(
   account: Account,
   page: { offset: number; limit: number },
-  dependencies: {
-    discover?: typeof discoverSafesByOwner;
-    verify?: typeof verifySafeOnchainState;
-    getServices?: typeof getSafeServiceChains;
-    getNetworksInfo?: typeof getStoredNetworksInfo;
-  } = {},
+  dependencies: OwnerDiscoveryDependencies = {},
 ): Promise<SafeDiscoveryBatchResult> {
   assertDiscoverableOwnerAccount(account);
   const chains = await getSafeEligibleChains(undefined, dependencies);

@@ -1,3 +1,4 @@
+import { deferred } from "../helpers/deferred";
 import assert from "node:assert/strict";
 import test, { afterEach } from "node:test";
 
@@ -13,17 +14,6 @@ import {
   type PendingRequestFamily,
 } from "../../src/chrome/requests/pendingRequestResolution";
 
-function deferred(): {
-  promise: Promise<void>;
-  resolve: () => void;
-} {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
-
 const conflictResult = (winningAction: string) => ({
   success: false as const,
   error: `already ${winningAction}`,
@@ -36,19 +26,9 @@ const cases: Array<{
   family: PendingRequestFamily;
   requestId: string;
 }> = [
-  // Every single-transaction route shares this exact family+id namespace.
-  { name: "legacy Bankr transaction", family: "transaction", requestId: "tx-legacy" },
-  { name: "async Bankr transaction", family: "transaction", requestId: "tx-bankr" },
-  { name: "private-key transaction", family: "transaction", requestId: "tx-pk" },
-  { name: "seed-phrase transaction", family: "transaction", requestId: "tx-seed" },
-  // Signature routing happens after the shared claim is acquired.
-  { name: "Bankr signature", family: "signature", requestId: "sig-bankr" },
-  { name: "private-key signature", family: "signature", requestId: "sig-pk" },
-  { name: "seed-phrase signature", family: "signature", requestId: "sig-seed" },
-  // Both ERC-5792 confirm implementations use the same bundle claim.
-  { name: "Bankr wallet_sendCalls", family: "batchTransaction", requestId: "batch-bankr" },
-  { name: "private-key wallet_sendCalls", family: "batchTransaction", requestId: "batch-pk" },
-  { name: "seed-phrase wallet_sendCalls", family: "batchTransaction", requestId: "batch-seed" },
+  { name: "transaction", family: "transaction", requestId: "tx" },
+  { name: "signature", family: "signature", requestId: "sig" },
+  { name: "wallet_sendCalls", family: "batchTransaction", requestId: "batch" },
   // Connection prompts are globally serialized because confirming one origin
   // resolves sibling request IDs for that origin.
   { name: "dapp connection", family: "dappConnection", requestId: "all" },
@@ -230,50 +210,26 @@ test("service-worker reload can recover a still-persisted pre-effect request", a
 });
 
 test("cancel can signal a winning confirm but cannot overtake reject or expiry", async () => {
-  const confirmGate = deferred();
-  const confirm = runPendingRequestResolution({
-    family: "transaction",
-    requestId: "cancel-confirm",
-    action: "confirm",
-    conflictResult,
-    resolve: async () => {
-      await confirmGate.promise;
-      return { success: true as const };
-    },
-  });
-  assert.equal(canSignalPendingTransactionCancellation("cancel-confirm"), true);
-  confirmGate.resolve();
-  await confirm;
-
-  const rejectGate = deferred();
-  const reject = runPendingRequestResolution({
-    family: "transaction",
-    requestId: "cancel-reject",
-    action: "reject",
-    conflictResult,
-    resolve: async () => {
-      await rejectGate.promise;
-      return { success: true as const };
-    },
-  });
-  assert.equal(canSignalPendingTransactionCancellation("cancel-reject"), false);
-  rejectGate.resolve();
-  await reject;
-
-  const expiryGate = deferred();
-  const expiry = runPendingRequestResolution({
-    family: "transaction",
-    requestId: "cancel-expiry",
-    action: "expire",
-    conflictResult,
-    resolve: async () => {
-      await expiryGate.promise;
-      return { success: true as const };
-    },
-  });
-  assert.equal(canSignalPendingTransactionCancellation("cancel-expiry"), false);
-  expiryGate.resolve();
-  await expiry;
+  for (const [action, requestId, canCancel] of [
+    ["confirm", "cancel-confirm", true],
+    ["reject", "cancel-reject", false],
+    ["expire", "cancel-expiry", false],
+  ] as const) {
+    const gate = deferred();
+    const pending = runPendingRequestResolution({
+      family: "transaction",
+      requestId,
+      action,
+      conflictResult,
+      resolve: async () => {
+        await gate.promise;
+        return { success: true as const };
+      },
+    });
+    assert.equal(canSignalPendingTransactionCancellation(requestId), canCancel, action);
+    gate.resolve();
+    await pending;
+  }
 });
 
 test("moving a request atomically claims both source request and cross-dapp batch", async () => {
@@ -352,24 +308,19 @@ test("an effect lease keeps reset blocked after the outer confirm resolver retur
   assert.deepEqual(confirm, { success: true });
 
   let resets = 0;
-  const blockedReset = await runWalletResetAgainstPendingResolutions({
+  const reset = () => runWalletResetAgainstPendingResolutions({
     conflictResult: () => ({ success: false as const, error: "busy" }),
     resolve: async () => {
       resets += 1;
       return { success: true as const };
     },
   });
+  const blockedReset = await reset();
   assert.deepEqual(blockedReset, { success: false, error: "busy" });
   assert.equal(resets, 0);
 
   lease?.release();
-  const allowedReset = await runWalletResetAgainstPendingResolutions({
-    conflictResult: () => ({ success: false as const, error: "busy" }),
-    resolve: async () => {
-      resets += 1;
-      return { success: true as const };
-    },
-  });
+  const allowedReset = await reset();
   assert.deepEqual(allowedReset, { success: true });
   assert.equal(resets, 1);
 });
@@ -414,6 +365,10 @@ test("a fire-and-forget internal processor transfers reset exclusion to its effe
 });
 
 test("effect guard releases safe failures but retains an unknown remote outcome", async () => {
+  const reset = () => runWalletResetAgainstPendingResolutions({
+    conflictResult: () => ({ success: false as const, error: "busy" }),
+    resolve: async () => ({ success: true as const }),
+  });
   const safeLease = beginPendingRequestEffectLease(
     "internalOperation",
     "safe-pre-effect",
@@ -421,13 +376,7 @@ test("effect guard releases safe failures but retains an unknown remote outcome"
   assert.ok(safeLease);
   const safeGuard = guardPendingRequestEffectLease(safeLease);
   safeGuard.releaseIfSafe();
-  assert.deepEqual(
-    await runWalletResetAgainstPendingResolutions({
-      conflictResult: () => ({ success: false as const, error: "busy" }),
-      resolve: async () => ({ success: true as const }),
-    }),
-    { success: true },
-  );
+  assert.deepEqual(await reset(), { success: true });
 
   const ambiguousLease = beginPendingRequestEffectLease(
     "internalOperation",
@@ -437,24 +386,12 @@ test("effect guard releases safe failures but retains an unknown remote outcome"
   const ambiguousGuard = guardPendingRequestEffectLease(ambiguousLease);
   ambiguousGuard.beginEffect();
   ambiguousGuard.releaseIfSafe();
-  assert.deepEqual(
-    await runWalletResetAgainstPendingResolutions({
-      conflictResult: () => ({ success: false as const, error: "busy" }),
-      resolve: async () => ({ success: true as const }),
-    }),
-    { success: false, error: "busy" },
-  );
+  assert.deepEqual(await reset(), { success: false, error: "busy" });
 
   // A definitive remote response makes release safe again.
   ambiguousGuard.settleEffect();
   ambiguousGuard.releaseIfSafe();
-  assert.deepEqual(
-    await runWalletResetAgainstPendingResolutions({
-      conflictResult: () => ({ success: false as const, error: "busy" }),
-      resolve: async () => ({ success: true as const }),
-    }),
-    { success: true },
-  );
+  assert.deepEqual(await reset(), { success: true });
 });
 
 for (const scenario of [

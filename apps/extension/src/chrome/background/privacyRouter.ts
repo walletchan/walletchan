@@ -94,48 +94,9 @@ export type BackgroundPrivacyRouteResult =
   | { handled: false }
   | { handled: true; keepChannelOpen: boolean };
 
-type Dependencies = {
-  ensurePrivacyIdentityInitialized: typeof ensurePrivacyIdentityInitialized;
-  runPrivacyShieldReadinessCheck: typeof runPrivacyShieldReadinessCheck;
-  runPrivacyProverFixedSelfTest: typeof runPrivacyProverFixedSelfTest;
-  quotePrivacyShield: typeof quotePrivacyShield;
-  preparePrivacyShieldReview: typeof preparePrivacyShieldReview;
-  preparePrivacyShieldOperation: typeof preparePrivacyShieldOperation;
-  queuePrivacyShieldConfirmation: typeof queuePrivacyShieldConfirmation;
-  listPrivacyShieldOperationSummaries: typeof listPrivacyShieldOperationSummaries;
-  syncPrivacyDepositEvents: typeof syncPrivacyDepositEvents;
-  matchPrivacyShieldOperationsFromEvents: typeof matchPrivacyShieldOperationsFromEvents;
-  refreshPrivacyAspEligibility: typeof refreshPrivacyAspEligibility;
-  materializeIndexedPrivacyShieldCommitments: typeof materializeIndexedPrivacyShieldCommitments;
-  reconcileKnownPrivacyCommitmentsWithActiveIdentity:
-    typeof reconcileKnownPrivacyCommitmentsWithActiveIdentity;
-  refreshPrivacyCommitmentEligibility: typeof refreshPrivacyCommitmentEligibility;
-  readPrivacyCommitmentPortfolio: typeof readPrivacyCommitmentPortfolio;
-  readPrivacyPortfolioSeries: typeof readPrivacyPortfolioSeries;
-  preparePrivacyUnshieldQuote: typeof preparePrivacyUnshieldQuote;
-  executePrivacyUnshield: typeof executePrivacyUnshield;
-  preparePrivacyDirectUnshield: typeof preparePrivacyDirectUnshield;
-  queuePrivacyDirectUnshieldConfirmation: typeof queuePrivacyDirectUnshieldConfirmation;
-  rollbackPreparedPrivacyDirectUnshield: typeof rollbackPreparedPrivacyDirectUnshield;
-  listPrivacyUnshields: typeof listPrivacyUnshields;
-  resumePrivacyUnshieldTracking: typeof resumePrivacyUnshieldTracking;
-  previewPrivacyRagequits: typeof previewPrivacyRagequits;
-  preparePrivacyRagequit: typeof preparePrivacyRagequit;
-  preparePrivacyRagequitBatch: typeof preparePrivacyRagequitBatch;
-  rollbackPreparedPrivacyRagequitBatch: typeof rollbackPreparedPrivacyRagequitBatch;
-  queuePrivacyRagequitConfirmation: typeof queuePrivacyRagequitConfirmation;
-  queuePrivacyRagequitBatchConfirmation: typeof queuePrivacyRagequitBatchConfirmation;
-  listPrivacyRagequits: typeof listPrivacyRagequits;
-  resumePrivacyRagequitTracking: typeof resumePrivacyRagequitTracking;
-  warnPrivacyReadinessFailure: (code: string) => void;
-  warnPrivacyQuoteFailure: (code: string) => void;
-  warnPrivacyReviewFailure: (code: string) => void;
-  warnPrivacyOperationFailure: (code: string) => void;
-  warnPrivacyRecoveryFailure: (code: string) => void;
-  warnPrivacyEventSyncFailure: (surface: "portfolio") => void;
-};
+type Dependencies = typeof productionDependencies;
 
-const productionDependencies: Dependencies = {
+const productionDependencies = {
   ensurePrivacyIdentityInitialized,
   runPrivacyShieldReadinessCheck,
   runPrivacyProverFixedSelfTest,
@@ -167,17 +128,17 @@ const productionDependencies: Dependencies = {
   queuePrivacyRagequitBatchConfirmation,
   listPrivacyRagequits,
   resumePrivacyRagequitTracking,
-  warnPrivacyReadinessFailure: (code) =>
+  warnPrivacyReadinessFailure: (code: string): void =>
     console.warn("[privacy-shield] readiness check failed", code),
-  warnPrivacyQuoteFailure: (code) =>
+  warnPrivacyQuoteFailure: (code: string): void =>
     console.warn("[privacy-shield] quote failed", code),
-  warnPrivacyReviewFailure: (code) =>
+  warnPrivacyReviewFailure: (code: string): void =>
     console.warn("[privacy-shield] review preparation failed", code),
-  warnPrivacyOperationFailure: (code) =>
+  warnPrivacyOperationFailure: (code: string): void =>
     console.warn("[privacy-shield] operation preparation failed", code),
-  warnPrivacyRecoveryFailure: (code) =>
+  warnPrivacyRecoveryFailure: (code: string): void =>
     console.warn("[privacy-shield] public recovery preparation failed", code),
-  warnPrivacyEventSyncFailure: (surface) =>
+  warnPrivacyEventSyncFailure: (surface: "portfolio"): void =>
     console.warn("[privacy-shield] event sync deferred", surface),
 };
 
@@ -420,6 +381,22 @@ type PrivacyOperationFailureCode =
   | PrivacyShieldOperationErrorCode
   | PrivacyShieldSubmissionErrorCode;
 
+function privacyQuoteMessages(): Record<PrivacyShieldQuoteErrorCode, string> {
+  return {
+    "invalid-request": "Invalid request",
+    "account-unavailable": "Switch accounts and try again.",
+    "view-only-account": "View-only accounts can’t Shield.",
+    "invalid-amount": "Enter a valid ETH amount.",
+    "amount-below-minimum":
+      `Minimum amount to shield is ${formatEther(PRIVACY_POOLS_DEPLOYMENT.assetConfig.minimumDepositAmount)} ETH. The protocol fee is added on top.`,
+    "quote-unavailable": "Quote unavailable. Try again.",
+    "balance-below-minimum": privacyShieldInsufficientBalanceMessage(
+      true, formatEther(PRIVACY_POOLS_DEPLOYMENT.assetConfig.minimumDepositAmount),
+    ),
+    "insufficient-funds": privacyShieldInsufficientBalanceMessage(false, ""),
+  };
+}
+
 function privacyOperationFailure(error: unknown): {
   success: false;
   code: PrivacyOperationFailureCode;
@@ -432,19 +409,9 @@ function privacyOperationFailure(error: unknown): {
       ? error.code
       : "operation-unavailable";
   const messages: Record<PrivacyOperationFailureCode, string> = {
-    "invalid-request": "Invalid request",
-    "account-unavailable": "Switch accounts and try again.",
-    "view-only-account": "View-only accounts can’t Shield.",
-    "invalid-amount": "Enter a valid ETH amount.",
-    "amount-below-minimum":
-      `Minimum amount to shield is ${formatEther(PRIVACY_POOLS_DEPLOYMENT.assetConfig.minimumDepositAmount)} ETH. The protocol fee is added on top.`,
-    "quote-unavailable": "Quote unavailable. Try again.",
+    ...privacyQuoteMessages(),
     "auth-required": "Unlock with your main password or biometrics and try again.",
     "recovery-unavailable": "Shield recovery needs attention before you continue.",
-    "balance-below-minimum": privacyShieldInsufficientBalanceMessage(
-      true, formatEther(PRIVACY_POOLS_DEPLOYMENT.assetConfig.minimumDepositAmount),
-    ),
-    "insufficient-funds": privacyShieldInsufficientBalanceMessage(false, ""),
     "operation-unavailable": "Couldn’t save this Shield operation. Try again.",
     "bankr-testnet-unsupported":
       `Bankr doesn’t support ${PRIVACY_POOLS_DEPLOYMENT.chainName} transactions in this build.`,
@@ -522,19 +489,9 @@ function privacyReviewFailure(error: unknown): {
       ? error.code
       : "review-unavailable";
   const messages: Record<PrivacyReviewFailureCode, string> = {
-    "invalid-request": "Invalid request",
-    "account-unavailable": "Switch accounts and try again.",
-    "view-only-account": "View-only accounts can’t Shield.",
-    "invalid-amount": "Enter a valid ETH amount.",
-    "amount-below-minimum":
-      `Minimum amount to shield is ${formatEther(PRIVACY_POOLS_DEPLOYMENT.assetConfig.minimumDepositAmount)} ETH. The protocol fee is added on top.`,
-    "quote-unavailable": "Quote unavailable. Try again.",
+    ...privacyQuoteMessages(),
     "auth-required": "Unlock with your main password or biometrics and try again.",
     "recovery-unavailable": "Shield recovery needs attention before you continue.",
-    "balance-below-minimum": privacyShieldInsufficientBalanceMessage(
-      true, formatEther(PRIVACY_POOLS_DEPLOYMENT.assetConfig.minimumDepositAmount),
-    ),
-    "insufficient-funds": privacyShieldInsufficientBalanceMessage(false, ""),
     "review-unavailable": "Review unavailable. Try again.",
   };
   return { success: false, code, error: messages[code] };
@@ -549,19 +506,7 @@ function privacyQuoteFailure(error: unknown): {
     error instanceof PrivacyShieldQuoteError
       ? error.code
       : "quote-unavailable";
-  const messages: Record<PrivacyShieldQuoteErrorCode, string> = {
-    "invalid-request": "Invalid request",
-    "account-unavailable": "Switch accounts and try again.",
-    "view-only-account": "View-only accounts can’t Shield.",
-    "invalid-amount": "Enter a valid ETH amount.",
-    "amount-below-minimum":
-      `Minimum amount to shield is ${formatEther(PRIVACY_POOLS_DEPLOYMENT.assetConfig.minimumDepositAmount)} ETH. The protocol fee is added on top.`,
-    "quote-unavailable": "Quote unavailable. Try again.",
-    "balance-below-minimum": privacyShieldInsufficientBalanceMessage(
-      true, formatEther(PRIVACY_POOLS_DEPLOYMENT.assetConfig.minimumDepositAmount),
-    ),
-    "insufficient-funds": privacyShieldInsufficientBalanceMessage(false, ""),
-  };
+  const messages = privacyQuoteMessages();
   return { success: false, code, error: messages[code] };
 }
 

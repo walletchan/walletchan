@@ -1,5 +1,3 @@
-/** Explicit data contracts shared by local-signing modules. */
-
 import type {
   Chain,
   LocalAccount,

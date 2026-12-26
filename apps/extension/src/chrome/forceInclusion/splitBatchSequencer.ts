@@ -6,19 +6,6 @@
  * custom chains (where batched gas estimation can't be trusted because of
  * dual-gas models, broken simulation, etc.).
  *
- * Flow:
- *   1. User clicks "Split" on the batch confirmation popup.
- *   2. handleSplitBatchIntoIndividualTxs validates eligibility (PK/SP only,
- *      atomicRequired must be false), snapshots context onto BundleStatus,
- *      removes the PendingBatchTxRequest, queues call 0 as a single
- *      PendingTxRequest, closes the batch popup via the existing ack channel.
- *   3. The user confirms call 0. After it terminates (success / revert /
- *      drop / reject / pre-broadcast failure), the standard tx-finalization
- *      paths in receiptPoller.ts and txHandlers.ts call advanceSplitBundle.
- *   4. advanceSplitBundle appends the result to the bundle and either queues
- *      the next call as a fresh PendingTxRequest (so the popup auto-opens
- *      for it with up-to-date chain state) or finalizes the bundle.
- *
  * The bundle stays alive throughout — wallet_getCallsStatus aggregates the
  * accumulating receipts and returns CONFIRMED / PARTIAL_REVERT / REVERTED
  * / OFFCHAIN_FAILURE when done.
@@ -47,10 +34,6 @@ import {
 export function splitTxId(bundleId: string, index: number): string {
   return `${bundleId}:split:${index}`;
 }
-
-// ---------------------------------------------------------------------------
-// Entry: user clicks "Split" on the batch confirmation popup
-// ---------------------------------------------------------------------------
 
 export async function handleSplitBatchIntoIndividualTxs(
   bundleId: string,
@@ -147,10 +130,6 @@ export async function handleSplitBatchIntoIndividualTxs(
   return { success: true };
 }
 
-// ---------------------------------------------------------------------------
-// Internal: queue the next call (called from handler entry + advance hook)
-// ---------------------------------------------------------------------------
-
 async function enqueueNextSplitCall(bundleId: string): Promise<void> {
   const status = await getBundleStatus(bundleId);
   if (!status || !status.splitMode || !status.splitCalls || !status.splitContext) {
@@ -203,10 +182,6 @@ async function enqueueNextSplitCall(bundleId: string): Promise<void> {
 
   openExtensionPopup(ctx.senderWindowId);
 }
-
-// ---------------------------------------------------------------------------
-// Hook: called from terminal-state code paths in txReceiptPoller / txHandlers
-// ---------------------------------------------------------------------------
 
 export type SplitOutcome = "success" | "reverted" | "dropped" | "rejected";
 
@@ -297,10 +272,6 @@ export async function advanceSplitBundle(params: SplitAdvanceParams): Promise<vo
           : `Call ${bundleIndex + 1} of split batch reverted onchain`),
   });
 }
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 async function finalizeSplitBundle(bundleId: string): Promise<void> {
   const status = await getBundleStatus(bundleId);

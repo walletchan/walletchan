@@ -30,8 +30,7 @@ function validKind(value: unknown): value is TransactionReplacementKind {
   return value === "speedUp" || value === "cancel";
 }
 
-async function resolveHistoryAccount(tx: Awaited<ReturnType<typeof getTxById>>) {
-  if (!tx) return null;
+async function resolveHistoryAccount(tx: NonNullable<Awaited<ReturnType<typeof getTxById>>>) {
   const account = tx.accountId
     ? await getAccountById(tx.accountId)
     : await findNonImpersonatorAccountByAddress(tx.tx.from);

@@ -30,7 +30,8 @@ export async function handleConfirmBatchTransactionPK(
   return confirmLocalBatchWithExecutors(
     {
       processSingle: processSingleLocalBatch,
-      processNonAtomic: processSequentialBatch,
+      processNonAtomic: (...args) =>
+        processSequentialLocalBatch(trackNonAtomicBundleCompletion, ...args),
       processAtomic7702: processBatchTransactionAtomic7702InBackground,
     },
     bundleId,
@@ -42,27 +43,6 @@ export async function handleConfirmBatchTransactionPK(
     feePaymentToken,
     feePaymentQuoteId,
     reviewedDelegation,
-  );
-}
-
-function processSequentialBatch(
-  bundleId: string,
-  pending: PendingBatchTxRequest,
-  account: { id: string; address: string; type: string },
-  privateKey: EoaSigningMaterial,
-  functionNames?: string[],
-  precomputedGasEstimates?: GasEstimate[],
-  effectLease?: PendingRequestEffectLease,
-): Promise<void> {
-  return processSequentialLocalBatch(
-    trackNonAtomicBundleCompletion,
-    bundleId,
-    pending,
-    account,
-    privateKey,
-    functionNames,
-    precomputedGasEstimates,
-    effectLease,
   );
 }
 

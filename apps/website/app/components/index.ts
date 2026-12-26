@@ -7,8 +7,6 @@ export { TokenSection } from "./TokenSection";
 export { InstallGuide } from "./InstallGuide";
 export { Screenshots } from "./Screenshots";
 export { TweetGrid } from "./TweetGrid";
-export { Roadmap } from "./Roadmap";
-export { Community } from "./Community";
 export { FinalCTA } from "./FinalCTA";
 export { Footer } from "./Footer";
 

@@ -5,8 +5,6 @@ import { resolveSafeExecutionTime } from "./executionTime";
 import { getAccountById } from "../accountStorage";
 import { getLocalPrivateKeyForAccount } from "../accounts/localKeyResolver";
 import { getAuthCeremonyEpoch, isCurrentAuthCeremonyEpoch } from "../authTransition";
-import { updateBundleStatus } from "../batch/bundleStatusStorage";
-import { BUNDLE_STATUS } from "../erc5792Types";
 import { applyReceiptToHistory } from "../forceInclusion/receiptPoller";
 import {
   getFeePaymentChainContext,
@@ -28,9 +26,9 @@ import { getPackedUserOperationHash, submitUserOperationRecoverably } from "../f
 import { toBundleReceipt } from "../receiptEnrichment";
 import { getPasswordType } from "../sessionCache";
 import { updateTxInHistory } from "../txHistoryStorage";
-import { writeResultToStorage } from "../transactions/runtime";
 import {
   executionContext,
+  publishSafeExecutionResult,
   liveExecutable,
   simulateExecutionEnvelope,
   startSafeExecutionReconciliation,
@@ -42,14 +40,12 @@ import {
   ensureSafeExecutorHistory,
   getSafeExecutorHistoryId,
 } from "./executorHistory";
-import { notifySafeExecutionResult } from "./notifications";
 import {
   claimSafeProposalEffect,
   getSafeProposal,
   releaseSafeProposalEffect,
   updateSafeProposal,
 } from "./proposalRepository";
-import { settleCompetingSafeProposals } from "./executionSettlement";
 import { canExecuteSafeWithFeeToken } from "./accountTypePolicy";
 
 const RECEIPT_POLL_INTERVAL_MS = 2_000;
@@ -108,28 +104,11 @@ export async function finalizeSafeFeePaymentReceipt(input: {
     { ...input.verified.receipt, status: input.verified.success ? "success" : "reverted" },
     { feePaymentPaymaster: input.verified.paymaster },
   );
-  if ((proposal.route.kind === "injected" || proposal.route.kind === "walletConnect") &&
-      !proposal.route.detachedAt && proposal.route.requestId) {
-    await writeResultToStorage(
-      `txResult:${proposal.route.requestId}`,
-      input.verified.success
-        ? { success: true, txHash: input.verified.txHash }
-        : { success: false, error: "Safe execution reverted" },
-    );
-  }
-  if (proposal.route.kind === "erc5792" && proposal.route.bundleId) {
-    await updateBundleStatus(proposal.route.bundleId, {
-      status: input.verified.success ? BUNDLE_STATUS.CONFIRMED : BUNDLE_STATUS.REVERTED,
-      txHash: input.verified.txHash,
-      completedAt: Date.now(),
-      receipts: [toBundleReceipt(input.verified.receipt)],
-      ...(input.verified.success ? {} : { error: "Safe execution reverted" }),
-    });
-  }
-  if (input.verified.success) await settleCompetingSafeProposals(updated);
-  if (proposal.confirmations.some((confirmation) => !!confirmation.accountId)) {
-    await notifySafeExecutionResult({ proposalId: proposal.id, state });
-  }
+  await publishSafeExecutionResult(
+    proposal, updated, state, input.verified.txHash,
+    () => toBundleReceipt(input.verified.receipt),
+    input.verified.success ? undefined : "Safe execution reverted",
+  );
   await removePendingUserOperation(proposal.id);
   return updated;
 }

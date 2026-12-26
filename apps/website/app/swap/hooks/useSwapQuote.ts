@@ -1,6 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { parseEther, formatUnits } from "viem";
-import { NATIVE_TOKEN_ADDRESS } from "../constants";
 
 export interface SwapQuote {
   buyAmount: string;
@@ -72,127 +71,88 @@ export function useSwapQuote({
   slippageBps,
   enabled = true,
 }: UseSwapQuoteParams) {
-  const [quote, setQuote] = useState<SwapQuote | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
+  const request = useMemo(() => {
+    if (!enabled || !sellToken || !buyToken || !sellAmountEth) return null;
+    try {
+      const amount = parseEther(sellAmountEth);
+      if (amount <= 0n) return null;
+      const params = new URLSearchParams({ sellToken, buyToken, sellAmount: amount.toString() });
+      if (taker) params.set("taker", taker);
+      if (slippageBps !== undefined) params.set("slippageBps", String(slippageBps));
+      return params;
+    } catch {
+      return "invalid";
+    }
+  }, [enabled, sellToken, buyToken, sellAmountEth, taker, slippageBps]);
+
+  const [result, setResult] = useState<{
+    request: URLSearchParams;
+    signal: AbortSignal;
+    quote: SwapQuote | null;
+    error: string | null;
+  } | null>(null);
+  const active = useRef<AbortController | null>(null);
 
   const fetchPrice = useCallback(async () => {
-    if (!sellToken || !buyToken || !sellAmountEth || !enabled) {
-      setQuote(null);
-      setError(null);
-      return;
-    }
-
-    // Parse ETH amount to wei
-    let sellAmountWei: string;
-    try {
-      const parsed = parseEther(sellAmountEth);
-      if (parsed <= 0n) {
-        setQuote(null);
-        setError(null);
-        return;
-      }
-      sellAmountWei = parsed.toString();
-    } catch {
-      setError("Invalid amount");
-      return;
-    }
-
-    // Cancel previous request
-    abortControllerRef.current?.abort();
+    if (!request || request === "invalid") return;
+    active.current?.abort();
     const controller = new AbortController();
-    abortControllerRef.current = controller;
-
-    setIsLoading(true);
-    setError(null);
-
+    active.current = controller;
+    setResult(null);
     try {
-      const params = new URLSearchParams({
-        sellToken,
-        buyToken,
-        sellAmount: sellAmountWei,
-      });
-      if (taker) {
-        params.set("taker", taker);
+      const quote = await fetchSwap("price", request, controller.signal);
+      if (!quote.liquidityAvailable) throw new Error("No liquidity available for this pair");
+      if (!controller.signal.aborted) setResult({ request, signal: controller.signal, quote, error: null });
+    } catch (err) {
+      if (!controller.signal.aborted) {
+        setResult({
+          request, signal: controller.signal, quote: null,
+          error: err instanceof Error ? err.message : "Failed to fetch price",
+        });
       }
-      if (slippageBps !== undefined) {
-        params.set("slippageBps", slippageBps.toString());
-      }
-
-      const response = await fetch(`/api/swap/price?${params.toString()}`, {
-        signal: controller.signal,
-      });
-
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(
-          data.error || data.reason || `API error: ${response.status}`
-        );
-      }
-
-      const data: SwapQuote = await response.json();
-
-      if (!data.liquidityAvailable) {
-        setError("No liquidity available for this pair");
-        setQuote(null);
-      } else {
-        setQuote(data);
-        setError(null);
-      }
-    } catch (err: unknown) {
-      if (err instanceof Error && err.name === "AbortError") return;
-      setError(
-        err instanceof Error ? err.message : "Failed to fetch price"
-      );
-      setQuote(null);
-    } finally {
-      setIsLoading(false);
     }
-  }, [sellToken, buyToken, sellAmountEth, taker, slippageBps, enabled]);
+  }, [request]);
 
-  // Debounced auto-fetch on input change (no periodic refresh)
   useEffect(() => {
     const timer = setTimeout(fetchPrice, 500);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      active.current?.abort();
+    };
   }, [fetchPrice]);
 
-  // Fetch firm quote (called before executing swap)
+  // Match during render, before the debounce or effect cleanup can run.
+  const current = result?.request === request ? result : null;
+  const quote = current?.quote ?? null;
+  const error = request === "invalid" ? "Invalid amount" : current?.error ?? null;
+  const isLoading = !!request && request !== "invalid" && !current;
+
   const fetchFirmQuote = useCallback(
     async (takerAddress: string): Promise<SwapQuote | null> => {
-      if (!sellToken || !buyToken || !sellAmountEth) return null;
-
-      let sellAmountWei: string;
-      try {
-        sellAmountWei = parseEther(sellAmountEth).toString();
-      } catch {
-        return null;
-      }
-
-      const params = new URLSearchParams({
-        sellToken,
-        buyToken,
-        sellAmount: sellAmountWei,
-        taker: takerAddress,
-      });
-      if (slippageBps !== undefined) {
-        params.set("slippageBps", slippageBps.toString());
-      }
-
-      const response = await fetch(`/api/swap/quote?${params.toString()}`);
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(
-          data.error || data.reason || `API error: ${response.status}`
-        );
-      }
-
-      return response.json();
+      const signal = current?.signal;
+      if (!quote || !request || request === "invalid" || !signal || signal.aborted) return null;
+      const params = new URLSearchParams(request);
+      params.set("taker", takerAddress);
+      const firm = await fetchSwap("quote", params, signal);
+      return signal.aborted ? null : firm;
     },
-    [sellToken, buyToken, sellAmountEth, slippageBps]
+    [request, quote, current]
   );
 
   return { quote, isLoading, error, refetch: fetchPrice, fetchFirmQuote };
+}
+
+async function fetchSwap(
+  endpoint: "price" | "quote",
+  params: URLSearchParams,
+  signal: AbortSignal,
+): Promise<SwapQuote> {
+  const response = await fetch(`/api/swap/${endpoint}?${params}`, { signal });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error || data.reason || `API error: ${response.status}`);
+  }
+  return data;
 }
 
 export function formatTokenAmount(

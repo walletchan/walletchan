@@ -28,7 +28,7 @@ callers and lazy imports. It stays policy-free and preserves the default export.
 | `TransactionNonceEditor.tsx` | Editable local/Ledger address nonce row inside Advanced details. |
 | `ReplacementNotice.tsx` | Explain Speed Up nonce and fee semantics without replacing the original review content. |
 | `DelegationNotices.tsx` | EIP-7702 consequences. |
-| `QueueNavigation.tsx` | Pending-request navigation. |
+| `../RequestConfirmation/QueueNavigation.tsx` | Pending-request navigation. |
 | `RequestStatus.tsx` | Async and split feedback. |
 | `TransactionActionNotice.tsx` | Footer error/retry, unavailable-preview warning, and account signing status. |
 | `TransactionPrimaryAction.tsx` | Confirm labels, simulation warning gate, and reject-only view-only projection. |

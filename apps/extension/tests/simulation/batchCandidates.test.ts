@@ -38,7 +38,6 @@ test("Safe candidate discovery traces underlying calls instead of ERC-7821 execu
   });
 
   assert.deepEqual(accessListTargets, [AAVE_POOL]);
-  assert.equal(accessListTargets.includes(SAFE), false);
   assert.equal(candidates.some((address) => address.toLowerCase() === USDC), true);
   assert.equal(candidates.some((address) => address.toLowerCase() === A_USDC), true);
 });

@@ -1,5 +1,7 @@
 /** ERC-7715 permission query, revoke, and provider-method transport. */
 
+import { errorMessage } from "./routerResponses";
+
 export const BACKGROUND_ERC7715_PERMISSION_MESSAGE_TYPES = [
   "getPendingErc7715PermissionRequests",
   "getErc7715PermissionGrantsForAccount",
@@ -32,10 +34,6 @@ const HANDLED_ASYNC: BackgroundErc7715PermissionRouteResult = {
   handled: true,
   keepChannelOpen: true,
 };
-
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
 
 export function createBackgroundErc7715PermissionMessageRouter(
   dependencies: BackgroundErc7715PermissionDependencies,

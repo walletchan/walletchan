@@ -1,8 +1,8 @@
+import { captureRoute } from "./responseCapture";
 import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  BACKGROUND_BATCH_REQUEST_MESSAGE_TYPES,
   createBackgroundBatchRequestMessageRouter,
   type BackgroundBatchRequestDependencies,
 } from "../../src/chrome/background/batchRequestRouter";
@@ -33,7 +33,6 @@ function createDependencies(
     handleSplitBatchIntoIndividualTxs: async () => ({ success: true }),
     handleRemoveCallFromPendingBatch: async () => ({ success: true }),
     handleUpdateCallInPendingBatch: async () => ({ success: true }),
-    handleAppendApprovalRevokeToPendingBatch: async () => ({ success: true }),
     handleAppendApprovalRevokesToPendingBatch: async () => ({ success: true }),
     resolveApprovalCleanupEvidence: async ({ evidenceIds }) =>
       (evidenceIds as string[]).map((evidenceId) => ({
@@ -55,21 +54,10 @@ function dispatch(
   dependencies: BackgroundBatchRequestDependencies,
   message: Record<string, unknown>,
 ): Promise<{ response: any; route: any }> {
-  return new Promise((resolve) => {
-    const router = createBackgroundBatchRequestMessageRouter(dependencies);
-    let route: any;
-    route = router(message, sender, (response) => {
-      queueMicrotask(() => resolve({ response, route }));
-    });
-  });
-}
-
-test("batch transport declares one unique route set", () => {
-  assert.equal(
-    new Set(BACKGROUND_BATCH_REQUEST_MESSAGE_TYPES).size,
-    BACKGROUND_BATCH_REQUEST_MESSAGE_TYPES.length,
+  return captureRoute((respond) =>
+    createBackgroundBatchRequestMessageRouter(dependencies)(message, sender, respond),
   );
-});
+}
 
 test("capabilities pin the approved account at the sender origin and durable result key", async () => {
   const calls: unknown[][] = [];
@@ -245,10 +233,6 @@ test("trusted batch decisions preserve claim family, action, and handler argumen
     },
     handleUpdateCallInPendingBatch: async (...args) => {
       handlers.push(["edit", ...args]);
-      return { success: true };
-    },
-    handleAppendApprovalRevokeToPendingBatch: async (...args) => {
-      handlers.push(["approval-cleanup", ...args]);
       return { success: true };
     },
     handleAppendApprovalRevokesToPendingBatch: async (...args) => {

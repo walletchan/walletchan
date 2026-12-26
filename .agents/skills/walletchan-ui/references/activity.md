@@ -39,6 +39,18 @@ In `Rescue/Result` align chain left and status with icon right. Center a
 pending relay deadline between them, moving it below on narrow screens.
 Keep the hash, copy and explorer together underneath.
 
+## Portfolio chart
+
+Use `pnpm ui:review portfolio --capture` for Home. Check the same change
+for individual accounts and bundles in [PortfolioBalanceChart](../../../../apps/extension/src/components/Portfolio/PortfolioBalanceChart.tsx).
+Try zero, one and two snapshots, a flat balance and uneven timestamps with
+a recording gap. Switch accounts while history loads and check that a late
+reply cannot display the previous balance.
+
+Keep the line, fill and hover marker on the same [chart geometry](../../../../apps/extension/src/components/portfolioChartPath.ts).
+Use raw snapshot values for the tooltip and percentage change. Check both
+endpoints and verify smoothing never blends balances across a long gap.
+
 ## Holdings and positions
 
 Check expanded and single rows for value vs unit price, long symbols,

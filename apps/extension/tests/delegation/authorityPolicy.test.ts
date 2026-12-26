@@ -1,11 +1,10 @@
+import { assertCanonicalRepairPolicy } from "../helpers/delegateAuthorization";
 import assert from "node:assert/strict";
 import test from "node:test";
 
 import { EIP_7702_DEFAULT_DELEGATE } from "../../src/constants/chainRegistry";
 import {
-  assertAutomaticEip7702AuthorizationAllowed,
   captureEip7702DelegationAuthorization,
-  CUSTOM_DELEGATE_REAUTHORIZATION_ERROR,
   requiresMasterForEip7702Delegation,
 } from "../../src/chrome/delegatedAuthorityPolicy";
 
@@ -50,14 +49,4 @@ test("only custom Set expands authority to the master-only policy", async () => 
   );
 });
 
-test("automatic repair remains canonical-default-only", () => {
-  assert.doesNotThrow(() =>
-    assertAutomaticEip7702AuthorizationAllowed(EIP_7702_DEFAULT_DELEGATE),
-  );
-  assert.throws(
-    () => assertAutomaticEip7702AuthorizationAllowed(CUSTOM),
-    (error: unknown) =>
-      error instanceof Error &&
-      error.message === CUSTOM_DELEGATE_REAUTHORIZATION_ERROR,
-  );
-});
+test("automatic repair remains canonical-default-only", assertCanonicalRepairPolicy);

@@ -82,8 +82,6 @@ export function useShieldInitialization(): {
 
   return {
     initialization,
-    retry: () => {
-      initialize();
-    },
+    retry: initialize,
   };
 }

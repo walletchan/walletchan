@@ -19,91 +19,28 @@ type NavigatorWithUserAgentData = Navigator & {
   };
 };
 
+function installTarget(browser: BrowserId, iconAlt: string, family: BrowserFamily = "chromium") {
+  return {
+    browser,
+    family,
+    label: `Add to ${iconAlt}`,
+    navLabel: "Install",
+    href: family === "firefox" ? FIREFOX_STORE_URL : CHROME_STORE_URL,
+    iconSrc: `/images/browsers/${browser}.svg`,
+    iconAlt,
+  } as const;
+}
+
 const installTargets = {
-  arc: {
-    browser: "arc",
-    family: "chromium",
-    label: "Add to Arc",
-    navLabel: "Install",
-    href: CHROME_STORE_URL,
-    iconSrc: "/images/browsers/arc.svg",
-    iconAlt: "Arc",
-  },
-  brave: {
-    browser: "brave",
-    family: "chromium",
-    label: "Add to Brave",
-    navLabel: "Install",
-    href: CHROME_STORE_URL,
-    iconSrc: "/images/browsers/brave.svg",
-    iconAlt: "Brave",
-  },
-  chrome: {
-    browser: "chrome",
-    family: "chromium",
-    label: "Add to Chrome",
-    navLabel: "Install",
-    href: CHROME_STORE_URL,
-    iconSrc: "/images/browsers/chrome.svg",
-    iconAlt: "Chrome",
-  },
-  edge: {
-    browser: "edge",
-    family: "chromium",
-    label: "Add to Edge",
-    navLabel: "Install",
-    href: CHROME_STORE_URL,
-    iconSrc: "/images/browsers/edge.svg",
-    iconAlt: "Edge",
-  },
-  firefox: {
-    browser: "firefox",
-    family: "firefox",
-    label: "Add to Firefox",
-    navLabel: "Install",
-    href: FIREFOX_STORE_URL,
-    iconSrc: "/images/browsers/firefox.svg",
-    iconAlt: "Firefox",
-  },
-  opera: {
-    browser: "opera",
-    family: "chromium",
-    label: "Add to Opera",
-    navLabel: "Install",
-    href: CHROME_STORE_URL,
-    iconSrc: "/images/browsers/opera.svg",
-    iconAlt: "Opera",
-  },
-  vivaldi: {
-    browser: "vivaldi",
-    family: "chromium",
-    label: "Add to Vivaldi",
-    navLabel: "Install",
-    href: CHROME_STORE_URL,
-    iconSrc: "/images/browsers/vivaldi.svg",
-    iconAlt: "Vivaldi",
-  },
-  zen: {
-    browser: "zen",
-    family: "firefox",
-    label: "Add to Zen",
-    navLabel: "Install",
-    href: FIREFOX_STORE_URL,
-    iconSrc: "/images/browsers/zen.svg",
-    iconAlt: "Zen",
-  },
-} as const satisfies Record<
-  BrowserId,
-  {
-    browser: BrowserId;
-    family: BrowserFamily;
-    label: string;
-    navLabel: string;
-    href: string;
-    iconSrc: string;
-    iconAlt: string;
-  }
->;
+  arc: installTarget("arc", "Arc"),
+  brave: installTarget("brave", "Brave"),
+  chrome: installTarget("chrome", "Chrome"),
+  edge: installTarget("edge", "Edge"),
+  firefox: installTarget("firefox", "Firefox", "firefox"),
+  opera: installTarget("opera", "Opera"),
+  vivaldi: installTarget("vivaldi", "Vivaldi"),
+  zen: installTarget("zen", "Zen", "firefox"),
+} satisfies Record<BrowserId, ReturnType<typeof installTarget>>;
 
 type InstallTarget = (typeof installTargets)[BrowserId];
 

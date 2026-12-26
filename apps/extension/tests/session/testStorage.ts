@@ -1,6 +1,7 @@
+import { restoreChrome } from "../helpers/chromeStorageHarness";
 export type StorageRecord = Record<string, unknown>;
 
-function selectStorageValues(
+export function selectStorageValues(
   storage: StorageRecord,
   keys?: string | string[] | StorageRecord | null,
 ): StorageRecord {
@@ -70,11 +71,7 @@ export function installNativeSessionStorage(initial?: {
     sync,
     session,
     restore() {
-      if (originalChrome) {
-        Object.defineProperty(globalThis, "chrome", originalChrome);
-      } else {
-        Reflect.deleteProperty(globalThis, "chrome");
-      }
+      restoreChrome(originalChrome);
     },
   };
 }

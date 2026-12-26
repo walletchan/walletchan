@@ -222,56 +222,7 @@ export async function setNetworkHiddenState({
   hidden: unknown;
   activeAccountType?: ChainAccountType | null;
 }): Promise<NetworkMutationResult> {
-  return withStorageLock(NETWORKS_INFO_LOCK_KEY, async () => {
-    try {
-      const name = cleanChainName(chainName);
-      const shouldHide = hidden === true;
-      const { networksInfo, chainName: activeChainName } = await getNetworkState();
-      const current = networksInfo[name];
-
-      if (!current) {
-        return failure("Network not found.", networksInfo);
-      }
-
-      const nextNetworksInfo = normalizeNetworksInfo({
-        ...networksInfo,
-        [name]: {
-          ...current,
-          hidden: shouldHide ? true : undefined,
-        },
-      });
-
-      let fallbackChainName: string | null = null;
-      if (shouldHide && activeChainName === name) {
-        fallbackChainName = getFallbackChainName(
-          nextNetworksInfo,
-          activeAccountType,
-          name,
-        );
-        if (!fallbackChainName) {
-          return failure(
-            "This is the last visible chain for the current account.",
-            networksInfo,
-          );
-        }
-      }
-
-      const normalized = await writeNetworkState(
-        nextNetworksInfo,
-        fallbackChainName ? { chainName: fallbackChainName } : {},
-      );
-
-      return {
-        success: true,
-        networksInfo: normalized,
-        chainName: name,
-        chainId: current.chainId,
-        fallbackChainName: fallbackChainName ?? undefined,
-      };
-    } catch (error) {
-      return failure(error);
-    }
-  });
+  return updateNetworkVisibility(chainName, hidden === true ? "hide" : "show", activeAccountType);
 }
 
 export async function deleteNetworkEntry({
@@ -281,6 +232,14 @@ export async function deleteNetworkEntry({
   chainName: unknown;
   activeAccountType?: ChainAccountType | null;
 }): Promise<NetworkMutationResult> {
+  return updateNetworkVisibility(chainName, "delete", activeAccountType);
+}
+
+async function updateNetworkVisibility(
+  chainName: unknown,
+  action: "hide" | "show" | "delete",
+  activeAccountType?: ChainAccountType | null,
+): Promise<NetworkMutationResult> {
   return withStorageLock(NETWORKS_INFO_LOCK_KEY, async () => {
     try {
       const name = cleanChainName(chainName);
@@ -290,16 +249,23 @@ export async function deleteNetworkEntry({
       if (!current) {
         return failure("Network not found.", networksInfo);
       }
-      if (current.isCustom !== true) {
+      if (action === "delete" && current.isCustom !== true) {
         return failure("Built-in chains cannot be deleted.", networksInfo);
       }
 
       const nextNetworksInfo = { ...networksInfo };
-      delete nextNetworksInfo[name];
+      if (action === "delete") {
+        delete nextNetworksInfo[name];
+      } else {
+        nextNetworksInfo[name] = {
+          ...current,
+          hidden: action === "hide" ? true : undefined,
+        };
+      }
       const normalizedNext = normalizeNetworksInfo(nextNetworksInfo);
 
       let fallbackChainName: string | null = null;
-      if (activeChainName === name) {
+      if (action !== "show" && activeChainName === name) {
         fallbackChainName = getFallbackChainName(
           normalizedNext,
           activeAccountType,
@@ -317,7 +283,9 @@ export async function deleteNetworkEntry({
         normalizedNext,
         fallbackChainName ? { chainName: fallbackChainName } : {},
       );
-      await removeNetworkRpcUrls(current.chainId).catch(() => undefined);
+      if (action === "delete") {
+        await removeNetworkRpcUrls(current.chainId).catch(() => undefined);
+      }
 
       return {
         success: true,

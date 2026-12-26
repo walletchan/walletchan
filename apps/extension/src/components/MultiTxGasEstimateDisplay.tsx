@@ -4,6 +4,9 @@ import { Button, Box, VStack, HStack, Text, Input, IconButton, Tooltip } from "@
 import { WarningIcon, ExternalLinkIcon } from "@chakra-ui/icons";
 import { GasEstimate } from "@/chrome/gasEstimation";
 import {
+  weiToGweiStr as formatGweiInput,
+  gweiStrToWei,
+  deriveMaxFeeFromPriority,
   formatEthCompact,
   formatCompactFee,
   formatEthExact,
@@ -101,17 +104,7 @@ interface MultiTxGasEstimateDisplayProps {
   eip7702Delegate?: `0x${string}`;
 }
 
-/**
- * Replace the space AFTER short prepositions with a non-breaking space so
- * orphan words like "for" / "to" / "on" stay glued to the noun that follows
- * when the label wraps. CSS can break anywhere whitespace allows — this
- * makes "Approve USDC for swap" wrap to "Approve USDC / for swap" instead
- * of the more awkward "Approve USDC for / swap".
- *
- * Conservative list: only short, semantically-light prepositions where
- * splitting them off the following word reads as bad typography. We don't
- * touch verbs/longer particles since their orphaning is rarely awkward.
- */
+// Use a nonbreaking space to keep short prepositions with the following word.
 function preserveOrphans(label: string): string {
   return label.replace(
     /\s(for|to|on|at|in|with|of|by|from|into|via)\s/gi,
@@ -119,41 +112,41 @@ function preserveOrphans(label: string): string {
   );
 }
 
-/** Convert wei string to gwei display string */
 function weiToGweiStr(wei: string): string {
   try {
-    const gwei = Number(BigInt(wei)) / 1e9;
-    if (gwei === 0) return "0";
-    return gwei.toFixed(9).replace(/0+$/, "").replace(/\.$/, "");
+    return formatGweiInput(wei);
   } catch {
     return "0";
   }
 }
 
-/** Convert gwei display string to wei string (returns null if invalid) */
-function gweiStrToWei(gweiStr: string): string | null {
-  const val = Number(gweiStr);
-  if (isNaN(val) || val < 0) return null;
-  try {
-    return BigInt(Math.round(val * 1e9)).toString();
-  } catch {
-    return null;
-  }
+function GweiInput({ value, onChange, isInvalid }: {
+  value: string;
+  onChange: (value: string) => void;
+  isInvalid: boolean;
+}) {
+  return (
+    <HStack spacing={1}>
+      <Input
+        size="xs"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        w="100px"
+        textAlign="right"
+        fontFamily="mono"
+        fontWeight="700"
+        fontSize="xs"
+        isInvalid={isInvalid}
+        px={2}
+        h="24px"
+      />
+      <Text fontSize="xs" color="text.tertiary" fontWeight="600" minW="35px">
+        Gwei
+      </Text>
+    </HStack>
+  );
 }
 
-/**
- * Same Custom-mode coupling rule as the single-tx editor (see
- * GasEstimateDisplay.tsx). Kept inline rather than extracted because the
- * batch and single-tx UIs have meaningfully different surrounding state.
- */
-function deriveBatchMaxFee(
-  priorityWei: bigint,
-  predictedNextBaseFee: bigint,
-): bigint {
-  return (predictedNextBaseFee * 150n) / 100n + priorityWei;
-}
-
-/** Format USD from wei + price */
 function EditableGasLimitInput({
   value,
   onChange,
@@ -300,23 +293,14 @@ function MultiTxGasEstimateDisplay({
     .map((t) => `${t.tx.to}|${t.tx.data}|${t.tx.value}`)
     .join(",");
   const innerValueKey = transactions.map((t) => t.tx.value).join(",");
-  const batchedNativeOutlayWei = useMemo(() => {
-    if (!batchedTx) return 0n;
-    return getBatchedNativeOutlayWei(
-      batchedTx.tx.value,
-      transactions.map((item) => item.tx.value),
-    );
-  }, [batchedTx, transactions]);
   const forceInclusionNativeOutlayWei = useMemo(
-    () =>
-      batchedTx
-        ? batchedNativeOutlayWei
-        : getBatchedNativeOutlayWei(
-            undefined,
-            transactions.map((item) => item.tx.value),
-          ),
-    [batchedNativeOutlayWei, batchedTx, transactions],
+    () => getBatchedNativeOutlayWei(
+      batchedTx?.tx.value,
+      transactions.map((item) => item.tx.value),
+    ),
+    [batchedTx, transactions],
   );
+  const batchedNativeOutlayWei = batchedTx ? forceInclusionNativeOutlayWei : 0n;
 
   // Stable key for dependency — only re-run when actual tx data changes
   const estimateKey = useMemo(
@@ -357,6 +341,14 @@ function MultiTxGasEstimateDisplay({
     setEditedGasLimits([]);
     setHasEdited(false);
     setAutoExpanded(false);
+
+    function seedEditor(seed: GasEstimate | undefined) {
+      if (!seed) return;
+      const fees = seed.tiers?.standard ?? seed;
+      setEditPriority(weiToGweiStr(fees.maxPriorityFeePerGas));
+      setEditMaxFee(weiToGweiStr(fees.maxFeePerGas));
+      setMaxFeeManual(false);
+    }
 
     if (forceInclusion) {
       // Force inclusion: fetch BOTH in parallel
@@ -487,16 +479,7 @@ function MultiTxGasEstimateDisplay({
           // Seed Custom-tier shared inputs from the first call's standard
           // tier (or its raw fees when tiers are absent). All calls share
           // the same fee market, so it's correct to seed from index 0.
-          const seed = results[0];
-          if (seed) {
-            const seedFees = seed.tiers?.standard ?? {
-              maxFeePerGas: seed.maxFeePerGas,
-              maxPriorityFeePerGas: seed.maxPriorityFeePerGas,
-            };
-            setEditPriority(weiToGweiStr(seedFees.maxPriorityFeePerGas));
-            setEditMaxFee(weiToGweiStr(seedFees.maxFeePerGas));
-            setMaxFeeManual(false);
-          }
+          seedEditor(results[0]);
           setLoading(false);
 
           if (onInsufficientBalance) {
@@ -595,9 +578,7 @@ function MultiTxGasEstimateDisplay({
           const fallbackResults = wrapped?.estimationFailed ? await estimateInnerCalls() : null;
           if (cancelled) return;
           if (
-            wantsAtomic7702Fallback &&
-            results.length === 1 &&
-            wrapped?.estimationFailed &&
+            wrapped &&
             fallbackResults &&
             fallbackResults.length === transactions.length
           ) {
@@ -649,16 +630,7 @@ function MultiTxGasEstimateDisplay({
             );
             setPassthroughEstimates(passthrough);
             setEditedGasLimits(passthrough.map((e) => e.gasLimit));
-            const seed = passthrough[0];
-            if (seed) {
-              const seedFees = seed.tiers?.standard ?? {
-                maxFeePerGas: seed.maxFeePerGas,
-                maxPriorityFeePerGas: seed.maxPriorityFeePerGas,
-              };
-              setEditPriority(weiToGweiStr(seedFees.maxPriorityFeePerGas));
-              setEditMaxFee(weiToGweiStr(seedFees.maxFeePerGas));
-              setMaxFeeManual(false);
-            }
+            seedEditor(passthrough[0]);
           }
           setLoading(false);
 
@@ -830,7 +802,7 @@ function MultiTxGasEstimateDisplay({
       if (!maxFeeManual && seed?.predictedNextBaseFee) {
         const priorityWei = gweiStrToWei(val);
         if (priorityWei !== null) {
-          const derived = deriveBatchMaxFee(
+          const derived = deriveMaxFeeFromPriority(
             BigInt(priorityWei),
             BigInt(seed.predictedNextBaseFee),
           );
@@ -851,7 +823,7 @@ function MultiTxGasEstimateDisplay({
     if (!seed?.predictedNextBaseFee) return;
     const priorityWei = gweiStrToWei(editPriority);
     if (priorityWei === null) return;
-    const derived = deriveBatchMaxFee(
+    const derived = deriveMaxFeeFromPriority(
       BigInt(priorityWei),
       BigInt(seed.predictedNextBaseFee),
     );
@@ -1056,7 +1028,6 @@ function MultiTxGasEstimateDisplay({
         tiers={passthroughEstimates?.[0]?.tiers}
         gasLimit={pickerGasLimit}
         nativePriceUsd={nativePriceUsd}
-        nativeCurrencySymbol={sym}
         selectedTier={tier}
         onTierChange={handleTierChange}
         fallbackContent={
@@ -1069,7 +1040,6 @@ function MultiTxGasEstimateDisplay({
                 tiers={passthroughEstimates![0].tiers}
                 gasLimit={pickerGasLimit}
                 nativePriceUsd={nativePriceUsd}
-                nativeCurrencySymbol={sym}
                 selected={tier}
                 onChange={handleTierChange}
                 layout="menu"
@@ -1085,24 +1055,11 @@ function MultiTxGasEstimateDisplay({
                   <Text fontSize="xs" color="text.tertiary" fontWeight="600">
                     Max Priority Fee
                   </Text>
-                  <HStack spacing={1}>
-                    <Input
-                      size="xs"
-                      value={editPriority}
-                      onChange={(e) => handlePriorityEdit(e.target.value)}
-                      w="100px"
-                      textAlign="right"
-                      fontFamily="mono"
-                      fontWeight="700"
-                      fontSize="xs"
-                      isInvalid={gweiStrToWei(editPriority) === null}
-                      px={2}
-                      h="24px"
-                    />
-                    <Text fontSize="xs" color="text.tertiary" fontWeight="600" minW="35px">
-                      Gwei
-                    </Text>
-                  </HStack>
+                  <GweiInput
+                    value={editPriority}
+                    onChange={handlePriorityEdit}
+                    isInvalid={gweiStrToWei(editPriority) === null}
+                  />
                 </HStack>
                 <HStack justify="space-between" w="full">
                   <HStack spacing={1.5}>
@@ -1166,24 +1123,11 @@ function MultiTxGasEstimateDisplay({
                       </Tooltip>
                     )}
                   </HStack>
-                  <HStack spacing={1}>
-                    <Input
-                      size="xs"
-                      value={editMaxFee}
-                      onChange={(e) => handleMaxFeeEdit(e.target.value)}
-                      w="100px"
-                      textAlign="right"
-                      fontFamily="mono"
-                      fontWeight="700"
-                      fontSize="xs"
-                      isInvalid={!isCustomFeeValid}
-                      px={2}
-                      h="24px"
-                    />
-                    <Text fontSize="xs" color="text.tertiary" fontWeight="600" minW="35px">
-                      Gwei
-                    </Text>
-                  </HStack>
+                  <GweiInput
+                    value={editMaxFee}
+                    onChange={handleMaxFeeEdit}
+                    isInvalid={!isCustomFeeValid}
+                  />
                 </HStack>
                 <HStack justify="space-between" w="full">
                   <Text fontSize="xs" color="text.tertiary" fontWeight="600">

@@ -87,7 +87,7 @@ export async function processBatchTransactionInBackground(
     );
     effectGuard.settleEffect();
     const txHash = result.transactionHash;
-    if (pending.privacyRagequitMeta && txHash) {
+    if (pending.privacyRagequitMeta) {
       const { recordPrivacyRagequitBatchSubmitted } = await import(
         "../privacy/ragequit/lifecycle"
       );
@@ -101,19 +101,17 @@ export async function processBatchTransactionInBackground(
         txHash,
         completedAt: Date.now(),
       });
-      if (txHash) {
-        const { applyPrivacyRagequitReceipt } = await import(
-          "../privacy/ragequit/lifecycle"
-        );
-        await applyPrivacyRagequitReceipt({
-          txId: bundleId,
-          txHash,
-          chainId: pending.chainId,
-          receipt: { logs: [] },
-          succeeded: false,
-        });
-      }
-    } else if (result.status === "success" && txHash) {
+      const { applyPrivacyRagequitReceipt } = await import(
+        "../privacy/ragequit/lifecycle"
+      );
+      await applyPrivacyRagequitReceipt({
+        txId: bundleId,
+        txHash,
+        chainId: pending.chainId,
+        receipt: { logs: [] },
+        succeeded: false,
+      });
+    } else if (result.status === "success") {
       const rawReceipt = await fetchRawTransactionReceipt(txHash, pending.chainId);
       const receipt = rawReceipt ? toBundleReceipt(rawReceipt.receipt) : null;
       if (pending.privacyRagequitMeta && rawReceipt) {
@@ -173,7 +171,7 @@ export async function processBatchTransactionInBackground(
     } else {
       await updateBundleStatus(bundleId, { status: BUNDLE_STATUS.PENDING, txHash });
       await updateTxInHistory(bundleId, { status: "pending", txHash });
-      if (txHash) startReceiptPolling(bundleId, txHash, pending.chainId);
+      startReceiptPolling(bundleId, txHash, pending.chainId);
       await writeResultToStorage(`batchTxResult:${bundleId}`, {
         success: true,
         txHash,

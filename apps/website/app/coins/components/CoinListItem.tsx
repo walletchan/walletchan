@@ -1,5 +1,6 @@
 "use client";
 
+import { getRelativeTime } from "../getRelativeTime";
 import { Box, Text, HStack, Image, Button, IconButton, Spinner, Spacer } from "@chakra-ui/react";
 import { keyframes } from "@emotion/react";
 import { ExternalLink, Zap, Copy, Check } from "lucide-react";
@@ -21,24 +22,6 @@ const newCoinFade = keyframes`
   70% { background-color: #F0C020; }
   100% { background-color: white; }
 `;
-
-function getRelativeTime(timestamp: string): string {
-  const now = Date.now();
-  const then = Number(timestamp) * 1000;
-  const diff = Math.max(0, now - then);
-
-  const seconds = Math.floor(diff / 1000);
-  if (seconds < 60) return `${seconds}s ago`;
-
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
-}
 
 interface CoinListItemProps {
   coin: Coin;
@@ -63,6 +46,49 @@ export function CoinListItem({ coin, isNew, onBuy, onInstaBuy, isInstaBuying, ma
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   }, [coin.coinAddress]);
+
+  const buyButtons = (mobile: boolean) => onBuy && (
+    <HStack spacing={2} {...(mobile ? { mt: 2, justify: "center" } : { flexShrink: 0 })}>
+      {onInstaBuy && (
+        <IconButton
+          aria-label="Insta Buy"
+          icon={isInstaBuying ? <Spinner size="xs" /> : <Zap size={12} fill="currentColor" />}
+          size="xs"
+          onClick={(e) => {
+            e.stopPropagation();
+            onInstaBuy();
+          }}
+          isDisabled={isInstaBuying}
+          bg="bauhaus.yellow"
+          color="bauhaus.black"
+          borderRadius={0}
+          border="2px solid"
+          borderColor="bauhaus.black"
+          _hover={{ bg: "#d4a818" }}
+          _disabled={{ opacity: 0.7, cursor: "not-allowed" }}
+        />
+      )}
+      <Button
+        size="xs"
+        onClick={(e) => {
+          e.stopPropagation();
+          onBuy();
+        }}
+        bg="bauhaus.red"
+        color="white"
+        fontWeight="900"
+        textTransform="uppercase"
+        letterSpacing="wide"
+        borderRadius={0}
+        border="2px solid"
+        borderColor="bauhaus.black"
+        {...(mobile ? { flex: 1 } : { px: 4 })}
+        _hover={{ bg: "#b01a1a" }}
+      >
+        Buy
+      </Button>
+    </HStack>
+  );
 
   return (
     <Box
@@ -173,48 +199,7 @@ export function CoinListItem({ coin, isNew, onBuy, onInstaBuy, isInstaBuying, ma
           </HStack>
         )}
         <Spacer />
-        {onBuy && (
-          <HStack spacing={2} flexShrink={0}>
-            {onInstaBuy && (
-              <IconButton
-                aria-label="Insta Buy"
-                icon={isInstaBuying ? <Spinner size="xs" /> : <Zap size={12} fill="currentColor" />}
-                size="xs"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onInstaBuy();
-                }}
-                isDisabled={isInstaBuying}
-                bg="bauhaus.yellow"
-                color="bauhaus.black"
-                borderRadius={0}
-                border="2px solid"
-                borderColor="bauhaus.black"
-                _hover={{ bg: "#d4a818" }}
-                _disabled={{ opacity: 0.7, cursor: "not-allowed" }}
-              />
-            )}
-            <Button
-              size="xs"
-              onClick={(e) => {
-                e.stopPropagation();
-                onBuy();
-              }}
-              bg="bauhaus.red"
-              color="white"
-              fontWeight="900"
-              textTransform="uppercase"
-              letterSpacing="wide"
-              borderRadius={0}
-              border="2px solid"
-              borderColor="bauhaus.black"
-              px={4}
-              _hover={{ bg: "#b01a1a" }}
-            >
-              Buy
-            </Button>
-          </HStack>
-        )}
+        {buyButtons(false)}
       </HStack>
 
       {/* Mobile: stacked rows */}
@@ -312,48 +297,7 @@ export function CoinListItem({ coin, isNew, onBuy, onInstaBuy, isInstaBuying, ma
             )}
           </HStack>
         )}
-        {onBuy && (
-          <HStack spacing={2} mt={2} justify="center">
-            {onInstaBuy && (
-              <IconButton
-                aria-label="Insta Buy"
-                icon={isInstaBuying ? <Spinner size="xs" /> : <Zap size={12} fill="currentColor" />}
-                size="xs"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onInstaBuy();
-                }}
-                isDisabled={isInstaBuying}
-                bg="bauhaus.yellow"
-                color="bauhaus.black"
-                borderRadius={0}
-                border="2px solid"
-                borderColor="bauhaus.black"
-                _hover={{ bg: "#d4a818" }}
-                _disabled={{ opacity: 0.7, cursor: "not-allowed" }}
-              />
-            )}
-            <Button
-              size="xs"
-              flex={1}
-              onClick={(e) => {
-                e.stopPropagation();
-                onBuy();
-              }}
-              bg="bauhaus.red"
-              color="white"
-              fontWeight="900"
-              textTransform="uppercase"
-              letterSpacing="wide"
-              borderRadius={0}
-              border="2px solid"
-              borderColor="bauhaus.black"
-              _hover={{ bg: "#b01a1a" }}
-            >
-              Buy
-            </Button>
-          </HStack>
-        )}
+        {buyButtons(true)}
       </Box>
     </Box>
   );

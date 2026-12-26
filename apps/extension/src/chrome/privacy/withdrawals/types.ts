@@ -1,3 +1,4 @@
+import { isExactObject as exact, parsePrivacyUint as uint } from "../validation";
 import type { Address, Hex } from "viem";
 
 import { decodeBase64Bounded, decodeBase64Exact } from "../../cryptography/base64";
@@ -16,23 +17,15 @@ export const PRIVACY_WITHDRAWALS_STORE = "withdrawals";
 export const MAX_PRIVACY_WITHDRAWALS = 256;
 export const MAX_VISIBLE_PRIVACY_WITHDRAWALS = 20;
 
-export type PrivacyUnshieldState =
-  | "quote_ready"
-  | "awaiting_wallet_confirmation"
-  | "proof_preparing"
-  | "proof_verified"
-  | "submitting_to_relayer"
-  | "submission_unknown"
-  | "submitted"
-  | "public_confirmed"
-  | "private_balance_updated"
-  | "quote_expired"
-  | "proof_failed"
-  | "relayer_rejected"
-  | "public_reverted"
-  | "nullifier_already_spent"
-  | "failed_recoverable"
-  | "failed_needs_support";
+const UNSHIELD_STATES = [
+  "quote_ready", "proof_preparing", "proof_verified", "submitting_to_relayer",
+  "awaiting_wallet_confirmation",
+  "submission_unknown", "submitted", "public_confirmed", "private_balance_updated",
+  "quote_expired", "proof_failed", "relayer_rejected", "public_reverted",
+  "nullifier_already_spent", "failed_recoverable", "failed_needs_support",
+] as const;
+
+export type PrivacyUnshieldState = (typeof UNSHIELD_STATES)[number];
 
 export interface PrivacyUnshieldSummaryV1 {
   schema: "walletchan-privacy-unshield-v1";
@@ -81,7 +74,7 @@ export interface PrivacyUnshieldTrackingV1 {
   errorCode: string | null;
 }
 
-export interface PrivacyUnshieldDetailsV1 {
+interface PrivacyUnshieldLineage {
   version: 1;
   operationId: string;
   commitmentId: string;
@@ -95,6 +88,9 @@ export interface PrivacyUnshieldDetailsV1 {
   expectedNewCommitment: string;
   expectedNewBalanceWei: string;
   expectedNewWithdrawalIndex: string;
+}
+
+export interface PrivacyUnshieldDetailsV1 extends PrivacyUnshieldLineage {
   relayerUrl: string;
   signerAddress: Address;
   feeReceiverAddress: Address;
@@ -112,21 +108,8 @@ export interface PrivacyUnshieldDetailsV1 {
   };
 }
 
-export interface PrivacyDirectUnshieldDetailsV1 {
-  version: 1;
+export interface PrivacyDirectUnshieldDetailsV1 extends PrivacyUnshieldLineage {
   method: "direct";
-  operationId: string;
-  commitmentId: string;
-  commitmentRevision: number;
-  commitmentHash: string;
-  label: string;
-  balanceWei: string;
-  depositIndex: string;
-  withdrawalIndex: string;
-  expectedSpentNullifier: string;
-  expectedNewCommitment: string;
-  expectedNewBalanceWei: string;
-  expectedNewWithdrawalIndex: string;
   stateRoot: string;
   associationRoot: string;
   callData: Hex;
@@ -175,26 +158,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const HASH = /^0x[0-9a-fA-F]{64}$/;
 const SIGNATURE = /^0x[0-9a-fA-F]{130}$/;
-const UINT = /^(?:0|[1-9]\d{0,79})$/;
-const STATES = new Set<PrivacyUnshieldState>([
-  "quote_ready", "proof_preparing", "proof_verified", "submitting_to_relayer",
-  "awaiting_wallet_confirmation",
-  "submission_unknown", "submitted", "public_confirmed", "private_balance_updated",
-  "quote_expired", "proof_failed", "relayer_rejected", "public_reverted",
-  "nullifier_already_spent", "failed_recoverable", "failed_needs_support",
-]);
-
-function exact(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  const actual = Object.keys(value).sort();
-  const expected = [...keys].sort();
-  return actual.length === expected.length && actual.every((key, index) => key === expected[index]);
-}
-
-function uint(value: unknown): bigint | null {
-  if (typeof value !== "string" || !UINT.test(value)) return null;
-  try { return BigInt(value); } catch { return null; }
-}
+const STATES = new Set(UNSHIELD_STATES);
 
 function address(value: unknown): value is Address {
   return typeof value === "string" && ADDRESS.test(value) && !/^0x0{40}$/i.test(value);

@@ -40,11 +40,9 @@ export function useBuyTokenData({
   const priceKey = buyChainId + ":" + buyTokenAddress.trim().toLowerCase();
   const [price, setPrice] = useState<{ key: string; usd: number } | null>(null);
   const buyTokenPriceUsd = price?.key === priceKey ? price.usd : 0;
-  const tokenInfoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const buyInfoSetBySelectRef = useRef(false);
 
   useEffect(() => {
-    if (tokenInfoTimerRef.current) clearTimeout(tokenInfoTimerRef.current);
     if (buyInfoSetBySelectRef.current) {
       buyInfoSetBySelectRef.current = false;
       return;
@@ -68,13 +66,9 @@ export function useBuyTokenData({
         },
       );
     }, 300);
-    tokenInfoTimerRef.current = timerId;
     return () => {
       cancelled = true;
       clearTimeout(timerId);
-      if (tokenInfoTimerRef.current === timerId) {
-        tokenInfoTimerRef.current = null;
-      }
     };
   }, [buyTokenAddress, buyChainId]);
 

@@ -39,9 +39,9 @@ function normalizeLookup(
   return { chainId, address, kind, selector, formatKey };
 }
 
-export async function handleGetClearSigningDescriptorWithDependencies(
+export async function handleGetClearSigningDescriptor(
   message: GetDescriptorMessage,
-  dependencies: ClearSigningHandlerDependencies,
+  dependencies: ClearSigningHandlerDependencies = DEFAULT_DEPENDENCIES,
 ): Promise<GetDescriptorResponse> {
   const enabled = await dependencies.getEnabled();
   if (!enabled) return { descriptor: null, enabled: false };
@@ -52,11 +52,4 @@ export async function handleGetClearSigningDescriptorWithDependencies(
   return { descriptor, enabled };
 }
 
-export async function handleGetClearSigningDescriptor(
-  message: GetDescriptorMessage,
-): Promise<GetDescriptorResponse> {
-  return handleGetClearSigningDescriptorWithDependencies(
-    message,
-    DEFAULT_DEPENDENCIES,
-  );
-}
+export { handleGetClearSigningDescriptor as handleGetClearSigningDescriptorWithDependencies };

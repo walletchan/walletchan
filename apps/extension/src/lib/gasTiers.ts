@@ -51,11 +51,6 @@ export async function getStoredGasTier(): Promise<GasTierSelection> {
   }
 }
 
-/**
- * Persist the user's tier preference. Custom is treated as a one-shot
- * choice — it does NOT overwrite the stored default. This keeps "I tweaked
- * gas once for that weird dapp" from changing my baseline forever.
- */
 export async function setStoredGasTier(tier: GasTierSelection): Promise<void> {
   if (tier === "custom") return;
   try {

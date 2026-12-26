@@ -24,10 +24,6 @@ export interface WalletSendCallsParams {
   capabilities?: Record<string, any>;
 }
 
-export interface WalletSendCallsResult {
-  id: string;
-}
-
 export interface ReceiptLog {
   address: `0x${string}`;
   topics: `0x${string}`[];

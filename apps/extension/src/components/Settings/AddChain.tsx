@@ -157,11 +157,18 @@ function AddChain({
     if (probeSequence === rpcProbeSequence.current) setIsDetecting(false);
   };
 
+  const handleChainIdChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const value = event.target.value;
+    setChainId(value);
+    checkChainIdConflict(value);
+    const parsed = parseInt(value, 10);
+    if (parsed) applyKnownChainPrefill(parsed);
+  };
+
   const handleRpcPaste = async (e: React.ClipboardEvent<HTMLInputElement>) => {
     const pasted = e.clipboardData.getData("Text").trim();
     // Prevent double-handling since onChange will also fire
     e.preventDefault();
-    setRpc(pasted);
     await handleRpcChange(pasted);
   };
 
@@ -336,23 +343,12 @@ function AddChain({
           setChainName(event.target.value);
           if (nameError) setNameError("");
         }}
-        onChainIdChange={(event) => {
-          setChainId(event.target.value);
-          checkChainIdConflict(event.target.value);
-          const parsed = parseInt(event.target.value, 10);
-          if (parsed && !Number.isNaN(parsed)) {
-            applyKnownChainPrefill(parsed);
-          }
-        }}
+        onChainIdChange={handleChainIdChange}
         onRpcChange={(event) => handleRpcChange(event.target.value)}
         onRpcPaste={handleRpcPaste}
         onExplorerChange={(event) => setExplorer(event.target.value.trim())}
-        onCurrencySymbolChange={(event) =>
-          setCurrencySymbol(event.target.value.trim())
-        }
-        onCurrencyDecimalsChange={(event) =>
-          setCurrencyDecimals(event.target.value)
-        }
+        onCurrencySymbolChange={setCurrencySymbol}
+        onCurrencyDecimalsChange={setCurrencyDecimals}
         onTechnicalOpenChange={setTechnicalOpen}
       />
     );
@@ -428,14 +424,7 @@ function AddChain({
               placeholder="e.g., 43114"
               type="number"
               value={chainId}
-              onChange={(event) => {
-                setChainId(event.target.value);
-                checkChainIdConflict(event.target.value);
-                const parsed = parseInt(event.target.value, 10);
-                if (parsed && !Number.isNaN(parsed)) {
-                  applyKnownChainPrefill(parsed);
-                }
-              }}
+              onChange={handleChainIdChange}
             />
             {chainIdConflict && (
               <Alert status="warning" mt={2} py={2} px={3}>

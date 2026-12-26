@@ -9,7 +9,6 @@ import {
   describeResolverError,
   getDirectClient,
   readContenthashViaUniversalResolver,
-  type ResolveOptions,
 } from "./resolverSupport";
 import { getEnsBrowsingSettings } from "./settingsStorage";
 import type { ResolveResponse } from "./types";
@@ -18,11 +17,7 @@ import { fetchErc4804, Web3FetchError } from "./web3url";
 const GWEI_NAMENFT =
   "0x9D51D507BC7264d4fE8Ad1cf7Fe191933A0a81d6" as const;
 
-export async function resolveEns(
-  name: string,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  _opts: ResolveOptions = {},
-): Promise<ResolveResponse> {
+export async function resolveEns(name: string): Promise<ResolveResponse> {
   const lower = name.toLowerCase();
   if (!/^(?:[a-z0-9-]+\.)+eth\.?$/.test(lower)) {
     return { ok: false, error: `Not a .eth name: ${name}` };
@@ -141,11 +136,7 @@ export function isGweiName(name: string): boolean {
   return /^(?:[a-z0-9-]+\.)+gwei\.?$/.test(name.toLowerCase());
 }
 
-export async function resolveGwei(
-  name: string,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  _opts: ResolveOptions = {},
-): Promise<ResolveResponse> {
+export async function resolveGwei(name: string): Promise<ResolveResponse> {
   const lower = name.toLowerCase();
   if (!isGweiName(lower)) {
     return { ok: false, error: `Not a .gwei name: ${name}` };

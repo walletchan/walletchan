@@ -63,8 +63,9 @@ test('docs sitemap covers exactly the authored public MDX pages', async () => {
 
 test('feature atlas emits only its page-specific title and description', async () => {
   const page = await html('/overview/feature-atlas');
-  assert.equal([...page.matchAll(/<title\b[^>]*>/g)].length, 1);
-  assert.equal([...page.matchAll(/<meta\b[^>]*name="description"/g)].length, 1);
+  const description = page.match(/<meta\b[^>]*name="description"[^>]*>/)?.[0];
+  assert.equal(description?.match(/content="([^"]*)"/)?.[1],
+    'Explore every major WalletChan capability and action across accounts, assets, dapps, transactions, privacy, security, and settings.');
   assert.match(page, /<title>WalletChan feature atlas · WalletChan<\/title>/);
 });
 

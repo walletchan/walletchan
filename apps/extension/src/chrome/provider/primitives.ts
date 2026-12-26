@@ -31,3 +31,10 @@ export function isBoundedHttpUrl(value: unknown): value is string {
     return false;
   }
 }
+
+export function addressMatchesActive(value: unknown, activeAddress: string): boolean {
+  return (
+    typeof value === "string" &&
+    value.toLowerCase() === activeAddress.toLowerCase()
+  );
+}

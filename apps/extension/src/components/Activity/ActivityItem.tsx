@@ -57,6 +57,18 @@ export default function ActivityItem({
   const explorer = useActivityExplorers(tx);
   const isOutgoingValue = presentation.value?.startsWith("−") ?? false;
   const isIncomingValue = presentation.value?.startsWith("+") ?? false;
+  const timestamp = (
+    <Text
+      fontSize="2xs"
+      color="fg.muted"
+      fontWeight="500"
+      lineHeight="1.3"
+      sx={{ fontVariantNumeric: "tabular-nums" }}
+      flexShrink={0}
+    >
+      {formatTimeAgo(tx.createdAt, Date.now())}
+    </Text>
+  );
   const activityMeta = (
     <HStack
       flexShrink={0}
@@ -69,16 +81,7 @@ export default function ActivityItem({
       <Text aria-hidden="true" fontSize="2xs" color="fg.muted">
         ·
       </Text>
-      <Text
-        fontSize="2xs"
-        color="fg.muted"
-        fontWeight="500"
-        lineHeight="1.3"
-        sx={{ fontVariantNumeric: "tabular-nums" }}
-        flexShrink={0}
-      >
-        {formatTimeAgo(tx.createdAt, Date.now())}
-      </Text>
+      {timestamp}
     </HStack>
   );
   const shieldState = tx.privacyShieldMeta?.state;
@@ -221,16 +224,7 @@ export default function ActivityItem({
             <Box flex="1 1 auto" minW={0}>
               <ActivityStatus tx={tx} model={statusModel} />
             </Box>
-            <Text
-              fontSize="2xs"
-              color="fg.muted"
-              fontWeight="500"
-              lineHeight="1.3"
-              sx={{ fontVariantNumeric: "tabular-nums" }}
-              flexShrink={0}
-            >
-              {formatTimeAgo(tx.createdAt, Date.now())}
-            </Text>
+            {timestamp}
           </HStack>
         ) : (
           <HStack

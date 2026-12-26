@@ -1,4 +1,6 @@
 // Seed removal/derivation serialization race.
+import { restoreChrome } from "../helpers/chromeStorageHarness";
+import { selectClonedValues } from "../helpers/storageSelectors";
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
@@ -6,22 +8,6 @@ import { fileURLToPath } from "node:url";
 import { createServer, type ViteDevServer } from "vite";
 
 type StorageRecord = Record<string, unknown>;
-
-const clone = <T>(value: T): T => structuredClone(value);
-
-function selectStorageValues(
-  storage: StorageRecord,
-  keys?: string | string[] | StorageRecord | null,
-): StorageRecord {
-  if (keys == null) return clone(storage);
-  const names =
-    typeof keys === "string"
-      ? [keys]
-      : Array.isArray(keys)
-        ? keys
-        : Object.keys(keys);
-  return Object.fromEntries(names.map((key) => [key, clone(storage[key])]));
-}
 
 test("seed removal excludes a concurrent derive until recovery cleanup commits", async () => {
   const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
@@ -40,7 +26,10 @@ test("seed removal excludes a concurrent derive until recovery cleanup commits",
       keys?: string | string[] | StorageRecord | null,
       callback?: (values: StorageRecord) => void,
     ) {
-      const values = selectStorageValues(storage, keys);
+      const values = selectClonedValues(
+        storage,
+        keys && typeof keys === "object" && !Array.isArray(keys) ? Object.keys(keys) : keys,
+      );
       const wait = localArea ? localGetHook?.(keys) : undefined;
       if (callback) {
         if (wait) {
@@ -53,12 +42,12 @@ test("seed removal excludes a concurrent derive until recovery cleanup commits",
       return wait ? Promise.resolve(wait).then(() => values) : Promise.resolve(values);
     },
     async set(values: StorageRecord) {
-      Object.assign(storage, clone(values));
-      if (localArea && recordWrites) writeSnapshots.push(clone(storage));
+      Object.assign(storage, structuredClone(values));
+      if (localArea && recordWrites) writeSnapshots.push(structuredClone(storage));
     },
     async remove(keys: string | string[]) {
       for (const key of Array.isArray(keys) ? keys : [keys]) delete storage[key];
-      if (localArea && recordWrites) writeSnapshots.push(clone(storage));
+      if (localArea && recordWrites) writeSnapshots.push(structuredClone(storage));
     },
     async clear() {
       for (const key of Object.keys(storage)) delete storage[key];
@@ -100,22 +89,6 @@ test("seed removal excludes a concurrent derive until recovery cleanup commits",
       },
       optimizeDeps: { noDiscovery: true },
       resolve: { alias: { "@": path.join(extensionRoot, "src") } },
-      plugins: [
-        {
-          name: "seed-race-test-gas-cycle",
-          resolveId(source, importer) {
-            return source === "./gasEstimation" &&
-              importer?.endsWith("/chrome/txHandlers.ts")
-              ? "\0seed-race-test-gas-cycle"
-              : null;
-          },
-          load(id) {
-            return id === "\0seed-race-test-gas-cycle"
-              ? "export const bumpGasForEip7702Auth = (gas) => gas;"
-              : null;
-          },
-        },
-      ],
     });
     const txModule = await viteServer.ssrLoadModule(
       "/src/chrome/txHandlers.ts",
@@ -261,10 +234,6 @@ test("seed removal excludes a concurrent derive until recovery cleanup commits",
     }
   } finally {
     await viteServer?.close();
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });

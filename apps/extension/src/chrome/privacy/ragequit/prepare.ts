@@ -1,3 +1,4 @@
+import { proofTuple } from "../prover/proofEncoding";
 import { supportsPrivacyMultiExit } from "../../hardware/accountCapabilities";
 import { encodeFunctionData, type Address } from "viem";
 
@@ -306,17 +307,6 @@ export async function previewPrivacyRagequits(
     preferredOperationId,
   });
   return previews;
-}
-
-function proofTuple(proof: PrivacyGroth16Proof) {
-  return {
-    pA: [BigInt(proof.pi_a[0]), BigInt(proof.pi_a[1])] as const,
-    pB: [
-      [BigInt(proof.pi_b[0][1]), BigInt(proof.pi_b[0][0])],
-      [BigInt(proof.pi_b[1][1]), BigInt(proof.pi_b[1][0])],
-    ] as const,
-    pC: [BigInt(proof.pi_c[0]), BigInt(proof.pi_c[1])] as const,
-  };
 }
 
 export function encodePrivacyRagequitCallData(input: {

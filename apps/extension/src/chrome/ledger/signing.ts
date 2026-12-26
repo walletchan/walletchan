@@ -10,11 +10,9 @@ import {
   recoverTransactionAddress,
   serializeTransaction,
   toHex,
-  type Chain,
   type TransactionSerializable,
 } from "viem";
-import { VIEM_CHAINS, RPC_URLS, buildCustomViemChain } from "@/constants/chainRegistry";
-import { getStoredResolvedChainById } from "@/lib/chains";
+import { resolveSigningChain, stripPreparedContext } from "../hardware/transactionPreparation";
 import type { TransactionParams } from "../bankr/submission";
 import { requestShellSignature } from "../keycardShell/exchange";
 import { shellTypedData } from "../keycardShell/typedData";
@@ -98,7 +96,7 @@ export async function signAndBroadcastLedgerTransaction(input: {
     transactionHash: `0x${string}`;
   }) => Promise<void>;
 }): Promise<SignedTransaction> {
-  const { chain, rpcUrl } = await resolveChain(input.tx.chainId);
+  const { chain, rpcUrl } = await resolveSigningChain(input.tx.chainId);
   const client = createWalletClient({ chain, transport: http(rpcUrl, { timeout: 30_000 }) });
   const tx = input.gasOverrides
     ? {
@@ -221,28 +219,6 @@ export async function signLedgerSignatureRequest(input: {
     throw new Error("Ledger signed with a different account. Check the connected device and derivation path.");
   }
   return signatureHex;
-}
-
-async function resolveChain(chainId: number): Promise<{ chain: Chain; rpcUrl: string }> {
-  const resolved = await getStoredResolvedChainById(chainId);
-  const rpcUrl = resolved?.rpcUrl || RPC_URLS[chainId];
-  if (!rpcUrl) throw new Error(`No RPC URL configured for chain ${chainId}.`);
-  const chain = VIEM_CHAINS[chainId] || buildCustomViemChain(
-    chainId,
-    resolved?.name || `Chain ${chainId}`,
-    rpcUrl,
-    resolved?.nativeCurrency,
-    resolved?.explorer || undefined,
-  );
-  return { chain, rpcUrl };
-}
-
-function stripPreparedContext(prepared: Record<string, unknown>): TransactionSerializable {
-  const transaction = { ...prepared };
-  delete transaction.account;
-  delete transaction.chain;
-  delete transaction.from;
-  return transaction as TransactionSerializable;
 }
 
 function normalizeYParity(v: number, chainId: number): 0 | 1 {

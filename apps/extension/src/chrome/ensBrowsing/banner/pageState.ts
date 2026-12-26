@@ -58,11 +58,7 @@ export function parseEnsAddressInput(raw: string): string | null {
   const match = trimmed.match(/^([^/?#]+)(.*)$/);
   if (!match?.[1]) return null;
   const host = match[1].toLowerCase();
-  const rest = match[2] || "/";
-  const path =
-    rest.startsWith("/") || rest.startsWith("?") || rest.startsWith("#")
-      ? rest
-      : `/${rest}`;
+  const path = match[2] || "/";
   if (/^0x[a-f0-9]{40}$/.test(host)) {
     return `${web3GatewayUrl(host)}${path}`;
   }

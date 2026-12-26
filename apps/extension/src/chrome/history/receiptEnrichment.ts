@@ -1,3 +1,4 @@
+import type { SourceExtractionArgs } from "./assetChangePersistence";
 import { fetchRawTransactionReceipt } from "./receiptTransport";
 import { fetchSettledReceiptAtRpcUrl } from "./receiptSettlement";
 import type { Erc20FeeTransferContext } from "./erc20FeeSettlement";
@@ -8,15 +9,7 @@ export {
 const RECEIPT_RETRY_ATTEMPTS = 8;
 const RECEIPT_RETRY_DELAY_MS = 2_000;
 
-export async function extractAssetChangesFromReceipt(args: {
-  txId: string;
-  chainId: number;
-  userAddress: string;
-  receipt: any;
-  rpcUrl: string;
-  payerForGas?: boolean;
-  feePayment?: Erc20FeeTransferContext;
-}): Promise<void> {
+export async function extractAssetChangesFromReceipt(args: SourceExtractionArgs): Promise<void> {
   const { extractAndStoreAssetChanges } = await import(
     "./assetChangePersistence"
   );
@@ -45,13 +38,9 @@ export async function extractAssetChangesWhenReceiptAvailable(args: {
         );
         if (!receipt) return;
         await extractAssetChangesFromReceipt({
-          txId: args.txId,
-          chainId: args.chainId,
-          userAddress: args.userAddress,
+          ...args,
           receipt,
           rpcUrl: args.rpcUrl,
-          payerForGas: args.payerForGas,
-          feePayment: args.feePayment,
         });
         return;
       }
@@ -67,13 +56,9 @@ export async function extractAssetChangesWhenReceiptAvailable(args: {
           );
           if (!receipt) continue;
           await extractAssetChangesFromReceipt({
-            txId: args.txId,
-            chainId: args.chainId,
-            userAddress: args.userAddress,
+            ...args,
             receipt,
             rpcUrl: raw.rpcUrl,
-            payerForGas: args.payerForGas,
-            feePayment: args.feePayment,
           });
           return;
         }

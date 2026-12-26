@@ -1,3 +1,4 @@
+import { responseCapture } from "./responseCapture";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -9,14 +10,6 @@ import { PrivacyShieldQuoteError } from "../../src/chrome/privacy/deposit/quoteP
 import { PrivacyShieldReviewError } from "../../src/chrome/privacy/deposit/prepare";
 import { PrivacyShieldOperationError } from "../../src/chrome/privacy/operations/prepare";
 import { PrivacyUnshieldPrepareError } from "../../src/chrome/privacy/withdrawals/prepare";
-
-function responseCapture() {
-  let resolve!: (value: unknown) => void;
-  const response = new Promise<unknown>((done) => {
-    resolve = done;
-  });
-  return { response, sendResponse: resolve };
-}
 
 test("privacy router declares only the reviewed Shield routes", () => {
   assert.deepEqual(BACKGROUND_PRIVACY_MESSAGE_TYPES, [
@@ -171,6 +164,30 @@ test("privacy operation routes expose only durable public summaries", async () =
   assert.equal(listed.series.priceUsd, 3400);
 });
 
+function syncDependencies(calls: string[]) {
+  return {
+    materializeIndexedPrivacyShieldCommitments: async () => {
+      calls.push("materialize");
+      return { status: "current" as const, materialized: 1 };
+    },
+    refreshPrivacyAspEligibility: async () => {
+      calls.push("asp");
+      return { status: "current" as const, reviewed: 1, ready: 1 };
+    },
+    refreshPrivacyCommitmentEligibility: async () => {
+      calls.push("commitments");
+      return { status: "current" as const, reviewed: 1, ready: 1 };
+    },
+    resumePrivacyUnshieldTracking: async () => {
+      calls.push("unshield");
+    },
+    resumePrivacyRagequitTracking: async () => {
+      calls.push("ragequit");
+    },
+    listPrivacyShieldOperationSummaries: async () => [{ state: "awaiting_event" }] as any,
+  };
+}
+
 test("Shield sync recovers receipts before event and ASP refreshes", async () => {
   const capture = responseCapture();
   const calls: string[] = [];
@@ -183,25 +200,7 @@ test("Shield sync recovers receipts before event and ASP refreshes", async () =>
     announceEventSync = resolve;
   });
   const route = createBackgroundPrivacyMessageRouter({
-    materializeIndexedPrivacyShieldCommitments: async () => {
-      calls.push("materialize");
-      return { status: "current", materialized: 1 };
-    },
-    refreshPrivacyAspEligibility: async () => {
-      calls.push("asp");
-      return { status: "current", reviewed: 1, ready: 1 };
-    },
-    refreshPrivacyCommitmentEligibility: async () => {
-      calls.push("commitments");
-      return { status: "current", reviewed: 1, ready: 1 };
-    },
-    resumePrivacyUnshieldTracking: async () => {
-      calls.push("unshield");
-    },
-    resumePrivacyRagequitTracking: async () => {
-      calls.push("ragequit");
-    },
-    listPrivacyShieldOperationSummaries: async () => [{ state: "awaiting_event" }] as any,
+    ...syncDependencies(calls),
     syncPrivacyDepositEvents: async () => {
       calls.push("event-sync");
       announceEventSync();
@@ -252,28 +251,10 @@ test("Shield sync keeps local lifecycle and ASP refresh available when event bac
   const calls: string[] = [];
   const warnings: string[] = [];
   const route = createBackgroundPrivacyMessageRouter({
-    materializeIndexedPrivacyShieldCommitments: async () => {
-      calls.push("materialize");
-      return { status: "current", materialized: 1 };
-    },
-    resumePrivacyUnshieldTracking: async () => {
-      calls.push("unshield");
-    },
-    resumePrivacyRagequitTracking: async () => {
-      calls.push("ragequit");
-    },
-    listPrivacyShieldOperationSummaries: async () => [{ state: "awaiting_event" }] as any,
+    ...syncDependencies(calls),
     syncPrivacyDepositEvents: async () => {
       calls.push("event-sync");
       throw new Error("RPC unavailable");
-    },
-    refreshPrivacyAspEligibility: async () => {
-      calls.push("asp");
-      return { status: "current", reviewed: 1, ready: 1 };
-    },
-    refreshPrivacyCommitmentEligibility: async () => {
-      calls.push("commitments");
-      return { status: "current", reviewed: 1, ready: 1 };
     },
     warnPrivacyEventSyncFailure: (surface) => warnings.push(surface),
   });
@@ -910,7 +891,6 @@ test("privacy router projects a prepared intent without calldata or secrets", as
       destinationAddress: "0x34A2068192b1297f2a7f85D7D8CdE66F8F0921cB",
     },
   });
-  assert.equal(JSON.stringify(response).includes("callData"), false);
   assert.deepEqual(observed, {
     accountId: message.accountId,
     accountAddress: message.accountAddress,

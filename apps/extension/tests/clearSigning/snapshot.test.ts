@@ -36,62 +36,31 @@ function builders(
 }
 
 test("snapshot priority remains approve, transfer, native, then ERC-7730", async () => {
-  const { buildClearSignedMetaWithBuilders } = await import(
+  const { buildClearSignedMeta } = await import(
     "../../src/chrome/clearSigning/snapshot"
   );
 
-  let events: string[] = [];
-  assert.equal(
-    await buildClearSignedMetaWithBuilders(
-      { to: TO, data: "0x12345678" },
-      1,
-      builders(events, { approve: approveMeta, erc7730: erc7730Meta }),
-    ),
-    approveMeta,
-  );
-  assert.deepEqual(events, ["approve"]);
-
-  events = [];
-  assert.equal(
-    await buildClearSignedMetaWithBuilders(
-      { to: TO, data: "0x12345678" },
-      1,
-      builders(events, { transfer: transferMeta, erc7730: erc7730Meta }),
-    ),
-    transferMeta,
-  );
-  assert.deepEqual(events, ["approve", "transfer"]);
-
-  events = [];
-  assert.equal(
-    await buildClearSignedMetaWithBuilders(
-      { to: TO, data: "0x", value: "1" },
-      1,
-      builders(events, { nativeSend: nativeMeta, erc7730: erc7730Meta }),
-    ),
-    nativeMeta,
-  );
-  assert.deepEqual(events, ["approve", "transfer", "nativeSend"]);
-
-  events = [];
-  assert.equal(
-    await buildClearSignedMetaWithBuilders(
-      { to: TO, data: "0x12345678" },
-      1,
-      builders(events, { erc7730: erc7730Meta }),
-    ),
-    erc7730Meta,
-  );
-  assert.deepEqual(events, ["approve", "transfer", "erc7730"]);
+  const call = { to: TO, data: "0x12345678" };
+  for (const [tx, overrides, expected, order] of [
+    [call, { approve: approveMeta }, approveMeta, ["approve"]],
+    [call, { transfer: transferMeta }, transferMeta, ["approve", "transfer"]],
+    [{ to: TO, data: "0x", value: "1" }, { nativeSend: nativeMeta }, nativeMeta, ["approve", "transfer", "nativeSend"]],
+    [call, {}, erc7730Meta, ["approve", "transfer", "erc7730"]],
+  ] as const) {
+    const events: string[] = [];
+    const candidates = builders(events, { ...overrides, erc7730: erc7730Meta });
+    assert.equal(await buildClearSignedMeta(tx, 1, candidates), expected);
+    assert.deepEqual(events, order);
+  }
 });
 
 test("snapshot failures and invalid recipients return null without fallthrough", async () => {
-  const { buildClearSignedMetaWithBuilders } = await import(
+  const { buildClearSignedMeta } = await import(
     "../../src/chrome/clearSigning/snapshot"
   );
   let events: string[] = [];
   assert.equal(
-    await buildClearSignedMetaWithBuilders(
+    await buildClearSignedMeta(
       { to: TO, data: "0x12345678" },
       1,
       builders(events, {
@@ -105,7 +74,7 @@ test("snapshot failures and invalid recipients return null without fallthrough",
 
   events = [];
   assert.equal(
-    await buildClearSignedMetaWithBuilders(
+    await buildClearSignedMeta(
       { to: "not-an-address", data: "0x12345678" },
       1,
       builders(events, { approve: approveMeta }),
@@ -116,7 +85,7 @@ test("snapshot failures and invalid recipients return null without fallthrough",
 
   events = [];
   assert.equal(
-    await buildClearSignedMetaWithBuilders(
+    await buildClearSignedMeta(
       { to: TO, data: "0x", value: "0" },
       1,
       builders(events, { erc7730: erc7730Meta }),
@@ -127,7 +96,7 @@ test("snapshot failures and invalid recipients return null without fallthrough",
 });
 
 test("remote matches win; misses/errors use built-ins unless opted out", async () => {
-  const { resolveMatchedCalldataDescriptorWithDependencies } = await import(
+  const { resolveMatchedCalldataDescriptor } = await import(
     "../../src/chrome/clearSigning/erc7730Snapshot"
   );
   const remote = { metadata: { contractName: "Remote" } };
@@ -136,7 +105,7 @@ test("remote matches win; misses/errors use built-ins unless opted out", async (
   const localMatch = { formatKey: "local()", format: { intent: "Local" } };
 
   let builtinCalls = 0;
-  let result = await resolveMatchedCalldataDescriptorWithDependencies(
+  let result = await resolveMatchedCalldataDescriptor(
     TO,
     "0x12345678",
     1,
@@ -153,7 +122,7 @@ test("remote matches win; misses/errors use built-ins unless opted out", async (
   assert.equal(result?.match, remoteMatch);
   assert.equal(builtinCalls, 0);
 
-  result = await resolveMatchedCalldataDescriptorWithDependencies(
+  result = await resolveMatchedCalldataDescriptor(
     TO,
     "0x12345678",
     1,
@@ -165,7 +134,7 @@ test("remote matches win; misses/errors use built-ins unless opted out", async (
   );
   assert.equal(result?.descriptor, local);
 
-  result = await resolveMatchedCalldataDescriptorWithDependencies(
+  result = await resolveMatchedCalldataDescriptor(
     TO,
     "0x12345678",
     1,
@@ -180,7 +149,7 @@ test("remote matches win; misses/errors use built-ins unless opted out", async (
   assert.equal(result?.descriptor, local);
 
   builtinCalls = 0;
-  result = await resolveMatchedCalldataDescriptorWithDependencies(
+  result = await resolveMatchedCalldataDescriptor(
     TO,
     "0x12345678",
     1,

@@ -1,63 +1,9 @@
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-type StorageRecord = Record<string, unknown>;
-
-function selectStorageValues(
-  storage: StorageRecord,
-  keys?: string | string[] | StorageRecord | null,
-): StorageRecord {
-  if (keys == null) return structuredClone(storage);
-  const names =
-    typeof keys === "string"
-      ? [keys]
-      : Array.isArray(keys)
-        ? keys
-        : Object.keys(keys);
-  return Object.fromEntries(
-    names.map((key) => [key, structuredClone(storage[key])]),
-  );
-}
-
 test("one origin cannot monopolize metadata and connection prompt queues", async () => {
-  const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  const local: StorageRecord = {};
-
-  const storageArea = (storage: StorageRecord) => ({
-    get(
-      keys?: string | string[] | StorageRecord | null,
-      callback?: (values: StorageRecord) => void,
-    ) {
-      const values = selectStorageValues(storage, keys);
-      if (callback) {
-        callback(values);
-        return;
-      }
-      return Promise.resolve(values);
-    },
-    async set(values: StorageRecord) {
-      Object.assign(storage, structuredClone(values));
-    },
-    async remove(keys: string | string[]) {
-      for (const key of Array.isArray(keys) ? keys : [keys]) delete storage[key];
-    },
-  });
-
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      storage: {
-        local: storageArea(local),
-        sync: storageArea({}),
-        session: storageArea({}),
-      },
-      action: {
-        async setBadgeText() {},
-        async setBadgeBackgroundColor() {},
-      },
-      runtime: { lastError: undefined },
-    },
-  });
+  const harness = createChromeStorageHarness();
 
   try {
     const dapp = await import("../../src/chrome/requests/dappPermissionStorage");
@@ -114,56 +60,28 @@ test("one origin cannot monopolize metadata and connection prompt queues", async
       timestamp: now,
     });
 
-    for (let index = 0; index < 5; index += 1) {
-      await watchAsset.savePendingWatchAssetRequest({
-        id: `asset-${index}`,
-        asset: {
-          address: `0x${index.toString(16).padStart(40, "0")}`,
-          symbol: "TOK",
-          decimals: 18,
-        },
+    const saveAsset = (id: string, address: string, origin = "https://flood.example") =>
+      watchAsset.savePendingWatchAssetRequest({
+        id,
+        asset: { address, symbol: "TOK", decimals: 18 },
         chainId: 8453,
-        origin: "https://flood.example",
+        origin,
         favicon: null,
         timestamp: now,
       });
+    for (let index = 0; index < 5; index += 1) {
+      await saveAsset(`asset-${index}`, `0x${index.toString(16).padStart(40, "0")}`);
     }
     await assert.rejects(
-      watchAsset.savePendingWatchAssetRequest({
-        id: "asset-overflow",
-        asset: {
-          address: `0x${"f".repeat(40)}`,
-          symbol: "TOK",
-          decimals: 18,
-        },
-        chainId: 8453,
-        origin: "https://flood.example",
-        favicon: null,
-        timestamp: now,
-      }),
+      saveAsset("asset-overflow", `0x${"f".repeat(40)}`),
       /this site has too many pending asset requests/i,
     );
-    await watchAsset.savePendingWatchAssetRequest({
-      id: "asset-other",
-      asset: {
-        address: `0x${"e".repeat(40)}`,
-        symbol: "TOK",
-        decimals: 18,
-      },
-      chainId: 8453,
-      origin: "https://other.example",
-      favicon: null,
-      timestamp: now,
-    });
+    await saveAsset("asset-other", `0x${"e".repeat(40)}`, "https://other.example");
 
     assert.equal((await dapp.getPendingDappConnectionRequests()).length, 2);
     assert.equal((await addChain.getPendingAddChainRequests()).length, 6);
     assert.equal((await watchAsset.getPendingWatchAssetRequests()).length, 6);
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    harness.restore();
   }
 });

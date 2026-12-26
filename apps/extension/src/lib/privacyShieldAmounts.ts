@@ -60,7 +60,6 @@ export function privacyShieldGrossAmountForAvailableWei(
   feeBPS: bigint,
   availableGrossAmountWei: bigint,
 ): bigint {
-  assertAmountAndFee(availableGrossAmountWei, feeBPS);
   if (
     privacyShieldNetAmountWei(availableGrossAmountWei, feeBPS) ===
     shieldedAmountWei

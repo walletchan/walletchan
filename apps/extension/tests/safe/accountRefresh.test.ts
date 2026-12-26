@@ -1,3 +1,4 @@
+import { verifiedSnapshot as snapshot } from "./snapshot";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { refreshSafeAccountState } from "../../src/chrome/safe/accountRefresh";
@@ -9,25 +10,6 @@ import type {
 
 const owner = "0x2222222222222222222222222222222222222222" as const;
 const safeAddress = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as const;
-
-function snapshot(chainId: number): SafeChainSnapshot {
-  return {
-    chainId,
-    verifiedAtBlock: "123",
-    configEpoch: `0x${"ab".repeat(32)}`,
-    singleton: "0x3333333333333333333333333333333333333333",
-    version: "1.4.1",
-    owners: [owner],
-    contractOwners: [],
-    threshold: 1,
-    nonce: "4",
-    modules: [],
-    guard: "0x0000000000000000000000000000000000000000",
-    fallbackHandler: "0x4444444444444444444444444444444444444444",
-    transactionService: "supported",
-    capability: "approve",
-  };
-}
 
 const storedRecord: SafeAccountRecord = {
   version: 1,
@@ -46,6 +28,25 @@ const accounts: Account[] = [{
   address: owner,
   createdAt: 1,
 }];
+
+function importedSafe(snapshots: SafeChainSnapshot[]) {
+  return {
+    account: {
+      id: "safe-account",
+      type: "safe" as const,
+      address: safeAddress,
+      createdAt: 1,
+    },
+    record: {
+      ...storedRecord,
+      chains: Object.fromEntries([
+        ...Object.entries(storedRecord.chains),
+        ...snapshots.map((item) => [String(item.chainId), item]),
+      ]),
+    },
+    created: false,
+  };
+}
 
 test("proposal refresh verifies only its stored chain directly onchain", async () => {
   const verifiedChainIds: number[] = [];
@@ -66,22 +67,7 @@ test("proposal refresh verifies only its stored chain directly onchain", async (
     },
     importVerifiedSafeAccount: async (input) => {
       importedSnapshots = input.snapshots;
-      return {
-        account: {
-          id: "safe-account",
-          type: "safe",
-          address: safeAddress,
-          createdAt: 1,
-        },
-        record: {
-          ...storedRecord,
-          chains: {
-            ...storedRecord.chains,
-            [String(input.snapshots[0].chainId)]: input.snapshots[0],
-          },
-        },
-        created: false,
-      };
+      return importedSafe(input.snapshots);
     },
     reconcileSafeProposalNonceQueue: async (input) => {
       reconciledNonces.push(input.liveNonce);
@@ -99,8 +85,6 @@ test("proposal refresh verifies only its stored chain directly onchain", async (
 });
 
 test("account settings refresh discovers missing chains in parallel with known-chain RPC refresh", async () => {
-  let knownStarted = false;
-  let discoveryStarted = false;
   let signalKnownStarted!: () => void;
   let signalDiscoveryStarted!: () => void;
   const knownStartedSignal = new Promise<void>((resolve) => { signalKnownStarted = resolve; });
@@ -115,13 +99,11 @@ test("account settings refresh discovers missing chains in parallel with known-c
     getSafeAccountRecord: async () => storedRecord,
     getAccounts: async () => accounts,
     verifySafeOnchainState: async (input) => {
-      knownStarted = true;
       signalKnownStarted();
       await knownGate;
       return { ...snapshot(input.chainId), nonce: "5" };
     },
     discoverNewSafeDeployments: async (input) => {
-      discoveryStarted = true;
       signalDiscoveryStarted();
       assert.deepEqual([...input.knownChainIds].sort((a, b) => a - b), [1, 8453]);
       await discoveryGate;
@@ -134,29 +116,12 @@ test("account settings refresh discovers missing chains in parallel with known-c
     },
     importVerifiedSafeAccount: async (input) => {
       importedSnapshots = input.snapshots;
-      return {
-        account: {
-          id: "safe-account",
-          type: "safe",
-          address: safeAddress,
-          createdAt: 1,
-        },
-        record: {
-          ...storedRecord,
-          chains: Object.fromEntries([
-            ...Object.entries(storedRecord.chains),
-            ...input.snapshots.map((item) => [String(item.chainId), item]),
-          ]),
-        },
-        created: false,
-      };
+      return importedSafe(input.snapshots);
     },
     reconcileSafeProposalNonceQueue: async () => undefined,
   });
 
   await Promise.all([knownStartedSignal, discoveryStartedSignal]);
-  assert.equal(knownStarted, true);
-  assert.equal(discoveryStarted, true);
   releaseKnown();
   releaseDiscovery();
 

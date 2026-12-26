@@ -113,14 +113,6 @@ export function WidgetStoreContent({ onAddWidget, isPremium, onOpenStake }: Widg
             </Box>
           ))}
         </SimpleGrid>
-
-        {WIDGET_TYPES.length === 0 && (
-          <Box textAlign="center" py={8}>
-            <Text fontWeight="bold" color="gray.500" fontSize="11px">
-              No widgets available yet
-            </Text>
-          </Box>
-        )}
       </VStack>
     </Box>
   );

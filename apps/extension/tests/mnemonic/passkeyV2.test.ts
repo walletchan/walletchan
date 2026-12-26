@@ -1,3 +1,4 @@
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 // Dedicated mnemonic-key and passkey compatibility matrix.
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
@@ -7,78 +8,17 @@ type StorageRecord = Record<string, unknown>;
 
 const clone = <T>(value: T): T => structuredClone(value);
 
-function selectStorageValues(
-  storage: StorageRecord,
-  keys?: string | string[] | StorageRecord | null,
-): StorageRecord {
-  if (keys == null) return clone(storage);
-  if (typeof keys === "string") {
-    return { [keys]: clone(storage[keys]) };
-  }
-  if (Array.isArray(keys)) {
-    return Object.fromEntries(
-      keys.map((key) => [key, clone(storage[key])]),
-    );
-  }
-  return Object.fromEntries(
-    Object.entries(keys).map(([key, fallback]) => [
-      key,
-      clone(storage[key] ?? fallback),
-    ]),
-  );
-}
-
 test("dedicated mnemonic key remains compatible and isolated", async (t) => {
-  const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  const local: StorageRecord = {};
-  const sync: StorageRecord = { autoLockTimeout: 60_000 };
-  const session: StorageRecord = {};
+  const harness = createChromeStorageHarness({ sync: { autoLockTimeout: 60_000 } });
+  const { local, sync, session } = harness.stores;
   const localSetCalls: StorageRecord[] = [];
   let rejectLocalSet: ((values: StorageRecord) => boolean) | null = null;
-
-  const storageArea = (storage: StorageRecord, trackLocal = false) => ({
-    get(
-      keys?: string | string[] | StorageRecord | null,
-      callback?: (values: StorageRecord) => void,
-    ) {
-      const values = selectStorageValues(storage, keys);
-      if (callback) {
-        callback(values);
-        return;
-      }
-      return Promise.resolve(values);
-    },
-    async set(values: StorageRecord) {
-      if (trackLocal && rejectLocalSet?.(values)) {
-        throw new Error("simulated local storage failure");
-      }
-      if (trackLocal) localSetCalls.push(clone(values));
-      Object.assign(storage, clone(values));
-    },
-    async remove(keys: string | string[]) {
-      for (const key of Array.isArray(keys) ? keys : [keys]) {
-        delete storage[key];
-      }
-    },
-    async clear() {
-      for (const key of Object.keys(storage)) delete storage[key];
-    },
-  });
-
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      runtime: {
-        lastError: undefined,
-        async sendMessage() {},
-      },
-      storage: {
-        local: storageArea(local, true),
-        sync: storageArea(sync),
-        session: storageArea(session),
-      },
-    },
-  });
+  const set = chrome.storage.local.set;
+  chrome.storage.local.set = async (values: StorageRecord) => {
+    if (rejectLocalSet?.(values)) throw new Error("simulated local storage failure");
+    localSetCalls.push(clone(values));
+    return set(values);
+  };
 
   try {
     const cryptoModule = await import("../../src/chrome/crypto");
@@ -436,21 +376,26 @@ test("dedicated mnemonic key remains compatible and isolated", async (t) => {
       },
     );
 
+    async function setupSeedPasskey() {
+      await installCurrentWallet({ withSeedAccount: true });
+      await mnemonicModule.storeMnemonic("seed-group", mnemonic, {
+        kind: "password",
+        password: masterPassword,
+      });
+      const credential = payload();
+      const setup = await passkeyModule.handleSetupPasskeyUnlockWithPassword(
+        credential,
+        masterPassword,
+      );
+      assert.equal(setup.success, true);
+      return credential;
+    }
+
     await t.test(
       "populated pre-check v2 records retain biometric compatibility",
       async () => {
         reset();
-        await installCurrentWallet({ withSeedAccount: true });
-        await mnemonicModule.storeMnemonic("seed-group", mnemonic, {
-          kind: "password",
-          password: masterPassword,
-        });
-        const credential = payload();
-        const setup = await passkeyModule.handleSetupPasskeyUnlockWithPassword(
-          credential,
-          masterPassword,
-        );
-        assert.equal(setup.success, true);
+        const credential = await setupSeedPasskey();
         const oldV2Vault = clone(local.mnemonicVault) as {
           keyCheck?: unknown;
         };
@@ -478,17 +423,7 @@ test("dedicated mnemonic key remains compatible and isolated", async (t) => {
       "master verification rejects a replaced wrapper during a biometric session",
       async () => {
         reset();
-        await installCurrentWallet({ withSeedAccount: true });
-        await mnemonicModule.storeMnemonic("seed-group", mnemonic, {
-          kind: "password",
-          password: masterPassword,
-        });
-        const credential = payload();
-        const setup = await passkeyModule.handleSetupPasskeyUnlockWithPassword(
-          credential,
-          masterPassword,
-        );
-        assert.equal(setup.success, true);
+        const credential = await setupSeedPasskey();
 
         sessionModule.clearInMemoryAuthCache();
         const biometric = await passkeyModule.handleUnlockWithPasskey({
@@ -624,16 +559,7 @@ test("dedicated mnemonic key remains compatible and isolated", async (t) => {
       "concurrent v2 mnemonic writes serialize without losing entries",
       async () => {
         reset();
-        await installCurrentWallet({ withSeedAccount: true });
-        await mnemonicModule.storeMnemonic("seed-group", mnemonic, {
-          kind: "password",
-          password: masterPassword,
-        });
-        const setup = await passkeyModule.handleSetupPasskeyUnlockWithPassword(
-          payload(),
-          masterPassword,
-        );
-        assert.equal(setup.success, true);
+        await setupSeedPasskey();
         const mnemonicKey = sessionModule.getCachedMnemonicKey();
         assert.ok(mnemonicKey);
 
@@ -652,9 +578,6 @@ test("dedicated mnemonic key remains compatible and isolated", async (t) => {
 
         const vault = await mnemonicModule.loadMnemonicVault();
         assert.equal(vault?.version, 2);
-        if (!vault || vault.version !== 2) {
-          throw new Error("Expected a v2 mnemonic vault");
-        }
         assert.equal(vault.revision, 2);
         assert.deepEqual(
           vault.entries.map(({ id }) => id).sort(),
@@ -675,16 +598,7 @@ test("dedicated mnemonic key remains compatible and isolated", async (t) => {
       "passkey removal fails closed when the v2 mnemonic master wrapper is corrupt",
       async () => {
         reset();
-        await installCurrentWallet({ withSeedAccount: true });
-        await mnemonicModule.storeMnemonic("seed-group", mnemonic, {
-          kind: "password",
-          password: masterPassword,
-        });
-        const setup = await passkeyModule.handleSetupPasskeyUnlockWithPassword(
-          payload(),
-          masterPassword,
-        );
-        assert.equal(setup.success, true);
+        await setupSeedPasskey();
         const passkeyBeforeRemoval = clone(local.passkeyUnlock);
         const corruptedVault = clone(local.mnemonicVault) as {
           masterWrappedKey: { ciphertext: string };
@@ -709,16 +623,7 @@ test("dedicated mnemonic key remains compatible and isolated", async (t) => {
       "passkey removal preserves biometrics when the general master wrapper decrypts to the wrong key",
       async () => {
         reset();
-        await installCurrentWallet({ withSeedAccount: true });
-        await mnemonicModule.storeMnemonic("seed-group", mnemonic, {
-          kind: "password",
-          password: masterPassword,
-        });
-        const setup = await passkeyModule.handleSetupPasskeyUnlockWithPassword(
-          payload(),
-          masterPassword,
-        );
-        assert.equal(setup.success, true);
+        await setupSeedPasskey();
         const passkeyBeforeRemoval = clone(local.passkeyUnlock);
         local.encryptedVaultKeyMaster = await cryptoModule.encryptVaultKey(
           cryptoModule.generateVaultKey(),
@@ -739,17 +644,7 @@ test("dedicated mnemonic key remains compatible and isolated", async (t) => {
       "password rotation preserves the passkey when the mnemonic master wrapper decrypts to the wrong key",
       async () => {
         reset();
-        await installCurrentWallet({ withSeedAccount: true });
-        await mnemonicModule.storeMnemonic("seed-group", mnemonic, {
-          kind: "password",
-          password: masterPassword,
-        });
-        const credential = payload();
-        const setup = await passkeyModule.handleSetupPasskeyUnlockWithPassword(
-          credential,
-          masterPassword,
-        );
-        assert.equal(setup.success, true);
+        const credential = await setupSeedPasskey();
         const passkeyBeforeRotation = clone(local.passkeyUnlock);
         const mnemonicVault = clone(local.mnemonicVault) as {
           masterWrappedKey: unknown;
@@ -790,16 +685,7 @@ test("dedicated mnemonic key remains compatible and isolated", async (t) => {
       "passkey removal fails closed when a v2 phrase no longer matches its seed account",
       async () => {
         reset();
-        await installCurrentWallet({ withSeedAccount: true });
-        await mnemonicModule.storeMnemonic("seed-group", mnemonic, {
-          kind: "password",
-          password: masterPassword,
-        });
-        const setup = await passkeyModule.handleSetupPasskeyUnlockWithPassword(
-          payload(),
-          masterPassword,
-        );
-        assert.equal(setup.success, true);
+        await setupSeedPasskey();
         const passkeyBeforeRemoval = clone(local.passkeyUnlock);
         const accounts = local.accounts as Array<{ address: string }>;
         accounts[0].address = signerModule.deriveAddress(
@@ -820,16 +706,7 @@ test("dedicated mnemonic key remains compatible and isolated", async (t) => {
       "passkey removal succeeds after a complete v2 mnemonic integrity check",
       async () => {
         reset();
-        await installCurrentWallet({ withSeedAccount: true });
-        await mnemonicModule.storeMnemonic("seed-group", mnemonic, {
-          kind: "password",
-          password: masterPassword,
-        });
-        const setup = await passkeyModule.handleSetupPasskeyUnlockWithPassword(
-          payload(),
-          masterPassword,
-        );
-        assert.equal(setup.success, true);
+        await setupSeedPasskey();
 
         const result = await passkeyModule.handleRemovePasskeyUnlock(
           masterPassword,
@@ -994,10 +871,6 @@ test("dedicated mnemonic key remains compatible and isolated", async (t) => {
     );
 
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    harness.restore();
   }
 });

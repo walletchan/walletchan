@@ -70,3 +70,5 @@ export function useDirectUnshield(input: {
 
   return { state, prepare, reset };
 }
+
+export type ReturnTypeUseDirectUnshield = ReturnType<typeof useDirectUnshield>;

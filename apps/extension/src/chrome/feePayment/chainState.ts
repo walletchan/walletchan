@@ -174,7 +174,3 @@ export async function getFeeTokenBalancesAtRpc(
       : direct(token);
   }));
 }
-
-export const getUsdcAllowance = getFeeTokenAllowance;
-export const getUsdcBalance = getFeeTokenBalance;
-export const getUsdcBalanceAtRpc = getFeeTokenBalanceAtRpc;

@@ -93,6 +93,30 @@ async function releaseClaim(operation: StoredPrivacyRagequitV1): Promise<void> {
   }
 }
 
+function beginSubmission(
+  current: Readonly<PrivacyRagequitTrackingV1>,
+): PrivacyRagequitTrackingV1 | null {
+  if (current.state === "submission_unknown") return null;
+  if (current.state !== "awaiting_wallet_confirmation") {
+    throw new Error("Public recovery is no longer confirmable");
+  }
+  return advance(current, "submission_unknown", { errorCode: "submission-unknown" });
+}
+
+function markSubmitted(
+  current: Readonly<PrivacyRagequitTrackingV1>,
+  normalized: Hex,
+): PrivacyRagequitTrackingV1 | null {
+  if (current.txHash && current.txHash.toLowerCase() !== normalized) {
+    throw new Error("Public recovery transaction hash changed");
+  }
+  if (current.state !== "submission_unknown" && current.state !== "submitted") {
+    throw new Error("Public recovery cannot accept a transaction hash");
+  }
+  if (current.state === "submitted" && current.txHash === normalized) return null;
+  return advance(current, "submitted", { txHash: normalized, errorCode: null });
+}
+
 export async function beginPrivacyRagequitSubmission(
   pending: PendingTxRequest,
   authorization: PrivacyRagequitAuthorization | null,
@@ -102,13 +126,7 @@ export async function beginPrivacyRagequitSubmission(
     throw new Error("Public recovery authorization is unavailable");
   }
   await revalidatePrivacyRagequitConfirmation(pending, authorization);
-  const operation = await updatePrivacyRagequitTracking(pending.id, (current) => {
-    if (current.state === "submission_unknown") return null;
-    if (current.state !== "awaiting_wallet_confirmation") {
-      throw new Error("Public recovery is no longer confirmable");
-    }
-    return advance(current, "submission_unknown", { errorCode: "submission-unknown" });
-  });
+  const operation = await updatePrivacyRagequitTracking(pending.id, beginSubmission);
   if (!operation) throw new Error("Public recovery is unavailable");
   assertPrivacyRagequitAuthorization(authorization);
 }
@@ -120,16 +138,7 @@ export async function recordPrivacyRagequitSubmitted(
   if (!isPrivacyRagequitPendingTransaction(pending)) return;
   const normalized = normalizedHash(txHash);
   if (!normalized) throw new Error("Public recovery transaction hash is invalid");
-  const operation = await updatePrivacyRagequitTracking(pending.id, (current) => {
-    if (current.txHash && current.txHash.toLowerCase() !== normalized) {
-      throw new Error("Public recovery transaction hash changed");
-    }
-    if (current.state !== "submission_unknown" && current.state !== "submitted") {
-      throw new Error("Public recovery cannot accept a transaction hash");
-    }
-    if (current.state === "submitted" && current.txHash === normalized) return null;
-    return advance(current, "submitted", { txHash: normalized, errorCode: null });
-  });
+  const operation = await updatePrivacyRagequitTracking(pending.id, (current) => markSubmitted(current, normalized));
   if (!operation) throw new Error("Public recovery is unavailable");
 }
 
@@ -150,7 +159,6 @@ export async function recordPrivacyRagequitSubmissionFailure(
 ): Promise<void> {
   if (!isPrivacyRagequitPendingTransaction(pending)) return;
   const operation = await updatePrivacyRagequitTracking(pending.id, (current) => {
-    if (current.state === "submission_unknown" || current.state === "submitted") return null;
     return current.state === "awaiting_wallet_confirmation"
       ? advance(current, "submission_failed", { errorCode: "submission-failed" })
       : null;
@@ -212,13 +220,7 @@ export async function beginPrivacyRagequitBatchSubmission(
     throw new Error("Public recovery authorization is unavailable");
   }
   await revalidatePrivacyRagequitBatchConfirmation(pending, authorization);
-  await updateBatchOperations(pending, (current) => {
-    if (current.state === "submission_unknown") return null;
-    if (current.state !== "awaiting_wallet_confirmation") {
-      throw new Error("Public recovery is no longer confirmable");
-    }
-    return advance(current, "submission_unknown", { errorCode: "submission-unknown" });
-  });
+  await updateBatchOperations(pending, beginSubmission);
   assertPrivacyRagequitAuthorization({
     operationId: authorization.operationIds[0],
     expectedAuthEpoch: authorization.expectedAuthEpoch,
@@ -232,16 +234,7 @@ export async function recordPrivacyRagequitBatchSubmitted(
   if (!isPrivacyRagequitBatch(pending)) return;
   const normalized = normalizedHash(txHash);
   if (!normalized) throw new Error("Public recovery transaction hash is invalid");
-  await updateBatchOperations(pending, (current) => {
-    if (current.txHash && current.txHash.toLowerCase() !== normalized) {
-      throw new Error("Public recovery transaction hash changed");
-    }
-    if (current.state !== "submission_unknown" && current.state !== "submitted") {
-      throw new Error("Public recovery cannot accept a transaction hash");
-    }
-    if (current.state === "submitted" && current.txHash === normalized) return null;
-    return advance(current, "submitted", { txHash: normalized, errorCode: null });
-  });
+  await updateBatchOperations(pending, (current) => markSubmitted(current, normalized));
 }
 
 export async function recordPrivacyRagequitBatchWalletRejected(
@@ -263,7 +256,6 @@ export async function recordPrivacyRagequitBatchSubmissionFailure(
 ): Promise<void> {
   if (!isPrivacyRagequitBatch(pending)) return;
   const operations = await updateBatchOperations(pending, (current) => {
-    if (current.state === "submission_unknown" || current.state === "submitted") return null;
     return current.state === "awaiting_wallet_confirmation"
       ? advance(current, "submission_failed", { errorCode: "submission-failed" })
       : null;

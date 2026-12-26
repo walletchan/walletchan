@@ -13,6 +13,25 @@ type Hooks = {
   finishBackground: () => void;
 };
 
+const bankrProcessing: Record<string, string> = {
+  "../../constants/chainConfig": "\0bankr-chain-config",
+  "../bankr/submission": "\0bankr-submission",
+  "../bankr/pendingAuthorization": "\0bankr-authorization",
+  "./batchTxEncoding": "\0bankr-encoding",
+  "./batchExecutionRuntime": "\0batch-runtime",
+  "./batchGasEnrichment": "\0bankr-gas",
+  "./batchFailure": "\0bankr-failure",
+  "../erc5792Types": "\0bankr-erc5792",
+  "./bundleStatusStorage": "\0batch-status",
+  "../requests/pendingRequestLifecycle": "\0batch-lifecycle",
+  "../requests/pendingRequestResolution": "\0batch-resolution",
+  "../transactions/runtime": "\0bankr-tx-runtime",
+  "../receiptEnrichment": "\0bankr-receipts",
+  "../forceInclusion/receiptPoller": "\0bankr-poller",
+  "../txHistoryStorage": "\0bankr-history",
+  "../transactions/notification": "\0bankr-notification",
+};
+
 test("aged batches remain confirmable for Bankr, private-key, and seed accounts", async (t) => {
   const hooks: Hooks = {
     account: null,
@@ -64,49 +83,17 @@ test("aged batches remain confirmable for Bankr, private-key, and seed accounts"
           }
           if (file?.endsWith("/chrome/batch/batchBankrExecution.ts")) {
             return ({
+              ...bankrProcessing,
               "../../constants/networks": "\0bankr-networks",
-              "../../constants/chainConfig": "\0bankr-chain-config",
-              "../bankr/submission": "\0bankr-submission",
-              "../bankr/pendingAuthorization": "\0bankr-authorization",
-              "./batchTxEncoding": "\0bankr-encoding",
-              "./batchExecutionRuntime": "\0batch-runtime",
-              "./batchGasEnrichment": "\0bankr-gas",
-              "./batchFailure": "\0bankr-failure",
               "../accountStorage": "\0batch-account",
               "../authHandlers": "\0batch-auth",
               "../crypto": "\0batch-crypto",
-              "../erc5792Types": "\0bankr-erc5792",
-              "./bundleStatusStorage": "\0batch-status",
               "../requests/pendingBatchTxStorage": "\0batch-pending",
-              "../requests/pendingRequestLifecycle": "\0batch-lifecycle",
-              "../requests/pendingRequestResolution": "\0batch-resolution",
-              "../transactions/runtime": "\0bankr-tx-runtime",
-              "../receiptEnrichment": "\0bankr-receipts",
               "../sessionCache": "\0batch-session",
-              "../forceInclusion/receiptPoller": "\0bankr-poller",
-              "../txHistoryStorage": "\0bankr-history",
-              "../transactions/notification": "\0bankr-notification",
             } as Record<string, string>)[source] ?? null;
           }
           if (file?.endsWith("/chrome/batch/batchBankrProcessing.ts")) {
-            return ({
-              "../../constants/chainConfig": "\0bankr-chain-config",
-              "../bankr/submission": "\0bankr-submission",
-              "../bankr/pendingAuthorization": "\0bankr-authorization",
-              "./batchTxEncoding": "\0bankr-encoding",
-              "./batchExecutionRuntime": "\0batch-runtime",
-              "./batchGasEnrichment": "\0bankr-gas",
-              "./batchFailure": "\0bankr-failure",
-              "../erc5792Types": "\0bankr-erc5792",
-              "./bundleStatusStorage": "\0batch-status",
-              "../requests/pendingRequestLifecycle": "\0batch-lifecycle",
-              "../requests/pendingRequestResolution": "\0batch-resolution",
-              "../transactions/runtime": "\0bankr-tx-runtime",
-              "../receiptEnrichment": "\0bankr-receipts",
-              "../forceInclusion/receiptPoller": "\0bankr-poller",
-              "../txHistoryStorage": "\0bankr-history",
-              "../transactions/notification": "\0bankr-notification",
-            } as Record<string, string>)[source] ?? null;
+            return bankrProcessing[source] ?? null;
           }
           return null;
         },

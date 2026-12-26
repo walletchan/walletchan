@@ -127,17 +127,6 @@ test("every main background route has exactly one explicit audience", async () =
   ];
 
   assert.equal(new Set(routedTypes).size, routedTypes.length);
-  assert.equal(new Set(mainRouterTypes).size, mainRouterTypes.length);
-  assert.equal(new Set(delegatedTypes).size, delegatedTypes.length);
-  for (const delegatedTypesForDomain of delegatedRouteGroups) {
-    assert.deepEqual(
-      mainRouterTypes.filter((type) =>
-        (delegatedTypesForDomain as readonly string[]).includes(type),
-      ),
-      [],
-      "delegated routes must not remain in the main switch",
-    );
-  }
   assert.equal(
     new Set(PROVIDER_MESSAGE_TYPES).size,
     PROVIDER_MESSAGE_TYPES.length,

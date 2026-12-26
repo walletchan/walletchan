@@ -1,3 +1,4 @@
+import { storageArea } from "./storageArea";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { spawn } from "node:child_process";
@@ -22,15 +23,9 @@ for (const chain of [sepolia, baseSepolia]) test(`standard Safe deployment, exte
   const local: Record<string, any> = {}, sync: Record<string, any> = { autoLockTimeout: 0, networksInfo: { [chainId === 84532 ? "Base Sepolia" : "Ethereum Sepolia"]: { chainId, rpcUrl: rpc } } }, session: Record<string, any> = {};
   const progress: string[] = [];
   const oldChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  const area = (data: Record<string, any>) => ({
-    async get(keys: any = null, callback?: (v: any) => void) { const names = keys === null ? Object.keys(data) : typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys); const value = structuredClone(Object.fromEntries(names.map((k: string) => [k, data[k]]))); callback?.(value); return value; },
-    async set(values: any) { Object.assign(data, structuredClone(values)); },
-    async remove(keys: string | string[]) { for (const key of typeof keys === "string" ? [keys] : keys) delete data[key]; },
-    async clear() { for (const key of Object.keys(data)) delete data[key]; },
-  });
   Object.defineProperty(globalThis, "chrome", { configurable: true, value: {
     runtime: { getURL: (p: string) => `chrome-extension://test${p}`, sendMessage: async (message: any) => { if (message.type === "safeBunkerExecutionProgress") progress.push(message.phase); }, lastError: undefined },
-    storage: { local: area(local), sync: area(sync), session: area(session) },
+    storage: { local: storageArea(local), sync: storageArea(sync), session: storageArea(session) },
     notifications: { create: (_id: string, _options: unknown, callback?: (id: string) => void) => { callback?.("test"); return Promise.resolve("test"); } },
     alarms: { create: async () => {}, onAlarm: { addListener() {} } },
   } });
@@ -172,7 +167,6 @@ for (const chain of [sepolia, baseSepolia]) test(`standard Safe deployment, exte
       const baseline = await stateForAccount(state.accountId);
       const { groupBunkerOperations, separateBunkerOperation } = await import("../../src/chrome/safeBunker/management");
       const { writeBunkerState } = await import("../../src/chrome/safeBunker/stateRepository");
-      const { captureBunkerAccess } = await import("../../src/chrome/safeBunker/access");
       const swapMeta = { sellTokenSymbol: "ETH", sellTokenLogo: null, buyTokenSymbol: "USDC", buyTokenLogo: null };
       const swapContext = { slippageBps: 50,
         sell: { address: "native", name: "Ether", symbol: "ETH", decimals: 18, amount: amount.toString(), priceUsd: 2000, logo: null },
@@ -313,7 +307,6 @@ for (const chain of [sepolia, baseSepolia]) test(`standard Safe deployment, exte
       cache.setCachedPasswordDirect(password);
       const imported = await addSeedPhraseGroup({ mnemonic: "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about", indices: [0], name: "Synthetic payer" });
       assert.ok(imported.success, imported.success ? "" : imported.error);
-      if (!imported.success) return;
       await wallet.sendTransaction({ to: imported.account.address as Hex, value: 100000000000000000n });
       const { groupBunkerOperations } = await import("../../src/chrome/safeBunker/management");
       const first = await create(3), second = await create(4);
@@ -668,7 +661,6 @@ for (const chain of [sepolia, baseSepolia]) test(`standard Safe deployment, exte
         const { expireUnsubmittedBunkerFees } = await import("../../src/chrome/safeBunker/feeExpiry");
         const nonceChanged = { ...client, readContract: async (input: any) => input.functionName === "getNonce" ? 1n : client.readContract(input) };
         const snapshot = structuredClone(await stateForAccount(state.accountId));
-        const { captureBunkerAccess } = await import("../../src/chrome/safeBunker/access");
         assert.equal(await expireUnsubmittedBunkerFees(snapshot, nonceChanged as any, captureBunkerAccess(), await client.getBlockNumber()), false, "consumed EntryPoint nonce prevents invalidation even with no receipt");
         assert.equal(snapshot.operations.find(o => o.id === requestId)!.state, "ambiguous");
         snapshot.operations.find(o => o.id === requestId)!.state = "pending";
@@ -692,15 +684,12 @@ for (const chain of [sepolia, baseSepolia]) test(`standard Safe deployment, exte
       const { toPackedUserOperation } = await import("viem/account-abstraction");
       const { parseAbi, decodeEventLog } = await import("viem");
       const { USER_OPERATION_EVENT_ABI } = await import("../../src/chrome/feePayment/userOperationEvent");
-      const fixture = JSON.parse(await readFile(new URL("./fixtures/EntryPoint.json", import.meta.url), "utf8"));
-      await client.request({ method: "anvil_setCode" as any, params: [ENTRY_POINT_V07, fixture.runtime] as any });
       await wallet.sendTransaction({ to: state.plan.address, value: 100000000000000000n });
       const epAbi = parseAbi(["function handleOps((address sender,uint256 nonce,bytes initCode,bytes callData,bytes32 accountGasLimits,uint256 preVerificationGas,bytes32 gasFees,bytes paymasterAndData,bytes signature)[] ops,address beneficiary)"]);
       const packed = (op: any) => toPackedUserOperation({ ...op, nonce: BigInt(op.nonce), callGasLimit: BigInt(op.callGasLimit), verificationGasLimit: BigInt(op.verificationGasLimit),
         preVerificationGas: BigInt(op.preVerificationGas), maxFeePerGas: BigInt(op.maxFeePerGas), maxPriorityFeePerGas: BigInt(op.maxPriorityFeePerGas), ...(op.paymaster ? { paymasterVerificationGasLimit: BigInt(op.paymasterVerificationGasLimit), paymasterPostOpGasLimit: BigInt(op.paymasterPostOpGasLimit) } : {}) });
       const prototype = PimlicoClient.prototype;
       const original = { estimate: prototype.estimateUserOperationGas, prices: prototype.getUserOperationGasPrice, send: prototype.sendUserOperation, receipt: prototype.getUserOperationReceipt };
-      const receipts = new Map<string, any>();
       prototype.getUserOperationGasPrice = async () => ({ slow: { maxFeePerGas: "0x77359400", maxPriorityFeePerGas: "0x3b9aca00" }, standard: { maxFeePerGas: "0x77359400", maxPriorityFeePerGas: "0x3b9aca00" }, fast: { maxFeePerGas: "0x77359400", maxPriorityFeePerGas: "0x3b9aca00" } });
       prototype.estimateUserOperationGas = async (op, preview) => {
         if (op.signature !== (await import("../../src/chrome/safeBunker/userOperation")).SAFE_STUB_SIGNATURE) {
@@ -723,8 +712,6 @@ for (const chain of [sepolia, baseSepolia]) test(`standard Safe deployment, exte
         assert.equal(receipt.status, "success");
         const event = receipt.logs.flatMap(l => { try { return [decodeEventLog({ abi: USER_OPERATION_EVENT_ABI, data: l.data, topics: l.topics })]; } catch { return []; } })[0];
         assert.ok(event); assert.equal(event.args.success, true);
-        receipts.set(event.args.userOpHash, { userOpHash: event.args.userOpHash, sender: op.sender, nonce: op.nonce, success: true,
-          actualGasCost: `0x${event.args.actualGasCost.toString(16)}`, actualGasUsed: `0x${event.args.actualGasUsed.toString(16)}`, receipt: { transactionHash: tx } });
         return event.args.userOpHash;
       };
       prototype.getUserOperationReceipt = async () => { throw new Error("receipt service unavailable"); };
@@ -1017,7 +1004,6 @@ for (const chain of [sepolia, baseSepolia]) test(`standard Safe deployment, exte
       assert.ok(!local.safeBunkerBindingsV2.entries.some((e: any) => e.header.id === restoredId));
       assert.ok(!local.seedGroups.some((g: any) => g.id === sourceGroup.id));
       assert.ok(!local.mnemonicVault.entries.some((e: any) => e.id === sourceGroup.id));
-      const { assertBunkerDraftIntegrity } = await import("../../src/chrome/safeBunker/integrity");
       await assertBunkerDraftIntegrity(key);
       assert.notEqual(sync.activeAccountId, restored.accountId);
     });

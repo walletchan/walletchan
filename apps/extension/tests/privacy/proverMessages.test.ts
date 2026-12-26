@@ -1,3 +1,4 @@
+import { commitmentProof } from "./commitmentProofFixture";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -91,13 +92,7 @@ test("real prover results require exact Groth16 shapes and signal counts", () =>
     kind: "result",
     action: "prove-commitment",
     ok: true,
-    proof: {
-      pi_a: ["1", "2", "1"],
-      pi_b: [["3", "4"], ["5", "6"], ["1", "0"]],
-      pi_c: ["7", "8", "1"],
-      protocol: "groth16",
-      curve: "bn128",
-    },
+    proof: commitmentProof(),
     publicSignals: ["1", "2", "3", "4"],
     totalMs: 10,
   };
@@ -198,28 +193,11 @@ test("offscreen accepts messages only from the exact background worker", () => {
     ),
     true,
   );
-  assert.equal(
-    isPrivacyProverBackgroundSender(
-      { id: runtimeId, url: backgroundUrl, tab: {} },
-      runtimeId,
-      backgroundUrl,
-    ),
-    false,
-  );
-  assert.equal(
-    isPrivacyProverBackgroundSender(
-      { id: runtimeId, url: `chrome-extension://${runtimeId}/index.html` },
-      runtimeId,
-      backgroundUrl,
-    ),
-    false,
-  );
-  assert.equal(
-    isPrivacyProverBackgroundSender(
-      { id: runtimeId },
-      runtimeId,
-      backgroundUrl,
-    ),
-    false,
-  );
+  for (const sender of [
+    { id: runtimeId, url: backgroundUrl, tab: {} },
+    { id: runtimeId, url: `chrome-extension://${runtimeId}/index.html` },
+    { id: runtimeId },
+  ]) {
+    assert.equal(isPrivacyProverBackgroundSender(sender, runtimeId, backgroundUrl), false);
+  }
 });

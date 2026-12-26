@@ -1,3 +1,5 @@
+import { selectClonedValues } from "../helpers/storageSelectors";
+import { restoreChrome } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -11,23 +13,6 @@ function requestedKeys(
   if (keys == null) return [];
   if (typeof keys === "string") return [keys];
   return Array.isArray(keys) ? keys : Object.keys(keys);
-}
-
-function selectStorageValues(
-  storage: StorageRecord,
-  keys?: string | string[] | StorageRecord | null,
-): StorageRecord {
-  if (keys == null) return clone(storage);
-  const entries =
-    typeof keys === "string"
-      ? [[keys, storage[keys]]]
-      : Array.isArray(keys)
-        ? keys.map((key) => [key, storage[key]])
-        : Object.entries(keys).map(([key, fallback]) => [
-            key,
-            storage[key] ?? fallback,
-          ]);
-  return Object.fromEntries(clone(entries));
 }
 
 test("master secret reveals are linearized against auth teardown", async (t) => {
@@ -45,7 +30,7 @@ test("master secret reveals are linearized against auth teardown", async (t) => 
       callback?: (values: StorageRecord) => void,
     ) {
       if (isLocal) await beforeLocalGet?.(requestedKeys(keys));
-      const values = selectStorageValues(storage, keys);
+      const values = selectClonedValues(storage, keys);
       if (callback) callback(values);
       return values;
     },
@@ -273,28 +258,33 @@ test("master secret reveals are linearized against auth teardown", async (t) => 
       assert.equal(hydrated.success, true);
     };
 
+    function gateMasterRead() {
+      let releaseWrapperRead!: () => void;
+      let wrapperReadStarted!: () => void;
+      const wrapperReadGate = new Promise<void>((resolve) => {
+        releaseWrapperRead = resolve;
+      });
+      const wrapperReadObserved = new Promise<void>((resolve) => {
+        wrapperReadStarted = resolve;
+      });
+      let gateUsed = false;
+      beforeLocalGet = async (keys) => {
+        if (!gateUsed && keys.includes("encryptedVaultKeyMaster")) {
+          gateUsed = true;
+          wrapperReadStarted();
+          await wrapperReadGate;
+        }
+      };
+      return { observed: wrapperReadObserved, release: releaseWrapperRead };
+    }
+
     await t.test(
       "a manual lock during V1 mnemonic verification prevents plaintext release",
       async () => {
         reset();
         await installLegacySeedWallet();
 
-        let releaseWrapperRead!: () => void;
-        let wrapperReadStarted!: () => void;
-        const wrapperReadGate = new Promise<void>((resolve) => {
-          releaseWrapperRead = resolve;
-        });
-        const wrapperReadObserved = new Promise<void>((resolve) => {
-          wrapperReadStarted = resolve;
-        });
-        let gateUsed = false;
-        beforeLocalGet = async (keys) => {
-          if (!gateUsed && keys.includes("encryptedVaultKeyMaster")) {
-            gateUsed = true;
-            wrapperReadStarted();
-            await wrapperReadGate;
-          }
-        };
+        const { observed, release } = gateMasterRead();
 
         let response: unknown;
         const reveal = revealModule.handleRevealSeedPhrase(
@@ -304,9 +294,9 @@ test("master secret reveals are linearized against auth teardown", async (t) => 
             response = value;
           },
         );
-        await wrapperReadObserved;
+        await observed;
         await terminationModule.terminateActiveAuthSession();
-        releaseWrapperRead();
+        release();
         await reveal;
 
         assert.deepEqual(response, {
@@ -322,25 +312,10 @@ test("master secret reveals are linearized against auth teardown", async (t) => 
         reset();
         await installModernSeedWallet();
 
-        let releaseRemovalRead!: () => void;
-        let removalReadStarted!: () => void;
-        const removalReadGate = new Promise<void>((resolve) => {
-          releaseRemovalRead = resolve;
-        });
-        const removalReadObserved = new Promise<void>((resolve) => {
-          removalReadStarted = resolve;
-        });
-        let gateUsed = false;
-        beforeLocalGet = async (keys) => {
-          if (!gateUsed && keys.includes("encryptedVaultKeyMaster")) {
-            gateUsed = true;
-            removalReadStarted();
-            await removalReadGate;
-          }
-        };
+        const { observed, release } = gateMasterRead();
 
         const removal = passkeyModule.handleRemovePasskeyUnlock(password);
-        await removalReadObserved;
+        await observed;
         let response: unknown;
         const reveal = revealModule.handleRevealSeedPhrase(
           "modern-seed-group",
@@ -349,7 +324,7 @@ test("master secret reveals are linearized against auth teardown", async (t) => 
             response = value;
           },
         );
-        releaseRemovalRead();
+        release();
 
         assert.equal((await removal).success, true);
         await reveal;
@@ -427,29 +402,14 @@ test("master secret reveals are linearized against auth teardown", async (t) => 
         reset();
         await installModernPrivateKeyWallet();
 
-        let releaseWrapperRead!: () => void;
-        let wrapperReadStarted!: () => void;
-        const wrapperReadGate = new Promise<void>((resolve) => {
-          releaseWrapperRead = resolve;
-        });
-        const wrapperReadObserved = new Promise<void>((resolve) => {
-          wrapperReadStarted = resolve;
-        });
-        let gateUsed = false;
-        beforeLocalGet = async (keys) => {
-          if (!gateUsed && keys.includes("encryptedVaultKeyMaster")) {
-            gateUsed = true;
-            wrapperReadStarted();
-            await wrapperReadGate;
-          }
-        };
+        const { observed, release } = gateMasterRead();
 
         const preflight = passkeyModule.handleVerifyPasskeySetupPassword(
           password,
         );
-        await wrapperReadObserved;
+        await observed;
         await terminationModule.terminateActiveAuthSession();
-        releaseWrapperRead();
+        release();
         const result = await preflight;
 
         assert.equal(result.success, false);
@@ -464,27 +424,12 @@ test("master secret reveals are linearized against auth teardown", async (t) => 
         reset();
         await installModernPrivateKeyWallet();
 
-        let releaseWrapperRead!: () => void;
-        let wrapperReadStarted!: () => void;
-        const wrapperReadGate = new Promise<void>((resolve) => {
-          releaseWrapperRead = resolve;
-        });
-        const wrapperReadObserved = new Promise<void>((resolve) => {
-          wrapperReadStarted = resolve;
-        });
-        let gateUsed = false;
-        beforeLocalGet = async (keys) => {
-          if (!gateUsed && keys.includes("encryptedVaultKeyMaster")) {
-            gateUsed = true;
-            wrapperReadStarted();
-            await wrapperReadGate;
-          }
-        };
+        const { observed, release } = gateMasterRead();
 
         const preflight = passkeyModule.handleCanSetupPasskeyUnlock();
-        await wrapperReadObserved;
+        await observed;
         await terminationModule.terminateActiveAuthSession();
-        releaseWrapperRead();
+        release();
         const result = await preflight;
 
         assert.equal(result.success, false);
@@ -541,7 +486,7 @@ test("master secret reveals are linearized against auth teardown", async (t) => 
             prfKeyMaterial: Buffer.alloc(32, 0x33).toString("base64url"),
             authCeremonyEpoch: preflight.authCeremonyEpoch!,
           });
-          await wrapperReadObserved;
+          await observed;
           now += 60_001;
           releaseLock();
           await blocker;
@@ -559,10 +504,6 @@ test("master secret reveals are linearized against auth teardown", async (t) => 
       },
     );
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });

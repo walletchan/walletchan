@@ -15,6 +15,7 @@ import {
   getPendingTxRequests,
 } from "./pendingTxStorage";
 import {
+  type PendingRequestLifecycleContext,
   pendingRequestLifecycleErrors,
   pendingRequestMatchesInjectedOrigin,
 } from "./pendingRequestLifecycle";
@@ -50,85 +51,35 @@ export async function cancelPendingRequestsForDappOrigin(
     getPendingErc7715PermissionRequests(),
   ]);
 
+  const cancelFamily = <T extends PendingRequestLifecycleContext>(
+    family: "transaction" | "signature" | "batchTransaction",
+    requests: T[],
+    getCurrent: (id: string) => Promise<T | null>,
+  ) => {
+    return requests
+      .filter((pending) =>
+        !retainedIds.includes(pending.accountId ?? "") &&
+        pendingRequestMatchesInjectedOrigin(pending, origin),
+      )
+      .map((pending) =>
+        runPendingRequestResolution({
+          family,
+          requestId: pending.id,
+          action: "expire",
+          conflictResult: () => undefined,
+          resolve: async () => {
+            const current = await getCurrent(pending.id);
+            if (!current || !pendingRequestMatchesInjectedOrigin(current, origin)) return;
+            await terminalizeUnauthorizedPendingRequest(family, current, revokedFailure);
+          },
+        }),
+      );
+  };
+
   await Promise.all([
-    ...transactions
-      .filter((pending) =>
-        !retainedIds.includes(pending.accountId ?? "") && pendingRequestMatchesInjectedOrigin(pending, origin),
-      )
-      .map((pending) =>
-        runPendingRequestResolution({
-          family: "transaction" as const,
-          requestId: pending.id,
-          action: "expire" as const,
-          conflictResult: () => undefined,
-          resolve: async () => {
-            const current = await getPendingTxRequestById(pending.id);
-            if (
-              !current ||
-              !pendingRequestMatchesInjectedOrigin(current, origin)
-            ) {
-              return;
-            }
-            await terminalizeUnauthorizedPendingRequest(
-              "transaction",
-              current,
-              revokedFailure,
-            );
-          },
-        }),
-      ),
-    ...signatures
-      .filter((pending) =>
-        !retainedIds.includes(pending.accountId ?? "") && pendingRequestMatchesInjectedOrigin(pending, origin),
-      )
-      .map((pending) =>
-        runPendingRequestResolution({
-          family: "signature" as const,
-          requestId: pending.id,
-          action: "expire" as const,
-          conflictResult: () => undefined,
-          resolve: async () => {
-            const current = await getPendingSignatureRequestById(pending.id);
-            if (
-              !current ||
-              !pendingRequestMatchesInjectedOrigin(current, origin)
-            ) {
-              return;
-            }
-            await terminalizeUnauthorizedPendingRequest(
-              "signature",
-              current,
-              revokedFailure,
-            );
-          },
-        }),
-      ),
-    ...batches
-      .filter((pending) =>
-        !retainedIds.includes(pending.accountId ?? "") && pendingRequestMatchesInjectedOrigin(pending, origin),
-      )
-      .map((pending) =>
-        runPendingRequestResolution({
-          family: "batchTransaction" as const,
-          requestId: pending.id,
-          action: "expire" as const,
-          conflictResult: () => undefined,
-          resolve: async () => {
-            const current = await getPendingBatchTxRequestById(pending.id);
-            if (
-              !current ||
-              !pendingRequestMatchesInjectedOrigin(current, origin)
-            ) {
-              return;
-            }
-            await terminalizeUnauthorizedPendingRequest(
-              "batchTransaction",
-              current,
-              revokedFailure,
-            );
-          },
-        }),
-      ),
+    ...cancelFamily("transaction", transactions, getPendingTxRequestById),
+    ...cancelFamily("signature", signatures, getPendingSignatureRequestById),
+    ...cancelFamily("batchTransaction", batches, getPendingBatchTxRequestById),
     ...permissions
       .filter((pending) =>
         !retainedIds.includes(pending.accountId ?? "") && pendingRequestMatchesInjectedOrigin(pending, origin),

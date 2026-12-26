@@ -1,3 +1,4 @@
+import { compactDecimal, periodName } from "./erc7715AmountFormat";
 import { formatUnits } from "viem";
 
 import type { Erc7715PermissionGrant } from "@/chrome/pendingErc7715PermissionStorage";
@@ -68,12 +69,6 @@ function parseHexAmount(value: unknown): bigint | null {
   }
 }
 
-function compactDecimal(value: string): string {
-  const [whole, fraction = ""] = value.split(".");
-  const compactFraction = fraction.slice(0, 6).replace(/0+$/u, "");
-  return compactFraction ? `${whole}.${compactFraction}` : whole;
-}
-
 function numberFromPermissionValue(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value !== "string") return null;
@@ -92,22 +87,7 @@ function frequencyLabel(value: unknown): string | null {
   const seconds = numberFromPermissionValue(value);
   if (seconds === null) return null;
 
-  switch (seconds) {
-    case 60 * 60:
-      return "hour";
-    case 24 * 60 * 60:
-      return "day";
-    case 7 * 24 * 60 * 60:
-      return "week";
-    case 14 * 24 * 60 * 60:
-      return "2 weeks";
-    case 30 * 24 * 60 * 60:
-      return "month";
-    case 365 * 24 * 60 * 60:
-      return "year";
-    default:
-      return `${seconds}s`;
-  }
+  return periodName(seconds) ?? `${seconds}s`;
 }
 
 function amountPerDay(rawAmountPerSecond: bigint): bigint {
@@ -182,10 +162,7 @@ export function groupGrantsByOrigin(
 }
 
 export function displayGrantOrigin(grant: Erc7715PermissionGrant): string {
-  if (grant.origin.startsWith("walletconnect:")) {
-    return grant.senderOrigin || "WalletConnect";
-  }
-  return grant.senderOrigin || grant.origin;
+  return displayPermissionOrigin(grant);
 }
 
 export function displayPermissionOrigin({

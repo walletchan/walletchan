@@ -42,11 +42,13 @@ test('public marketing pages have absolute self canonicals and useful descriptio
   }
 });
 
+const sitemapHosts = [
+  ['walletchan.com', ['https://walletchan.com', 'https://walletchan.com/roadmap']],
+  ['compare.walletchan.com', ['https://compare.walletchan.com/']],
+];
+
 test('each marketing host discovers only its own exact public sitemap', async () => {
-  for (const [host, expected] of [
-    ['walletchan.com', ['https://walletchan.com', 'https://walletchan.com/roadmap']],
-    ['compare.walletchan.com', ['https://compare.walletchan.com/']],
-  ]) {
+  for (const [host, expected] of sitemapHosts) {
     const robots = await hostResponse('/robots.txt', host);
     assert.equal(robots.status, 200, host);
     const advertised = [...robots.body.matchAll(/^Sitemap: (.+)$/gm)].map(match => match[1]);
@@ -63,10 +65,7 @@ test('each marketing host discovers only its own exact public sitemap', async ()
 });
 
 test('direct sitemap requests never contain cross-host or query URLs', async () => {
-  for (const [host, expected] of [
-    ['walletchan.com', ['https://walletchan.com', 'https://walletchan.com/roadmap']],
-    ['compare.walletchan.com', ['https://compare.walletchan.com/']],
-  ]) {
+  for (const [host, expected] of sitemapHosts) {
     const response = await hostResponse('/sitemap.xml?private=not-a-page', host);
     assert.equal(response.status, 200);
     assert.deepEqual([...response.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]), expected, host);
