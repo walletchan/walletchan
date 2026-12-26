@@ -92,3 +92,12 @@ The shipped defaults for Base, Ethereum Sepolia and Tempo have been updated.
 WalletChan replaces exact saved copies of those retired defaults during normal
 network normalization. Your distinct custom endpoints, custom endpoint choices
 and hidden-network settings are preserved.
+
+## Ethereum read fallback
+
+PublicNode is the default Ethereum RPC. **Automatic RPC fallback** starts on
+with this default. When an eligible wallet read fails, dRPC can receive the
+same request, including your IP address and any addresses or call data in
+that query. Turn it off during setup or in **Settings → Chains → Ethereum**
+to keep these reads on PublicNode. This fallback does not reroute custom
+RPC traffic, dapp requests or signed submissions.

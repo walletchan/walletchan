@@ -8,6 +8,8 @@ description: Import an existing Safe multisig into WalletChan, link an eligible 
 WalletChan can discover and import Safe accounts controlled by one of your
 signing accounts on supported networks.
 
+Before approving, open **Advanced details** to compare the Safe transaction, domain and message hashes with an independent source. Copy the full values when available. Stop if any hash differs.
+
 ## Discover and import
 
 Open **Add account → Safe** and choose an eligible owner account. WalletChan
@@ -31,7 +33,7 @@ nonce, existing confirmations, threshold, and execution readiness.
 - **Execute** submits after the threshold and current Safe state allow it.
 
 When only your signature is missing and the proposal's nonce is executable, an
-eligible private-key, seed-phrase, Ledger, or Trezor owner can choose **Sign & Execute**.
+eligible private-key, seed-phrase, Ledger, Trezor, GridPlus or Keycard Shell owner can choose **Sign & Execute**.
 This pays native execution gas from that owner. The action menu retains
 **Sign offchain**; Bankr owners can approve but cannot use combined execution.
 

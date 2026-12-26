@@ -17,7 +17,7 @@ descriptions, and terms such as “nonce,” “passkey,” “RPC,” or “cle
   reveal eligible local secrets, configure smart-account delegation, inspect
   delegated permissions, or remove the account.
 - Reorder accounts from the account picker when no search filter is active.
-- Add private-key, seed-phrase, Ledger, Trezor, view-only, Safe, Safe Bunker or optional Bankr
+- Add private-key, seed-phrase, Ledger, Trezor, GridPlus, Keycard Shell, WalletConnect, view-only, Safe, Safe Bunker or optional Bankr
   accounts.
 
 See [Manage accounts](/accounts/manage).
@@ -77,14 +77,28 @@ available. Proxy discovery can still use your configured RPC when enabled.
 
 ## Enhance Block Explorers
 
-Open this destination to toggle **WalletChan transaction details** on supported
-explorer `/tx/<hash>` pages. It is on by default. Turning it off immediately
-removes an injected view and prevents explorer resolution, iframe creation, and
-transaction RPC work until it is enabled again. See
-[Decode block explorer transactions](/transactions/block-explorer-decoding).
+**Decoded transactions** and **Address book labels** start on. Decoding
+syncs across devices. Labels are local and can appear while locked.
+[Review what explorer pages can see](/transactions/block-explorer-decoding).
+
+## Swap suggestions
+
+**Enable** starts on. Turn it off to stop Home checking supported chart
+pages for a [Buy or Sell suggestion](/wallet/swap-and-bridge#start-from-a-chart).
+
+## Gas Tank
+
+With master access, manage [Gas Tanks](/wallet/gas-tank), switch tanks,
+review allowed addresses and recover tanks.
+
+## GridPlus
+
+In the GridPlus account settings, EIP-7702 starts enabled. Turning it off
+blocks new delegation-based actions. [Revoke existing delegations separately](/smart-accounts/delegation).
 
 ## Chains
 
+- On Ethereum with PublicNode, change [Automatic RPC fallback](/settings/networks-and-rpcs#ethereum-read-fallback).
 - Search by network name, chain ID, or RPC host.
 - Switch between Active and Hidden lists.
 - Show/hide built-in networks and testnets.

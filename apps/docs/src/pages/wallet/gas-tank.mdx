@@ -1,0 +1,51 @@
+---
+title: Refill network gas with a Gas Tank
+description: Fund a Gas Tank with Base USDC, allow accounts to use it, check gas deliveries, withdraw funds and recover tanks from a seed phrase.
+outline: 3
+---
+
+# Refill network gas with a Gas Tank
+
+A Gas Tank uses USDC on Base to send native gas to your account. You still need
+enough of the asset you want to transfer. Your original account signs the
+transaction. Sharing a tank can link addresses onchain.
+
+## Fund a tank
+
+1. Unlock with master access and open **Gas Tank** from the Home header.
+2. Select **Top up**. Your seed phrase controls the tank. If you have no seed
+   phrase, the first top up creates one. [Back it up](/security/backups)
+   before relying on the tank.
+3. Select the funding asset and network. Check how much Base USDC will arrive,
+   including any swap or bridge fees. Confirm and wait for the balance to update.
+4. In **Settings → Gas Tank**, choose the accounts that can use the tank.
+   Check the address before selecting **Allow**. You can create and name
+   several tanks. Each address can use one tank at a time. **Move and allow** changes its assignment.
+
+## Pay a network fee
+
+Choose **Gas Tank** under **Pay network fee with** when offered. Review the
+refill amount, USDC cost and original transaction. The default minimum refill
+is $0.50 per tank. Change **Minimum refill** from the Gas Tank screen. Larger fees may require more.
+Unused native currency stays in the receiving account.
+
+Eligible single transactions support private-key, seed-phrase and hardware
+accounts. Grouped swaps and batches require a private-key or seed-phrase
+account. Availability depends on the network and transaction. For an exposed
+account, use [Rescue funds](/guides/rescue-funds).
+
+## What if the refill arrives but the transaction stops?
+
+Check the tank history and [Activity](/wallet/activity) separately. A refill
+can succeed even if the original transaction fails. Closing or locking the
+wallet does not cancel signed work. Check the transaction hash and balance
+before trying again. If an unsigned quote expires, request a fresh one.
+
+## Withdraw or recover funds
+
+Select **Withdraw**, verify the destination on Base and review the USDC
+amount after fees. Confirm and check the withdrawal in the tank history.
+
+After restoring the original seed phrase, open **Settings → Gas Tank →
+Recover Gas Tanks**. Scan for tanks with Base USDC or use **Restore by index**
+if you know the tank index. Recreate local names and permissions.

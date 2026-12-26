@@ -18,8 +18,36 @@ Funded networks appear first, followed by the rest of the available catalog.
 Token search covers wallet holdings, popular tokens, the provider catalog, and
 supported custom token addresses.
 
-Opening Swap from Home starts from the highest-value eligible funded asset.
+Opening Swap from Home starts from an eligible funded asset.
 Opening it from an asset row preserves that token.
+
+Send and Swap share pinned networks. A funded pin takes priority when
+WalletChan chooses the starting asset.
+
+## Start from a chart
+
+Open public Home while viewing a supported chart. **Buy** or **Sell** pairs
+the token with that network’s native currency. Check the network and contract
+before entering an amount. A suggestion does not verify the token’s legitimacy.
+Dismiss it or turn off **Settings → Swap suggestions → Enable**. The setting
+lists supported sites and chains. Disabled networks and ambiguous matches
+can prevent a suggestion.
+
+## Swap multiple tokens into one asset
+
+Choose **Swap multiple**, select 2 to 10 funded assets and pick one output
+token and network. Adjust each amount from its initial full balance. Native
+MAX reserves gas and extra bridge payments. If any route is missing, retry
+or remove that input. Review each route and its fees again after a refresh.
+
+Only direct signers can use this flow. Safe, Safe Bunker and view-only accounts
+are excluded. Network groups submit in order and settle independently.
+Keep the wallet open. After an interruption check each group in Activity
+before retrying. An earlier approval or trade may already have succeeded.
+
+For a compromised account, select a separate receiver and review the gas payer
+on each source network. Quote providers see both addresses. Check delivery
+because a bridge refund may return to the exposed account.
 
 ## Enter the amount
 
@@ -51,6 +79,22 @@ Built-in same-chain swaps are unavailable on Berachain, Mantle, Scroll, and
 Sonic. Other network features remain available according to their
 [network and account support](/overview/networks).
 
+## Check the fee and submission route
+
+Check the [wallet fee by staking rank](/wallet/staking) on the final quote.
+Network gas and provider charges are separate.
+
+Eligible same-network swaps and approvals paid with native gas default to
+Flashbots Protect on Ethereum and 48 Club on BNB Chain. Select **Private** or
+**Public** beside the gas fee to review the route. **Private Mempool** keeps
+your read RPC. **Custom RPC** remembers your choice for that network and URL.
+Changing the read RPC affects the whole wallet and clears the old choice.
+
+A failed private submission never switches to public automatically. Check
+Activity before retrying. Private submission cannot guarantee a price.
+Bridges, token-paid gas, Safe, Bunker, Bankr, WalletConnect accounts, Rescue
+and developer fork requests use their own submission paths.
+
 ## Slippage
 
 Open slippage settings to use a preset or custom percentage. Higher slippage
@@ -61,11 +105,13 @@ WalletChan accepts a bounded custom value, not an unlimited tolerance.
 
 - **Private key/seed phrase** uses an EIP-7702 atomic plan when compatible,
   otherwise an ordered sequential fallback where permitted.
-- **Ledger and Trezor** sign and broadcast each built-in swap or bridge call
+- **Ledger, Trezor and Keycard Shell** sign and broadcast each built-in swap or bridge call
   separately. WalletChan waits for each approval or setup transaction to
   succeed before asking you to sign the next one. If a transaction fails,
   you reject it, or confirmation takes longer than a minute, the sequence
   stops. Check Activity before starting again.
+- **GridPlus** can batch compatible calls with EIP-7702 enabled.
+- **WalletConnect accounts** request approval in the original wallet for supported routes.
 - **View-only** is blocked except for explicitly opted-in local/fork RPC
   impersonation, where supported sequential calls may be forwarded unsigned.
 - **Safe** can create a same-chain swap proposal. Safe bridging is disabled

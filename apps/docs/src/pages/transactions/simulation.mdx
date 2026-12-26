@@ -30,6 +30,8 @@ RPC's simulation or tracing support; an absent row does not prove that an NFT
 will stay in your account. Missing NFT metadata does not remove an otherwise
 available quantity change.
 
+For contract deployments, the preview can include transfers and NFT mints during creation. Changing the nonce can change the contract address and refresh the preview.
+
 ## Clear signing
 
 When a trusted ERC-7730 descriptor or WalletChan built-in pattern matches the
@@ -38,7 +40,7 @@ token amounts, addresses, names, timestamps, durations, and nested calls.
 
 If no descriptor resolves, WalletChan falls back to decoded calldata, then raw
 calldata. Clear Signing is on by default and can be disabled under **Settings →
-Security → Clear Signing**; disabling also purges the descriptor cache.
+Security → Clear Signing**. WalletChan checks local descriptions and refreshes the registry daily when enabled. Proxy checks can still use your RPC.
 
 ## Approval safety
 
@@ -66,9 +68,9 @@ transaction.
 
 ## Privacy
 
-Remote descriptor and simulation services receive the minimum public
-transaction/network context needed for their role. They never receive your
-private key, seed phrase, or master password.
+Registry updates download a shared set of descriptions. Looking up an action
+locally does not send the contract address to the registry. Your RPC can still
+see addresses and transaction data used for simulation and proxy checks.
 
 ## Related guides
 

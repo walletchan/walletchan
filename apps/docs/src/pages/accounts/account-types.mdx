@@ -1,6 +1,6 @@
 ---
 title: WalletChan account types
-description: Compare WalletChan account types, including private key, seed phrase, Ledger, Trezor, view-only, Safe multisig, Safe Bunker, and Bankr, with custody and signing differences.
+description: Compare WalletChan account types, including private key, seed phrase, Ledger, Trezor, GridPlus, Keycard Shell, WalletConnect, view-only, Safe multisig, Safe Bunker, and Bankr, with custody and signing differences.
 searchPriority: 9
 outline: 3
 ---
@@ -18,6 +18,9 @@ requirement for using WalletChan.
 | Seed phrase | Locally from the selected derived account | Yes | The seed phrase |
 | Ledger | On the connected hardware device | Yes | Ledger device and Ledger recovery phrase |
 | Trezor | On the connected hardware device through Trezor Suite | Yes | Trezor recovery phrase and any passphrase |
+| GridPlus | Lattice1 or SafeCard | Yes | Device backup |
+| Keycard Shell | Device via QR codes | Yes | Device backup |
+| WalletConnect | Original wallet | Within session permissions | Original wallet backup |
 | View-only | Nowhere | No | No signing secret is stored |
 | Safe multisig | Through Safe proposal/owner approvals | Yes, after the Safe threshold is met | Safe owners and Safe configuration |
 | Safe Bunker | Locally derived rotating owner of a Safe account | Transactions with master authorization | Original source seed phrase and unresolved-operation records |
@@ -46,6 +49,11 @@ metadata and derivation information; the private key stays on the Ledger. See
 Connect through Trezor Suite Web or Suite Desktop in Chromium. Select addresses
 and approve supported transactions and messages on the device. WalletChan never
 imports the device secret. See [Trezor accounts](/accounts/trezor).
+
+## GridPlus, Keycard Shell and WalletConnect
+
+[Connect an external signer](/accounts/external-wallets) to pair a Lattice1,
+scan Shell QR codes in Chromium or approve requests in another wallet.
 
 ## View-only
 

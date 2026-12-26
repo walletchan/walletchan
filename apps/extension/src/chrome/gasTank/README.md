@@ -54,8 +54,8 @@ uses the existing atomic swap or Bankr executor. A failed batch never falls
 back to sequential submission. Token-paid submissions use the fee-token path.
 activity.ts reconciles recent history against Base USDC receipt logs.
 
-refillPreference.ts reads the device-wide USD minimum, falling back to the
-legacy small-refill flag for existing wallets. The UI and worker share the
+refillPreference.ts reads the selected tank’s minimum refill in USD, defaulting
+to $0.50. The UI and worker share the
 same cent precision. A changed minimum requires a fresh quote.
 refillReview.ts binds a supported mainnet request to a quote valid for at most 60 seconds.
 Refills cover the maximum gas shortfall rounded up to cents, subject to the
