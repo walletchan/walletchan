@@ -108,6 +108,9 @@ The [release workflow](/.github/workflows/release.yml) triggers on `v*` tags and
    locks the assets/tag and automatically signs a release attestation.
 6. Requires the published release to report `immutable: true`, then runs
    `gh release verify` and `gh release verify-asset` for all three assets.
+   If GitHub has no attestation yet for the exact tag and commit, only the
+   affected verification retries after 5, 10, 20, 40, 60 and 60 seconds.
+   Other errors and exhausted retries fail the job. Publication never repeats.
 
 `.github/scripts/publish-release.mjs` owns this sequence. Release jobs are
 serialized per tag. Draft lookup falls back to the paginated releases list

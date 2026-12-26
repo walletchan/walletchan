@@ -1,0 +1,28 @@
+name: Release tests
+
+on:
+  pull_request:
+    paths:
+      - ".github/scripts/publish-release*.mjs"
+      - ".github/workflows/release*.yml"
+  push:
+    branches: [master]
+    paths:
+      - ".github/scripts/publish-release*.mjs"
+      - ".github/workflows/release*.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  publisher:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test .github/scripts/publish-release.test.mjs
