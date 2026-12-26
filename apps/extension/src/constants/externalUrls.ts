@@ -133,6 +133,13 @@ export const PRIVACY_POOLS_CLOAKED_RELAYER_URL = "https://api.clkd.xyz";
 
 // Remote assets — icons, token images, favicons, and IPFS metadata
 export const WALLETCHAN_ICON_URL = `${WALLETCHAN_SITE_URL}/images/walletchan-icon.png`;
+/** CoinGecko token lists supply 25px thumbnails. Keep the original as a lazy fallback. */
+export function chartLogoSources(logoUrl?: string) {
+  const thumbnail = /^(https:\/\/(?:assets|coin-images)\.coingecko\.com\/coins\/images\/\d+\/)thumb\//;
+  if (!logoUrl || !thumbnail.test(logoUrl)) return { logoUrl };
+  return { logoUrl: logoUrl.replace(thumbnail, "$1large/"), fallbackLogoUrl: logoUrl };
+}
+
 export const USDC_LOGO_URL =
   "https://coin-images.coingecko.com/coins/images/6319/small/usdc.png";
 export const USDT_LOGO_URL = "https://coin-images.coingecko.com/coins/images/325/small/Tether.png";

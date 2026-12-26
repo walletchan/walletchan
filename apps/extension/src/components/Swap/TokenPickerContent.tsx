@@ -1,3 +1,4 @@
+import { tokenLogoStyle } from "@/components/shared/tokenLogoStyle";
 import { formatWithCommas } from "@/lib/convertUtils";
 import { CheckIcon } from "@chakra-ui/icons";
 import {
@@ -110,7 +111,7 @@ function TokenRow({
             src={packagedLogo ?? resolveLogo(token.logoUrl)}
             alt=""
             boxSize="30px"
-            borderRadius="full"
+            sx={tokenLogoStyle}
             fallback={fallback}
           />
         ) : fallback}

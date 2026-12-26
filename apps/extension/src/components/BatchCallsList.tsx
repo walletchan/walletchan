@@ -1,3 +1,4 @@
+import { tokenLogoStyle } from "@/components/shared/tokenLogoStyle";
 import { browserFaviconForHostname } from "@/lib/browserFavicon";
 /**
  * Per-call rendering for ERC-7821 / EIP-7702 atomic batches.
@@ -14,8 +15,7 @@ import { browserFaviconForHostname } from "@/lib/browserFavicon";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  Box,
-  VStack,
+  Box, VStack,
   HStack,
   Text,
   Badge,
@@ -255,7 +255,7 @@ export function CallCard({
                   src={inlineSummary.logoUrl}
                   alt={inlineSummary.symbol}
                   boxSize="14px"
-                  borderRadius="full"
+                  sx={tokenLogoStyle}
                   flexShrink={0}
                   fallback={
                     <Box boxSize="14px" borderRadius="full" bg="bg.muted" />

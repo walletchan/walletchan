@@ -1,3 +1,4 @@
+import { chartToken } from "./chartToken";
 import {
   acceptedRuntimeMessageType,
 } from "./messagePolicy";
@@ -12,6 +13,11 @@ import {
 export function installRuntimeToPageForwarding(): void {
   let refresh = 0;
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message?.type === "readChartToken" && _sender.id === chrome.runtime.id &&
+        window === window.top && message.url === location.href) {
+      sendResponse(chartToken(document, new URL(location.href)) ?? null);
+      return;
+    }
     const type = acceptedRuntimeMessageType(message);
     if (!type) return;
 

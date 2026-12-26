@@ -1,5 +1,8 @@
 # Swap domain tests
 
+- `marketToken.test.ts` covers CoinGecko, CoinMarketCap and CMC DEX chart identity and network restrictions.
+- `chartChains.test.ts` checks explicit chain routing, disabled networks and concurrent catalog and code checks.
+- `chartSwap.test.ts` covers chart routes, pool explorer rows, parallel reads, session cache freshness and network filtering.
 - `reviewMetadata.test.ts` checks catalog batching, direct reads and fallback behavior.
 - `architecture.test.ts` pins every runtime facade export to its focused
   implementation, enforces one-way dependencies, and ratchets module sizes.

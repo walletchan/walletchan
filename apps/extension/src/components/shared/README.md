@@ -6,6 +6,7 @@ label-first address disclosure shared by transaction and approval surfaces.
 
 `SummaryRow.tsx` pairs a label and right-aligned value in receipts.
 `TransactionNote.tsx` and `useDetailNote.tsx` share the note editor between request headers and transaction details.
+`tokenLogoStyle.ts` gives token images a white circle while keeping loading pixels transparent.
 `AssetSelector.tsx` pairs separate token and network buttons in Send and Swap.
 `AmountControls.tsx` places the compact slider between amount and balance in Send and Swap. Multi-token rows reuse the same slider with their own limits and exact steps.
 `AdaptiveBalance.tsx` formats the balance and exposes the exact amount on hover or focus.

@@ -1,6 +1,9 @@
 import { ReceiptLayoutContext, useReceiptLayout } from "@/app/receiptLayout";
 import { useSubmittedTransaction } from "@/app/hooks/useSubmittedTransaction";
 import { GasTankHome } from "@/components/GasTank/GasTankHome";
+import { ChartSwapBanner } from "@/components/Swap/ChartSwapBanner";
+import { nativeSwapToken } from "@/components/Swap/nativeSwapToken";
+import type { ChartBuy } from "@/components/Swap/chartSwap";
 import { WCHAN_SWAP } from "@/components/Staking/constants";
 import { BunkerAppSurface } from "@/app/BunkerAppSurfaces";
 import { useBunkerNavigation } from "@/app/hooks/useBunkerNavigation";
@@ -326,8 +329,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
   const [stakingOrigin, setStakingOrigin] = useState<"swap" | "more" | "main">("more");
   const [swapRetry, setSwapRetry] = useState<RetryForm>();
   useEffect(() => { if (view !== "swap") setSwapRetry(undefined); }, [view]);
-  const [swapInitialBuyToken, setSwapInitialBuyToken] = useState<
-    { address: string; name: string; symbol: string; decimals: number; logoURI?: string } | undefined>();
+  const [swapInitialBuyToken, setSwapInitialBuyToken] = useState<ChartBuy>();
   const [swapInitialSellToken, setSwapInitialSellToken] = useState<PortfolioToken | undefined>();
   const [privacyAction, setPrivacyAction] = useState<{ mode: "shield" | "unshield" | "status"; unshieldTarget: NonNullable<CompletedTransaction["privacyShieldMeta"]> | null }>({ mode: "shield", unshieldTarget: null });
   const openPrivacyAction = (mode: "shield" | "unshield" | "status", unshieldTarget: CompletedTransaction["privacyShieldMeta"] | null = null) => {
@@ -2460,9 +2462,9 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
   }
 
   // Swap view
+  const clearSwapPair = () => { setSwapInitialBuyToken(undefined); setSwapInitialSellToken(undefined); };
   function openStaking(origin: "swap" | "more" | "main") {
-    setSwapInitialBuyToken(undefined);
-    setSwapInitialSellToken(undefined);
+    clearSwapPair();
     setStakingOrigin(origin);
     setView("staking");
   }
@@ -2481,8 +2483,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
               chainId={activeSafeChainIds?.values().next().value ?? selectedChain?.chainId ?? 8453}
               chainName={chainName || "Base"}
               onBack={() => {
-                setSwapInitialBuyToken(undefined);
-                setSwapInitialSellToken(undefined);
+                clearSwapPair();
                 if (retry) { setView("txDetail"); return; }
                 setView("main");
                 setHoldingsTabTrigger((n) => n + 1);
@@ -2495,8 +2496,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
                 openSubmittedTransaction(txId);
               }}
               onSafeProposalCreated={(proposalId) => {
-                setSwapInitialBuyToken(undefined);
-                setSwapInitialSellToken(undefined);
+                clearSwapPair();
                 if (activeAccount?.type === "safeBunker") openBunker(activeAccount, proposalId); else openSafeApprovals(proposalId);
               }}
               onChainChange={(name) => {
@@ -2510,14 +2510,20 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
     );
   }
 
-  const openWchanSwap = () => {
-    const baseName = getResolvedChainById(WCHAN_SWAP.sell.chainId, networksInfo)?.name ?? "Base";
-    setChainName(baseName);
-    chrome.storage.sync.set({ chainName: baseName });
-    setSwapInitialBuyToken(WCHAN_SWAP.buy);
-    setSwapInitialSellToken(WCHAN_SWAP.sell);
+  function selectTokenChain(chainId: number, name = getResolvedChainById(chainId, networksInfo)?.name) {
+    if (!name || name === chainName) return;
+    setChainName(name);
+    chrome.storage.sync.set({ chainName: name });
+  }
+  const openNativeSwap = (chainId: number, buy: ChartBuy) => {
+    const sell = nativeSwapToken(chainId, networksInfo);
+    if (!sell) return;
+    selectTokenChain(chainId, sell.chainName);
+    setSwapInitialBuyToken(buy);
+    setSwapInitialSellToken(sell);
     setView("swap");
   };
+  const openWchanSwap = () => openNativeSwap(WCHAN_SWAP.sell.chainId, WCHAN_SWAP.buy);
 
   if (view === "staking") {
     return (
@@ -3342,7 +3348,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
                     <HomeQuickActions
                       hasConnectedApps={walletConnectSessionCount > 0}
                       onSend={() => { setTransferToken(resolveSendEntryToken(null, networksInfo, activeAccount?.type === "safeBunker" ? activeAccount.chainId : undefined)); setView("transfer"); }}
-                      onSwap={() => { setSwapInitialBuyToken(undefined); setSwapInitialSellToken(undefined); setView("swap"); }}
+                      onSwap={() => { clearSwapPair(); setView("swap"); }}
                       onShield={privateHomeEnabled && activeAccount && isPrivacyPoolsMutationAccount(activeAccount) ? () => openPrivacyAction("shield") : undefined}
                       onMore={() => setView("more")}
                     />
@@ -3350,7 +3356,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
                     <SafeHomeQuickActions
                       hasConnectedApps={walletConnectSessionCount > 0}
                       onSend={() => { setTransferToken(null); setView("transfer"); }}
-                      onSwap={() => { setSwapInitialBuyToken(undefined); setSwapInitialSellToken(undefined); setView("swap"); }}
+                      onSwap={() => { clearSwapPair(); setView("swap"); }}
                       onMore={() => setView("more")}
                     />
                   )
@@ -3375,20 +3381,12 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
                   setView("txDetail");
                 }}
                 onTokenClick={(token) => {
-                  const tokenChain = getResolvedChainById(token.chainId, networksInfo);
-                  if (tokenChain && tokenChain.name !== chainName) {
-                    setChainName(tokenChain.name);
-                    chrome.storage.sync.set({ chainName: tokenChain.name });
-                  }
+                  selectTokenChain(token.chainId);
                   setTransferToken(resolveSendEntryToken(token, networksInfo));
                   setView("transfer");
                 }}
                 onSwapClick={(token) => {
-                  const tokenChain = getResolvedChainById(token.chainId, networksInfo);
-                  if (tokenChain && tokenChain.name !== chainName) {
-                    setChainName(tokenChain.name);
-                    chrome.storage.sync.set({ chainName: tokenChain.name });
-                  }
+                  selectTokenChain(token.chainId);
                   setSwapInitialSellToken(token);
                   setView("swap");
                 }}
@@ -3419,8 +3417,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
               <ReloadRequiredAlert
                 onReload={async () => {
                   const tab = await currentTab();
-                  const url = tab.url!;
-                  chrome.tabs.create({ url });
+                  chrome.tabs.create({ url: tab.url! });
                   chrome.tabs.remove(tab.id!);
                   setReloadRequired(false);
                 }}
@@ -3429,16 +3426,18 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
           </VStack>
         </Container>
 
+        {walletHomeMode === "public" && networksInfo && activeAccount && activeAccount.type !== "impersonator" && (
+          <ChartSwapBanner chains={visibleChains} allowed={activeSafeChainIds}
+            hasDock={!!activeDappContext?.connected} onSwap={openNativeSwap} />
+        )}
         {walletHomeMode === "public" && activeDappContext?.connected && (
           <HomeDappDock
-            key={JSON.stringify([activeDappContext.tabId, activeDappContext.origin, activeDappContext.accountIds])}
-            context={activeDappContext}
+            key={JSON.stringify([activeDappContext.tabId, activeDappContext.origin, activeDappContext.accountIds])} context={activeDappContext}
             accounts={accounts} activeAccount={activeAccount}
             selectedChain={selectedChain}
             visibleChains={visibleChains}
             selectableChainIds={activeSafeChainIds ?? undefined}
-            chainBalances={homeChainBalances}
-            hideBalances={homeChainBalancesHidden}
+            chainBalances={homeChainBalances} hideBalances={homeChainBalancesHidden}
             onChainSelect={handleHomepageChainSelect}
             onDisconnect={async (origin) => {
               await sendMessageWithRetry({ type: "revokeDappPermission", origin });

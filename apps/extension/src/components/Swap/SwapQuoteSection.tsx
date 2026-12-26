@@ -1,3 +1,4 @@
+import { tokenLogoStyle } from "@/components/shared/tokenLogoStyle";
 import { Box, HStack, Text } from "@chakra-ui/react";
 import { TimeIcon } from "@chakra-ui/icons";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
@@ -96,7 +97,7 @@ export function SwapQuoteSection({
                   src={destNativeInfo.logoUrl}
                   alt={destNativeInfo.symbol}
                   boxSize="20px"
-                  borderRadius="full"
+                  sx={tokenLogoStyle}
                 />
               ) : (
                 <Box boxSize="20px" borderRadius="full" bg="surface.sunken" />

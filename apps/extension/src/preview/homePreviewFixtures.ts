@@ -64,3 +64,21 @@ export function createPreviewHomePortfolioResponse(
     totalValueUsd: base.totalValueUsd + 66.2508,
   };
 }
+
+export function previewTab(scenario: string) {
+  return {
+    id: 1,
+    url: scenario === "chart-swap"
+      ? "https://fomo.family/tokens/base/0xBa5ED0000e1CA9136a695f0a848012A16008B032"
+      : "https://app.uniswap.org/swap",
+    active: true,
+    windowId: 1,
+  };
+}
+
+export function previewConnection(scenario: string, accountId: string) {
+  return scenario === "chart-swap" ? { success: true, context: {
+    connected: true, tabId: 1, origin: "https://fomo.family", hostname: "fomo.family",
+    accountIds: [accountId],
+  } } : { success: true };
+}

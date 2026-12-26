@@ -2,8 +2,13 @@ import type { PortfolioToken } from "@/chrome/portfolio/api";
 import { NATIVE_TOKEN_ADDRESS } from "@/chrome/swapApi";
 import { SWAP_SUPPORTED_CHAIN_IDS } from "@/constants/chainRegistry";
 import type { PreparedDelegation } from "./swapViewTypes";
+import { formatTokenAmountFromBase } from "@/lib/tokenFormatUtils";
+import { formatWithCommas } from "@/lib/convertUtils";
 
-export { formatTokenAmountFromBase as formatOutputAmount } from "@/lib/tokenFormatUtils";
+// Group the displayed estimate without applying the review's six-significant-digit rounding.
+export function formatOutputAmount(amount: string, decimals: number): string {
+  return formatWithCommas(formatTokenAmountFromBase(amount, decimals));
+}
 
 /** Keep quote summaries readable without hiding exact values behind ellipses. */
 export function formatQuoteSummaryAmount(amount: string): string {

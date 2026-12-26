@@ -66,6 +66,7 @@
 
 | Key                        | Contains Secrets | Description                                                      |
 | -------------------------- | ---------------- | ---------------------------------------------------------------- |
+| `lastChartSuggestion` | No | One public token suggestion keyed by a digest of the chart and network context. Display only until live verification. |
 | `encryptedSessionCapabilities` | Yes (encrypted) | Current exact V1 payload: 32-byte general key plus optional verified 32-byte privacy key for master sessions. AES-GCM AAD binds session ID, password/passkey method, master/agent type, current factor fingerprint, timeout, lease state, bounded surface IDs, last activity/idle expiry, and privacy key ID. It never contains a password, PRF output, API/private/seed key, mnemonic key/phrase, or privacy recovery phrase. |
 | `encryptedSessionPassword` | Yes (encrypted)  | Released password-Never migration input only; current unlocks never write it. |
 | `encryptedSessionVaultKey` | Yes (encrypted)  | Released passkey V1/V2 general-key migration input only; current unlocks never write it. |
@@ -93,6 +94,7 @@
 | `hidePortfolioValue`                                   | Boolean - hide/show token USD values |
 | `unifyPortfolioBalances`                               | Non-secret boolean display preference; missing or malformed values default to unified balances |
 | `followDappNetwork`                                    | Non-secret boolean display preference; missing or malformed values default to following the active dapp network |
+| `chartSwapSuggestions` | Non-secret preference. Exact `false` disables the chart tab lookup and token reads. No chart URL or dismissal is persisted. |
 | `explorerEnhancementsEnabled`                          | Non-secret block-explorer presentation preference; only exact `false` disables injection, explorer resolution, iframe creation, and its public transaction RPC work |
 
 ### IndexedDB (extension-origin, wallet-scoped)

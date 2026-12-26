@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
 import type { TokenListEntry } from "@/chrome/swapApi";
+import { nativeSwapToken } from "./nativeSwapToken";
 import { getNativeAssetMeta } from "@/lib/chains";
 import { chainHasNativeToken } from "@/constants/chainRegistry";
 import { useNetworks } from "@/contexts/NetworksContext";
@@ -104,14 +105,11 @@ export default function TokenSelector({
   const native = useMemo((): PortfolioToken | null => {
     if (!chainHasNativeToken(chainId) || excludeLower === NATIVE_TOKEN_ADDRESS.toLowerCase() ||
       holdings.some((token) => token.contractAddress === "native")) return null;
-    const meta = getNativeAssetMeta(chainId, networksInfo);
+    const meta = nativeSwapToken(chainId, networksInfo);
     if (!meta || ![meta.name, meta.symbol, NATIVE_TOKEN_ADDRESS].some(
       (value) => value.toLowerCase().includes(searchTerm),
     )) return null;
-    return {
-      ...meta, chainId, contractAddress: "native", balance: "0", balanceFormatted: "0",
-      valueUsd: 0, priceUsd: 0,
-    };
+    return meta;
   }, [chainId, excludeLower, holdings, networksInfo, searchTerm]);
 
   const exclude = useMemo(() => [

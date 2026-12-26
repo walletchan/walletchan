@@ -1,3 +1,4 @@
+import { tokenLogoStyle } from "@/components/shared/tokenLogoStyle";
 import { browserFaviconForHostname } from "@/lib/browserFavicon";
 import { Box, Image, Text } from "@chakra-ui/react";
 import type { CompletedTransaction } from "@/chrome/txHistoryStorage";
@@ -65,6 +66,7 @@ function ActivityIcon({
   return (
     <SafeImage
       src={imageSrc}
+      sx={internalSendSymbol ? tokenLogoStyle : undefined}
       fallbackSrc={
         originFaviconFallbackSrc ||
         (originHostname && !tx.origin.startsWith("Send ")
@@ -150,7 +152,7 @@ export default function ActivityMedia({
 
     return (
       <Image
-        src={logo}
+        src={logo} sx={tokenLogoStyle}
         alt={symbol}
         boxSize={size}
         objectFit="contain"

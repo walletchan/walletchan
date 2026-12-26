@@ -25,6 +25,9 @@ export function previewRpcResponse(
   if (request.method === "eth_getBalance") {
     return { ...base, result: quantity(PREVIEW_ETH_BALANCE) };
   }
+  if (request.method === "eth_getCode") {
+    return { ...base, result: request.params?.[0] === "0xba5ed0000e1ca9136a695f0a848012a16008b032" ? "0x6000" : "0x" };
+  }
   if (request.method === "eth_call") {
     const call = request.params?.[0] as { to?: string } | undefined;
     if (call?.to?.toLowerCase() === MULTICALL3_ADDRESS) {

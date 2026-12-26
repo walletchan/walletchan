@@ -332,6 +332,7 @@ Syncs across Chrome profiles (if signed in). Persists across restarts.
 | Key                  | Shape         | Description                                                                                             | Introduced |
 | -------------------- | ------------- | ------------------------------------------------------------------------------------------------------- | ---------- |
 | `autoLockTimeout`    | `number` (ms)               | Auto-lock timeout owned by `session/autoLockPolicy.ts` and applied by `session/timeoutTransitions.ts`. Values: 0, 60000, 300000, 900000, 1800000, 3600000, 14400000. Missing or invalid values resolve/migrate to the finite 15-minute default (`900000`); `0` is preserved only as an explicit Never choice. | v1.0.0; default hardened next |
+| `chartSwapSuggestions` | `boolean` | Synced Home chart prompt. Missing means enabled. No migration required. | Unreleased |
 | `explorerEnhancementsEnabled` | `boolean` | Block explorer transaction-details preference. On by default; only exact `false` disables injection and removes mounted explorer views. Contains no account or signing data. | v4.1.0 |
 | `sidePanelMode`      | `boolean`                   | Active popup-versus-sidepanel preference owned by `windowing/`; missing reads as enabled only when support is available, while startup activates the panel only after an explicit `true`. | v0.2.0     |
 | `sidePanelVerified`  | `boolean`                   | Released legacy field retained in reset/migration manifests for compatibility. Runtime windowing no longer reads or writes it; do not reinterpret or delete it without a separate migration review. | v0.2.0     |
@@ -346,6 +347,11 @@ Syncs across Chrome profiles (if signed in). Persists across restarts.
 ---
 
 ## chrome.storage.session
+
+Optional `lastChartSuggestion` (next) holds one `{ identity, chainId, buy }`
+in native session memory. The identity hashes the tab ID, URL, contract and
+eligible RPC configuration. The last suggestion has no time limit within the
+browser session. Missing entries use live resolution and require no migration.
 
 The optional `gas-tank-refill:<lowercase tank>` record (next) uses native
 session storage only. It holds the pending request snapshot, optional

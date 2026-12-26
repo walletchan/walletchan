@@ -1,3 +1,4 @@
+import { tokenLogoStyle } from "@/components/shared/tokenLogoStyle";
 import { type ReactNode, useId } from "react";
 import {
   Box,
@@ -192,7 +193,7 @@ export default function PortfolioTokenManageRow({
             src={logoSrc}
             alt=""
             boxSize="32px"
-            borderRadius="full"
+            sx={tokenLogoStyle}
             fallback={
               <Text fontSize="xs" fontWeight={600} color="fg.secondary">
                 {symbol.slice(0, 3).toUpperCase()}

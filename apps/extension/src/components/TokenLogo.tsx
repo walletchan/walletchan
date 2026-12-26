@@ -1,3 +1,4 @@
+import { tokenLogoStyle } from "@/components/shared/tokenLogoStyle";
 import { Box, Text } from "@chakra-ui/react";
 import SafeImage from "@/components/SafeImage";
 import { useNetworks } from "@/contexts/NetworksContext";
@@ -6,6 +7,7 @@ import { getNativeAssetMeta } from "@/lib/chains";
 interface TokenLogoProps {
   symbol?: string | null;
   logoUrl?: string | null;
+  fallbackLogoUrl?: string;
   alt?: string;
   size?: string;
   fontSize?: string;
@@ -20,6 +22,7 @@ interface TokenLogoProps {
 export default function TokenLogo({
   symbol,
   logoUrl,
+  fallbackLogoUrl,
   alt,
   size = "16px",
   fontSize = "9px",
@@ -64,10 +67,11 @@ export default function TokenLogo({
   return (
     <SafeImage
       src={resolvedLogoUrl}
+      fallbackSrc={fallbackLogoUrl}
       alt={alt || displaySymbol || "Token"}
       boxSize={size}
       minW={size}
-      borderRadius="full"
+      sx={tokenLogoStyle}
       flexShrink={0}
       fallback={placeholder}
     />
