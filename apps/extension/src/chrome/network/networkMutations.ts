@@ -132,6 +132,7 @@ export async function updateNetworkEntry({
   chainName,
   nextChainName,
   rescueSubmission,
+  swapSubmission,
   entry,
   rpcEndpoints,
   rpcUrls,
@@ -139,6 +140,7 @@ export async function updateNetworkEntry({
   chainName: unknown;
   nextChainName: unknown;
   rescueSubmission?: unknown;
+  swapSubmission?: unknown;
   entry: unknown;
   rpcEndpoints?: unknown;
   /** Released compatibility input for older Settings pages. */
@@ -187,7 +189,7 @@ export async function updateNetworkEntry({
             isCustom: true,
             hidden: current.hidden,
           }
-        : builtInRpcUpdate(current, cleanedEntry, entry, rescueSubmission);
+        : builtInRpcUpdate(current, cleanedEntry, entry, rescueSubmission, swapSubmission);
 
       const nextNetworksInfo = { ...networksInfo };
       if (savedName !== currentName) {

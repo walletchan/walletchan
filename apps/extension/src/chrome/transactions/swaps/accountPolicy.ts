@@ -91,6 +91,7 @@ export async function resolveSwapChain(chainId: number) {
   const resolved = await getStoredResolvedChainById(chainId);
   return {
     rpcUrl: resolved?.rpcUrl,
+    swapUseRpc: resolved?.swapUseRpc,
     customChainMeta: resolved?.isCustom
       ? {
           name: resolved.name,

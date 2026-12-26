@@ -73,6 +73,10 @@ account/from/chain, resolve the current credential generation, consume the
 prompt, revalidate live request authority, acquire an effect lease, perform
 the final account/origin/credential check at the HTTP boundary, then publish.
 
+`constants/swapSubmission.ts` binds eligible swap groups to private submission
+or the reviewed network RPC. Local and device signers recheck custom consent
+before releasing signed bytes.
+
 Effect order for direct swaps is fixed: validate every prepared leg against
 one locked account and chain, recover only that account's credential, prepare
 history/nonces in order, then await each irreversible leg. A definite or

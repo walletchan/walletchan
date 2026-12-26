@@ -6,6 +6,8 @@ feature-local hooks below. Keep it free of RPC/storage implementations.
 
 ## Form and presentation
 
+- `SwapSubmissionRoute.tsx` puts the shared Rescue RPC drawer trigger beside the network and gas fee in the sticky footer for eligible swaps. Other reviews keep the network in the overview.
+
 - `MinimumReceived.tsx` shares the quote disclosure between swap and bridge.
 - `SwapFormScreen.tsx` lays out the form and sticky review action.
   Price-impact warnings use the shared `WarningAcknowledgementPopover` directly

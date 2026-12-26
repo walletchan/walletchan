@@ -1,3 +1,7 @@
+import { walletBroadcastsSwap } from "../Swap/swapSubmissionModel";
+import { privateSwapRpc, reviewedSwapEntries } from "@/constants/swapSubmission";
+import { useNetworks } from "@/contexts/NetworksContext";
+import { getResolvedChainById } from "@/lib/chains";
 import type { FeePaymentTokenId } from "@/chrome/feePayment/tokens";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Box, Button, HStack, Text, VStack } from "@chakra-ui/react";
@@ -28,6 +32,7 @@ export function ReviewScreen({ review, network, onBack, onDone, allowed,
   onDone: (txId?: string) => void;
   allowed: boolean;
 }) {
+  const { networksInfo } = useNetworks();
   const { groups, output, signer, expiresAt } = review;
   const single = groups.length === 1;
   const toast = useThemedToast();
@@ -66,6 +71,8 @@ export function ReviewScreen({ review, network, onBack, onDone, allowed,
   const decision = useImpactAcknowledgement(worst, JSON.stringify(review));
   const ready = !expired && allowed && !decision.blocked && groups.every(({ chainId }) =>
     fees[chainId]?.valid && (!review.recipient || recipients[chainId] === "ready"));
+  const footerGroup = !single && output && walletBroadcastsSwap(signer.accountType)
+    ? groups.find(group => privateSwapRpc(group.chainId, group.transactions)) : undefined;
   const gasEditor = (group: Review["groups"][number]) => (
     <GroupGas group={group} signer={signer} busy={!!progress || expired || !!repricing} single={single}
       initialFeeToken={initialFeeToken} onMaxFeeChange={onMaxFeeChange}
@@ -83,7 +90,10 @@ export function ReviewScreen({ review, network, onBack, onDone, allowed,
         if (Date.now() >= expiresAt) throw Error("Quotes expired before submission.");
         const { gasEstimates, feePaymentRequestId, feePaymentToken, feePaymentQuoteId } = fees[group.chainId];
         const result = await submitPreparedCalls({
-          ...group, accountLock: signer, gasEstimates, feePaymentRequestId, feePaymentToken, feePaymentQuoteId,
+          ...group,
+          transactions: feePaymentToken === "native" && walletBroadcastsSwap(signer.accountType) ? reviewedSwapEntries(group.transactions, group.chainId,
+            getResolvedChainById(group.chainId, networksInfo)) : group.transactions,
+          accountLock: signer, gasEstimates, feePaymentRequestId, feePaymentToken, feePaymentQuoteId,
         });
         if (!result?.success || result.error) throw Error(result?.error || "Submission could not be verified.");
         if (single) txId = submittedActionId(result);
@@ -136,7 +146,7 @@ export function ReviewScreen({ review, network, onBack, onDone, allowed,
             <VStack key={group.chainId} align="stretch" spacing={1}>
               <GroupReview group={group} review={review} fees={fees[group.chainId]}
                 onRecipientChange={onRecipientChange} busy={busy || !!progress} />
-              {!single && gasEditor(group)}
+              {!single && group !== footerGroup && gasEditor(group)}
             </VStack>
           ))}
           {single && count > 1 && fees[groups[0].chainId]?.feePaymentToken !== "token" && (
@@ -157,6 +167,7 @@ export function ReviewScreen({ review, network, onBack, onDone, allowed,
             <Text fontSize="xs" fontWeight="600" color="fg.secondary" flexShrink={0}>Signing with</Text>
             <FromAccountDisplay chainId={groups[0].chainId} address={signer.fromAddress} />
           </HStack>
+          {footerGroup && gasEditor(footerGroup)}
           {!busy && <Button size="sm" variant="ghost" px={0} minH="32px" h="auto" fontSize="xs"
             onClick={showBreakdown} justifyContent="space-between" rightIcon={<ChevronDownIcon boxSize={4} />}>
             <Text as="span" color={pending ? "status.warning.emphasis" : "fg.secondary"} textAlign="left"

@@ -1,3 +1,4 @@
+import type { SwapRoute } from "@/constants/swapSubmission";
 /** Signing mechanism only. Callers retain request authorization and effect ownership. */
 import { captureGridPlus7702Guard, gridPlusTransactionRequires7702 } from "../gridplus/executionPolicy";
 import type { Hex, SignedAuthorization } from "viem";
@@ -13,7 +14,7 @@ export interface EoaExecutionSigner {
   assert7702Current?: () => void;
   signTypedData(typedData: object, chainId: number): Promise<Hex>;
   signAuthorization(input: { contractAddress: Hex; chainId: number; nonce: number; rpcUrl?: string; customChainMeta?: CustomChainMeta }): Promise<SignedAuthorization>;
-  signAndBroadcast(tx: TransactionRequest, rpcUrl?: string, customChainMeta?: CustomChainMeta, beforeBroadcast?: BeforeEoaBroadcast): Promise<SignedTransaction>;
+  signAndBroadcast(tx: TransactionRequest, rpcUrl?: string, customChainMeta?: CustomChainMeta, beforeBroadcast?: BeforeEoaBroadcast, swapRoute?: SwapRoute): Promise<SignedTransaction>;
 }
 /** Existing internal callers may supply a local key without changing their lifecycle. */
 export type EoaSigningMaterial = Hex | EoaExecutionSigner;
@@ -22,7 +23,7 @@ export function eoaExecutionSigner(material: EoaSigningMaterial): EoaExecutionSi
   return {
     signTypedData: async (typedData, chainId) => await signTypedData(material, typedData as never, chainId) as Hex,
     signAuthorization: (input) => signEip7702Authorization(material, input),
-    signAndBroadcast: (tx, rpc, meta, guard) => signAndBroadcastTransaction(material, tx, rpc, meta, guard ? async (prepared) => { const commit = await guard(prepared); commit?.(); } : undefined),
+    signAndBroadcast: (tx, rpc, meta, guard, swapRoute) => signAndBroadcastTransaction(material, tx, rpc, meta, guard ? async (prepared) => { const commit = await guard(prepared); commit?.(); } : undefined, swapRoute),
   };
 }
 
@@ -47,10 +48,10 @@ export async function resolveEoaExecutionSigner(account: Account, password: stri
         if (!/^0x0{40}$/i.test(authorization.contractAddress)) assert7702Current();
         return signGridPlusAuthorization({ account, opId, expectedEpoch, authorization });
       },
-      signAndBroadcast: (tx, _rpc, _meta, beforeBroadcast) => {
+      signAndBroadcast: (tx, _rpc, _meta, beforeBroadcast, swapRoute) => {
         if (gridPlusTransactionRequires7702(tx)) assert7702Current();
         if (tx.nonce === undefined) throw new Error("A reserved transaction nonce is required.");
-        return signAndBroadcastGridPlusTransaction({ account, opId, expectedEpoch, tx: { ...tx, nonce: tx.nonce }, beforeBroadcast });
+        return signAndBroadcastGridPlusTransaction({ account, opId, expectedEpoch, tx: { ...tx, nonce: tx.nonce }, beforeBroadcast, swapRoute });
       },
     };
   }

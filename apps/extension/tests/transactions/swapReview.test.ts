@@ -36,7 +36,7 @@ test("reviewed swaps stop at the irreversible boundary", async (t) => {
     export const maxUint256 = (1n<<256n)-1n, BASE = 8453, USDC = "usdc";
     export const fundingRoute = () => s.route;
     export const BANKR_SUPPORTED_CHAIN_IDS = new Set([8453,42161]), CHAIN_CONFIG = {};
-    export const getRpcUrl = () => "mock", getStoredResolvedChainById = () => ({ rpcUrl: "mock" });
+    export const getRpcUrl = () => "mock", getStoredResolvedChainById = () => ({ rpcUrl: s.rpc ?? "mock", swapUseRpc: s.optedIn });
     export const resolveLockedSwapAccount = () => ({ok:true, account:s.account}),
       resolveLocalSwapPrivateKey = () => "fixture", resolveSwapChain = getStoredResolvedChainById,
       validateLockedSwapTransactions = () => ({ok:true}), getAccountTypeCapabilities = () => ({directSwap:true});
@@ -73,7 +73,9 @@ test("reviewed swaps stop at the irreversible boundary", async (t) => {
       applyReceiptToHistory = async (id, txHash) => {
         await updateTxInHistory(id, {status:"failed", txHash}); return false;
       };
-    export const signAndBroadcastTransaction = async (_, tx, rpc, meta, check) => {
+    export const fetchReceipt = async () => ({transactionHash: "different", status: "0x1"});
+    export const signAndBroadcastTransaction = async (_, tx, rpc, meta, check, swapRoute) => {
+      (s.routes ??= []).push(swapRoute);
       s.signs++;
       s.afterSigning?.();
       await check();
@@ -116,10 +118,10 @@ test("reviewed swaps stop at the irreversible boundary", async (t) => {
           if (/\/(atomic|batch|direct|feePayment|review|batchTxEncoding)$/.test(id)) return;
           return "\0swap-review-effects";
         }
-        if (!importer?.match(/\/(swaps\/(direct|localBroadcast|localSequence|atomic|batch|bankrLeg|feePayment)|batch\/batch(Atomic7702Execution|LocalCoordinator)|feePayment\/(batchExecution|executionSupport)|forceInclusion\/nonceManager|eoaExecution\/(signer|authorization))\.ts$/)) return;
+        if (!importer?.match(/\/(swaps\/(prerequisite|direct|localBroadcast|localSequence|atomic|batch|bankrLeg|feePayment)|batch\/batch(Atomic7702Execution|LocalCoordinator)|feePayment\/(batchExecution|executionSupport)|forceInclusion\/nonceManager|eoaExecution\/(signer|authorization))\.ts$/)) return;
         if (/\/(hardware\/accountCapabilities|eoaExecution\/(signer|authorization))$/.test(id)) return;
         if (id === "../../batchTxHandlers") return root + "src/chrome/batch/batchLocalCoordinator.ts";
-        if (/\/(review|broadcastRejection|localBroadcast|localSequence|bankrLeg|historyMetadata|nonceManager|transactionNonce|batchAtomic7702Execution|batchChainMetadata|batchTxEncoding|feePayment\/batchExecution|executionSupport)$/.test(id)) return;
+        if (/\/(swapSubmission|prerequisite|review|broadcastRejection|localBroadcast|localSequence|bankrLeg|historyMetadata|nonceManager|transactionNonce|batchAtomic7702Execution|batchChainMetadata|batchTxEncoding|feePayment\/batchExecution|executionSupport)$/.test(id)) return;
         return "\0swap-review-effects";
       },
       load(id) { if (id === "\0swap-review-effects") return doubles; },
@@ -148,6 +150,41 @@ test("reviewed swaps stop at the irreversible boundary", async (t) => {
   const expire = () => { now += 1000; };
   const next = () => nonce.peekNextNonce(address, chainId);
   const wrapped = encodeBatchCalls(reviewedBatchCalls(calls), address);
+  await t.test("same-chain swaps protect the atomic envelope and stop after an unconfirmed private approval", async () => {
+    for (const id of [1, 56]) for (const type of ["privateKey", "seedPhrase"]) {
+      const plan = reset(type);
+      const entries = calls.map((entry, index) => ({
+        ...entry, tx: { ...entry.tx, chainId: id }, ...(index && { swapMeta: { sellTokenSymbol: "A", buyTokenSymbol: "B" } }),
+      }));
+      await atomic({ ...plan, chainId: id, originalTransactions: entries });
+      assert.deepEqual(s.routes, ["private"]);
+      reset(type);
+      const result = await direct(entries, "Network");
+      assert.match(result.error, /unconfirmed/);
+      assert.deepEqual(s.routes, ["private"]);
+      assert.deepEqual(s.polls, ["hash"]);
+      reset(type);
+      await direct([{ ...entries[1], bridge: { destinationChainId: 10 } }], "Network");
+      assert.deepEqual(s.routes, [undefined]);
+    }
+  });
+  await t.test("custom swaps pin the reviewed endpoint and stop if consent changes during signing", async () => {
+    for (const mode of ["atomic", "direct"]) for (const change of ["none", "replace", "private"]) {
+      const plan = reset();
+      s.rpc = "https://rpc.example/first";
+      s.optedIn = true;
+      const entries = [{ ...calls[0], tx: { ...calls[0].tx, chainId: 1 }, reviewedSwapRpc: s.rpc,
+        swapMeta: { sellTokenSymbol: "A", buyTokenSymbol: "B" } }];
+      s.afterSigning = () => {
+        if (change === "replace") s.rpc = "https://rpc.example/second";
+        if (change === "private") s.optedIn = false;
+      };
+      if (mode === "atomic") await atomic({ ...plan, chainId: 1, originalTransactions: entries });
+      else await direct(entries, "Ethereum");
+      assert.deepEqual(s.routes, [{ rpcUrl: "https://rpc.example/first" }]);
+      assert.equal(s.sent.length, change === "none" ? 1 : 0);
+    }
+  });
   await t.test("an RPC refusal rolls back only unsent swaps and never replays an accepted approval", async () => {
     const { TransactionBroadcastRejectedError } = await server.ssrLoadModule("/src/chrome/localSigning/broadcastRejection.ts");
     for (const mode of ["atomic", "sequential", "partial"]) {

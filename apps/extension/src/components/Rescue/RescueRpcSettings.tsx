@@ -1,7 +1,7 @@
+import { SubmissionRoute } from "../shared/SubmissionRoute";
 import { useEffect, useRef, useState } from "react";
-import { ArrowBackIcon, ChevronRightIcon, LockIcon, SettingsIcon, UnlockIcon } from "@chakra-ui/icons";
+import { ArrowBackIcon, ChevronRightIcon, SettingsIcon } from "@chakra-ui/icons";
 import {
-  Badge,
   Button,
   Drawer,
   DrawerBody,
@@ -13,6 +13,7 @@ import {
   IconButton,
   PortalManager,
   Text,
+  Tooltip,
   VStack,
   useDisclosure,
   useToken,
@@ -35,34 +36,9 @@ import { getVisibleChains } from "@/lib/chains";
 import { useSheetTransitionSound } from "@/sounds/useSheetTransitionSound";
 import { useTheme } from "@/theme";
 
-function SubmissionRoute({ relay, label = rescueRelayLabel(relay) }: { relay: RescueRelay; label?: string }) {
-  const isPublic = relay === "public";
-  const Icon = isPublic ? UnlockIcon : LockIcon;
-  return (
-    <Badge
-      variant={isPublic ? "subtle" : "success"}
-      {...(isPublic && {
-        bg: "surface.sunken", color: "fg.secondary", borderWidth: "1px", borderColor: "border.default",
-      })}
-      maxW="100%"
-      display="inline-flex"
-      alignItems="center"
-      gap={1}
-      flexShrink={0}
-      rounded="full"
-      px={2}
-      sx={{ "@media (max-width: 339px)": { px: 1, gap: 0.5 } }}
-      py={0.5}
-      textTransform="none"
-    >
-      <Icon aria-hidden boxSize={3} flexShrink={0} />
-      <Text as="span" isTruncated>{label}</Text>
-    </Badge>
-  );
-}
-
-export function RescueRpcSettings({ networks, disabled, route }: {
+export function RescueRpcSettings({ networks, disabled, route, swap }: {
   networks: number[];
+  swap?: boolean;
   disabled?: boolean;
   route?: { chainId: number; relay: RescueRelay; label: string };
 }) {
@@ -71,6 +47,7 @@ export function RescueRpcSettings({ networks, disabled, route }: {
   const { tokens } = useTheme();
   const { isOpen, onOpen, onClose } = useDisclosure();
   const routeChainId = route?.chainId;
+  const privateSwap = swap && route?.relay !== "public";
   useSheetTransitionSound(isOpen);
   const trigger = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -79,7 +56,7 @@ export function RescueRpcSettings({ networks, disabled, route }: {
   const chains = getVisibleChains(networksInfo).filter((c) => !c.isCustom && networks.includes(c.chainId));
   const chain = chains.find((c) => c.chainId === selected);
   const opened = useRef<string>();
-  const endpoint = chain && JSON.stringify([chain.chainId, chain.rpcUrl, chain.rescueUseRpc]);
+  const endpoint = chain && JSON.stringify([chain.chainId, chain.rpcUrl, swap ? chain.swapUseRpc : chain.rescueUseRpc]);
   const open = () => {
     setQuery("");
     setSelected(route?.chainId);
@@ -103,26 +80,29 @@ export function RescueRpcSettings({ networks, disabled, route }: {
   return (
     <>
       {route ? (
-        <Button
-          ref={trigger}
-          aria-label={"RPC settings for " + chains.find((c) => c.chainId === route.chainId)?.name}
-          title={route.label}
-          aria-description={route.label}
-          variant="unstyled"
-          position="relative"
-          display="inline-flex"
-          alignItems="center"
-          _hover={{ opacity: 0.8 }}
-          px={0}
-          h="44px"
-          minW={0}
-          maxW="clamp(100px, 26vw, 144px)"
-          flexShrink={0}
-          isDisabled={disabled}
-          onClick={open}
-        >
-          <SubmissionRoute relay={route.relay} label={route.label} />
-        </Button>
+        <Tooltip label="Broadcasts through private mempool" hasArrow={false} placement="top"
+          isDisabled={!privateSwap || isOpen || disabled}>
+          <Button
+            ref={trigger}
+            aria-label={"RPC settings for " + chains.find((c) => c.chainId === route.chainId)?.name}
+            title={swap ? undefined : route.label}
+            aria-description={route.label}
+            variant="unstyled"
+            position="relative"
+            display="inline-flex"
+            alignItems="center"
+            _hover={{ opacity: 0.8 }}
+            px={0}
+            h="44px"
+            minW={0}
+            maxW={swap ? "clamp(76px, calc(100vw - 248px), 144px)" : "clamp(100px, 26vw, 144px)"}
+            flexShrink={0}
+            isDisabled={disabled}
+            onClick={open}
+          >
+            <SubmissionRoute relay={route.relay} label={route.label} />
+          </Button>
+        </Tooltip>
       ) : (
         <IconButton
           ref={trigger}
@@ -154,7 +134,7 @@ export function RescueRpcSettings({ networks, disabled, route }: {
           <DrawerCloseButton aria-label="Close RPC settings" boxSize="44px" />
           <DrawerHeader px={4} pr={14} py={3}>
             <HStack minH="36px">
-              {chain && (
+              {chain && !swap && (
                 <IconButton
                   aria-label="Back to networks"
                   icon={<ArrowBackIcon boxSize={5} />}
@@ -173,6 +153,7 @@ export function RescueRpcSettings({ networks, disabled, route }: {
             {chain ? (
               <PortalManager zIndex={Number(popoverLayer)}>
                 <NetworkEndpoints
+                  swap={swap}
                   key={endpoint}
                   chain={chain}
                   onSaved={route ? onClose : back}

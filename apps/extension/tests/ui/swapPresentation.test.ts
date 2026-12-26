@@ -86,8 +86,14 @@ test("Swap uses a compact amber wallet-sized intent form", async () => {
   assert.doesNotMatch(confirmation, /pt=\{[^}]*\d+vh/u);
   assert.doesNotMatch(confirmation, />\s*ATOMIC\s*</u);
   assert.doesNotMatch(confirmation, />\s*SEQUENTIAL\s*</u);
+  assert.match(confirmation, /!feeRpc && <SwapNetworkRow/u);
+  assert.match(confirmation, /<SwapConfirmationActions[\s\S]*?feeRpc=\{feeRpc\}/u);
+  assert.match(await readSwapSource("SwapDecisionSummary.tsx"), /<MultiTxGasEstimateDisplay\s+feeRpc=\{feeRpc\}/u);
+  assert.match(multiGas, /<NetworkFeeRow[^>]*>\{feeRpc\}\{picker\}/u);
+  const network = await readSwapSource("SwapSubmissionRoute.tsx");
+  assert.match(network, /<RescueRpcSettings swap[\s\S]*?chain.swapUseRpc \? "Public" : "Private"/u);
   assert.match(
-    confirmation,
+    network,
     /<RequestChainContext chainId=\{chainId\} chainName=\{chainName\} showPreposition=\{false\} \/>/u,
   );
   assert.doesNotMatch(confirmation, /bg="whiteAlpha\.900"/u);

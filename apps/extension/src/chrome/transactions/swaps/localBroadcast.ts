@@ -1,3 +1,6 @@
+import { getStoredResolvedChainById } from "@/lib/chains";
+import { assertSwapRpcCurrent, type SwapRoute } from "@/constants/swapSubmission";
+import { matchesSwapReceipt, waitForPrerequisite } from "./prerequisite";
 import { isTransactionBroadcastRejected } from "../../localSigning/broadcastRejection";
 import { eoaExecutionSigner, type EoaSigningMaterial } from "../../eoaExecution/signer";
 import { assertLocalAccountEffectBinding } from "../../accounts/localEffectBoundary";
@@ -27,6 +30,8 @@ export async function broadcastSwapTxLocal(
   },
   gasOverrides?: GasOverrides,
   assertCurrent?: () => void,
+  swapRoute?: SwapRoute,
+  prerequisite = false,
 ): Promise<{
   success: boolean;
   txHash?: string;
@@ -63,14 +68,24 @@ export async function broadcastSwapTxLocal(
       rpcUrl,
       customChainMeta,
       async () => {
+        if (typeof swapRoute === "object")
+          assertSwapRpcCurrent(swapRoute, await getStoredResolvedChainById(pending.tx.chainId));
         await assertLocalAccountEffectBinding(account);
         // The device signer awaits its final credential check before committing.
         return assertCurrent;
       },
+      swapRoute,
     );
     const txHash = result.txHash;
     submittedHash = txHash;
 
+    // Private mempools may simulate each leg against mined state.
+    if (prerequisite && !result.broadcastUncertain && !result.receipt) {
+      await updateTxInHistory(txId, { status: "pending", txHash });
+      const receipt = rpcUrl ? await waitForPrerequisite(rpcUrl, txHash) : null;
+      if (matchesSwapReceipt(receipt, txHash)) result.receipt = receipt;
+      else result.broadcastUncertain = true;
+    }
     if (txHash && result.receipt) {
       const succeeded = await applyReceiptToHistory(
         txId,

@@ -5,7 +5,8 @@ import vm from "node:vm";
 import { randomUUID } from "node:crypto";
 import ts from "typescript";
 import { formatUnits } from "viem";
-import { getSwapSubmissionKind } from "../../src/components/Swap/swapSubmissionModel";
+import { reviewedSwapEntries } from "../../src/constants/swapSubmission";
+import { getSwapSubmissionKind, walletBroadcastsSwap } from "../../src/components/Swap/swapSubmissionModel";
 
 // Exercise the real preparation and review hooks; only React scheduling and
 // external quote/submission boundaries are replaced with deterministic doubles.
@@ -21,7 +22,10 @@ function harness(accountType = "privateKey", isBridge = false) {
   let buyAmount = "80";
   let sellAmount = "100";
   let timer: { run: () => void; delay: number } | undefined;
+  const network = { swapUseRpc: false, rpcUrl: "https://custom.example" };
+  let submittedRpc: string | undefined;
   const react = {
+    useMemo: (read: () => unknown) => read(),
     useEffect(effect: () => void | (() => void)) {
       const index = cursor++;
       slots[index]?.();
@@ -44,7 +48,7 @@ function harness(accountType = "privateKey", isBridge = false) {
     preparations++;
     if (failRefresh) throw new Error("Quote unavailable");
     return {
-      transactions: [{ tx: { to: "0x1", data: "0x", value: "0", chainId: 1 } }],
+      transactions: [{ ...(isBridge ? { bridge: {} } : { swapMeta: {} }), tx: { to: "0x1", data: "0x", value: "0", chainId: 1 } }],
       quote: { buyAmount, sellAmount }, batchTx: null, delegation: null,
     };
   };
@@ -52,10 +56,13 @@ function harness(accountType = "privateKey", isBridge = false) {
     react, viem: { formatUnits },
     "./nativeMax": { applyNativeMax: () => assert.fail("Unexpected MAX adjustment") },
     "@/hooks/useThemedToast": { useThemedToast: () => () => {} },
-    "./swapSubmissionModel": { getSwapSubmissionKind },
+    "./swapSubmissionModel": { getSwapSubmissionKind, walletBroadcastsSwap },
+    "@/constants/swapSubmission": { reviewedSwapEntries },
+    "@/contexts/NetworksContext": { useNetworks: () => ({ networksInfo: network }) },
+    "@/lib/chains": { getResolvedChainById: (_id: number, value: unknown) => value },
     "./prepareSameChainSwap": { prepareSameChainSwap: prepare },
     "./prepareBridgeSwap": { prepareBridgeSwap: prepare },
-    "./executePreparedSwap": { executePreparedSwap: async () => { executions++; return true; } },
+    "./executePreparedSwap": { executePreparedSwap: async ({ transactions }: any) => { submittedRpc = transactions[0].reviewedSwapRpc; executions++; return true; } },
     "./safeSwapProposal": { createBunkerSwapRequest: async (_input: unknown, id: string) => { bunkerRequests++; return id; }, createSafeSwapProposal: async () => { proposals++; return "proposal"; } },
   };
   function load(name: string) {
@@ -95,13 +102,34 @@ function harness(accountType = "privateKey", isBridge = false) {
     return result;
   };
   return {
-    render, options, timer: () => timer,
+    render, options, network, submittedRpc: () => submittedRpc, timer: () => timer,
     quote(buy: string, sell = "100") { buyAmount = buy; sellAmount = sell; },
     failRefresh() { failRefresh = true; },
     counts: () => ({ executions, proposals, preparations }),
     bunkerRequests: () => bunkerRequests,
   };
 }
+
+test("saving the swap drawer updates the same review and pins only wallet-broadcast swaps", async () => {
+  for (const account of ["privateKey", "ledger", "trezor", "bankr"]) {
+    const h = harness(account);
+    h.quote("99");
+    await h.render().stagePlan();
+    const initial = h.render();
+    assert.equal(initial.preparedTransactions[0].reviewedSwapRpc, undefined);
+    h.network.swapUseRpc = true;
+    const review = h.render();
+    assert.equal(review.preparedRequestId, initial.preparedRequestId);
+    const expected = account === "bankr" ? undefined : h.network.rpcUrl;
+    assert.equal(review.preparedTransactions[0].reviewedSwapRpc, expected);
+    h.network.swapUseRpc = false;
+    assert.equal(h.render().preparedTransactions[0].reviewedSwapRpc, undefined);
+    h.network.swapUseRpc = true;
+    await h.render().confirm("native", null);
+    assert.equal(h.submittedRpc(), expected);
+    assert.equal(h.counts().executions, 1);
+  }
+});
 
 for (const account of ["privateKey", "seedPhrase", "bankr", "ledger", "trezor", "safe"]) {
   test(`${account}: firm quote loss blocks submission until explicitly acknowledged`, async () => {

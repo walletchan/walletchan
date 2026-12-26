@@ -1,6 +1,9 @@
+import { reviewedSwapEntries } from "@/constants/swapSubmission";
+import { useNetworks } from "@/contexts/NetworksContext";
+import { getResolvedChainById } from "@/lib/chains";
 import { applyNativeMax } from "./nativeMax";
 import type { FeePaymentTokenId } from "@/chrome/feePayment/tokens";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { formatUnits } from "viem";
 import { useSwapPriceImpactDecision } from "./useSwapPriceImpactDecision";
 import type { GasEstimate } from "@/chrome/gasEstimation";
@@ -12,7 +15,7 @@ import { executePreparedSwap } from "./executePreparedSwap";
 import { prepareBridgeSwap } from "./prepareBridgeSwap";
 import { prepareSameChainSwap } from "./prepareSameChainSwap";
 import { createBunkerSwapRequest, createSafeSwapProposal } from "./safeSwapProposal";
-import { getSwapSubmissionKind } from "./swapSubmissionModel";
+import { getSwapSubmissionKind, walletBroadcastsSwap } from "./swapSubmissionModel";
 import type {
   PreparedAccountLock,
   PreparedDelegation,
@@ -48,9 +51,14 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
   const activeRequestRef = useRef<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
-  const [preparedTransactions, setPreparedTransactions] = useState<
+  const [entries, setPreparedTransactions] = useState<
     PreparedSwapTxEntry[] | null
   >(null);
+  const { networksInfo } = useNetworks();
+  const preparedTransactions = useMemo(() => entries && !options.rescueRecipient &&
+    walletBroadcastsSwap(options.accountType)
+    ? reviewedSwapEntries(entries, options.sellChainId, getResolvedChainById(options.sellChainId, networksInfo))
+    : entries, [entries, options.sellChainId, options.accountType, options.rescueRecipient, networksInfo]);
   const [preparedBatchTx, setPreparedBatchTx] = useState<{
     to: string;
     data: string;

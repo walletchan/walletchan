@@ -21,7 +21,7 @@ developer-RPC swap boundary.
 final reviewed action while retaining swap/bridge metadata priority. It also
 checks symbol order and the three-icon limit for grouped Send entries.
 
-`swapReview.test.ts` exercises the submission gates with simulated time, RPC,
+`swapReview.test.ts` checks custom RPC changes while signing and exercises the submission gates with simulated time, RPC,
 signers and history failures. `hardwareSwap.test.ts` covers expiry during both
 device prompts and history writes for Ledger and Trezor.
 

@@ -16,6 +16,7 @@ type Props = Pick<SwapConfirmationProps,
   "chainId" | "isBatched" | "eip7702Delegate" | "onGasEstimates" |
   "onValidityChange" | "impactReview" | "onConfirm" | "isConfirmDisabled" | "onCancel"
 > & {
+  feeRpc?: React.ReactNode;
   accountType: Exclude<SwapConfirmationProps["accountType"], "safeBunker">;
   isNativeGasValid: boolean; isBridge: boolean; titleLabel: string;
   gasTransactions: Array<{ tx: { from: string; to: string; data: string; value: string; chainId: number }; label: string }>;
@@ -25,7 +26,7 @@ type Props = Pick<SwapConfirmationProps,
   setFeePaymentQuote: Dispatch<SetStateAction<FeePaymentQuoteSummary | null>>;
 };
 export function SwapConfirmationActions({
-  submissionError, transactions, refillDelegation, requestId, isSubmitting, repricing, onRefreshQuote, gasTransactions, fromAddress,
+  feeRpc, submissionError, transactions, refillDelegation, requestId, isSubmitting, repricing, onRefreshQuote, gasTransactions, fromAddress,
   accountId, accountType, chainId, isBatched, gasBatchedTx,
   eip7702Delegate, feePaymentToken, feePaymentQuote, setFeePaymentToken, setFeePaymentQuote,
   onGasEstimates, onValidityChange, impactReview, isBridge, onConfirm,
@@ -45,7 +46,7 @@ export function SwapConfirmationActions({
       </>}
       summary={accountType === "safe" ? undefined : <FeeFundingContext.Provider value={refill.funding}><SwapDecisionSummary
         requestId={requestId} disabled={isSubmitting} onRefreshQuote={onRefreshQuote}
-        transactions={gasTransactions}
+        feeRpc={feeRpc} transactions={gasTransactions}
         fromAddress={fromAddress}
         accountId={accountId}
         accountType={accountType}

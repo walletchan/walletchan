@@ -37,6 +37,10 @@ export const WALLETCHAN_API_BASE =
 export const FLASHBOTS_RESCUE_RELAY = "https://relay.flashbots.net";
 export const FLASHBOTS_SEPOLIA_RESCUE_RELAY = "https://relay-sepolia.flashbots.net";
 export const BNB_RESCUE_SIMULATION_RPC = "https://rpc.48.club";
+export const PRIVATE_SWAP_RPCS: Readonly<Partial<Record<number, string>>> = {
+  1: "https://rpc.flashbots.net",
+  56: BNB_RESCUE_SIMULATION_RPC,
+};
 export const BNB_RESCUE_BUILDER = "https://puissant-builder.48.club";
 export const PRIVATE_RESCUE_ROUTES: Readonly<Partial<Record<number, {
   relay: "flashbots" | "48club";

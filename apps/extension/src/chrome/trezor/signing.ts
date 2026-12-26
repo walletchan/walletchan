@@ -1,3 +1,4 @@
+import type { SwapRoute } from "@/constants/swapSubmission";
 import {
   createWalletClient,
   getAddress,
@@ -100,6 +101,7 @@ export async function signAndBroadcastTrezorTransaction(input: {
   account: TrezorAccount;
   tx: TransactionParams & { nonce: number };
   gasOverrides?: GasOverrides;
+  swapRoute?: SwapRoute;
   beforeBroadcast?: (prepared: {
     serializedTransaction: `0x${string}`;
     transactionHash: `0x${string}`;
@@ -151,7 +153,7 @@ export async function signAndBroadcastTrezorTransaction(input: {
     reconstructed,
     {
       chainId: input.tx.chainId,
-      supportsSyncSend: false,
+      swapRoute: input.swapRoute, supportsSyncSend: false,
     },
   );
   return { ...broadcast, signedGasLimit: serializable.gas };

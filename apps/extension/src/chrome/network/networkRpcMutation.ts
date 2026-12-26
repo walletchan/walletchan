@@ -41,9 +41,12 @@ export function builtInRpcUpdate(
   cleaned: NetworkEntry,
   input: unknown,
   rescueSubmission: unknown,
+  swapSubmission?: unknown,
 ): NetworkEntry {
   // Ordinary Settings edits cannot opt in or transfer the drawer's consent
   // to a different RPC. Only keep it for the exact same endpoint.
+  const swapUseRpc = swapSubmission === "rpc" ||
+    (swapSubmission === undefined && current.swapUseRpc && current.rpcUrl === cleaned.rpcUrl);
   const useRpc = rescueSubmission === "rpc" ||
     (rescueSubmission === undefined && current.rescueUseRpc && current.rpcUrl === cleaned.rpcUrl);
   const preference = (input as NetworkEntry)?.rpcOnly;
@@ -52,6 +55,7 @@ export function builtInRpcUpdate(
     chainId: current.chainId,
     ...(current.chainId === 1 && rpcOnly ? { rpcOnly: true } : {}),
     rpcUrl: cleaned.rpcUrl,
+    ...(swapUseRpc ? { swapUseRpc: true } : {}),
     ...(useRpc ? { rescueUseRpc: true } : {}),
     explorer: Object.prototype.hasOwnProperty.call(input, "explorer") ? cleaned.explorer : current.explorer,
     hidden: current.hidden,

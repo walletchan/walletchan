@@ -1,3 +1,4 @@
+import { PRIVATE_SWAP_RPCS } from "@/constants/externalUrls";
 import { useState } from "react";
 import { LockIcon, WarningTwoIcon } from "@chakra-ui/icons";
 import { Button, HStack, Tab, TabList, Tabs, Text, VStack, useModalContext } from "@chakra-ui/react";
@@ -6,11 +7,11 @@ import { RpcEndpointManager } from "@/components/Settings/RpcEndpointManager";
 import { useEditChainRpcEndpoints } from "@/components/Settings/useEditChainRpcEndpoints";
 import type { ResolvedChain } from "@/lib/chains";
 
-type Props = { chain: ResolvedChain; onSaved: () => void };
+type Props = { swap?: boolean; chain: ResolvedChain; onSaved: () => void };
 
-export function NetworkEndpoints({ chain, onSaved }: Props) {
+export function NetworkEndpoints({ chain, onSaved, swap }: Props) {
   const selectable = defaultRescueRelay(chain.chainId) !== "public";
-  const [custom, setCustom] = useState(selectable && !!chain.rescueUseRpc);
+  const [custom, setCustom] = useState(selectable && !!(swap ? chain.swapUseRpc : chain.rescueUseRpc));
   return (
     <VStack align="stretch" spacing={4}>
       {selectable && (
@@ -33,19 +34,19 @@ export function NetworkEndpoints({ chain, onSaved }: Props) {
           </TabList>
         </Tabs>
       )}
-      <EndpointForm key={String(custom)} chain={chain} onSaved={onSaved} custom={custom} />
+      <EndpointForm swap={swap} key={String(custom)} chain={chain} onSaved={onSaved} custom={custom} />
     </VStack>
   );
 }
 
-function EndpointForm({ chain, custom, onSaved }: Props & { custom: boolean }) {
+function EndpointForm({ chain, custom, onSaved, swap }: Props & { custom: boolean }) {
   // Keep the menu inside the drawer's focus scope and outside its scrollable body.
   const { dialogRef } = useModalContext();
   const relay = defaultRescueRelay(chain.chainId);
   const selectable = relay !== "public";
   const privateRoute = selectable && !custom;
   // A wallet-wide read endpoint is not consent to submit rescues there.
-  const [url, setUrl] = useState(custom && !chain.rescueUseRpc ? "" : chain.rpcUrl);
+  const [url, setUrl] = useState(custom && !swap && !chain.rescueUseRpc ? "" : chain.rpcUrl);
   const [edited, setEdited] = useState(false);
   const { rpcEndpoints, isHistoryLoading, persistence, select, add, update, remove } = useEditChainRpcEndpoints({
     isCustom: false,
@@ -61,7 +62,7 @@ function EndpointForm({ chain, custom, onSaved }: Props & { custom: boolean }) {
     },
   });
   const active = rpcEndpoints.find((endpoint) => endpoint.url === url);
-  const changed = edited || custom !== !!chain.rescueUseRpc;
+  const changed = edited || custom !== !!(swap ? chain.swapUseRpc : chain.rescueUseRpc);
   const loading = isHistoryLoading || persistence.isSaving;
   async function save() {
     const saved = persistence.requiresConfirmation
@@ -69,7 +70,7 @@ function EndpointForm({ chain, custom, onSaved }: Props & { custom: boolean }) {
       : await persistence.persist({
           rpcUrl: url,
           endpoints: rpcEndpoints,
-          rescueSubmission: custom ? "rpc" : "private",
+          [swap ? "swapSubmission" : "rescueSubmission"]: custom ? "rpc" : "private",
         });
     if (saved) onSaved();
   }
@@ -82,7 +83,7 @@ function EndpointForm({ chain, custom, onSaved }: Props & { custom: boolean }) {
             <Text fontWeight="600" fontSize="sm">{rescueRelayLabel(relay)}</Text>
           </HStack>
           <Text fontSize="sm" fontFamily="mono" overflowWrap="anywhere">
-            {privateRescueEndpoint(chain.chainId)}
+            {swap ? PRIVATE_SWAP_RPCS[chain.chainId] : privateRescueEndpoint(chain.chainId)}
           </Text>
           <Text color="fg.secondary" fontSize="sm">Transactions bypass the public mempool.</Text>
         </VStack>
@@ -104,7 +105,7 @@ function EndpointForm({ chain, custom, onSaved }: Props & { custom: boolean }) {
             {custom && (
               <HStack color="status.warning.emphasis" spacing={2}>
                 <WarningTwoIcon aria-hidden boxSize={4} />
-                <Text fontSize="sm">This bypasses {rescueRelayLabel(relay)}. Bots may see your transaction and move funds first.</Text>
+                <Text fontSize="sm">This bypasses {rescueRelayLabel(relay)}. {swap ? "Bots may see and front-run your swap." : "Bots may see your transaction and move funds first."}</Text>
               </HStack>
             )}
             {changed && (
@@ -129,7 +130,7 @@ function EndpointForm({ chain, custom, onSaved }: Props & { custom: boolean }) {
         </VStack>
       ) : active?.allowImpersonatedTransactions ? (
         <Text role="alert" color="status.warning.emphasis" fontSize="sm">
-          Choose an endpoint without impersonation for rescue.
+          Choose an endpoint without impersonation for {swap ? "swaps" : "rescue"}.
         </Text>
       ) : null}
     </VStack>
