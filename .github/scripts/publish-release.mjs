@@ -3,12 +3,28 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const execute = (command, args) => execFileSync(command, args, { encoding: "utf8" });
 
-export function publishRelease({ tag, notes, repository, cwd = process.cwd(), run = execute }) {
+// GitHub may mark a release immutable before its attestation is readable.
+async function verifyWithBackoff(verify, tag, commit, wait) {
+  const pending = `no attestations for tag ${tag} (sha1:${commit})`;
+  for (const seconds of [5, 10, 20, 40, 60, 60]) {
+    try {
+      return verify();
+    } catch (error) {
+      if (error.stderr?.trim() !== pending) throw error;
+      console.log(`Waiting ${seconds}s for the GitHub attestation for ${tag}`);
+      await wait(seconds * 1000);
+    }
+  }
+  verify(); // Surface the final CLI error if GitHub still has no attestation.
+}
+
+export async function publishRelease({ tag, notes, repository, cwd = process.cwd(), run = execute, wait = sleep }) {
   if (!/^v\d+\.\d+\.\d+$/.test(tag ?? "")) throw new Error("Expected a vX.Y.Z release tag");
   if (repository !== "walletchan/walletchan") throw new Error("Unexpected release repository");
   const gh = (...args) => run("gh", [...args, "--repo", repository]);
@@ -80,13 +96,14 @@ export function publishRelease({ tag, notes, repository, cwd = process.cwd(), ru
     if (api(`releases/tags/${tag}`).immutable !== true) {
       throw new Error("Published release is not immutable; check repository release settings");
     }
-    gh("release", "verify", tag);
-    for (const name of names) gh("release", "verify-asset", tag, path.join(downloaded, name));
+    const verify = (...args) => verifyWithBackoff(() => gh("release", ...args), tag, commit, wait);
+    await verify("verify", tag);
+    for (const name of names) await verify("verify-asset", tag, path.join(downloaded, name));
   } finally {
     rmSync(downloaded, { recursive: true, force: true });
   }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  publishRelease({ tag: process.argv[2], notes: process.argv[3], repository: process.env.GITHUB_REPOSITORY });
+  await publishRelease({ tag: process.argv[2], notes: process.argv[3], repository: process.env.GITHUB_REPOSITORY });
 }
