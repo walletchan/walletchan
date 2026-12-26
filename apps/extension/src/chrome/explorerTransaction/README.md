@@ -3,6 +3,9 @@
 This domain owns the transaction decoder (enabled by default) embedded in the native Input
 Data section of configured block-explorer transaction pages.
 
+- `addressLabels.ts` independently decorates addresses on allowlisted pages
+  unless disabled. Sites can detect matches. No page message exposes names.
+- `addressPlacement.ts` locates the address summary tags and checks badge link destinations.
 - `inputData.ts` locates the Etherscan Input Data column or the Blockscout
   Raw input snippet inside the expandable details grid.
 - `injection.ts` recognizes top-frame `/tx/<hash>` pages, inserts an isolated

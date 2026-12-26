@@ -345,3 +345,19 @@ export const KNOWN_CHAIN_URLS = {
   11155420: { rpc: "https://sepolia.optimism.io", explorer: "https://optimism-sepolia.blockscout.com" },
 } as const;
 // END GENERATED KNOWN CHAIN URLS
+
+// Allowed destinations for local labels. Never derive these from custom RPC settings.
+export const EXPLORER_LABEL_ORIGINS = new Set<string>([
+  ...BLOCKSCOUT_TRANSACTION_ORIGINS.keys(),
+  BUILT_IN_CHAIN_URLS[4663].explorer,
+  ...([10200, 11142220, 11155420] as const)
+    .map((id) => new URL(KNOWN_CHAIN_URLS[id].explorer).origin),
+  ...([1, 42161, 8453, 80094, 56, 999, 59144, 5000, 10, 4326, 143, 9745,
+    137, 534352, 146, 130, 480, 11155111, 560048, 421614, 43113, 84532,
+    97, 59141, 11155420, 6343, 919, 9746, 80002, 534351, 1301, 4801] as const)
+    .map((id) => BUILT_IN_CHAIN_URLS[id].explorer),
+  ...([100, 42170, 42220, 747474, 14601, 737373] as const)
+    .map((id) => KNOWN_CHAIN_URLS[id].explorer),
+  "https://snowscan.xyz",
+  "https://blastscan.io",
+]);

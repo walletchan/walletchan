@@ -329,7 +329,7 @@ function Settings({
 
     const accountSearchMatch = ["accounts", "wallet", "address", "import", "reorder", "manage"]
       .some((keyword) => keyword.includes(trimmedQuery.toLowerCase()));
-    const explorerSearchMatch = ["explorer", "etherscan", "basescan", "transaction", "decode"]
+    const explorerSearchMatch = ["explorer", "etherscan", "basescan", "transaction", "decode", "labels"]
       .some((keyword) => keyword.includes(trimmedQuery.toLowerCase()));
     const searchRows = [accountSearchMatch ? accountsRow : null, explorerSearchMatch ? explorerRow : null, ...matches
       .map((entry) => renderRootLeaf(entry.id))

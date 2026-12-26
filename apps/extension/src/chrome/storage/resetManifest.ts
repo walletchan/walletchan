@@ -25,6 +25,7 @@ export const WALLET_LOCAL_STORAGE_KEYS = [
   "safeProposals",
   "safeSyncState",
   "addressContacts",
+  "explorerAddressLabelsEnabled",
   "seedGroups",
   "txHistory",
   "historyNftMetadataCache",

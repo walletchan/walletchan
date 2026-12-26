@@ -27,6 +27,22 @@ Transaction calldata is decoded using the eth.sh API:
 - **Parameter display**: Color-coded by type (addresses=blue with labels, numbers=gold, bools=green/red, bytes=muted)
 - **Fallback**: Raw hex if decode fails or for contract deployments (no `to` address)
 
+### Explorer address labels
+
+Settings → Enhance Block Explorers → Address book labels is a separate
+device-local preference, enabled by default. On allowlisted Etherscan and Blockscout origins, including same-origin tables,
+the isolated content script matches address and token links and address
+headings against saved contacts, then account display names, then complete
+cached Ethereum profile names for wallet accounts only. Blockscout address
+entities provide the full hash even when a row shows only a public name.
+Blockscout keeps the badge beside the full address before Copy. Etherscan
+places it after the native tags. Linked rows reuse the address
+destination for the badge and skip icon-only shortcuts and tab counts.
+The script observes
+page and storage changes without RPC or public label lookups. Closed shadow
+roots keep names out of page markup, but sites can infer membership from
+the inserted badges. The switch applies even while locked.
+
 ### Block Explorer Transaction Decoder
 
 The all-sites `inject.js` content script recognizes top-frame `/tx/<hash>`
