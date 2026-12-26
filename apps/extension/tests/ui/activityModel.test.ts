@@ -1,4 +1,4 @@
-import { searchActivityPage, transactionMatcher } from "../../src/components/Activity/activitySearch";
+import { activityDateRange, searchActivityPage, transactionMatcher } from "../../src/components/Activity/activitySearch";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -575,4 +575,25 @@ test("Activity scans older pages and resumes after the last match without losing
     current = false;
     return read(cursor);
   }, null, () => assert.fail("obsolete page was searched"), () => current, 3), null);
+});
+
+test("Activity date bounds include the entire local day and support either endpoint", () => {
+  const start = new Date(2026, 2, 8).getTime();
+  const next = new Date(2026, 2, 9).getTime();
+  const day = activityDateRange("2026-03-08", "2026-03-08")!;
+  assert.deepEqual([start - 1, start, next - 1, next].map(day.includes), [false, true, true, false]);
+  assert.ok(activityDateRange("", "2026-03-08")!.includes(start - 1));
+  assert.ok(activityDateRange("2026-03-08", "")!.includes(next));
+  assert.equal(activityDateRange("", ""), null);
+});
+
+test("Activity seeks to the end date and stops once pages pass the start date", async () => {
+  const day = activityDateRange("2026-07-08", "2026-07-08")!;
+  const row = transaction({ createdAt: day.start });
+  const page = await searchActivityPage(async cursor => {
+    assert.deepEqual(cursor, { createdAt: new Date(2026, 6, 9).getTime(), id: "" });
+    return { items: [row, transaction({ createdAt: day.start - 1 })], hasMore: true,
+      nextCursor: { createdAt: day.start - 1, id: "older" } };
+  }, null, tx => day.includes(tx.createdAt), () => true, 30, day);
+  assert.deepEqual(page, { items: [row], hasMore: false, nextCursor: null });
 });

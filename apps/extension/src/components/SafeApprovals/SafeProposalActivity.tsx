@@ -1,4 +1,4 @@
-import { ActivitySearchContext } from "../Activity/activitySearchContext";
+import { ActivityDateContext, ActivitySearchContext } from "../Activity/activitySearchContext";
 import { activityMatcher } from "../Activity/activitySearch";
 import { getSafeProposalPresentation } from "./safeProposalPresentation";
 import { Box } from "@chakra-ui/react";
@@ -76,11 +76,13 @@ export function SafeProposalActivity({
   );
 
   const query = useContext(ActivitySearchContext);
+  const dateRange = useContext(ActivityDateContext);
   const displayRecords = useMemo(() => {
-    if (!query) return visible.slice(0, 20);
+    const dated = dateRange ? visible.filter(row => dateRange.includes(getSafeActivityTimestamp(row))) : visible;
+    if (!query) return dated.slice(0, 20);
     const matches = activityMatcher(query);
     const chains = new Map(getResolvedChains(networksInfo).map(chain => [chain.chainId, chain]));
-    return visible.filter(proposal => {
+    return dated.filter(proposal => {
       const chain = chains.get(proposal.chainId);
       const row = getSafeProposalPresentation(proposal, {
         addressLabels, nativeSymbol: chain?.nativeCurrency.symbol, nativeDecimals: chain?.nativeCurrency.decimals,
@@ -92,7 +94,7 @@ export function SafeProposalActivity({
         "Nonce #" + proposal.transaction.nonce, ...proposal.calls.map(call => call.to),
       ]);
     }).slice(0, 20);
-  }, [visible, query, networksInfo, addressLabels, formatOrigin]);
+  }, [visible, dateRange, query, networksInfo, addressLabels, formatOrigin]);
   const dateGroups = useMemo(
     () => groupActivityByDate(displayRecords.map((proposal) => ({
       ...proposal, createdAt: getSafeActivityTimestamp(proposal),

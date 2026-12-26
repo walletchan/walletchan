@@ -56,8 +56,13 @@ export async function searchActivityPage(
   matches: (tx: CompletedTransaction) => boolean,
   isCurrent: () => boolean,
   limit: number,
+  range?: ActivityDateRange | null,
 ): Promise<TxHistoryPage | null> {
   const items: CompletedTransaction[] = [];
+  // History is descending by [createdAt, id]. Seek just past the final local day.
+  if (!cursor && range && Number.isFinite(range.end) && range.end >= 0) {
+    cursor = { createdAt: range.end + 1, id: "" };
+  }
   while (isCurrent()) {
     const page = await read(cursor);
     if (!isCurrent()) return null;
@@ -69,8 +74,19 @@ export async function searchActivityPage(
       }
       items.push(tx);
     }
-    if (!page.hasMore || !page.nextCursor) return { items, hasMore: false, nextCursor: null };
+    if (!page.hasMore || !page.nextCursor || (range && page.nextCursor.createdAt < range.start)) {
+      return { items, hasMore: false, nextCursor: null };
+    }
     cursor = page.nextCursor;
   }
   return null;
+}
+
+export type ActivityDateRange = NonNullable<ReturnType<typeof activityDateRange>>;
+
+export function activityDateRange(from: string, through: string) {
+  if (!from && !through) return null;
+  const start = from ? new Date(`${from}T00:00:00`).getTime() : -Infinity;
+  const end = through ? new Date(`${through}T23:59:59.999`).getTime() : Infinity;
+  return { start, end, includes: (timestamp: number) => timestamp >= start && timestamp <= end };
 }

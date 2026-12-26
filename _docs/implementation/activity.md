@@ -53,7 +53,10 @@ Activity search runs locally within the selected account, network and view.
 All query words must match the same row, across fields including the displayed
 action, site, tokens, network, status, addresses, hash and full note. The list
 shows skeleton rows while it scans compact history pages for the next set of
-matches. Changing the query discards outstanding results.
+matches. Changing the query or dates discards outstanding results.
+Public transactions and Safe proposals use their displayed local day for
+inclusive From and Through filters. Either bound can be omitted. The range
+resets when leaving Activity and does not filter signatures.
 
 Grouped Send entries share a stack of up to three token logos across Activity and
 transaction details. The Activity subtitle and summary list token symbols

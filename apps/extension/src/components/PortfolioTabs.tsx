@@ -1,4 +1,5 @@
 import { OverflowMenuIcon as PortfolioMenuIcon } from "@/components/ui";
+import { ActivityDateFields, ActivityDateToggle } from "./Activity/ActivityDates";
 import { ActivityViewMenu } from "@/components/SignatureHistory/ActivityViewMenu";
 import { useActivityView } from "@/components/SignatureHistory/useActivityView";
 import {
@@ -108,7 +109,7 @@ export default function PortfolioTabs({ address, activeAccount, accounts = EMPTY
     onChainFilterChange?.(filterChainId);
   }, [filterChainId, onChainFilterChange]);
   const [hasSupplementalActivity, setHasSupplementalActivity] = useState(false);
-  const [activityQuery, setActivityQuery] = useState<string | null>(null);
+  const showDates = tabIndex === 2 && activity.view === "transactions";
   const [assetSearchQuery, setAssetSearchQuery] = useState<string | null>(null);
   const { unifyBalances, setUnifyBalances } = useUnifyPortfolioBalances();
   const { followDappNetwork, setFollowDappNetwork } = useFollowDappNetwork();
@@ -212,7 +213,8 @@ export default function PortfolioTabs({ address, activeAccount, accounts = EMPTY
   // The greater trigger is the parent's most recent explicit tab request.
   useEffect(() => {
     if (activityTabTrigger > holdingsTabTrigger) {
-      setActivityQuery(null);
+      activity.setQuery(null);
+      activity.setDates(null);
       // An automatic switch must not replay a prior manual Activity offset.
       tabScrollPositionsRef.current.set(2, 0);
       selectTab(2);
@@ -227,7 +229,6 @@ export default function PortfolioTabs({ address, activeAccount, accounts = EMPTY
 
   useEffect(() => {
     if (tabIndex !== 0) setAssetSearchQuery(null);
-    if (tabIndex !== 2) setActivityQuery(null);
   }, [tabIndex]);
 
   // Listen for balance-relevant tx updates from background and auto-refresh
@@ -262,11 +263,7 @@ export default function PortfolioTabs({ address, activeAccount, accounts = EMPTY
       const shouldRefreshBalances =
         !changedKeys ||
         changedKeys.some((key) =>
-          [
-            "status",
-            "txHash",
-            "completedAt",
-          ].includes(key),
+          ["status", "txHash", "completedAt"].includes(key),
         );
       if (!shouldRefreshBalances) return;
 
@@ -300,9 +297,10 @@ export default function PortfolioTabs({ address, activeAccount, accounts = EMPTY
         chainTotals={holdingsState?.hideValue ? undefined : holdingsState?.chainTotals}
         onSelect={selectPortfolioChain}
         search={tabIndex === 2 ? "activity" : tabIndex === 0 && holdingsState ? "assets" : undefined}
-        query={tabIndex === 2 ? activityQuery : assetSearchQuery}
-        onQuery={tabIndex === 2 ? setActivityQuery : setAssetSearchQuery}
+        query={tabIndex === 2 ? activity.query : assetSearchQuery}
+        onQuery={tabIndex === 2 ? activity.setQuery : setAssetSearchQuery}
       >
+        {showDates && <ActivityDateToggle dates={activity.dates} onChange={activity.setDates} />}
         {tabIndex === 2 && <ActivityViewMenu view={activity.view} onChange={activity.setView} />}
         {tabIndex < 2 && holdingsState && (
           <IconButton
@@ -318,6 +316,7 @@ export default function PortfolioTabs({ address, activeAccount, accounts = EMPTY
           />
         )}
       </PortfolioFilters>
+      {showDates && <ActivityDateFields dates={activity.dates} onChange={activity.setDates} />}
 
       {holdingsState?.apiUnavailable && tabIndex < 2 && (
         <HStack
@@ -484,8 +483,9 @@ export default function PortfolioTabs({ address, activeAccount, accounts = EMPTY
           >
             <Profiler id="portfolio-activity" onRender={logPortfolioProfiler}>
               <ActivityHistory
-                searchQuery={activityQuery?.trim() ?? ""}
+                searchQuery={activity.query?.trim() ?? ""}
                 view={activity.view}
+                dateRange={activity.dateRange}
                 supplement={activitySupplement?.(filterChainId, setHasSupplementalActivity)}
                 maxItems={10}
                 address={address}

@@ -1,4 +1,4 @@
-import { ActivitySearchContext } from "./activitySearchContext";
+import { ActivityDateContext, ActivitySearchContext } from "./activitySearchContext";
 import { transactionMatcher, searchActivityPage } from "./activitySearch";
 import { Box, Button, HStack, Spinner, Text } from "@chakra-ui/react";
 import { Fragment, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -127,8 +127,12 @@ function TxStatusList({
 
   const search = useContext(ActivitySearchContext);
   const query = isActive ? search : "";
-  const matches = useMemo(() => query ? transactionMatcher(query, addressLabels, formatOrigin) : null,
-    [query, addressLabels, formatOrigin]);
+  const dateRange = useContext(ActivityDateContext);
+  const matches = useMemo(() => {
+    const text = query ? transactionMatcher(query, addressLabels, formatOrigin) : null;
+    if (!dateRange) return text;
+    return (tx: CompletedTransaction) => dateRange.includes(tx.createdAt) && (!text || text(tx));
+  }, [query, dateRange, addressLabels, formatOrigin]);
 
   const requestPage = useCallback(
     async (nextCursor: TxHistoryCursor | null, append: boolean) => {
@@ -144,7 +148,7 @@ function TxStatusList({
           limit: matches ? 100 : hideHeader || scope === "private" ? PAGE_SIZE : maxItems,
         });
         const page = matches
-          ? await searchActivityPage(read, nextCursor, matches, () => generation === requestGeneration.current, PAGE_SIZE)
+          ? await searchActivityPage(read, nextCursor, matches, () => generation === requestGeneration.current, PAGE_SIZE, dateRange)
           : await read(nextCursor);
         if (!page || generation !== requestGeneration.current) return;
         setHistory((current) => append ? mergeHistory(current, page.items) : page.items);
@@ -160,7 +164,7 @@ function TxStatusList({
         }
       }
     },
-    [address, filterChainId, hideHeader, maxItems, scope, matches],
+    [address, filterChainId, hideHeader, maxItems, scope, matches, dateRange],
   );
 
   useEffect(() => {
@@ -297,7 +301,9 @@ function TxStatusList({
   );
 
   const submitting = useContext(SubmittingBatch);
-  const preparing = !query && scope === "public" && preparingBatch(submitting, address, filterChainId, history);
+  const preparing = !query && scope === "public" && submitting &&
+    (!dateRange || dateRange.includes(submitting.createdAt)) &&
+    preparingBatch(submitting, address, filterChainId, history);
 
   if (!preparing && loading && (query || entries.length === 0)) {
     return (
@@ -315,9 +321,9 @@ function TxStatusList({
       <Box pt={hideCard ? 0 : 4}>
         <EmptyState minH="152px">
           <EmptyStateHeader>
-            <EmptyStateTitle>{error ? "Activity unavailable" : query ? "No matching activity" : "No activity yet"}</EmptyStateTitle>
+            <EmptyStateTitle>{error ? "Activity unavailable" : matches ? "No matching activity" : "No activity yet"}</EmptyStateTitle>
             <EmptyStateDescription>
-              {error || (query ? "Try another site, token, network or note." : scope === "private"
+              {error || (dateRange ? "Try another date range or clear the date filter." : query ? "Try another site, token, network or note." : scope === "private"
                 ? "Shield and Unshield activity will appear here."
                 : "Transactions from this account will appear here.")}
             </EmptyStateDescription>
