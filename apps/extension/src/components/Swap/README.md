@@ -6,6 +6,8 @@ feature-local hooks below. Keep it free of RPC/storage implementations.
 
 ## Form and presentation
 
+- `nativeSwapToken.ts` seeds the chart shortcut and token picker from the selected network before balances load.
+- `ChartSwapBanner.tsx` watches the active tab on public Home. `chartSuggestionCache.ts` holds the last display result in session memory. `chartSwap.ts` resolves token metadata for the native swap entry shared with Buy WCHAN.
 - `SwapSubmissionRoute.tsx` puts the shared Rescue RPC drawer trigger beside the network and gas fee in the sticky footer for eligible swaps. Other reviews keep the network in the overview.
 
 - `MinimumReceived.tsx` shares the quote disclosure between swap and bridge.

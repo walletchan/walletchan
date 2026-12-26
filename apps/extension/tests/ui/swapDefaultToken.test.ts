@@ -7,6 +7,7 @@ import {
   matchesSwapAsset,
   pickDefaultSwapSellToken,
   resolveInitialSwapChainId,
+  formatOutputAmount,
 } from "../../src/components/Swap/swapViewUtils";
 
 const token = (
@@ -111,4 +112,32 @@ test("Swap skips ineligible, missing and empty pins before falling back to portf
   assert.equal(pickDefaultSwapSellToken(holdings, undefined, eligible, [...pins, 8453]), holdings[3]);
   assert.equal(pickDefaultSwapSellToken(holdings, undefined, eligible, pins), holdings[0]);
   assert.equal(pickDefaultSwapSellToken(holdings, 1, eligible, [8453]), holdings[0]);
+});
+
+test("receive estimates group whole digits without losing fractional precision", () => {
+  assert.equal(formatOutputAmount("1234567056288", 6), "1,234,567.056288");
+  assert.equal(formatOutputAmount("1000", 0), "1,000");
+  assert.equal(formatOutputAmount("999999999", 6), "999.999999");
+  assert.equal(formatOutputAmount("1", 18), "< 0.000001");
+});
+
+test("chart swaps start with the selected native asset before holdings arrive", async () => {
+  const { nativeSwapToken } = await import("../../src/components/Swap/nativeSwapToken");
+  for (const [id, symbol, name] of [
+    [56, "BNB", "BNB"], [999, "HYPE", "HYPE"], [143, "MON", "Monad"], [137, "POL", "POL"],
+    [1, "ETH", "Ether"], [8453, "ETH", "Ether"], [4663, "ETH", "Ether"],
+    [42161, "ETH", "Ether"], [57073, "ETH", "Ether"],
+  ] as const) {
+    const sell = nativeSwapToken(id, undefined);
+    assert.ok(sell, String(id));
+    assert.equal(sell.symbol, symbol);
+    assert.equal(sell.name, name);
+    assert.equal(sell.chainId, id);
+    assert.equal(sell.contractAddress, "native");
+    assert.equal(sell.balance, "0");
+    assert.equal(sell.decimals, 18);
+    assert.ok(sell.logoUrl);
+    if (symbol !== "ETH") assert.doesNotMatch(sell.logoUrl, /ethereum/i);
+  }
+  assert.equal(nativeSwapToken(99999999, undefined), null);
 });

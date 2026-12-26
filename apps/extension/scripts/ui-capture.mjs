@@ -46,6 +46,7 @@ async function inspect(page, item, output) {
   if (["send", "swap", "swap-review"].includes(item.id)) {
     const icon = page.locator('img[alt="USDC"], button:has-text("USDC") img[alt=""][src^="data:image/png;"]');
     await expect(icon.first()).toBeVisible();
+    await expect(icon.first()).toHaveCSS("background-image", /radial-gradient\(.*rgb\(255, 255, 255\).*100% - 1px/);
   }
   await page.screenshot({ path: output, animations: "disabled" });
   const action = {

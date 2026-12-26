@@ -1,3 +1,4 @@
+import { tokenLogoStyle } from "@/components/shared/tokenLogoStyle";
 import { swapFeeRpc, SwapNetworkRow } from "./SwapSubmissionRoute";
 import { reviewedRate } from "./quotedFee";
 import { ReviewedWalletFee } from "./ReviewedWalletFee";
@@ -272,7 +273,7 @@ function SwapConfirmation({
                 src={sellLogoSrc}
                 alt={sellToken.symbol}
                 boxSize="32px"
-                borderRadius="full"
+                sx={tokenLogoStyle}
                 flexShrink={0}
                 fallback={sellFallback}
               />
@@ -333,7 +334,7 @@ function SwapConfirmation({
                 src={buyLogoSrc}
                 alt={buyTokenInfo.symbol}
                 boxSize="32px"
-                borderRadius="full"
+                sx={tokenLogoStyle}
                 flexShrink={0}
                 fallback={buyFallback}
               />

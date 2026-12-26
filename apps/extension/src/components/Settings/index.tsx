@@ -1,3 +1,4 @@
+import { SwapSuggestionsSettings } from "./SwapSuggestionsSettings";
 import { GasTankSettings } from "../GasTank/GasTankSettings";
 import ActivityExportSettings from "@/components/SignatureHistory/ActivityExportSettings";
 import { useState, useEffect, useRef, memo } from "react";
@@ -259,6 +260,8 @@ function Settings({
         onBack={() => returnFromLeaf("clearSigning")}
       />
     );
+  } else if (tab === "swapSuggestions") {
+    body = <SwapSuggestionsSettings onBack={() => returnFromLeaf("swapSuggestions")} />;
   } else if (tab === "ensBrowsing") {
     body = <EnsBrowsingSettings onBack={() => setTab("main")} />;
   } else if (tab === "security") {
@@ -312,6 +315,7 @@ function Settings({
       />,
       renderRootLeaf("gasTank"),
       explorerRow,
+      renderRootLeaf("swapSuggestions"),
       renderRootLeaf("ensBrowsing"),
       <SettingsRow
         key="data"

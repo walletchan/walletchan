@@ -7,6 +7,7 @@
   changes the active account.
 - `ClearChatHistoryDialog.tsx` owns the root-level chat-history confirmation
   dialog while the Settings router retains the action state and deletion effect.
+- `SwapSuggestionsSettings.tsx` shares the default-on chart preference with Home through `useChartSuggestions`.
 - `ExplorerEnhancementsSettings.tsx` owns the **Enhance Block Explorers**
   destination after Security, with synced decoding and device-local address labels.
   `ExplorerPreviews.tsx` shows each switch state using local examples.

@@ -140,3 +140,10 @@ export const DatabaseIcon = (props: any) => (
     <path d="M3 11v6c0 1.66 4.03 3 9 3s9-1.34 9-3v-6" />
   </Icon>
 );
+
+export const ChartIcon = (props: any) => (
+  <Icon {...lucideProps} {...props}>
+    <path d="M3 3v16a2 2 0 0 0 2 2h16" />
+    <path d="m7 14 4-5 4 3 6-8" />
+  </Icon>
+);

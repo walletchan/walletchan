@@ -1,3 +1,4 @@
+import { tokenLogoStyle } from "@/components/shared/tokenLogoStyle";
 import {
   Flex,
   HStack,
@@ -82,7 +83,7 @@ function PositionAssetLine({
         >
           {logoSrc && logoSrc !== INERT_IMAGE_SRC ? (
             <Image
-              src={logoSrc}
+              src={logoSrc} sx={tokenLogoStyle}
               alt=""
               boxSize="18px"
               fallback={

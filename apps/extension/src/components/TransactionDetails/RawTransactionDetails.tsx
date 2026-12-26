@@ -1,3 +1,4 @@
+import { tokenLogoStyle } from "@/components/shared/tokenLogoStyle";
 import {
   Badge,
   Box,
@@ -90,7 +91,7 @@ export default function RawTransactionDetails({
                 src={resolveLogo(tx.transferMeta.tokenLogo)}
                 alt=""
                 boxSize="18px"
-                borderRadius="full"
+                sx={tokenLogoStyle}
               />
             )}
             <Text color="fg.primary" fontSize="xs" fontWeight="700">

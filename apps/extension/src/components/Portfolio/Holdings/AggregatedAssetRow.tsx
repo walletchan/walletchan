@@ -1,3 +1,4 @@
+import { tokenLogoStyle } from "@/components/shared/tokenLogoStyle";
 import { useState } from "react";
 import { Box, Collapse, Flex, Image, Text } from "@chakra-ui/react";
 import { ChevronDownIcon } from "@chakra-ui/icons";
@@ -95,7 +96,7 @@ export function AggregatedAssetRow({
                 src={resolveLogo(logoUrl)}
                 alt=""
                 boxSize="28px"
-                borderRadius="full"
+                sx={tokenLogoStyle}
               />
             ) : (
               <Text fontSize="2xs" fontWeight={700} color="fg.secondary">

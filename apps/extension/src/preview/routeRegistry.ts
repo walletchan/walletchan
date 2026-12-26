@@ -33,6 +33,7 @@ export const PREVIEW_ROUTE_REGISTRY: Record<
     defaultScenario: "default",
     scenarios: [
       "gas-tank",
+      "chart-swap",
       "backup-pending",
       "default",
       "portfolio-loading",

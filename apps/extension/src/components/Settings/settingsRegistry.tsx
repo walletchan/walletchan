@@ -1,3 +1,4 @@
+import { chartSites } from "@/lib/chartRoute";
 import { Fuel } from "../GasTank/TankOverview";
 import { DATA_SETTINGS_ENTRIES, renderDataSettingsRow } from "./dataSettingsRegistry";
 import { Badge } from "@chakra-ui/react";
@@ -7,6 +8,7 @@ import { SettingsRow } from "./SettingsRow";
 import { PrivacyRecoverySettingsRow } from "./PrivacyRecoverySettingsRow";
 import {
   PaletteIcon,
+  ChartIcon,
   LockIcon,
   AgentIcon,
   FingerprintIcon,
@@ -17,6 +19,14 @@ import {
 } from "./icons";
 import type { LeafEntry, LeafId, RowContext } from "./types";
 export type { LeafEntry, LeafId, LeafGroup, RowContext, ActionLeafId, NavigableLeafId } from "./types";
+
+const swapSuggestions = {
+  id: "swapSuggestions",
+  title: "Swap suggestions",
+  subtitle: "Prompt to swap on supported charting sites",
+  keywords: [...Object.keys(chartSites), ...Object.values(chartSites)],
+  group: null,
+} satisfies LeafEntry;
 
 export const LEAF_ENTRIES: readonly LeafEntry[] = [
   {
@@ -92,6 +102,7 @@ export const LEAF_ENTRIES: readonly LeafEntry[] = [
     keywords: ["chain", "rpc", "network", "endpoint", "node"],
     group: null,
   },
+  swapSuggestions,
   {
     id: "ensBrowsing",
     title: "WalletChan Browser",
@@ -298,6 +309,13 @@ export function renderLeafRow(id: LeafId, ctx: RowContext) {
           showChevron
           onClick={() => ctx.onNavigate(id)}
         />
+      );
+
+    case "swapSuggestions":
+      return (
+        <SettingsRow key={id} title={swapSuggestions.title} subtitle={swapSuggestions.subtitle}
+          icon={<ChartIcon boxSize={5} />} iconBg="accent.primary" iconColor="accentFg.primary"
+          showChevron onClick={() => ctx.onNavigate(id)} />
       );
 
     case "ensBrowsing":

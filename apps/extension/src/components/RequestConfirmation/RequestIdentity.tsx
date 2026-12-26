@@ -1,3 +1,4 @@
+import { tokenLogoStyle } from "@/components/shared/tokenLogoStyle";
 import { browserFaviconForHostname } from "@/lib/browserFavicon";
 import { ExternalLinkIcon } from "@chakra-ui/icons";
 import { Box, HStack, Image, Text, VStack } from "@chakra-ui/react";
@@ -83,6 +84,7 @@ export function RequestIdentity({
         ) : displayFavicon || displayFaviconFallback ? (
           <SafeImage
             src={displayFavicon || undefined}
+            sx={!originHostname && origin.startsWith("Send ") ? tokenLogoStyle : undefined}
             fallbackSrc={displayFaviconFallback}
             alt=""
             boxSize={compact ? "18px" : "22px"}

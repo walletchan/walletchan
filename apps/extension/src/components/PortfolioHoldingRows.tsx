@@ -1,3 +1,4 @@
+import { tokenLogoStyle } from "@/components/shared/tokenLogoStyle";
 import { useRef, useState } from "react";
 import {
   Box,
@@ -87,7 +88,7 @@ export function TokenIdentity({ token, chainName, resolveLogo, unified }: TokenI
             src={resolveLogo(token.logoUrl)}
             alt=""
             boxSize="28px"
-            borderRadius="full"
+            sx={tokenLogoStyle}
             fallback={
               <Text fontSize="2xs" fontWeight={700} color="fg.secondary">
                 {token.symbol.slice(0, 3)}
@@ -223,7 +224,7 @@ export function PortfolioTokenRow({
             src={resolveLogo(token.logoUrl)}
             alt=""
             boxSize="32px"
-            borderRadius="full"
+            sx={tokenLogoStyle}
           />
         ) : (
           <Text fontSize="2xs" fontWeight="700" color="fg.secondary">

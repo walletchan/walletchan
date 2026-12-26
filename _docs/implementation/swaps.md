@@ -1,5 +1,30 @@
 # Swap and bridge requests
 
+### Chart suggestions
+
+Public Home checks the active tab against `lib/chartRoute.ts` when synced
+`chartSwapSuggestions` is enabled (default). Pool pages use the isolated
+content script to find a unique token explorer link labelled with the chart
+symbol. DEXTools pair and slug pages use only the chart header logo path
+to identify the chain and token, rejecting conflicting matches and pool IDs.
+CoinGecko uses the first supported contract row with a matching full address.
+CoinMarketCap uses its explorer chip, excluding migration notices. CMC DEX
+token URLs provide the chain and contract directly.
+Page data is untrusted. On identified networks the wallet checks code and
+searches the catalog concurrently, requiring code before accepting the result.
+Ambiguous URLs check enabled Ethereum, Base, Robinhood and BNB Chain RPCs
+in parallel. Only if none match, a second parallel group checks Arbitrum,
+HyperEVM, Monad, Ink and Polygon. Each group searches
+the catalog only where code exists.
+Only the contract goes to RPCs. The swap catalog supplies metadata with
+symbol and decimals reads as fallback. Multiple matches within a group suppress the prompt.
+Reopening the same tab and URL during the session can show the last suggestion
+after rechecking page identity, including pool metadata and eligible RPCs.
+A live lookup always runs. An early click waits for matching chain, address
+and symbol. Navigation or dismissal invalidates pending work.
+Swap opens the native pair with no amount or authorization. Dismissal lasts
+for the current wallet surface and chart.
+
 ### Private swap submission
 
 For same-chain swaps paid in native gas, WalletChan defaults to Flashbots

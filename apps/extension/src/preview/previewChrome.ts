@@ -1,3 +1,4 @@
+import { previewTab, previewConnection } from "./homePreviewFixtures";
 import { previewWithdrawal, seedTankHistory, startTankRefill } from "./gasTankActivity";
 import { indexTokens, searchTokens } from "@/chrome/swap/tokenSearch";
 import { previewSignatureHistory } from "./signatureHistoryFixtures";
@@ -289,7 +290,7 @@ export function responseForPreviewMessage(
     case "getPendingDappConnectionRequests":
       return [];
     case "getDappConnectionContext":
-      return { success: true };
+      return previewConnection(scenario, activePreviewAccount(environment).id);
     case "getPendingTxRequests":
       return environment.pendingTxRequests;
     case "getPendingSignatureRequests":
@@ -974,12 +975,7 @@ export function createPreviewChrome(
   const runtimeMessageListeners = new Set<(...args: unknown[]) => void>();
   const schedule = options.schedule ?? ((callback) => queueMicrotask(callback));
   const logger = options.logger ?? console;
-  const activeTab = {
-    id: 1,
-    url: "https://app.uniswap.org/swap",
-    active: true,
-    windowId: 1,
-  };
+  const activeTab = previewTab(environment.parsed.state.scenario);
 
   const shouldHoldRuntimeResponse = (message: any): boolean => {
     const { route, scenario } = environment.parsed.state;

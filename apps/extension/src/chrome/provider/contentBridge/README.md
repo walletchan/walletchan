@@ -7,6 +7,8 @@ and extension runtime/storage messages.
 - `initialization.ts` injects the manifest-built inpage script and publishes the
   connected-site-scoped initial account. Unconnected sites start on mainnet; already-connected sites
   still initialize from shared saved `chrome.storage.sync.chainName`.
+- `marketToken.ts` resolves CoinGecko contract rows and CoinMarketCap explorer chips.
+- `chartToken.ts` reads token explorer links and DEXTools chart header logo paths only for a top-frame extension request matching the current chart URL. It never posts to the page.
 - `runtimeForwarding.ts` forwards only account/chain/revocation events and never
   leaks configured RPC URLs or unrelated wallet activity.
 - `pageRouter.ts` dispatches accepted page messages to focused account/chain,

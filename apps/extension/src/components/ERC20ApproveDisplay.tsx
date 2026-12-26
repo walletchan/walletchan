@@ -1,7 +1,7 @@
+import { tokenLogoStyle } from "@/components/shared/tokenLogoStyle";
 import { useState, useEffect, useCallback } from "react";
 import {
-  Box,
-  VStack,
+  Box, VStack,
   HStack,
   Text,
   Image,
@@ -329,7 +329,7 @@ export default function ERC20ApproveDisplay({
       src={tokenLogoSrc}
       alt={token.symbol}
       boxSize="20px"
-      borderRadius="full"
+      sx={tokenLogoStyle}
       border="1.5px solid"
       borderColor="border.default"
     />

@@ -1,3 +1,4 @@
+import { tokenLogoStyle } from "@/components/shared/tokenLogoStyle";
 import {
   Box,
   HStack,
@@ -60,7 +61,7 @@ function TokenIcon({ symbol, imageUrl }: { symbol: string; imageUrl?: string }) 
       src={imageUrl}
       alt={`${symbol} token`}
       boxSize="48px"
-      borderRadius="full"
+      sx={tokenLogoStyle}
       objectFit="cover"
       fallback={fallback}
     />
