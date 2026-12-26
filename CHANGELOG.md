@@ -10,7 +10,50 @@ To regenerate the `[Unreleased]` section from git diffs, invoke the `/changelog`
 
 ## [Unreleased]
 
-_Nothing yet._
+### Added
+
+- Use Rescue funds to move tokens and NFTs from a compromised account across networks with a separate gas payer. Review DeFi positions and forward tokens received from supported withdrawals.
+- Fund a Gas Tank with USDC on Base to refill native gas on supported networks. Create multiple tanks, choose which addresses can use each one and track refills and withdrawals.
+- Send up to ten assets to one address on their original networks, or swap and bridge them into one destination asset.
+- Send one asset to multiple recipients. Split the total equally, enter individual amounts or paste a list and review each resolved address.
+- Group accounts in Portfolio Bundle and explore balances, token allocations and DeFi positions in a dedicated tab. Real holdings require one eligible member at Legend rank or higher.
+- Explore daily and monthly balance changes in account and bundle heatmaps with up to 400 days of local history.
+- Add local notes during review or from Activity, search across history pages and filter transactions and Safe proposals by date. Notes appear in exports.
+- Pair a GridPlus Lattice1 or scan Keycard Shell QR codes in Chromium. GridPlus also supports EIP-7702 batching with a per-account opt-out.
+- Connect another wallet as a WalletConnect account and approve transactions, signatures and supported batches in that wallet.
+- Swap and bridge with Ledger and Trezor, approving each transaction on the device. Trezor also supports eligible single-transaction force inclusion.
+- Start a swap from Home while viewing a supported token chart. Buy or Sell fills in the pair for review.
+- Resolve XNS names such as `alice@eth` in Send.
+- Open supported onchain sites directly through your RPC in Chromium.
+- Decode transactions on Blockscout and see local contact and account labels on supported Etherscan and Blockscout pages. Control each enhancement separately.
+- Preview constructor transfers and NFT mints when reviewing contract deployments.
+- Compare transaction, domain and message hashes before approving a Safe proposal.
+- Enable Arc and Elysium mainnets and testnets in network settings. All four start hidden.
+
+### Changed
+
+- Swap and bridge wallet fees now reflect the sender’s sWCHAN rank on Base. Review the quoted fee and see progress toward the next discount in Stake.
+- Send and Swap share pinned networks, search larger token catalogs and reserve network fees when using native MAX. Swap prioritizes funded pins.
+- Choose which accounts each dapp can access, edit or disconnect them from the wallet footer and manage Connected Dapps and Address Book in Settings.
+- Set up biometric unlock during onboarding on supported devices. Home reminds you to back up your Shield phrase when a deposit is underway or funds remain.
+- Find Gas Tank in the Home header and Lock wallet in Quick actions. Account rows now show compact identity badges.
+- Ethereum uses PublicNode by default with optional fallback to dRPC for eligible wallet reads. Plasma supports EIP-7702 batching.
+- WalletChan identifies itself independently during wallet discovery. Sites that require the MetaMask flag may no longer detect it.
+
+### Removed
+
+- Retired the built-in Abstract and Blast mainnets and their Sepolia testnets. Explicit custom networks are preserved.
+
+### Fixed
+
+- Restored missing native asset icons, avoided duplicate native POL entries and smoothed brief chart spikes while keeping exact historical values.
+- Activity opens at the top after submission and preserves Back navigation. Long clear signing descriptions wrap and explorer decoder copy actions work again.
+- Swap reviews discard outdated quotes and recheck approvals before continuing. An earlier approval can still remain onchain if a later step fails.
+
+### Security
+
+- Eligible same-network swaps and approvals use private submission by default on Ethereum and BNB Chain. A failed private submission never retries publicly. You can change the route per network.
+- WalletChan looks up clear signing descriptions locally using a bundled registry with background updates. Ledger signing reports are disabled.
 
 ## [4.4.0] - 2026-11-30
 
