@@ -1,3 +1,4 @@
+import { BundleBody } from "./BundleBody";
 import { BlockieAvatar } from "@/components/AccountIdentity";
 import { BundleSkeleton } from "./BundleSkeleton";
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
@@ -12,7 +13,7 @@ import { RankBadge, useRankColor } from "@/components/Staking/FeeTiers";
 import { FullScreenPickerLayer } from "@/components/FullScreenPickerLayer";
 import { useBundleRanks } from "./useBundleRanks";
 import type { RefreshAttempt } from "./refresh";
-import { AppHeader, AppScreen, ScreenBody } from "@/components/ui";
+import { AppHeader, AppScreen } from "@/components/ui";
 import { BundleOwnerIdentity } from "./BundleOwner";
 import { createDemoBundle } from "./demo";
 import { BundleContent, BundleOverview } from "./BundleOverview";
@@ -146,9 +147,9 @@ export function BundleDemo({ onBack, ...actions }: UnlockProps & { onBack: () =>
   const [demo] = useState(() => createDemoBundle());
   const [hideValue, setHideValue] = useState(false);
   return (
-    <AppScreen maxW="640px" mx="auto">
-      <AppHeader title="Demo bundle" onBack={onBack} trailing={<Text fontSize="xs" color="fg.secondary">Sample data</Text>} />
-      <ScreenBody pt={4}>
+    <AppScreen>
+      <AppHeader maxW="640px" mx="auto" title="Demo bundle" onBack={onBack} trailing={<Text fontSize="xs" color="fg.secondary">Sample data</Text>} />
+      <BundleBody>
         <VStack align="stretch" spacing={4}>
           <BundleContent
             bundle={demo.bundle}
@@ -159,8 +160,8 @@ export function BundleDemo({ onBack, ...actions }: UnlockProps & { onBack: () =>
             ownerIdentity={address => <BundleOwnerIdentity address={address} name={demo.names.get(address)} />}
           />
         </VStack>
-      </ScreenBody>
-      <VStack as="footer" borderTopWidth="1px" borderColor="border.default" bg="surface.raised" p={4} spacing={3}>
+      </BundleBody>
+      <VStack as="footer" w="full" maxW="640px" mx="auto" borderTopWidth="1px" borderColor="border.default" bg="surface.raised" p={4} spacing={3}>
         <HStack justify="space-between" w="full" flexWrap="wrap">
           <Text fontSize="sm" fontWeight="500">
             <Text as="strong" fontWeight="800">Like what you see?</Text> Unlock Portfolio Bundle

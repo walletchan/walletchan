@@ -1,3 +1,4 @@
+import { BundleBody } from "./BundleBody";
 import { BundleSkeleton } from "./BundleSkeleton";
 import { useEffect, useMemo, useState } from "react";
 import { Button, HStack, Text, VStack } from "@chakra-ui/react";
@@ -5,7 +6,7 @@ import { AddIcon } from "@chakra-ui/icons";
 import { isAddress } from "viem";
 import type { Account } from "@/chrome/types";
 import { BUNDLE_KEY, readBundles, type Bundle } from "@/chrome/portfolio/bundles";
-import { AppHeader, AppScreen, ScreenBody } from "@/components/ui";
+import { AppHeader, AppScreen } from "@/components/ui";
 import { EmptyBundle } from "./EmptyBundle";
 import { BundleEditor } from "./BundleEditor";
 import { useBundleOwner } from "./BundleOwner";
@@ -94,8 +95,10 @@ export default function PortfolioBundle({ accounts, onStake }: {
     else window.location.replace(chrome.runtime.getURL("index.html"));
   }
   return (
-    <AppScreen maxW="640px" mx="auto">
+    <AppScreen>
       <AppHeader
+        maxW="640px"
+        mx="auto"
         title={editor === "new" ? "New bundle" : editor ? "Edit bundle" : "Portfolio Bundle"}
         onBack={back}
         trailing={
@@ -106,7 +109,7 @@ export default function PortfolioBundle({ accounts, onStake }: {
           ) : undefined
         }
       />
-      <ScreenBody pt={4} key={editor ? "editor" : "overview"}>
+      <BundleBody key={editor ? "editor" : "overview"}>
         {error ? (
           <Text role="alert">
             Couldn’t load bundles. <Button onClick={() => window.location.reload()}>Retry</Button>
@@ -155,7 +158,7 @@ export default function PortfolioBundle({ accounts, onStake }: {
             />
           </VStack>
         )}
-      </ScreenBody>
+      </BundleBody>
     </AppScreen>
   );
 }
