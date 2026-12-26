@@ -38,6 +38,7 @@ test("wallet reset local and sync manifests retain their exact released keys", (
     "safeProposals",
     "safeSyncState",
     "addressContacts",
+    "explorerAddressLabelsEnabled",
     "seedGroups",
     "txHistory",
     "historyNftMetadataCache",

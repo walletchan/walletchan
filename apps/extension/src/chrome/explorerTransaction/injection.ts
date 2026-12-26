@@ -1,3 +1,4 @@
+import { DARK_EXPLORER_HOST } from "./theme";
 import { findInputDataTarget, isHtmlElement } from "./inputData";
 import { getStoredNetworksInfo } from "@/lib/chains";
 import {
@@ -151,10 +152,10 @@ function mountInputDataTabs(
     .panel[hidden] { display: none; }
     iframe { display: block; width: 100%; height: ${FALLBACK_PANEL_HEIGHT}px; border: 0; background: transparent; }
     @media (max-width: 900px) { .panel { width: 100%; min-width: 0; } }
-    :host-context(html:is([data-bs-theme="dark"], [data-bs-theme="dim"], .dark, [data-theme="dark"])) .tabs { border-bottom-color: rgba(255, 255, 255, .14); }
-    :host-context(html:is([data-bs-theme="dark"], [data-bs-theme="dim"], .dark, [data-theme="dark"])) .tab { color: #98a2b3; }
-    :host-context(html:is([data-bs-theme="dark"], [data-bs-theme="dim"], .dark, [data-theme="dark"])) .tab:hover { background: rgba(255, 255, 255, .06); color: #e4e7ec; }
-    :host-context(html:is([data-bs-theme="dark"], [data-bs-theme="dim"], .dark, [data-theme="dark"])) .tab[aria-selected="true"] { color: #f2f4f7; }
+    ${DARK_EXPLORER_HOST} .tabs { border-bottom-color: rgba(255, 255, 255, .14); }
+    ${DARK_EXPLORER_HOST} .tab { color: #98a2b3; }
+    ${DARK_EXPLORER_HOST} .tab:hover { background: rgba(255, 255, 255, .06); color: #e4e7ec; }
+    ${DARK_EXPLORER_HOST} .tab[aria-selected="true"] { color: #f2f4f7; }
   `;
 
   const tabList = document.createElement("div");

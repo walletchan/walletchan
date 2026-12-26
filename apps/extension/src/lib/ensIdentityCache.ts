@@ -1,3 +1,5 @@
+import { ENS_IDENTITY_CACHE_KEY as CACHE_KEY, ensIdentityKey } from "./ensIdentityDisplay";
+export { ensIdentityKey };
 import { withStorageLock } from "@/chrome/storage/lock";
 import { getAddress, isAddress, type Address } from "viem";
 import { resolveEnsIdentityForAccount } from "./ensBatchIdentity";
@@ -23,11 +25,6 @@ export type EnsIdentityCache = Record<string, EnsIdentityCacheEntry>;
 // Constants
 // ============================================================================
 
-export function ensIdentityKey(address: string, chainId = 1): string {
-  return `${chainId}:${address.toLowerCase()}`;
-}
-
-const CACHE_KEY = "ensIdentityCache";
 const CACHE_DURATION = 6 * 60 * 60 * 1000; // 6 hours
 
 // ============================================================================
