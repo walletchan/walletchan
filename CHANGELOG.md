@@ -10,6 +10,10 @@ To regenerate the `[Unreleased]` section from git diffs, invoke the `/changelog`
 
 ## [Unreleased]
 
+_Nothing yet._
+
+## [4.5.0] - 2026-12-26
+
 ### Added
 
 - Use Rescue funds to move tokens and NFTs from a compromised account across networks with a separate gas payer. Review DeFi positions and forward tokens received from supported withdrawals.
@@ -955,7 +959,8 @@ This release is a full rebuild of the wallet — multiple account types, a real 
 - View address on Debank from the homepage.
 - Lock-wallet button and footer attribution.
 
-[Unreleased]: https://github.com/walletchan/walletchan/compare/v4.4.0...HEAD
+[Unreleased]: https://github.com/walletchan/walletchan/compare/v4.5.0...HEAD
+[4.5.0]: https://github.com/walletchan/walletchan/compare/v4.4.0...v4.5.0
 [4.4.0]: https://github.com/walletchan/walletchan/compare/v4.3.0...v4.4.0
 [4.3.0]: https://github.com/walletchan/walletchan/compare/v4.2.0...v4.3.0
 [4.2.0]: https://github.com/walletchan/walletchan/compare/v4.1.0...v4.2.0
