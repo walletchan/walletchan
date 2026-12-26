@@ -1,6 +1,6 @@
 import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
 import { useState, useEffect, useMemo, useCallback, memo } from "react";
-import { Button, Box, VStack, HStack, Text, Input, IconButton, Tooltip } from "@chakra-ui/react";
+import { Button, Box, Spinner, VStack, HStack, Text, Input, IconButton, Tooltip } from "@chakra-ui/react";
 import { WarningIcon, ExternalLinkIcon } from "@chakra-ui/icons";
 import { GasEstimate } from "@/chrome/gasEstimation";
 import {
@@ -26,6 +26,7 @@ import {
   type GasTierSelection,
 } from "@/lib/gasTiers";
 import { useScreenEntered } from "@/components/ScreenTransition";
+import { NetworkFeeRow } from "./GasEstimate/NetworkFeeRow";
 import { GasFeeLoading } from "@/components/GasEstimate/GasFeeLoading";
 import { GasFeePopover } from "@/components/GasEstimate/GasFeePopover";
 import {
@@ -50,6 +51,7 @@ interface TxGasInput {
 }
 
 interface MultiTxGasEstimateDisplayProps {
+  feeRpc?: React.ReactNode;
   transactions: TxGasInput[];
   accountType: "walletConnect" | "bankr" | "privateKey" | "seedPhrase" | "ledger" | "keycardShell" | "trezor" | "gridplus" | "impersonator" | "safe";
   /** If provided, estimate gas for this single batch tx instead of individual txs */
@@ -201,6 +203,7 @@ function isValidGasLimit(val: string): boolean {
 }
 
 function MultiTxGasEstimateDisplay({
+  feeRpc,
   transactions,
   accountType,
   batchedTx,
@@ -928,6 +931,18 @@ function MultiTxGasEstimateDisplay({
 
   // Loading state
   useEffect(() => { onLoadingChange?.(loading); }, [loading, onLoadingChange]);
+  const network = feeRpc && chainIdForExplorer ? getChainConfig(chainIdForExplorer).name : undefined;
+  const feeRow = (picker: React.ReactNode) => network ? (
+    <Box key="network-fee" borderWidth="1px" borderColor="border.default" borderRadius="lg" bg="surface.raised">
+      <NetworkFeeRow chainId={chainIdForExplorer}>{feeRpc}{picker}</NetworkFeeRow>
+    </Box>
+  ) : picker;
+  if (network && (loading || !validEstimates.length)) return (
+    <VStack spacing={2} align="stretch">
+      {error && !loading && <RequestRetryNotice error={error} onRetry={retryEstimate} isDisabled={isReadOnly} />}
+      {feeRow(loading ? <Spinner ml="auto" size="xs" aria-label="Estimating gas" /> : <Text ml="auto" fontSize="xs">Unavailable</Text>)}
+    </VStack>
+  );
   if (loading) return <GasFeeLoading />;
 
   if (error && validEstimates.length === 0) return <RequestRetryNotice error={error} onRetry={retryEstimate} isDisabled={isReadOnly} />;
@@ -1015,7 +1030,7 @@ function MultiTxGasEstimateDisplay({
         </VStack>
       )}
 
-      <GasFeePopover
+      {feeRow(<GasFeePopover inlineNetwork={network}
         expanded={expanded}
         fiatFee={usdDisplay}
         nativeFee={formatCompactFee(totalCostWei, sym)}
@@ -1366,7 +1381,7 @@ function MultiTxGasEstimateDisplay({
             )}
           </VStack>
         }
-      />
+      />)}
     </VStack>
   );
 }

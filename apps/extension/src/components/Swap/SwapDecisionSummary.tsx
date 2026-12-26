@@ -25,6 +25,7 @@ interface SwapGasTransaction {
 }
 
 interface SwapDecisionSummaryProps {
+  feeRpc?: React.ReactNode;
   requestId: string;
   transactions: SwapGasTransaction[];
   fromAddress: string;
@@ -46,7 +47,7 @@ interface SwapDecisionSummaryProps {
 }
 
 export function SwapDecisionSummary({
-  requestId,
+  feeRpc, requestId,
   transactions,
   fromAddress,
   showSigner = true,
@@ -110,7 +111,7 @@ export function SwapDecisionSummary({
 
       {feePaymentToken === "native" && (
         <MultiTxGasEstimateDisplay
-          isReadOnly={disabled}
+          feeRpc={feeRpc} isReadOnly={disabled}
           transactions={transactions}
           accountType={accountType}
           batchedTx={batchedTx ? {

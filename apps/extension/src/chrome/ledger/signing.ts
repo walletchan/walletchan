@@ -1,3 +1,4 @@
+import type { SwapRoute } from "@/constants/swapSubmission";
 import {
   concatHex,
   createWalletClient,
@@ -91,6 +92,7 @@ export async function signAndBroadcastLedgerTransaction(input: {
   account: LedgerAccount | KeycardShellAccount;
   tx: TransactionParams & { nonce: number };
   gasOverrides?: GasOverrides;
+  swapRoute?: SwapRoute;
   beforeBroadcast?: (prepared: {
     serializedTransaction: `0x${string}`;
     transactionHash: `0x${string}`;
@@ -129,7 +131,7 @@ export async function signAndBroadcastLedgerTransaction(input: {
   });
   const result = await broadcastSerializedTransaction(client as never, signedRaw, {
     chainId: input.tx.chainId,
-    supportsSyncSend: false,
+    swapRoute: input.swapRoute, supportsSyncSend: false,
   });
   return { ...result, signedGasLimit: serializable.gas };
 }

@@ -1,5 +1,9 @@
 import type { SwapAccountType } from "./swapViewTypes";
-import { hasAccountTypeCapability } from "@/chrome/hardware/accountCapabilities";
+import { hasAccountTypeCapability, isHardwareAccountType } from "@/chrome/hardware/accountCapabilities";
+
+export function walletBroadcastsSwap(type: SwapAccountType) {
+  return type === "privateKey" || type === "seedPhrase" || isHardwareAccountType(type);
+}
 
 export type SwapSubmissionKind =
   | "walletExecution"

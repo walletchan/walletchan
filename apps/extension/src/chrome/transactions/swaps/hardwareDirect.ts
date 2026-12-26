@@ -1,10 +1,11 @@
+import { assertSwapRpcCurrent, resolveSwapRoute } from "@/constants/swapSubmission";
 import { isTransactionBroadcastRejected } from "../../localSigning/broadcastRejection";
 import { swapReviewGuard } from "./review";
 import { getAccountById } from "../../accountStorage";
 import { attachClearSignedMetaToHistory } from "../../clearSignedMetaSnapshot";
 import { getNextNonce, releaseUnusedNonce } from "../../forceInclusion/nonceManager";
 import { applyReceiptToHistory, startReceiptPolling } from "../../forceInclusion/receiptPoller";
-import { waitForPrerequisite } from "./prerequisite";
+import { matchesSwapReceipt, waitForPrerequisite } from "./prerequisite";
 import { ensureLedgerSigningSession } from "../../ledger/session";
 import { signAndBroadcastLedgerTransaction } from "../../ledger/signing";
 import { getAuthCeremonyEpoch, isCurrentAuthCeremonyEpoch } from "../../authTransition";
@@ -29,6 +30,9 @@ export async function executeHardwareSwap(
   gasEstimates?: SwapGasOverride[],
 ): Promise<SwapExecutionResult> {
   const assertCurrent = swapReviewGuard(transactions);
+  const id = transactions[0].tx.chainId;
+  const network = transactions[0].reviewedSwapRpc ? await getStoredResolvedChainById(id) : undefined;
+  const swapRoute = resolveSwapRoute(id, transactions, network);
   if (account.type === "ledger" || account.type === "keycardShell") await ensureLedgerSigningSession("");
   else await ensureTrezorSigningSession("");
   const authEpoch = getAuthCeremonyEpoch();
@@ -69,10 +73,13 @@ export async function executeHardwareSwap(
       reserved = nonce;
       assertCurrent();
       const signerInput = {
+        swapRoute,
         opId: account.type === "trezor" ? createTrezorOperationId() : txId,
         tx: { ...entry.tx, nonce },
         gasOverrides: gasOverride,
         beforeBroadcast: async () => {
+          if (typeof swapRoute === "object")
+            assertSwapRpcCurrent(swapRoute, await getStoredResolvedChainById(id));
           await assertAccountAndSession();
           assertCurrent();
           const txForHistory = gasOverride
@@ -133,9 +140,7 @@ export async function executeHardwareSwap(
       const receipt = result.receipt ?? (rpcUrl && !broadcastUncertain
         ? await waitForPrerequisite(rpcUrl, txHash)
         : null);
-      if (broadcastUncertain || typeof receipt?.transactionHash !== "string" ||
-          receipt.transactionHash.toLowerCase() !== txHash.toLowerCase() ||
-          !["0x0", "0x1", "success", "reverted", 0, 1, 0n, 1n].includes(receipt.status)) {
+      if (broadcastUncertain || !matchesSwapReceipt(receipt, txHash)) {
         startReceiptPolling(txId, txHash, chainId);
         return {
           success: true,

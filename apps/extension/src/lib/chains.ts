@@ -1,4 +1,4 @@
-import { PRIVATE_RESCUE_ROUTES } from "@/constants/externalUrls";
+import { PRIVATE_RESCUE_ROUTES, PRIVATE_SWAP_RPCS } from "@/constants/externalUrls";
 import { resolveBuiltInRpcUrl } from "./builtInRpcDefaults";
 import { isRetiredBuiltIn } from "./retiredChains";
 import type { NetworksInfo, NetworkEntry } from "@/types";
@@ -29,6 +29,8 @@ export interface ResolvedChain {
   chainId: number;
   rpcUrl: string;
   rescueUseRpc?: true;
+  /** Independent swap opt-in for the active RPC. */
+  swapUseRpc?: true;
   explorer: string;
   hidden: boolean;
   isCustom: boolean;
@@ -188,6 +190,8 @@ export function normalizeNetworksInfo(
     // An explicit selection after migration can pin even the old default.
     const rpcOnly = chain.chainId === 1 && stored?.rpcOnly === true;
     const rpcUrl = rpcOnly && stored?.rpcUrl ? stored.rpcUrl : resolveBuiltInRpcUrl(chain, stored?.rpcUrl);
+    const swapUseRpc = PRIVATE_SWAP_RPCS[chain.chainId] && stored?.swapUseRpc === true &&
+      stored.rpcUrl === rpcUrl && stored.chainId === chain.chainId;
     const rescueUseRpc =
       PRIVATE_RESCUE_ROUTES[chain.chainId] &&
       stored?.rescueUseRpc === true &&
@@ -197,6 +201,7 @@ export function normalizeNetworksInfo(
       chainId: chain.chainId,
       rpcUrl,
       ...(rpcOnly ? { rpcOnly: true } : {}),
+      ...(swapUseRpc ? { swapUseRpc: true } : {}),
       ...(rescueUseRpc ? { rescueUseRpc: true } : {}),
       ...(explorer && explorer !== chain.explorer ? { explorer } : {}),
       // A stored entry represents an existing user choice. Only apply the
@@ -240,6 +245,7 @@ export function getResolvedChains(
         name: resolvedName,
         chainId: entry.chainId,
         rpcUrl: entry.rpcUrl || builtIn?.rpcUrl || "",
+        ...(entry.swapUseRpc ? { swapUseRpc: true as const } : {}),
         ...(entry.rescueUseRpc ? { rescueUseRpc: true as const } : {}),
         explorer: entry.explorer ?? builtIn?.explorer ?? "",
         hidden: entry.hidden === true,

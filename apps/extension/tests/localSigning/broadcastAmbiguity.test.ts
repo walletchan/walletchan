@@ -231,3 +231,26 @@ test("single force inclusion uses the sign-once uncertainty contract", async () 
   assert.equal(result.broadcastUncertain, true);
   assert.equal(result.signedGasLimit, 123n);
 });
+
+test("private swaps submit once to the chain's private RPC, even with sync enabled or a lost response", async t => {
+  const calls: string[] = [];
+  const client = { request: async () => { calls.push("public"); return LOCAL_HASH; } } as any;
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    const { method, params } = JSON.parse(String(init.body));
+    calls.push(new URL(url).hostname, method, ...params);
+    if (calls.length > 3) throw Error("timeout");
+    return Response.json({ jsonrpc: "2.0", id: 1, result: LOCAL_HASH });
+  });
+  const send = (chainId: number) => broadcastSerializedTransaction(client, SERIALIZED,
+    { chainId, swapRoute: "private", supportsSyncSend: true });
+  assert.deepEqual(await send(1), { txHash: LOCAL_HASH });
+  assert.deepEqual(await send(56), { txHash: LOCAL_HASH, broadcastUncertain: true });
+  await assert.rejects(send(8453), /unavailable/);
+  assert.deepEqual(calls, ["rpc.flashbots.net", "eth_sendRawTransaction", SERIALIZED,
+    "rpc.48.club", "eth_sendRawTransaction", SERIALIZED]);
+  calls.length = 0;
+  await broadcastSerializedTransaction(client, SERIALIZED, {
+    chainId: 1, swapRoute: { rpcUrl: "https://custom.example" }, supportsSyncSend: true,
+  });
+  assert.deepEqual(calls, ["custom.example", "eth_sendRawTransaction", SERIALIZED]);
+});

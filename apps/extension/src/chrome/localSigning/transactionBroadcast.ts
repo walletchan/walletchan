@@ -1,5 +1,8 @@
+import type { SwapRoute } from "@/constants/swapSubmission";
 /** Prepare/sign once and cross the raw-RPC effect boundary safely. */
 
+import { PRIVATE_SWAP_RPCS } from "@/constants/externalUrls";
+import { fetchRpcResult } from "../network/rpcClient";
 import { keccak256, type TransactionReceipt } from "viem";
 import {
   WALLET_SECRET_OPERATION_LOCK_KEY,
@@ -28,12 +31,14 @@ function validTransactionHash(value: unknown): value is `0x${string}` {
 export async function broadcastSerializedTransaction(
   client: RawBroadcastClient,
   serializedTransaction: `0x${string}`,
-  options: { chainId: number; supportsSyncSend: boolean },
+  options: { chainId: number; supportsSyncSend: boolean; swapRoute?: SwapRoute },
 ): Promise<SignedTransaction> {
   const localHash = keccak256(serializedTransaction);
 
+  const endpoint = options.swapRoute === "private" ? PRIVATE_SWAP_RPCS[options.chainId] : options.swapRoute?.rpcUrl;
+  if (options.swapRoute && !endpoint) throw Error("Swap RPC unavailable");
   let syncUncertain = false;
-  if (options.supportsSyncSend) {
+  if (!endpoint && options.supportsSyncSend) {
     try {
       const rawReceipt = await client.request(
         {
@@ -65,13 +70,15 @@ export async function broadcastSerializedTransaction(
   }
 
   try {
-    const rpcHash = await client.request(
-      {
-        method: "eth_sendRawTransaction" as any,
-        params: [serializedTransaction] as any,
-      } as any,
-      { retryCount: 0 },
-    );
+    const rpcHash = endpoint
+      ? await fetchRpcResult(endpoint, "eth_sendRawTransaction", [serializedTransaction], { allowPrivateWithoutOrigin: true })
+      : await client.request(
+          {
+            method: "eth_sendRawTransaction" as any,
+            params: [serializedTransaction] as any,
+          } as any,
+          { retryCount: 0 },
+        );
     if (!validTransactionHash(rpcHash)) {
       throw new Error("Raw-transaction response did not include a valid hash");
     }
@@ -87,7 +94,7 @@ export async function broadcastSerializedTransaction(
     // the deterministic hash and let receipt polling resolve the outcome.
     console.warn(
       `[WalletChan] transaction broadcast outcome is uncertain on chain ${options.chainId}; tracking local hash ${localHash}:`,
-      error,
+      endpoint ? "Swap submission" : error,
     );
     return { txHash: localHash, broadcastUncertain: true };
   }
@@ -99,6 +106,7 @@ export async function prepareSignAndBroadcastTransaction(
   options: {
     chainId: number;
     supportsSyncSend: boolean;
+    swapRoute?: SwapRoute;
     beforeBroadcast?: BeforeLocalTransactionBroadcast;
   },
 ): Promise<SignedTransaction> {

@@ -1,3 +1,4 @@
+import { assertSwapRpcCurrent, type SwapRoute } from "@/constants/swapSubmission";
 import { batchChainMetadata } from "./batchChainMetadata";
 import { isTransactionBroadcastRejected } from "../localSigning/broadcastRejection";
 import { eoaExecutionSigner, type EoaSigningMaterial } from "../eoaExecution/signer";
@@ -26,6 +27,7 @@ export interface Atomic7702ExecutionDependencies {
 export type AtomicBatchHistoryMeta = Pick<CompletedTransaction, "swapMeta" | "bridge" | "sendTokens">;
 
 export interface AtomicBatchReview {
+  swapRoute?: SwapRoute;
   refill?: {nonce:number; rpcUrl:string};
   onchainDelegate: string | null;
   assertCurrent: () => void;
@@ -222,11 +224,14 @@ export async function processAtomic7702LocalBatch(
       async () => {
         if (account.type === "gridplus" && !authorizationList) await assertAtomicDelegateCurrent(rpcUrl, chainId, fromAddr as `0x${string}`, delegate);
         if (review) await assertReviewedDelegation();
+        if (typeof review?.swapRoute === "object")
+          assertSwapRpcCurrent(review.swapRoute, await getStoredResolvedChainById(chainId));
         return dependencies.authorizeBeforeBroadcast(pending, account, () => {
           review?.assertCurrent();
           effectGuard.beginEffect();
         });
       },
+      review?.swapRoute,
     );
     effectGuard.settleEffect();
 

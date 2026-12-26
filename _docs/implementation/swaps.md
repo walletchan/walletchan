@@ -1,5 +1,19 @@
 # Swap and bridge requests
 
+### Private swap submission
+
+For same-chain swaps paid in native gas, WalletChan defaults to Flashbots
+Protect on Ethereum and 48 Club on BNB Chain. Tap the RPC badge beside the gas fee to
+open the shared Rescue drawer. Custom RPC saves a separate swap preference
+for the active URL. Changing the read URL applies wallet-wide and clears
+prior submission choices for the replaced URL. Private Mempool keeps the read
+RPC. The worker checks the reviewed custom URL against the stored opt-in
+before broadcasting. A failed private send never falls back to public RPC. Separate calls wait for a successful matching
+receipt before continuing. Gas Tank refills retain their own prerequisite checks.
+
+Bridges, token fee relayers, Bankr, WalletConnect, Safe proposals, Bunker,
+Rescue and developer fork impersonation keep their existing submission paths.
+
 ### Native MAX
 
 The form uses the full balance for indicative pricing. Direct wallet execution

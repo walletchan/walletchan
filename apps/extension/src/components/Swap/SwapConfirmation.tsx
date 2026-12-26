@@ -1,3 +1,4 @@
+import { swapFeeRpc, SwapNetworkRow } from "./SwapSubmissionRoute";
 import { reviewedRate } from "./quotedFee";
 import { ReviewedWalletFee } from "./ReviewedWalletFee";
 import { supportsEoa7702Execution } from "@/chrome/hardware/accountCapabilities";
@@ -26,7 +27,6 @@ import { omitOuterValueForEip7702 } from "@/chrome/batchTxHandlers";
 import { formatUsd as formatUsdShared } from "@/lib/currencyFormatUtils";
 import { formatTokenAmount, formatTokenAmountFromBase } from "@/lib/tokenFormatUtils";
 import { TokenSymbolFallback } from "@/components/Swap/TokenSymbolFallback";
-import { RequestChainContext } from "@/components/RequestConfirmation/EstimatedChangesHeading";
 import { useCachedAvatarSrc } from "@/hooks/useCachedAvatarSrc";
 import { isDarkThemeId, useTheme } from "@/theme";
 import { useNetworks } from "@/contexts/NetworksContext";
@@ -93,9 +93,6 @@ function SwapConfirmation({
   const config = getChainConfig(chainId);
   const isBridge = !!bridgeMeta;
   const rate = firmQuote && reviewedRate(firmQuote, isBridge);
-  const destChainConfig = bridgeMeta
-    ? getChainConfig(bridgeMeta.destinationChainId)
-    : null;
   const isSellNative =
     sellToken.contractAddress === "native" ||
     sellToken.contractAddress === "0x0000000000000000000000000000000000000000";
@@ -116,6 +113,8 @@ function SwapConfirmation({
   const [decodedFunctionNames, setDecodedFunctionNames] = useState<Record<number, string>>({});
   const [feePaymentToken, setFeePaymentToken] = useState<"native" | `0x${string}`>(initialFeeToken);
   const [feePaymentQuote, setFeePaymentQuote] = useState<FeePaymentQuoteSummary | null>(null);
+  const feeRpc = !embedded && !isBridge && feePaymentToken === "native"
+    ? swapFeeRpc(chainId, accountType, transactions, isSubmitting) : null;
   const sourceNativeSymbol =
     getNativeAssetMeta(chainId, networksInfo)?.symbol ?? "ETH";
 
@@ -356,33 +355,7 @@ function SwapConfirmation({
             )}
           </HStack>
 
-          {/* Network — for bridge we render source → destination so the user
-              clearly sees both chains involved. */}
-          <HStack
-            px={3}
-            py={2}
-            justify="space-between"
-            borderTop="1px solid"
-            borderColor="border.subtle"
-          >
-            <Text fontSize="xs" color="text.secondary" fontWeight="600">
-              {isBridge ? "Route" : "Network"}
-            </Text>
-            <HStack spacing={1.5}>
-              <RequestChainContext chainId={chainId} chainName={chainName} showPreposition={false} />
-              {isBridge && destChainConfig && (
-                <>
-                  <Text fontSize="xs" fontWeight="900" color="text.secondary">
-                    →
-                  </Text>
-                  <RequestChainContext
-                    chainId={bridgeMeta!.destinationChainId}
-                    chainName={bridgeMeta!.destinationChainName} showPreposition={false}
-                  />
-                </>
-              )}
-            </HStack>
-          </HStack>
+          {!feeRpc && <SwapNetworkRow chainId={chainId} chainName={chainName} bridgeMeta={bridgeMeta} />}
 
           {rate && <ReviewedWalletFee rate={rate} fallback={firmQuote?.feeTierFallback} />}
 
@@ -653,7 +626,7 @@ function SwapConfirmation({
     {!embedded && accountType !== "safeBunker" && <SwapConfirmationActions
       submissionError={submissionError} requestId={requestId} isSubmitting={isSubmitting} repricing={repricing} onRefreshQuote={onRefreshQuote}
       transactions={transactions} refillDelegation={refillDelegation}
-      gasTransactions={gasTransactions} fromAddress={fromAddress} accountId={accountId}
+      feeRpc={feeRpc} gasTransactions={gasTransactions} fromAddress={fromAddress} accountId={accountId}
       accountType={accountType} chainId={chainId} isBatched={isBatched}
       gasBatchedTx={gasBatchedTx} eip7702Delegate={eip7702Delegate} feePaymentToken={feePaymentToken}
       feePaymentQuote={feePaymentQuote} setFeePaymentToken={(next) => {

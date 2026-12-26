@@ -12,6 +12,7 @@
 - useInventoryBalances.ts resolves missing balances through the portfolio RPC reader and syncs local custom token changes without rescanning.
 - Inventory.tsx keeps selections across filters and tabs, applies per-chain limits and opens the shared Add token form. DefiPositions.tsx feeds scanned positions into the same holdings table, progressive rendering and logo cache as Home.
 - RescueRpcSettings.tsx opens from the asset picker gear or directly on a network from its review fee row. It shows the Flashbots or 48 Club submission hostname when active and the configured RPC hostname otherwise.
+- Swap confirmation reuses the drawer for a single chain with independent submission consent and the swap provider’s raw transaction endpoint.
 - NetworkEndpoints.tsx stages Ethereum, Sepolia and BNB Chain edits. Custom RPC starts empty until an endpoint has been explicitly chosen and saved here. Private Mempool keeps the read RPC editable and shows the private submission URL.
 - RescueAssets.tsx uses the shared contract popover on ERC-20 logos and symbols in Choose assets and Review rescue. Review shows worker-checked amounts on the asset rows.
 - CompromisedSetting.tsx requires an explicit second decision to change transaction routing.

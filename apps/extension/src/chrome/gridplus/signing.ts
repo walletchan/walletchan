@@ -1,3 +1,4 @@
+import type { SwapRoute } from "@/constants/swapSubmission";
 import { gridPlusTransactionRequires7702 } from "./executionPolicy";
 import { createWalletClient, getAddress, getTypesForEIP712Domain, hashTypedData, http, keccak256,
   serializeTransaction, toHex, type Hex, type TransactionSerializable, type TypedData } from "viem";
@@ -60,6 +61,7 @@ export async function signGridPlusSignatureRequest(input: { opId: string; accoun
 export async function signAndBroadcastGridPlusTransaction(input: {
   opId: string; account: GridPlusAccount; expectedEpoch?: string; requires7702?: boolean; tx: TransactionRequest & { nonce: number };
   gasOverrides?: { gasLimit: string; maxFeePerGas: string; maxPriorityFeePerGas: string };
+  swapRoute?: SwapRoute;
   beforeBroadcast?: (prepared: { serializedTransaction: Hex; transactionHash: Hex }) => Promise<void | (() => void)>;
 }): Promise<SignedTransaction> {
   if (input.tx.from.toLowerCase() !== input.account.address.toLowerCase()) throw new Error("Transaction signer mismatch.");
@@ -98,7 +100,7 @@ export async function signAndBroadcastGridPlusTransaction(input: {
     await guard();
     commit?.();
     beginEffect();
-    const broadcast = await broadcastSerializedTransaction(client as never, serializedTransaction, { chainId: input.tx.chainId, supportsSyncSend: false });
+    const broadcast = await broadcastSerializedTransaction(client as never, serializedTransaction, { chainId: input.tx.chainId, swapRoute: input.swapRoute, supportsSyncSend: false });
     return { ...broadcast, signedGasLimit: serializable.gas };
   });
 }

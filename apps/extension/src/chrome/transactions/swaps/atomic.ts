@@ -1,3 +1,4 @@
+import { resolveSwapRoute } from "@/constants/swapSubmission";
 import { matchesDelegationReview, type DelegationReview } from "../../delegation/review";
 import { isGridPlus7702Disabled } from "../../gridplus/executionPolicy";
 import { isEoa7702ExecutionAccount } from "../../hardware/accountCapabilities";
@@ -66,7 +67,9 @@ export async function handleExecuteSwapAtomicPK(
     ? await resolveEoaExecutionSigner(account, "", crypto.randomUUID())
     : await resolveLocalSwapPrivateKey(account);
   if (!privateKey) return { success: false, error: "Wallet must be unlocked" };
-  const { rpcUrl } = await resolveSwapChain(chainId);
+  const network = await resolveSwapChain(chainId);
+  const { rpcUrl } = network;
+  const swapRoute = resolveSwapRoute(chainId, originalTransactions, network);
   if (!rpcUrl) {
     return { success: false, error: "Chain has no RPC URL configured" };
   }
@@ -151,7 +154,7 @@ export async function handleExecuteSwapAtomicPK(
     precomputedGasEstimates,
     historyMeta,
     effectLease,
-    { onchainDelegate: resolution.onchainDelegate, assertCurrent },
+    { onchainDelegate: resolution.onchainDelegate, assertCurrent, swapRoute },
   );
   return { ...result, txIds: [bundleId] };
 }

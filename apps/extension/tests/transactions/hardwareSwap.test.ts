@@ -83,6 +83,13 @@ test("hardware swaps reuse each signer and stop unsent legs safely", async (t) =
         polls: [], receipts: [], sessions: [], nonce: 8, epoch: "a", factor: "master", unlocked: true,
         rejectAt: -1, uncertain: false, failHistory: null, nonceFailure: false, receipt: null,
         fetch: null, duringSigning: null, duringHistory: null });
+      for (const chainId of [1, 56]) {
+        reset();
+        const calls = entries(false);
+        for (const entry of calls) entry.tx.chainId = chainId;
+        await executeHardwareSwap(calls, "swap", account, gas);
+        assert.deepEqual(state.sent.map((input: any) => input.swapRoute), ["private", "private"]);
+      }
       for (const factor of ["master", "agent"]) for (const bridge of [false, true]) {
         await t.test(`${provider} ${factor}: ${bridge ? "bridge" : "swap"} sends two separate calls`, async () => {
           reset(); state.factor = factor;

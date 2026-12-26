@@ -1,3 +1,4 @@
+import type { SwapRoute } from "@/constants/swapSubmission";
 import { requireOrdinarySigner } from "../rescue/ordinarySigner";
 /** Local transaction and EIP-7702 authorization signing. */
 
@@ -23,6 +24,7 @@ export async function signAndBroadcastTransaction(
   rpcUrl?: string,
   customChainMeta?: CustomChainMeta,
   beforeBroadcast?: BeforeLocalTransactionBroadcast,
+  swapRoute?: SwapRoute,
 ): Promise<SignedTransaction> {
   const { client, account, chain } = createLocalSignerClient(
     tx.chainId,
@@ -57,6 +59,7 @@ export async function signAndBroadcastTransaction(
   const chainEntry = CHAIN_BY_ID_LOCAL.get(tx.chainId);
   return prepareSignAndBroadcastTransaction(client, txParams as any, {
     chainId: tx.chainId,
+    swapRoute,
     supportsSyncSend: !!chainEntry?.supportsSyncSend && !isEip7702Tx,
     beforeBroadcast: async prepared => {
       await requireOrdinarySigner(account.address, tx.chainId);

@@ -9,6 +9,7 @@ import type { NativeFeePaymentSummary } from "@/components/feePaymentUi";
 import MultiTxGasEstimateDisplay from "@/components/MultiTxGasEstimateDisplay";
 import { useNetworks } from "@/contexts/NetworksContext";
 import { getResolvedChainById } from "@/lib/chains";
+import { swapFeeRpc } from "../Swap/SwapSubmissionRoute";
 import { SwapDecisionSummary } from "../Swap/SwapDecisionSummary";
 import { units, type Group } from "./model";
 import type { Signer } from "./prepare";
@@ -57,6 +58,7 @@ export function GroupGas({ group, signer, busy, single, onChange, onRefreshQuote
   } : undefined, [batchTx, chainId, delegation, signer.fromAddress]);
 
   const native = token === "native";
+  const feeRpc = native && swapFeeRpc(chainId, signer.accountType, transactions, busy);
   const local = signer.accountType === "privateKey" || signer.accountType === "seedPhrase";
   const value = transactions.reduce((sum, { tx }) => sum + BigInt(tx.value), 0n);
   const insufficient = native && local && estimates && estimates.length > 0 &&
@@ -87,7 +89,7 @@ export function GroupGas({ group, signer, busy, single, onChange, onRefreshQuote
     <>
       {single ? (
         <SwapDecisionSummary
-          requestId={requestId} transactions={gasCalls} chainId={chainId} {...signer}
+          feeRpc={feeRpc} requestId={requestId} transactions={gasCalls} chainId={chainId} {...signer}
           isBatched={!!batchTx} batchedTx={wrapped?.tx} eip7702Delegate={delegate}
           disabled={busy} onRefreshQuote={onRefreshQuote}
           feePaymentToken={token} feePaymentQuote={quote}
@@ -106,7 +108,7 @@ export function GroupGas({ group, signer, busy, single, onChange, onRefreshQuote
           onGasEstimates={setEstimates} onValidityChange={setValid}
         />
       ) : (
-        <MultiTxGasEstimateDisplay transactions={gasCalls} batchedTx={wrapped} isNonAtomic={!batchTx}
+        <MultiTxGasEstimateDisplay feeRpc={feeRpc} transactions={gasCalls} batchedTx={wrapped} isNonAtomic={!batchTx}
           accountType={signer.accountType} eip7702Delegate={delegate} isReadOnly={busy}
           onValidityChange={setValid} onGasEstimates={setEstimates} onFeeSummaryChange={setSummary} />
       )}

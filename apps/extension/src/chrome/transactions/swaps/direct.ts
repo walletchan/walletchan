@@ -1,3 +1,4 @@
+import { resolveSwapRoute } from "@/constants/swapSubmission";
 import { getAccountTypeCapabilities, isEoa7702SupportedAccount as isEoa7702ExecutionAccount } from "../../hardware/accountCapabilities";
 import { resolveEoaExecutionSigner } from "../../eoaExecution/signer";
 import { BANKR_SUPPORTED_CHAIN_IDS } from "../../../constants/networks";
@@ -106,8 +107,10 @@ export async function handleExecuteSwapDirect(
     : await resolveLocalSwapPrivateKey(account));
   if (!privateKey) return { success: false, error: "Wallet must be unlocked" };
 
-  const { rpcUrl, customChainMeta } = await resolveSwapChain(chainId);
+  const network = await resolveSwapChain(chainId);
+  const { rpcUrl, customChainMeta } = network;
   if (refill && rpcUrl !== refill.rpcUrl) throw Error("Swap network changed");
+  const swapRoute = resolveSwapRoute(chainId, transactions, network);
   const checkReview = swapReviewGuard(transactions);
   const assertCurrent = () => { checkReview(); refill?.assertCurrent(); };
   // Resolving the signer and network can outlive an otherwise valid review.
@@ -147,6 +150,8 @@ export async function handleExecuteSwapDirect(
       customChainMeta,
       gasEstimates?.[index],
       assertCurrent,
+      swapRoute,
+      !!swapRoute && !refill && index + 1 < prepared.length,
     );
     if (!result.success) {
       const submitted = !!result.txHash;

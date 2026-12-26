@@ -11,7 +11,7 @@ import { formatCompactFee, formatWeiToUsd } from "@/lib/gasFormatUtils";
 import { GasFeePopover } from "../GasEstimate/GasFeePopover";
 import { CustomGasEditor } from "../GasEstimate/CustomGasEditor";
 import { useNativePriceUsd } from "../SafeBunker/useNativePriceUsd";
-import ChainIcon from "../ChainIcon";
+import { NetworkFeeRow } from "../GasEstimate/NetworkFeeRow";
 import { RescueRpcSettings } from "./RescueRpcSettings";
 import type { NetworkQuote } from "./useGuidedQuotes";
 
@@ -119,16 +119,11 @@ export function NetworkFee({ row, price, networks, disabled, onGasChange }: {
   onGasChange: GasChange;
 }) {
   const { chainId, relay, review, error } = row;
-  const name = getChainConfig(chainId).name;
   const picker = review?.gasOptions && {
     chainId, review, options: review.gasOptions, disabled: disabled || row.editing, onGasChange,
   };
   return (
-    <HStack minH="44px" px={{ base: 2, sm: 3 }} spacing={{ base: 1, sm: 1.5 }}
-      sx={{ "@media (max-width: 339px)": { px: 1.5 } }}
-      _notFirst={{ borderTopWidth: "1px", borderColor: "border.subtle" }}>
-      <ChainIcon chainId={chainId} size="16px" withChip />
-      <Text fontSize="xs" fontWeight="600" maxW="28%" title={name} isTruncated>{name}</Text>
+    <NetworkFeeRow chainId={chainId}>
       <RescueRpcSettings networks={networks} disabled={disabled}
         route={{ chainId, relay, label: review?.customRpcHost ?? rescueRelayLabel(relay) }} />
       {picker ? (
@@ -141,6 +136,6 @@ export function NetworkFee({ row, price, networks, disabled, onGasChange }: {
             <Spinner size="xs" aria-label="Estimating gas" />}
         </HStack>
       )}
-    </HStack>
+    </NetworkFeeRow>
   );
 }

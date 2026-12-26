@@ -1,8 +1,9 @@
 # Gas estimate presentation audit map
 
+- `NetworkFeeRow.tsx` keeps the network, RPC drawer trigger and inline fee picker together in Rescue and swap footers.
 - `GasFeeTrigger.tsx` owns the compact fee summary shown at the transaction
   decision point. It is presentational and receives already-formatted fee and
-  tier values from `GasEstimateDisplay.tsx`. The inline variant for rescue
+  tier values from `GasEstimateDisplay.tsx`. The inline variant for Rescue and swaps
   shows the amounts and tier beside a separate network and RPC control.
 - `GasFeePopover.tsx` owns the standard anchored fee selector shell, its
   tier/custom transition, and reduced-motion fallback. Single and batch

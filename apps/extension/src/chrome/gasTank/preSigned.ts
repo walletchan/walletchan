@@ -1,3 +1,4 @@
+import { resolveSwapRoute } from "@/constants/swapSubmission";
 import {
   getAddress, keccak256, parseTransaction, recoverTransactionAddress, serializeTransaction,
   type Hex, type SignedAuthorization, type TransactionSerialized,
@@ -118,10 +119,13 @@ export async function approvedSigner(job:Plan & {expiresAt:number}, source:Sourc
           await checkCheckpoint();
           if (Date.now() >= job.expiresAt) throw Error("Review expired");
         }
+        const review = job.group?.review;
+        const swapRoute = review?.kind === "swap" ? resolveSwapRoute(item.chainId, review.entries, chain) : undefined;
         const commit = await before({serializedTransaction:raw,transactionHash:keccak256(raw)});
         commit?.();
         if (Date.now() >= job.expiresAt) throw Error("Review expired");
         const result = await broadcastSerializedTransaction(source.client,raw,{chainId:item.chainId,
+          swapRoute,
           supportsSyncSend:!authorization && !!CHAIN_REGISTRY.find(c=>c.chainId===item.chainId)?.supportsSyncSend});
         return {...result,signedGasLimit:item.gas};
       });

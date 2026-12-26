@@ -36,6 +36,21 @@ test("custom network storage rejects unsafe or malformed metadata", async () => 
       assert.equal(await saveRpc(primary, "rpc"), true);
       assert.equal(await saveRpc(primary, "private"), undefined);
       assert.equal(await saveRpc(primary, "rpc"), true);
+      const setSwap = async (swapSubmission?: "rpc" | "private", rpcUrl = primary) => {
+        const result = await updateNetworkEntry({
+          chainName, nextChainName: chainName, entry: { chainId, rpcUrl, swapUseRpc: true }, swapSubmission,
+        });
+        assert.equal(result.success, true);
+        return getResolvedChainByName(chainName, result.networksInfo)!;
+      };
+      assert.equal((await setSwap()).swapUseRpc, undefined);
+      assert.equal((await setSwap("rpc")).rescueUseRpc, true);
+      assert.equal((await setSwap()).swapUseRpc, true);
+      assert.equal((await setSwap("private")).swapUseRpc, undefined);
+      assert.equal((await setSwap("rpc")).swapUseRpc, true);
+      assert.equal((await setSwap(undefined, "https://other.example")).swapUseRpc, undefined);
+      assert.equal((await setSwap("rpc")).rescueUseRpc, undefined);
+      assert.equal(await saveRpc(primary, "rpc"), true);
       const dappChange = await approveDappNetworkRequest({
         chainName,
         entry: { chainId, rpcUrl: "https://dapp.example", rescueUseRpc: true },
@@ -45,6 +60,7 @@ test("custom network storage rejects unsafe or malformed metadata", async () => 
       });
       assert.equal(dappChange.success, true);
       assert.equal(dappChange.networksInfo[chainName].rescueUseRpc, undefined);
+      assert.equal(dappChange.networksInfo[chainName].swapUseRpc, undefined);
     }
 
     for (const explorer of ["https://custom-explorer.example/", "javascript:alert(1)", ""]) {

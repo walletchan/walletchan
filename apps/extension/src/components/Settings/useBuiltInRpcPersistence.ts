@@ -6,6 +6,7 @@ export type BuiltInRpcChange = {
   rpcUrl: string;
   endpoints: SavedRpcEndpoint[];
   rpcOnly?: boolean;
+  swapSubmission?: "private" | "rpc";
   rescueSubmission?: "private" | "rpc";
 };
 
@@ -71,6 +72,7 @@ export function useBuiltInRpcPersistence({
           chainName,
           nextChainName: chainName,
           rpcEndpoints: change.endpoints,
+          ...(change.swapSubmission && { swapSubmission: change.swapSubmission }),
           ...(change.rescueSubmission && { rescueSubmission: change.rescueSubmission }),
           entry: {
             chainId,

@@ -195,7 +195,13 @@ The website also caps its public response to 1,000 value-ranked tokens. Omitted
 value/count metadata preserves aggregate totals without retaining unbounded
 dust-token objects in the extension.
 
-Swap egress is isolated under `chrome/swap/`. `transport.ts` alone performs
+Wallet-broadcast swaps on Ethereum and BNB Chain use the private submission
+RPC by default. Custom submission requires the independent `swapUseRpc` flag
+and an exact reviewed URL match before broadcast. Settings and dapp URL
+replacements clear previous consent. The badge shows Private for the built-in route and Public for a custom RPC.
+No public retry follows a private submission failure.
+
+Swap quote and catalog egress is isolated under `chrome/swap/`. `transport.ts` alone performs
 fixed-proxy HTTP reads and retains the 2 MiB quote/catalog / 64 KiB price
 ceilings plus bounded remote error text. Token catalogs pass a strict
 10,000-entry codec before storage or caller release. `rpcClient.ts` alone resolves a
