@@ -10,10 +10,7 @@ export async function reconcileNetworkRpcEndpoints(args: {
 }): Promise<void> {
   const { current, savedChainId, savedRpcUrl, requestedRpcEndpoints } = args;
   if (requestedRpcEndpoints !== undefined) {
-    const cleanedRpcEndpoints = cleanSavedRpcEndpoints(
-      requestedRpcEndpoints,
-      savedRpcUrl,
-    );
+    const cleanedRpcEndpoints = cleanSavedRpcEndpoints(requestedRpcEndpoints, savedRpcUrl);
     await moveNetworkRpcEndpoints(
       current.chainId,
       savedChainId,
@@ -24,10 +21,7 @@ export async function reconcileNetworkRpcEndpoints(args: {
   }
 
   if (savedRpcUrl === current.rpcUrl && savedChainId === current.chainId) return;
-  const existingRpcEndpoints = await getNetworkRpcEndpoints(
-    current.chainId,
-    current.rpcUrl,
-  );
+  const existingRpcEndpoints = await getNetworkRpcEndpoints(current.chainId, current.rpcUrl);
   await moveNetworkRpcEndpoints(
     current.chainId,
     savedChainId,
