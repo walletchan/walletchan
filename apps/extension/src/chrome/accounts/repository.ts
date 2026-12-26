@@ -7,7 +7,7 @@ import { decodeGridPlusAccount } from "../gridplus/codecs";
  * not select accounts, mutate credentials, or touch seed/private-key vaults.
  */
 
-import type { Account, AccountType } from "../types";
+import type { Account } from "../types";
 import { decodeTrezorAccount } from "../trezor/codecs";
 import {
   WALLET_SECRET_STORAGE_LOCK_KEY,
@@ -22,6 +22,21 @@ export function normalizeEvmAccountAddress(address: string): string {
     throw new Error("Invalid account address");
   }
   return address.toLowerCase();
+}
+
+export function assertUniqueSignerAddress(
+  accounts: readonly Account[],
+  address: string,
+): void {
+  if (
+    accounts.some(
+      (account) =>
+        account.type !== "impersonator" &&
+        account.address.toLowerCase() === address,
+    )
+  ) {
+    throw new Error("An account with this address already exists");
+  }
 }
 
 export async function getAccounts(): Promise<Account[]> {
@@ -94,31 +109,6 @@ export async function updateAccountDisplayName(
   });
 }
 
-export async function getAccountsByType(
-  type: AccountType,
-): Promise<Account[]> {
-  const accounts = await getAccounts();
-  return accounts.filter((account) => account.type === type);
-}
-
-export async function addressExists(address: string): Promise<boolean> {
-  const accounts = await getAccounts();
-  return accounts.some(
-    (account) => account.address.toLowerCase() === address.toLowerCase(),
-  );
-}
-
-export async function findAccountByAddress(
-  address: string,
-): Promise<Account | null> {
-  const accounts = await getAccounts();
-  return (
-    accounts.find(
-      (account) => account.address.toLowerCase() === address.toLowerCase(),
-    ) || null
-  );
-}
-
 /** View-only rows may coexist with a real signer for the same address. */
 export async function findNonImpersonatorAccountByAddress(
   address: string,
@@ -132,9 +122,4 @@ export async function findNonImpersonatorAccountByAddress(
         account.address.toLowerCase() === normalized,
     ) || null
   );
-}
-
-export async function getFirstAccount(): Promise<Account | null> {
-  const accounts = await getAccounts();
-  return accounts.length > 0 ? accounts[0] : null;
 }

@@ -71,6 +71,12 @@ export function Results({ results, sourceId }: { results: RescueOutcome[]; sourc
   );
 }
 
+const pendingStatuses = [
+  "Awaiting inclusion",
+  "Included · verifying receipt",
+  "Inclusion unverified · checking again…",
+];
+
 function Result({ record, sourceId, accepted, grouped }: {
   record: RescueRecord;
   sourceId: string;
@@ -91,7 +97,7 @@ function Result({ record, sourceId, accepted, grouped }: {
         });
         if (!active) return;
         setStatus(result.status);
-        if (!["Awaiting inclusion", "Included · verifying receipt", "Inclusion unverified · checking again…"].includes(result.status)) return;
+        if (!pendingStatuses.includes(result.status)) return;
       } catch {
         if (active) setStatus("Could not verify inclusion. Checking again…");
       }
@@ -107,9 +113,7 @@ function Result({ record, sourceId, accepted, grouped }: {
   const pending = [
     submissionMessage(record),
     "Checking inclusion",
-    "Inclusion unverified · checking again…",
-    "Awaiting inclusion",
-    "Included · verifying receipt",
+    ...pendingStatuses,
     "Could not verify inclusion. Checking again…",
   ].includes(status);
   return (

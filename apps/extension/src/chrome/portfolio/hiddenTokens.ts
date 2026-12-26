@@ -58,7 +58,7 @@ function dedupeTokens(tokens: HiddenPortfolioToken[]): HiddenPortfolioToken[] {
   return Array.from(byKey.values());
 }
 
-async function getStore(): Promise<HiddenPortfolioToken[]> {
+export async function getHiddenPortfolioTokens(): Promise<HiddenPortfolioToken[]> {
   const result = await chrome.storage.local.get(STORAGE_KEY);
   const store = result[STORAGE_KEY];
 
@@ -80,12 +80,6 @@ async function getStore(): Promise<HiddenPortfolioToken[]> {
 
 async function writeStore(tokens: HiddenPortfolioToken[]): Promise<void> {
   await chrome.storage.local.set({ [STORAGE_KEY]: dedupeTokens(tokens) });
-}
-
-export async function getHiddenPortfolioTokens(): Promise<
-  HiddenPortfolioToken[]
-> {
-  return getStore();
 }
 
 export async function getHiddenPortfolioTokenKeys(): Promise<Set<string>> {
@@ -116,7 +110,7 @@ export async function hidePortfolioTokens(
 ): Promise<void> {
   if (tokens.length === 0) return;
 
-  const existing = await getStore();
+  const existing = await getHiddenPortfolioTokens();
   const hiddenAt = Date.now();
   const nextByKey = new Map(
     existing.map((item) => [
@@ -144,7 +138,7 @@ export async function unhidePortfolioToken(
   contractAddress: string,
 ): Promise<void> {
   const key = getPortfolioTokenKey(chainId, contractAddress);
-  const existing = await getStore();
+  const existing = await getHiddenPortfolioTokens();
   const next = existing.filter(
     (item) => getPortfolioTokenKey(item.chainId, item.contractAddress) !== key,
   );

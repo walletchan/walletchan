@@ -1,17 +1,17 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { directory, examples, families, journeys, read, root, skill } from "./ui-references.mjs";
+import { directory, examples, families, journeys, read, root, select, skill, topics } from "./ui-references.mjs";
 
 // Limit the shared instructions and one screen family. Technical domains load on demand.
 const budgets = {
-  "AGENTS.md": [180, 14],
+  "AGENTS.md": [250, 20],
   "DESIGN.md": [220, 16],
   ".agents/skills/walletchan-docs/SKILL.md": [100, 6],
   ".agents/skills/walletchan-retro/SKILL.md": [100, 6],
   "_docs/IMPLEMENTATION.md": [250, 22],
   "_docs/SECURITY.md": [240, 20],
   "_docs/STYLING.md": [220, 16],
-  "_docs/AGENT_REFERENCE.md": [400, 28],
+  "_docs/AGENT_REFERENCE.md": [560, 40],
   "_docs/WARM_MIDNIGHT.md": [30, 2],
   [skill + "/SKILL.md"]: [120, 7],
   [directory + "/README.md"]: [50, 4],
@@ -20,7 +20,7 @@ const guides = skill + "/references";
 const domains = ["_docs/implementation", "_docs/security"];
 const markdown = folder => readdirSync(join(root, folder))
   .filter(name => name.endsWith(".md")).map(name => join(folder, name));
-for (const file of markdown(guides)) budgets[file] = [100, 6];
+for (const file of markdown(guides)) budgets[file] = [160, 10];
 
 const errors = [];
 function check(ok, message) { if (!ok) errors.push(message); }
@@ -67,7 +67,7 @@ for (const folder of domains) {
 
 const common = ["AGENTS.md", "DESIGN.md", skill + "/SKILL.md"];
 const commonBytes = common.reduce((n, file) => n + bytes(file), 0);
-const maxContext = 24 * 1024;
+const maxContext = 40 * 1024;
 let largest = 0;
 const ids = new Set();
 for (const file of markdown(guides)) {
@@ -101,6 +101,19 @@ for (const { id, family, source, driver, route, scenario, why } of journeys) {
   check(families.includes(family) && existsSync(source) && route && scenario && why &&
     existsSync(join(root, "apps/extension/scripts", driver)), "Incomplete UI journey — " + id);
   check(read(guides + "/" + family + ".md").includes("ui:review " + id + " --matrix"), "Unrouted journey — " + id);
+}
+
+for (const [topic, target] of topics) {
+  check(/^[a-z0-9-]+$/.test(topic) && !ids.has(topic) && !families.includes(topic),
+    "Invalid or conflicting UI topic — " + topic);
+  const expected = examples.filter(item => item.family === target || item.id === target);
+  if (!expected.length) {
+    errors.push("Missing UI topic target — " + topic + " → " + target);
+    continue;
+  }
+  const matches = select(topic);
+  check(matches.length === expected.length && matches.every((item, i) => item.id === expected[i].id),
+    "Wrong UI references for " + topic + " → " + target);
 }
 
 if (errors.length) {

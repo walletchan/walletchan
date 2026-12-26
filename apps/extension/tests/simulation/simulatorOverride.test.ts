@@ -17,16 +17,8 @@ test("simulator injection replaces contract storage before using slot zero", () 
   });
 });
 
-test("storage isolation is independent of wallet signing capability", () => {
-  for (const walletType of [
-    "bankr",
-    "privateKey",
-    "seedPhrase",
-    "impersonator",
-    "safe",
-  ]) {
-    const override = buildIsolatedSimulatorOverride(SENDER);
-    assert.equal(override.state?.[0]?.value, ZERO_WORD, walletType);
-    assert.equal("stateDiff" in override, false, walletType);
-  }
+test("default simulator storage resets slot zero without a state diff", () => {
+  const override = buildIsolatedSimulatorOverride(SENDER);
+  assert.equal(override.state?.[0]?.value, ZERO_WORD);
+  assert.equal("stateDiff" in override, false);
 });

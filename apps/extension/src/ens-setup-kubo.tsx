@@ -1,4 +1,3 @@
-import React from "react";
 import ReactDOM from "react-dom";
 import { ThemeProvider } from "@/theme";
 import { bootstrapThemeAttribute } from "@/theme/bootstrap";

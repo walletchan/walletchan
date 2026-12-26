@@ -36,13 +36,8 @@ export async function initializeSidePanelWith(
     }
 
     const state = await dependencies.readModeState();
-    if (state.isArcBrowser) {
-      await dependencies.setPopup(dependencies.popupPath);
-      return;
-    }
-
     await dependencies.setPopup(
-      shouldInitializeInSidePanelMode(dependencies.isSupported(), state)
+      !state.isArcBrowser && shouldInitializeInSidePanelMode(dependencies.isSupported(), state)
         ? ""
         : dependencies.popupPath,
     );

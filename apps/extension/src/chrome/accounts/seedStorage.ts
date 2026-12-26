@@ -4,6 +4,7 @@ import type { SeedPhraseAccount } from "../types";
 import { withStorageLock } from "../storageLock";
 import {
   ACCOUNTS_LOCK_KEY,
+  assertUniqueSignerAddress,
   getAccounts,
   normalizeEvmAccountAddress,
   saveAccounts,
@@ -36,15 +37,7 @@ export async function addSeedPhraseAccount(
     assertAccountStorageAuthorized(expectedAuthEpoch);
     const normalizedAddress = normalizeEvmAccountAddress(address);
     assertSeedMetadata(seedGroupId, derivationIndex);
-    if (
-      accounts.some(
-        (account) =>
-          account.type !== "impersonator" &&
-          account.address.toLowerCase() === normalizedAddress,
-      )
-    ) {
-      throw new Error("An account with this address already exists");
-    }
+    assertUniqueSignerAddress(accounts, normalizedAddress);
     const account: SeedPhraseAccount = {
       id: accountId,
       type: "seedPhrase",

@@ -72,7 +72,6 @@ function Erc7715PermissionConfirmation({
   const asset = useErc7715PermissionAsset({
     permissionRequest,
     editedRequest,
-    explorer,
     nativeSymbol,
     tokenAddress,
     isNative,

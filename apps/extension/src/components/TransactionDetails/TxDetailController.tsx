@@ -25,7 +25,7 @@ import { rescueDetails } from "./rescueTransfers";
 import AdvancedDetails from "./AdvancedDetails";
 import BridgeSummary from "./BridgeSummary";
 import ClearSigningSummary from "./ClearSigningSummary";
-import DecodedFunctionSummary from "./DecodedFunctionSummary";
+import DecodedFunctionSummary from "@/components/shared/DecodedFunctionSummary";
 import StatusHeader from "./StatusHeader";
 import BunkerOwnerRotation from "./BunkerOwnerRotation";
 import SwapSummary from "./SwapSummary";
@@ -227,7 +227,6 @@ export function TxDetailController({
   } = useGasData({ isOpen, tx });
   const estimatedMaxCost = tx.gasTank?.expired || tx.gasTank?.stage === "failed" || tx.gasTank?.stage === "paused" ? undefined : gasEstimate;
 
-  // Resolve explorer: hardcoded chain config first, then custom chain in networksInfo
   const explorerBase = resolvedChain?.explorer || config.explorer || "";
 
   const handleViewOnExplorer = () => {

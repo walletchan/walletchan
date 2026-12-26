@@ -171,7 +171,6 @@ test("local confirmation preserves PK, seed, and Never sessions", async (t) => {
         accountAddress: account.address,
         accountType: account.type,
       };
-      return account;
     };
     const reset = () => {
       hooks.pending = null;
@@ -323,12 +322,11 @@ test("local confirmation preserves PK, seed, and Never sessions", async (t) => {
 
     await t.test("a mismatched from address leaves the prompt retryable", async () => {
       reset();
-      const account = await queue("privateKey", "from-mismatch");
+      await queue("privateKey", "from-mismatch");
       hooks.pending = {
         ...hooks.pending,
         tx: { ...hooks.pending.tx, from: `0x${"33".repeat(20)}` },
       };
-      hooks.account = account;
       const result = await confirmation.handleConfirmTransactionAsyncPK("from-mismatch", "ignored");
       assert.equal(result.success, false);
       assert.equal(result.error, "Transaction 'from' does not match active account");

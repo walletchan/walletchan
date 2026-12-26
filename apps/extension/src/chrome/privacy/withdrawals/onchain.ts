@@ -10,10 +10,8 @@ const POOL_ABI = parseAbi([
   "function nullifierHashes(uint256 nullifierHash) view returns (bool)",
 ]);
 
-export async function isPrivacyNullifierSpent(nullifier: bigint): Promise<boolean> {
-  if (nullifier <= 0n) throw new Error("Invalid Privacy Pools nullifier");
-  const rpcUrl = await resolvePrivacyPoolsRpcUrl();
-  const client = createPublicClient({
+export function createPrivacyWithdrawalClient(rpcUrl: string) {
+  return createPublicClient({
     chain: PRIVACY_POOLS_VIEM_CHAIN,
     transport: secureHttpTransport(rpcUrl, {
       batch: { batchSize: PRIVACY_POOLS_RPC_BATCH_SIZE, wait: 0 },
@@ -21,6 +19,12 @@ export async function isPrivacyNullifierSpent(nullifier: bigint): Promise<boolea
       timeout: 12_000,
     }),
   });
+}
+
+export async function isPrivacyNullifierSpent(nullifier: bigint): Promise<boolean> {
+  if (nullifier <= 0n) throw new Error("Invalid Privacy Pools nullifier");
+  const rpcUrl = await resolvePrivacyPoolsRpcUrl();
+  const client = createPrivacyWithdrawalClient(rpcUrl);
   return client.readContract({
     address: PRIVACY_POOLS_DEPLOYMENT.contracts.ethPool.address,
     abi: POOL_ABI,

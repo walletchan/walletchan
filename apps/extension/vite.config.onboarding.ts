@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 import path from "path";
-import { sharedConfig, sharedBuildConfig, buildDir } from "./vite.config";
+import { sharedConfig, sharedBuildConfig, buildDir, standalonePageOutput } from "./vite.config";
 
 export default defineConfig({
   ...sharedConfig,
@@ -12,20 +12,7 @@ export default defineConfig({
       input: {
         onboarding: path.resolve(__dirname, "onboarding.html"),
       },
-      output: {
-        entryFileNames: "static/js/[name].js",
-        chunkFileNames: "static/js/[name]-[hash].js",
-        manualChunks: {
-          "vendor-react": ["react", "react-dom"],
-          "vendor-chakra": [
-            "@chakra-ui/react",
-            "@chakra-ui/icons",
-            "@emotion/react",
-            "@emotion/styled",
-            "framer-motion",
-          ],
-        },
-      },
+      output: standalonePageOutput,
     },
   },
 });

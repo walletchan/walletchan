@@ -64,32 +64,23 @@ export default function NativeValueAmount({
         ? "flex-start"
         : "center";
 
-  if (parsed.amount === 0n) {
-    return (
-      <Text
-        fontSize={fontSize}
-        fontWeight={fontWeight}
-        color={color}
-        fontFamily={fontFamily}
-        textAlign={textAlign}
-      >
-        {compact}
-      </Text>
-    );
-  }
+  const compactText = (
+    <Text
+      fontSize={fontSize}
+      fontWeight={fontWeight}
+      color={color}
+      fontFamily={fontFamily}
+      textAlign={textAlign}
+    >
+      {compact}
+    </Text>
+  );
+  if (parsed.amount === 0n) return compactText;
 
   if (compact === exact) {
     return (
       <VStack spacing={0} align={alignment} minW={0} maxW={maxW}>
-        <Text
-          fontSize={fontSize}
-          fontWeight={fontWeight}
-          color={color}
-          fontFamily={fontFamily}
-          textAlign={textAlign}
-        >
-          {compact}
-        </Text>
+        {compactText}
         {usdLabel && (
           <Text fontSize="xs" color="fg.secondary" fontWeight="500">
             {usdLabel}

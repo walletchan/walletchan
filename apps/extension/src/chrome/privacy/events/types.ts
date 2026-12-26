@@ -1,3 +1,4 @@
+import { exactKeys } from "../validation";
 import type { Address, Hex } from "viem";
 
 import { PRIVACY_POOLS_DEPLOYMENT } from "../deployment/manifest";
@@ -22,7 +23,7 @@ export const MAX_PRIVACY_DEPOSIT_EVENTS = 20_000;
 export const MAX_PRIVACY_WITHDRAWAL_EVENTS = 20_000;
 export const MAX_PRIVACY_RAGEQUIT_EVENTS = 20_000;
 
-export interface PrivacyDepositEventV1 {
+interface PrivacyPoolEventBase {
   version: 1;
   id: string;
   chainId: typeof PRIVACY_POOLS_DEPLOYMENT.chainId;
@@ -30,6 +31,9 @@ export interface PrivacyDepositEventV1 {
   blockHash: Hex;
   logIndex: number;
   transactionHash: Hex;
+}
+
+export interface PrivacyDepositEventV1 extends PrivacyPoolEventBase {
   depositor: Address;
   commitment: string;
   label: string;
@@ -37,28 +41,14 @@ export interface PrivacyDepositEventV1 {
   precommitment: string;
 }
 
-export interface PrivacyWithdrawalEventV1 {
-  version: 1;
-  id: string;
-  chainId: typeof PRIVACY_POOLS_DEPLOYMENT.chainId;
-  blockNumber: string;
-  blockHash: Hex;
-  logIndex: number;
-  transactionHash: Hex;
+export interface PrivacyWithdrawalEventV1 extends PrivacyPoolEventBase {
   processooor: Address;
   valueWei: string;
   spentNullifier: string;
   newCommitment: string;
 }
 
-export interface PrivacyRagequitEventV1 {
-  version: 1;
-  id: string;
-  chainId: typeof PRIVACY_POOLS_DEPLOYMENT.chainId;
-  blockNumber: string;
-  blockHash: Hex;
-  logIndex: number;
-  transactionHash: Hex;
+export interface PrivacyRagequitEventV1 extends PrivacyPoolEventBase {
   ragequitter: Address;
   commitment: string;
   label: string;
@@ -79,12 +69,6 @@ export interface PrivacyEventCheckpointV1 {
   lastBlockNumber: string;
   lastBlockHash: Hex;
   lastSyncAt: number;
-}
-
-function exactKeys(value: object, expected: readonly string[]): boolean {
-  const actual = Object.keys(value).sort();
-  const sorted = [...expected].sort();
-  return actual.length === sorted.length && actual.every((key, index) => key === sorted[index]);
 }
 
 function uint(value: unknown): bigint | null {
@@ -117,20 +101,12 @@ export function isValidPrivacyDepositEvent(value: unknown): value is PrivacyDepo
     ])
   ) return false;
   const event = value as Partial<PrivacyDepositEventV1>;
-  return event.version === 1 &&
-    event.chainId === PRIVACY_POOLS_DEPLOYMENT.chainId &&
-    typeof event.id === "string" && EVENT_ID.test(event.id) &&
-    typeof event.blockHash === "string" && HASH.test(event.blockHash) &&
-    typeof event.transactionHash === "string" && HASH.test(event.transactionHash) &&
+  return commonEvent(event) &&
     typeof event.depositor === "string" && ADDRESS.test(event.depositor) &&
-    typeof event.logIndex === "number" && Number.isSafeInteger(event.logIndex) &&
-    event.logIndex >= 0 && event.logIndex <= 0xffff_ffff &&
-    uint(event.blockNumber) !== null &&
     uint(event.commitment) !== null && BigInt(event.commitment!) > 0n &&
     uint(event.label) !== null && BigInt(event.label!) > 0n &&
     uint(event.valueWei) !== null &&
-    uint(event.precommitment) !== null && BigInt(event.precommitment!) > 0n &&
-    event.id.toLowerCase() === `${event.transactionHash.toLowerCase()}:${event.logIndex}`;
+    uint(event.precommitment) !== null && BigInt(event.precommitment!) > 0n;
 }
 
 function commonEvent(

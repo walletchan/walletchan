@@ -1,3 +1,4 @@
+import { exactKeys } from "./validation";
 import {
   getSessionItems,
   removeSessionItems,
@@ -30,13 +31,6 @@ export interface ReleasedPrivacyPortfolioViewV1 {
   profile: string;
   portfolio: ReleasedPrivacyPortfolio | null;
   series: ReleasedPrivacyPortfolioSeries | null;
-}
-
-function exactKeys(value: object, expected: readonly string[]): boolean {
-  const actual = Object.keys(value).sort();
-  const sorted = [...expected].sort();
-  return actual.length === sorted.length &&
-    actual.every((key, index) => key === sorted[index]);
 }
 
 function validWei(value: unknown): value is string {

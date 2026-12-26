@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 import { keccak256 } from "viem";
 import { relayFixture } from "./relayFixture";
 import { rescueSubmission } from "../../src/chrome/rescue/relay";
@@ -145,18 +146,9 @@ for (const [name, chainId] of [["Ethereum", 1], ["BNB Chain", 56]] as const) {
   test(`${name} never submits through the read RPC without a current drawer opt-in`, async (t) => {
     const rpc = "https://wallet-rpc.example";
     const network = { chainId, rpcUrl: rpc, rescueUseRpc: false };
-    const previous = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-    t.after(() => {
-      if (previous) Object.defineProperty(globalThis, "chrome", previous);
-      else Reflect.deleteProperty(globalThis, "chrome");
-    });
-    Object.defineProperty(globalThis, "chrome", {
-      configurable: true,
-      value: { storage: {
-        sync: { get: async () => ({ networksInfo: { [name]: network } }) },
-        local: { get: async () => ({}) },
-      } },
-    });
+    const harness = createChromeStorageHarness();
+    t.after(harness.restore);
+    harness.stores.sync.networksInfo = { [name]: network };
     const disclosed: string[] = [];
     t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
       assert.equal(new URL(String(url)).origin, rpc);
@@ -178,20 +170,9 @@ for (const [name, chainId] of [["Ethereum", 1], ["BNB Chain", 56]] as const) {
 test("public simulation and submission recheck the selected RPC, live authorization and one-shot send", async (t) => {
   const rpc = "https://rpc.example/";
   const network = { chainId: 8453, rpcUrl: rpc };
-  const previous = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  t.after(() => {
-    if (previous) Object.defineProperty(globalThis, "chrome", previous);
-    else Reflect.deleteProperty(globalThis, "chrome");
-  });
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      storage: {
-        sync: { get: async () => ({ networksInfo: { Base: network } }) },
-        local: { get: async () => ({}) },
-      },
-    },
-  });
+  const harness = createChromeStorageHarness();
+  t.after(harness.restore);
+  harness.stores.sync.networksInfo = { Base: network };
   const raw = relayFixture(8453);
   const make = () => rescueSubmission(raw, 100n, 8453, "public", rpc);
   const disclosures: string[] = [];

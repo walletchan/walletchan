@@ -1,3 +1,4 @@
+import { storageBudgets } from "../helpers/moduleBudgets";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
@@ -101,15 +102,7 @@ test("shared storage implementations retain one-way dependencies", async () => {
 
 test("storage facades and implementations remain audit-sized", async () => {
   const budgets: Record<string, number> = {
-    "storageLock.ts": 15,
-    "walletResetStorage.ts": 20,
-    "storageCachePruner.ts": 15,
-    "storageResultWaiter.ts": 15,
-    "storage/lock.ts": 45,
-    "storage/resetManifest.ts": 120,
-    "storage/cachePolicy.ts": 230,
-    "storage/cachePruner.ts": 70,
-    "storage/resultWaiter.ts": 110,
+    ...storageBudgets,
   };
 
   for (const [name, maximumLines] of Object.entries(budgets)) {

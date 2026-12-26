@@ -1,20 +1,8 @@
+import { result } from "./result";
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { SimulationResult } from "../../src/chrome/simulation/types";
 import { mergeSafeSimulationResults } from "../../src/chrome/simulation/safeSimulation";
-
-function result(overrides: Partial<SimulationResult> = {}): SimulationResult {
-  return {
-    txSuccess: true,
-    nativeChange: null,
-    tokenChanges: [],
-    approvalChanges: [],
-    approvalDetectionIncomplete: false,
-    simulationFailed: false,
-    metadataComplete: true,
-    ...overrides,
-  };
-}
 
 test("exact Safe envelope owns the verdict while Safe-owned deltas are preserved", () => {
   const tokenChanges = [{ address: "0xtoken" }] as SimulationResult["tokenChanges"];

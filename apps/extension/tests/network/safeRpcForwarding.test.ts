@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 
 import {
   handleSafeRpcRequest,
@@ -18,35 +19,15 @@ function rpcResponse(result: unknown): Response {
 }
 
 test("the provider RPC proxy enforces method, target, size, and concurrency limits", async (t) => {
-  const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
   const originalFetch = globalThis.fetch;
   let fetchCalls = 0;
   let lastFetchInit: RequestInit | undefined;
   let fetchHandler: () => Promise<Response> = async () => rpcResponse("0x1");
-  let networksInfo: Record<string, any> = {
-    Ethereum: { chainId: 1, rpcUrl: RPC_URL },
-  };
-  const local: Record<string, unknown> = { networkRpcUrls: {} };
-
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      storage: {
-        sync: {
-          async get() {
-            return {
-              networksInfo,
-            };
-          },
-        },
-        local: {
-          async get() {
-            return local;
-          },
-        },
-      },
-    },
+  const harness = createChromeStorageHarness({
+    sync: { networksInfo: { Ethereum: { chainId: 1, rpcUrl: RPC_URL } } },
+    local: { networkRpcUrls: {} },
   });
+  const { sync, local } = harness.stores;
   globalThis.fetch = (async (_input, init) => {
     fetchCalls += 1;
     lastFetchInit = init;
@@ -73,7 +54,7 @@ test("the provider RPC proxy enforces method, target, size, and concurrency limi
       );
 
       const before = fetchCalls;
-      networksInfo = {
+      sync.networksInfo = {
         Ethereum: { chainId: 1, rpcUrl: LOCAL_RPC_URL },
       };
       await assert.rejects(
@@ -94,14 +75,14 @@ test("the provider RPC proxy enforces method, target, size, and concurrency limi
         "0x1",
       );
       local.networkRpcUrls = {};
-      networksInfo = {
+      sync.networksInfo = {
         Ethereum: { chainId: 1, rpcUrl: RPC_URL },
       };
     });
 
     await t.test("the selected developer RPC opt-in admits dapp preflight reads", async () => {
       const before = fetchCalls;
-      networksInfo = {
+      sync.networksInfo = {
         Local: { chainId: 31337, rpcUrl: LOCAL_RPC_URL },
       };
       await assert.rejects(
@@ -133,7 +114,7 @@ test("the provider RPC proxy enforces method, target, size, and concurrency limi
         "0x1",
       );
       local.networkRpcUrls = {};
-      networksInfo = { Ethereum: { chainId: 1, rpcUrl: RPC_URL } };
+      sync.networksInfo = { Ethereum: { chainId: 1, rpcUrl: RPC_URL } };
     });
 
     await t.test("blocks IPv4-mapped IPv6 private RPC literals", async () => {
@@ -144,7 +125,7 @@ test("the provider RPC proxy enforces method, target, size, and concurrency limi
         "http://[::ffff:a9fe:a9fe]:8545",
         "http://[fec0::1]:8545",
       ]) {
-        networksInfo = { Ethereum: { chainId: 1, rpcUrl } };
+        sync.networksInfo = { Ethereum: { chainId: 1, rpcUrl } };
         await assert.rejects(
           handleSafeRpcRequest(rpcUrl, "eth_blockNumber", []),
           /Private-network RPC access/i,
@@ -152,7 +133,7 @@ test("the provider RPC proxy enforces method, target, size, and concurrency limi
         );
       }
       assert.equal(fetchCalls, before);
-      networksInfo = { Ethereum: { chainId: 1, rpcUrl: RPC_URL } };
+      sync.networksInfo = { Ethereum: { chainId: 1, rpcUrl: RPC_URL } };
     });
 
     await t.test("blocks submission, signing, debug, and filter methods", async () => {
@@ -260,10 +241,6 @@ test("the provider RPC proxy enforces method, target, size, and concurrency limi
     });
   } finally {
     globalThis.fetch = originalFetch;
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    harness.restore();
   }
 });

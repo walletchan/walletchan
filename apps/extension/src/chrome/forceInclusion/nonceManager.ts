@@ -20,7 +20,6 @@ import { fetchNonceFromRpc } from "./nonceRpc";
 
 export { MAX_TRANSACTION_NONCE, normalizeTransactionNonce };
 
-/** How long a cached nonce stays valid (ms) */
 const NONCE_TTL_MS = 30_000;
 
 interface CachedNonce {
@@ -80,7 +79,6 @@ export async function peekNextNonce(
 
   const onChainNonce = result.nonce;
 
-  // Only use cached value if it's fresh (within TTL window)
   let nextNonce = onChainNonce;
   if (cached && Date.now() - cached.timestamp < NONCE_TTL_MS) {
     nextNonce = Math.max(cached.value, onChainNonce);

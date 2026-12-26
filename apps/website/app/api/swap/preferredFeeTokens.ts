@@ -53,22 +53,11 @@ const PREFERRED_BY_CHAIN: Record<string, Record<string, PreferredToken>> = {
     "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359": { priority: 20 },  // USDC
     "0xc2132d05d31c914a87c6611c10748aeb04b58e8f": { priority: 20 },  // USDT
   },
-  // Sonic
-  "146": {
-    [NATIVE]: { priority: 10 },                                       // S
-    "0x29219dd400f2bf60e5a23d13be72b486d4038894": { priority: 20 },  // USDC.e
-  },
   // World Chain
   "480": {
     [NATIVE]: { priority: 10 },
     "0x4200000000000000000000000000000000000006": { priority: 10 },  // WETH
     "0x79a02482a880bce3f13e09da970dc34db4cd24d1": { priority: 20 },  // USDC.e
-  },
-  // Mantle
-  "5000": {
-    [NATIVE]: { priority: 10 },                                       // MNT
-    "0x09bc4e0d864854c6afb6eb9a9cdf58ac190d0df9": { priority: 20 },  // USDC
-    "0x201eba5cc46d216ce6dc03f6a759e8e766e956ae": { priority: 20 },  // USDT
   },
   // Base
   "8453": {
@@ -76,12 +65,6 @@ const PREFERRED_BY_CHAIN: Record<string, Record<string, PreferredToken>> = {
     "0x4200000000000000000000000000000000000006": { priority: 10 },  // WETH
     "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": { priority: 20 },  // USDC
     "0xfde4c96c8593536e31f229ea8f37b2ada2699bb2": { priority: 15 },  // USDT
-  },
-  // Mode
-  "34443": {
-    [NATIVE]: { priority: 10 },
-    "0x4200000000000000000000000000000000000006": { priority: 10 },  // WETH
-    "0xd988097fb8612cc24eec14542bc03424c656005f": { priority: 20 },  // USDC
   },
   // Arbitrum
   "42161": {
@@ -107,17 +90,6 @@ const PREFERRED_BY_CHAIN: Record<string, Record<string, PreferredToken>> = {
     "0xe5d7c2a44ffddf6b295a15c148167daaaf5cf34f": { priority: 10 },  // WETH
     "0x176211869ca2b568f2a7d4ee941e073a821ee1ff": { priority: 20 },  // USDC.e
   },
-  // Berachain
-  "80094": {
-    [NATIVE]: { priority: 10 },                                       // BERA
-    "0x549943e04f40284185054145c6e4e9568c1d3241": { priority: 20 },  // USDC
-  },
-  // Scroll
-  "534352": {
-    [NATIVE]: { priority: 10 },
-    "0x5300000000000000000000000000000000000004": { priority: 10 },  // WETH
-    "0x06efdbff2a14a7c8e15944d1f4a48f9f95f663a4": { priority: 20 },  // USDC
-  },
 };
 
 /**
@@ -137,9 +109,6 @@ export function resolveSwapFeeToken(
 
   const sellPriority = preferred[sellLower]?.priority ?? 0;
   const buyPriority = preferred[buyLower]?.priority ?? 0;
-
-  // Neither is preferred — default to sellToken
-  if (sellPriority === 0 && buyPriority === 0) return sellToken;
 
   // Pick whichever has higher priority; tie goes to sellToken
   return buyPriority > sellPriority ? buyToken : sellToken;

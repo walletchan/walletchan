@@ -1,5 +1,6 @@
+import { swapBudgets } from "../helpers/moduleBudgets";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { source } from "../helpers/chromeSource";
 import test from "node:test";
 
 import * as constants from "../../src/chrome/swap/constants";
@@ -11,12 +12,6 @@ import * as tokenList from "../../src/chrome/swap/tokenList";
 import * as tokenLogo from "../../src/chrome/swap/tokenLogo";
 import * as tokenPrice from "../../src/chrome/swap/tokenPrice";
 import * as facade from "../../src/chrome/swapApi";
-
-const CHROME_ROOT = new URL("../../src/chrome/", import.meta.url);
-
-async function source(path: string): Promise<string> {
-  return readFile(new URL(path, CHROME_ROOT), "utf8");
-}
 
 test("swap compatibility facade preserves every public runtime identity", () => {
   assert.equal(constants.DEFAULT_SLIPPAGE_BPS, 100);
@@ -76,20 +71,7 @@ test("swap dependency direction isolates transport, cache policy, and RPC", asyn
 
 test("swap modules remain independently auditable", async () => {
   const budgets: Record<string, number> = {
-    "swap/types.ts": 100,
-    "swap/constants.ts": 25,
-    "swap/transport.ts": 45,
-    "swap/quotes.ts": 70,
-    "swap/rpcClient.ts": 25,
-    "swap/erc20.ts": 65,
-    "swap/permit2.ts": 85,
-    "swap/tokenInfo.ts": 120,
-    "swap/tokenListPolicy.ts": 45,
-    "swap/tokenListCodec.ts": 45,
-    "swap/tokenList.ts": 65,
-    "swap/tokenSearch.ts": 100,
-    "swap/tokenLogo.ts": 70,
-    "swap/tokenPrice.ts": 40,
+    ...swapBudgets,
   };
   for (const [path, maximum] of Object.entries(budgets)) {
     const lines = (await source(path)).split("\n").length;

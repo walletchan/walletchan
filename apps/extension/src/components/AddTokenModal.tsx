@@ -14,6 +14,7 @@ import {
 } from "@/chrome/portfolio/hiddenTokens";
 import AddTokenChainPicker from "@/components/AddTokenChainPicker";
 import AddTokenScreen from "@/components/AddTokenScreen";
+import { sendCustomTokenWrite } from "@/components/Portfolio/customTokenWrite";
 import { FullScreenPickerLayer } from "@/components/FullScreenPickerLayer";
 import { useNetworks } from "@/contexts/NetworksContext";
 import { getResolvedChainByName, getVisibleChains } from "@/lib/chains";
@@ -28,19 +29,6 @@ interface AddTokenModalProps {
 }
 
 const ADDRESS_REGEX = /^0x[a-fA-F0-9]{40}$/;
-
-async function sendCustomTokenWrite(
-  message: Record<string, unknown>,
-): Promise<void> {
-  const response = await new Promise<{ success: boolean; error?: string }>(
-    (resolve) => {
-      chrome.runtime.sendMessage(message, resolve);
-    },
-  );
-  if (!response?.success) {
-    throw new Error(response?.error || "Failed to save token");
-  }
-}
 
 export default function AddTokenModal({
   isOpen,

@@ -152,21 +152,13 @@ export default function MiddleTruncatedAddress({
 
     const leftVisible = hex.slice(0, leftVisibleCount);
     const rightVisible = hex.slice(-rightVisibleCount);
-    const leftEmphasisCount = Math.min(
-      EMPHASIZED_HEX_CHARS_PER_SIDE,
-      leftVisible.length,
-    );
-    const rightEmphasisCount = Math.min(
-      EMPHASIZED_HEX_CHARS_PER_SIDE,
-      rightVisible.length,
-    );
 
     setDisplay({
       kind: "truncated",
-      leftEmphasis: `0x${leftVisible.slice(0, leftEmphasisCount)}`,
-      leftMuted: leftVisible.slice(leftEmphasisCount),
-      rightMuted: rightVisible.slice(0, rightVisible.length - rightEmphasisCount),
-      rightEmphasis: rightVisible.slice(-rightEmphasisCount),
+      leftEmphasis: `0x${leftVisible.slice(0, EMPHASIZED_HEX_CHARS_PER_SIDE)}`,
+      leftMuted: leftVisible.slice(EMPHASIZED_HEX_CHARS_PER_SIDE),
+      rightMuted: rightVisible.slice(0, -EMPHASIZED_HEX_CHARS_PER_SIDE),
+      rightEmphasis: rightVisible.slice(-EMPHASIZED_HEX_CHARS_PER_SIDE),
     });
   }, [address, availableWidth, font]);
 

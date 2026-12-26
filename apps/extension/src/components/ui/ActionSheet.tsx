@@ -64,9 +64,7 @@ export interface ActionSheetProps {
   onSelect: (choiceId: string) => void;
   /** Explicit focus destination after dismissal; otherwise Chakra restores the trigger. */
   finalFocusRef?: DrawerProps["finalFocusRef"];
-  /** Safe default for this non-blocking surface. */
   closeOnEsc?: boolean;
-  /** Safe default for this non-blocking surface. */
   closeOnOverlayClick?: boolean;
 }
 

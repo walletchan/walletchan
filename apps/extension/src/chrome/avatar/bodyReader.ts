@@ -20,13 +20,10 @@ export async function readAvatarBlobBounded(
   const reader = response.body.getReader();
   const chunks: ArrayBuffer[] = [];
   let total = 0;
-  let streamComplete = false;
   try {
-    while (!streamComplete) {
+    while (true) {
       const { done, value } = await reader.read();
-      streamComplete = done;
-      if (streamComplete) continue;
-      if (!value) continue;
+      if (done) break;
       total += value.byteLength;
       if (total > maxBytes) {
         await reader.cancel().catch(() => undefined);

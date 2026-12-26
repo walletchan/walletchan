@@ -7,6 +7,7 @@ import { hasPermit2ApprovalRevocationMethod } from "@/lib/erc7715ApprovalRevocat
 import { secureHttpTransport } from "../network/rpcClient";
 import {
   ERC7710_DELEGATION_MANAGER,
+  NONCE_ENFORCER_ABI,
   METAMASK_DELEGATOR_V1_3_CAVEAT_ENFORCERS,
 } from "./caveatDefinitions";
 import type { Address } from "./types";
@@ -14,19 +15,6 @@ import type { Address } from "./types";
 const PERMIT2_ADDRESS =
   "0x000000000022D473030F116dDEE9F6B43aC78BA3" as const;
 const BUILT_IN_CHAIN_IDS = new Set(CHAIN_REGISTRY.map((chain) => chain.chainId));
-
-const NONCE_ENFORCER_ABI = [
-  {
-    type: "function",
-    name: "currentNonce",
-    stateMutability: "view",
-    inputs: [
-      { name: "delegationManager", type: "address" },
-      { name: "delegator", type: "address" },
-    ],
-    outputs: [{ type: "uint256" }],
-  },
-] as const;
 
 function makePreflightClient(rpcUrl: string, chainId: number) {
   return createPublicClient({

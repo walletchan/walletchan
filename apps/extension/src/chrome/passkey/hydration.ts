@@ -76,11 +76,7 @@ export async function handleUnlockWithPasskey(
         payload.prfKeyMaterial,
       );
       if (preparedPrivacy) {
-        privacyKey = {
-          key: preparedPrivacy.key,
-          keyId: preparedPrivacy.keyId,
-          keyBytes: preparedPrivacy.keyBytes,
-        };
+        privacyKey = preparedPrivacy;
         privacyKeyBytes = preparedPrivacy.keyBytes;
       }
     } catch (error) {

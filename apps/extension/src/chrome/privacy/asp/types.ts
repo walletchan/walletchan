@@ -1,3 +1,4 @@
+import { exactKeys } from "../validation";
 export { MAX_PRIVACY_ASP_LEAVES_PER_TREE, parsePrivacyAspLeaves } from "@walletchan/shared/privacy/aspPolicy";
 import type { Address, Hex } from "viem";
 
@@ -43,13 +44,6 @@ const UINT = /^(?:0|[1-9]\d{0,79})$/;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const TX_HASH = /^0x[0-9a-fA-F]{64}$/;
 const REVIEW_STATUSES = new Set<string>(PRIVACY_ASP_REVIEW_STATUSES);
-
-function exactKeys(value: object, expected: readonly string[]): boolean {
-  const actual = Object.keys(value).sort();
-  const sorted = [...expected].sort();
-  return actual.length === sorted.length &&
-    actual.every((key, index) => key === sorted[index]);
-}
 
 export function parsePrivacyFieldElement(value: unknown): bigint | null {
   if (typeof value !== "string" || !UINT.test(value)) return null;

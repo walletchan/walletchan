@@ -9,7 +9,6 @@ test("receipt reconciliation distinguishes dropped transactions from failures", 
   const hash = `0x${"ab".repeat(32)}`;
   const from = "0x1111111111111111111111111111111111111111";
   const hooks = {
-    currentId: "pending",
     latestNonce: 7n,
     receipts: 0, lookups: 0, mined: false, offline: false,
     latestNonceReads: 0,
@@ -29,7 +28,6 @@ test("receipt reconciliation distinguishes dropped transactions from failures", 
     createdAt: Date.now(),
   });
   const reset = () => {
-    hooks.currentId = "pending";
     hooks.latestNonce = 7n;
     hooks.receipts = hooks.lookups = 0;
     hooks.mined = hooks.offline = false;

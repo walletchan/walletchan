@@ -134,22 +134,15 @@ test("operation details encrypt with summary-bound AAD", async () => {
     label: "456",
     poolValueWei: operationSummary.shieldedAmountWei,
   };
-  assert.equal(isValidStoredPrivacyShieldOperation({
-    ...stored,
-    tracking: {
-      ...indexedTracking,
-      state: "asp_unavailable",
-      errorCode: "asp-unavailable",
-    },
-  }), true);
-  assert.equal(isValidStoredPrivacyShieldOperation({
-    ...stored,
-    tracking: {
-      ...indexedTracking,
-      state: "asp_poi_required",
-      errorCode: "asp-poi-required",
-    },
-  }), true);
+  for (const [state, errorCode] of [
+    ["asp_unavailable", "asp-unavailable"],
+    ["asp_poi_required", "asp-poi-required"],
+  ] as const) {
+    assert.equal(isValidStoredPrivacyShieldOperation({
+      ...stored,
+      tracking: { ...indexedTracking, state, errorCode },
+    }), true, state);
+  }
 });
 
 test("Shield rejection removes pending state before deleting encrypted operation data", async () => {

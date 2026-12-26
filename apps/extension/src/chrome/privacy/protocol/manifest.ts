@@ -1,3 +1,4 @@
+import { isExactObject } from "../validation";
 import manifestSource from "../../../../privacy-pools.protocol.json";
 
 export const PRIVACY_POOL_ARTIFACT_IDS = [
@@ -41,18 +42,6 @@ export interface PrivacyPoolsProtocolManifest {
     readonly basePath: "privacy-pools/artifacts";
     readonly entries: readonly PrivacyPoolArtifactManifestEntry[];
   };
-}
-
-function isExactObject(value: unknown, keys: readonly string[]): boolean {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
-  }
-  const actual = Object.keys(value).sort();
-  const expected = [...keys].sort();
-  return (
-    actual.length === expected.length &&
-    actual.every((key, index) => key === expected[index])
-  );
 }
 
 function isHex(value: unknown, length: number): value is string {

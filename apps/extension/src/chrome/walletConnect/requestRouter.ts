@@ -1,3 +1,4 @@
+import { isSignatureMethod } from "./signatureMethodPolicy";
 import {
   handleErc7715PermissionMethod,
   isErc7715PermissionMethod,
@@ -22,7 +23,6 @@ import {
   getSessionAccounts,
   getSessionMetadata,
   isAddress,
-  isSignatureMethod,
   resolveSessionSigningAccount,
   sessionSupportsMethod,
   toHexChainId,
@@ -46,14 +46,6 @@ import {
   createPendingSignatureRequest,
   createPendingTransactionRequest,
 } from "./pendingRequests";
-
-function getAuthorizedAccounts(
-  kit: WalletKitLike,
-  topic: string,
-  chainId: number,
-): string[] {
-  return getSessionAccounts(kit.getActiveSessions()?.[topic], chainId);
-}
 
 function requestedErc7715Account(method: string, params: any[]): string | null {
   if (method !== "wallet_requestExecutionPermissions") return null;
@@ -257,7 +249,7 @@ export async function handleWalletConnectSessionRequest(
       await respondSessionRequest(
         kit,
         args,
-        getAuthorizedAccounts(kit, args.topic, chainId),
+        getSessionAccounts(kit.getActiveSessions()?.[args.topic], chainId),
       );
       return;
     }

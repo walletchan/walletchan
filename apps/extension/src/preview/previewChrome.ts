@@ -162,6 +162,13 @@ function previewPrivacyShieldReview(
   };
 }
 
+function contactListResponse(environment: PreviewEnvironment) {
+  return {
+    success: true,
+    contacts: environment.contacts.map((contact) => ({ ...contact })),
+  };
+}
+
 export function responseForPreviewMessage(
   environment: PreviewEnvironment,
   message: any,
@@ -221,10 +228,7 @@ export function responseForPreviewMessage(
       const label = String(message.label ?? "").trim();
       if (!address || !label) return { success: false, error: "Invalid contact" };
       environment.contacts.push({ address: address as `0x${string}`, label });
-      return {
-        success: true,
-        contacts: environment.contacts.map((contact) => ({ ...contact })),
-      };
+      return contactListResponse(environment);
     }
     case "updateAddressContactLabel": {
       const normalized = String(message.address ?? "").toLowerCase();
@@ -233,20 +237,14 @@ export function responseForPreviewMessage(
       );
       if (!contact) return { success: false, error: "Contact not found" };
       contact.label = String(message.label ?? "").trim();
-      return {
-        success: true,
-        contacts: environment.contacts.map((candidate) => ({ ...candidate })),
-      };
+      return contactListResponse(environment);
     }
     case "removeAddressContact": {
       const normalized = String(message.address ?? "").toLowerCase();
       environment.contacts = environment.contacts.filter(
         (contact) => contact.address.toLowerCase() !== normalized,
       );
-      return {
-        success: true,
-        contacts: environment.contacts.map((contact) => ({ ...contact })),
-      };
+      return contactListResponse(environment);
     }
     case "reorderAddressContacts": {
       const byAddress = new Map(
@@ -263,10 +261,7 @@ export function responseForPreviewMessage(
         if (contact) reordered.push(contact);
       }
       environment.contacts = reordered;
-      return {
-        success: true,
-        contacts: environment.contacts.map((contact) => ({ ...contact })),
-      };
+      return contactListResponse(environment);
     }
     case "reorderAccounts": {
       const byId = new Map(environment.accounts.map((account) => [account.id, account]));

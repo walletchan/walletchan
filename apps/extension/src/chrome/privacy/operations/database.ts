@@ -1,3 +1,4 @@
+import { privacyDatabasePromises } from "../indexedDb";
 import {
   isValidStoredPrivacyShieldOperation,
   PRIVACY_OPERATIONS_DATABASE,
@@ -14,25 +15,10 @@ export const PRIVACY_OPERATION_REQUEST_ID_INDEX = "by-request-id";
 export const PRIVACY_OPERATION_DEDUPE_INDEX = "by-dedupe-key";
 export const PRIVACY_OPERATION_CREATED_AT_INDEX = "by-created-at";
 
-export function requestResult<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () =>
-      reject(request.error ?? new Error("IndexedDB request failed"));
-  });
-}
-
-export function transactionComplete(
-  transaction: IDBTransaction,
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    transaction.oncomplete = () => resolve();
-    transaction.onabort = () =>
-      reject(transaction.error ?? new Error("IndexedDB transaction aborted"));
-    transaction.onerror = () =>
-      reject(transaction.error ?? new Error("IndexedDB transaction failed"));
-  });
-}
+export const { requestResult, transactionComplete } = privacyDatabasePromises(
+  "IndexedDB",
+  "IndexedDB request failed",
+);
 
 export async function openPrivacyOperationsDatabase(): Promise<IDBDatabase> {
   if (databasePromise) return databasePromise;

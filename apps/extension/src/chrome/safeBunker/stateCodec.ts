@@ -1,4 +1,4 @@
-import { decodeBunkerSwapContext } from "./swapContext";
+import { validateSwapContext } from "./swapContext";
 import { decodeBunkerTransferMetadata, assertBunkerNativeMax } from "./transferMetadata";
 import { decodeBunkerSwapMetadata } from "./swapMetadata";
 import { assertBunkerChainId } from "./chainIdentity";
@@ -48,10 +48,7 @@ export function decodeBunkerState(value: unknown): BunkerState {
       decodeBunkerSwapMetadata(o.swapMeta);
       if (o.kind !== "transaction" || !Array.isArray(o.routes) || o.routes.some((route: any) => route.kind !== "wallet")) throw new Error("Invalid Bunker swap provenance");
     }
-    if (o.swapContext !== undefined) {
-      const context = decodeBunkerSwapContext(o.swapContext);
-      if (!o.swapMeta || context.sell.symbol !== o.swapMeta.sellTokenSymbol || context.buy.symbol !== o.swapMeta.buyTokenSymbol) throw new Error("Invalid Bunker swap context");
-    }
+    if (o.swapContext !== undefined) validateSwapContext(o.swapContext, o.swapMeta);
     boundedString(o.id); if (ids.has(o.id)) throw new Error("Duplicate Bunker operation"); ids.add(o.id);
     if (!["transaction", "recovery"].includes(o.kind) || !statuses.has(o.state) || !Number.isSafeInteger(o.createdAt) || o.createdAt < 0) throw new Error("Invalid Bunker operation");
     assertBunkerCalls(o.calls, o.kind === "recovery");
@@ -76,10 +73,7 @@ export function decodeBunkerState(value: unknown): BunkerState {
         if (member.swapMeta || member.transferMeta || member.swapContext) {
           if (member.routes.some((r: any) => r.kind !== "wallet") || member.swapMeta && member.transferMeta) throw new Error("Invalid Bunker group metadata provenance");
         }
-        if (member.swapContext !== undefined) {
-          const context = decodeBunkerSwapContext(member.swapContext);
-          if (!member.swapMeta || context.sell.symbol !== member.swapMeta.sellTokenSymbol || context.buy.symbol !== member.swapMeta.buyTokenSymbol) throw new Error("Invalid Bunker swap context");
-        }
+        if (member.swapContext !== undefined) validateSwapContext(member.swapContext, member.swapMeta);
       }
     }
     if (o.scanBlock !== undefined) uint(o.scanBlock);

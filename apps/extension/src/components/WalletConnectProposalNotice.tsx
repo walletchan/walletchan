@@ -41,12 +41,6 @@ function getDisplayChains(
   return rejection.requestedChainIds.map((chainId) => ({ chainId }));
 }
 
-function getFirstAddableChain(
-  rejection: WalletConnectProposalRejection,
-): WalletConnectRequestedChain | null {
-  return rejection.unconfiguredChains[0] || null;
-}
-
 function getChainName(chain: WalletConnectRequestedChain): string {
   return chain.name ?? `Chain ${chain.chainId}`;
 }
@@ -161,7 +155,7 @@ export function WalletConnectProposalNotice({
   onAddChainRequest,
 }: ProposalNoticeProps) {
   const displayChains = getDisplayChains(rejection);
-  const addableChain = getFirstAddableChain(rejection);
+  const addableChain = rejection.unconfiguredChains[0] || null;
   const canAddChain =
     !!addableChain &&
     (accountType === "privateKey" || accountType === "seedPhrase");

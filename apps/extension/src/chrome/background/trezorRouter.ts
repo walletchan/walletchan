@@ -1,5 +1,7 @@
 /** Trusted-wallet-UI transport for Trezor connection and account discovery. */
 
+import { errorMessage } from "./routerResponses";
+
 export const BACKGROUND_TREZOR_MESSAGE_TYPES = [
   "trezorConnect",
   "trezorScan",
@@ -24,10 +26,6 @@ const HANDLED_ASYNC: BackgroundTrezorRouteResult = {
   handled: true,
   keepChannelOpen: true,
 };
-
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
 
 export function createBackgroundTrezorMessageRouter(
   dependencies: BackgroundTrezorDependencies,

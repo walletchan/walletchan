@@ -42,8 +42,6 @@ interface MoreAction {
   icon: JSX.Element;
   iconBg: string;
   iconColor: string;
-  detailColor?: string;
-  metaColor?: string;
   activeIndicator?: boolean;
   external?: boolean;
   onClick?: () => void;
@@ -77,6 +75,7 @@ function openExternal(url: string) {
 }
 
 function ActionListRow({ action }: { action: MoreAction }) {
+  const activeColor = action.activeIndicator ? "accent.highlight" : undefined;
   return (
     <ListItem
       interactive
@@ -95,7 +94,7 @@ function ActionListRow({ action }: { action: MoreAction }) {
             display="inline-flex"
             alignItems="center"
             gap={2}
-            color={action.detailColor}
+            color={activeColor}
           >
             {action.activeIndicator && (
               <Box
@@ -111,7 +110,7 @@ function ActionListRow({ action }: { action: MoreAction }) {
           </Box>
         </ListItemDescription>
       </ListItemContent>
-      <ListItemMeta color={action.metaColor}>
+      <ListItemMeta color={activeColor}>
         {action.external === false ? (
           <ChevronRightIcon aria-hidden="true" />
         ) : (
@@ -169,10 +168,6 @@ export default function MoreActionsView({
       icon: <WalletConnectLogoIcon />,
       iconBg: "accent.secondary",
       iconColor: "accentFg.secondary",
-      detailColor:
-        walletConnectSessionCount > 0 ? "accent.highlight" : undefined,
-      metaColor:
-        walletConnectSessionCount > 0 ? "accent.highlight" : undefined,
       activeIndicator: walletConnectSessionCount > 0,
       external: false,
       onClick: onWalletConnect,

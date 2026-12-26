@@ -12,7 +12,6 @@ import { getPasswordType, isWalletUnlocked } from "../../sessionCache";
 import { ensureTrezorSigningSession } from "../../trezor/session";
 import { signAndBroadcastTrezorTransaction } from "../../trezor/signing";
 import { createTrezorOperationId } from "../../trezor/operationId";
-import { pinnedTxRequest } from "../../requests/pinnedRequest";
 import type { KeycardShellAccount, LedgerAccount, TrezorAccount } from "../../types";
 import { addTxToHistory, discardUnbroadcastTx, updateTxInHistory } from "../../txHistoryStorage";
 import { getStoredResolvedChainById } from "@/lib/chains";
@@ -57,15 +56,7 @@ export async function executeHardwareSwap(
   for (let index = 0; index < transactions.length; index += 1) {
     const entry = transactions[index];
     const txId = crypto.randomUUID();
-    const pending = pinnedTxRequest(account, {
-      id: txId,
-      tx: entry.tx,
-      origin: entry.origin,
-      favicon: entry.favicon,
-      chainName,
-      timestamp: Date.now(),
-      trustedInternal: true,
-    });
+    const createdAt = Date.now();
     const gasOverride = gasEstimates?.[index];
     let reserved: number | undefined;
     let committed = false;
@@ -102,7 +93,7 @@ export async function executeHardwareSwap(
             favicon: entry.favicon,
             chainName,
             chainId: entry.tx.chainId,
-            createdAt: pending.timestamp,
+            createdAt,
             accountType: account.type,
             functionName: entry.functionName,
             swapMeta: entry.swapMeta,

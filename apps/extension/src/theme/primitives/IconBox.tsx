@@ -1,19 +1,4 @@
-/**
- * IconBox — small bordered+shadowed square holding an icon.
- *
- * Replaces the ~30 occurrences of `<Box boxSize="32px" bg="..." border="2px
- * solid bauhaus.black" boxShadow="2px 2px 0px 0px #121212" display="flex"
- * alignItems="center" justifyContent="center">` scattered through toast
- * components, feature cards, and confirmation headers.
- *
- * Defaults to a `surface.raised` background; pass any Chakra color token
- * via `bg` to colorize (commonly `accent.highlight`, `accent.primary`,
- * `status.success.bg`, etc.).
- *
- * The shadow scales with the active theme's `shadows.card` so a Bauhaus
- * IconBox renders with a hard offset in Bauhaus and a quiet hairline with no
- * resting shadow in Midnight.
- */
+// The active theme controls the resting shadow. Override bg for accent chips.
 
 import { forwardRef } from "react";
 import { Box, type BoxProps } from "@chakra-ui/react";

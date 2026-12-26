@@ -26,7 +26,7 @@ import { PrivacyShieldIcon } from "@/components/shared/PrivacyShieldIcon";
 interface ShieldedEthRowProps {
   portfolio: ShieldPrivatePortfolio;
   hideValue: boolean;
-  onAction?: (action: ShieldedEthAction) => void;
+  onAction: (action: ShieldedEthAction) => void;
 }
 
 export function ShieldedEthRow({
@@ -47,21 +47,18 @@ export function ShieldedEthRow({
       label: "Shield ETH",
       description: `Move ${SHIELDED_ETH_NETWORK_NAME} ETH into your shielded balance`,
       icon: <PrivacyShieldIcon boxSize="18px" />,
-      isDisabled: !onAction,
     },
     {
       id: "unshield",
       label: "Unshield ETH",
       description: "Return Shielded ETH to one of your wallets",
       icon: <HomeUnshieldIcon />,
-      isDisabled: !onAction,
     },
     {
       id: "activity",
       label: "View activity",
       description: "Show Privacy Pools activity",
       icon: <TimeIcon boxSize="18px" />,
-      isDisabled: !onAction,
     },
   ];
 
@@ -152,7 +149,7 @@ export function ShieldedEthRow({
           ? undefined
           : `${ready} ETH shielded · ${pending} ETH processing`}
         choices={choices}
-        onSelect={(choice) => onAction?.(choice as ShieldedEthAction)}
+        onSelect={(choice) => onAction(choice as ShieldedEthAction)}
         finalFocusRef={triggerRef}
       />
     </>

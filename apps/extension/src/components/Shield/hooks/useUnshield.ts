@@ -141,3 +141,5 @@ export function useUnshield(input: {
     resetQuote,
   };
 }
+
+export type ReturnTypeUseUnshield = ReturnType<typeof useUnshield>;

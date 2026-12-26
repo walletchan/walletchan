@@ -1,8 +1,8 @@
+import { captureRoute } from "./responseCapture";
 import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  BACKGROUND_SECRET_MANAGEMENT_MESSAGE_TYPES,
   createBackgroundSecretManagementMessageRouter,
   type BackgroundSecretManagementDependencies,
 } from "../../src/chrome/background/secretManagementRouter";
@@ -47,21 +47,10 @@ function dispatch(
   response: any;
   route: ReturnType<ReturnType<typeof createBackgroundSecretManagementMessageRouter>>;
 }> {
-  return new Promise((resolve) => {
-    const router = createBackgroundSecretManagementMessageRouter(dependencies);
-    let route!: ReturnType<typeof router>;
-    route = router(message, sender, (response) => {
-      queueMicrotask(() => resolve({ response, route }));
-    });
-  });
-}
-
-test("secret management declares one unique route set", () => {
-  assert.equal(
-    new Set(BACKGROUND_SECRET_MANAGEMENT_MESSAGE_TYPES).size,
-    BACKGROUND_SECRET_MANAGEMENT_MESSAGE_TYPES.length,
+  return captureRoute((respond) =>
+    createBackgroundSecretManagementMessageRouter(dependencies)(message, sender, respond),
   );
-});
+}
 
 test("plaintext generation and reveal retain direct trusted-sender checks", async () => {
   let generated = false;

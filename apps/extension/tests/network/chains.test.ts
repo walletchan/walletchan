@@ -411,16 +411,7 @@ test("swap support matches the API allowlist and 0x deprecations", () => {
     [...ZEROX_SUPPORTED_CHAIN_IDS].sort((a, b) => a - b),
     registrySwapIds,
   );
-  assert.equal(
-    ZEROX_SUPPORTED_CHAIN_IDS.has(81457),
-    false,
-    "Blast is not in the Swap API table",
-  );
-  assert.equal(
-    ZEROX_SUPPORTED_CHAIN_IDS.has(34443),
-    false,
-    "Mode is cross-chain-only in 0x docs",
-  );
+
 });
 
 

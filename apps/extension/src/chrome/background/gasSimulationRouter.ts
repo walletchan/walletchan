@@ -45,7 +45,8 @@ export function createBackgroundGasSimulationMessageRouter(
     const gasFailure = (error: unknown) => sendResponse({
       error: rpcFailureMessage(error) ?? "Could not load gas or balance. Retry or change the RPC in Network settings.",
     });
-    switch (message?.type) {
+    const type: unknown = message?.type;
+    switch (type) {
       case "estimateGas":
         dependencies
           .estimateGas(message.tx, message.accountAddress, {
@@ -74,22 +75,12 @@ export function createBackgroundGasSimulationMessageRouter(
           .then(sendResponse);
         return HANDLED_ASYNC;
       case "simulateBatchAssetChanges":
-        dependencies
-          .simulateBatchAssetChanges(
-            message.calls,
-            message.fromAddress,
-            message.chainId,
-          )
-          .then(sendResponse);
-        return HANDLED_ASYNC;
       case "simulateBatchAssetChangesNonAtomic":
-        dependencies
-          .simulateBatchAssetChangesNonAtomic(
-            message.calls,
-            message.fromAddress,
-            message.chainId,
-          )
-          .then(sendResponse);
+        dependencies[type](
+          message.calls,
+          message.fromAddress,
+          message.chainId,
+        ).then(sendResponse);
         return HANDLED_ASYNC;
       case "simulateSafeAssetChanges":
         dependencies

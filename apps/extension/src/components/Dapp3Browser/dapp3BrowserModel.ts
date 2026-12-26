@@ -1,3 +1,4 @@
+import { gatewayAssetPath } from "@/lib/dappOriginDisplay";
 import {
   ensLimoUrl,
   ensLinkUrl,
@@ -16,14 +17,6 @@ export type Dapp3NavigationTarget =
   | { kind: "ens"; host: string; rest: string }
   | { kind: "address"; address: string; rest: string }
   | { kind: "https"; url: string };
-
-function normalizeRest(rest: string): string {
-  if (!rest) return "";
-  if (rest.startsWith("/") || rest.startsWith("?") || rest.startsWith("#")) {
-    return rest;
-  }
-  return `/${rest}`;
-}
 
 function directHttpsTarget(rawInput: string): Dapp3NavigationTarget | null {
   const trimmed = rawInput.trim();
@@ -57,7 +50,7 @@ export function parseDapp3Target(
   if (!match?.[1]) return null;
 
   const head = match[1].toLowerCase().replace(/:\d+$/, "");
-  const rest = normalizeRest(match[2] || "");
+  const rest = match[2] || "";
 
   if (/^0x[a-f0-9]{40}$/.test(head)) {
     return { kind: "address", address: head, rest };
@@ -140,16 +133,6 @@ function bookmarkGatewayOrigin(bookmark: EnsBookmark): string | null {
   return null;
 }
 
-function gatewayAssetPath(rawUrl: string): string {
-  try {
-    const url = new URL(rawUrl);
-    const gatewayPath = url.pathname.match(/^\/(?:ipfs|ipns)\/[^/]+(\/.*)?$/i);
-    return `${gatewayPath?.[1] || url.pathname || "/favicon.ico"}${url.search}`;
-  } catch {
-    return "/favicon.ico";
-  }
-}
-
 export function favoriteDappDisplayUrl(bookmark: EnsBookmark): string {
   if (bookmark.launchUrl) {
     try {
@@ -181,7 +164,6 @@ export function favoriteDappFaviconUrl(bookmark: EnsBookmark): string | undefine
   if (!gatewayOrigin) return undefined;
   return `${gatewayOrigin}${favicon ? gatewayAssetPath(favicon) : "/favicon.ico"}`;
 }
-
 
 export function favoriteDappBrowserFaviconPageUrl(
   bookmark: EnsBookmark,

@@ -1,6 +1,5 @@
 import { getAuthCeremonyEpoch } from "../authTransition";
 import { handleUnlockWallet } from "../authHandlers";
-import { assertCurrentMasterAuthorization } from "../masterAuthorization";
 import {
   getPasswordType,
   isWalletUnlocked,
@@ -8,16 +7,16 @@ import {
 } from "../sessionCache";
 
 /** Capture a live master/biometric-master capability for a privacy mutation. */
-export async function capturePrivacyMasterAuthorization(): Promise<string> {
+export async function capturePrivacyMasterAuthorization(
+  authorizationError: () => Error = () => new Error("privacy-master-authorization-required"),
+): Promise<string> {
   if (!isWalletUnlocked()) {
     await tryRestoreSession(handleUnlockWallet).catch(() => false);
   }
   if (!isWalletUnlocked() || getPasswordType() !== "master") {
-    throw new Error("privacy-master-authorization-required");
+    throw authorizationError();
   }
   return getAuthCeremonyEpoch();
 }
 
-export function assertPrivacyMasterAuthorization(expectedEpoch: string): void {
-  assertCurrentMasterAuthorization(expectedEpoch);
-}
+export { assertCurrentMasterAuthorization as assertPrivacyMasterAuthorization } from "../masterAuthorization";

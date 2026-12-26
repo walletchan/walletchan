@@ -17,7 +17,7 @@ import { LabeledAddressPopover } from "@/components/shared/LabeledAddressPopover
 import { RecipientSection } from "@/components/Transfer/RecipientSection";
 import type { TransferRecipient } from "@/components/Transfer/hooks/useTransferRecipient";
 import { truncateAddress } from "@/lib/addressUtils";
-import type { ReturnTypeUseUnshield } from "./hooks/useUnshield.types";
+import type { ReturnTypeUseUnshield } from "./hooks/useUnshield";
 import {
   ShieldDirectionMarker,
   ShieldSourceCard,

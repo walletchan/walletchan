@@ -1,3 +1,4 @@
+import { deferred } from "../helpers/deferred";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -7,17 +8,6 @@ import {
   resetPendingRequestResolutionClaimsForTests,
   runWalletResetAgainstPendingResolutions,
 } from "../../src/chrome/requests/pendingRequestResolution";
-
-function deferred(): {
-  promise: Promise<void>;
-  resolve: () => void;
-} {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
 
 test("concurrent ERC-7715 confirms share one resolution", async () => {
   const gate = deferred();

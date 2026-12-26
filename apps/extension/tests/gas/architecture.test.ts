@@ -1,5 +1,6 @@
+import { gasBudgets } from "../helpers/moduleBudgets";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { source } from "../helpers/chromeSource";
 import test from "node:test";
 
 import * as batchFacade from "../../src/chrome/batchGasEstimation";
@@ -11,12 +12,6 @@ import * as gasClient from "../../src/chrome/gas/client";
 import * as gasFacade from "../../src/chrome/gasEstimation";
 import * as singleEstimator from "../../src/chrome/gas/singleEstimator";
 import * as singlePolicy from "../../src/chrome/gas/singlePolicy";
-
-const CHROME_ROOT = new URL("../../src/chrome/", import.meta.url);
-
-async function source(path: string): Promise<string> {
-  return readFile(new URL(path, CHROME_ROOT), "utf8");
-}
 
 test("gas compatibility facades preserve every public implementation identity", () => {
   assert.equal(feeFacade.estimateFees, feeEstimator.estimateFees);
@@ -85,13 +80,7 @@ test("gas domain dependencies flow from pure policy and RPC leaves into coordina
     "batchSimulation",
   ]) {
     assert.match(batch, new RegExp(`from ["']\\./${dependency}["']`));
-  }
-  for (const leaf of [
-    "gas/batchFallback.ts",
-    "gas/batchInjection.ts",
-    "gas/batchResult.ts",
-    "gas/batchSimulation.ts",
-  ]) {
+    const leaf = "gas/" + dependency + ".ts";
     assert.doesNotMatch(
       await source(leaf),
       /from ["']\.\/(?:batchEstimator|singleEstimator)["']/,
@@ -102,18 +91,7 @@ test("gas domain dependencies flow from pure policy and RPC leaves into coordina
 
 test("gas modules remain independently auditable", async () => {
   const budgets: Record<string, number> = {
-    "gas/types.ts": 80,
-    "gas/feePolicy.ts": 110,
-    "gas/feeRpc.ts": 100,
-    "gas/feeEstimator.ts": 110,
-    "gas/client.ts": 100,
-    "gas/singlePolicy.ts": 70,
-    "gas/singleEstimator.ts": 220,
-    "gas/batchSimulation.ts": 130,
-    "gas/batchInjection.ts": 130,
-    "gas/batchFallback.ts": 60,
-    "gas/batchResult.ts": 90,
-    "gas/batchEstimator.ts": 130,
+    ...gasBudgets,
   };
   for (const [path, maximum] of Object.entries(budgets)) {
     const lines = (await source(path)).split("\n").length;

@@ -87,9 +87,7 @@ if (typeof window !== "undefined") {
   }
 }
 
-export function preloadAvatarCache(): Promise<AvatarCache> {
-  return loadCache();
-}
+export { loadCache as preloadAvatarCache };
 
 export function getCachedAvatarDataUrlSync(url: string): string | null {
   return memCache.get(url) ?? null;

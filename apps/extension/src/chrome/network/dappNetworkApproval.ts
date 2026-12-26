@@ -52,52 +52,37 @@ export async function approveDappNetworkRequest({
         );
       }
 
-      if (!existingName) {
-        if (networksInfo[requestedName]) {
-          return failure(
-            `Chain name "${requestedName}" already exists.`,
-            networksInfo,
-          );
-        }
-        const nextNetworksInfo = normalizeNetworksInfo({
-          ...networksInfo,
-          [requestedName]: { ...requestedEntry, isCustom: true },
-        });
-        const resolved = getResolvedChainById(
-          requestedEntry.chainId,
-          nextNetworksInfo,
+      const name = existingName || requestedName;
+      if (!existingName && networksInfo[requestedName]) {
+        return failure(
+          `Chain name "${requestedName}" already exists.`,
+          networksInfo,
         );
-        const shouldSwitch =
-          switchIfSupportedForAccountType !== "bankr" ||
-          resolved?.isBankrSupported === true;
-        const normalized = await writeNetworkState(
-          nextNetworksInfo,
-          shouldSwitch ? { chainName: requestedName } : {},
-        );
-        return {
-          success: true,
-          networksInfo: normalized,
-          chainName: requestedName,
-          chainId: requestedEntry.chainId,
-          shouldSwitch,
-        };
       }
 
-      const current = networksInfo[existingName];
-      await reconcileNetworkRpcEndpoints({
-        current,
-        savedChainId: current.chainId,
-        savedRpcUrl: requestedEntry.rpcUrl,
-      });
+      const current = existingName ? networksInfo[existingName] : undefined;
+      if (current) {
+        await reconcileNetworkRpcEndpoints({
+          current,
+          savedChainId: current.chainId,
+          savedRpcUrl: requestedEntry.rpcUrl,
+        });
+      }
       const nextNetworksInfo = normalizeNetworksInfo({
         ...networksInfo,
-        [existingName]: {
-          ...current,
-          ...(current.chainId === 1 && current.rpcUrl !== requestedEntry.rpcUrl ? { rpcOnly: true } : {}),
-          rescueUseRpc: current.rpcUrl === requestedEntry.rpcUrl ? current.rescueUseRpc : undefined,
-          rpcUrl: requestedEntry.rpcUrl,
-          hidden: undefined,
-        },
+        [name]: current
+          ? {
+              ...current,
+              ...(current.chainId === 1 && current.rpcUrl !== requestedEntry.rpcUrl
+                ? { rpcOnly: true }
+                : {}),
+              rescueUseRpc: current.rpcUrl === requestedEntry.rpcUrl
+                ? current.rescueUseRpc
+                : undefined,
+              rpcUrl: requestedEntry.rpcUrl,
+              hidden: undefined,
+            }
+          : { ...requestedEntry, isCustom: true },
       });
       const resolved = getResolvedChainById(
         requestedEntry.chainId,
@@ -108,14 +93,14 @@ export async function approveDappNetworkRequest({
         resolved?.isBankrSupported === true;
       const normalized = await writeNetworkState(
         nextNetworksInfo,
-        shouldSwitch ? { chainName: existingName } : {},
+        shouldSwitch ? { chainName: name } : {},
       );
       return {
         success: true,
         networksInfo: normalized,
-        chainName: existingName,
-        chainId: current.chainId,
-        existed: true,
+        chainName: name,
+        chainId: requestedEntry.chainId,
+        ...(existingName ? { existed: true } : {}),
         shouldSwitch,
       };
     } catch (error) {

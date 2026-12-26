@@ -1,6 +1,7 @@
 // User-pinned dapp3 sites, keyed by underlying identity + path. This mirrors
 // dapp3's bookmark model while using a WalletChan-specific storage key.
 
+import { normalizeName } from "./normalizeName";
 import type { ResolveKind } from "./types";
 
 export type EnsBookmark = {
@@ -32,13 +33,6 @@ export function normalizeBookmarkLaunchUrl(
   } catch {
     return undefined;
   }
-}
-
-function normalizeName(name: string): string {
-  const lower = name.toLowerCase().replace(/\.$/, "");
-  const rawAddressLabel = lower.match(/^(0x[a-f0-9]{40})\.eth$/);
-  if (rawAddressLabel?.[1]) return rawAddressLabel[1];
-  return lower;
 }
 
 export function normalizeBookmarkPath(path: string | undefined | null): string {

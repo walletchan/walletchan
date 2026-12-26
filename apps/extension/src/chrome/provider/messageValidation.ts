@@ -20,6 +20,16 @@ import {
 
 export type ExternalProviderValidationResult = ProviderValidationResult;
 
+export function isPanelRequest(type: unknown, accountMethod: unknown, permissionMethod: unknown): boolean {
+  return (
+    (type === "i_dappAccounts" && accountMethod === "eth_requestAccounts") ||
+    type === "i_sendTransaction" ||
+    type === "i_signatureRequest" ||
+    type === "i_walletSendCalls" ||
+    (type === "i_walletExecutionPermissions" && permissionMethod === "wallet_requestExecutionPermissions")
+  );
+}
+
 function validateChainPinnedRequest(
   requestedChainId: unknown,
   providerChainId: unknown,
@@ -53,16 +63,7 @@ export function validateExternalProviderMessage(
 
   switch (candidate.type) {
     case "openProviderRequestSidePanel":
-      return (
-        (candidate.requestType === "i_dappAccounts" &&
-          candidate.accountMethod === "eth_requestAccounts") ||
-        candidate.requestType === "i_sendTransaction" ||
-        candidate.requestType === "i_signatureRequest" ||
-        candidate.requestType === "i_walletSendCalls" ||
-        (candidate.requestType === "i_walletExecutionPermissions" &&
-          candidate.permissionMethod ===
-            "wallet_requestExecutionPermissions")
-      )
+      return isPanelRequest(candidate.requestType, candidate.accountMethod, candidate.permissionMethod)
         ? { valid: true }
         : failProviderValidation("Invalid provider side-panel request");
 

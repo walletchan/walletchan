@@ -69,91 +69,10 @@ import { replacementGasSelectionError } from "@/lib/transactionReplacement";
 type ConfirmationResult = { success: boolean; error?: string };
 type HardwareProvider = "ledger" | "keycardShell" | "trezor" | "gridplus";
 
-/** Confirms one pinned Ledger transaction and starts device execution. */
-export async function handleConfirmTransactionAsyncLedger(
-  txId: string,
-  password: string,
-  _tabId?: number,
-  functionName?: string,
-  gasOverrides?: GasOverrides,
-  forceInclusion?: boolean,
-  nonce?: unknown,
-  feePaymentToken?: "native" | "token",
-  feePaymentQuoteId?: string,
-  gasTankQuoteId?: string,
-): Promise<ConfirmationResult> {
-  return handleConfirmHardwareTransaction(
-    "ledger",
-    txId,
-    password,
-    _tabId,
-    functionName,
-    gasOverrides,
-    forceInclusion,
-    nonce,
-    feePaymentToken,
-    feePaymentQuoteId,
-    gasTankQuoteId,
-  );
-}
-
-/** Confirms one pinned Trezor transaction through the shared hardware lifecycle. */
-export async function handleConfirmTransactionAsyncTrezor(
-  txId: string,
-  password: string,
-  _tabId?: number,
-  functionName?: string,
-  gasOverrides?: GasOverrides,
-  forceInclusion?: boolean,
-  nonce?: unknown,
-  feePaymentToken?: "native" | "token",
-  feePaymentQuoteId?: string,
-  gasTankQuoteId?: string,
-): Promise<ConfirmationResult> {
-  return handleConfirmHardwareTransaction(
-    "trezor",
-    txId,
-    password,
-    _tabId,
-    functionName,
-    gasOverrides,
-    forceInclusion,
-    nonce,
-    feePaymentToken,
-    feePaymentQuoteId,
-    gasTankQuoteId,
-  );
-}
-
-export async function handleConfirmTransactionAsyncGridPlus(
-  txId: string,
-  password: string,
-  _tabId?: number,
-  functionName?: string,
-  gasOverrides?: GasOverrides,
-  forceInclusion?: boolean,
-  nonce?: unknown,
-  feePaymentToken?: "native" | "token",
-  feePaymentQuoteId?: string,
-  gasTankQuoteId?: string,
-): Promise<ConfirmationResult> {
-  return handleConfirmHardwareTransaction(
-    "gridplus",
-    txId,
-    password,
-    _tabId,
-    functionName,
-    gasOverrides,
-    forceInclusion,
-    nonce,
-    feePaymentToken,
-    feePaymentQuoteId,
-    gasTankQuoteId,
-  );
-}
-
-export const handleConfirmTransactionAsyncKeycardShell = (...args: Parameters<typeof handleConfirmTransactionAsyncLedger>) =>
-  handleConfirmHardwareTransaction("keycardShell", ...args);
+export const handleConfirmTransactionAsyncLedger = handleConfirmHardwareTransaction.bind(null, "ledger");
+export const handleConfirmTransactionAsyncTrezor = handleConfirmHardwareTransaction.bind(null, "trezor");
+export const handleConfirmTransactionAsyncGridPlus = handleConfirmHardwareTransaction.bind(null, "gridplus");
+export const handleConfirmTransactionAsyncKeycardShell = handleConfirmHardwareTransaction.bind(null, "keycardShell");
 
 async function handleConfirmHardwareTransaction(
   provider: HardwareProvider,
@@ -473,12 +392,10 @@ async function processLedgerTransaction(input: {
           account,
         });
       }
-      effectGuard.settleEffect();
-    } catch (error) {
+    } finally {
       // Device/preparation failures occur before raw RPC broadcast. The shared
       // broadcaster converts post-send transport ambiguity into a tracked hash.
       effectGuard.settleEffect();
-      throw error;
     }
 
     publishedTxHash = result.txHash;
@@ -492,14 +409,14 @@ async function processLedgerTransaction(input: {
       await recordPrivacyDirectUnshieldSubmitted(pending, result.txHash).catch((error) =>
         console.warn("[privacy-unshield] failed to persist submitted hash", error),
       );
-    }
-    if (result.txHash && result.receipt) {
       if (pending.replacement) {
         await updateTxInHistory(
           pending.replacement.originalTxId,
           { replacedByTxId: txId },
         ).catch(() => undefined);
       }
+    }
+    if (result.txHash && result.receipt) {
       await applyReceiptToHistory(
         txId,
         result.txHash,
@@ -508,12 +425,6 @@ async function processLedgerTransaction(input: {
         { rpcUrl: resolvedChain?.rpcUrl, signedGasLimit: result.signedGasLimit },
       );
     } else {
-      if (pending.replacement && result.txHash) {
-        await updateTxInHistory(
-          pending.replacement.originalTxId,
-          { replacedByTxId: txId },
-        ).catch(() => undefined);
-      }
       await updateTxInHistory(txId, {
         status: "pending",
         txHash: result.txHash,

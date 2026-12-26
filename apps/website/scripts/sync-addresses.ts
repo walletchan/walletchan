@@ -86,9 +86,9 @@ function main() {
   const raw = readFileSync(CONTRACTS_ADDRESSES, "utf-8");
   const contracts: Record<string, Record<string, unknown>> = JSON.parse(raw);
 
-  const swapSection = generateSwapSection(contracts);
-  const dripSection = generateDripSection(contracts);
-  const migrateStakingZapSection = generateMigrateStakingZapSection(contracts);
+  const swapSection = generateSection(contracts, SWAP_CHAINS, SWAP_KEY_MAP, SWAP_EXTRA);
+  const dripSection = generateSection(contracts, DRIP_CHAINS, DRIP_KEY_MAP);
+  const migrateStakingZapSection = generateSection(contracts, MIGRATE_STAKING_ZAP_CHAINS, MIGRATE_STAKING_ZAP_KEY_MAP);
 
   const liveCheck = LIVE_CHAINS.map((c) => `chainId === ${c}`).join(" || ");
 
@@ -170,75 +170,24 @@ export function getMigrateStakingZapAddresses(chainId: number): MigrateStakingZa
   console.log(`Synced all contract addresses to ${OUTPUT}`);
 }
 
-function generateSwapSection(
+function generateSection(
   contracts: Record<string, Record<string, unknown>>,
+  chains: string[],
+  keyMap: Record<string, string>,
+  extras: Record<string, Record<string, string>> = {},
 ): string {
   const chainEntries: string[] = [];
 
-  for (const chainId of SWAP_CHAINS) {
+  for (const chainId of chains) {
     const src = contracts[chainId] ?? {};
-    const extra = SWAP_EXTRA[chainId] ?? {};
+    const extra = extras[chainId] ?? {};
 
     const fields: Record<string, string> = {};
-    for (const [jsonKey, tsField] of Object.entries(SWAP_KEY_MAP)) {
+    for (const [jsonKey, tsField] of Object.entries(keyMap)) {
       const val = src[jsonKey];
       fields[tsField] = typeof val === "string" ? val : ZERO;
     }
     Object.assign(fields, extra);
-
-    const comment = CHAIN_COMMENTS[chainId]
-      ? `  // ${CHAIN_COMMENTS[chainId]}\n`
-      : "";
-    const fieldLines = Object.entries(fields)
-      .map(([k, v]) => `    ${k}: "${v}",`)
-      .join("\n");
-
-    chainEntries.push(`${comment}  ${chainId}: {\n${fieldLines}\n  },`);
-  }
-
-  return chainEntries.join("\n");
-}
-
-function generateDripSection(
-  contracts: Record<string, Record<string, unknown>>,
-): string {
-  const chainEntries: string[] = [];
-
-  for (const chainId of DRIP_CHAINS) {
-    const src = contracts[chainId] ?? {};
-
-    const fields: Record<string, string> = {};
-    for (const [jsonKey, tsField] of Object.entries(DRIP_KEY_MAP)) {
-      const val = src[jsonKey];
-      fields[tsField] = typeof val === "string" ? val : ZERO;
-    }
-
-    const comment = CHAIN_COMMENTS[chainId]
-      ? `  // ${CHAIN_COMMENTS[chainId]}\n`
-      : "";
-    const fieldLines = Object.entries(fields)
-      .map(([k, v]) => `    ${k}: "${v}",`)
-      .join("\n");
-
-    chainEntries.push(`${comment}  ${chainId}: {\n${fieldLines}\n  },`);
-  }
-
-  return chainEntries.join("\n");
-}
-
-function generateMigrateStakingZapSection(
-  contracts: Record<string, Record<string, unknown>>,
-): string {
-  const chainEntries: string[] = [];
-
-  for (const chainId of MIGRATE_STAKING_ZAP_CHAINS) {
-    const src = contracts[chainId] ?? {};
-
-    const fields: Record<string, string> = {};
-    for (const [jsonKey, tsField] of Object.entries(MIGRATE_STAKING_ZAP_KEY_MAP)) {
-      const val = src[jsonKey];
-      fields[tsField] = typeof val === "string" ? val : ZERO;
-    }
 
     const comment = CHAIN_COMMENTS[chainId]
       ? `  // ${CHAIN_COMMENTS[chainId]}\n`

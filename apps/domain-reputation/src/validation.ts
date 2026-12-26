@@ -1,5 +1,4 @@
 import type {
-  DomainCheckResponse,
   LegacyPhishingConfig,
   StoredSnapshot,
 } from "./types.js";
@@ -8,7 +7,7 @@ const MAX_HOSTNAME_CHARS = 253;
 const MAX_BLOCKLIST_ENTRY_CHARS = 2_048;
 const MAX_LIST_ENTRIES = 300_000;
 
-function record(value: unknown): Record<string, unknown> | null {
+export function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)
     ? value as Record<string, unknown>
     : null;
@@ -130,27 +129,4 @@ export function normalizeLookupHostname(value: unknown): string | null {
   } catch {
     return null;
   }
-}
-
-export function isDomainCheckResponse(value: unknown): value is DomainCheckResponse {
-  const candidate = record(value);
-  const snapshot = record(candidate?.snapshot);
-  const validResult =
-    (candidate?.outcome === "blocked" &&
-      candidate.matchType === "blocklist") ||
-    (candidate?.outcome === "suspicious" &&
-      candidate.matchType === "fuzzylist") ||
-    (candidate?.outcome === "trusted" &&
-      candidate.matchType === "allowlist" &&
-      normalizeLookupHostname(candidate.matchedHostname) !== null) ||
-    (candidate?.outcome === "no_match" && candidate.matchType === "none");
-  return !!candidate &&
-    validResult &&
-    (candidate.matchedHostname === undefined ||
-      normalizeLookupHostname(candidate.matchedHostname) !== null) &&
-    !!snapshot &&
-    Number.isSafeInteger(snapshot.version) &&
-    typeof snapshot.fetchedAt === "string" &&
-    Number.isFinite(Date.parse(snapshot.fetchedAt)) &&
-    typeof snapshot.stale === "boolean";
 }

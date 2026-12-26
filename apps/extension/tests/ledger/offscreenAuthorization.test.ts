@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isTrustedLedgerBackgroundSender } from "../../src/offscreen/messageAuthorization";
+import { isTrustedHardwareBackgroundSender } from "../../src/offscreen/messageAuthorization";
 
 const extensionRoot = "chrome-extension://walletchan/";
 const extensionId = "walletchan";
 
 test("Ledger offscreen accepts only the exact extension service worker", () => {
   assert.equal(
-    isTrustedLedgerBackgroundSender(
+    isTrustedHardwareBackgroundSender(
       {
         id: extensionId,
         url: `${extensionRoot}static/js/background.js`,
@@ -35,7 +35,7 @@ test("Ledger offscreen rejects content scripts, UI pages, and lookalikes", () =>
 
   for (const sender of rejected) {
     assert.equal(
-      isTrustedLedgerBackgroundSender(sender, extensionRoot, extensionId),
+      isTrustedHardwareBackgroundSender(sender, extensionRoot, extensionId),
       false,
     );
   }

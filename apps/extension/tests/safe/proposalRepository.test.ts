@@ -1,8 +1,8 @@
+import { proposalAt, target } from "./proposalFixture";
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import {
   buildSafeRejectionTransaction,
-  buildSafeTransaction,
 } from "../../src/chrome/safe/transactionBuilder";
 import {
   claimSafeProposalEffect,
@@ -77,33 +77,7 @@ test("Back discards only an unsigned canonical wallet rejection and allows recre
 });
 
 function proposal(): SafeProposalRecord {
-  const safeAddress = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as const;
-  const built = buildSafeTransaction({
-    chainId: 8453,
-    safeAddress,
-    safeVersion: "1.4.1",
-    nonce: 1n,
-    calls: [{ to: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", value: "2", data: "0x", operation: 0 }],
-  });
-  const now = Date.now();
-  return {
-    version: 1,
-    id: `8453:${safeAddress}:${built.safeTxHash}`,
-    chainId: 8453,
-    safeAccountId: "safe-account",
-    safeAddress,
-    safeTxHash: built.safeTxHash,
-    safeVersion: "1.4.1",
-    safeConfigEpoch: `0x${"12".repeat(32)}`,
-    verifiedAtBlock: "12",
-    calls: built.calls,
-    transaction: built.transaction,
-    state: "draft",
-    confirmations: [],
-    route: { kind: "wallet" },
-    createdAt: now,
-    updatedAt: now,
-  };
+  return proposalAt(1n, "draft", target, { value: "2", now: Date.now() });
 }
 
 test("proposal creation is idempotent and effect claims are first-action-wins", async () => {
@@ -279,6 +253,20 @@ test("cancel revalidates the durable record against an in-flight approval", asyn
   await releaseSafeProposalEffect(initial.id, claimed.effectClaim!.claimId);
 });
 
+function approvedProposal() {
+  return {
+    ...proposal(),
+    state: "approvedLocally" as const,
+    confirmations: [{
+      ownerAddress: "0x1111111111111111111111111111111111111111" as const,
+      accountId: "owner",
+      accountType: "privateKey" as const,
+      signature: `0x${"11".repeat(65)}` as `0x${string}`,
+      createdAt: Date.now(),
+    }],
+  };
+}
+
 test("worker restart recovery distinguishes retryable and ambiguous Safe effects", async () => {
   installed.push(installNativeSessionStorage());
   const approval = proposal();
@@ -291,31 +279,24 @@ test("worker restart recovery distinguishes retryable and ambiguous Safe effects
   assert.equal(recoveredApproval[0]?.state, "draft");
   assert.equal(recoveredApproval[0]?.effectClaim, undefined);
 
-  const publishBase = {
-    ...proposal(),
-    state: "approvedLocally" as const,
-    confirmations: [{
-      ownerAddress: "0x1111111111111111111111111111111111111111" as const,
-      accountId: "owner",
-      accountType: "privateKey" as const,
-      signature: `0x${"11".repeat(65)}` as `0x${string}`,
-      createdAt: Date.now(),
-    }],
-  };
+  const publishBase = approvedProposal();
   // Keep a distinct valid identity by changing the transaction, not its hash.
-  const rejectionBuilt = buildSafeRejectionTransaction({
-    chainId: publishBase.chainId,
-    safeAddress: publishBase.safeAddress,
-    safeVersion: publishBase.safeVersion,
-    nonce: 2n,
-  });
-  const publishRecord = {
-    ...publishBase,
-    id: `${publishBase.chainId}:${publishBase.safeAddress}:${rejectionBuilt.safeTxHash}`,
-    safeTxHash: rejectionBuilt.safeTxHash,
-    calls: rejectionBuilt.calls,
-    transaction: rejectionBuilt.transaction,
-  };
+  function rejectionAt(nonce: bigint) {
+    const rejectionBuilt = buildSafeRejectionTransaction({
+      chainId: publishBase.chainId,
+      safeAddress: publishBase.safeAddress,
+      safeVersion: publishBase.safeVersion,
+      nonce,
+    });
+    return {
+      ...publishBase,
+      id: `${publishBase.chainId}:${publishBase.safeAddress}:${rejectionBuilt.safeTxHash}`,
+      safeTxHash: rejectionBuilt.safeTxHash,
+      calls: rejectionBuilt.calls,
+      transaction: rejectionBuilt.transaction,
+    };
+  }
+  const publishRecord = rejectionAt(2n);
   await createSafeProposal(publishRecord);
   await claimSafeProposalEffect(publishRecord.id, { kind: "publish" });
   const recoveredPublication = await recoverInterruptedSafeProposalEffects({
@@ -326,18 +307,8 @@ test("worker restart recovery distinguishes retryable and ambiguous Safe effects
   assert.equal(publication?.state, "ambiguous");
   assert.equal(publication?.confirmations.length, 1);
 
-  const executionBuilt = buildSafeRejectionTransaction({
-    chainId: publishBase.chainId,
-    safeAddress: publishBase.safeAddress,
-    safeVersion: publishBase.safeVersion,
-    nonce: 3n,
-  });
   const execution = {
-    ...publishBase,
-    id: `${publishBase.chainId}:${publishBase.safeAddress}:${executionBuilt.safeTxHash}`,
-    safeTxHash: executionBuilt.safeTxHash,
-    calls: executionBuilt.calls,
-    transaction: executionBuilt.transaction,
+    ...rejectionAt(3n),
     state: "readyToExecute" as const,
   };
   await createSafeProposal(execution);
@@ -382,17 +353,7 @@ test("cancelled Safe route results are replayed after a worker interruption", as
 
 test("a signed Safe proposal cannot be represented as locally cancelled", async () => {
   installed.push(installNativeSessionStorage());
-  const initial = {
-    ...proposal(),
-    state: "approvedLocally" as const,
-    confirmations: [{
-      ownerAddress: "0x1111111111111111111111111111111111111111" as const,
-      accountId: "owner",
-      accountType: "privateKey" as const,
-      signature: `0x${"11".repeat(65)}` as `0x${string}`,
-      createdAt: Date.now(),
-    }],
-  };
+  const initial = approvedProposal();
   await createSafeProposal(initial);
 
   await assert.rejects(

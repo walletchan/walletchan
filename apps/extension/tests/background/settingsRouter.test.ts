@@ -1,4 +1,5 @@
 // Background settings transport contract.
+import { responseCapture } from "./responseCapture";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -14,14 +15,6 @@ const TEST_ENVIRONMENT = {
   setActionPopup: async () => {},
   popupPath: "popup-init.html",
 };
-
-function responseCapture() {
-  let resolve!: (value: unknown) => void;
-  const response = new Promise<unknown>((done) => {
-    resolve = done;
-  });
-  return { response, sendResponse: resolve };
-}
 
 test("settings transport stays focused and declares every route", async () => {
   const source = await readFile(

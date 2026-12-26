@@ -25,8 +25,6 @@ export function isAvatarCacheEntryValid(
     Number.isFinite(value.cachedAt) &&
     typeof value.lastAccessedAt === "number" &&
     Number.isFinite(value.lastAccessedAt) &&
-    typeof value.sizeBytes === "number" &&
-    Number.isFinite(value.sizeBytes) &&
     value.sizeBytes === value.dataUrl.length &&
     now - value.cachedAt < AVATAR_CACHE_DURATION_MS
   );

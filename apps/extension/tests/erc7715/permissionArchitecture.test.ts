@@ -41,7 +41,6 @@ test("ERC-7715 methods, queries, status, revocation, and approval are isolated",
       readChromeModule("erc7715/requestHandler.ts"),
     ]);
 
-  assert.match(facade, /Stable compatibility facade/);
   assert.doesNotMatch(facade, /chrome\.|\b(?:async )?function\b/);
   for (const source of [methods, snapshot]) {
     assert.doesNotMatch(
@@ -187,12 +186,10 @@ test("ERC-7715 pure policy layers cannot reach account, session, RPC, or Chrome 
       source,
       /chrome\.|createPublicClient|secureHttpTransport|accountStorage|sessionCache|localSigner/,
     );
-    assert.doesNotMatch(source, /from ["']\.\/(?:registry|caveats|preflight)["']/);
   }
 
   for (const name of ["registry.ts", "caveats.ts", "preflight.ts"]) {
     const facade = await readChromeModule(`erc7715/${name}`);
-    assert.match(facade, /Stable local facade/);
     assert.doesNotMatch(facade, /\b(?:async )?function\b/);
   }
 

@@ -69,7 +69,7 @@ function hostedGatewayOrigin(site: CachedResolve): string | null {
   return null;
 }
 
-function gatewayAssetPath(rawUrl: string): string {
+export function gatewayAssetPath(rawUrl: string): string {
   try {
     const url = new URL(rawUrl);
     const gatewayPath = url.pathname.match(/^\/(?:ipfs|ipns)\/[^/]+(\/.*)?$/i);
@@ -140,19 +140,18 @@ export function getDappOriginDisplay(
 
   const hostname = url.hostname.toLowerCase();
   const hostedEnsName = hostedEnsGatewayName(hostname);
-  if (!ensBrowsingEnabled) {
-    return {
-      label: hostname || rawOrigin,
-      hostname: hostname || null,
-      resolvedName: null,
-      contenthashEnsName: hostedEnsName,
-      isLocalGateway: false,
-      isEnsIpfsGateway: hostedEnsName !== null,
-      faviconSrc: null,
-      faviconFallbackSrc: null,
-      browserFaviconPageUrl: rawOrigin,
-    };
-  }
+  const plain: DappOriginDisplay = {
+    label: hostname || rawOrigin,
+    hostname: hostname || null,
+    resolvedName: null,
+    contenthashEnsName: hostedEnsName,
+    isLocalGateway: false,
+    isEnsIpfsGateway: hostedEnsName !== null,
+    faviconSrc: null,
+    faviconFallbackSrc: null,
+    browserFaviconPageUrl: rawOrigin,
+  };
+  if (!ensBrowsingEnabled) return plain;
   if (hostedEnsName) {
     return {
       label: hostedEnsName,
@@ -166,33 +165,9 @@ export function getDappOriginDisplay(
       browserFaviconPageUrl: rawOrigin,
     };
   }
-  if (url.protocol !== "http:") {
-    return {
-      label: hostname || rawOrigin,
-      hostname: hostname || null,
-      resolvedName: null,
-      contenthashEnsName: null,
-      isLocalGateway: false,
-      isEnsIpfsGateway: false,
-      faviconSrc: null,
-      faviconFallbackSrc: null,
-      browserFaviconPageUrl: rawOrigin,
-    };
-  }
+  if (url.protocol !== "http:") return plain;
   const parsedGateway = parseGatewayHost(hostname, gateway.host);
-  if (!parsedGateway || !matchesGatewayPort(url, gateway.port)) {
-    return {
-      label: hostname || rawOrigin,
-      hostname: hostname || null,
-      resolvedName: null,
-      contenthashEnsName: null,
-      isLocalGateway: false,
-      isEnsIpfsGateway: false,
-      faviconSrc: null,
-      faviconFallbackSrc: null,
-      browserFaviconPageUrl: rawOrigin,
-    };
-  }
+  if (!parsedGateway || !matchesGatewayPort(url, gateway.port)) return plain;
 
   const cachedSite = cachedSiteForGatewayLabel(
     parsedGateway.kind,

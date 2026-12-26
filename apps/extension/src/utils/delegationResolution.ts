@@ -57,18 +57,6 @@ export function hasDefaultDelegateForChain(chainId: number): boolean {
 type Address = `0x${string}`;
 
 /**
- * ERC-7821 single-batch with opData support. Layout per EIP-7821:
- * `0x01 || 0x00 (revert on failure) || 0x007821 (selector for batch) ||
- * 0x000100 (with opData)`. We DO NOT emit this mode ourselves — our encoder
- * is locked to the plain variant per the policy decision in `_docs/7702.md` —
- * but some delegates only advertise capability for the opData mode, so we
- * keep the constant available as a secondary probe target if we ever need
- * fallback compatibility detection.
- */
-export const ERC7821_BATCH_MODE_OPDATA =
-  "0x0100000000007821000100000000000000000000000000000000000000000000" as const;
-
-/**
  * Plain ERC-7821 single-batch mode (no opData). What `encodeBatchCalls()` in
  * `batchTxHandlers.ts` actually produces, and what we probe delegate
  * contracts for via `supportsExecutionMode(BATCH_MODE_PLAIN)`. Universal
@@ -169,10 +157,7 @@ export type Erc7821ProbeResult =
   | { ok: false; error: string };
 
 /**
- * Check whether a contract implements ERC-7821 batch execution. The probe
- * calls supportsExecutionMode(BATCH_MODE_PLAIN); a contract that returns true
- * for plain batch mode will accept the calldata that encodeBatchCalls()
- * produces (which uses the opData variant — most 7821 impls support both).
+ * Probe the plain batch mode emitted by encodeBatchCalls().
  *
  * Discriminates "doesn't support" (no code / contract revert) from "can't
  * tell" (RPC failure). The capability-resolution path treats both as
@@ -297,6 +282,7 @@ export async function resolveActiveDelegate(params: {
   const chainHasDefault = hasDefaultDelegateForChain(chainId);
 
   // Step 1+2: silent reuse of existing onchain delegation when it's 7821-capable.
+  let capabilityReadFailed = false;
   if (onchainDelegate) {
     const probe = await probeErc7821Support(rpcUrl, chainId, onchainDelegate);
     if (probe.ok && probe.supports) {
@@ -308,36 +294,10 @@ export async function resolveActiveDelegate(params: {
         customDelegate,
       };
     }
-    // The EOA is delegated to a contract we can't batch through (e.g. another
-    // wallet's delegate that doesn't implement ERC-7821). On chains where we
-    // *can* authorize the WalletChan default, treat this as a re-delegation
-    // case: return the default + needsAuthorization, but keep `onchainDelegate`
-    // populated so the confirmation UI can render an explicit "Replacing
-    // existing delegation" banner. The user sees the swap before signing and
-    // can always reject.
-    if (chainHasDefault) {
-      return {
-        ...(!probe.ok && { capabilityReadFailed: true }),
-        delegate: EIP_7702_DEFAULT_DELEGATE,
-        source: "default",
-        needsAuthorization: true,
-        onchainDelegate,
-        customDelegate,
-      };
-    }
-    // Custom chain with no known default delegate — can't safely re-delegate
-    // (we don't know where MM DeleGator is deployed). Fall back to
-    // auto-sequential and let the user resolve via Account Settings.
-    return {
-      ...(!probe.ok && { capabilityReadFailed: true }),
-      delegate: null,
-      source: "none",
-      needsAuthorization: false,
-      onchainDelegate,
-      customDelegate,
-    };
+    capabilityReadFailed = !probe.ok;
   }
 
+  // Preserve the old delegate for the replacement warning, even when probing failed.
   // Step 3: WalletChan default for chains that have a known deployment of
   // EIP_7702_DEFAULT_DELEGATE (built-ins + KNOWN_CHAINS). The customDelegate
   // from storage is returned in the response for UI display (so the settings
@@ -346,20 +306,22 @@ export async function resolveActiveDelegate(params: {
   // from Account Settings first.
   if (chainHasDefault) {
     return {
+      ...(capabilityReadFailed && { capabilityReadFailed }),
       delegate: EIP_7702_DEFAULT_DELEGATE,
       source: "default",
       needsAuthorization: true,
-      onchainDelegate: null,
+      onchainDelegate,
       customDelegate,
     };
   }
 
   // Step 4: no 7702 path for this chain → auto-sequential fallback.
   return {
+    ...(capabilityReadFailed && { capabilityReadFailed }),
     delegate: null,
     source: "none",
     needsAuthorization: false,
-    onchainDelegate: null,
+    onchainDelegate,
     customDelegate,
   };
 }

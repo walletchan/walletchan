@@ -93,29 +93,20 @@ export async function cancelMetadataPromptsForDappOrigin(
     error: pendingRequestLifecycleErrors.authorizationRevoked,
     code: 4100,
   };
+  const expire = (family: MetadataPromptKind, prompts: MetadataPrompt[]) =>
+    prompts
+      .filter((pending) => pending.senderOrigin === origin)
+      .map((pending) =>
+        runPendingRequestResolution({
+          family,
+          requestId: pending.id,
+          action: "expire",
+          conflictResult: () => undefined,
+          resolve: () => terminalizePromptFailure(family, pending, failure),
+        }),
+      );
   await Promise.all([
-    ...chains
-      .filter((pending) => pending.senderOrigin === origin)
-      .map((pending) =>
-        runPendingRequestResolution({
-          family: "addChain" as const,
-          requestId: pending.id,
-          action: "expire" as const,
-          conflictResult: () => undefined,
-          resolve: () => terminalizePromptFailure("addChain", pending, failure),
-        }),
-      ),
-    ...assets
-      .filter((pending) => pending.senderOrigin === origin)
-      .map((pending) =>
-        runPendingRequestResolution({
-          family: "watchAsset" as const,
-          requestId: pending.id,
-          action: "expire" as const,
-          conflictResult: () => undefined,
-          resolve: () =>
-            terminalizePromptFailure("watchAsset", pending, failure),
-        }),
-      ),
+    ...expire("addChain", chains),
+    ...expire("watchAsset", assets),
   ]);
 }

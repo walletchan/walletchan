@@ -1,3 +1,4 @@
+import { restoreChrome } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -38,8 +39,7 @@ async function withStorage(
   try {
     await run(state);
   } finally {
-    if (descriptor) Object.defineProperty(globalThis, "chrome", descriptor);
-    else Reflect.deleteProperty(globalThis, "chrome");
+    restoreChrome(descriptor);
   }
 }
 

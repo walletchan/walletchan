@@ -22,10 +22,10 @@ const DEFAULT_BUILDERS: ClearSignedMetaBuilders = {
 };
 
 /** Priority is approve, transfer, plain native send, then ERC-7730. */
-export async function buildClearSignedMetaWithBuilders(
+export async function buildClearSignedMeta(
   tx: ClearSigningTxLike,
   chainId: number,
-  builders: ClearSignedMetaBuilders,
+  builders: ClearSignedMetaBuilders = DEFAULT_BUILDERS,
 ): Promise<ClearSignedMeta | null> {
   const to = tx.to;
   const data = tx.data || "0x";
@@ -47,11 +47,4 @@ export async function buildClearSignedMetaWithBuilders(
   } catch {
     return null;
   }
-}
-
-export async function buildClearSignedMeta(
-  tx: ClearSigningTxLike,
-  chainId: number,
-): Promise<ClearSignedMeta | null> {
-  return buildClearSignedMetaWithBuilders(tx, chainId, DEFAULT_BUILDERS);
 }

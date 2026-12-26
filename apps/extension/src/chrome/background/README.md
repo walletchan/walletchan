@@ -56,10 +56,12 @@ Review order:
 9. `batchRequestRouter.ts`, `delegationRouter.ts`,
    `crossDappBatchRouter.ts`, `erc7715PermissionRouter.ts` — ERC-5792
    intake/decisions, EIP-7702 controls, delegated permissions, and multi-source
-   batch assembly.
+   batch assembly. `feePaymentToken.ts` shares gas-payment validation across
+   single and batch routes.
 10. `gasSimulationRouter.ts`, `swapBridgeDataRouter.ts`, `tokenDataRouter.ts` —
    trusted-UI estimation plus read-only quote, metadata, catalog, price,
-   allowance, and balance transport.
+   allowance, and balance transport. `routerResponses.ts` shares data responses
+   and error formatting across routers.
 11. `chatRouter.ts`, `clearSigningRouter.ts` — Bankr chat and clear-signing
    preference/descriptor transport.
 12. `settingsRouter.ts` — non-secret wallet UI settings.

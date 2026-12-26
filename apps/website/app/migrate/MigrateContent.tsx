@@ -1,5 +1,10 @@
 "use client";
 
+import { BalanceSlider } from "../components/BalanceSlider";
+
+import { SwitchToBaseBanner } from "../components/SwitchToBaseBanner";
+import { transactionError } from "../utils/transactionError";
+import { formatBalance, formatUsd } from "../utils/tokenDisplay";
 import { useState, useRef, useEffect, useCallback } from "react";
 import {
   Box,
@@ -9,11 +14,6 @@ import {
   Text,
   Button,
   Input,
-  Slider,
-  SliderTrack,
-  SliderFilledTrack,
-  SliderThumb,
-  SliderMark,
   Flex,
   Image,
   Link,
@@ -25,7 +25,6 @@ import {
 } from "@chakra-ui/react";
 import { motion, useInView } from "framer-motion";
 import {
-  AlertTriangle,
   ExternalLink,
   Zap,
   Hash,
@@ -47,17 +46,17 @@ import {
   useSendCalls,
   useCallsStatus,
 } from "wagmi";
-import { formatUnits, parseUnits, encodeFunctionData } from "viem";
+import { erc20Abi, formatUnits, parseUnits, encodeFunctionData } from "viem";
 import { Navigation } from "../components/Navigation";
 import { TokenBanner } from "../components/TokenBanner";
 import { Footer } from "../components/Footer";
 import { useTokenData } from "../contexts/TokenDataContext";
-import { erc20Abi, wchanAbi } from "./abi";
+import { wchanAbi } from "./abi";
 import {
-  MIGRATE_CHAIN_ID,
+  BASE_CHAIN_ID as MIGRATE_CHAIN_ID,
   BNKRW_TOKEN_ADDRESS,
   WCHAN_TOKEN_ADDRESS,
-} from "./constants";
+} from "@walletchan/shared/contracts";
 import {
   GECKOTERMINAL_EMBED_URL_30s,
   BNKRW_GECKOTERMINAL_EMBED_URL,
@@ -67,21 +66,6 @@ const MotionBox = motion(Box);
 
 const TOKEN_ADDR = BNKRW_TOKEN_ADDRESS as `0x${string}`;
 const WCHAN_ADDR = WCHAN_TOKEN_ADDRESS as `0x${string}`;
-
-function formatBalance(raw: bigint | undefined, decimals: number = 18): string {
-  if (!raw) return "0";
-  const formatted = formatUnits(raw, decimals);
-  const num = parseFloat(formatted);
-  if (num === 0) return "0";
-  if (num < 0.01) return "<0.01";
-  return num.toLocaleString(undefined, { maximumFractionDigits: 2 });
-}
-
-function formatUsd(value: number): string {
-  if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(2)}M`;
-  if (value >= 1_000) return `$${(value / 1_000).toFixed(2)}K`;
-  return `$${value.toFixed(2)}`;
-}
 
 export default function MigrateContent() {
   const [amount, setAmount] = useState("");
@@ -104,7 +88,6 @@ export default function MigrateContent() {
   const { tokenData } = useTokenData();
   const tokenPrice = tokenData?.priceRaw ?? 0;
 
-  // BNKRW balance
   const { data: bnkrwBalance, refetch: refetchBnkrw } = useReadContract({
     address: TOKEN_ADDR,
     abi: erc20Abi,
@@ -114,7 +97,6 @@ export default function MigrateContent() {
     query: { enabled: !!address, refetchInterval: 2000 },
   });
 
-  // WCHAN balance
   const { data: wchanBalance, refetch: refetchWchan } = useReadContract({
     address: WCHAN_ADDR,
     abi: wchanAbi,
@@ -134,7 +116,6 @@ export default function MigrateContent() {
     query: { enabled: !!address, refetchInterval: 2000 },
   });
 
-  // Parsed amount
   const parsedAmount =
     amount && parseFloat(amount) > 0 ? parseUnits(amount, 18) : undefined;
 
@@ -232,46 +213,48 @@ export default function MigrateContent() {
     }
   }, [isApproveConfirmed, refetchAllowance, toast, resetApprove]);
 
-  // After wrap confirms, refetch balances and reset
+  const migrationSucceeded = useCallback((hash?: string) => {
+    refetchBnkrw();
+    refetchWchan();
+    refetchAllowance();
+    setAmount("");
+    setSliderValue(0);
+    const txUrl = hash
+      ? `https://basescan.org/tx/${hash}`
+      : undefined;
+    toast({
+      title: "Migration successful",
+      description: (
+        <>
+          Your BNKRW has been wrapped to WCHAN.
+          {txUrl && (
+            <>
+              {" "}
+              <a
+                href={txUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ textDecoration: "underline" }}
+              >
+                View on BaseScan
+              </a>
+            </>
+          )}
+        </>
+      ),
+      status: "success",
+      duration: 10000,
+      isClosable: true,
+      position: "bottom-right",
+    });
+  }, [refetchBnkrw, refetchWchan, refetchAllowance, toast]);
+
   useEffect(() => {
     if (isWrapConfirmed && wrapTxHash) {
-      refetchBnkrw();
-      refetchWchan();
-      refetchAllowance();
-      setAmount("");
-      setSliderValue(0);
-      const txUrl = `https://basescan.org/tx/${wrapTxHash}`;
-      toast({
-        title: "Migration successful",
-        description: (
-          <>
-            Your BNKRW has been wrapped to WCHAN.{" "}
-            <a
-              href={txUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ textDecoration: "underline" }}
-            >
-              View on BaseScan
-            </a>
-          </>
-        ),
-        status: "success",
-        duration: 10000,
-        isClosable: true,
-        position: "bottom-right",
-      });
+      migrationSucceeded(wrapTxHash);
       resetWrap();
     }
-  }, [
-    isWrapConfirmed,
-    wrapTxHash,
-    refetchBnkrw,
-    refetchWchan,
-    refetchAllowance,
-    toast,
-    resetWrap,
-  ]);
+  }, [isWrapConfirmed, wrapTxHash, migrationSucceeded, resetWrap]);
 
   const handleAmountChange = (val: string) => {
     if (val === "" || /^\d*\.?\d*$/.test(val)) {
@@ -306,16 +289,7 @@ export default function MigrateContent() {
         chainId: MIGRATE_CHAIN_ID,
       },
       {
-        onError: (err) => {
-          toast({
-            title: "Approval failed",
-            description: err.message.split("\n")[0],
-            status: "error",
-            duration: 5000,
-            isClosable: true,
-            position: "bottom-right",
-          });
-        },
+        onError: transactionError(toast, "Approval failed"),
       },
     );
   }, [writeApprove, parsedAmount, toast]);
@@ -331,16 +305,7 @@ export default function MigrateContent() {
         chainId: MIGRATE_CHAIN_ID,
       },
       {
-        onError: (err) => {
-          toast({
-            title: "Migration failed",
-            description: err.message.split("\n")[0],
-            status: "error",
-            duration: 5000,
-            isClosable: true,
-            position: "bottom-right",
-          });
-        },
+        onError: transactionError(toast, "Migration failed"),
       },
     );
   }, [parsedAmount, writeWrap, toast]);
@@ -381,16 +346,7 @@ export default function MigrateContent() {
         forceAtomic: true,
       },
       {
-        onError: (err) => {
-          toast({
-            title: "Migration failed",
-            description: err.message.split("\n")[0],
-            status: "error",
-            duration: 5000,
-            isClosable: true,
-            position: "bottom-right",
-          });
-        },
+        onError: transactionError(toast, "Migration failed"),
       },
     );
   }, [parsedAmount, needsApproval, sendBatchedCalls, toast]);
@@ -404,49 +360,14 @@ export default function MigrateContent() {
       batchToastedRef.current !== batchBundleId
     ) {
       batchToastedRef.current = batchBundleId;
-      refetchBnkrw();
-      refetchWchan();
-      refetchAllowance();
-      setAmount("");
-      setSliderValue(0);
-      const txUrl = batchTxHash
-        ? `https://basescan.org/tx/${batchTxHash}`
-        : undefined;
-      toast({
-        title: "Migration successful",
-        description: (
-          <>
-            Your BNKRW has been wrapped to WCHAN.
-            {txUrl && (
-              <>
-                {" "}
-                <a
-                  href={txUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ textDecoration: "underline" }}
-                >
-                  View on BaseScan
-                </a>
-              </>
-            )}
-          </>
-        ),
-        status: "success",
-        duration: 10000,
-        isClosable: true,
-        position: "bottom-right",
-      });
+      migrationSucceeded(batchTxHash);
       resetBatch();
     }
   }, [
     isBatchConfirmed,
     batchBundleId,
     batchTxHash,
-    refetchBnkrw,
-    refetchWchan,
-    refetchAllowance,
-    toast,
+    migrationSucceeded,
     resetBatch,
   ]);
 
@@ -599,44 +520,7 @@ export default function MigrateContent() {
 
           {/* Wrong Chain Banner */}
           {isWrongChain && (
-            <HStack
-              justify="center"
-              spacing={3}
-              bg="bauhaus.red"
-              border="3px solid"
-              borderColor="bauhaus.black"
-              px={4}
-              py={3}
-            >
-              <AlertTriangle size={18} color="white" />
-              <Text
-                fontSize="sm"
-                fontWeight="800"
-                textTransform="uppercase"
-                letterSpacing="wide"
-                color="white"
-              >
-                Wrong Network
-              </Text>
-              <Button
-                size="sm"
-                bg="white"
-                color="bauhaus.black"
-                fontWeight="900"
-                textTransform="uppercase"
-                letterSpacing="wide"
-                borderRadius={0}
-                border="2px solid"
-                borderColor="bauhaus.black"
-                _hover={{ bg: "gray.100" }}
-                onClick={() => switchChain({ chainId: MIGRATE_CHAIN_ID })}
-                leftIcon={
-                  <Image src="/images/base.svg" alt="Base" w="18px" h="18px" />
-                }
-              >
-                Switch to Base
-              </Button>
-            </HStack>
+            <SwitchToBaseBanner onSwitch={() => switchChain({ chainId: MIGRATE_CHAIN_ID })} />
           )}
 
           {/* Migrate Card */}
@@ -758,60 +642,12 @@ export default function MigrateContent() {
                   {isWalletConnected &&
                     bnkrwBalance !== undefined &&
                     (bnkrwBalance as bigint) > 0n && (
-                      <Box px={2} pt={2} pb={6}>
-                        <Slider
-                          min={0}
-                          max={100}
-                          step={1}
-                          value={sliderValue}
-                          focusThumbOnChange={false}
-                          onChange={(val) => {
-                            const SNAP_THRESHOLD = 3;
-                            const snaps = [0, 25, 50, 75, 100];
-                            const nearest = snaps.find(
-                              (s) => Math.abs(val - s) <= SNAP_THRESHOLD,
-                            );
-                            const snapped =
-                              nearest !== undefined ? nearest : val;
-                            setSliderValue(snapped);
-                            if (snapped === 0) {
-                              setAmount("");
-                            } else {
-                              const bal = bnkrwBalance as bigint;
-                              const pctAmount = (bal * BigInt(snapped)) / 100n;
-                              setAmount(formatUnits(pctAmount, 18));
-                            }
-                          }}
-                        >
-                          {[0, 25, 50, 75, 100].map((pct) => (
-                            <SliderMark
-                              key={pct}
-                              value={pct}
-                              mt={3}
-                              fontSize="xs"
-                              fontWeight="800"
-                              color={
-                                sliderValue >= pct ? "bauhaus.blue" : "gray.400"
-                              }
-                              whiteSpace="nowrap"
-                              transform="translateX(-50%)"
-                            >
-                              {pct}%
-                            </SliderMark>
-                          ))}
-                          <SliderTrack bg="gray.200" h="6px" borderRadius={0}>
-                            <SliderFilledTrack bg="bauhaus.blue" />
-                          </SliderTrack>
-                          <SliderThumb
-                            boxSize={5}
-                            bg="bauhaus.blue"
-                            border="3px solid"
-                            borderColor="bauhaus.black"
-                            borderRadius={0}
-                            _focus={{ boxShadow: "none" }}
-                          />
-                        </Slider>
-                      </Box>
+                      <BalanceSlider
+                        balance={bnkrwBalance as bigint}
+                        sliderValue={sliderValue}
+                        setSliderValue={setSliderValue}
+                        setAmount={setAmount}
+                      />
                     )}
                 </Box>
 
@@ -1012,60 +848,39 @@ export default function MigrateContent() {
             spacing={{ base: 4, md: 6 }}
             w="full"
           >
-            <Box
-              bg="bauhaus.black"
-              border="4px solid"
-              borderColor="bauhaus.black"
-              p={{ base: 2, md: 4 }}
-            >
-              <Text
-                color="bauhaus.yellow"
-                fontSize="sm"
-                fontWeight="900"
-                textTransform="uppercase"
-                letterSpacing="wider"
-                mb={2}
-              >
-                $WCHAN
-              </Text>
+            {[
+              ["WCHAN", GECKOTERMINAL_EMBED_URL_30s],
+              ["BNKRW", BNKRW_GECKOTERMINAL_EMBED_URL],
+            ].map(([ticker, src]) => (
               <Box
-                as="iframe"
-                title="WCHAN GeckoTerminal"
-                src={GECKOTERMINAL_EMBED_URL_30s}
-                w="full"
-                h={{ base: "300px", md: "400px" }}
-                border="none"
-                allow="clipboard-write"
-                allowFullScreen
-              />
-            </Box>
-            <Box
-              bg="bauhaus.black"
-              border="4px solid"
-              borderColor="bauhaus.black"
-              p={{ base: 2, md: 4 }}
-            >
-              <Text
-                color="bauhaus.yellow"
-                fontSize="sm"
-                fontWeight="900"
-                textTransform="uppercase"
-                letterSpacing="wider"
-                mb={2}
+                key={ticker}
+                bg="bauhaus.black"
+                border="4px solid"
+                borderColor="bauhaus.black"
+                p={{ base: 2, md: 4 }}
               >
-                $BNKRW
-              </Text>
-              <Box
-                as="iframe"
-                title="BNKRW GeckoTerminal"
-                src={BNKRW_GECKOTERMINAL_EMBED_URL}
-                w="full"
-                h={{ base: "300px", md: "400px" }}
-                border="none"
-                allow="clipboard-write"
-                allowFullScreen
-              />
-            </Box>
+                <Text
+                  color="bauhaus.yellow"
+                  fontSize="sm"
+                  fontWeight="900"
+                  textTransform="uppercase"
+                  letterSpacing="wider"
+                  mb={2}
+                >
+                  ${ticker}
+                </Text>
+                <Box
+                  as="iframe"
+                  title={`${ticker} GeckoTerminal`}
+                  src={src}
+                  w="full"
+                  h={{ base: "300px", md: "400px" }}
+                  border="none"
+                  allow="clipboard-write"
+                  allowFullScreen
+                />
+              </Box>
+            ))}
           </SimpleGrid>
 
           {/* WCHAN Benefits Section */}

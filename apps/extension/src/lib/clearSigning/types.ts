@@ -95,9 +95,3 @@ export interface Erc7730Descriptor {
 }
 
 export type DescriptorKind = "calldata" | "eip712";
-
-export interface ResolvedDescriptor {
-  descriptor: Erc7730Descriptor;
-  kind: DescriptorKind;
-  sourcePath?: string;
-}

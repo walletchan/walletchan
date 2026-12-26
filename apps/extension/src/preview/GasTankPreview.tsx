@@ -8,7 +8,6 @@ import { GasTankFundingPreview } from "./GasTankFundingPreview";
 import { previewAssets } from "./previewAssets";
 
 const { chains } = previewAssets;
-const label = { fontSize: "sm", color: "fg.secondary", fontWeight: "medium" };
 const card = { bg: "surface.raised", borderWidth: "1px", borderColor: "border.default", borderRadius: "xl", overflow: "hidden" };
 // Synthetic destination hashes for the offline preview.
 const withdrawalTx = { chainId: 8453, network: "Base", destinationHash: "0x" + "ef".repeat(32) };

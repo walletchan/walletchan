@@ -1,3 +1,4 @@
+import { isExactObject } from "./validation";
 import {
   decodeBase64Bounded,
   decodeBase64Exact,
@@ -26,18 +27,6 @@ export const PRIVACY_DERIVATION_V1: PrivacyDerivationMetadataV1 =
     phraseWords: 12,
     derivationVariant: "safe-bigint-v1",
   });
-
-function isExactObject(value: unknown, keys: readonly string[]): boolean {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
-  }
-  const actual = Object.keys(value).sort();
-  const expected = [...keys].sort();
-  return (
-    actual.length === expected.length &&
-    actual.every((key, index) => key === expected[index])
-  );
-}
 
 function isValidWrappedKey(value: unknown): value is PrivacyWrappedKey {
   if (!isExactObject(value, ["ciphertext", "iv"])) return false;
@@ -102,25 +91,8 @@ function isValidRecovery(
 }
 
 function isValidDerivation(value: unknown): boolean {
-  if (
-    !isExactObject(value, [
-      "schema",
-      "protocol",
-      "phraseStandard",
-      "phraseWords",
-      "derivationVariant",
-    ])
-  ) {
-    return false;
-  }
-  const candidate = value as Partial<PrivacyDerivationMetadataV1>;
-  return (
-    candidate.schema === PRIVACY_DERIVATION_V1.schema &&
-    candidate.protocol === PRIVACY_DERIVATION_V1.protocol &&
-    candidate.phraseStandard === PRIVACY_DERIVATION_V1.phraseStandard &&
-    candidate.phraseWords === PRIVACY_DERIVATION_V1.phraseWords &&
-    candidate.derivationVariant === PRIVACY_DERIVATION_V1.derivationVariant
-  );
+  return isExactObject(value, Object.keys(PRIVACY_DERIVATION_V1)) &&
+    Object.entries(PRIVACY_DERIVATION_V1).every(([key, expected]) => value[key] === expected);
 }
 
 export function isValidPrivacyVaultRecord(

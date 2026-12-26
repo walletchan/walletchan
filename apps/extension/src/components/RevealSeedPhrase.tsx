@@ -21,7 +21,8 @@ import {
   CheckIcon,
   LockIcon,
 } from "@chakra-ui/icons";
-import type { Account, PasswordType } from "@/chrome/types";
+import type { Account } from "@/chrome/types";
+import { useRevealSession } from "./AccountSettings/useRevealSession";
 import { useSeedBackupState } from "./SeedBackup/useSeedBackupState";
 import { SeedBackupConfirmation } from "./SeedBackup/SeedBackupConfirmation";
 import {
@@ -39,8 +40,11 @@ interface Props {
 }
 
 function RevealSeedPhrase({ account, seedGroupIdOverride, onBack }: Props) {
-  const backup = useSeedBackupState(seedGroupIdOverride ?? (account?.type === "safeBunker" ? account.seedGroupId : account?.type === "seedPhrase" ? account.seedGroupId : undefined));
-  const seedGroupName = backup.groups.find((group) => group.id === (seedGroupIdOverride ?? (account?.type === "seedPhrase" || account?.type === "safeBunker" ? account.seedGroupId : undefined)))?.name;
+  const seedGroupId = seedGroupIdOverride ?? (
+    account?.type === "seedPhrase" || account?.type === "safeBunker" ? account.seedGroupId : undefined
+  );
+  const backup = useSeedBackupState(seedGroupId);
+  const seedGroupName = backup.groups.find((group) => group.id === seedGroupId)?.name;
   const mountedRef = useRef(true);
   const revealRevision = useRef(0);
   const [password, setPassword] = useState("");
@@ -50,10 +54,6 @@ function RevealSeedPhrase({ account, seedGroupIdOverride, onBack }: Props) {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [passwordType, setPasswordType] = useState<PasswordType | null>(null);
-  const [isCheckingSession, setIsCheckingSession] = useState(true);
-  const [isAgentPasswordEnabled, setIsAgentPasswordEnabled] = useState(false);
-  const passwordInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -65,28 +65,11 @@ function RevealSeedPhrase({ account, seedGroupIdOverride, onBack }: Props) {
     chrome.runtime.onMessage.addListener(onLock);
     return () => { mountedRef.current = false; chrome.runtime.onMessage.removeListener(onLock); };
   }, [account?.id, seedGroupIdOverride]);
-  useEffect(() => {
-    setIsCheckingSession(true);
-    chrome.runtime.sendMessage(
-      { type: "getPasswordType" },
-      (response: { passwordType: PasswordType | null }) => {
-        setPasswordType(response.passwordType);
-        setIsCheckingSession(false);
-        if (response.passwordType !== "agent") {
-          setTimeout(() => passwordInputRef.current?.focus(), 100);
-        }
-      },
-    );
-    chrome.runtime.sendMessage(
-      { type: "isAgentPasswordEnabled" },
-      (response: { enabled: boolean }) => {
-        setIsAgentPasswordEnabled(response.enabled);
-      },
-    );
-  }, []);
+
+  const { passwordType, isCheckingSession, isAgentPasswordEnabled, passwordInputRef } =
+    useRevealSession();
 
   const handleReveal = () => {
-    const seedGroupId = seedGroupIdOverride ?? (account?.type === "safeBunker" ? account.seedGroupId : account?.type === "seedPhrase" ? account.seedGroupId : null);
     if (!password || !seedGroupId || isLoading || backup.isLoading || backup.error) return;
     const revision = ++revealRevision.current;
     setError("");

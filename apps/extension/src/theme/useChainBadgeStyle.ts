@@ -1,44 +1,5 @@
-/**
- * useChainBadgeStyle — theme-aware resolution of chain badge colors.
- *
- * Chain brand colors live in `constants/chainRegistry.ts` and are exempt from
- * the "no hex literals in components" rule (Ethereum is always `#627EEA`
- * regardless of theme). The registry exposes three values per chain:
- *
- *   - `bg`   — a low-alpha rgba tint of the brand color
- *   - `text` — the saturated brand color (used for text + icons)
- *   - `border` — a slightly higher alpha border derived from the brand
- *
- * These values read beautifully on Bauhaus's light surfaces, but on Midnight's
- * deep navy wash the rgba tint collapses into near-invisibility and the badge
- * becomes brand-colored text on an almost-identical dark bg. This hook is the
- * single place where we translate the registry values into the theme-adjusted
- * triple that consumers should apply.
- *
- * Bauhaus:
- *   - bg     → brand rgba tint (as-is)
- *   - fg     → brand saturated color (as-is)
- *   - border → `border.default` (the page-wide black stroke)
- *
- * Midnight:
- *   - bg     → `whiteAlpha.900` (light chip — crucial because many chain
- *              icons like Ethereum are dark-on-transparent SVGs that vanish
- *              on a dark background; the light chip keeps both the icon and
- *              the brand-colored text legible in one place)
- *   - fg     → brand saturated color
- *   - border → brand saturated color (the brand hue becomes the badge frame)
- *
- * Custom chains (user-added from Settings) and unknown chains (not in
- * CHAIN_REGISTRY) don't have a curated brand color; they fall back to neutral
- * surface/foreground tokens in both themes — a plain `surface.raised` chip
- * with `fg.primary` text. Unknown chains are auto-detected by comparing the
- * incoming brand values against `DEFAULT_CHAIN_CONFIG`, so every consumer
- * (SwapView, TxConfirmation, PendingTxList, etc.) gets the readable fallback
- * for free even without passing `isCustom`.
- *
- * Future themes can implement whatever rendering strategy they want by
- * extending this hook — no consumer component has to change.
- */
+// Keep dark-on-transparent chain icons legible on Midnight with a light chip.
+// Unknown and custom chains use neutral tokens instead of a guessed brand.
 
 import { useTheme } from "./ThemeProvider";
 import { DEFAULT_CHAIN_CONFIG } from "@/constants/chainRegistry";

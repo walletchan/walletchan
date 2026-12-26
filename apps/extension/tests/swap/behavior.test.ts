@@ -106,30 +106,25 @@ test("swap price and quote preserve query and privileged-egress contracts", asyn
 
 test("swap transport keeps released parse and remote error messages", async () => {
   const originalFetch = globalThis.fetch;
+  const quote = {
+    chainId: 1,
+    sellToken: TOKEN_A,
+    buyToken: TOKEN_B,
+    sellAmount: "1",
+    taker: OWNER,
+  } as const;
   try {
     globalThis.fetch = (async () =>
       new Response("not-json", { status: 200 })) as typeof fetch;
     await assert.rejects(
-      fetchSwapQuote({
-        chainId: 1,
-        sellToken: TOKEN_A,
-        buyToken: TOKEN_B,
-        sellAmount: "1",
-        taker: OWNER,
-      }),
+      fetchSwapQuote(quote),
       { message: "Swap API returned invalid JSON" },
     );
 
     globalThis.fetch = (async () =>
       new Response("[]", { status: 200 })) as typeof fetch;
     await assert.rejects(
-      fetchSwapQuote({
-        chainId: 1,
-        sellToken: TOKEN_A,
-        buyToken: TOKEN_B,
-        sellAmount: "1",
-        taker: OWNER,
-      }),
+      fetchSwapQuote(quote),
       { message: "Swap API returned an invalid response" },
     );
 
@@ -139,13 +134,7 @@ test("swap transport keeps released parse and remote error messages", async () =
         status: 429,
       })) as typeof fetch;
     await assert.rejects(
-      fetchSwapQuote({
-        chainId: 1,
-        sellToken: TOKEN_A,
-        buyToken: TOKEN_B,
-        sellAmount: "1",
-        taker: OWNER,
-      }),
+      fetchSwapQuote(quote),
       (error: unknown) =>
         error instanceof Error && error.message === remoteMessage.slice(0, 1_000),
     );
@@ -355,52 +344,26 @@ test("legacy known-no-logo cache entries retry immediately", async () => {
   }
 });
 
-test("current known-no-logo cache entries retain a six-hour TTL", async () => {
-  installStorage({
-    [tokenLogoCacheKey(8453, TOKEN_A)]: {
-      logoUrl: "",
-      fetchedAt: Date.now(),
-      fallbackVersion: 1,
-    },
-  });
-  const originalFetch = globalThis.fetch;
-  let calls = 0;
-  globalThis.fetch = (async () => {
-    calls += 1;
-    return new Response(JSON.stringify({ logoUrl: null }), { status: 200 });
-  }) as typeof fetch;
-
-  try {
+for (const [title, age, expectedCalls] of [
+  ["current known-no-logo cache entries retain a six-hour TTL", 0, 0],
+  ["current known-no-logo cache entries retry after six hours", 6 * 60 * 60 * 1000 + 1, 1],
+] as const) {
+  test(title, async (t) => {
+    installStorage({
+      [tokenLogoCacheKey(8453, TOKEN_A)]: {
+        logoUrl: "",
+        fetchedAt: Date.now() - age,
+        fallbackVersion: 1,
+      },
+      ...(age ? { "swapTokenList:8453": { tokens: [], fetchedAt: Date.now() } } : {}),
+    });
+    const fetch = t.mock.method(globalThis, "fetch", async () =>
+      new Response(JSON.stringify({ logoUrl: null }), { status: 200 }),
+    );
     assert.equal(await getCachedTokenLogo(8453, TOKEN_A), null);
-    assert.equal(calls, 0);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
-test("current known-no-logo cache entries retry after six hours", async () => {
-  installStorage({
-    [tokenLogoCacheKey(8453, TOKEN_A)]: {
-      logoUrl: "",
-      fetchedAt: Date.now() - 6 * 60 * 60 * 1000 - 1,
-      fallbackVersion: 1,
-    },
-    "swapTokenList:8453": { tokens: [], fetchedAt: Date.now() },
+    assert.equal(fetch.mock.callCount(), expectedCalls);
   });
-  const originalFetch = globalThis.fetch;
-  let calls = 0;
-  globalThis.fetch = (async () => {
-    calls += 1;
-    return new Response(JSON.stringify({ logoUrl: null }), { status: 200 });
-  }) as typeof fetch;
-
-  try {
-    assert.equal(await getCachedTokenLogo(8453, TOKEN_A), null);
-    assert.equal(calls, 1);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
+}
 
 test("pinned-token merge is a no-op for unpinned chains", () => {
   const tokens: TokenListEntry[] = [];

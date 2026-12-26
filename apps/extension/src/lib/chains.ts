@@ -5,7 +5,6 @@ import type { NetworksInfo, NetworkEntry } from "@/types";
 import {
   CHAIN_REGISTRY,
   DEFAULT_CHAIN_CONFIG,
-  ZEROX_SUPPORTED_CHAIN_IDS,
   chainHasNativeToken,
   type ChainEntry,
   type ChainLogoStyle,
@@ -181,15 +180,9 @@ export function normalizeNetworksInfo(
   networksInfo: NetworksInfo | undefined,
 ): NetworksInfo {
   const normalized: NetworksInfo = {};
-  const consumedKeys = new Set<string>();
 
   for (const chain of CHAIN_REGISTRY) {
     const stored = getStoredEntryForRegistryChain(networksInfo, chain);
-    const storedKey = stored
-      ? Object.entries(networksInfo ?? {}).find(([, entry]) => entry === stored)?.[0]
-      : undefined;
-
-    if (storedKey) consumedKeys.add(storedKey);
 
     const explorer = sanitizeCustomExplorerUrl(stored?.explorer)?.replace(/\/+$/, "");
     // An explicit selection after migration can pin even the old default.
@@ -213,7 +206,7 @@ export function normalizeNetworksInfo(
   }
 
   for (const [name, entry] of Object.entries(networksInfo ?? {})) {
-    if (consumedKeys.has(name) || isRetiredBuiltIn(entry)) continue;
+    if (isRetiredBuiltIn(entry)) continue;
     if (CHAIN_BY_ID.has(entry.chainId)) {
       // Built-in chains are always keyed by their registry name so we never end
       // up with two labels for the same chain ID.
@@ -243,20 +236,6 @@ export function getResolvedChains(
       const builtIn = CHAIN_BY_ID.get(entry.chainId);
       const resolvedName = builtIn?.name ?? name;
       const iconMeta = resolveChainIconMeta(entry.chainId, resolvedName);
-      const config = builtIn
-        ? {
-            icon: iconMeta.iconSrc ?? builtIn.icon,
-            bg: iconMeta.bg,
-            border: iconMeta.border,
-            text: iconMeta.text,
-          }
-        : {
-            icon: iconMeta.iconSrc ?? DEFAULT_CHAIN_CONFIG.icon,
-            bg: iconMeta.bg,
-            border: iconMeta.border,
-            text: iconMeta.text,
-          };
-
       return {
         name: resolvedName,
         chainId: entry.chainId,
@@ -267,14 +246,14 @@ export function getResolvedChains(
         isCustom: entry.isCustom === true || !builtIn,
         nativeCurrency: entry.nativeCurrency ?? builtIn?.nativeCurrency ?? DEFAULT_NATIVE_CURRENCY,
         hasNativeToken: chainHasNativeToken(entry.chainId),
-        icon: config.icon,
+        icon: iconMeta.iconSrc ?? (builtIn ?? DEFAULT_CHAIN_CONFIG).icon,
         logoStyle: iconMeta.logoStyle,
         iconOverlayLabel: iconMeta.overlayLabel,
-        bg: config.bg,
-        border: config.border,
-        text: config.text,
+        bg: iconMeta.bg,
+        border: iconMeta.border,
+        text: iconMeta.text,
         isBankrSupported: builtIn?.isBankrSupported ?? false,
-        isSwapSupported: builtIn?.isSwapSupported ?? ZEROX_SUPPORTED_CHAIN_IDS.has(entry.chainId),
+        isSwapSupported: builtIn?.isSwapSupported ?? false,
         isOpStack: builtIn?.isOpStack ?? false,
       };
     },

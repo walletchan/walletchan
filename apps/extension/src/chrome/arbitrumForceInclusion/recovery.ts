@@ -8,6 +8,7 @@ import { startReceiptPolling } from "../forceInclusion/receiptPoller";
 import {
   ARBITRUM_SEQUENCER_INBOX_ABI,
   decodeDeliveredMessage,
+  deliveredMessageFields,
   decodeInboxMessage,
 } from "./contracts";
 
@@ -68,15 +69,7 @@ export async function recoverArbitrumForceInclusion(tx: CompletedTransaction) {
     });
     recoveredMeta = {
       ...meta,
-      messageIndex: delivered.messageIndex.toString(),
-      messageBlockNumber: receipt.blockNumber.toString(),
-      messageBlockHash: receipt.blockHash,
-      messageTimestamp: delivered.timestamp.toString(),
-      kind: delivered.kind,
-      sender: delivered.sender as `0x${string}`,
-      baseFeeL1: delivered.baseFeeL1.toString(),
-      messageDataHash: delivered.messageDataHash,
-      forceDeadlineBlock: deadline.toString(),
+      ...deliveredMessageFields(delivered, receipt, deadline),
     };
   }
   await updateTxInHistory(tx.id, {

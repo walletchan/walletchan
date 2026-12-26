@@ -29,7 +29,9 @@ export async function extractAssetChangesFromConfirmedReceipt({
   const blockNumber = blockNumberValue.toString();
 
   const drafts = decodeAccountErc20Transfers(receipt, userAddress);
-  const nftDrafts = decodeAccountNftTransfers(receipt, userAddress);
+  // Persist only immutable transfer identity. Collection/token metadata and
+  // media are resolved lazily when a visible history row needs them.
+  const nftTransfers = decodeAccountNftTransfers(receipt, userAddress);
   const uniqueTokens = Array.from(new Set(drafts.map((transfer) => transfer.token)));
   const metadataByToken = new Map<
     string,
@@ -53,9 +55,6 @@ export async function extractAssetChangesFromConfirmedReceipt({
       logoUrl: metadata?.logoUrl,
     };
   });
-  // Persist only immutable transfer identity. Collection/token metadata and
-  // media are resolved lazily when a visible history row needs them.
-  const nftTransfers = nftDrafts;
 
   const currentBlockHex = `0x${blockNumberValue.toString(16)}`;
   const previousBlockHex = `0x${(blockNumberValue - 1n).toString(16)}`;

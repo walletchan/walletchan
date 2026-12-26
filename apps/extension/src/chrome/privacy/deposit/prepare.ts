@@ -1,17 +1,11 @@
 import { getAccountById } from "../../accounts/repository";
-import { getAuthCeremonyEpoch } from "../../authTransition";
-import { handleUnlockWallet } from "../../authHandlers";
 import { assertCurrentMasterAuthorization } from "../../masterAuthorization";
-import {
-  getCachedPrivacyKey,
-  getPasswordType,
-  isWalletUnlocked,
-  tryRestoreSession,
-} from "../../sessionCache";
+import { getCachedPrivacyKey } from "../../sessionCache";
 import {
   WALLET_SECRET_OPERATION_LOCK_KEY,
   withStorageLock,
 } from "../../storageLock";
+import { capturePrivacyMasterAuthorization } from "../authorization";
 import { decryptPrivacyRecovery } from "../crypto";
 import { PRIVACY_POOLS_DEPLOYMENT } from "../deployment/manifest";
 import {
@@ -67,16 +61,6 @@ const productionDependencies: Dependencies = {
   quotePrivacyShield,
 };
 
-async function requireLiveMasterSession(): Promise<string> {
-  if (!isWalletUnlocked()) {
-    await tryRestoreSession(handleUnlockWallet).catch(() => false);
-  }
-  if (!isWalletUnlocked() || getPasswordType() !== "master") {
-    throw new PrivacyShieldReviewError("auth-required");
-  }
-  return getAuthCeremonyEpoch();
-}
-
 function assertQuoteMatchesIntent(
   quote: PrivacyShieldQuoteValues,
   intent: PrivacyShieldReviewIntent,
@@ -100,7 +84,9 @@ export async function preparePrivacyShieldReview(
   overrides: Partial<Dependencies> = {},
 ): Promise<PreparedPrivacyShieldReview> {
   const dependencies = { ...productionDependencies, ...overrides };
-  const expectedAuthEpoch = await requireLiveMasterSession();
+  const expectedAuthEpoch = await capturePrivacyMasterAuthorization(
+    () => new PrivacyShieldReviewError("auth-required"),
+  );
   const quote = await dependencies.quotePrivacyShield(request);
   if (!quote.canAfford) {
     throw new PrivacyShieldReviewError("insufficient-funds");

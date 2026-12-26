@@ -25,7 +25,6 @@ const WCHAN_ADDRESS = "0xBa5ED0000e1CA9136a695f0a848012A16008B032";
 const NATIVE_TOKEN = "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE";
 const BASE_RPC_URL =
   process.env.NEXT_PUBLIC_BASE_RPC_URL || "https://base.llamarpc.com";
-const DEFAULT_SLIPPAGE_BPS = 100; // 1%
 const QUOTE_TIMEOUT = 8_000;
 
 // Gas budget for the encoded Universal Router tx. We can't trust the V4
@@ -361,27 +360,14 @@ export async function compareBestRoute(
     return { data: zeroXData!, source: "0x" };
   }
 
-  // Only WCHAN succeeded
-  if (!zeroXOk && wchanQuote) {
+  if (wchanQuote && (!zeroXOk || wchanBuyAmount > zeroXBuyAmount)) {
+    if (zeroXOk) {
+      console.log(
+        `[wchanRoute] WCHAN route wins: ${wchanBuyAmount} > ${zeroXBuyAmount} (${wchanQuote.route})`,
+      );
+    }
     const formatted = await formatWchanResponse({
       quote: wchanQuote,
-      sellToken,
-      buyToken,
-      sellAmount,
-      slippageBps,
-      taker,
-      includeTransaction,
-    });
-    return { data: formatted, source: "wchan-v4" };
-  }
-
-  // Both succeeded — pick higher buyAmount
-  if (wchanBuyAmount > zeroXBuyAmount) {
-    console.log(
-      `[wchanRoute] WCHAN route wins: ${wchanBuyAmount} > ${zeroXBuyAmount} (${wchanQuote!.route})`,
-    );
-    const formatted = await formatWchanResponse({
-      quote: wchanQuote!,
       sellToken,
       buyToken,
       sellAmount,

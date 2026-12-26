@@ -48,7 +48,6 @@ export interface PreparedTokenUserOperation {
   approvalAdded: boolean;
 }
 
-/** Original USDC ceiling retained for compatibility with the v1 test suite. */
 export const MAX_USDC_GAS_COST = 100_000_000n;
 
 function applyPaymasterData(
@@ -253,18 +252,4 @@ async function finalizeTokenUserOperation(
   throw new Error(params.validateFinalGas
     ? "Fee-payment gas estimates did not stabilize before signing. Retry the review."
     : "Pimlico maximum token cost did not stabilize");
-}
-
-export type PreparedUsdcUserOperation = PreparedTokenUserOperation;
-export async function prepareUsdcUserOperation(
-  client: PimlicoPreparationClient,
-  params: Omit<Parameters<typeof prepareTokenUserOperation>[1], "token" | "maximumGasCost"> & {
-    usdc: Address;
-  },
-): Promise<PreparedTokenUserOperation> {
-  return prepareTokenUserOperation(client, {
-    ...params,
-    token: params.usdc,
-    maximumGasCost: MAX_USDC_GAS_COST,
-  });
 }

@@ -65,13 +65,10 @@ license does not revoke earlier grants.
 `master` requires a PR, with no bypass actors, required approvals, or required
 CI checks. Release version changes must follow this rule too.
 
-**Do not run `pnpm release:patch`, `pnpm release:minor`, or `pnpm release:major`.**
-The legacy `apps/extension/scripts/release.sh` ends with
-`git push origin master --tags`, which is incompatible with PR-only protection.
-Do not disable the ruleset or publish tags from an unmerged release branch.
-
-1. Create a release topic branch from current `origin/master`.
-2. Choose the next semantic version. Update `apps/extension/package.json`,
+1. Fetch origin and create a clean release topic branch from `origin/master`.
+2. Run `pnpm release:patch`, `pnpm release:minor`, or `pnpm release:major` on
+   that branch to prepare the version files and changelog locally. These commands
+   stop before committing, tagging or pushing. If preparing manually, update `apps/extension/package.json`,
    `apps/extension/public/manifest.json`, and
    `apps/extension/manifest.firefox.json` together. Promote the populated
    `[Unreleased]` changelog into a dated version section. Refresh the lockfile

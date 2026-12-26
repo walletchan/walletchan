@@ -42,9 +42,6 @@ export function useHoldingsState({
   const [loading, setLoading] = useState(() => !initialSnapshot);
   const [error, setError] = useState<string | null>(null);
   const [hideValue, setHideValue] = useState(false);
-  const [lastFetched, setLastFetched] = useState(
-    () => initialSnapshot?.timestamp ?? 0,
-  );
   const [customTokenKeys, setCustomTokenKeys] = useState<Set<string>>(
     () => initialSnapshot?.customTokenKeys ?? new Set(),
   );
@@ -62,7 +59,6 @@ export function useHoldingsState({
   );
   const [portfolioBalanceRefreshing, setPortfolioBalanceRefreshing] =
     useState(false);
-  const [lowValueLoading, setLowValueLoading] = useState(false);
   const loadVersionRef = useRef(0);
   const portfolioAbortControllerRef = useRef<AbortController | null>(null);
   const verifiedBalanceTokensRef = useRef(new Map<string, PortfolioToken>());
@@ -115,10 +111,8 @@ export function useHoldingsState({
       setHiddenTokenKeys(snapshot.hiddenTokenKeys);
       setOnchainFetchedTokenKeys(snapshot.onchainFetchedTokenKeys);
       setApiUnavailable(snapshot.apiUnavailable);
-      setLastFetched(snapshot.timestamp);
       setLoading(false);
       setPortfolioBalanceRefreshing(false);
-      setLowValueLoading(false);
       // RPC health is ephemeral. Cached issue IDs must not recreate a warning
       // before the detached live balance refresh has checked the endpoints.
     },
@@ -143,8 +137,6 @@ export function useHoldingsState({
     error,
     setError,
     hideValue,
-    lastFetched,
-    setLastFetched,
     customTokenKeys,
     setCustomTokenKeys,
     allTokenKeys,
@@ -157,8 +149,6 @@ export function useHoldingsState({
     setApiUnavailable,
     portfolioBalanceRefreshing,
     setPortfolioBalanceRefreshing,
-    lowValueLoading,
-    setLowValueLoading,
     loadVersionRef,
     portfolioAbortControllerRef,
     verifiedBalanceTokensRef,

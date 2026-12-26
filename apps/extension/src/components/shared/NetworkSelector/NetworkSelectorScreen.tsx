@@ -48,16 +48,10 @@ function formatUsdCompact(value: number): string {
 }
 
 function NetworkLogo({ network }: { network: NetworkSelectorOption }) {
-  if (!network.iconUrl) {
-    return (
-      <ChainIcon
-        chainId={network.chainId}
-        chainName={network.name}
-        size="32px"
-        withChip
-      />
-    );
-  }
+  const fallback = (
+    <ChainIcon chainId={network.chainId} chainName={network.name} size="32px" withChip />
+  );
+  if (!network.iconUrl) return fallback;
 
   return (
     <Box
@@ -72,14 +66,7 @@ function NetworkLogo({ network }: { network: NetworkSelectorOption }) {
         alt=""
         boxSize="32px"
         borderRadius="full"
-        fallback={
-          <ChainIcon
-            chainId={network.chainId}
-            chainName={network.name}
-            size="32px"
-            withChip
-          />
-        }
+        fallback={fallback}
       />
     </Box>
   );

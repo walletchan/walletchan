@@ -40,7 +40,6 @@ import { Decorator, IconBox, ThemedCard, ThemedPanel, useTheme } from "@/theme";
 
 type ProbeState =
   | { status: "idle" }
-  | { status: "checking" }
   | { status: "ok"; version?: string }
   | { status: "cors"; cause: string }
   | { status: "unreachable"; cause: string }
@@ -234,7 +233,7 @@ export default function EnsSetupKubo() {
           {probe.version ? ` (v${probe.version})` : ""}
         </Text>
       </HStack>
-    ) : probe.status === "idle" || probe.status === "checking" ? (
+    ) : probe.status === "idle" ? (
       <HStack color="fg.muted">
         <Spinner size="sm" speed="0.6s" />
         <Text fontSize="sm">Probing Kubo API at 127.0.0.1:5001…</Text>

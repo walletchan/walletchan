@@ -153,3 +153,16 @@ export function parseJsonObjectBounded(
   }
   return payload as Record<string, unknown>;
 }
+
+export function boundedApiError(
+  data: { error?: unknown; reason?: unknown },
+  status: number,
+): string {
+  const remote =
+    typeof data.error === "string"
+      ? data.error
+      : typeof data.reason === "string"
+        ? data.reason
+        : `API error ${status}`;
+  return remote.slice(0, 1_000);
+}

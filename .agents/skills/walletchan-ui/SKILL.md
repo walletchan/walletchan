@@ -6,8 +6,11 @@ description: Design, implement or review WalletChan extension UI in React and Ch
 # WalletChan extension UI
 
 Read [AGENTS.md](../../../AGENTS.md) and [DESIGN.md](../../../DESIGN.md)
-once. `pnpm ui:context <family>` includes both. Use `--focus` for each
-additional family the user crosses.
+once. `pnpm ui:context <key>` includes both. Use `--focus` for each
+additional family the user crosses. Both UI commands accept the same keys.
+Use `pnpm ui:context --help` to see which example a topic opens. For example,
+`portfolio` opens Home with the Activity guide. Use `history` for transaction
+rows or `activity` to compare Home, history and both receipts.
 
 | Task or component | Guide | Example |
 | --- | --- | --- |

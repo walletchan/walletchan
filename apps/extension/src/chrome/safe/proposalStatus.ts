@@ -43,3 +43,8 @@ export function getPendingSafeRequests(proposals: readonly SafeProposalRecord[])
     isPendingSafeProposal(proposal) && !submittedNonces.has(nonceKey(proposal)),
   );
 }
+
+export function isExecutionPending(proposal: SafeProposalRecord): boolean {
+  return (!!proposal.transactionHash || !!proposal.userOperationHash) &&
+    (proposal.state === "executing" || proposal.state === "ambiguous");
+}

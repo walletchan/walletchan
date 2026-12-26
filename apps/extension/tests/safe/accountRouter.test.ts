@@ -1,3 +1,4 @@
+import { verifiedSnapshot as createVerifiedSnapshot } from "./snapshot";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createBackgroundSafeAccountMessageRouter } from "../../src/chrome/background/safeAccountRouter";
@@ -25,22 +26,7 @@ const accounts: Account[] = [
   },
 ];
 
-const verifiedSnapshot: SafeChainSnapshot = {
-  chainId: 8453,
-  verifiedAtBlock: "123",
-  configEpoch: `0x${"ab".repeat(32)}`,
-  singleton: "0x3333333333333333333333333333333333333333",
-  version: "1.4.1",
-  owners: ["0x2222222222222222222222222222222222222222"],
-  contractOwners: [],
-  threshold: 1,
-  nonce: "4",
-  modules: [],
-  guard: "0x0000000000000000000000000000000000000000",
-  fallbackHandler: "0x4444444444444444444444444444444444444444",
-  transactionService: "supported",
-  capability: "approve",
-};
+const verifiedSnapshot = createVerifiedSnapshot(8453);
 
 test("Safe discovery sends only the explicitly selected account to the domain", async () => {
   let received: Account | null = null;
@@ -96,28 +82,27 @@ test("unknown account IDs fail before any Safe service request", async () => {
 test("Safe discovery validates and forwards bounded progressive batches", async () => {
   const receivedPages: Array<{ offset: number; limit: number }> = [];
   const capture = captureResponse();
+  const countResult = {
+    candidates: [],
+    failures: [],
+    scannedChainIds: [],
+    nextOffset: 0,
+    totalChains: 10,
+    complete: false,
+  };
+  const pageResult = {
+    candidates: [],
+    failures: [],
+    scannedChainIds: [1, 8453, 42161, 10],
+    nextOffset: 4,
+    totalChains: 53,
+    complete: false,
+  };
   const router = createBackgroundSafeAccountMessageRouter({
     getAccounts: async () => accounts,
     findSafesOwnedByAccountBatch: async (_account, page) => {
       receivedPages.push(page);
-      if (page.limit === 0) {
-        return {
-          candidates: [],
-          failures: [],
-          scannedChainIds: [],
-          nextOffset: 0,
-          totalChains: 10,
-          complete: false,
-        };
-      }
-      return {
-        candidates: [],
-        failures: [],
-        scannedChainIds: [1, 8453, 42161, 10],
-        nextOffset: 4,
-        totalChains: 53,
-        complete: false,
-      };
+      return structuredClone(page.limit === 0 ? countResult : pageResult);
     },
   });
 
@@ -133,14 +118,7 @@ test("Safe discovery validates and forwards bounded progressive batches", async 
     {} as chrome.runtime.MessageSender,
     count.sendResponse,
   );
-  assert.deepEqual(await count.response, {
-    candidates: [],
-    failures: [],
-    scannedChainIds: [],
-    nextOffset: 0,
-    totalChains: 10,
-    complete: false,
-  });
+  assert.deepEqual(await count.response, countResult);
 
   router(
     {
@@ -152,14 +130,7 @@ test("Safe discovery validates and forwards bounded progressive batches", async 
     {} as chrome.runtime.MessageSender,
     capture.sendResponse,
   );
-  assert.deepEqual(await capture.response, {
-    candidates: [],
-    failures: [],
-    scannedChainIds: [1, 8453, 42161, 10],
-    nextOffset: 4,
-    totalChains: 53,
-    complete: false,
-  });
+  assert.deepEqual(await capture.response, pageResult);
   assert.deepEqual(receivedPages, [
     { offset: 0, limit: 0 },
     { offset: 0, limit: 4 },

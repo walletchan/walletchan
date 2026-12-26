@@ -1,3 +1,4 @@
+import { notifyBatchUpdated } from "./runtime";
 import { supportsAtomicEoaApprovalCleanup } from "../approvalCleanup/accountPolicy";
 import {
   eligibilityErrorForCrossDappBatch,
@@ -89,8 +90,6 @@ export async function handleAppendApprovalRevokesToCrossDappBatch(
     ...batch,
     entries: [...batch.entries, ...entries],
   });
-  chrome.runtime
-    .sendMessage({ type: "crossDappBatchUpdated" })
-    .catch(() => {});
+  notifyBatchUpdated();
   return { success: true };
 }

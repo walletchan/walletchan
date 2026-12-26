@@ -1,3 +1,4 @@
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -7,83 +8,22 @@ function clone<T>(value: T): T {
   return value === undefined ? value : structuredClone(value);
 }
 
-function selectStorageValues(
-  storage: StorageRecord,
-  keys?: string | string[] | StorageRecord | null,
-): StorageRecord {
-  if (keys == null) return clone(storage);
-  if (typeof keys === "string") return { [keys]: clone(storage[keys]) };
-  if (Array.isArray(keys)) {
-    return Object.fromEntries(keys.map((key) => [key, clone(storage[key])]));
-  }
-  return Object.fromEntries(
-    Object.entries(keys).map(([key, fallback]) => [
-      key,
-      clone(storage[key] ?? fallback),
-    ]),
-  );
-}
-
 test("onboarding initialization preserves existing wallet data and recovers only marked setup", async (t) => {
-  const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  const local: StorageRecord = {};
-  const sync: StorageRecord = {};
-  const session: StorageRecord = {};
+  const harness = createChromeStorageHarness();
+  const { local, sync, session } = harness.stores;
   let failBulkWalletRemoval = false;
   let failMarkerCleanup = false;
-
-  const storageArea = (
-    storage: StorageRecord,
-    options: { failMarkedRemoval?: boolean } = {},
-  ) => ({
-    get(
-      keys?: string | string[] | StorageRecord | null,
-      callback?: (values: StorageRecord) => void,
-    ) {
-      const values = selectStorageValues(storage, keys);
-      if (callback) {
-        callback(values);
-        return;
-      }
-      return Promise.resolve(values);
-    },
-    async set(values: StorageRecord) {
-      Object.assign(storage, clone(values));
-    },
-    async remove(keys: string | string[]) {
-      const list = Array.isArray(keys) ? keys : [keys];
-      if (options.failMarkedRemoval && failBulkWalletRemoval && list.length > 1) {
-        throw new Error("simulated onboarding rollback write failure");
-      }
-      if (
-        options.failMarkedRemoval &&
-        failMarkerCleanup &&
-        list.length === 1 &&
-        list[0] === "onboardingInitialization"
-      ) {
-        throw new Error("simulated marker cleanup failure");
-      }
-      for (const key of list) delete storage[key];
-    },
-    async clear() {
-      for (const key of Object.keys(storage)) delete storage[key];
-    },
-  });
-
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      runtime: {
-        lastError: undefined,
-        onStartup: { addListener() {} },
-      },
-      storage: {
-        local: storageArea(local, { failMarkedRemoval: true }),
-        sync: storageArea(sync),
-        session: storageArea(session),
-      },
-    },
-  });
+  const remove = chrome.storage.local.remove;
+  chrome.storage.local.remove = async (keys: string | string[]) => {
+    const list = Array.isArray(keys) ? keys : [keys];
+    if (failBulkWalletRemoval && list.length > 1) {
+      throw new Error("simulated onboarding rollback write failure");
+    }
+    if (failMarkerCleanup && list.length === 1 && list[0] === "onboardingInitialization") {
+      throw new Error("simulated marker cleanup failure");
+    }
+    return remove(keys);
+  };
 
   try {
     const onboarding = await import(
@@ -444,18 +384,18 @@ test("onboarding initialization preserves existing wallet data and recovers only
       assert.equal(local.encryptedApiKey, undefined);
     });
 
+    const bankrAccount = () => ({
+      id: "bankr",
+      type: "bankr",
+      address: "0x1111111111111111111111111111111111111111",
+      createdAt: 1,
+    });
+
     await t.test("a complete marked wallet finalizes without deleting it", async () => {
       reset();
       local.onboardingInitialization = marker("complete");
       local.encryptedApiKey = encrypted;
-      local.accounts = [
-        {
-          id: "bankr",
-          type: "bankr",
-          address: "0x1111111111111111111111111111111111111111",
-          createdAt: 1,
-        },
-      ];
+      local.accounts = [bankrAccount()];
 
       assert.deepEqual(await onboarding.getOnboardingInitializationStatus(), {
         configured: true,
@@ -517,14 +457,7 @@ test("onboarding initialization preserves existing wallet data and recovers only
       reset();
       local.onboardingInitialization = marker("committed");
       local.encryptedApiKey = encrypted;
-      local.accounts = [
-        {
-          id: "bankr",
-          type: "bankr",
-          address: "0x1111111111111111111111111111111111111111",
-          createdAt: 1,
-        },
-      ];
+      local.accounts = [bankrAccount()];
       failMarkerCleanup = true;
 
       assert.deepEqual(
@@ -588,14 +521,7 @@ test("onboarding initialization preserves existing wallet data and recovers only
     await t.test("legacy Bankr wallet is structurally complete", async () => {
       reset();
       local.encryptedApiKey = encrypted;
-      local.accounts = [
-        {
-          id: "bankr",
-          type: "bankr",
-          address: "0x1111111111111111111111111111111111111111",
-          createdAt: 1,
-        },
-      ];
+      local.accounts = [bankrAccount()];
       assert.deepEqual(await onboarding.getOnboardingInitializationStatus(), {
         configured: true,
       });
@@ -690,10 +616,6 @@ test("onboarding initialization preserves existing wallet data and recovers only
       assert.equal(local.accounts[0].id, "bunker", "a cancelled later network cannot erase the committed import");
     });
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    harness.restore();
   }
 });

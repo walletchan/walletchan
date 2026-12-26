@@ -12,16 +12,10 @@ import {
   recoverTransactionAddress,
   serializeTransaction,
   toHex,
-  type Chain,
   type TransactionSerializable,
   type TypedData,
 } from "viem";
-import {
-  RPC_URLS,
-  VIEM_CHAINS,
-  buildCustomViemChain,
-} from "@/constants/chainRegistry";
-import { getStoredResolvedChainById } from "@/lib/chains";
+import { resolveSigningChain, stripPreparedContext } from "../hardware/transactionPreparation";
 import type { TransactionParams } from "../bankr/submission";
 import { broadcastSerializedTransaction } from "../localSigner";
 import type { SignedTransaction } from "../localSigner";
@@ -37,12 +31,7 @@ import type {
   TrezorLegacyTransaction,
 } from "./types";
 import { decodeTrezorAccount } from "./storage";
-
-interface GasOverrides {
-  gasLimit: string;
-  maxFeePerGas: string;
-  maxPriorityFeePerGas: string;
-}
+import type { GasOverrides } from "../transactions/localExecution";
 
 type TrezorTypedData = {
   types: TypedData;
@@ -117,7 +106,7 @@ export async function signAndBroadcastTrezorTransaction(input: {
   }) => Promise<void>;
 }): Promise<SignedTransaction> {
   decodeTrezorAccount(input.account);
-  const { chain, rpcUrl } = await resolveChain(input.tx.chainId);
+  const { chain, rpcUrl } = await resolveSigningChain(input.tx.chainId);
   const client = createWalletClient({
     chain,
     transport: http(rpcUrl, { timeout: 30_000 }),
@@ -309,7 +298,7 @@ export async function verifyTrezorSignedTransaction(input: {
   const recovered = await recoverTransactionAddress({
     serializedTransaction: reconstructed,
   });
-  assertRecoveredSigner(recovered, input.account);
+  assertSignerAddress(recovered, input.account);
   return reconstructed;
 }
 
@@ -320,13 +309,13 @@ export async function verifyTrezorMessageSignature(input: {
   messageHex: `0x${string}`;
 }): Promise<`0x${string}`> {
   decodeTrezorAccount(input.account);
-  assertReturnedAddress(input.address, input.account);
+  assertSignerAddress(input.address, input.account);
   const signature = normalizeSignature(input.signature);
   const recovered = await recoverMessageAddress({
     message: { raw: input.messageHex },
     signature,
   });
-  assertRecoveredSigner(recovered, input.account);
+  assertSignerAddress(recovered, input.account);
   return signature;
 }
 
@@ -337,42 +326,14 @@ export async function verifyTrezorTypedDataSignature(input: {
   expectedDigest: `0x${string}`;
 }): Promise<`0x${string}`> {
   decodeTrezorAccount(input.account);
-  assertReturnedAddress(input.address, input.account);
+  assertSignerAddress(input.address, input.account);
   const signature = normalizeSignature(input.signature);
   const recovered = await recoverAddress({
     hash: input.expectedDigest,
     signature,
   });
-  assertRecoveredSigner(recovered, input.account);
+  assertSignerAddress(recovered, input.account);
   return signature;
-}
-
-async function resolveChain(
-  chainId: number,
-): Promise<{ chain: Chain; rpcUrl: string }> {
-  const resolved = await getStoredResolvedChainById(chainId);
-  const rpcUrl = resolved?.rpcUrl || RPC_URLS[chainId];
-  if (!rpcUrl) throw new Error(`No RPC URL configured for chain ${chainId}.`);
-  const chain =
-    VIEM_CHAINS[chainId] ||
-    buildCustomViemChain(
-      chainId,
-      resolved?.name || `Chain ${chainId}`,
-      rpcUrl,
-      resolved?.nativeCurrency,
-      resolved?.explorer || undefined,
-    );
-  return { chain, rpcUrl };
-}
-
-function stripPreparedContext(
-  prepared: Record<string, unknown>,
-): TransactionSerializable {
-  const transaction = { ...prepared };
-  delete transaction.account;
-  delete transaction.chain;
-  delete transaction.from;
-  return transaction as TransactionSerializable;
 }
 
 function normalizeSignatureWord(value: string): `0x${string}` {
@@ -413,22 +374,11 @@ function normalizeSignature(value: string): `0x${string}` {
   return normalized as `0x${string}`;
 }
 
-function assertReturnedAddress(
-  returnedAddress: string,
+function assertSignerAddress(
+  signerAddress: string,
   account: TrezorAccount,
 ): void {
-  if (returnedAddress.toLowerCase() !== account.address.toLowerCase()) {
-    throw new Error(
-      "Trezor signed with a different account. Check the connected device, passphrase wallet, and derivation path.",
-    );
-  }
-}
-
-function assertRecoveredSigner(
-  recoveredAddress: string,
-  account: TrezorAccount,
-): void {
-  if (recoveredAddress.toLowerCase() !== account.address.toLowerCase()) {
+  if (signerAddress.toLowerCase() !== account.address.toLowerCase()) {
     throw new Error(
       "Trezor signed with a different account. Check the connected device, passphrase wallet, and derivation path.",
     );

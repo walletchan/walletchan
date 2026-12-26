@@ -36,9 +36,9 @@ export function registerWalletUiSurface(surfaceId: string): Promise<boolean> {
   return serialize(() => runSerializedAuthTransition(async () => {
     if (
       !isValidWalletUiSurfaceId(surfaceId) ||
-      (!activeSurfaceIds.has(surfaceId) && activeSurfaceIds.size >= MAX_ACTIVE_SURFACES)
+      activeSurfaceIds.size >= MAX_ACTIVE_SURFACES ||
+      activeSurfaceIds.has(surfaceId)
     ) return false;
-    if (activeSurfaceIds.has(surfaceId)) return false;
 
     // Evaluate the old idle lease before recording fresh user presence. An
     // already-expired session cannot be revived by opening a new surface.

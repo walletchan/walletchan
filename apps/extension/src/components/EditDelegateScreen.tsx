@@ -82,26 +82,6 @@ interface EditDelegateScreenProps {
   onConfirmCustom: () => void;
 }
 
-function AddressActions({
-  address,
-  explorer,
-  label,
-}: {
-  address: string;
-  explorer?: string;
-  label: string;
-}) {
-  return (
-    <AddressActionsPopover
-      address={address}
-      explorer={explorer}
-      contextLabel={label}
-      compact
-      showAddress={false}
-    />
-  );
-}
-
 export function EditDelegateScreen({
   account,
   resolvedName,
@@ -217,7 +197,7 @@ export function EditDelegateScreen({
                     )}
                   </ListItemContent>
                   {currentDelegate && (
-                    <AddressActions address={currentDelegate} explorer={explorer} label="delegate" />
+                    <AddressActionsPopover address={currentDelegate} explorer={explorer} contextLabel="delegate" compact showAddress={false} />
                   )}
                 </ListItem>
                 </ListSurface>
@@ -289,10 +269,12 @@ export function EditDelegateScreen({
                             <MiddleTruncatedAddress address={defaultDelegate} />
                           </HStack>
                         </VStack>
-                        <AddressActions
+                        <AddressActionsPopover
                           address={defaultDelegate}
                           explorer={explorer}
-                          label="WalletChan default delegate"
+                          contextLabel="WalletChan default delegate"
+                          compact
+                          showAddress={false}
                         />
                       </HStack>
                       <Text fontSize="sm" color="fg.secondary" lineHeight="1.45">

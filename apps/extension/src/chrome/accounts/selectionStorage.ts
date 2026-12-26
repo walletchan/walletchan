@@ -37,9 +37,7 @@ export async function getActiveAccount(): Promise<Account | null> {
   // Repair stale/missing selection mirrors left by early multi-account builds.
   return withStorageLock(ACTIVE_ACCOUNT_LOCK_KEY, async () => {
     const [latestActiveId, accounts] = await Promise.all([
-      chrome.storage.sync
-        .get(ACTIVE_ACCOUNT_ID_KEY)
-        .then((result) => result[ACTIVE_ACCOUNT_ID_KEY] || null),
+      getActiveAccountId(),
       getAccounts(),
     ]);
     const latestActive = latestActiveId

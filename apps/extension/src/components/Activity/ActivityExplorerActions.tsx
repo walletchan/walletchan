@@ -38,6 +38,15 @@ export default function ActivityExplorerActions({
   const sourceLabel = showChain
     ? `View on ${tx.chainName || "source chain"} explorer`
     : "View on explorer";
+  const buttonStyle = {
+    minH: "24px",
+    h: "24px",
+    borderRadius: "sm",
+    variant: "ghost",
+    color: "fg.muted",
+    _hover: { color: "fg.primary", bg: "surface.raisedHover" },
+    _active: { bg: "surface.sunken" },
+  } as const;
 
   return (
     <HStack spacing={0.5} flexShrink={0} pointerEvents="auto">
@@ -52,14 +61,8 @@ export default function ActivityExplorerActions({
               />
             }
             minW={showChain ? "28px" : "24px"}
-            minH="24px"
+            {...buttonStyle}
             w={showChain ? "28px" : "24px"}
-            h="24px"
-            borderRadius="sm"
-            variant="ghost"
-            color="fg.muted"
-            _hover={{ color: "fg.primary", bg: "surface.raisedHover" }}
-            _active={{ bg: "surface.sunken" }}
             onClick={explorer.handleViewTx}
           />
         </Tooltip>
@@ -80,14 +83,8 @@ export default function ActivityExplorerActions({
               />
             }
             minW="28px"
-            minH="24px"
+            {...buttonStyle}
             w="28px"
-            h="24px"
-            borderRadius="sm"
-            variant="ghost"
-            color="fg.muted"
-            _hover={{ color: "fg.primary", bg: "surface.raisedHover" }}
-            _active={{ bg: "surface.sunken" }}
             onClick={explorer.handleViewBridgeDest}
           />
         </Tooltip>

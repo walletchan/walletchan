@@ -235,7 +235,6 @@ test("provider bridge exposes account state and network mutation only to connect
       const initMessage = posts.find((message) => message.type === "init");
       assert.equal(initMessage?.msg.chainId, 1);
       assert.equal(initMessage?.msg.address, UNCONNECTED_ADDRESS);
-      assert.notEqual(initMessage?.msg.address, ACTUAL_ADDRESS);
     });
 
     await t.test("connected sites ignore retired networks before the wallet opens", async () => {

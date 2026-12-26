@@ -13,6 +13,27 @@ export function buildButton(t: ThemeTokens) {
     transform: "none",
     boxShadow: "none",
   };
+  const primary = {
+    bg: "accent.primary",
+    color: "accentFg.primary",
+    border: "1px solid transparent",
+    boxShadow: "none",
+    _hover: {
+      bg: "accent.primary",
+      opacity: 0.9,
+      _disabled: {
+        bg: "accent.primary",
+        color: "accentFg.primary",
+        ...disabled,
+      },
+    },
+    _active: pressActive,
+    _disabled: {
+      bg: "accent.primary",
+      color: "accentFg.primary",
+      ...disabled,
+    },
+  };
   return {
     baseStyle: {
       minH: "44px",
@@ -30,27 +51,7 @@ export function buildButton(t: ThemeTokens) {
     variants: {
       dangerSolid: buildDangerSolid(t, pressActive),
       // Ordinary actions. Review and confirmation footers use brand.
-      primary: {
-        bg: "accent.primary",
-        color: "accentFg.primary",
-        border: "1px solid transparent",
-        boxShadow: "none",
-        _hover: {
-          bg: "accent.primary",
-          opacity: 0.9,
-          _disabled: {
-            bg: "accent.primary",
-            color: "accentFg.primary",
-            ...disabled,
-          },
-        },
-        _active: pressActive,
-        _disabled: {
-          bg: "accent.primary",
-          color: "accentFg.primary",
-          ...disabled,
-        },
-      },
+      primary,
       // Neutral tonal action, subordinate to primary.
       secondary: {
         bg: "surface.raisedHover",
@@ -116,27 +117,7 @@ export function buildButton(t: ThemeTokens) {
         },
       },
       // Legacy alias for primary in Midnight. Use brand for amber actions.
-      highlight: {
-        bg: "accent.primary",
-        color: "accentFg.primary",
-        border: "1px solid transparent",
-        boxShadow: "none",
-        _hover: {
-          bg: "accent.primary",
-          opacity: 0.9,
-          _disabled: {
-            bg: "accent.primary",
-            color: "accentFg.primary",
-            ...disabled,
-          },
-        },
-        _active: pressActive,
-        _disabled: {
-          bg: "accent.primary",
-          color: "accentFg.primary",
-          ...disabled,
-        },
-      },
+      highlight: primary,
       // Warm Midnight commitment action. Amber marks product-entry, mascot-led
       // brand moments, saved changes, transaction reviews and final decisions.
       brand: {
@@ -280,6 +261,29 @@ function buildBauhausButton(t: ThemeTokens) {
       : {}),
   };
 
+  const highlight = {
+    bg: "accent.highlight",
+    color: "accentFg.highlight",
+    border: t.borders.thin,
+    borderColor: "border.default",
+    boxShadow: t.shadows.button,
+    _hover: {
+      bg: "accent.highlight",
+      opacity: 0.9,
+      // Keep disabled labels readable at reduced opacity.
+      _disabled: {
+        bg: "accent.highlight",
+        color: "accentFg.highlight",
+        opacity: 0.65,
+      },
+    },
+    _disabled: {
+      bg: "accent.highlight",
+      color: "accentFg.highlight",
+      opacity: 0.65,
+    },
+    _active: pressActive,
+  };
   return {
     baseStyle: {
       fontWeight: 700,
@@ -343,58 +347,10 @@ function buildBauhausButton(t: ThemeTokens) {
         },
       },
       // Highlight (renamed from "yellow") — accent.highlight background
-      highlight: {
-        bg: "accent.highlight",
-        color: "accentFg.highlight",
-        border: t.borders.thin,
-        borderColor: "border.default",
-        boxShadow: t.shadows.button,
-        _hover: {
-          bg: "accent.highlight",
-          opacity: 0.9,
-          // Chakra's default `_disabled` drops opacity to 0.4; combined with
-          // our amber bg + dark text in Midnight, the whole button (including
-          // its label) collapses into the background and reads as an empty
-          // void. Pin the disabled bg + color explicitly and use a softer
-          // opacity so the button stays legible while still clearly showing
-          // it's not actionable.
-          _disabled: {
-            bg: "accent.highlight",
-            color: "accentFg.highlight",
-            opacity: 0.65,
-          },
-        },
-        _disabled: {
-          bg: "accent.highlight",
-          color: "accentFg.highlight",
-          opacity: 0.65,
-        },
-        _active: pressActive,
-      },
+      highlight,
       // Brand entry action — visually matches Bauhaus yellow while giving
       // Midnight a deliberate amber exception to its blue action family.
-      brand: {
-        bg: "accent.highlight",
-        color: "accentFg.highlight",
-        border: t.borders.thin,
-        borderColor: "border.default",
-        boxShadow: t.shadows.button,
-        _hover: {
-          bg: "accent.highlight",
-          opacity: 0.9,
-          _disabled: {
-            bg: "accent.highlight",
-            color: "accentFg.highlight",
-            opacity: 0.65,
-          },
-        },
-        _disabled: {
-          bg: "accent.highlight",
-          color: "accentFg.highlight",
-          opacity: 0.65,
-        },
-        _active: pressActive,
-      },
+      brand: highlight,
       // Danger — destructive actions, status.error palette
       danger: {
         bg: "status.error.bg",

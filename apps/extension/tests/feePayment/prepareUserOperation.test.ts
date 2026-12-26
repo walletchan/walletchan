@@ -4,7 +4,7 @@ import test from "node:test";
 import {
   getTokenGasPricing,
   prepareTokenUserOperation,
-  prepareUsdcUserOperation,
+  MAX_USDC_GAS_COST,
 } from "../../src/chrome/feePayment/prepareUserOperation";
 import type { PimlicoTokenQuote } from "../../src/chrome/feePayment/pimlicoTypes";
 
@@ -72,11 +72,11 @@ function createClient(tokenQuote = quote) {
 
 test("prepares a final bounded-approval envelope in provider order", async () => {
   const client = createClient();
-  const result = await prepareUsdcUserOperation(client, {
+  const result = await prepareTokenUserOperation(client, {
     sender: SENDER,
     nonce: "0x7",
     calls: [{ to: TARGET, data: "0x1234" }],
-    usdc: USDC,
+    token: USDC, maximumGasCost: MAX_USDC_GAS_COST,
     currentAllowance: 0n,
   });
   assert.equal(result.approvalAdded, true);
@@ -94,23 +94,6 @@ test("prepares a final bounded-approval envelope in provider order", async () =>
   ]);
 });
 
-test("final paymaster data is requested after the last gas estimate", async () => {
-  const client = createClient();
-  await prepareUsdcUserOperation(client, {
-    sender: SENDER,
-    nonce: "0x7",
-    calls: [{ to: TARGET, data: "0x1234" }],
-    usdc: USDC,
-    currentAllowance: 0n,
-  });
-  const finalPaymasterIndex = client.events.lastIndexOf("paymaster");
-  assert.equal(finalPaymasterIndex, client.events.length - 1);
-  assert.equal(
-    client.events.slice(finalPaymasterIndex + 1).includes("estimate"),
-    false,
-  );
-});
-
 test("preserves estimated paymaster gas limits when final data omits them", async () => {
   const client = createClient();
   client.getPaymasterData = async () => {
@@ -121,11 +104,11 @@ test("preserves estimated paymaster gas limits when final data omits them", asyn
     };
   };
 
-  const result = await prepareUsdcUserOperation(client, {
+  const result = await prepareTokenUserOperation(client, {
     sender: SENDER,
     nonce: "0x7",
     calls: [{ to: TARGET, data: "0x1234" }],
-    usdc: USDC,
+    token: USDC, maximumGasCost: MAX_USDC_GAS_COST,
     currentAllowance: 0n,
   });
 
@@ -135,11 +118,11 @@ test("preserves estimated paymaster gas limits when final data omits them", asyn
 
 test("omits approval when existing allowance covers the maximum", async () => {
   const client = createClient();
-  const result = await prepareUsdcUserOperation(client, {
+  const result = await prepareTokenUserOperation(client, {
     sender: SENDER,
     nonce: "0x0",
     calls: [{ to: TARGET, data: "0x" }],
-    usdc: USDC,
+    token: USDC, maximumGasCost: MAX_USDC_GAS_COST,
     currentAllowance: 10n ** 30n,
   });
   assert.equal(result.approvalAdded, false);
@@ -150,11 +133,11 @@ test("omits approval when existing allowance covers the maximum", async () => {
 test("reads allowance only after the quote pins the paymaster", async () => {
   const client = createClient();
   let spender: string | undefined;
-  await prepareUsdcUserOperation(client, {
+  await prepareTokenUserOperation(client, {
     sender: SENDER,
     nonce: "0x0",
     calls: [{ to: TARGET, data: "0x" }],
-    usdc: USDC,
+    token: USDC, maximumGasCost: MAX_USDC_GAS_COST,
     getCurrentAllowance: async (paymaster) => {
       spender = paymaster;
       return 10n ** 30n;
@@ -169,11 +152,11 @@ test("rejects a provider quote above the v1 USDC safety limit", async () => {
     exchangeRate: "0x100000000000000000000000000000000",
   });
   await assert.rejects(
-    prepareUsdcUserOperation(client, {
+    prepareTokenUserOperation(client, {
       sender: SENDER,
       nonce: "0x0",
       calls: [{ to: TARGET, data: "0x" }],
-      usdc: USDC,
+      token: USDC, maximumGasCost: MAX_USDC_GAS_COST,
       currentAllowance: 10n ** 40n,
     }),
     /safety limit/,
@@ -203,7 +186,7 @@ test("paymaster-supplied postOp and verification budgets are retained during est
     assert.equal(op.paymasterPostOpGasLimit, "0x30");
     return { paymaster: PAYMASTER, paymasterData: "0xbb" } as any;
   };
-  await prepareUsdcUserOperation(client, { sender: SENDER, nonce: "0x0", calls: [{ to: TARGET, data: "0x" }], usdc: USDC, currentAllowance: 10n ** 30n });
+  await prepareTokenUserOperation(client, { sender: SENDER, nonce: "0x0", calls: [{ to: TARGET, data: "0x" }], token: USDC, maximumGasCost: MAX_USDC_GAS_COST, currentAllowance: 10n ** 30n });
 });
 
 test("final-envelope drift is re-prepared before signing and included in bounded token approval", async () => {

@@ -6,6 +6,7 @@
  * persistence and selection policy.
  */
 
+import { errorMessage } from "./routerResponses";
 import { selectTankSeed } from "../gasTank/selection";
 import { tankError } from "../gasTank/errors";
 import { handleWithdrawal } from "../gasTank/handlers";
@@ -42,24 +43,9 @@ export type BackgroundAccountStateRouteResult =
   | { handled: false }
   | { handled: true; keepChannelOpen: boolean };
 
-type Dependencies = {
-  handleWithdrawal: typeof handleWithdrawal;
-  getGasTankBalance: typeof getGasTankBalance;
-  getAccountById: typeof getAccountById;
-  getAccounts: typeof getAccounts;
-  getActiveAccount: typeof getActiveAccount;
-  reorderAccounts: typeof reorderAccounts;
-  setActiveAccountId: typeof setActiveAccountId;
-  updateAccountDisplayName: typeof updateAccountDisplayName;
-  activateBrowserTabAccount: typeof activateBrowserTabAccount;
-  resolveBrowserTabAccount: typeof resolveBrowserTabAccount;
-  selectBrowserTabAccount: typeof selectBrowserTabAccount;
-  isTrustedWalletUiSender: typeof isTrustedWalletUiSender;
-  setSyncStorage: (values: Record<string, unknown>) => Promise<void>;
-  sendRuntimeMessage: (message: Record<string, unknown>) => Promise<unknown>;
-};
+type Dependencies = typeof productionDependencies;
 
-const productionDependencies: Dependencies = {
+const productionDependencies = {
   handleWithdrawal,
   getGasTankBalance,
   getAccountById,
@@ -72,8 +58,8 @@ const productionDependencies: Dependencies = {
   resolveBrowserTabAccount,
   selectBrowserTabAccount,
   isTrustedWalletUiSender,
-  setSyncStorage: (values) => chrome.storage.sync.set(values),
-  sendRuntimeMessage: (message) => chrome.runtime.sendMessage(message),
+  setSyncStorage: (values: Record<string, unknown>): Promise<void> => chrome.storage.sync.set(values),
+  sendRuntimeMessage: (message: Record<string, unknown>): Promise<unknown> => chrome.runtime.sendMessage(message),
 };
 
 const HANDLED_ASYNC: BackgroundAccountStateRouteResult = {
@@ -85,10 +71,6 @@ function broadcastAccountsUpdated(dependencies: Dependencies): void {
   void dependencies
     .sendRuntimeMessage({ type: "accountsUpdated" })
     .catch(() => {});
-}
-
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
 }
 
 export function createBackgroundAccountStateMessageRouter(

@@ -35,11 +35,6 @@ const STAGES: { key: ForceInclusionStage; label: string }[] = [
   { key: "complete", label: "Force inclusion complete" },
 ];
 
-function stageIndex(stage: ForceInclusionStage): number {
-  if (stage === "error") return -1;
-  return STAGES.findIndex((s) => s.key === stage);
-}
-
 function ForceInclusionProgress({
   txId,
   l1ChainId,
@@ -57,16 +52,13 @@ function ForceInclusionProgress({
   const l1Config = getChainConfig(l1ChainId);
   const l2Config = getChainConfig(l2ChainId);
 
-  // Listen for progress updates
   useEffect(() => {
     const key = `fiProgress:${txId}`;
 
-    // Initial read
     chrome.storage.local.get(key, (result) => {
       if (result[key]) setProgress(result[key]);
     });
 
-    // Listen for changes
     const listener = (
       changes: { [k: string]: chrome.storage.StorageChange },
       area: string,
@@ -92,7 +84,6 @@ function ForceInclusionProgress({
     return () => clearInterval(interval);
   }, [progress?.stage]);
 
-  // Fire callbacks
   useEffect(() => {
     if (!progress) return;
     if (progress.stage === "complete" && !completeFired.current) {
@@ -106,7 +97,7 @@ function ForceInclusionProgress({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress?.stage, progress?.error]);
 
-  const currentIdx = progress ? stageIndex(progress.stage) : 0;
+  const currentIdx = progress ? STAGES.findIndex((stage) => stage.key === progress.stage) : 0;
   const isError = progress?.stage === "error";
 
   return (
@@ -157,15 +148,15 @@ function ForceInclusionProgress({
                 >
                   {isDone ? (
                     <CheckIcon boxSize={3} color="accentFg.highlight" />
-                  ) : isActive && !isError && !prefersReducedMotion ? (
+                  ) : isActive && !prefersReducedMotion ? (
                     <Spinner size="xs" color="accentFg.secondary" />
-                  ) : isActive && !isError ? (
+                  ) : isActive ? (
                     <Box boxSize="6px" borderRadius="full" bg="accentFg.secondary" />
                   ) : (
                     <Text
                       fontSize="xs"
                       fontWeight="600"
-                      color={isPending ? "fg.muted" : "accentFg.secondary"}
+                      color="fg.muted"
                     >
                       {idx + 1}
                     </Text>

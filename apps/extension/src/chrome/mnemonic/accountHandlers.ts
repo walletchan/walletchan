@@ -153,18 +153,7 @@ export async function addSeedPhraseGroup(
           };
         }
 
-        await updateSeedGroupCount(
-          group.id,
-          persisted.accounts.length,
-          access.authEpoch,
-        ).catch((error) => {
-          console.warn(
-            "[seedAccountHandlers] Failed to update seed group count:",
-            error,
-          );
-        });
-        await refreshSeedSigningCacheBestEffort(access);
-        notifyAccountsUpdated();
+        await finishSeedAccountWrite(group.id, persisted.accounts.length, access);
         return {
           success: true as const,
           account: persisted.accounts[0],
@@ -247,18 +236,11 @@ export async function deriveSeedAccounts(
           };
         }
 
-        await updateSeedGroupCount(
+        await finishSeedAccountWrite(
           seedGroupId ?? "",
           groupAccounts.length + persisted.accounts.length,
-          access.authEpoch,
-        ).catch((error) => {
-          console.warn(
-            "[seedAccountHandlers] Failed to update seed group count:",
-            error,
-          );
-        });
-        await refreshSeedSigningCacheBestEffort(access);
-        notifyAccountsUpdated();
+          access,
+        );
         return {
           success: true as const,
           account: persisted.accounts[0],
@@ -272,4 +254,16 @@ export async function deriveSeedAccounts(
       error: error instanceof Error ? error.message : "Failed to derive account",
     };
   }
+}
+
+async function finishSeedAccountWrite(
+  groupId: string,
+  count: number,
+  access: Parameters<typeof refreshSeedSigningCacheBestEffort>[0],
+) {
+  await updateSeedGroupCount(groupId, count, access.authEpoch).catch((error) => {
+    console.warn("[seedAccountHandlers] Failed to update seed group count:", error);
+  });
+  await refreshSeedSigningCacheBestEffort(access);
+  notifyAccountsUpdated();
 }

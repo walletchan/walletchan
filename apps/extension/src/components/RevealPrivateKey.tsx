@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, memo } from "react";
+import { useState, memo } from "react";
 import {
   Box,
   VStack,
@@ -20,7 +20,8 @@ import {
   CheckIcon,
   LockIcon,
 } from "@chakra-ui/icons";
-import type { Account, PasswordType } from "@/chrome/types";
+import type { Account } from "@/chrome/types";
+import { useRevealSession } from "./AccountSettings/useRevealSession";
 import { truncateAddress } from "@/lib/addressUtils";
 import {
   AppHeader,
@@ -43,30 +44,9 @@ function RevealPrivateKey({ account, onBack }: Props) {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [passwordType, setPasswordType] = useState<PasswordType | null>(null);
-  const [isCheckingSession, setIsCheckingSession] = useState(true);
-  const [isAgentPasswordEnabled, setIsAgentPasswordEnabled] = useState(false);
-  const passwordInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    setIsCheckingSession(true);
-    chrome.runtime.sendMessage(
-      { type: "getPasswordType" },
-      (response: { passwordType: PasswordType | null }) => {
-        setPasswordType(response.passwordType);
-        setIsCheckingSession(false);
-        if (response.passwordType !== "agent") {
-          setTimeout(() => passwordInputRef.current?.focus(), 100);
-        }
-      },
-    );
-    chrome.runtime.sendMessage(
-      { type: "isAgentPasswordEnabled" },
-      (response: { enabled: boolean }) => {
-        setIsAgentPasswordEnabled(response.enabled);
-      },
-    );
-  }, []);
+  const { passwordType, isCheckingSession, isAgentPasswordEnabled, passwordInputRef } =
+    useRevealSession();
 
   const handleReveal = () => {
     if (!password || !account) return;

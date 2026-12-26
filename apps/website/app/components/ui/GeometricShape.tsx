@@ -1,7 +1,6 @@
 "use client";
 
 import { Box, BoxProps } from "@chakra-ui/react";
-import { keyframes } from "@emotion/react";
 
 type ShapeType = "circle" | "square" | "triangle";
 type ShapeColor = "red" | "blue" | "yellow";
@@ -10,7 +9,6 @@ interface GeometricShapeProps extends BoxProps {
   shape: ShapeType;
   color: ShapeColor;
   size?: string | number;
-  animate?: boolean;
   filled?: boolean;
 }
 
@@ -20,21 +18,10 @@ const colorMap: Record<ShapeColor, string> = {
   yellow: "bauhaus.yellow",
 };
 
-const spin = keyframes`
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-`;
-
-const spinSquare = keyframes`
-  from { transform: rotate(45deg); }
-  to { transform: rotate(405deg); }
-`;
-
 export function GeometricShape({
   shape,
   color,
   size = "24px",
-  animate = false,
   filled = true,
   ...props
 }: GeometricShapeProps) {
@@ -49,7 +36,6 @@ export function GeometricShape({
         bg={filled ? colorValue : "transparent"}
         border={filled ? "none" : "3px solid"}
         borderColor={filled ? "transparent" : colorValue}
-        animation={animate ? `${spin} 20s linear infinite` : undefined}
         {...props}
       />
     );
@@ -64,7 +50,6 @@ export function GeometricShape({
         bg={filled ? colorValue : "transparent"}
         border={filled ? "none" : "3px solid"}
         borderColor={filled ? "transparent" : colorValue}
-        animation={animate ? `${spinSquare} 20s linear infinite` : undefined}
         {...props}
       />
     );

@@ -1,20 +1,14 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { loadModule } from "./loadModule";
 import test from "node:test";
-import { runInNewContext } from "node:vm";
-import ts from "typescript";
 import * as errors from "../../src/chrome/gridplus/errors";
 import { GRIDPLUS_DISCONNECTED } from "../../src/lib/gridPlusRecovery";
 
-async function load(path: string, imports: Record<string, unknown>) {
-  const source = await readFile(new URL("../../src/chrome/" + path + ".ts", import.meta.url), "utf8");
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const exports = {} as any;
-  runInNewContext(`(function(require,exports) { ${code}\n})`, { URL })((name: string) => {
+function load(path: string, imports: Record<string, unknown>) {
+  return loadModule(`../../src/chrome/${path}.ts`, (name: string) => {
     assert.ok(Object.hasOwn(imports, name), "unexpected dependency " + name);
     return imports[name];
-  }, exports);
-  return exports;
+  }, { URL });
 }
 
 test("the signing proxy accepts only known codes and never substitutes reconnect", async () => {

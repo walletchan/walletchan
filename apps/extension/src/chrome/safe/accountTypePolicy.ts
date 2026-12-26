@@ -10,13 +10,19 @@ interface SafeAccountTypePolicy {
   feeTokenExecution: boolean;
 }
 
+const NO_SIGNING = {
+  ownerSigningPath: null,
+  executionSigningPath: null,
+  feeTokenExecution: false,
+} as const satisfies SafeAccountTypePolicy;
+
 /**
  * Single extension point for account types that can approve or execute Safe
  * transactions. Every AccountType is listed so adding a new wallet type fails
  * compilation until its Safe capabilities are chosen deliberately.
  */
 export const SAFE_ACCOUNT_TYPE_POLICY = {
-  walletConnect: { ownerSigningPath: null, executionSigningPath: null, feeTokenExecution: false },
+  walletConnect: { ...NO_SIGNING },
   bankr: {
     ownerSigningPath: "bankr",
     executionSigningPath: null,
@@ -48,17 +54,9 @@ export const SAFE_ACCOUNT_TYPE_POLICY = {
     executionSigningPath: "trezor",
     feeTokenExecution: false,
   },
-  impersonator: {
-    ownerSigningPath: null,
-    executionSigningPath: null,
-    feeTokenExecution: false,
-  },
-  safeBunker: { ownerSigningPath: null, executionSigningPath: null, feeTokenExecution: false },
-  safe: {
-    ownerSigningPath: null,
-    executionSigningPath: null,
-    feeTokenExecution: false,
-  },
+  impersonator: { ...NO_SIGNING },
+  safeBunker: { ...NO_SIGNING },
+  safe: { ...NO_SIGNING },
 } as const satisfies Record<AccountType, SafeAccountTypePolicy>;
 
 type AccountTypesWith<

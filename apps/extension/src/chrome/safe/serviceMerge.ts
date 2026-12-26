@@ -51,12 +51,11 @@ export function mergeSafeServiceProposal(
     !remoteHasSignatures;
   const preserveOnchainRejection =
     !!current.rejectedBySafeTxHash && remote.state !== "executed";
-  const hasLocalExecution =
+  const preserveActiveExecution =
     (!!current.transactionHash || !!current.userOperationHash || !!current.serializedExecution) &&
     !LOCAL_TERMINAL_STATES.has(current.state) &&
     current.state !== "cancelled";
   const preserveActiveEffect = !!current.effectClaim;
-  const preserveActiveExecution = hasLocalExecution;
   const remoteExecutionHash = remote.state === "executed"
     ? remote.transactionHash
     : undefined;

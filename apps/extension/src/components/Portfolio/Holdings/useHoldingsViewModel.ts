@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { getPortfolioTokenKey } from "@/chrome/portfolio/hiddenTokens";
+import { getTokenKeySet } from "@/components/tokenHoldingsUtils";
 import { measurePortfolioPerformance } from "@/components/Portfolio/performanceDebug";
 import type { HoldingsState } from "./useHoldingsState";
 import {
@@ -27,12 +27,7 @@ export function useHoldingsViewModel({
       measurePortfolioPerformance(
         "holdings-token-keys",
         { tokenCount: tokens.length },
-        () =>
-          new Set(
-            tokens.map((token) =>
-              getPortfolioTokenKey(token.chainId, token.contractAddress),
-            ),
-          ),
+        () => getTokenKeySet(tokens),
       ),
     [tokens],
   );

@@ -63,7 +63,6 @@ export function openProviderRequestSidePanel(
 ): void {
   const windowId = sender.tab?.windowId;
   if (windowId === undefined || !isSidePanelSupported()) return;
-  if (!chrome.sidePanel?.open) return;
 
   recordProviderRequestSurfaceHint(windowId, requestType);
   void chrome.sidePanel.open({ windowId }).catch((error) => {

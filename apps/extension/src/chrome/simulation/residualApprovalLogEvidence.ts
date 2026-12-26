@@ -1,6 +1,6 @@
+import { topicAddress, emitterAddress } from "./approvalLogs";
 import {
   decodeAbiParameters,
-  getAddress,
   keccak256,
   stringToHex,
   type Address,
@@ -18,23 +18,6 @@ const TRANSFER_TOPIC = keccak256(
 const APPROVAL_TOPIC = keccak256(
   stringToHex("Approval(address,address,uint256)"),
 ).toLowerCase();
-
-function topicAddress(topic: string | undefined): Address | null {
-  if (!topic || !/^0x[0-9a-fA-F]{64}$/.test(topic)) return null;
-  try {
-    return getAddress(`0x${topic.slice(-40)}`);
-  } catch {
-    return null;
-  }
-}
-
-function logAddress(log: EthSimulateLog): Address | null {
-  try {
-    return log.address ? getAddress(log.address) : null;
-  } catch {
-    return null;
-  }
-}
 
 function decodedAmount(log: EthSimulateLog): bigint | null {
   try {
@@ -72,7 +55,7 @@ export function discoverResidualApprovalLogEvidence(
     if (callResult.status !== "0x1") return;
     for (const log of callResult.logs ?? []) {
       const topics = log.topics ?? [];
-      const tokenAddress = logAddress(log);
+      const tokenAddress = emitterAddress(log);
       if (
         tokenAddress &&
         topics[0]?.toLowerCase() === TRANSFER_TOPIC &&

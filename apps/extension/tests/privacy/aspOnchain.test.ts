@@ -52,10 +52,6 @@ test("ASP onchain reads use Entrypoint.latestRoot and accept the current pool ro
       toFunctionSelector("latestRoot()"),
       toFunctionSelector("currentRoot()"),
     ]));
-    assert.equal(
-      observedSelectors.has(toFunctionSelector("associationSets(uint256)")),
-      false,
-    );
   } finally {
     globalThis.fetch = originalFetch;
   }

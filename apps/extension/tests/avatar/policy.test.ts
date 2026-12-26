@@ -1,3 +1,4 @@
+import { restoreChrome } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -157,10 +158,6 @@ test("trusted renderers admit only approved browser favicon routes", () => {
       assert.equal(sanitizeTrustedRendererImageSrc(source), null, source);
     }
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });

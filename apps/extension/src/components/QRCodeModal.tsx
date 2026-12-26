@@ -108,7 +108,6 @@ export function QRCodeModal({ isOpen, onClose, address }: QRCodeModalProps) {
               </Text>
             </HStack>
 
-            {/* Copy address button */}
             <Button
               variant="ghost"
               size="sm"

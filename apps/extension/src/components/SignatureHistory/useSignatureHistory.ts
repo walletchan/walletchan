@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type {
-  SignatureHistoryEntry,
-  SignatureHistoryState,
-} from "@/chrome/signatureHistory/types";
+import type { SignatureHistoryEntry } from "@/chrome/signatureHistory/types";
 
 export async function activityMessage<T>(message: unknown): Promise<T> {
   const response = await chrome.runtime.sendMessage(message);
@@ -18,7 +15,6 @@ export function useSignatureHistory(
   to?: number,
 ) {
   const [entries, setEntries] = useState<SignatureHistoryEntry[]>([]);
-  const [state, setState] = useState<SignatureHistoryState | null>(null);
   const [transactionCount, setTransactionCount] = useState<number>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +27,6 @@ export function useSignatureHistory(
       const result = await activityMessage<{
         transactionCount?: number;
         entries: SignatureHistoryEntry[];
-        state: SignatureHistoryState;
       }>({
         type: summary ? "getActivityHistorySummary" : "getSignatureHistory",
         filter: { ownerAddress: address, chainId, from, to },
@@ -39,7 +34,6 @@ export function useSignatureHistory(
       if (current !== generation.current) return;
       setTransactionCount(result.transactionCount);
       setEntries(result.entries);
-      setState(result.state);
     } catch (cause) {
       if (current !== generation.current) return;
       setEntries([]);
@@ -54,7 +48,6 @@ export function useSignatureHistory(
   }, [address, chainId, summary, from, to]);
   useEffect(() => {
     setEntries([]);
-    setState(null);
     void refresh();
     const listener = (message: { type?: string }) => {
       if (
@@ -74,5 +67,5 @@ export function useSignatureHistory(
       chrome.runtime.onMessage.removeListener(listener);
     };
   }, [refresh, summary]);
-  return { entries, transactionCount, state, loading, error, refresh };
+  return { entries, transactionCount, loading, error, refresh };
 }

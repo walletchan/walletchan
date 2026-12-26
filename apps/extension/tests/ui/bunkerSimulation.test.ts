@@ -82,10 +82,10 @@ function harness(file: string, name: string, props: any) {
   };
 }
 
-function find(node: any, type: string): any {
+function find(node: any, type: string, label?: string): any {
   if (!node || typeof node !== "object") return undefined;
-  if (node.type === type) return node.props;
-  for (const child of [node.props?.children].flat()) { const result = find(child, type); if (result) return result; }
+  if (node.type === type && (label === undefined || node.props.children === label)) return node.props;
+  for (const child of [node.props?.children].flat()) { const result = find(child, type, label); if (result) return result; }
 }
 const operation = { id: "request", state: "queued", kind: "transaction", createdAt: 1,
   calls: [{ to: `0x${"22".repeat(20)}`, value: "5000", data: "0x", operation: 0 }], origins: ["https://tx.eth.sh"] };
@@ -185,11 +185,6 @@ test("swap revert warning stays outside collapsed transactions without a Request
 const swapContext = { slippageBps: 50,
   sell: { address: "native", name: "Ether", symbol: "ETH", decimals: 18, amount: "1000000000000000", priceUsd: 2000, logo: null },
   buy: { address: `0x${"22".repeat(20)}`, name: "USD Coin", symbol: "USDC", decimals: 6, amount: "1900000", priceUsd: 1, logo: null } };
-function findButton(node: any, label: string): any {
-  if (!node || typeof node !== "object") return undefined;
-  if (node.type === "Button" && node.props.children === label) return node.props;
-  for (const child of [node.props?.children].flat()) { const result = findButton(child, label); if (result) return result; }
-}
 
 test("refresh rejects the unsigned swap before opening normal fresh quote preparation", async () => {
   const resumed: any[] = [];
@@ -214,7 +209,7 @@ test("refresh cannot discard an operation that became signed in another window",
 test("grouped swaps use the existing separation action before individual review", () => {
   const h = confirmation(false, undefined, "queued", { operation: { ...operation, requiresSwapSeparation: true } });
   const tree = h.render();
-  assert.ok(findButton(tree.props.actionSummary, "Separate to review swaps"));
+  assert.ok(find(tree.props.actionSummary, "Button", "Separate to review swaps"));
   assert.equal(tree.props.confirmAction.props.isDisabled, true);
 });
 
@@ -223,9 +218,9 @@ test("a fresh Bunker swap keeps the normal clean review and refreshes only throu
   const resumed: any[] = [];
   const h = confirmation(false, undefined, "queued", { operation: { ...operation, swapContext }, onRefreshSwap: (context: any) => resumed.push(context) });
   let tree = h.render();
-  assert.equal(findButton(tree.props.actionSummary, "Refresh swap quote"), undefined);
+  assert.equal(find(tree.props.actionSummary, "Button", "Refresh swap quote"), undefined);
   await h.runTimers(); tree = h.render();
-  assert.equal(findButton(tree.props.actionSummary, "Refresh swap quote"), undefined);
+  assert.equal(find(tree.props.actionSummary, "Button", "Refresh swap quote"), undefined);
   assert.equal(tree.props.actionNotice, undefined);
   assert.equal(resumed.length, 0);
   find(tree.props.actionSummary, "FeePaymentSelector").onQuoteErrorRetry();

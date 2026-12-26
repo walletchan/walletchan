@@ -10,22 +10,21 @@ test("Bankr swap legs expose rejected, reverted, and ambiguous terminal states",
     ),
     "utf8",
   );
-  const implementation = source;
 
   assert.match(
-    implementation,
+    source,
     /kind: "reverted" \| "failed" \| "ambiguous"/,
   );
   assert.match(
-    implementation,
+    source,
     /result\.status === "reverted"[\s\S]*return \{ kind: "reverted"/,
   );
   assert.match(
-    implementation,
+    source,
     /error instanceof BankrApiError && error\.outcomeUncertain[\s\S]*kind: "ambiguous"/,
   );
   assert.match(
-    implementation,
+    source,
     /handleTransactionFailure\([\s\S]*return \{ kind: "failed"/,
   );
 });
@@ -35,22 +34,21 @@ test("direct Bankr swaps await each leg and stop before submitting the remaining
     new URL("../../src/chrome/transactions/swaps/direct.ts", import.meta.url),
     "utf8",
   );
-  const implementation = source;
 
-  const loopIndex = implementation.indexOf("for (const entry of transactions)");
-  const awaitedLegIndex = implementation.indexOf(
+  const loopIndex = source.indexOf("for (const entry of transactions)");
+  const awaitedLegIndex = source.indexOf(
     "const leg = await processSwapTxBankr(",
     loopIndex,
   );
-  const stopIndex = implementation.indexOf(
+  const stopIndex = source.indexOf(
     'if (leg.kind === "accepted") continue',
     awaitedLegIndex,
   );
-  const skippedTailIndex = implementation.indexOf(
+  const skippedTailIndex = source.indexOf(
     "transactions.slice(txIds.length)",
     stopIndex,
   );
-  const returnIndex = implementation.indexOf("return {", skippedTailIndex);
+  const returnIndex = source.indexOf("return {", skippedTailIndex);
 
   assert.ok(loopIndex >= 0, "Bankr direct flow must remain sequential");
   assert.ok(awaitedLegIndex > loopIndex, "each Bankr leg must be awaited");
@@ -61,11 +59,11 @@ test("direct Bankr swaps await each leg and stop before submitting the remaining
   );
   assert.ok(returnIndex > skippedTailIndex, "the handler must return before another leg");
   assert.match(
-    implementation.slice(stopIndex, returnIndex + 300),
+    source.slice(stopIndex, returnIndex + 300),
     /leg\.kind === "ambiguous"[\s\S]*previous Bankr submission outcome is unknown/,
   );
   assert.match(
-    implementation.slice(stopIndex, returnIndex + 300),
+    source.slice(stopIndex, returnIndex + 300),
     /status: "failed"/,
   );
 });

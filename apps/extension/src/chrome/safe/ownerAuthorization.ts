@@ -179,7 +179,7 @@ export async function approveSafeProposalWithOwner(input: {
   try {
     await ensureSafeSigningSession(authority.account);
     const authEpoch = getAuthCeremonyEpoch();
-    const liveBefore = await assertLiveReview(proposal, authority.ownerAddress);
+    await assertLiveReview(proposal, authority.ownerAddress);
     const signature = await signForOwner({
       account: authority.account,
       proposal,
@@ -205,7 +205,6 @@ export async function approveSafeProposalWithOwner(input: {
       throw new Error("Selected owner account changed");
     }
     const liveAfter = await assertLiveReview(proposal, authority.ownerAddress);
-    if (liveAfter.configEpoch !== liveBefore.configEpoch) throw new Error("Safe configuration changed while approving");
     const confirmation = await validateSafeOwnerConfirmation({
       proposal,
       signature,

@@ -25,37 +25,9 @@ export function getScreenTransitionPlan(
   };
 }
 
-export type AppView =
-  | "seedGroupBackup"
-  | "main"
-  | "unlock"
-  | "settings"
-  | "settingsAddChain"
-  | "accountSettings"
-  | "pendingTxList"
-  | "txConfirm"
-  | "signatureConfirm"
-  | "erc7715PermissionConfirm"
-  | "watchAssetConfirm"
-  | "addChainConfirm"
-  | "dappConnectionConfirm"
-  | "waitingForOnboarding"
-  | "chat"
-  | "addAccount"
-  | "safeApprovals"
-  | "safeBunker"
-  | "transfer"
-  | "swap"
-  | "staking"
-  | "shield"
-  | "more"
-  | "hideTokens"
-  | "hiddenTokens"
-  | "walletConnect"
-  | "batchTxConfirm"
-  | "crossDappBatchConfirm"
-  | "txDetail";
-export const SCREEN_META: Record<AppView, ScreenTransitionMeta> = {
+export type AppView = keyof typeof SCREEN_META;
+
+export const SCREEN_META = {
   main: { kind: "slide", depth: 0 },
   settings: { kind: "slide", depth: 1 },
   settingsAddChain: { kind: "slide", depth: 2 },
@@ -85,4 +57,4 @@ export const SCREEN_META: Record<AppView, ScreenTransitionMeta> = {
   dappConnectionConfirm: { kind: "slide", depth: 1 },
   unlock: { kind: "fade", depth: 0 },
   waitingForOnboarding: { kind: "fade", depth: 0 },
-};
+} satisfies Record<string, ScreenTransitionMeta>;

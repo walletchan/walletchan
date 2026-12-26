@@ -1,3 +1,4 @@
+import { EstimatedChangesHeading, RequestChainContext } from "@/components/RequestConfirmation/EstimatedChangesHeading";
 import { useRefillChoice } from "../GasTank/useRefillChoice";
 import { FeeFundingContext } from "../FeePayment/FeePaymentSelector";
 import { WalletConnectReconnectModal } from "@/components/AddAccount/WalletConnectReconnectModal";
@@ -15,15 +16,14 @@ import { RejectActionButton } from "./ConfirmationActions";
 import { ReviewActions } from "../shared/TransactionNote";
 import { CopyButton } from "./CopyButton";
 import type { FeePaymentQuoteSummary } from "@/components/FeePaymentSelector";
-import { QueueNavigation } from "./QueueNavigation";
-import { RequestChainContext } from "@/components/RequestConfirmation/EstimatedChangesHeading";
+import { QueueNavigation } from "@/components/RequestConfirmation/QueueNavigation";
 import { ForceInclusionScreen, TransactionSentScreen } from "./StateScreens";
 import { TransactionActionNotice } from "./TransactionActionNotice";
 import { TransactionPrimaryAction } from "./TransactionPrimaryAction";
 import { TransactionContext } from "./TransactionContext";
 import { TransactionDecisionSummary } from "./TransactionDecisionSummary";
 import { getDecodedActionFallback, shouldShowTransactionEstimatedChanges } from "./transactionPresentation";
-import { PrivacyShieldRequestContext, PrivacyShieldTransactionOutcome, TransactionEstimatedChangesTitle, TransactionFinancialImpact, TransactionOutcome } from "./TransactionSummary";
+import { PrivacyShieldRequestContext, PrivacyShieldTransactionOutcome, TransactionFinancialImpact, TransactionOutcome } from "./TransactionSummary";
 import type { TransactionConfirmationProps } from "./types";
 import { useTransactionActions } from "./useTransactionActions";
 import { useTransactionBatchEligibility } from "./useTransactionBatchEligibility";
@@ -283,9 +283,9 @@ function TransactionConfirmation({
       }
       financialImpactTitle={
         showEstimatedChanges ? (
-          <TransactionEstimatedChangesTitle
-            txRequest={txRequest}
-            resolvedChainName={resolvedChainName}
+          <EstimatedChangesHeading
+            chainId={txRequest.tx.chainId}
+            chainName={resolvedChainName}
           />
         ) : undefined
       }

@@ -30,11 +30,7 @@ function createDependencies(
   };
 }
 
-test("gas/simulation transport declares unique routes and exact arguments", async () => {
-  assert.equal(
-    new Set(BACKGROUND_GAS_SIMULATION_MESSAGE_TYPES).size,
-    BACKGROUND_GAS_SIMULATION_MESSAGE_TYPES.length,
-  );
+test("gas/simulation transport preserves exact arguments", async () => {
   const calls: unknown[][] = [];
   const router = createBackgroundGasSimulationMessageRouter(
     createDependencies(calls),

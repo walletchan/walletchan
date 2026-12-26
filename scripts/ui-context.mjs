@@ -1,12 +1,12 @@
 import { parseArgs } from "node:util";
 import { resolve } from "node:path";
-import { families, journeys, read, root, select, skill } from "./ui-references.mjs";
+import { choices, read, root, select, skill } from "./ui-references.mjs";
 
 const { values, positionals: [key, ...rest] } = parseArgs({
   allowPositionals: true, options: { focus: { type: "boolean" }, help: { type: "boolean" } },
 });
 if (!key || rest.length || values.help) {
-  console.log("pnpm ui:context <family, reference ID or journey> [--focus]\n" + [...families, ...journeys.map(item => item.id)].join(" | "));
+  console.log("pnpm ui:context <family | id | topic | journey> [--focus]\n" + choices);
   process.exitCode = rest.length ? 1 : 0;
 } else {
   const matches = select(key);

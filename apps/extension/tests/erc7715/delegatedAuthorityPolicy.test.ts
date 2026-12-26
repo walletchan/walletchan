@@ -1,66 +1,10 @@
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-type StorageRecord = Record<string, unknown>;
-
-const clone = <T>(value: T): T => structuredClone(value);
-
-function selectStorageValues(
-  storage: StorageRecord,
-  keys?: string | string[] | StorageRecord | null,
-): StorageRecord {
-  if (keys == null) return clone(storage);
-  const entries =
-    typeof keys === "string"
-      ? [[keys, storage[keys]]]
-      : Array.isArray(keys)
-        ? keys.map((key) => [key, storage[key]])
-        : Object.entries(keys).map(([key, fallback]) => [
-            key,
-            storage[key] ?? fallback,
-          ]);
-  return Object.fromEntries(clone(entries));
-}
-
 test("persistent delegated authority requires a live master session", async (t) => {
-  const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  const local: StorageRecord = {};
-  const sync: StorageRecord = { autoLockTimeout: 60_000 };
-  const session: StorageRecord = {};
-
-  const storageArea = (storage: StorageRecord) => ({
-    async get(keys?: string | string[] | StorageRecord | null) {
-      return selectStorageValues(storage, keys);
-    },
-    async set(values: StorageRecord) {
-      Object.assign(storage, clone(values));
-    },
-    async remove(keys: string | string[]) {
-      for (const key of Array.isArray(keys) ? keys : [keys]) delete storage[key];
-    },
-    async clear() {
-      for (const key of Object.keys(storage)) delete storage[key];
-    },
-  });
-
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      runtime: {
-        lastError: undefined,
-        async sendMessage() {},
-      },
-      storage: {
-        local: storageArea(local),
-        sync: storageArea(sync),
-        session: storageArea(session),
-      },
-      action: {
-        async setBadgeText() {},
-        async setBadgeBackgroundColor() {},
-      },
-    },
-  });
+  const harness = createChromeStorageHarness({ sync: { autoLockTimeout: 60_000 } });
+  const { local } = harness.stores;
 
   try {
     const sessionModule = await import("../../src/chrome/sessionCache");
@@ -317,10 +261,6 @@ test("persistent delegated authority requires a live master session", async (t) 
       },
     );
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    harness.restore();
   }
 });

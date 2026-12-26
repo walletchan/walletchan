@@ -1,5 +1,7 @@
 /** Trusted-UI transport for plaintext release and signing-capability decisions. */
 
+import { errorMessage } from "./routerResponses";
+
 export const BACKGROUND_SECRET_MANAGEMENT_MESSAGE_TYPES = [
   "generateMnemonic",
   "revealSeedPhrase",
@@ -46,10 +48,6 @@ const HANDLED_ASYNC: BackgroundSecretManagementRouteResult = {
   handled: true,
   keepChannelOpen: true,
 };
-
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
 
 async function confirmSignatureRequest(
   message: any,

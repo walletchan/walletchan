@@ -146,13 +146,13 @@ export async function reconcileBunker(id: string, client: PublicClient) {
       await publishBunkerRoutes(state, op, "rejected"); current(); op.published = true;
       await writeBunkerState(state, current);
     }
-    for (const op of state.operations.filter((o) => o.state === "reverted" && !o.published)) {
-      await publishBunkerRoutes(state, op, "reverted", await client.getTransactionReceipt({ hash: op.receipt!.hash })); current(); op.published = true;
-      await writeBunkerState(state, current);
-    }
-    for (const op of state.operations.filter((o) => o.state === "confirmed" && !o.published)) {
-      await publishBunkerRoutes(state, op, "confirmed", await client.getTransactionReceipt({ hash: op.receipt!.hash })); current(); op.published = true;
-      await writeBunkerState(state, current);
+    for (const stage of ["reverted", "confirmed"] as const) {
+      for (const op of state.operations.filter((o) => o.state === stage && !o.published)) {
+        await publishBunkerRoutes(state, op, stage, await client.getTransactionReceipt({ hash: op.receipt!.hash }));
+        current();
+        op.published = true;
+        await writeBunkerState(state, current);
+      }
     }
   }));
 }

@@ -103,22 +103,15 @@ test("WalletConnect advertises account-specific signing and batching methods", (
 
   const ledgerMethods = getWalletConnectMethodsForAccount(ACCOUNTS.ledger);
   assert.deepEqual(getWalletConnectMethodsForAccount(ACCOUNTS.keycardShell), ledgerMethods);
-  assert.ok(ledgerMethods.includes("eth_sendTransaction"));
-  assert.ok(ledgerMethods.includes("personal_sign"));
-  assert.ok(ledgerMethods.includes("eth_signTypedData_v4"));
-  assert.ok(!ledgerMethods.includes("wallet_getCapabilities"));
-  assert.ok(!ledgerMethods.includes("wallet_sendCalls"));
-  assert.ok(!ledgerMethods.includes("wallet_requestExecutionPermissions"));
-
   const trezorMethods = getWalletConnectMethodsForAccount(ACCOUNTS.trezor);
-  assert.ok(trezorMethods.includes("eth_sendTransaction"));
-  assert.ok(trezorMethods.includes("personal_sign"));
-  assert.ok(trezorMethods.includes("eth_signTypedData_v4"));
-  assert.ok(!trezorMethods.includes("wallet_getCapabilities"));
-  assert.ok(!trezorMethods.includes("wallet_sendCalls"));
-  assert.ok(
-    !trezorMethods.includes("wallet_requestExecutionPermissions"),
-  );
+  for (const methods of [ledgerMethods, trezorMethods]) {
+    assert.ok(methods.includes("eth_sendTransaction"));
+    assert.ok(methods.includes("personal_sign"));
+    assert.ok(methods.includes("eth_signTypedData_v4"));
+    assert.ok(!methods.includes("wallet_getCapabilities"));
+    assert.ok(!methods.includes("wallet_sendCalls"));
+    assert.ok(!methods.includes("wallet_requestExecutionPermissions"));
+  }
 
   const safeMethods = getWalletConnectMethodsForAccount(ACCOUNTS.safe);
   assert.ok(safeMethods.includes("eth_sendTransaction"));

@@ -1,3 +1,4 @@
+import { privacyDatabasePromises } from "../indexedDb";
 import {
   isValidPrivacyRagequitTracking,
   isValidStoredPrivacyRagequit,
@@ -15,20 +16,10 @@ const REQUEST_INDEX = "by-request-id";
 const CREATED_INDEX = "by-created-at";
 let databasePromise: Promise<IDBDatabase> | null = null;
 
-function result<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error("Public recovery storage failed"));
-  });
-}
-
-function complete(transaction: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    transaction.oncomplete = () => resolve();
-    transaction.onabort = () => reject(transaction.error ?? new Error("Public recovery transaction aborted"));
-    transaction.onerror = () => reject(transaction.error ?? new Error("Public recovery transaction failed"));
-  });
-}
+const { requestResult: result, transactionComplete: complete } = privacyDatabasePromises(
+  "Public recovery",
+  "Public recovery storage failed",
+);
 
 async function database(): Promise<IDBDatabase> {
   if (databasePromise) return databasePromise;

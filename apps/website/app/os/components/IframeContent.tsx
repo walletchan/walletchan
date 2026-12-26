@@ -46,8 +46,6 @@ export interface IframeContentProps {
   supportedChains: number[];
   autoConnect?: boolean;
   onChainChange?: (chainId: number) => void;
-  /** Called when the iframe receives its first Safe SDK message */
-  onSafeConnected?: () => void;
   /** If set, the app is temporarily disabled — shows a warning instead of loading */
   disabled?: { reason: string; link?: string };
 }
@@ -59,7 +57,6 @@ export function IframeContent({
   supportedChains,
   autoConnect = true,
   onChainChange,
-  onSafeConnected,
   disabled,
 }: IframeContentProps) {
   const { address, isConnected, status: accountStatus } = useAccount();
@@ -106,7 +103,6 @@ export function IframeContent({
         if (!iframeLoaded) setIframeLoaded(true);
         if (!safeConnected) {
           setSafeConnected(true);
-          onSafeConnected?.();
         }
       }
     };
@@ -118,7 +114,7 @@ export function IframeContent({
       window.removeEventListener("message", handleMessage);
       if (fallbackTimer) clearTimeout(fallbackTimer);
     };
-  }, [iframeLoaded, safeConnected, onSafeConnected]);
+  }, [iframeLoaded, safeConnected]);
 
   // Check if the site blocks iframe embedding via response headers
   useEffect(() => {

@@ -31,51 +31,42 @@ export {
 
 export type ProviderRequestAccount = Exclude<Account, { type: "safe" | "safeBunker" }>;
 
-type TxBase = Omit<
-  PendingTxRequest,
-  "accountId" | "accountAddress" | "accountType"
->;
-type SigBase = Omit<
-  PendingSignatureRequest,
-  "accountId" | "accountAddress" | "accountType"
->;
-type BatchBase = Omit<
-  PendingBatchTxRequest,
-  "accountId" | "accountAddress" | "accountType"
->;
+type Unpinned<T> = Omit<T, "accountId" | "accountAddress" | "accountType">;
 
-export function pinnedTxRequest(
-  account: ProviderRequestAccount,
-  base: TxBase,
-): PinnedTxRequest {
+function pinnedFields<T extends Account["type"]>(account: { id: string; address: string; type: T }) {
   return {
-    ...base,
     accountId: account.id,
     accountAddress: account.address.toLowerCase(),
     accountType: account.type,
+  };
+}
+
+export function pinnedTxRequest(
+  account: ProviderRequestAccount,
+  base: Unpinned<PendingTxRequest>,
+): PinnedTxRequest {
+  return {
+    ...base,
+    ...pinnedFields(account),
   };
 }
 
 export function pinnedSignatureRequest(
   account: Exclude<Account, { type: "safeBunker" }>,
-  base: SigBase,
+  base: Unpinned<PendingSignatureRequest>,
 ): PinnedSignatureRequest {
   return {
     ...base,
-    accountId: account.id,
-    accountAddress: account.address.toLowerCase(),
-    accountType: account.type,
+    ...pinnedFields(account),
   };
 }
 
 export function pinnedBatchTxRequest(
   account: ProviderRequestAccount,
-  base: BatchBase,
+  base: Unpinned<PendingBatchTxRequest>,
 ): PinnedBatchTxRequest {
   return {
     ...base,
-    accountId: account.id,
-    accountAddress: account.address.toLowerCase(),
-    accountType: account.type,
+    ...pinnedFields(account),
   };
 }

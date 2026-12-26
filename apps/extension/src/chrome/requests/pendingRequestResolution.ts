@@ -42,10 +42,7 @@ interface PendingRequestClaim {
 }
 
 const claims = new Map<string, PendingRequestClaim>();
-const externalClaims = new Map<
-  string,
-  { token: symbol; action: PendingRequestResolutionAction }
->();
+const externalClaims = new Map<string, PendingRequestClaim>();
 let walletResetClaim: symbol | null = null;
 
 function claimKey(family: PendingRequestFamily, requestId: string): string {
@@ -120,17 +117,7 @@ export function runPendingRequestResolutions<T>(options: {
   }
 
   for (const request of unique.values()) {
-    const external = externalClaims.get(request.key);
-    if (external) {
-      return Promise.resolve(
-        options.conflictResult(
-          request.family,
-          request.requestId,
-          external.action,
-        ),
-      );
-    }
-    const existing = claims.get(request.key);
+    const existing = externalClaims.get(request.key) ?? claims.get(request.key);
     if (existing) {
       return Promise.resolve(
         options.conflictResult(
@@ -152,23 +139,14 @@ export function runPendingRequestResolutions<T>(options: {
   });
 
   const resolution = Promise.resolve().then(options.resolve);
-  return resolution.then(
-    (result) => {
-      for (const { key, claim } of installed) {
-        if (claims.get(key)?.token === claim.token) claims.delete(key);
-      }
-      return result;
-    },
-    (error) => {
-      // Do not release on an unexpected error. It may have happened after a
-      // remote signer accepted a request or after an RPC broadcast, and a
-      // retry could duplicate that effect. A service-worker restart is the
-      // conservative recovery boundary; durable pending/result state is read
-      // again after restart.
-      // Deliberately retain every installed map entry.
-      throw error;
-    },
-  );
+  // A rejection may follow signing or broadcast. Retain all claims until
+  // worker restart so a retry cannot duplicate the effect.
+  return resolution.then((result) => {
+    for (const { key, claim } of installed) {
+      if (claims.get(key)?.token === claim.token) claims.delete(key);
+    }
+    return result;
+  });
 }
 
 /**
@@ -270,18 +248,11 @@ export function runWalletResetAgainstPendingResolutions<T>(options: {
   const token = Symbol("wallet-reset");
   walletResetClaim = token;
   const reset = Promise.resolve().then(options.resolve);
-  return reset.then(
-    (result) => {
-      if (walletResetClaim === token) walletResetClaim = null;
-      return result;
-    },
-    (error) => {
-      // A partially failed reset has unknown durable state. Retain the barrier
-      // until service-worker restart instead of permitting a signing action to
-      // run against an identity that may be half removed.
-      throw error;
-    },
-  );
+  // A failed reset may leave partial durable state. Keep the barrier until restart.
+  return reset.then((result) => {
+    if (walletResetClaim === token) walletResetClaim = null;
+    return result;
+  });
 }
 
 /**

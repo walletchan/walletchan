@@ -24,7 +24,6 @@ const asset: Erc7715PermissionAsset = {
   priceUsd: 2500,
   balanceLabel: "4 ETH",
   balanceUsdLabel: "$10,000.00",
-  tokenExplorerUrl: null,
   tokenAddress: null,
 };
 

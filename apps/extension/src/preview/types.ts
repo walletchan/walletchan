@@ -33,18 +33,11 @@ export type PreviewRoute =
   | "safe"
   | "all";
 
-export type FrameMode =
-  | "compact"
-  | "popup"
-  | "window"
-  | "sidepanel"
-  | "fullscreen";
+export const FRAME_MODES = ["compact", "popup", "window", "sidepanel", "fullscreen"] as const;
+export type FrameMode = (typeof FRAME_MODES)[number];
 
-export type PreviewWalletType =
-  | "bankr"
-  | "privateKey"
-  | "seedPhrase"
-  | "viewOnly";
+export const WALLET_TYPES = ["bankr", "privateKey", "seedPhrase", "viewOnly"] as const;
+export type PreviewWalletType = (typeof WALLET_TYPES)[number];
 
 export interface PreviewWallet {
   accountId: string;

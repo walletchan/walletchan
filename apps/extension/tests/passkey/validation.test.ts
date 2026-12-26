@@ -37,52 +37,17 @@ const validRecord = {
 
 test("passkey payload validation enforces exact cryptographic sizes", () => {
   assert.equal(isValidPasskeyCredentialPayload(validPayload), true);
-  assert.equal(
-    isValidPasskeyCredentialPayload({ ...validPayload, prfSalt: base64Url(31) }),
-    false,
-  );
-  assert.equal(
-    isValidPasskeyCredentialPayload({
-      ...validPayload,
-      prfKeyMaterial: base64Url(33),
-    }),
-    false,
-  );
-  assert.equal(
-    isValidPasskeyCredentialPayload({
-      ...validPayload,
-      credentialId: base64Url(1024),
-    }),
-    false,
-  );
-  assert.equal(
-    isValidPasskeyCredentialPayload({
-      ...validPayload,
-      credentialId: "not+base64url",
-    }),
-    false,
-  );
-  assert.equal(
-    isValidPasskeyCredentialPayload({
-      ...validPayload,
-      authCeremonyEpoch: "",
-    }),
-    false,
-  );
-  assert.equal(
-    isValidPasskeyCredentialPayload({
-      ...validPayload,
-      authCeremonyEpoch: "a".repeat(128),
-    }),
-    true,
-  );
-  assert.equal(
-    isValidPasskeyCredentialPayload({
-      ...validPayload,
-      authCeremonyEpoch: "a".repeat(129),
-    }),
-    false,
-  );
+  for (const invalid of [
+    { prfSalt: base64Url(31) },
+    { prfKeyMaterial: base64Url(33) },
+    { credentialId: base64Url(1024) },
+    { credentialId: "not+base64url" },
+    { authCeremonyEpoch: "" },
+    { authCeremonyEpoch: "a".repeat(129) },
+  ]) {
+    assert.equal(isValidPasskeyCredentialPayload({ ...validPayload, ...invalid }), false);
+  }
+  assert.equal(isValidPasskeyCredentialPayload({ ...validPayload, authCeremonyEpoch: "a".repeat(128) }), true);
 });
 
 test("stored passkey records fail closed on malformed wrapper metadata", () => {
@@ -165,42 +130,15 @@ test("version 2 passkey records enforce mnemonic wrapper and key-id bounds", () 
 });
 
 test("passkey record construction rejects non-256-bit wallet keys", async () => {
-  assert.equal(
-    (
-      await buildPasskeyRecord(
-        validPayload,
-        new Uint8Array(31),
-      )
-    ).success,
-    false,
-  );
-  assert.equal(
-    (
-      await buildPasskeyRecord(
-        validPayload,
-        new Uint8Array(33),
-      )
-    ).success,
-    false,
-  );
-  assert.equal(
-    (
-      await buildPasskeyRecord(validPayload, new Uint8Array(32), {
-        keyBytes: new Uint8Array(31),
-        keyId: "mnemonic-key-id",
-      })
-    ).success,
-    false,
-  );
-  assert.equal(
-    (
-      await buildPasskeyRecord(validPayload, new Uint8Array(32), {
-        keyBytes: new Uint8Array(33),
-        keyId: "mnemonic-key-id",
-      })
-    ).success,
-    false,
-  );
+  for (const length of [31, 33]) {
+    const vault = await buildPasskeyRecord(validPayload, new Uint8Array(length));
+    assert.equal(vault.success, false);
+    const mnemonic = await buildPasskeyRecord(validPayload, new Uint8Array(32), {
+      keyBytes: new Uint8Array(length),
+      keyId: "mnemonic-key-id",
+    });
+    assert.equal(mnemonic.success, false);
+  }
   assert.equal(
     (
       await buildPasskeyRecord(validPayload, new Uint8Array(32), {

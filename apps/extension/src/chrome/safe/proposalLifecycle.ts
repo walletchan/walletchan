@@ -8,7 +8,7 @@ import {
   replaceUnsignedSafeProposalCalls,
   updateSafeProposal,
 } from "./proposalRepository";
-import type { SafeCall, SafeProposalRecord, SafeProposalRoute } from "./types";
+import type { SafeCall, SafeChainSnapshot, SafeProposalRecord, SafeProposalRoute } from "./types";
 import { isUnsignedSafeNonceEditable } from "./proposalNonce";
 import { readSafeDraftNonce, verifySafeOnchainState } from "./onchainState";
 import { writeResultToStorage } from "../transactions/runtime";
@@ -140,22 +140,20 @@ function parseCustomNonce(value: unknown): bigint {
   return nonce;
 }
 
-export async function changeSafeProposalNonce(input: {
-  proposalId: string;
-  nonce: unknown;
-}, overrides: Partial<ProposalLifecycleDependencies> = {}): Promise<SafeProposalRecord> {
-  const dependencies = { ...production, ...overrides };
-  const proposal = await getSafeProposal(input.proposalId);
-  if (!proposal) throw new Error("Safe proposal not found");
-  if (!isUnsignedSafeNonceEditable(proposal)) {
-    throw new Error("Safe nonce can only be changed before signing");
-  }
+async function getEditableSnapshot(proposal: SafeProposalRecord) {
   const safe = await getSafeAccountRecord(proposal.safeAccountId);
   const snapshot = safe?.chains[String(proposal.chainId)];
   if (!safe || !snapshot || safe.address !== proposal.safeAddress) {
     throw new Error("Safe account state is unavailable");
   }
-  const nonce = parseCustomNonce(input.nonce);
+  return snapshot;
+}
+
+async function verifyEditableSnapshot(
+  proposal: SafeProposalRecord,
+  snapshot: SafeChainSnapshot,
+  dependencies: ProposalLifecycleDependencies,
+) {
   const live = await dependencies.verifySafeOnchainState({
     chainId: proposal.chainId,
     safeAddress: proposal.safeAddress,
@@ -164,19 +162,23 @@ export async function changeSafeProposalNonce(input: {
   if (live.configEpoch !== proposal.safeConfigEpoch || live.version !== proposal.safeVersion) {
     throw new Error("Safe configuration changed; review again");
   }
-  const liveNonce = BigInt(live.nonce);
-  if (nonce < liveNonce) {
-    throw new Error(`Safe nonce must be ${liveNonce} or higher`);
-  }
-  if (nonce === BigInt(proposal.transaction.nonce)) return proposal;
+  return live;
+}
+
+function rebuildUnsignedProposal(
+  proposal: SafeProposalRecord,
+  live: SafeChainSnapshot,
+  nonce: bigint,
+  calls: SafeCall[],
+): SafeProposalRecord {
   const built = buildSafeTransaction({
     chainId: proposal.chainId,
     safeAddress: proposal.safeAddress,
     safeVersion: proposal.safeVersion,
     nonce,
-    calls: proposal.calls,
+    calls,
   });
-  return replaceUnsignedSafeProposal(proposal.id, {
+  return {
     ...proposal,
     id: `${proposal.chainId}:${proposal.safeAddress}:${built.safeTxHash}`,
     safeTxHash: built.safeTxHash,
@@ -189,7 +191,28 @@ export async function changeSafeProposalNonce(input: {
     effectClaim: undefined,
     error: undefined,
     updatedAt: Date.now(),
-  });
+  };
+}
+
+export async function changeSafeProposalNonce(input: {
+  proposalId: string;
+  nonce: unknown;
+}, overrides: Partial<ProposalLifecycleDependencies> = {}): Promise<SafeProposalRecord> {
+  const dependencies = { ...production, ...overrides };
+  const proposal = await getSafeProposal(input.proposalId);
+  if (!proposal) throw new Error("Safe proposal not found");
+  if (!isUnsignedSafeNonceEditable(proposal)) {
+    throw new Error("Safe nonce can only be changed before signing");
+  }
+  const snapshot = await getEditableSnapshot(proposal);
+  const nonce = parseCustomNonce(input.nonce);
+  const live = await verifyEditableSnapshot(proposal, snapshot, dependencies);
+  const liveNonce = BigInt(live.nonce);
+  if (nonce < liveNonce) {
+    throw new Error(`Safe nonce must be ${liveNonce} or higher`);
+  }
+  if (nonce === BigInt(proposal.transaction.nonce)) return proposal;
+  return replaceUnsignedSafeProposal(proposal.id, rebuildUnsignedProposal(proposal, live, nonce, proposal.calls));
 }
 
 export async function appendApprovalRevokeToSafeProposal(input: {
@@ -230,22 +253,8 @@ export async function appendApprovalRevokesToSafeProposal(input: {
   if (proposal.calls.length + additions.length > MAX_BATCH_CALLS) {
     throw new Error("Safe request has reached the call limit");
   }
-  const safe = await getSafeAccountRecord(proposal.safeAccountId);
-  const snapshot = safe?.chains[String(proposal.chainId)];
-  if (!safe || !snapshot || safe.address !== proposal.safeAddress) {
-    throw new Error("Safe account state is unavailable");
-  }
-  const live = await dependencies.verifySafeOnchainState({
-    chainId: proposal.chainId,
-    safeAddress: proposal.safeAddress,
-    transactionService: snapshot.transactionService,
-  });
-  if (
-    live.configEpoch !== proposal.safeConfigEpoch ||
-    live.version !== proposal.safeVersion
-  ) {
-    throw new Error("Safe configuration changed; review again");
-  }
+  const snapshot = await getEditableSnapshot(proposal);
+  const live = await verifyEditableSnapshot(proposal, snapshot, dependencies);
   const calls = [
     ...proposal.calls,
     ...additions.map((revoke) => ({
@@ -255,50 +264,30 @@ export async function appendApprovalRevokesToSafeProposal(input: {
       operation: 0 as const,
     })),
   ];
-  const built = buildSafeTransaction({
-    chainId: proposal.chainId,
-    safeAddress: proposal.safeAddress,
-    safeVersion: proposal.safeVersion,
-    nonce: BigInt(proposal.transaction.nonce),
-    calls,
-  });
   return replaceUnsignedSafeProposalCalls(
     proposal.id,
-    {
-      ...proposal,
-      id: `${proposal.chainId}:${proposal.safeAddress}:${built.safeTxHash}`,
-      safeTxHash: built.safeTxHash,
-      verifiedAtBlock: live.verifiedAtBlock,
-      calls: built.calls,
-      transaction: built.transaction,
-      state: "draft",
-      confirmations: [],
-      unsupportedConfirmations: undefined,
-      effectClaim: undefined,
-      error: undefined,
-      updatedAt: Date.now(),
-    },
+    rebuildUnsignedProposal(proposal, live, BigInt(proposal.transaction.nonce), calls),
     additions.length,
   );
 }
 
 export async function cancelSafeProposal(id: string): Promise<SafeProposalRecord> {
-  const updated = await updateSafeProposal(id, (record) => ({
-    ...(() => {
-      if (record.confirmations.length > 0 || (record.unsupportedConfirmations?.length ?? 0) > 0) {
-        throw new Error("Signed Safe proposals require an onchain rejection transaction");
-      }
-      if (record.effectClaim || record.transactionHash || record.userOperationHash || record.serializedExecution) {
-        throw new Error("Safe proposal operation is already in progress");
-      }
-      if (!["draft", "approvedLocally", "awaitingApprovals", "readyToExecute", "blocked"].includes(record.state)) {
-        throw new Error("Safe proposal cannot be cancelled in its current state");
-      }
-      return record;
-    })(),
-    state: "cancelled" as const,
-    updatedAt: Date.now(),
-  }));
+  const updated = await updateSafeProposal(id, (record) => {
+    if (record.confirmations.length > 0 || (record.unsupportedConfirmations?.length ?? 0) > 0) {
+      throw new Error("Signed Safe proposals require an onchain rejection transaction");
+    }
+    if (record.effectClaim || record.transactionHash || record.userOperationHash || record.serializedExecution) {
+      throw new Error("Safe proposal operation is already in progress");
+    }
+    if (!["draft", "approvedLocally", "awaitingApprovals", "readyToExecute", "blocked"].includes(record.state)) {
+      throw new Error("Safe proposal cannot be cancelled in its current state");
+    }
+    return {
+      ...record,
+      state: "cancelled" as const,
+      updatedAt: Date.now(),
+    };
+  });
   await rejectPendingSafeRoute(updated, "Safe proposal request rejected");
   return updated;
 }
@@ -318,28 +307,28 @@ export async function replayCancelledSafeProposalRoutes(): Promise<void> {
 }
 
 export async function hideSafeProposal(id: string): Promise<SafeProposalRecord> {
-  return updateSafeProposal(id, (record) => ({
-    ...(() => {
-      if (record.hiddenAt) throw new Error("Safe proposal is already hidden");
-      if (!["cancelled", "executed", "failed", "replaced"].includes(record.state)) {
-        throw new Error("Pending Safe proposals cannot be hidden");
-      }
-      return record;
-    })(),
-    hiddenAt: Date.now(),
-    updatedAt: Date.now(),
-  }));
+  return updateSafeProposal(id, (record) => {
+    if (record.hiddenAt) throw new Error("Safe proposal is already hidden");
+    if (!["cancelled", "executed", "failed", "replaced"].includes(record.state)) {
+      throw new Error("Pending Safe proposals cannot be hidden");
+    }
+    return {
+      ...record,
+      hiddenAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+  });
 }
 
 export async function detachSafeProposalRoute(id: string): Promise<SafeProposalRecord> {
-  const updated = await updateSafeProposal(id, (record) => ({
-    ...(() => {
-      if (record.route.detachedAt) throw new Error("Safe proposal is already detached");
-      return record;
-    })(),
-    route: { ...record.route, detachedAt: Date.now() },
-    updatedAt: Date.now(),
-  }));
+  const updated = await updateSafeProposal(id, (record) => {
+    if (record.route.detachedAt) throw new Error("Safe proposal is already detached");
+    return {
+      ...record,
+      route: { ...record.route, detachedAt: Date.now() },
+      updatedAt: Date.now(),
+    };
+  });
   if ((updated.route.kind === "injected" || updated.route.kind === "walletConnect") && updated.route.requestId) {
     await writeResultToStorage(`txResult:${updated.route.requestId}`, {
       success: false,

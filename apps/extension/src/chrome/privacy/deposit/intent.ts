@@ -84,6 +84,7 @@ function feeValues(valueWei: bigint): {
 export function decodePrivacyShieldReviewIntent(
   intent: PrivacyShieldReviewIntent,
 ): DecodedPrivacyShieldReviewIntent {
+  const callData = intent?.callData;
   if (
     intent?.kind !== "privacy-shield-review-intent" ||
     intent.version !== 1 ||
@@ -92,8 +93,8 @@ export function decodePrivacyShieldReviewIntent(
     typeof intent.valueWei !== "bigint" ||
     typeof intent.protocolFeeWei !== "bigint" ||
     typeof intent.shieldedAmountWei !== "bigint" ||
-    typeof intent.callData !== "string" ||
-    !EXACT_NATIVE_DEPOSIT_CALL.test(intent.callData)
+    typeof callData !== "string" ||
+    !EXACT_NATIVE_DEPOSIT_CALL.test(callData)
   ) {
     throw new Error("invalid-shield-intent");
   }
@@ -107,18 +108,13 @@ export function decodePrivacyShieldReviewIntent(
     throw new Error("invalid-shield-intent");
   }
   if (
-    intent.callData.slice(0, 10).toLowerCase() !==
+    callData.slice(0, 10).toLowerCase() !==
     PRIVACY_SHIELD_DEPOSIT_SELECTOR
   ) {
     throw new Error("invalid-shield-intent");
   }
 
-  let precommitment: bigint;
-  try {
-    precommitment = BigInt(`0x${intent.callData.slice(10)}`);
-  } catch {
-    throw new Error("invalid-shield-intent");
-  }
+  const precommitment = BigInt(`0x${callData.slice(10)}`);
   if (precommitment <= 0n || precommitment >= SNARK_SCALAR_FIELD) {
     throw new Error("invalid-shield-intent");
   }

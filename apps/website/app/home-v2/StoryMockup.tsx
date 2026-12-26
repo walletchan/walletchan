@@ -18,18 +18,16 @@ import {
   SettingsIcon,
 } from "@chakra-ui/icons";
 import { keyframes } from "@emotion/react";
-import { AnimatePresence, motion } from "framer-motion";
 import { AccountTypesPreview } from "./AccountTypesPreview";
 import { BatchTransactionPreview } from "./BatchTransactionPreview";
-import { palette, warmMockup } from "./design";
+import { warmMockup } from "./design";
 import { Mockup3DStage } from "./Mockup3DStage";
 import { PrivacyPoolsPreview } from "./PrivacyPoolsPreview";
-import { HomeWalletSurface, storyPanels, type StoryId } from "./StoryPanels";
+import { WarmMidnightHomeSurface as HomeWalletSurface } from "./WarmMidnightHomeSurface";
 import { SwapBridgePreview } from "./SwapBridgePreview";
 
-export type { StoryId } from "./StoryPanels";
+export type StoryId = "home" | "batching" | "accounts" | "privacy" | "signing" | "swap" | "browser" | "chains";
 
-const MotionBox = motion(Box);
 const ui = {
   bg: warmMockup.base,
   strip: warmMockup.surface,
@@ -44,8 +42,6 @@ const ui = {
 const preserve3d = { transformStyle: "preserve-3d" } as const;
 const depths = {
   shell: "translateZ(8px)",
-  card: "translateZ(46px)",
-  pop: "translateZ(76px)",
 } as const;
 const drawCalloutStroke = keyframes`
   from { stroke-dashoffset: 180; opacity: 0.35; }
@@ -121,18 +117,6 @@ export function StoryMockup({ active }: { active: StoryId }) {
   const isSwap = active === "swap";
   const isBrowser = active === "browser";
   const isChains = active === "chains";
-  const panel =
-    active === "home" ||
-    isBatching ||
-    isAccounts ||
-    isPrivacy ||
-    isSigning ||
-    isSwap ||
-    isBrowser ||
-    isChains
-      ? null
-      : storyPanels[active];
-
   if (isChains) {
     return (
       <Box
@@ -224,13 +208,7 @@ export function StoryMockup({ active }: { active: StoryId }) {
               ) : (
                 <>
                   <PreviewHeader />
-                  {active === "home" ? (
-                    <HomeWalletSurface />
-                  ) : (
-                    <Box p={3} sx={preserve3d}>
-                      <AnimatedStoryPanel active={active} panel={panel!} />
-                    </Box>
-                  )}
+                  <HomeWalletSurface />
                 </>
               )}
             </Box>
@@ -1089,64 +1067,6 @@ function PreviewHeader() {
         />
       </HStack>
     </Flex>
-  );
-}
-
-function AnimatedStoryPanel({
-  active,
-  panel,
-}: {
-  active: StoryId;
-  panel: (typeof storyPanels)[StoryId];
-}) {
-  return (
-    <Box
-      borderRadius="14px"
-      bg={ui.raised}
-      border="1px solid"
-      borderColor={ui.borderStrong}
-      minH="442px"
-      p={3.5}
-      overflow="visible"
-      transform={depths.card}
-      sx={preserve3d}
-    >
-      <AnimatePresence mode="wait" initial={false}>
-        <MotionBox
-          key={active}
-          initial={{ opacity: 0, y: 18, rotateX: -4 }}
-          animate={{ opacity: 1, y: 0, rotateX: 0 }}
-          exit={{ opacity: 0, y: -14, rotateX: 4 }}
-          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-          sx={preserve3d}
-        >
-          <HStack justify="space-between" mb={4} transform={depths.pop}>
-            <HStack color={panel.accent}>
-              {panel.icon}
-              <Text fontSize="11px" fontWeight="900" textTransform="uppercase">
-                {panel.eyebrow}
-              </Text>
-            </HStack>
-            <Text color={ui.faint} fontSize="11px" fontWeight="900">
-              app.uniswap.org
-            </Text>
-          </HStack>
-          <Text
-            color={ui.text}
-            fontSize="28px"
-            lineHeight="0.98"
-            fontWeight="900"
-            letterSpacing="0"
-            transform={depths.pop}
-          >
-            {panel.title}
-          </Text>
-          <Box mt={4} sx={preserve3d}>
-            {panel.body}
-          </Box>
-        </MotionBox>
-      </AnimatePresence>
-    </Box>
   );
 }
 

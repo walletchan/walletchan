@@ -190,29 +190,6 @@ function CrossDappBatchConfirmation({
       );
     });
 
-  const handleApprovalCleanup = (
-    approval: ResidualApproval,
-  ): Promise<{ success: boolean; error?: string }> => {
-    const evidence = approvalCleanupEvidence([approval]);
-    if (!evidence) {
-      return Promise.resolve({
-        success: false,
-        error: "Approval evidence expired",
-      });
-    }
-    return new Promise((resolve) => {
-      chrome.runtime.sendMessage(
-        {
-          type: "appendApprovalRevokeToCrossDappBatch",
-          ...evidence,
-        },
-        (result: { success: boolean; error?: string } | undefined) => {
-          resolve(result || { success: false, error: "No response" });
-        },
-      );
-    });
-  };
-
   const handleAllApprovalCleanup = (
     approvals: ResidualApproval[],
   ): Promise<{ success: boolean; error?: string }> => {
@@ -258,15 +235,12 @@ function CrossDappBatchConfirmation({
       customConfirmHandler={handleCustomConfirm}
       feePaymentRequestKind="crossDapp"
       customRejectHandler={handleCustomReject}
-      approvalCleanupHandler={handleApprovalCleanup}
+      approvalCleanupHandler={(approval) => handleAllApprovalCleanup([approval])}
       approvalCleanupAllHandler={handleAllApprovalCleanup}
       residualApprovalRequest={{
         family: "crossDappBatch",
         requestId: "active",
       }}
-      // Cross-dapp identity is communicated by the title and per-action dapp
-      // attribution, not by a warning-colored page tint.
-      pageBgColor="surface.base"
     />
   );
 }

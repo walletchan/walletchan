@@ -6,7 +6,7 @@ import {
   size,
   type Hex,
 } from "viem";
-import { localForceInclusionSigner, type RawForceInclusionSigner } from "../forceInclusion/rawSigner";
+import type { RawForceInclusionSigner } from "../forceInclusion/rawSigner";
 import type { ForceInclusionChainInfo } from "@/constants/chainRegistry";
 import { secureHttpTransport } from "../network/rpcClient";
 import type { PendingTxRequest } from "../requests/pendingTxStorage";
@@ -90,10 +90,9 @@ async function prepareChildRequest(
 export async function prepareSignedArbitrumMessage(
   tx: PendingTxRequest["tx"],
   info: ForceInclusionChainInfo,
-  privateKey: Hex | RawForceInclusionSigner,
+  signer: RawForceInclusionSigner,
 ) {
   requireArbitrum(info);
-  const signer = typeof privateKey === "string" ? localForceInclusionSigner(privateKey) : privateKey;
   const account = signer.account;
   const request = await prepareChildRequest(
     tx,

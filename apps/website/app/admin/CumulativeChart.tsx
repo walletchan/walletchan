@@ -1,5 +1,6 @@
 "use client";
 
+import { formatUsd, type ClaimEvent } from "./claims";
 import { useMemo, useState, useCallback, useRef } from "react";
 import { Box, Text, HStack } from "@chakra-ui/react";
 import { formatUnits } from "viem";
@@ -10,21 +11,6 @@ const COLORS = {
   black: "#121212",
   yellow: "#F0C020",
 };
-
-interface ClaimEvent {
-  source: "clanker" | "hook" | "v4";
-  token: "WETH" | "BNKRW" | "WCHAN";
-  amount: string;
-  timestamp: number;
-  transactionHash: string;
-}
-
-function formatUsd(value: number): string {
-  if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(2)}M`;
-  if (value >= 1_000) return `$${(value / 1_000).toFixed(2)}K`;
-  if (value < 0.01 && value > 0) return `<$0.01`;
-  return `$${value.toFixed(2)}`;
-}
 
 interface CumulativeChartProps {
   events: ClaimEvent[];
@@ -88,7 +74,6 @@ export default function CumulativeChart({ events, ethPrice, bnkrwPrice, wchanPri
     pathD += ` L ${x} ${toY(pt.cumulative)}`;
   }
   // Extend to right edge
-  const lastX = toX(dataPoints[dataPoints.length - 1].timestamp);
   pathD += ` L ${CHART_PADDING.left + plotW} ${toY(maxCum)}`;
 
   // Fill area path

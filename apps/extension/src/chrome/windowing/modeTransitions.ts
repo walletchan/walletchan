@@ -61,13 +61,8 @@ export async function setSidePanelModeWith(
   }
 
   try {
-    if (enabled) {
-      await dependencies.setPopup("");
-      await dependencies.writeMode(true);
-    } else {
-      await dependencies.setPopup(dependencies.popupPath);
-      await dependencies.writeMode(false);
-    }
+    await dependencies.setPopup(enabled ? "" : dependencies.popupPath);
+    await dependencies.writeMode(enabled);
     return true;
   } catch (error) {
     dependencies.warn("Failed to set sidepanel mode:", error);

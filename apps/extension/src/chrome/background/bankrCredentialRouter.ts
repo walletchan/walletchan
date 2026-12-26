@@ -1,5 +1,7 @@
 /** Trusted-UI transport for the wallet-wide Bankr credential binding. */
 
+import { errorMessage } from "./routerResponses";
+
 export const BACKGROUND_BANKR_CREDENTIAL_MESSAGE_TYPES = [
   "saveBankrApiKeyAndAddress",
   "saveApiKeyWithCachedPassword",
@@ -36,7 +38,6 @@ export type BackgroundBankrCredentialDependencies = {
   sendAccountToTab: (tabId: number, account: any) => Promise<void>;
   sendRuntimeMessage: (message: Record<string, unknown>) => Promise<unknown>;
   getCachedApiKey: () => string | null;
-  getAutoLockTimeout: () => Promise<number>;
   tryRestoreSession: (unlock: any) => Promise<boolean>;
   handleUnlockWallet: (...args: any[]) => Promise<any>;
   getPasswordType: () => string | null;
@@ -51,10 +52,6 @@ const HANDLED_SYNC: BackgroundBankrCredentialRouteResult = {
   handled: true,
   keepChannelOpen: false,
 };
-
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
 
 async function saveBankrApiKeyAndAddress(
   message: any,

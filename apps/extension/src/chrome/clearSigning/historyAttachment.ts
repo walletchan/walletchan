@@ -20,11 +20,11 @@ const DEFAULT_DEPENDENCIES: HistoryAttachmentDependencies = {
 };
 
 /** Fire-and-forget history enrichment; snapshot or storage failures stay inert. */
-export function attachClearSignedMetaToHistoryWithDependencies(
+export function attachClearSignedMetaToHistory(
   txId: string,
   tx: ClearSigningTxLike,
   chainId: number,
-  dependencies: HistoryAttachmentDependencies,
+  dependencies: HistoryAttachmentDependencies = DEFAULT_DEPENDENCIES,
 ): void {
   dependencies
     .build(tx, chainId)
@@ -36,15 +36,4 @@ export function attachClearSignedMetaToHistoryWithDependencies(
     });
 }
 
-export function attachClearSignedMetaToHistory(
-  txId: string,
-  tx: ClearSigningTxLike,
-  chainId: number,
-): void {
-  attachClearSignedMetaToHistoryWithDependencies(
-    txId,
-    tx,
-    chainId,
-    DEFAULT_DEPENDENCIES,
-  );
-}
+export { attachClearSignedMetaToHistory as attachClearSignedMetaToHistoryWithDependencies };

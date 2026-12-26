@@ -118,10 +118,6 @@ function ensureWebAuthnAvailable(): void {
   }
 }
 
-function makePasskeyCancelledError(message: string): Error {
-  return new Error(message);
-}
-
 async function runPasskeyPrompt<T>(
   request: (signal?: AbortSignal) => Promise<T>,
   cancelledMessage: string,
@@ -153,7 +149,7 @@ async function runPasskeyPrompt<T>(
     if (settled) return;
     settled = true;
     controller?.abort();
-    rejectCancelled?.(makePasskeyCancelledError(cancelledMessage));
+    rejectCancelled?.(new Error(cancelledMessage));
   };
 
   function scheduleCancelRecovery() {
@@ -385,12 +381,6 @@ export async function requestPasskeySessionUnlock(
 
 export function getPasskeyErrorMessage(error: unknown): string {
   if (isPasskeyPromptCancelled(error)) {
-    return "Biometric prompt cancelled";
-  }
-  if (error instanceof DOMException && error.name === "AbortError") {
-    return "Biometric prompt cancelled";
-  }
-  if (error instanceof DOMException && error.name === "NotAllowedError") {
     return "Biometric prompt cancelled";
   }
   if (error instanceof Error) {

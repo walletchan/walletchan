@@ -4,34 +4,39 @@ Run pnpm at the workspace root. The extension lives in `apps/extension`.
 
 ## Start at the change
 
-Check the working tree and preserve existing work. Trace the entry point,
-closest working equivalent and tests. For anomalies follow the value from
-source through persistence to display. Read the guides for each affected area.
+Check the working tree and preserve existing work. Read the guides for each
+affected area. Trace entry points, the closest working equivalent, sibling
+callers and tests. Follow anomalies from source through storage to display.
+Keep audits and explanations read-only unless edits are requested. Respect
+scope exclusions across delegates. Separate behavior fixes from refactors.
 
 | Task | Required context |
 | --- | --- |
-| Extension UI, including a new screen or review | [UI skill](.agents/skills/walletchan-ui/SKILL.md), [DESIGN.md](DESIGN.md) and the matching surface guides. See the workflow below. |
-| Adding, moving or splitting renderer components, hooks, models or folders | [Component map](apps/extension/src/components/README.md), [UI architecture](_docs/EXTENSION_UI_ARCHITECTURE.md) and [renderer rules](_docs/AGENT_REFERENCE.md#extension-ui-domain-folder-contract). |
-| Wallet behavior, messages, background, storage or crypto | Use the [implementation map](_docs/IMPLEMENTATION.md) to read the affected sections. For new or moved worker logic, read the [Chrome map](apps/extension/src/chrome/README.md), [security architecture](_docs/SECURITY_ARCHITECTURE.md) and [domain rules](_docs/AGENT_REFERENCE.md#extension-domain-folder-contract). |
-| New signer or account type | Follow the [account-type checklist](_docs/implementation/overview.md#account-type-extension-checklist) and run `tests/accounts/accountTypePolicy.test.ts` plus the signer matrix below. |
+| Cleanup, refactor or audit | [Reuse and deletion checks](_docs/AGENT_REFERENCE.md#reuse-over-duplication), [audit scope](_docs/AGENT_REFERENCE.md#cleanup-and-audits) and [regression tests](_docs/AGENT_REFERENCE.md#regression-tests). |
+| Extension UI or review | [UI skill](.agents/skills/walletchan-ui/SKILL.md), [DESIGN.md](DESIGN.md) and matching surface guides. |
+| Adding, moving or splitting renderer code | [Component map](apps/extension/src/components/README.md), [UI architecture](_docs/EXTENSION_UI_ARCHITECTURE.md) and [renderer rules](_docs/AGENT_REFERENCE.md#extension-ui-domain-folder-contract). |
+| Wallet behavior, messages, background, storage or crypto | Affected [implementation sections](_docs/IMPLEMENTATION.md). For new or moved worker logic also read the [Chrome map](apps/extension/src/chrome/README.md), [security architecture](_docs/SECURITY_ARCHITECTURE.md) and [domain rules](_docs/AGENT_REFERENCE.md#extension-domain-folder-contract). |
+| New signer or account type | Follow the [checklist](_docs/implementation/overview.md#account-type-extension-checklist). Run `tests/accounts/accountTypePolicy.test.ts` and the signer matrix below. |
 | New or updated chain | [Chain research skill](.agents/skills/walletchan-chain-research/SKILL.md) and [chain registry](_docs/ADD_CHAIN.md). |
 | Theme tokens or shared recipes | [Styling API](_docs/STYLING.md) and [theme engineering](_docs/THEME.md). |
-| Public docs | Read the [writing skill](.agents/skills/walletchan-docs/SKILL.md) before drafting or editing. See [docs app](apps/docs/README.md). |
-| Website | [Website](_docs/WEBSITE.md), [DESIGN.md](DESIGN.md) and equivalent live page. For wagmi, pages or routing see [website rules](_docs/AGENT_REFERENCE.md#website-pages-with-wagmirainbowkit-hooks). |
+| Public docs | [Writing skill](.agents/skills/walletchan-docs/SKILL.md) and [docs app](apps/docs/README.md) before drafting or editing. |
+| Website | [Website conventions](_docs/WEBSITE.md#development-conventions), [DESIGN.md](DESIGN.md), equivalent live page and [wagmi/routing rules](_docs/AGENT_REFERENCE.md#website-pages-with-wagmirainbowkit-hooks). |
 | Build, development, Firefox or Railway | [Development](_docs/DEVELOPMENT.md), [commands](_docs/AGENT_REFERENCE.md#commands) and the relevant [Firefox](_docs/FIREFOX.md) or [Railway](_docs/RAILWAY.md) guide. |
 | Version, migration or release | [Publishing](_docs/PUBLISHING.md). Generate fresh store artifacts via `pnpm zip:cws` after every extension version bump. |
-| Learn from a session or chat feedback | [Run walletchan-retro](.agents/skills/walletchan-retro/SKILL.md). |
+| Session feedback | [Run walletchan-retro](.agents/skills/walletchan-retro/SKILL.md). |
 
 ## Extension UI workflow
 
-1. Follow the UI skill even without skill discovery. Start with
-   `pnpm ui:context <family>`. Use `--focus` for additional surfaces.
-2. Map multi-screen work before editing. Trace shared callers, tabs, errors,
-   exits and downstream results. Keep the same acceptance cases through
-   delegation and handoff. Prefer the existing component and data path.
-3. Run `pnpm ui:review` per the skill. Inspect the actual changed path beside
-   its working equivalent. Verify fixes across affected callers. For new
-   transaction behavior include Activity, Details and reopen. Report gaps.
+1. Follow the UI skill even when automatic discovery is unavailable.
+   Run `pnpm ui:context --help` to find a family, fixture, topic or journey.
+   Start with e.g. `pnpm ui:context portfolio`. Add `--focus` for other surfaces.
+2. Map shared callers, tabs, errors, exits and downstream results before edits.
+   Prefer the existing component and data path. Keep the same acceptance
+   cases through delegation and handoff.
+3. Use the same key with `pnpm ui:review`. Inspect the actual changed path
+   beside its working equivalent across callers. A fixture can omit steps.
+   For new transaction behavior check Activity, Details and cold reopen.
+   Report what you exercised and any gaps.
 
 ## Wallet safety
 
@@ -74,13 +79,16 @@ source through persistence to display. Read the guides for each affected area.
 
 ## Implementation discipline
 
-- Search for shared components, policies, caches and helpers first. Extract
-  duplicated logic. Follow the [reuse and naming rules](_docs/AGENT_REFERENCE.md#reuse-over-duplication).
-  Use [existing chain, asset and contract helpers](_docs/AGENT_REFERENCE.md#important-patterns).
-- Keep one concern per file. Identify an extraction point before adding to a
-  300-line file. Keep implementations under roughly 400 lines. Only generated
-  data and frozen fixtures routinely exceed this. Keep oversized composition
+- Search first. Share common behavior, preserve distinct policies and check
+  [consumers before deletion](_docs/AGENT_REFERENCE.md#reuse-over-duplication).
+  Use [chain, asset and contract helpers](_docs/AGENT_REFERENCE.md#important-patterns).
+- Before adding to a 300-line file, identify a responsibility that can move
+  together with its tests. Keep implementations under roughly 400 lines
+  except generated data and frozen fixtures. Keep oversized composition
   root budgets flat or lower. Preserve compatibility facades and effect order.
+- For a refactor, identify the behavior to preserve before simplifying.
+  Check who can trigger it, which state changes, what gets sent and what
+  happens on failure. Keep intentional behavior changes separately reviewable.
 - Keep `background.ts` bootstrap-only. For new routes use [handler rules](_docs/AGENT_REFERENCE.md#when-adding-new-features),
   one focused router, explicit audience in `messageAccessPolicy.ts`, and
   domain-owned policy. Keep source and mirrored test README maps current.
@@ -89,8 +97,10 @@ source through persistence to display. Read the guides for each affected area.
 
 ## Verification and delivery
 
-- Run focused regressions for affected behavior. For UI structure, run
-  `pnpm test:extension-ui` and keep architecture, facade and size tests current.
+- Run [focused regressions](_docs/AGENT_REFERENCE.md#regression-tests).
+  Name the failure each test catches and assert an observable effect.
+  For UI structure, run `pnpm test:extension-ui` and keep architecture,
+  facade and size tests current.
 - For extension source, assets, manifest, build config or shared dependencies
   it consumes, run **`pnpm build:extension`** before handoff and unpacked reload.
   Partial builds miss manifest targets. Follow [reload QA](_docs/AGENT_REFERENCE.md#testing-extension-changes).
@@ -106,24 +116,30 @@ source through persistence to display. Read the guides for each affected area.
 - Keep local work local when requested. For new work branch from current
   `origin/master` with a short descriptive unprefixed name. Never use the
   `codex/` prefix. Publish via a topic branch and PR to protected `master`,
-  including docs and small fixes. Never push or force-push directly to master,
-  bypass protections, or run legacy `pnpm release:*` scripts.
+  including docs and small fixes. Never push or force-push directly to
+  `master` or bypass branch protections.
+- For releases, fetch origin and start a clean topic branch at `origin/master`.
+  `pnpm release:patch`, `pnpm release:minor` and `pnpm release:major` prepare
+  version files and changelog locally without committing, tagging or pushing.
+  Follow [Publishing](_docs/PUBLISHING.md) for checks, ZIPs and the PR.
+  Verify the merged commit on `master`. With explicit release authorization,
+  tag that commit `vX.Y.Z` and push only that tag.
 - Commit-and-push requests include opening the PR. Merge only with explicit
   authorization. After merge return to master and fast-forward, preserving
   local work. Keep user-designated local files out of commits and PRs.
 
 ## Keeping guidance small
 
-- Edit the owning section in place. This file owns routing and mandatory
-  checks. [DESIGN.md](DESIGN.md) owns durable visual decisions. The UI skill
-  owns review steps and its short references own reusable surface patterns.
-  Keep generic design-skill templates, audit logs and changelogs out of these.
+- Edit in place. Keep routing and checks here, visual decisions in [DESIGN.md](DESIGN.md),
+  review steps and surface patterns in the UI skill and references.
+  Omit generic templates, audit logs and changelogs.
 - For significant feature, architecture, handler, message, storage or crypto
   changes update the affected `_docs/implementation/` section. For secrets,
   account data, agent permissions, storage keys, message filtering or crypto
   also update `_docs/security/`. Change indexes only when routing changes.
-- Keep file ownership in local READMEs, implementation details in code and
-  tests, and change history in Git. Replace superseded guidance. Run
-  `pnpm check:guidance` after guidance changes. Trim content before adding a
-  new rule. If a technical guide outgrows its budget, split by responsibility
-  and link both sections from the map. Keep every applicable safety check.
+- Keep ownership in local READMEs, details in code and tests, history in Git.
+  Remove stale or repeated advice first. Keep safety rules, edge cases and
+  regression examples that change an implementation decision. If a guide
+  outgrows its budget, move specialized detail to its owner and link it from
+  the task entry point. Keep enough context to recognize when it applies.
+  Run `pnpm check:guidance` after guidance edits.

@@ -1,5 +1,6 @@
 /** Trusted-UI transport for account creation, migration, seed groups, and removal. */
 
+import { errorMessage } from "./routerResponses";
 import { assertRescueWindowClosed } from "../rescue/policy";
 
 export const BACKGROUND_ACCOUNT_MANAGEMENT_MESSAGE_TYPES = [
@@ -43,7 +44,6 @@ export type BackgroundAccountManagementDependencies = {
   getSeedGroups: () => Promise<any>;
   renameSeedGroup: (seedGroupId: string, name: string) => Promise<void>;
   getCachedPassword: () => string | null;
-  getAutoLockTimeout: () => Promise<number>;
   tryRestoreSession: (unlock: any) => Promise<boolean>;
   getCachedVaultKey: () => CryptoKey | null;
   handleAddPrivateKeyAccount: (...args: any[]) => Promise<any>;
@@ -70,10 +70,6 @@ const HANDLED_ASYNC: BackgroundAccountManagementRouteResult = {
   handled: true,
   keepChannelOpen: true,
 };
-
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
 
 function broadcastAccountsUpdated(
   dependencies: BackgroundAccountManagementDependencies,

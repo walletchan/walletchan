@@ -150,7 +150,6 @@ export async function handleConfirmBatchTransaction(
     ? (await import("../forceInclusion/batch")).processForceInclusionBatchBankr
     : null;
 
-  // Remove from pending storage
   await removePendingBatchTxRequest(bundleId);
 
   const authorization =
@@ -211,8 +210,3 @@ export async function handleConfirmBatchTransaction(
 
   return { success: true };
 }
-
-
-// ---------------------------------------------------------------------------
-// Confirm batch transaction (PK/SP non-atomic path)
-// ---------------------------------------------------------------------------

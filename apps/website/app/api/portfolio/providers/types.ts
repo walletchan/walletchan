@@ -74,23 +74,6 @@ export interface PortfolioProvider {
   ): Promise<ProviderResult>;
 }
 
-/** BigInt-safe raw-wei → decimal number with up to 6 fractional digits of precision. */
-export function rawToDecimal(amount: string, decimals: number): number {
-  if (!amount || amount === "0") return 0;
-  if (decimals <= 0) return Number(amount);
-  let raw: bigint;
-  try {
-    raw = BigInt(amount);
-  } catch {
-    return parseFloat(amount) / 10 ** decimals;
-  }
-  if (raw === 0n) return 0;
-  if (decimals <= 6) return Number(raw) / 10 ** decimals;
-  const scale = decimals - 6;
-  const scaled = raw / 10n ** BigInt(scale);
-  return Number(scaled) / 1_000_000;
-}
-
 export function formatBalance(balance: number | string | undefined): string {
   if (!balance) return "0";
   const num = typeof balance === "string" ? parseFloat(balance) : balance;

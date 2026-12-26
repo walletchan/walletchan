@@ -166,6 +166,27 @@ export interface PrivacyDirectUnshieldAuthorization {
   expectedAuthEpoch: string;
 }
 
+function assertDirectPending(
+  pending: PendingTxRequest,
+  loaded: Awaited<ReturnType<typeof loadDirectOperation>>,
+) {
+  const operation = loaded.operation as StoredPrivacyUnshieldV1 & { summary: PrivacyDirectUnshieldSummaryV1 };
+  if (!exactDirectPending(pending, operation, loaded.details.callData)) {
+    throw new Error("operation-unavailable");
+  }
+  return operation;
+}
+
+function assertDirectRoots(
+  details: PrivacyDirectUnshieldDetailsV1,
+  roots: Awaited<ReturnType<typeof readPrivacyAspOnchainRoots>>,
+): void {
+  if (
+    roots.associationRoot !== BigInt(details.associationRoot) ||
+    roots.verifiedStateRoot !== BigInt(details.stateRoot)
+  ) throw new Error("operation-unavailable");
+}
+
 export async function authorizePrivacyDirectUnshieldConfirmation(
   pending: PendingTxRequest,
 ): Promise<PrivacyDirectUnshieldAuthorization | null> {
@@ -175,16 +196,10 @@ export async function authorizePrivacyDirectUnshieldConfirmation(
   });
   await verifyPrivacyPoolsDeployment();
   const loaded = await loadDirectOperation(pending.id);
-  const operation = loaded.operation as StoredPrivacyUnshieldV1 & { summary: PrivacyDirectUnshieldSummaryV1 };
-  if (!exactDirectPending(pending, operation, loaded.details.callData)) {
-    throw new Error("operation-unavailable");
-  }
+  const operation = assertDirectPending(pending, loaded);
   await resolveDirectAccount(operation.summary);
   const roots = await readPrivacyAspOnchainRoots({ expectedStateRoot: BigInt(loaded.details.stateRoot) });
-  if (
-    roots.associationRoot !== BigInt(loaded.details.associationRoot) ||
-    roots.verifiedStateRoot !== BigInt(loaded.details.stateRoot)
-  ) throw new Error("operation-unavailable");
+  assertDirectRoots(loaded.details, roots);
   assertPrivacyMasterAuthorization(expectedAuthEpoch);
   return { operationId: pending.id, expectedAuthEpoch };
 }
@@ -199,15 +214,9 @@ export async function revalidatePrivacyDirectUnshieldConfirmation(
   ) throw new Error("operation-unavailable");
   assertPrivacyMasterAuthorization(authorization.expectedAuthEpoch);
   const loaded = await loadDirectOperation(pending.id);
-  const operation = loaded.operation as StoredPrivacyUnshieldV1 & { summary: PrivacyDirectUnshieldSummaryV1 };
-  if (!exactDirectPending(pending, operation, loaded.details.callData)) {
-    throw new Error("operation-unavailable");
-  }
+  assertDirectPending(pending, loaded);
   const roots = await readPrivacyAspOnchainRoots({ expectedStateRoot: BigInt(loaded.details.stateRoot) });
-  if (
-    roots.associationRoot !== BigInt(loaded.details.associationRoot) ||
-    roots.verifiedStateRoot !== BigInt(loaded.details.stateRoot)
-  ) throw new Error("operation-unavailable");
+  assertDirectRoots(loaded.details, roots);
   assertPrivacyMasterAuthorization(authorization.expectedAuthEpoch);
 }
 

@@ -81,36 +81,14 @@ test("Shield history projection exposes only bounded public lifecycle fields", (
     amountWei: "3000000000000000",
     shieldedAmountWei: "2970000000000000",
   });
-  assert.deepEqual(Object.keys(projection!).sort(), [
-    "amountWei",
-    "operationId",
-    "shieldedAmountWei",
-    "state",
-    "updatedAt",
-    "version",
-  ]);
 });
 
 test("Shield history projection rejects any transaction binding mismatch", () => {
-  assert.equal(
-    buildPrivacyShieldHistoryProjection(
-      { ...history, origin: "https://example.com" },
-      operation,
-    ),
-    null,
-  );
-  assert.equal(
-    buildPrivacyShieldHistoryProjection(
-      { ...history, tx: { ...history.tx, value: "0x1" } },
-      operation,
-    ),
-    null,
-  );
-  assert.equal(
-    buildPrivacyShieldHistoryProjection(
-      { ...history, accountId: "other-account" },
-      operation,
-    ),
-    null,
-  );
+  for (const overrides of [
+    { origin: "https://example.com" },
+    { tx: { ...history.tx, value: "0x1" } },
+    { accountId: "other-account" },
+  ]) {
+    assert.equal(buildPrivacyShieldHistoryProjection({ ...history, ...overrides }, operation), null);
+  }
 });

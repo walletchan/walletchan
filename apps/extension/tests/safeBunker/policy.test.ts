@@ -79,7 +79,6 @@ test("Bunker journals require the new source/chain identity and reject alpha bac
 
 test("Bunker capability and payer policies preserve contract-account boundaries", async () => {
   const { getAccountTypeCapabilities } = await import("../../src/chrome/hardware/accountCapabilities");
-  const { isSafeExecutorAccount } = await import("../../src/chrome/safe/accountTypePolicy");
   const capabilities = getAccountTypeCapabilities("safeBunker");
   assert.equal(capabilities.signingTransport, "none");
   for (const key of ["personalSign", "typedDataSign", "erc7715", "eip7702", "sponsoredTransfer", "safeOwner", "agentPasswordSigning"] as const) {

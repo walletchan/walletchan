@@ -5,9 +5,6 @@ import { alchemyProvider } from "./providers/alchemy";
 import { zerionProvider } from "./providers/zerion";
 import { fillPortfolioLogos } from "./logoFallback";
 import { boundPortfolioResponse } from "./responsePolicy";
-// Octav is intentionally not in the active chain — re-enable by importing and
-// adding `octavProvider` to PROVIDERS below. See ./providers/octav.ts.
-// import { octavProvider } from "./providers/octav";
 import {
   PortfolioProvider,
   PortfolioResponse,

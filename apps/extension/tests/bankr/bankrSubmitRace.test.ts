@@ -1,46 +1,11 @@
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { privateKeyToAccount } from "viem/accounts";
 
-type Store = Record<string, any>;
-const store: Store = {};
-function getResult(keys: string | string[] | Record<string, unknown> | null) {
-  if (keys === null) return { ...store };
-  if (typeof keys === "string") return { [keys]: store[keys] };
-  if (Array.isArray(keys)) {
-    return Object.fromEntries(keys.map((key) => [key, store[key]]));
-  }
-  return Object.fromEntries(
-    Object.entries(keys).map(([key, fallback]) => [
-      key,
-      store[key] === undefined ? fallback : store[key],
-    ]),
-  );
-}
-
-Object.defineProperty(globalThis, "chrome", {
-  configurable: true,
-  value: {
-    storage: {
-      local: {
-        async get(keys: string | string[] | Record<string, unknown> | null) {
-          return getResult(keys);
-        },
-        async set(values: Store) {
-          Object.assign(store, structuredClone(values));
-        },
-        async remove(keys: string | string[]) {
-          for (const key of Array.isArray(keys) ? keys : [keys]) delete store[key];
-        },
-      },
-    },
-    action: {
-      async setBadgeText() {},
-      async setBadgeBackgroundColor() {},
-    },
-    runtime: { async sendMessage() {} },
-  },
-});
+const harness = createChromeStorageHarness();
+const store: Record<string, any> = harness.stores.local;
+test.after(harness.restore);
 
 const bankr = await import("../../src/chrome/bankr/client");
 const binding = await import("../../src/chrome/bankr/credentialBinding");

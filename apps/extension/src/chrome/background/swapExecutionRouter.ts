@@ -48,7 +48,8 @@ export function createBackgroundSwapExecutionMessageRouter(
       }
       sendResponse(result);
     };
-    switch (message?.type) {
+    const type = message?.type;
+    switch (type) {
       case "gasTankFunding": {
         const run = async () => (await import("../gasTank/funding")).handleFunding(message);
         const result = message.action === "quote" ? run() : dependencies.runInternalIrreversibleOperation(run);
@@ -63,17 +64,6 @@ export function createBackgroundSwapExecutionMessageRouter(
         }).then(respond, () => sendResponse({success:false,error:"Refresh the swap."}));
         return HANDLED_ASYNC;
       case "executeSwapDirect":
-        dependencies
-          .runInternalIrreversibleOperation(() =>
-            dependencies.handleExecuteSwapDirect(
-              message.transactions,
-              message.chainName,
-              message.gasEstimates,
-              accountLock,
-            ),
-          )
-          .then(respond, (error) => sendResponse(executionError(error)));
-        return HANDLED_ASYNC;
       case "executeStakingDirect":
         dependencies
           .runInternalIrreversibleOperation(() =>
@@ -82,7 +72,7 @@ export function createBackgroundSwapExecutionMessageRouter(
               message.chainName,
               message.gasEstimates,
               accountLock,
-              { allowImpersonator: false },
+              ...(type === "executeStakingDirect" ? [{ allowImpersonator: false }] : []),
             ),
           )
           .then(respond, (error) => sendResponse(executionError(error)));

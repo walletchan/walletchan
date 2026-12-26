@@ -13,7 +13,6 @@ import type { LoadPortfolioOptions } from "./types";
 import type { HoldingsState } from "./useHoldingsState";
 
 export type PortfolioLoader = (
-  force?: boolean,
   options?: LoadPortfolioOptions,
 ) => Promise<void>;
 
@@ -39,9 +38,7 @@ export function useHoldingsLifecycle({
     setCustomTokenKeys,
     setDefiPositions,
     setHiddenTokenKeys,
-    setLastFetched,
     setLoading,
-    setLowValueLoading,
     setOnchainFetchedTokenKeys,
     setOmittedTokenCount,
     setOmittedTokenValueUsd,
@@ -61,7 +58,7 @@ export function useHoldingsLifecycle({
       const current = autoRefreshRef.current;
       if (refreshing || current.state.loading || current.state.portfolioBalanceRefreshing) return;
       refreshing = true;
-      void current.loadPortfolio(true, { suppressSkeleton: true })
+      void current.loadPortfolio({ suppressSkeleton: true })
         .catch(() => undefined)
         .finally(() => { refreshing = false; });
     }, 60_000);
@@ -80,7 +77,7 @@ export function useHoldingsLifecycle({
       timer = window.setTimeout(() => {
         const current = autoRefreshRef.current;
         if (current.state.loadVersionRef.current === version)
-          void current.loadPortfolio(true, { suppressSkeleton: true });
+          void current.loadPortfolio({ suppressSkeleton: true });
       }, 250);
     };
     chrome.storage.onChanged.addListener(changed);
@@ -93,19 +90,17 @@ export function useHoldingsLifecycle({
   // Preserve the original address/network-only reload trigger. The loader
   // closure changes as data paints and must not restart hydration.
   useEffect(() => {
-    let cancelled = false;
     verifiedBalanceTokensRef.current.clear();
     verifiedBalanceKeysRef.current.clear();
     const cacheKey = holdingsCacheKey(address, chainReloadKey);
     const cached = readCachedHoldingsSnapshot(cacheKey);
     if (cached) {
       applyHoldingsSnapshot(cached);
-      void loadPortfolio(true, { suppressSkeleton: true });
-      return () => {
-        cancelled = true;
-      };
+      void loadPortfolio({ suppressSkeleton: true });
+      return;
     }
 
+    let cancelled = false;
     setTokens([]);
     setDefiPositions([]);
     setTotalValueUsd(0);
@@ -117,10 +112,8 @@ export function useHoldingsLifecycle({
     setHiddenTokenKeys(new Set());
     setOnchainFetchedTokenKeys(new Set());
     setApiUnavailable(false);
-    setLastFetched(0);
     setLoading(true);
     setPortfolioBalanceRefreshing(false);
-    setLowValueLoading(false);
 
     void (async () => {
       let hydrated = false;
@@ -136,7 +129,7 @@ export function useHoldingsLifecycle({
         // Persistent holdings cache is optional; fall through to live loading.
       } finally {
         if (!cancelled) {
-          void loadPortfolio(true, { suppressSkeleton: hydrated });
+          void loadPortfolio({ suppressSkeleton: hydrated });
         }
       }
     })();
@@ -159,7 +152,7 @@ export function useHoldingsLifecycle({
         (updated) => {
           if (!updated) return;
           const receiptRefresh = getReceiptTokenRefresh(updated);
-          void loadPortfolio(true, {
+          void loadPortfolio({
             forceRefreshTokenKeys: receiptRefresh.tokenKeys,
             forceRefreshTokens: receiptRefresh.tokenStubs,
           });

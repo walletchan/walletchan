@@ -1,9 +1,7 @@
 import * as errors from "../../src/chrome/gridplus/errors";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { loadModule } from "./loadModule";
 import test from "node:test";
-import { runInNewContext } from "node:vm";
-import ts from "typescript";
 import { createGridPlusOperationRunner } from "../../src/chrome/gridplus/operation";
 import * as codecs from "../../src/chrome/gridplus/codecs";
 import * as derivation from "../../src/chrome/gridplus/derivation";
@@ -44,13 +42,8 @@ async function harness() {
       assert.equal(key, "test-key"); assert.equal(url, "http://localhost:8080"); return client;
     } } },
   };
-  const source = await readFile(new URL("../../src/chrome/gridplus/reconnect.ts", import.meta.url), "utf8");
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const exports = {} as any;
-  runInNewContext(`(function(require,exports) { ${code}\n})`, { setTimeout: () => {} })((name: string) => {
-    assert.ok(mocks[name], "unexpected dependency " + name); return mocks[name];
-  }, exports);
-  const run = (step: string, owner = "document", extra = {}) => exports.reconnectGridPlus({
+  const loaded = await loadModule("../../src/chrome/gridplus/reconnect.ts", mocks, { setTimeout: () => {} });
+  const run = (step: string, owner = "document", extra = {}) => loaded.reconnectGridPlus({
     step, accountId: account.id, opId: "operation", code: "12345678", relayUrl: "https://ignored.example", deviceId: "BADBAD", ...extra,
   }, owner);
   return { run, state, gridPlusRecoveries };

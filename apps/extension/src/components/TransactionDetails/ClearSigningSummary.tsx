@@ -27,10 +27,6 @@ export default function ClearSigningSummary({
   const erc7715RevokeMeta = tx.erc7715PermissionRevokeMeta;
   const delegationMeta = tx.delegation7702Meta;
   const hasBatchCalls = !!batchCalls && batchCalls.length > 0;
-  const hasDelegation = !!delegationMeta;
-  const hasErc7730Details = Boolean(
-    clearSignedMeta?.kind === "erc7730" && tx.tx.to && tx.tx.data,
-  );
   const [erc7730DetailsMatched, setErc7730DetailsMatched] = useState(false);
 
   useEffect(() => {
@@ -71,7 +67,7 @@ export default function ClearSigningSummary({
         />
       )}
 
-      {hasDelegation && delegationMeta && (
+      {delegationMeta && (
         <DelegationReceipt
           chainId={tx.chainId}
           target={delegationMeta.targetDelegate}
@@ -90,7 +86,7 @@ export default function ClearSigningSummary({
           chainId={tx.chainId}
           showDetails={erc7730DetailsMatched}
           details={
-            hasErc7730Details && tx.tx.to && tx.tx.data ? (
+            clearSignedMeta.kind === "erc7730" && tx.tx.to && tx.tx.data ? (
               <ClearSigningView
                 kind="calldata"
                 chainId={tx.chainId}

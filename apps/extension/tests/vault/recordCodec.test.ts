@@ -41,14 +41,18 @@ test("released pkVault V1 codec is bounded and mutation-safe", async (t) => {
       assert.deepEqual(chromeHarness.writes, []);
     });
 
-    await t.test("current vault-key entries and duplicate V1 IDs stay readable", async () => {
-      const duplicate = {
+    function duplicateVault(id: string) {
+      return {
         version: 1,
         entries: [
-          { id: "historical-race", keystore: currentKeystore },
-          { id: "historical-race", keystore: currentKeystore },
+          { id, keystore: currentKeystore },
+          { id, keystore: currentKeystore },
         ],
       };
+    }
+
+    await t.test("current vault-key entries and duplicate V1 IDs stay readable", async () => {
+      const duplicate = duplicateVault("historical-race");
       resetVault(duplicate);
       assert.deepEqual(await repository.loadVault(), duplicate);
       assert.throws(
@@ -104,13 +108,7 @@ test("released pkVault V1 codec is bounded and mutation-safe", async (t) => {
     });
 
     await t.test("duplicate add, remove, save, and migration prepare make zero writes", async () => {
-      const duplicate = {
-        version: 1,
-        entries: [
-          { id: "duplicate", keystore: currentKeystore },
-          { id: "duplicate", keystore: currentKeystore },
-        ],
-      };
+      const duplicate = duplicateVault("duplicate");
       resetVault(duplicate);
 
       await assert.rejects(

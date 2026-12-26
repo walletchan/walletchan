@@ -41,6 +41,14 @@ export type PickerSource =
       existingIndices: number[];
     };
 
+function previewAddresses(source: PickerSource, start: number, count: number) {
+  const identity = source.kind === "mnemonic"
+    ? { mnemonic: source.mnemonic }
+    : { seedGroupId: source.seedGroupId };
+  return sendPrivateAccountMessage({ type: "previewSeedAddresses", ...identity, start, count })
+    .catch(() => null);
+}
+
 interface PreviewItem {
   index: number;
   address: string;
@@ -296,22 +304,7 @@ function SeedAddressPicker({
     let cancelled = false;
     setIsInitialLoading(true);
     setError(null);
-    const payload =
-      source.kind === "mnemonic"
-        ? {
-            type: "previewSeedAddresses",
-            mnemonic: source.mnemonic,
-            start: 0,
-            count: initialCount,
-          }
-        : {
-            type: "previewSeedAddresses",
-            seedGroupId: source.seedGroupId,
-            start: 0,
-            count: initialCount,
-          };
-
-    void sendPrivateAccountMessage(payload).catch(() => null).then((response) => {
+    void previewAddresses(source, 0, initialCount).then((response) => {
       if (cancelled) return;
       if (!response?.success || !response.items) {
         setError(response?.error || "Failed to derive addresses");
@@ -339,21 +332,7 @@ function SeedAddressPicker({
     setIsLoadingMore(true);
     setError(null);
     const start = items.length ? items[items.length - 1].index + 1 : 0;
-    const payload =
-      source.kind === "mnemonic"
-        ? {
-            type: "previewSeedAddresses",
-            mnemonic: source.mnemonic,
-            start,
-            count: LOAD_MORE_PAGE_SIZE,
-          }
-        : {
-            type: "previewSeedAddresses",
-            seedGroupId: source.seedGroupId,
-            start,
-            count: LOAD_MORE_PAGE_SIZE,
-          };
-    void sendPrivateAccountMessage(payload).catch(() => null).then((response) => {
+    void previewAddresses(source, start, LOAD_MORE_PAGE_SIZE).then((response) => {
       if (!response?.success || !response.items) {
         setError(response?.error || "Failed to derive more addresses");
         setIsLoadingMore(false);

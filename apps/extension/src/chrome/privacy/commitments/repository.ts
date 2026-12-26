@@ -1,3 +1,4 @@
+import { privacyDatabasePromises } from "../indexedDb";
 import {
   decryptPrivacyCommitmentDetails,
   encryptPrivacyCommitmentDetails,
@@ -30,12 +31,10 @@ export function matchesPrivacyCommitmentStatusGuard(
   return revision === expected.revision && status === expected.status;
 }
 
-function result<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error("Commitment storage failed"));
-  });
-}
+const { requestResult: result, transactionComplete: complete } = privacyDatabasePromises(
+  "Commitment",
+  "Commitment storage failed",
+);
 
 export async function updatePrivacyCommitmentStatus(
   key: CryptoKey,
@@ -305,14 +304,6 @@ export function canApplyPrivacyCommitmentRagequit(
       details.status === "private_ready" ||
       details.status === "asp_declined" ||
       details.status === "asp_removed");
-}
-
-function complete(transaction: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    transaction.oncomplete = () => resolve();
-    transaction.onabort = () => reject(transaction.error ?? new Error("Commitment transaction aborted"));
-    transaction.onerror = () => reject(transaction.error ?? new Error("Commitment transaction failed"));
-  });
 }
 
 async function openDatabase(): Promise<IDBDatabase> {

@@ -4,20 +4,7 @@ import type { BatchGasCall, RawBatchGasResult } from "./types";
 
 const RPC_TIMEOUT = 15_000;
 const CACHE_TTL = 10 * 60 * 1000;
-const supportCache = new Map<
-  number,
-  { supported: boolean; checkedAt: number }
->();
-
-function getCachedSupport(chainId: number): boolean | null {
-  const cached = supportCache.get(chainId);
-  if (!cached || Date.now() - cached.checkedAt > CACHE_TTL) return null;
-  return cached.supported;
-}
-
-function setCachedSupport(chainId: number, supported: boolean): void {
-  supportCache.set(chainId, { supported, checkedAt: Date.now() });
-}
+const unsupportedUntil = new Map<number, number>();
 
 export async function tryEthSimulateV1(
   calls: BatchGasCall[],
@@ -25,7 +12,8 @@ export async function tryEthSimulateV1(
   chainId: number,
   rpcUrl: string,
 ): Promise<RawBatchGasResult[] | null> {
-  if (getCachedSupport(chainId) === false) return null;
+  const expiry = unsupportedUntil.get(chainId);
+  if (expiry !== undefined && Date.now() <= expiry) return null;
   try {
     const simulateCalls = calls.map((call) => ({
       from: fromAddress,
@@ -66,17 +54,17 @@ export async function tryEthSimulateV1(
         console.log(
           `[batchGas] eth_simulateV1 not supported on chain ${chainId}`,
         );
-        setCachedSupport(chainId, false);
+        unsupportedUntil.set(chainId, Date.now() + CACHE_TTL);
         return null;
       }
-      setCachedSupport(chainId, true);
+      unsupportedUntil.delete(chainId);
       console.log(
         "[batchGas] eth_simulateV1 returned error, falling through to tier 2:",
         JSON.stringify(rpcError),
       );
       return null;
     }
-    setCachedSupport(chainId, true);
+    unsupportedUntil.delete(chainId);
     const blockResults = json.result as any;
     if (!blockResults?.[0]?.calls) return null;
     const callResults = blockResults[0].calls;

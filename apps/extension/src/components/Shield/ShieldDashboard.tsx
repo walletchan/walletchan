@@ -16,7 +16,6 @@ interface ShieldDashboardProps {
   onRetryInitialization: () => void;
   onUnlockRequired: () => void;
   content: ReactNode;
-  recoveryPanel?: ReactNode;
   actionNotice?: ReactNode;
   primaryAction: ReactNode;
 }
@@ -29,7 +28,6 @@ export default function ShieldDashboard({
   onRetryInitialization,
   onUnlockRequired,
   content,
-  recoveryPanel,
   actionNotice,
   primaryAction,
 }: ShieldDashboardProps) {
@@ -102,7 +100,6 @@ export default function ShieldDashboard({
           ) : null}
 
           {content}
-          {recoveryPanel}
         </VStack>
       </ScreenBody>
 

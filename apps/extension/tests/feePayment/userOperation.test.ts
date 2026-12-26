@@ -9,7 +9,7 @@ import {
   METAMASK_EOA_STUB_SIGNATURE,
   signMetaMaskUserOperation,
 } from "../../src/chrome/feePayment/userOperation";
-import type { PackedUserOperationV07 } from "../../src/chrome/feePayment/pimlicoTypes";
+import { operationFixture } from "./userOperationFixture";
 
 const SENDER = "0x1111111111111111111111111111111111111111";
 const TARGET = "0x2222222222222222222222222222222222222222";
@@ -50,22 +50,8 @@ test("direct calls to the account preserve MetaMask passthrough behavior", () =>
   );
 });
 
-function createUserOperation(sender = SENDER): PackedUserOperationV07 {
-  return {
-    sender,
-    nonce: "0x7",
-    callData: "0x1234",
-    callGasLimit: "0x100",
-    verificationGasLimit: "0x200",
-    preVerificationGas: "0x300",
-    maxFeePerGas: "0x400",
-    maxPriorityFeePerGas: "0x500",
-    paymaster: "0x4444444444444444444444444444444444444444",
-    paymasterVerificationGasLimit: "0x600",
-    paymasterPostOpGasLimit: "0x700",
-    paymasterData: "0xabcd",
-    signature: METAMASK_EOA_STUB_SIGNATURE,
-  };
+function createUserOperation(sender: typeof operationFixture.sender = SENDER): typeof operationFixture {
+  return { ...operationFixture, sender, signature: METAMASK_EOA_STUB_SIGNATURE };
 }
 
 test("packs v0.7 typed data with MetaMask's Stateless DeleGator domain", () => {

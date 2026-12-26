@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFile, readdir } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
+import { CHROME_ROOT, source } from "../helpers/chromeSource";
 import test from "node:test";
 
 import * as facade from "../../src/chrome/vaultCrypto";
@@ -7,12 +8,6 @@ import * as entryCrypto from "../../src/chrome/vault/entryCrypto";
 import * as operations from "../../src/chrome/vault/operations";
 import * as recordCodec from "../../src/chrome/vault/recordCodec";
 import * as repository from "../../src/chrome/vault/repository";
-
-const CHROME_ROOT = new URL("../../src/chrome/", import.meta.url);
-
-async function source(path: string): Promise<string> {
-  return readFile(new URL(path, CHROME_ROOT), "utf8");
-}
 
 test("vaultCrypto preserves every stable runtime export identity", () => {
   for (const name of [
@@ -48,7 +43,6 @@ test("vaultCrypto preserves every stable runtime export identity", () => {
 test("released storage key and AES-GCM parameter shape remain frozen", async () => {
   assert.equal(repository.VAULT_STORAGE_KEY, "pkVault");
   const repositorySource = await source("vault/repository.ts");
-  assert.match(repositorySource, /VAULT_STORAGE_KEY = "pkVault"/);
   assert.doesNotMatch(repositorySource, /pkVaultV2|privateKeyVault/);
 
   const cryptoSource = await source("vault/entryCrypto.ts");

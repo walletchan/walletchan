@@ -1,3 +1,4 @@
+import { restoreChrome } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -121,10 +122,6 @@ test("confirmation fails closed when only an inactive RPC is opted in", async ()
       "policy failure keeps the prompt retryable",
     );
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });

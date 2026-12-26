@@ -51,6 +51,21 @@ export const sharedBuildConfig: BuildOptions = {
   },
 };
 
+export const standalonePageOutput = {
+  entryFileNames: "static/js/[name].js",
+  chunkFileNames: "static/js/[name]-[hash].js",
+  manualChunks: {
+    "vendor-react": ["react", "react-dom"],
+    "vendor-chakra": [
+      "@chakra-ui/react",
+      "@chakra-ui/icons",
+      "@emotion/react",
+      "@emotion/styled",
+      "framer-motion",
+    ],
+  },
+};
+
 // Per-browser build output. Set BROWSER=firefox to emit a Firefox build into
 // build-firefox/ without touching the Chrome build path (build/).
 export const buildDir = isFirefox ? "build-firefox" : "build";

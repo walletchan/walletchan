@@ -15,7 +15,6 @@ import type { PreparedStakingPlan, StakingAccountType } from "./types";
 export function StakingReviewScreen(props: {
   embedded?: boolean;
   plan: PreparedStakingPlan;
-  owner: string;
   accountType: StakingAccountType;
   priceUsd: number;
   submitting: boolean;

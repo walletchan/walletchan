@@ -1,3 +1,4 @@
+import { resetMnemonicSession, resetMnemonicStores } from "../mnemonic/resetSession";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -28,12 +29,8 @@ test("local account key resolution supports legacy and vault-key sessions withou
     };
 
     const reset = () => {
-      for (const store of Object.values(chromeHarness.stores)) {
-        for (const key of Object.keys(store)) delete store[key];
-      }
-      chromeHarness.stores.sync.autoLockTimeout = 60_000;
-      sessionModule.clearInMemoryAuthCache();
-      sessionModule.updateCachedAutoLockTimeout(60_000);
+      resetMnemonicStores(chromeHarness);
+      resetMnemonicSession(sessionModule);
       chromeHarness.clearObservations();
     };
 
@@ -91,18 +88,13 @@ test("local account key resolution supports legacy and vault-key sessions withou
       assert.deepEqual(chromeHarness.runtimeMessages, []);
     });
 
-    await t.test("seed-derived accounts resolve through the same account-bound vault path", async () => {
+    async function seedVault(
+      metadata: typeof account & { seedGroupId?: string; derivationIndex?: number },
+    ) {
       reset();
       const vaultKeyBytes = cryptoModule.generateVaultKey();
       const vaultKey = await cryptoModule.importVaultKey(vaultKeyBytes);
-      chromeHarness.stores.local.accounts = [
-        {
-          ...account,
-          type: "seedPhrase",
-          seedGroupId: "seed-group",
-          derivationIndex: 0,
-        },
-      ];
+      chromeHarness.stores.local.accounts = [metadata];
       chromeHarness.stores.local.pkVault = {
         version: 1,
         entries: [
@@ -116,6 +108,15 @@ test("local account key resolution supports legacy and vault-key sessions withou
         ],
       };
       sessionModule.setCachedVaultKey(vaultKey);
+    }
+
+    await t.test("seed-derived accounts resolve through the same account-bound vault path", async () => {
+      await seedVault({
+        ...account,
+        type: "seedPhrase",
+        seedGroupId: "seed-group",
+        derivationIndex: 0,
+      });
 
       assert.equal(
         await resolverModule.getLocalPrivateKeyForAccount(accountId, ""),
@@ -124,23 +125,7 @@ test("local account key resolution supports legacy and vault-key sessions withou
     });
 
     await t.test("non-local account metadata cannot turn ciphertext into a signing capability", async () => {
-      reset();
-      const vaultKeyBytes = cryptoModule.generateVaultKey();
-      const vaultKey = await cryptoModule.importVaultKey(vaultKeyBytes);
-      chromeHarness.stores.local.accounts = [{ ...account, type: "bankr" }];
-      chromeHarness.stores.local.pkVault = {
-        version: 1,
-        entries: [
-          {
-            id: accountId,
-            keystore: await vaultModule.encryptPrivateKeyWithVaultKey(
-              privateKey,
-              vaultKey,
-            ),
-          },
-        ],
-      };
-      sessionModule.setCachedVaultKey(vaultKey);
+      await seedVault({ ...account, type: "bankr" });
 
       assert.equal(
         await resolverModule.getLocalPrivateKeyForAccount(accountId, ""),
@@ -180,25 +165,7 @@ test("local account key resolution supports legacy and vault-key sessions withou
     });
 
     await t.test("mismatched account metadata fails closed and never enters the cache", async () => {
-      reset();
-      const vaultKeyBytes = cryptoModule.generateVaultKey();
-      const vaultKey = await cryptoModule.importVaultKey(vaultKeyBytes);
-      chromeHarness.stores.local.accounts = [
-        { ...account, address: signerModule.deriveAddress(otherPrivateKey) },
-      ];
-      chromeHarness.stores.local.pkVault = {
-        version: 1,
-        entries: [
-          {
-            id: accountId,
-            keystore: await vaultModule.encryptPrivateKeyWithVaultKey(
-              privateKey,
-              vaultKey,
-            ),
-          },
-        ],
-      };
-      sessionModule.setCachedVaultKey(vaultKey);
+      await seedVault({ ...account, address: signerModule.deriveAddress(otherPrivateKey) });
 
       assert.equal(
         await resolverModule.getLocalPrivateKeyForAccount(accountId, ""),

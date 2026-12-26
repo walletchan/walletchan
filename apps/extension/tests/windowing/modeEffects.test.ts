@@ -93,16 +93,13 @@ test("mode transitions preserve action-popup and persistence ordering", async ()
   ]);
 });
 
-test("Arc stays popup-only while Chrome and Brave can use sidepanel mode", async () => {
-  for (const browser of ["Chrome", "Brave"]) {
-    assert.equal(
-      await isSidePanelSupportedAsyncWith(modeDependencies([], {
-        readArcFlag: async () => false,
-      })),
-      true,
-      `${browser} should remain sidepanel-capable`,
-    );
-  }
+test("only non-Arc browsers with panel support can use sidepanel mode", async () => {
+  assert.equal(
+    await isSidePanelSupportedAsyncWith(modeDependencies([], {
+      readArcFlag: async () => false,
+    })),
+    true,
+  );
 
   assert.equal(
     await isSidePanelSupportedAsyncWith(modeDependencies([], {

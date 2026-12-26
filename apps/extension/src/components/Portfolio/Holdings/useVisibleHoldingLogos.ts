@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react";
 import type { DefiPosition } from "@/chrome/portfolio/api";
 import { useCachedAvatarMap } from "@/hooks/useCachedAvatarSrc";
-import { collectTokenLogoUrls, getTokensFromRows } from "./transforms";
+import { getTokensFromRows } from "./transforms";
 import type { AssetDisplayRow } from "./types";
 
 export function useVisibleHoldingLogos(
@@ -11,7 +11,7 @@ export function useVisibleHoldingLogos(
   const visibleLogoUrls = useMemo(() => {
     const urls: Array<string | null | undefined> = [];
     for (const token of getTokensFromRows(assetRows)) {
-      collectTokenLogoUrls(token, urls);
+      urls.push(token.logoUrl);
     }
     for (const position of positions) {
       urls.push(position.protocolLogo);

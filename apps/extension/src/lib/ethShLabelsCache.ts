@@ -2,12 +2,7 @@
  * Shared cache + dedup for eth.sh address labels (e.g. "Permit2",
  * "Uniswap V3 Router", "AugustusV6").
  *
- * Six surfaces query the same labels endpoint — single-tx confirmation,
- * approve display, typed-data display, clear-signing AddressInline, generic
- * AddressParam, and the inline batch summary. A 5-call batch to the same
- * spender used to fire ~6 redundant fetches per address per popup open;
- * this collapses them to one network roundtrip ever (then storage-backed
- * forever).
+ * Share label lookups across surfaces and cache successful results for seven days.
  *
  * Three layers:
  *   - In-memory map → instant for repeat lookups inside the same popup.

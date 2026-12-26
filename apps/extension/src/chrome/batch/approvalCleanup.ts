@@ -8,17 +8,6 @@ import {
 } from "../crossDappBatch/accountPolicy";
 import { supportsAtomicEoaApprovalCleanup } from "../approvalCleanup/accountPolicy";
 
-/** Add a reducing-authority call only to a pinned, atomic local or Bankr batch. */
-export async function handleAppendApprovalRevokeToPendingBatch(
-  bundleId: string,
-  tokenAddress: unknown,
-  spender: unknown,
-): Promise<{ success: boolean; error?: string; alreadyPresent?: boolean }> {
-  return handleAppendApprovalRevokesToPendingBatch(bundleId, [
-    { tokenAddress, spender },
-  ]);
-}
-
 /** Add multiple reducing-authority calls through one pinned batch edit. */
 export async function handleAppendApprovalRevokesToPendingBatch(
   bundleId: string,

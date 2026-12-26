@@ -1,16 +1,19 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 import { usePublicClient } from "wagmi";
 import { parseEther } from "viem";
 import {
   getBestQuote,
   getQuote,
   getQuoteViaBnkrw,
-  type SwapDirection,
-  type RoutePreference,
-  type WchanQuote,
-} from "../../../lib/wchan-swap";
+} from "@walletchan/wchan-swap";
+import { CHAIN_RPC_URLS } from "../../wagmiConfig";
+import type {
+  SwapDirection,
+  RoutePreference,
+  WchanQuote,
+} from "@walletchan/wchan-swap";
 
 const DEBOUNCE_MS = 500;
 
@@ -23,19 +26,20 @@ interface UseSwapQuoteParams {
 }
 
 function fetchQuote(
-  client: unknown,
   chainId: number,
   direction: SwapDirection,
   amountIn: bigint,
   routePreference: RoutePreference
 ): Promise<WchanQuote> {
+  const rpcUrl = CHAIN_RPC_URLS[chainId];
+  if (!rpcUrl) throw new Error(`No RPC URL for chain ${chainId}`);
   switch (routePreference) {
     case "direct":
-      return getQuote(client, chainId, direction, amountIn);
+      return getQuote(rpcUrl, chainId, direction, amountIn);
     case "via-bnkrw":
-      return getQuoteViaBnkrw(client, chainId, direction, amountIn);
+      return getQuoteViaBnkrw(rpcUrl, chainId, direction, amountIn);
     default:
-      return getBestQuote(client, chainId, direction, amountIn);
+      return getBestQuote(rpcUrl, chainId, direction, amountIn);
   }
 }
 
@@ -80,7 +84,6 @@ export function useSwapQuote({
     const timer = setTimeout(async () => {
       try {
         const result = await fetchQuote(
-          client,
           chainId,
           direction,
           parsed,
@@ -107,35 +110,5 @@ export function useSwapQuote({
     };
   }, [client, chainId, direction, amount, enabled, routePreference]);
 
-  const refetch = useCallback(async () => {
-    if (!client || !amount || !enabled) return null;
-    let parsed: bigint;
-    try {
-      parsed = parseEther(amount);
-    } catch {
-      return null;
-    }
-    if (parsed <= 0n) return null;
-
-    setIsLoading(true);
-    setError(null);
-    try {
-      const result = await fetchQuote(
-        client,
-        chainId,
-        direction,
-        parsed,
-        routePreference
-      );
-      setQuote(result);
-      setIsLoading(false);
-      return result;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Quote failed");
-      setIsLoading(false);
-      return null;
-    }
-  }, [client, chainId, direction, amount, enabled, routePreference]);
-
-  return { quote, isLoading, error, refetch };
+  return { quote, isLoading, error };
 }

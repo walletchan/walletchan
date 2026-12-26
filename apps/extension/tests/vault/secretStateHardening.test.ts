@@ -1,29 +1,12 @@
+import { selectClonedValues } from "../helpers/storageSelectors";
 import assert from "node:assert/strict";
-import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
-import { createServer, type ViteDevServer } from "vite";
+import type { ViteDevServer } from "vite";
+import { createVaultTestServer } from "../helpers/vaultTestServer";
 
 type StorageRecord = Record<string, unknown>;
 
 const clone = <T>(value: T): T => structuredClone(value);
-
-function selectStorageValues(
-  storage: StorageRecord,
-  keys?: string | string[] | StorageRecord | null,
-): StorageRecord {
-  if (keys == null) return clone(storage);
-  const entries =
-    typeof keys === "string"
-      ? [[keys, storage[keys]]]
-      : Array.isArray(keys)
-        ? keys.map((key) => [key, storage[key]])
-        : Object.entries(keys).map(([key, fallback]) => [
-            key,
-            storage[key] ?? fallback,
-          ]);
-  return Object.fromEntries(clone(entries));
-}
 
 test("wallet secret-state mutations fail toward encrypted orphans", async (t) => {
   const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
@@ -39,7 +22,7 @@ test("wallet secret-state mutations fail toward encrypted orphans", async (t) =>
       keys?: string | string[] | StorageRecord | null,
       callback?: (values: StorageRecord) => void,
     ) {
-      const values = selectStorageValues(storage, keys);
+      const values = selectClonedValues(storage, keys);
       if (callback) {
         callback(values);
         return;
@@ -99,41 +82,7 @@ test("wallet secret-state mutations fail toward encrypted orphans", async (t) =>
     const authTerminationModule = await import(
       "../../src/chrome/auth/sessionTermination"
     );
-    const extensionRoot = path.resolve(
-      path.dirname(fileURLToPath(import.meta.url)),
-      "../..",
-    );
-    viteServer = await createServer({
-      root: extensionRoot,
-      configFile: false,
-      server: {
-        middlewareMode: true,
-        hmr: { port: 20_000 + (process.pid % 10_000) },
-        watch: { ignored: ["**/build/**", "**/build-firefox/**"] },
-      },
-      optimizeDeps: { noDiscovery: true },
-      resolve: { alias: { "@": path.join(extensionRoot, "src") } },
-      plugins: [
-        {
-          name: "secret-state-test-gas-cycle",
-          resolveId(source, importer) {
-            if (
-              source === "./gasEstimation" &&
-              importer?.endsWith("/chrome/txHandlers.ts")
-            ) {
-              return "\0secret-state-test-gas-cycle";
-            }
-            return null;
-          },
-          load(id) {
-            if (id === "\0secret-state-test-gas-cycle") {
-              return "export const bumpGasForEip7702Auth = (gas) => gas;";
-            }
-            return null;
-          },
-        },
-      ],
-    });
+    viteServer = await createVaultTestServer();
     const txModule = await viteServer.ssrLoadModule(
       "/src/chrome/txHandlers.ts",
     );

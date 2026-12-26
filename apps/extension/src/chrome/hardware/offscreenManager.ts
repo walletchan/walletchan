@@ -15,13 +15,8 @@ export interface HardwareOffscreenManager {
   withRequest<T>(work: () => Promise<T>): Promise<T>;
 }
 
-/**
- * Owns the Ledger hardware-wallet offscreen document.
- *
- * Chrome permits one offscreen document per extension profile. Keeping request
- * accounting in one module prevents one Ledger request from closing the
- * document while another request still has an in-flight operation.
- */
+// Ledger and GridPlus share one Chrome offscreen document per profile.
+// Keep it open until all hardware requests finish.
 export function createHardwareOffscreenManager(
   dependencies: HardwareOffscreenManagerDependencies,
   idleMs = HARDWARE_OFFSCREEN_IDLE_MS,
@@ -89,9 +84,6 @@ const hardwareOffscreenManager = createHardwareOffscreenManager({
       .filter((url): url is string => typeof url === "string");
   },
   createOffscreenDocument: async (path) => {
-    if (!chrome.offscreen) {
-      throw new Error("Hardware wallets require Chrome 124 or newer.");
-    }
     await chrome.offscreen.createDocument({
       url: path,
       reasons: [

@@ -44,6 +44,17 @@ export function makeStorageArea(
   schedule: (callback: () => void) => void,
   onThemeChange?: (theme: string) => void,
 ) {
+  const remove = (keys: string | string[], callback?: () => void) => {
+    const changes: Record<string, chrome.storage.StorageChange> = {};
+    for (const key of Array.isArray(keys) ? keys : [keys]) {
+      const oldValue = environment.storage[area][key];
+      delete environment.storage[area][key];
+      changes[key] = { oldValue, newValue: undefined };
+    }
+    for (const listener of listeners) listener(changes, area);
+    if (callback) schedule(callback);
+    return Promise.resolve();
+  };
   return {
     get: (
       keys?: string | string[] | PreviewStorageRecord | null,
@@ -73,26 +84,7 @@ export function makeStorageArea(
       if (callback) schedule(callback);
       return Promise.resolve();
     },
-    remove: (keys: string | string[], callback?: () => void) => {
-      const changes: Record<string, chrome.storage.StorageChange> = {};
-      for (const key of Array.isArray(keys) ? keys : [keys]) {
-        const oldValue = environment.storage[area][key];
-        delete environment.storage[area][key];
-        changes[key] = { oldValue, newValue: undefined };
-      }
-      for (const listener of listeners) listener(changes, area);
-      if (callback) schedule(callback);
-      return Promise.resolve();
-    },
-    clear: (callback?: () => void) => {
-      const changes: Record<string, chrome.storage.StorageChange> = {};
-      for (const key of Object.keys(environment.storage[area])) {
-        changes[key] = { oldValue: environment.storage[area][key], newValue: undefined };
-        delete environment.storage[area][key];
-      }
-      for (const listener of listeners) listener(changes, area);
-      if (callback) schedule(callback);
-      return Promise.resolve();
-    },
+    remove,
+    clear: (callback?: () => void) => remove(Object.keys(environment.storage[area]), callback),
   };
 }

@@ -22,12 +22,9 @@ import {
   Button,
   Spinner,
   Collapse,
-  Box,
 } from "@chakra-ui/react";
 import {
   CheckCircleIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
   EditIcon,
 } from "@chakra-ui/icons";
 import {
@@ -52,7 +49,6 @@ import {
 type Address = `0x${string}`;
 
 interface DelegationStatus {
-  loading: boolean;
   delegate: Address | null;
   source: "onchain" | "default" | "none" | null;
   onchainDelegate: Address | null;
@@ -83,7 +79,6 @@ function fetchStatus(
       ) => {
         if (!res || !res.success) {
           resolve({
-            loading: false,
             delegate: null,
             source: null,
             onchainDelegate: null,
@@ -94,7 +89,6 @@ function fetchStatus(
           return;
         }
         resolve({
-          loading: false,
           delegate: res.delegate,
           source: res.source,
           onchainDelegate: res.onchainDelegate,
@@ -143,7 +137,6 @@ interface Props {
   accountId: string;
   resolvedName: string | null;
   resolvedAvatar: string | null;
-  standalone?: boolean;
 }
 
 export default function SmartAccountSection({
@@ -151,24 +144,10 @@ export default function SmartAccountSection({
   accountId,
   resolvedName,
   resolvedAvatar,
-  standalone = false,
 }: Props) {
   const { networksInfo } = useNetworks();
   const [statuses, setStatuses] = useState<Record<number, DelegationStatus>>({});
   const [editingChain, setEditingChain] = useState<number | null>(null);
-  // Collapsed by default — most users won't touch this. The header row stays
-  // visible so they know the feature exists, and the chain list expands on tap.
-  const [isExpanded, setIsExpanded] = useState(standalone);
-
-  // Verified built-in 7702 chains are always in the table. Every non-hidden
-  // chain in the user's networksInfo joins them (covers custom EVM chains).
-  // We also keep any chain with a stored customDelegate that's no longer in
-  // networksInfo, so the user can still revoke leftovers. The list is
-  // derived once per change rather than per status refresh so the fetch
-  // effect doesn't oscillate when statuses arrive.
-  // Map of chainId → display name for every chain in networksInfo (covers
-  // custom EVM chains the user added; built-in chains fall back through
-  // CHAIN_REGISTRY at render). Built once per networksInfo change.
   const chainNameById = useMemo(() => {
     const map = new Map<number, string>();
     for (const c of getResolvedChains(networksInfo)) {
@@ -192,13 +171,8 @@ export default function SmartAccountSection({
     return Array.from(set);
   }, [networkChainIds, statuses]);
 
-  // Lazy load — only fan out the per-chain status fetches when the user
-  // expands the section. Avoids the RPC fan-out on every Account Settings
-  // open when most users won't touch this. Depends on the stable
-  // `networkChainIds` (not the wider `chainIds`, which re-derives off
-  // `statuses` and would cause feedback loops) plus the built-in 7702 set.
+  // Depend on network IDs, not statuses updated by this effect.
   useEffect(() => {
-    if (!isExpanded) return;
     let cancelled = false;
     (async () => {
       const initialIds = Array.from(
@@ -223,52 +197,12 @@ export default function SmartAccountSection({
     return () => {
       cancelled = true;
     };
-  }, [accountId, isExpanded, networkChainIds]);
+  }, [accountId, networkChainIds]);
 
   return (
     <VStack spacing={2} align="stretch">
-      {!standalone && (
-        <Box
-          as="button"
-          type="button"
-          onClick={() => setIsExpanded((v) => !v)}
-          textAlign="left"
-          w="full"
-          cursor="pointer"
-          aria-expanded={isExpanded}
-          _hover={{ "& > .chevron": { color: "text.primary" } }}
-        >
-          <HStack spacing={1} align="center">
-            {isExpanded ? (
-              <ChevronDownIcon
-                className="chevron"
-                boxSize="14px"
-                color="text.tertiary"
-              />
-            ) : (
-              <ChevronRightIcon
-                className="chevron"
-                boxSize="14px"
-                color="text.tertiary"
-              />
-            )}
-            <Text fontSize="2xs" fontWeight="600" color="text.tertiary">
-              Smart Account (EIP-7702)
-            </Text>
-          </HStack>
-        </Box>
-      )}
-
-      <Collapse in={isExpanded} animateOpacity unmountOnExit>
+      <Collapse in animateOpacity unmountOnExit>
         <VStack spacing={2} align="stretch">
-          {!standalone && (
-            <Text fontSize="2xs" color="text.secondary" lineHeight="short">
-              Delegate to a smart contract so your account can execute atomic
-              batches. Configure once per chain; subsequent batches reuse it
-              for free.
-            </Text>
-          )}
-
           <ListSurface>
             {chainIds.map((chainId) => {
               const status = statuses[chainId];
@@ -294,7 +228,7 @@ export default function SmartAccountSection({
                   </ListItemMedia>
                   <ListItemContent>
                     <ListItemTitle>{displayName}</ListItemTitle>
-                    {status?.loading || !status ? (
+                    {!status ? (
                       <Spinner size="xs" alignSelf="flex-start" />
                     ) : (
                       <VStack spacing={0} align="flex-start" minW={0}>
@@ -334,7 +268,7 @@ export default function SmartAccountSection({
                       variant="secondary"
                       leftIcon={<EditIcon boxSize={3.5} />}
                       onClick={() => setEditingChain(chainId)}
-                      isDisabled={!status || status.loading}
+                      isDisabled={!status}
                     >
                       Edit
                     </Button>

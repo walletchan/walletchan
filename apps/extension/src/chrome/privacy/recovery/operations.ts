@@ -112,6 +112,14 @@ function normalizePhrase(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
+function assertRecoveryAuthorization(expectedEpoch: string): void {
+  try {
+    assertCurrentMasterAuthorization(expectedEpoch);
+  } catch {
+    throw new PrivacyRecoveryError("auth-required");
+  }
+}
+
 async function requireExplicitMaster(
   password: string,
   dependencies: Dependencies,
@@ -131,11 +139,7 @@ async function requireExplicitMaster(
   if (!(await dependencies.verifyMasterPassword(password))) {
     throw new PrivacyRecoveryError("auth-required");
   }
-  try {
-    assertCurrentMasterAuthorization(expectedEpoch);
-  } catch {
-    throw new PrivacyRecoveryError("auth-required");
-  }
+  assertRecoveryAuthorization(expectedEpoch);
   return expectedEpoch;
 }
 
@@ -175,11 +179,7 @@ async function ensureMasterWrapper(
     revision: record.revision + 1,
     masterWrappedKey: await encryptVaultKey(unlocked.keyBytes, password),
   };
-  try {
-    assertCurrentMasterAuthorization(expectedEpoch);
-  } catch {
-    throw new PrivacyRecoveryError("auth-required");
-  }
+  assertRecoveryAuthorization(expectedEpoch);
   await savePrivacyVault(next);
   return next;
 }
@@ -219,11 +219,7 @@ export async function revealPrivacyRecovery(
   const expectedEpoch = await requireExplicitMaster(password, dependencies);
 
   return withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {
-    try {
-      assertCurrentMasterAuthorization(expectedEpoch);
-    } catch {
-      throw new PrivacyRecoveryError("auth-required");
-    }
+    assertRecoveryAuthorization(expectedEpoch);
     const stored = await readPrivacyVault();
     if (stored.status === "missing") {
       throw new PrivacyRecoveryError("recovery-missing");
@@ -248,11 +244,7 @@ export async function revealPrivacyRecovery(
         current.keyId,
         current.recovery!,
       );
-      try {
-        assertCurrentMasterAuthorization(expectedEpoch);
-      } catch {
-        throw new PrivacyRecoveryError("auth-required");
-      }
+      assertRecoveryAuthorization(expectedEpoch);
       if (!phrase) throw new PrivacyRecoveryError("recovery-unavailable");
       const revealId = await markPrivacyRecoveryBackedUp(current.keyId, current.revision, "reveal");
       return { phrase, hasMasterRecovery: true, revealId };
@@ -317,11 +309,7 @@ export async function restorePrivacyRecovery(
   );
 
   return withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {
-    try {
-      assertCurrentMasterAuthorization(expectedEpoch);
-    } catch {
-      throw new PrivacyRecoveryError("auth-required");
-    }
+    assertRecoveryAuthorization(expectedEpoch);
     const stored = await readPrivacyVault();
     if (stored.status === "invalid") {
       throw new PrivacyRecoveryError("recovery-unavailable");

@@ -3,8 +3,6 @@ const PAYMASTER_TOKEN_COLLECTION_FAILURE =
 
 export const INSUFFICIENT_REMAINING_FEE_TOKEN_ERROR =
   "Not enough tokens left for gas. Reduce the amount or change gas token.";
-export const INSUFFICIENT_REMAINING_USDC_ERROR =
-  INSUFFICIENT_REMAINING_FEE_TOKEN_ERROR;
 
 /** Keep provider diagnostics out of the confirmation UI when recovery is known. */
 export function getFeePaymentProviderErrorMessage(

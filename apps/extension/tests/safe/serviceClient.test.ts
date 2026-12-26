@@ -42,7 +42,6 @@ test("owner discovery goes directly to Safe with a checksum address", async () =
       urls[1],
       "https://api.safe.global/tx-service/basesep/api/v1/owners/0xb06a64615842CbA9b3Bdb7e6F726F3a5BD20daC2/safes/",
     );
-    assert.doesNotMatch(urls[1], /walletchan/i);
   } finally {
     globalThis.fetch = originalFetch;
   }

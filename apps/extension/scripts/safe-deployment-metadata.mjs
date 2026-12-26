@@ -12,6 +12,13 @@ const outputPath = path.resolve(
   "../src/chrome/safe/deploymentMetadata.generated.json",
 );
 
+const safeArtifacts = {
+  singleton: "safe",
+  l2Singleton: "safe_l2",
+  multiSend: "multi_send",
+  fallbackHandler: "compatibility_fallback_handler",
+};
+
 const artifactsByVersion = {
   "1.3.0": {
     singleton: "gnosis_safe",
@@ -19,18 +26,8 @@ const artifactsByVersion = {
     multiSend: "multi_send",
     fallbackHandler: "compatibility_fallback_handler",
   },
-  "1.4.1": {
-    singleton: "safe",
-    l2Singleton: "safe_l2",
-    multiSend: "multi_send",
-    fallbackHandler: "compatibility_fallback_handler",
-  },
-  "1.5.0": {
-    singleton: "safe",
-    l2Singleton: "safe_l2",
-    multiSend: "multi_send",
-    fallbackHandler: "compatibility_fallback_handler",
-  },
+  "1.4.1": safeArtifacts,
+  "1.5.0": safeArtifacts,
 };
 
 const manifest = {

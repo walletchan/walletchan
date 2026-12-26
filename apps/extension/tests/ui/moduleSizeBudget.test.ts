@@ -1,5 +1,6 @@
+import { collectSourceFiles, type SourceFile } from "./sourceFiles";
 import assert from "node:assert/strict";
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const DEFAULT_MAXIMUM_LINES = 400;
@@ -11,60 +12,32 @@ const sourceUrl = new URL("../../src/", import.meta.url);
 const transitionalBudgets: Record<string, number> = {
   // Safe adds account-aware provider routing and fail-closed surface dispatch;
   // presentation remains extracted to app/SafeAppSurfaces.tsx.
-  "App.tsx": 3_640,
-  "components/AccountSettings.tsx": 1_170,
-  "components/AddAccount.tsx": 813,
-  "components/BatchCallsList.tsx": 839,
-  "components/CalldataDecoder.tsx": 468,
-  "components/DelegatedPermissionsSection.tsx": 424,
-  "components/ERC20ApproveDisplay.tsx": 807,
-  "components/EditDelegateScreen.tsx": 586,
-  "components/Erc7715PermissionConfirmation/Erc7715PermissionEditableControls.tsx": 907,
-  "components/GasEstimateDisplay.tsx": 791,
-  "components/MultiTxGasEstimateDisplay.tsx": 1_443,
-  "components/PortfolioTabs.tsx": 630,
-  "components/ScreenTransition.tsx": 548,
-  "components/SeedAddressPicker.tsx": 590,
-  "components/SeedPhraseSetup.tsx": 615,
-  "components/Settings/AddChain.tsx": 550,
-  "components/Settings/Chains.tsx": 478,
+  "App.tsx": 3_480,
+  "components/AccountSettings.tsx": 934,
+  "components/AddAccount.tsx": 679,
+  "components/BatchCallsList.tsx": 799,
+  "components/CalldataDecoder.tsx": 460,
+  "components/ERC20ApproveDisplay.tsx": 670,
+  "components/EditDelegateScreen.tsx": 560,
+  "components/Erc7715PermissionConfirmation/Erc7715PermissionEditableControls.tsx": 778,
+  "components/GasEstimateDisplay.tsx": 759,
+  "components/MultiTxGasEstimateDisplay.tsx": 1_397,
+  "components/PortfolioTabs.tsx": 535,
+  "components/ScreenTransition.tsx": 489,
+  "components/SeedAddressPicker.tsx": 545,
+  "components/SeedPhraseSetup.tsx": 590,
+  "components/Settings/AddChain.tsx": 498,
+  "components/Settings/Chains.tsx": 453,
   "components/Settings/EnsBrowsingSettings.tsx": 666,
-  "components/Swap/BridgeChainTokenModal.tsx": 709,
-  "components/Swap/SwapConfirmation.tsx": 699,
+  "components/Swap/BridgeChainTokenModal.tsx": 582,
+  "components/Swap/SwapConfirmation.tsx": 674,
   "components/UnlockScreen.tsx": 440,
   "components/shared/PrivateKeyInput.tsx": 405,
-  "hooks/useErc20InlineSummary.ts": 451,
-  "pages/EnsSetupKubo.tsx": 468,
-  "preview/PreviewScreens.tsx": 752,
-  "preview/fixtures.ts": 731,
-  "preview/previewChrome.ts": 1_212,
-  "theme/recipes/actions.ts": 419,
+  "pages/EnsSetupKubo.tsx": 467,
+  "preview/PreviewScreens.tsx": 730,
+  "preview/fixtures.ts": 672,
+  "preview/previewChrome.ts": 1_207,
 };
-
-type SourceFile = {
-  path: string;
-  url: URL;
-};
-
-async function collectSourceFiles(
-  directory: URL,
-  relativeDirectory: string,
-): Promise<SourceFile[]> {
-  const entries = await readdir(directory, { withFileTypes: true });
-  const nested = await Promise.all(
-    entries.map(async (entry): Promise<SourceFile[]> => {
-      const relativePath = `${relativeDirectory}/${entry.name}`;
-      if (entry.isDirectory()) {
-        return collectSourceFiles(new URL(`${entry.name}/`, directory), relativePath);
-      }
-      if (entry.isFile() && /\.(?:ts|tsx)$/.test(entry.name)) {
-        return [{ path: relativePath, url: new URL(entry.name, directory) }];
-      }
-      return [];
-    }),
-  );
-  return nested.flat();
-}
 
 async function getRendererSourceFiles(): Promise<SourceFile[]> {
   const directories = [

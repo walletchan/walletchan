@@ -21,19 +21,16 @@ import {
 } from "../../src/chrome/safe/proposalNonce";
 import { reconcileSafeProposalNonceQueue } from "../../src/chrome/safe/proposalNonceReconciliation";
 import { startSafeProposalRejection } from "../../src/chrome/safe/proposalRejection";
-import { buildSafeTransaction } from "../../src/chrome/safe/transactionBuilder";
+import { proposalAt, safeAddress, target } from "./proposalFixture";
 import { parseApproveCalldata } from "../../src/lib/erc20Approve";
 import type {
   SafeAccountRecord,
-  SafeProposalRecord,
 } from "../../src/chrome/safe/types";
 import { installNativeSessionStorage } from "../session/testStorage";
 
 const installed: Array<ReturnType<typeof installNativeSessionStorage>> = [];
 afterEach(() => installed.pop()?.restore());
 
-const safeAddress = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as const;
-const target = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" as const;
 const token = "0xcccccccccccccccccccccccccccccccccccccccc" as const;
 const spender = "0xdddddddddddddddddddddddddddddddddddddddd" as const;
 const tokenTwo = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" as const;
@@ -64,56 +61,17 @@ const safeRecord: SafeAccountRecord = {
   },
 };
 
-function proposalAt(
-  nonce: bigint,
-  state: SafeProposalRecord["state"] = "draft",
-  callTarget = target,
-): SafeProposalRecord {
-  const built = buildSafeTransaction({
-    chainId: 8453,
-    safeAddress,
-    safeVersion: "1.4.1",
-    nonce,
-    calls: [{ to: callTarget, value: "0", data: "0x", operation: 0 }],
-  });
-  return {
-    version: 1,
-    id: `8453:${safeAddress}:${built.safeTxHash}`,
-    chainId: 8453,
-    safeAccountId: "safe-account",
-    safeAddress,
-    safeTxHash: built.safeTxHash,
-    safeVersion: "1.4.1",
-    safeConfigEpoch: `0x${"12".repeat(32)}`,
-    verifiedAtBlock: "12",
-    calls: built.calls,
-    transaction: built.transaction,
-    state,
-    confirmations: [],
-    route: { kind: "wallet" },
-    createdAt: 1,
-    updatedAt: 1,
-    error: state === "blocked"
-      ? `Future Safe nonce ${nonce}; executable nonce is 4`
-      : undefined,
-  };
-}
-
 test("automatic Safe requests reserve sequential nonces under one storage lock", async () => {
   installed.push(installNativeSessionStorage({
     local: { safeAccounts: { version: 1, records: [safeRecord] } },
   }));
   const calls = [{ to: target, value: "0", data: "0x" as const, operation: 0 as const }];
-  const created = await Promise.all([
+  const create = () =>
     createReviewedSafeProposal(
       { safeAccountId: "safe-account", chainId: 8453, calls },
       { readSafeDraftNonce: async () => BigInt(safeRecord.chains["8453"].nonce), verifySafeOnchainState: async () => safeRecord.chains["8453"] },
-    ),
-    createReviewedSafeProposal(
-      { safeAccountId: "safe-account", chainId: 8453, calls },
-      { readSafeDraftNonce: async () => BigInt(safeRecord.chains["8453"].nonce), verifySafeOnchainState: async () => safeRecord.chains["8453"] },
-    ),
-  ]);
+    );
+  const created = await Promise.all([create(), create()]);
 
   assert.deepEqual(created.map((item) => item.transaction.nonce).sort(), [4, 5]);
   assert.equal(created.find((item) => item.transaction.nonce === 4)?.state, "draft");
@@ -149,6 +107,15 @@ test("confirmed records advance a stale cached nonce floor", () => {
   }), 5n);
 });
 
+function reconcileBaseNonce(liveNonce: `${bigint}`, threshold = 1) {
+  return reconcileSafeProposalNonceQueue({
+    safeAccountId: "safe-account",
+    chainId: 8453,
+    liveNonce,
+    threshold,
+  });
+}
+
 test("an unsigned request can explicitly move to a custom nonce and later unblock", async () => {
   installed.push(installNativeSessionStorage());
   const initial = proposalAt(4n);
@@ -159,12 +126,7 @@ test("an unsigned request can explicitly move to a custom nonce and later unbloc
   assert.equal(updated.transaction.nonce, 7);
   assert.equal(await getSafeProposal(initial.id), null);
 
-  await reconcileSafeProposalNonceQueue({
-    safeAccountId: "safe-account",
-    chainId: 8453,
-    liveNonce: "7",
-    threshold: 1,
-  });
+  await reconcileBaseNonce("7");
   assert.equal((await getSafeProposal(custom.id))?.state, "draft");
 });
 
@@ -173,20 +135,10 @@ test("a queued approvable request is replaced only if the live nonce passes it",
   const queued = proposalAt(5n);
   await createSafeProposal(queued);
 
-  await reconcileSafeProposalNonceQueue({
-    safeAccountId: "safe-account",
-    chainId: 8453,
-    liveNonce: "4",
-    threshold: 1,
-  });
+  await reconcileBaseNonce("4");
   assert.equal((await getSafeProposal(queued.id))?.state, "draft");
 
-  await reconcileSafeProposalNonceQueue({
-    safeAccountId: "safe-account",
-    chainId: 8453,
-    liveNonce: "6",
-    threshold: 1,
-  });
+  await reconcileBaseNonce("6");
   assert.equal((await getSafeProposal(queued.id))?.state, "replaced");
 });
 
@@ -216,20 +168,10 @@ test("a fully signed queued request becomes executable when its nonce is current
   };
   await createSafeProposal(queued);
 
-  await reconcileSafeProposalNonceQueue({
-    safeAccountId: "safe-account",
-    chainId: 8453,
-    liveNonce: "4",
-    threshold: 2,
-  });
+  await reconcileBaseNonce("4", 2);
   assert.equal((await getSafeProposal(queued.id))?.state, "awaitingApprovals");
 
-  await reconcileSafeProposalNonceQueue({
-    safeAccountId: "safe-account",
-    chainId: 8453,
-    liveNonce: "5",
-    threshold: 2,
-  });
+  await reconcileBaseNonce("5", 2);
   assert.equal((await getSafeProposal(queued.id))?.state, "readyToExecute");
 });
 
@@ -242,12 +184,7 @@ test("nonce reconciliation cannot replace an approval claim in progress", async 
     ownerAddress: "0x1111111111111111111111111111111111111111",
   });
 
-  await reconcileSafeProposalNonceQueue({
-    safeAccountId: "safe-account",
-    chainId: 8453,
-    liveNonce: "6",
-    threshold: 1,
-  });
+  await reconcileBaseNonce("6", 1);
   assert.equal((await getSafeProposal(queued.id))?.state, "draft");
   assert.equal(
     (await getSafeProposal(queued.id))?.effectClaim?.claimId,
@@ -281,13 +218,18 @@ test("an unsigned queued future-nonce request can be cancelled locally", async (
   });
 });
 
-test("an identical request revives a locally cancelled unsigned Safe identity", async () => {
+function setupRetry() {
   const storage = installNativeSessionStorage({
     local: { safeAccounts: { version: 1, records: [safeRecord] } },
   });
   installed.push(storage);
   const verify = { readSafeDraftNonce: async () => BigInt(safeRecord.chains["8453"].nonce), verifySafeOnchainState: async () => safeRecord.chains["8453"] };
   const calls = [{ to: target, value: "0" as const, data: "0x" as const, operation: 0 as const }];
+  return { storage, verify, calls };
+}
+
+test("an identical request revives a locally cancelled unsigned Safe identity", async () => {
+  const { storage, verify, calls } = setupRetry();
   const initial = await createReviewedSafeProposal({
     safeAccountId: "safe-account",
     chainId: 8453,
@@ -316,11 +258,7 @@ test("an identical request revives a locally cancelled unsigned Safe identity", 
 });
 
 test("concurrent identical retries after local cancellation reserve unique nonces", async () => {
-  installed.push(installNativeSessionStorage({
-    local: { safeAccounts: { version: 1, records: [safeRecord] } },
-  }));
-  const verify = { readSafeDraftNonce: async () => BigInt(safeRecord.chains["8453"].nonce), verifySafeOnchainState: async () => safeRecord.chains["8453"] };
-  const calls = [{ to: target, value: "0" as const, data: "0x" as const, operation: 0 as const }];
+  const { verify, calls } = setupRetry();
   const initial = await createReviewedSafeProposal({
     safeAccountId: "safe-account",
     chainId: 8453,

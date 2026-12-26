@@ -33,9 +33,9 @@ const productionDependencies: PopupWindowDependencies = {
 export async function focusExistingPopupWith(
   popupUrl: string,
   dependencies: PopupWindowDependencies,
+  existingWindows?: chrome.windows.Window[],
 ): Promise<boolean> {
-  const existingWindows = await dependencies.getPopups();
-  for (const window of existingWindows) {
+  for (const window of existingWindows ?? await dependencies.getPopups()) {
     if (!window.id) continue;
     const tabs = await dependencies.getTabs(window.id);
     if (tabs.some((tab) => tab.url?.startsWith(popupUrl))) {
@@ -67,15 +67,6 @@ export async function createPopupWindowWith(
   await dependencies.create(createOptions);
 }
 
-export async function openOrFocusPopupWith(
-  popupUrl: string,
-  targetWindow: chrome.windows.Window | null,
-  dependencies: PopupWindowDependencies,
-): Promise<void> {
-  if (await focusExistingPopupWith(popupUrl, dependencies)) return;
-  await createPopupWindowWith(popupUrl, targetWindow, dependencies);
-}
-
 /** Request flow preserves getAll-before-getURL ordering from the legacy path. */
 export async function openOrFocusRequestPopupWith(
   targetWindow: chrome.windows.Window | null,
@@ -83,14 +74,7 @@ export async function openOrFocusRequestPopupWith(
 ): Promise<void> {
   const existingWindows = await dependencies.getPopups();
   const popupUrl = dependencies.runtimeUrl("index.html");
-  for (const window of existingWindows) {
-    if (!window.id) continue;
-    const tabs = await dependencies.getTabs(window.id);
-    if (tabs.some((tab) => tab.url?.startsWith(popupUrl))) {
-      await dependencies.focus(window.id);
-      return;
-    }
-  }
+  if (await focusExistingPopupWith(popupUrl, dependencies, existingWindows)) return;
   await createPopupWindowWith(popupUrl, targetWindow, dependencies);
 }
 

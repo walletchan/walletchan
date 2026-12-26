@@ -83,7 +83,6 @@ export function SafeProposalActivityRow({
   chainName,
   nativeSymbol,
   nativeDecimals,
-  threshold,
   addressLabels,
   originDisplay,
   onOpen,
@@ -92,7 +91,6 @@ export function SafeProposalActivityRow({
   chainName: string;
   nativeSymbol?: string;
   nativeDecimals?: number;
-  threshold?: number;
   addressLabels: ReadonlyMap<string, string>;
   originDisplay: DappOriginDisplay;
   onOpen: () => void;
@@ -104,7 +102,6 @@ export function SafeProposalActivityRow({
   const presentation = getSafeProposalPresentation(proposal, {
     nativeSymbol,
     nativeDecimals,
-    threshold,
     addressLabels,
     decodedFunctionNames,
   });

@@ -174,121 +174,30 @@ export function Features() {
 
           {/* Chain Icons */}
           <HStack spacing={{ base: 3, md: 4 }} flexWrap="wrap" justify="center">
-            <Box
-              bg="white"
-              border="3px solid"
-              borderColor="#0035A0"
-              boxShadow="3px 3px 0px 0px #0035A0"
-              px={4}
-              py={2}
-            >
-              <HStack spacing={2}>
-                <Image src="/images/base.svg" alt="Base" w="24px" h="24px" />
-                <Text
-                  fontWeight="bold"
-                  fontSize="sm"
-                  color="bauhaus.foreground"
-                >
-                  Base
-                </Text>
-              </HStack>
-            </Box>
-            <Box
-              bg="white"
-              border="3px solid"
-              borderColor="#3B4C8C"
-              boxShadow="3px 3px 0px 0px #3B4C8C"
-              px={4}
-              py={2}
-            >
-              <HStack spacing={2}>
-                <Image
-                  src="/images/ethereum.svg"
-                  alt="Ethereum"
-                  w="24px"
-                  h="24px"
-                />
-                <Text
-                  fontWeight="bold"
-                  fontSize="sm"
-                  color="bauhaus.foreground"
-                >
-                  Ethereum
-                </Text>
-              </HStack>
-            </Box>
-            <Box
-              bg="white"
-              border="3px solid"
-              borderColor="#19191A"
-              boxShadow="3px 3px 0px 0px #19191A"
-              px={4}
-              py={2}
-            >
-              <HStack spacing={2}>
-                <Image
-                  src="/images/megaeth.svg"
-                  alt="MegaETH"
-                  w="24px"
-                  h="24px"
-                />
-                <Text
-                  fontWeight="bold"
-                  fontSize="sm"
-                  color="bauhaus.foreground"
-                >
-                  MegaETH
-                </Text>
-              </HStack>
-            </Box>
-            <Box
-              bg="white"
-              border="3px solid"
-              borderColor="#5C2D91"
-              boxShadow="3px 3px 0px 0px #5C2D91"
-              px={4}
-              py={2}
-            >
-              <HStack spacing={2}>
-                <Image
-                  src="/images/polygon.svg"
-                  alt="Polygon"
-                  w="24px"
-                  h="24px"
-                />
-                <Text
-                  fontWeight="bold"
-                  fontSize="sm"
-                  color="bauhaus.foreground"
-                >
-                  Polygon
-                </Text>
-              </HStack>
-            </Box>
-            <Box
-              bg="white"
-              border="3px solid"
-              borderColor="#B80058"
-              boxShadow="3px 3px 0px 0px #B80058"
-              px={4}
-              py={2}
-            >
-              <HStack spacing={2}>
-                <Image
-                  src="/images/unichain.svg"
-                  alt="Unichain"
-                  w="24px"
-                  h="24px"
-                />
-                <Text
-                  fontWeight="bold"
-                  fontSize="sm"
-                  color="bauhaus.foreground"
-                >
-                  Unichain
-                </Text>
-              </HStack>
-            </Box>
+            {[
+              ["Base", "#0035A0"],
+              ["Ethereum", "#3B4C8C"],
+              ["MegaETH", "#19191A"],
+              ["Polygon", "#5C2D91"],
+              ["Unichain", "#B80058"],
+            ].map(([name, color]) => (
+              <Box
+                key={name}
+                bg="white"
+                border="3px solid"
+                borderColor={color}
+                boxShadow={`3px 3px 0px 0px ${color}`}
+                px={4}
+                py={2}
+              >
+                <HStack spacing={2}>
+                  <Image src={`/images/${name.toLowerCase()}.svg`} alt={name} w="24px" h="24px" />
+                  <Text fontWeight="bold" fontSize="sm" color="bauhaus.foreground">
+                    {name}
+                  </Text>
+                </HStack>
+              </Box>
+            ))}
           </HStack>
 
           {/* Features Grid */}

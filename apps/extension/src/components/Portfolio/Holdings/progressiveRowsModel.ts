@@ -26,12 +26,7 @@ export function getProgressiveHoldingsRows({
       : [];
   remaining -= visibleLowValueRows.length;
 
-  const precedingRowsComplete =
-    visiblePrimaryRows.length === primaryRows.length &&
-    (!includeLowValueRows || visibleLowValueRows.length === lowValueRows.length);
-  const visiblePositions = precedingRowsComplete
-    ? positions.slice(0, Math.max(0, remaining))
-    : [];
+  const visiblePositions = positions.slice(0, Math.max(0, remaining));
   const totalVisibleCandidates =
     primaryRows.length +
     (includeLowValueRows ? lowValueRows.length : 0) +

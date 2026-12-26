@@ -116,9 +116,6 @@ export async function handleConfirmTransaction(
         error: "Transaction submission was interrupted. Its outcome is unknown; check activity before retrying.",
       };
     }
-    if (error instanceof BankrApiError) {
-      return { success: false, error: error.message };
-    }
     return {
       success: false,
       error: error instanceof Error ? error.message : "Unknown error",

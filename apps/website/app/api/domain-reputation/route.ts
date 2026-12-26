@@ -1,3 +1,4 @@
+import { clientKey } from "../clientKey";
 import { readTextBounded } from "../../../lib/readTextBounded";
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -19,14 +20,6 @@ function jsonError(error: string, status: number) {
   return NextResponse.json(
     { error },
     { status, headers: { "cache-control": "no-store" } },
-  );
-}
-
-function clientKey(request: NextRequest): string {
-  return (
-    request.headers.get("x-vercel-forwarded-for") ||
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "unknown"
   );
 }
 

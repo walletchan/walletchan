@@ -1,56 +1,21 @@
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
-import { spawn } from "node:child_process";
-import { chromium } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
-import { createPublicClient, http } from "viem";
 import { CHAIN_REGISTRY } from "../src/constants/chainRegistry";
-import { completeQaOnboarding } from "./extension-onboarding-qa-support";
+import { writeFile } from "node:fs/promises";
+import { withBunkerQa } from "./bunker-qa-support";
 
-const port = 20400 + process.pid % 1000, rpc = `http://127.0.0.1:${port}`;
-const node = spawn("anvil", ["--port", String(port), "--host", "127.0.0.1", "--chain-id", "11155111", "--silent"], { stdio: "ignore" });
-const client = createPublicClient({ cacheTime: 0, transport: http(rpc, { retryCount: 0 }) });
-// Disposable compatibility proxy: never touches the user's configured browser/profile.
-const proxyRpc = `http://127.0.0.1:${port + 1000}`;
 let failProbe = false;
-const proxy = createServer(async (req, res) => {
-  try {
-    const chunks: Buffer[] = [];
-    for await (const chunk of req) chunks.push(Buffer.from(chunk));
-    const body = Buffer.concat(chunks).toString();
-    const request = JSON.parse(body);
+await withBunkerQa({
+  out: "/tmp/bunker-setup-qa",
+  registration: "worker",
+  skipCaptureWithCode: true,
+  intercept(request) {
     if (failProbe && request.method === "eth_chainId") {
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ jsonrpc: "2.0", id: request.id, error: { code: -32000, message: "Disposable unavailable-network fixture" } }));
-      return;
+      return { status: 200, code: -32000, message: "Disposable unavailable-network fixture" };
     }
-    const upstream = await fetch(rpc, { method: "POST", headers: { "content-type": "application/json" }, body });
-    res.writeHead(upstream.status, { "content-type": "application/json" });
-    res.end(await upstream.text());
-  } catch { res.writeHead(503); res.end(); }
-});
-await new Promise<void>((resolve) => proxy.listen(port + 1000, "127.0.0.1", resolve));
-const profile = await mkdtemp(path.join(os.tmpdir(), "bunker-execution-"));
-const out = "/tmp/bunker-setup-qa"; await mkdir(out, { recursive: true });
-const build = path.resolve(process.env.BUNKER_QA_BUILD ?? "build"), errors: string[] = [];
-const context = await chromium.launchPersistentContext(profile, { channel: "chromium", headless: true, viewport: { width: 420, height: 800 },
-  args: [`--disable-extensions-except=${build}`, `--load-extension=${build}`, "--disable-background-timer-throttling", "--disable-renderer-backgrounding"] });
-context.on("page", (page) => page.on("pageerror", (e) => errors.push(e.message)));
-try {
-  let ready = false;
-  for (let i = 0; i < 50; i++) { try { await client.getChainId(); ready = true; break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
-  assert.ok(ready);
-  for (const name of ["factory", "singleton", "multiSend", "Safe4337Module", "SafeModuleSetup", "EntryPoint"]) {
-    const fixture = JSON.parse(await readFile(new URL(`../tests/safeBunker/fixtures/${name}.json`, import.meta.url), "utf8"));
-    await client.request({ method: "anvil_setCode" as any, params: [fixture.address, fixture.runtime] as any });
-  }
-  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
-  const extensionId = new URL(worker.url()).host, page = await context.newPage();
-  await page.goto(`chrome-extension://${extensionId}/onboarding.html`);
-  await completeQaOnboarding(page, { wallet: "privateKey", password: "bunker-qa-synthetic-master", privateKey: "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80", bankrApiKey: "unused-synthetic" });
+  },
+}, async (fixture) => {
+  const { context, page, client, extensionId, proxyRpc, out, errors } = fixture;
   for (const extra of context.pages()) if (extra !== page) await extra.close();
   await page.evaluate(async ({ rpc, CHAINS }) => {
     const { networksInfo = {} } = await chrome.storage.sync.get("networksInfo");
@@ -153,8 +118,4 @@ try {
   assert.equal(restored.view.recovering, false);
   assert.deepEqual(errors, []);
   await writeFile(`${out}/summary.json`, JSON.stringify({ sharedSourceZeroEoaAndDerive: "pass", normalBackup: "pass", themesAndNarrowScreens: "pass", deploymentAndActivity: "pass", addExistingNoTransaction: "pass", errors }, null, 2));
-} catch (error) {
-  const failed = context.pages().find((page) => page.url().includes("/index.html"));
-  if (failed && await failed.locator("code").count() === 0) { await failed.screenshot({ path: `${out}/failure.png`, fullPage: true }); await writeFile(`${out}/failure.txt`, await failed.locator("body").innerText()); }
-  throw error;
-} finally { await context.close(); proxy.closeAllConnections(); await new Promise<void>(resolve => proxy.close(() => resolve())); node.kill("SIGTERM"); await rm(profile, { recursive: true, force: true }); }
+});

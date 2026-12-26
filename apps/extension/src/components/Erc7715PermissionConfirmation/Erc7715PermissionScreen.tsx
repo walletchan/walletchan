@@ -1,5 +1,5 @@
-import { type ReactNode, useRef } from "react";
-import { Flex, Text, usePrefersReducedMotion, VStack } from "@chakra-ui/react";
+import type { ReactNode } from "react";
+import { Flex, Text, VStack } from "@chakra-ui/react";
 
 import { RequestChainContext } from "@/components/RequestConfirmation/EstimatedChangesHeading";
 import { QueueNavigation } from "@/components/RequestConfirmation/QueueNavigation";
@@ -55,20 +55,6 @@ export function Erc7715PermissionScreen({
   confirmAction,
   rejectAction,
 }: Erc7715PermissionScreenProps) {
-  const disclosureRef = useRef<HTMLDetailsElement>(null);
-  const prefersReducedMotion = usePrefersReducedMotion();
-
-  const handleAdvancedOpenChange = (open: boolean) => {
-    if (!open) return;
-    requestAnimationFrame(() => {
-      if (!disclosureRef.current?.open) return;
-      disclosureRef.current.scrollIntoView({
-        behavior: prefersReducedMotion ? "auto" : "smooth",
-        block: "start",
-      });
-    });
-  };
-
   return (
     <ConfirmationScreen
       title="Permission request"
@@ -110,9 +96,8 @@ export function Erc7715PermissionScreen({
       }
       advancedDetails={
         <InlineDisclosure
-          ref={disclosureRef}
+          autoScrollOnOpen
           label="Advanced details"
-          onOpenChange={handleAdvancedOpenChange}
         >
           <VStack align="stretch" spacing={4} pt={2}>
             {advancedDetails}

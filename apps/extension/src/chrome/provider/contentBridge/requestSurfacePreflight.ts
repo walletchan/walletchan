@@ -1,5 +1,6 @@
+import { providerTransaction } from "./transport";
 import { validateExternalProviderMessage } from "../messageValidation";
-import { isEvmAddress } from "../primitives";
+import { addressMatchesActive, isEvmAddress } from "../primitives";
 import { batchPassesSurfacePreflight } from "./requestSurfaceBatchPreflight";
 import { permissionPassesSurfacePreflight } from "./requestSurfacePermissionPreflight";
 import { signaturePassesSurfacePreflight } from "./requestSurfaceSignaturePreflight";
@@ -15,13 +16,6 @@ export type ProviderRequestPreflightState = {
 
 function isRecord(value: unknown): value is Record<string, any> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function addressMatchesActive(value: unknown, activeAddress: string): boolean {
-  return (
-    typeof value === "string" &&
-    value.toLowerCase() === activeAddress.toLowerCase()
-  );
 }
 
 function hasValidAccountBinding(
@@ -94,23 +88,11 @@ function runtimeValidationEnvelope(
   }
 
   if (type === "i_sendTransaction") {
-    const { id, from, to, data, value, gas, gasPrice, maxFeePerGas, maxPriorityFeePerGas } =
-      message;
     return {
       type: "sendTransaction",
-      txId: id,
+      txId: message.id,
       providerChainId: chainId,
-      tx: {
-        from,
-        to,
-        data,
-        value,
-        chainId: message.chainId,
-        ...(gas ? { gas } : {}),
-        ...(gasPrice ? { gasPrice } : {}),
-        ...(maxFeePerGas ? { maxFeePerGas } : {}),
-        ...(maxPriorityFeePerGas ? { maxPriorityFeePerGas } : {}),
-      },
+      tx: providerTransaction(message),
     };
   }
 

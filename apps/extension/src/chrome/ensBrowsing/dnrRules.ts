@@ -123,11 +123,6 @@ async function updateBypass(
   });
 }
 
-export async function hasEthRedirectRule(): Promise<boolean> {
-  const rules = await chrome.declarativeNetRequest.getDynamicRules();
-  return rules.some((rule) => rule.id === ETH_REDIRECT_RULE_ID);
-}
-
 export const installEthRedirectRule = (): Promise<void> =>
   installRedirect(ETH_REDIRECT_RULE_ID, NAME_REGEX, undefined, 2);
 export const removeEthRedirectRule = (): Promise<void> =>

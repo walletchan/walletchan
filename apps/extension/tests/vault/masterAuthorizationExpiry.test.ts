@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
-import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
-import { createServer, type ViteDevServer } from "vite";
+import type { ViteDevServer } from "vite";
+import { createVaultTestServer } from "../helpers/vaultTestServer";
 
 type StorageRecord = Record<string, unknown>;
 
@@ -70,37 +69,7 @@ test("master-only account mutations cannot outlive timed authorization", async (
   });
 
   try {
-    const extensionRoot = path.resolve(
-      path.dirname(fileURLToPath(import.meta.url)),
-      "../..",
-    );
-    viteServer = await createServer({
-      root: extensionRoot,
-      configFile: false,
-      server: {
-        middlewareMode: true,
-        hmr: { port: 20_000 + (process.pid % 10_000) },
-        watch: { ignored: ["**/build/**", "**/build-firefox/**"] },
-      },
-      optimizeDeps: { noDiscovery: true },
-      resolve: { alias: { "@": path.join(extensionRoot, "src") } },
-      plugins: [
-        {
-          name: "master-authorization-test-gas-cycle",
-          resolveId(source, importer) {
-            return source === "./gasEstimation" &&
-              importer?.endsWith("/chrome/txHandlers.ts")
-              ? "\0master-authorization-test-gas-cycle"
-              : null;
-          },
-          load(id) {
-            return id === "\0master-authorization-test-gas-cycle"
-              ? "export const bumpGasForEip7702Auth = (gas) => gas;"
-              : null;
-          },
-        },
-      ],
-    });
+    viteServer = await createVaultTestServer();
 
     const accountModule = await viteServer.ssrLoadModule(
       "/src/chrome/accountStorage.ts",

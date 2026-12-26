@@ -26,71 +26,64 @@ async function post(body: unknown) {
   return POST(request(body), { params: Promise.resolve({ chainId: "8453" }) });
 }
 
-test("fails closed when the Pimlico proxy is disabled or unconfigured", async () => {
-  const priorDisabled = process.env.PIMLICO_PROXY_DISABLED;
-  const priorKey = process.env.PIMLICO_API_KEY;
-  try {
-    process.env.PIMLICO_PROXY_DISABLED = "true";
-    process.env.PIMLICO_API_KEY = "server-secret";
-    assert.equal((await post(GAS_PRICE_REQUEST)).status, 503);
+const priorDisabled = process.env.PIMLICO_PROXY_DISABLED;
+const priorKey = process.env.PIMLICO_API_KEY;
+const priorFetch = globalThis.fetch;
 
-    delete process.env.PIMLICO_PROXY_DISABLED;
-    delete process.env.PIMLICO_API_KEY;
-    assert.equal((await post(GAS_PRICE_REQUEST)).status, 503);
-  } finally {
-    if (priorDisabled === undefined) delete process.env.PIMLICO_PROXY_DISABLED;
-    else process.env.PIMLICO_PROXY_DISABLED = priorDisabled;
-    if (priorKey === undefined) delete process.env.PIMLICO_API_KEY;
-    else process.env.PIMLICO_API_KEY = priorKey;
-  }
+test.beforeEach(() => {
+  delete process.env.PIMLICO_PROXY_DISABLED;
+  process.env.PIMLICO_API_KEY = "server-secret";
+  globalThis.fetch = async () => assert.fail("unexpected upstream request");
+});
+
+test.afterEach(() => {
+  globalThis.fetch = priorFetch;
+  if (priorDisabled === undefined) delete process.env.PIMLICO_PROXY_DISABLED;
+  else process.env.PIMLICO_PROXY_DISABLED = priorDisabled;
+  if (priorKey === undefined) delete process.env.PIMLICO_API_KEY;
+  else process.env.PIMLICO_API_KEY = priorKey;
+});
+
+test("fails closed when the Pimlico proxy is disabled or unconfigured", async () => {
+  process.env.PIMLICO_PROXY_DISABLED = "true";
+  assert.equal((await post(GAS_PRICE_REQUEST)).status, 503);
+
+  delete process.env.PIMLICO_PROXY_DISABLED;
+  delete process.env.PIMLICO_API_KEY;
+  assert.equal((await post(GAS_PRICE_REQUEST)).status, 503);
 });
 
 test("rejects a method outside the explicit proxy allowlist", async () => {
-  const priorKey = process.env.PIMLICO_API_KEY;
-  try {
-    process.env.PIMLICO_API_KEY = "server-secret";
-    const response = await post({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "eth_call",
-      params: [],
-    });
-    assert.equal(response.status, 400);
-  } finally {
-    if (priorKey === undefined) delete process.env.PIMLICO_API_KEY;
-    else process.env.PIMLICO_API_KEY = priorKey;
-  }
+  const response = await post({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "eth_call",
+    params: [],
+  });
+  assert.equal(response.status, 400);
 });
 
 test("forwards only to Pimlico's fixed chain endpoint with the server key", async () => {
-  const priorKey = process.env.PIMLICO_API_KEY;
-  const priorFetch = globalThis.fetch;
   let observedUrl = "";
   let observedBody = "";
-  try {
-    process.env.PIMLICO_API_KEY = "server secret";
-    globalThis.fetch = async (input, init) => {
-      observedUrl = String(input);
-      observedBody = String(init?.body);
-      return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: {} }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
-    };
+  process.env.PIMLICO_API_KEY = "server secret";
+  globalThis.fetch = async (input, init) => {
+    observedUrl = String(input);
+    observedBody = String(init?.body);
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: {} }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  };
 
-    const response = await post(GAS_PRICE_REQUEST);
-    assert.equal(response.status, 200);
-    assert.equal(
-      observedUrl,
-      "https://api.pimlico.io/v2/8453/rpc?apikey=server%20secret",
-    );
-    assert.deepEqual(JSON.parse(observedBody), GAS_PRICE_REQUEST);
-    assert.equal((await response.text()).includes("server secret"), false);
-  } finally {
-    globalThis.fetch = priorFetch;
-    if (priorKey === undefined) delete process.env.PIMLICO_API_KEY;
-    else process.env.PIMLICO_API_KEY = priorKey;
-  }
+  const response = await post(GAS_PRICE_REQUEST);
+  assert.equal(response.status, 200);
+  assert.equal(
+    observedUrl,
+    "https://api.pimlico.io/v2/8453/rpc?apikey=server%20secret",
+  );
+  assert.deepEqual(JSON.parse(observedBody), GAS_PRICE_REQUEST);
+  assert.equal((await response.text()).includes("server secret"), false);
 });
 
 test("existing EOA sends forward unchanged without Safe authority RPC reads", async () => {
@@ -105,29 +98,18 @@ test("existing EOA sends forward unchanged without Safe authority RPC reads", as
   };
   operation.signature = await account.signTypedData(getUserOperationTypedData(operation, 8453));
   const envelope = { jsonrpc: "2.0", id: 5, method: "eth_sendUserOperation", params: [operation, ENTRY_POINT_V07] };
-  const priorKey = process.env.PIMLICO_API_KEY;
-  const priorFetch = globalThis.fetch;
   let calls = 0;
-  try {
-    process.env.PIMLICO_API_KEY = "server-secret";
-    globalThis.fetch = async (input, init) => {
-      calls++;
-      assert.equal(String(input), "https://api.pimlico.io/v2/8453/rpc?apikey=server-secret");
-      assert.deepEqual(JSON.parse(String(init?.body)), envelope);
-      return Response.json({ jsonrpc: "2.0", id: 5, result: `0x${"12".repeat(32)}` });
-    };
-    assert.equal((await post(envelope)).status, 200);
-    assert.equal(calls, 1);
-  } finally {
-    globalThis.fetch = priorFetch;
-    if (priorKey === undefined) delete process.env.PIMLICO_API_KEY;
-    else process.env.PIMLICO_API_KEY = priorKey;
-  }
+  globalThis.fetch = async (input, init) => {
+    calls++;
+    assert.equal(String(input), "https://api.pimlico.io/v2/8453/rpc?apikey=server-secret");
+    assert.deepEqual(JSON.parse(String(init?.body)), envelope);
+    return Response.json({ jsonrpc: "2.0", id: 5, result: `0x${"12".repeat(32)}` });
+  };
+  assert.equal((await post(envelope)).status, 200);
+  assert.equal(calls, 1);
 });
 
 test("invalid Safe signatures consume the send budget before authority RPC checks", async () => {
-  const priorKey = process.env.PIMLICO_API_KEY;
-  const priorFetch = globalThis.fetch;
   const client = `invalid-safe-${Math.random()}`;
   const envelope = {
     jsonrpc: "2.0", id: 6, method: "eth_sendUserOperation",
@@ -139,19 +121,12 @@ test("invalid Safe signatures consume the send budget before authority RPC check
       signature: `0x${"00".repeat(77)}`,
     }, "0x0000000071727De22E5E9d8BAf0edAc6f37da032"],
   };
-  try {
-    process.env.PIMLICO_API_KEY = "server-secret";
-    globalThis.fetch = async () => { assert.fail("invalid/expired signature must not reach any RPC"); };
-    for (let i = 0; i < 11; i++) {
-      const response = await POST(new NextRequest("https://walletchan.com/api/gas/pimlico/8453", {
-        method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": client },
-        body: JSON.stringify(envelope),
-      }), { params: Promise.resolve({ chainId: "8453" }) });
-      assert.equal(response.status, i < 10 ? 401 : 429);
-    }
-  } finally {
-    globalThis.fetch = priorFetch;
-    if (priorKey === undefined) delete process.env.PIMLICO_API_KEY;
-    else process.env.PIMLICO_API_KEY = priorKey;
+  globalThis.fetch = async () => { assert.fail("invalid/expired signature must not reach any RPC"); };
+  for (let i = 0; i < 11; i++) {
+    const response = await POST(new NextRequest("https://walletchan.com/api/gas/pimlico/8453", {
+      method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": client },
+      body: JSON.stringify(envelope),
+    }), { params: Promise.resolve({ chainId: "8453" }) });
+    assert.equal(response.status, i < 10 ? 401 : 429);
   }
 });

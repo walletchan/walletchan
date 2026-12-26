@@ -1,4 +1,4 @@
-import { erc20Abi, type Address, type PublicClient } from "viem";
+import type { Address, PublicClient } from "viem";
 
 import { resolveCounterpartyLabels } from "../clearSigning/counterparty";
 import { getPreflightTokenMetadata } from "../erc20CandidatePreflight";
@@ -8,7 +8,7 @@ import {
 } from "../swapApi";
 import { KNOWN_TOKEN_LOGOS } from "../tokenLogoConstants";
 import { getSimulationClient } from "./client";
-import { MULTICALL3_ADDRESS } from "./constants";
+import { readErc20Metadata } from "./tokenEnrichment";
 import type { ApprovalChange, ResidualApproval } from "./types";
 
 type ApprovalMetadataEntry = ApprovalChange | ResidualApproval;
@@ -76,47 +76,8 @@ export async function enrichApprovalMetadata<T extends ApprovalMetadataEntry>(
   }
 
   if (unknown.length > 0) {
-    const contracts = unknown.flatMap((token) => [
-      { address: token, abi: erc20Abi, functionName: "name" as const },
-      { address: token, abi: erc20Abi, functionName: "symbol" as const },
-      { address: token, abi: erc20Abi, functionName: "decimals" as const },
-    ]);
-    try {
-      const results = await client.multicall({
-        contracts,
-        allowFailure: true,
-        multicallAddress: MULTICALL3_ADDRESS,
-      });
-      unknown.forEach((token, index) => {
-        const nameResult = results[index * 3];
-        const symbolResult = results[index * 3 + 1];
-        const decimalsResult = results[index * 3 + 2];
-        metadata.set(token.toLowerCase(), {
-          name:
-            nameResult?.status === "success" &&
-            typeof nameResult.result === "string"
-              ? nameResult.result
-              : "",
-          symbol:
-            symbolResult?.status === "success" &&
-            typeof symbolResult.result === "string"
-              ? symbolResult.result
-              : fallbackSymbol(token),
-          decimals:
-            decimalsResult?.status === "success" &&
-            typeof decimalsResult.result === "number"
-              ? decimalsResult.result
-              : 18,
-        });
-      });
-    } catch {
-      unknown.forEach((token) => {
-        metadata.set(token.toLowerCase(), {
-          name: "",
-          symbol: fallbackSymbol(token),
-          decimals: 18,
-        });
-      });
+    for (const [key, entry] of await readErc20Metadata(client, unknown)) {
+      metadata.set(key, entry);
     }
   }
 
@@ -162,22 +123,17 @@ export async function enrichApprovalMetadata<T extends ApprovalMetadataEntry>(
 
   const enriched = changes.map((change) => {
     const token = metadata.get(change.tokenAddress.toLowerCase());
-    if ("sourceCallIndex" in change) {
-      return {
-        ...change,
-        name: token?.name ?? change.name,
-        symbol: token?.symbol ?? change.symbol,
-        decimals: token?.decimals ?? change.decimals,
-        logoUrl: token?.logoUrl ?? change.logoUrl,
-      };
-    }
-    const spender = labels.get(change.spender.toLowerCase());
-    return {
+    const enrichedToken = {
       ...change,
       name: token?.name ?? change.name,
       symbol: token?.symbol ?? change.symbol,
       decimals: token?.decimals ?? change.decimals,
       logoUrl: token?.logoUrl ?? change.logoUrl,
+    };
+    if ("sourceCallIndex" in change) return enrichedToken;
+    const spender = labels.get(change.spender.toLowerCase());
+    return {
+      ...enrichedToken,
       spenderLabel: spender?.label ?? change.spenderLabel,
       spenderEns: spender?.ens ?? change.spenderEns,
     };

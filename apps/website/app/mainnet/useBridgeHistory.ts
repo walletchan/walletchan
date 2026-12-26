@@ -83,15 +83,10 @@ export function useBridgeHistory() {
     );
   }, []);
 
-  const markDone = useCallback((txHash: string) => {
-    setEntries((prev) =>
-      prev.map((e) =>
-        e.txHash.toLowerCase() === txHash.toLowerCase()
-          ? { ...e, done: true, lastStatus: "finalized" }
-          : e
-      )
-    );
-  }, []);
+  const markDone = useCallback(
+    (txHash: string) => updateEntry(txHash, { done: true, lastStatus: "finalized" }),
+    [updateEntry]
+  );
 
   const hasActionable = entries.some(
     (e) =>

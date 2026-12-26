@@ -17,9 +17,7 @@ export function useImpersonatedSwapPolicy(
     let cancelled = false;
     setAllowed(false);
     if (accountType !== "impersonator" || !rpcUrl) {
-      return () => {
-        cancelled = true;
-      };
+      return;
     }
 
     void allowsImpersonatedTransactions(chainId, rpcUrl)

@@ -1,5 +1,7 @@
 /** Trusted-wallet-UI transport for Ledger pairing and account discovery. */
 
+import { errorMessage } from "./routerResponses";
+
 export const BACKGROUND_LEDGER_MESSAGE_TYPES = [
   "ledgerConnect",
   "ledgerScan",
@@ -24,10 +26,6 @@ const HANDLED_ASYNC: BackgroundLedgerRouteResult = {
   handled: true,
   keepChannelOpen: true,
 };
-
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
 
 export function createBackgroundLedgerMessageRouter(
   dependencies: BackgroundLedgerDependencies,

@@ -44,18 +44,14 @@ function AgentPasswordSettings({
   const [removeError, setRemoveError] = useState("");
 
   const toast = useThemedToast();
-  const passwordInputRef = useRef<HTMLInputElement>(null);
   const masterPasswordInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     loadStatus();
   }, []);
 
-  // Auto-focus password input when entering set or remove mode
   useEffect(() => {
-    if (viewMode === "set") {
-      setTimeout(() => masterPasswordInputRef.current?.focus(), 100);
-    } else if (viewMode === "remove") {
+    if (viewMode !== "status") {
       setTimeout(() => masterPasswordInputRef.current?.focus(), 100);
     }
   }, [viewMode]);
@@ -63,13 +59,11 @@ function AgentPasswordSettings({
   const loadStatus = async () => {
     setIsLoading(true);
     try {
-      // Check if agent password is enabled
       const enabledResponse = await new Promise<{ enabled: boolean }>((resolve) => {
         chrome.runtime.sendMessage({ type: "isAgentPasswordEnabled" }, resolve);
       });
       setIsAgentEnabled(enabledResponse.enabled);
 
-      // Get current password type
       const typeResponse = await new Promise<{ passwordType: "master" | "agent" | null }>((resolve) => {
         chrome.runtime.sendMessage({ type: "getPasswordType" }, resolve);
       });
@@ -201,17 +195,12 @@ function AgentPasswordSettings({
   };
 
   const handleBack = () => {
-    if (viewMode === "status") {
-      onCancel();
-    } else {
-      // Reset form states
-      setAgentPassword("");
-      setConfirmPassword("");
-      setMasterPassword("");
-      setErrors({});
-      setRemoveError("");
-      setViewMode("status");
-    }
+    setAgentPassword("");
+    setConfirmPassword("");
+    setMasterPassword("");
+    setErrors({});
+    setRemoveError("");
+    setViewMode("status");
   };
 
   // Check if unlocked with agent password (can't manage agent password)
@@ -227,7 +216,6 @@ function AgentPasswordSettings({
     );
   }
 
-  // Status view
   if (viewMode === "status") {
     return (
       <AgentPasswordStatusView
@@ -239,7 +227,6 @@ function AgentPasswordSettings({
     );
   }
 
-  // Set agent password view
   if (viewMode === "set") {
     return (
       <SetAgentPasswordView
@@ -251,7 +238,6 @@ function AgentPasswordSettings({
         errors={errors}
         submitting={isSubmitting}
         masterPasswordInputRef={masterPasswordInputRef}
-        passwordInputRef={passwordInputRef}
         onMasterPasswordChange={(value) => {
           setMasterPassword(value);
           setErrors((current) => ({
@@ -283,27 +269,22 @@ function AgentPasswordSettings({
     );
   }
 
-  // Remove agent password view
-  if (viewMode === "remove") {
-    return (
-      <RemoveAgentPasswordView
-        password={masterPassword}
-        showPassword={showMasterPassword}
-        error={removeError}
-        submitting={isSubmitting}
-        passwordInputRef={masterPasswordInputRef}
-        onPasswordChange={(value) => {
-          setMasterPassword(value);
-          setRemoveError("");
-        }}
-        onToggleVisibility={() => setShowMasterPassword(!showMasterPassword)}
-        onSubmit={handleRemoveAgentPassword}
-        onBack={handleBack}
-      />
-    );
-  }
-
-  return null;
+  return (
+    <RemoveAgentPasswordView
+      password={masterPassword}
+      showPassword={showMasterPassword}
+      error={removeError}
+      submitting={isSubmitting}
+      passwordInputRef={masterPasswordInputRef}
+      onPasswordChange={(value) => {
+        setMasterPassword(value);
+        setRemoveError("");
+      }}
+      onToggleVisibility={() => setShowMasterPassword(!showMasterPassword)}
+      onSubmit={handleRemoveAgentPassword}
+      onBack={handleBack}
+    />
+  );
 }
 
 export default AgentPasswordSettings;

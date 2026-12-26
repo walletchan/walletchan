@@ -2,7 +2,6 @@ import {
   removeWalletConnectPendingRequest,
   saveWalletConnectTerminalResponse,
   type WalletConnectPendingRequest,
-  type WalletConnectTerminalResponse,
   type WalletConnectTerminalResponseInput,
 } from "./storage";
 
@@ -16,7 +15,7 @@ const responseDeliveries = new Map<string, Promise<void>>();
 
 function responsePayload(
   requestId: number,
-  terminal: WalletConnectTerminalResponse,
+  terminal: WalletConnectTerminalResponseInput,
 ): Record<string, unknown> {
   return terminal.kind === "result"
     ? { id: requestId, jsonrpc: "2.0", result: terminal.value }
@@ -53,15 +52,7 @@ async function deliverSessionResponse(
     requestId,
     terminal,
   );
-  const storedTerminal = routed?.terminalResponse;
-  const fallbackTerminal = {
-    ...terminal,
-    timestamp: Date.now(),
-  } as WalletConnectTerminalResponse;
-  const payload = responsePayload(
-    requestId,
-    storedTerminal ?? fallbackTerminal,
-  );
+  const payload = responsePayload(requestId, routed?.terminalResponse ?? terminal);
 
   const deliver = async () => {
     await kit.respondSessionRequest({ topic, response: payload });

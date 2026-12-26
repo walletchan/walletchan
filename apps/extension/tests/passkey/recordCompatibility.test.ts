@@ -1,3 +1,4 @@
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import test from "node:test";
@@ -6,7 +7,6 @@ import * as compatibilityFacade from "../../src/chrome/passkeyUnlockCrypto";
 import * as recordCodec from "../../src/chrome/passkey/record";
 import * as repository from "../../src/chrome/passkey/repository";
 
-type StorageRecord = Record<string, unknown>;
 
 const base64Url = (length: number): string =>
   Buffer.alloc(length, 0x3c).toString("base64url");
@@ -44,26 +44,9 @@ const currentRecord: recordCodec.PasskeyUnlockRecordV2 = {
 };
 
 test("passkey record modules preserve legacy and current storage compatibility", async (t) => {
-  const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  const local: StorageRecord = {};
-  const writes: StorageRecord[] = [];
-
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      storage: {
-        local: {
-          async get(key: string) {
-            return { [key]: structuredClone(local[key]) };
-          },
-          async set(values: StorageRecord) {
-            writes.push(structuredClone(values));
-            Object.assign(local, structuredClone(values));
-          },
-        },
-      },
-    },
-  });
+  const harness = createChromeStorageHarness();
+  const { writes } = harness;
+  const { local } = harness.stores;
 
   try {
     await t.test("the compatibility facade retains the focused module API", () => {
@@ -126,15 +109,11 @@ test("passkey record modules preserve legacy and current storage compatibility",
       await compatibilityFacade.savePasskeyRecord(currentRecord);
 
       assert.deepEqual(writes, [
-        { [repository.PASSKEY_UNLOCK_STORAGE_KEY]: currentRecord },
+        { area: "local", operation: "set", value: { [repository.PASSKEY_UNLOCK_STORAGE_KEY]: currentRecord } },
       ]);
       assert.deepEqual(local[repository.PASSKEY_UNLOCK_STORAGE_KEY], currentRecord);
     });
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      delete (globalThis as { chrome?: unknown }).chrome;
-    }
+    harness.restore();
   }
 });

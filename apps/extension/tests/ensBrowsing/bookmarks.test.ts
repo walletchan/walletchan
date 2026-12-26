@@ -1,3 +1,4 @@
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -8,22 +9,7 @@ import {
 } from "../../src/chrome/ensBrowsing/bookmarks";
 
 test("connected favorites persist only normalized HTTP(S) launch origins", async () => {
-  const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  const state: Record<string, unknown> = {};
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      storage: {
-        local: {
-          get: async (key: string) => ({ [key]: state[key] }),
-          set: async (changes: Record<string, unknown>) => {
-            Object.assign(state, changes);
-          },
-        },
-      },
-    },
-  });
-
+  const harness = createChromeStorageHarness();
   try {
     await addBookmark({
       ensName: "APP.EXAMPLE",
@@ -63,10 +49,6 @@ test("connected favorites persist only normalized HTTP(S) launch origins", async
       ["new.example", "unsafe.example", "app.example"],
     );
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    harness.restore();
   }
 });

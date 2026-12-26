@@ -67,14 +67,7 @@ export function matchEip712Format(
   return null;
 }
 
-export function verifyDeployment(
-  descriptor: Erc7730Descriptor,
-  kind: DescriptorKind,
-  chainId: number,
-  address: string,
-): boolean {
-  return verifyDescriptorContext(descriptor, kind, chainId, address);
-}
+export { verifyDescriptorContext as verifyDeployment };
 
 export function verifyDescriptorContext(
   descriptor: Erc7730Descriptor,

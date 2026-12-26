@@ -15,6 +15,7 @@ import { BUNDLE_STATUS, ERC5792_ERRORS } from "../erc5792Types";
 import type { WalletGetCallsStatusResult } from "../erc5792Types";
 import {
   getPendingBatchTxRequestById,
+  updateCallInPendingBatchTxRequest,
   removeCallFromPendingBatchTxRequest,
   removePendingBatchTxRequest,
 } from "../requests/pendingBatchTxStorage";
@@ -84,9 +85,6 @@ export async function handleUpdateCallInPendingBatch(
   if (pending?.privacyRagequitMeta) {
     return { success: false, error: "Public exit calls cannot be changed" };
   }
-  const { updateCallInPendingBatchTxRequest } = await import(
-    "../requests/pendingBatchTxStorage"
-  );
   return updateCallInPendingBatchTxRequest(bundleId, callIndex, newData);
 }
 

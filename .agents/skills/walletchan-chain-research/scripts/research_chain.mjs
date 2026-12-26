@@ -308,19 +308,7 @@ function checkMetamaskDeployments(chainId) {
       errors.push(`${candidate}: ${error.message}`);
     }
   }
-
-  try {
-    const { DELEGATOR_CONTRACTS } = require("@metamask/delegation-deployments");
-    return Object.fromEntries(
-      Object.entries(DELEGATOR_CONTRACTS || {}).map(([version, chains]) => [
-        version,
-        Boolean(chains?.[String(chainId)]),
-      ]),
-    );
-  } catch (error) {
-    errors.push(`global require: ${error.message}`);
-    return { unavailable: errors.join("\n") };
-  }
+  return { unavailable: errors.join("\n") };
 }
 
 function iconExtension(contentType, url, requestedPath) {

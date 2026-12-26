@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFile } from "node:fs/promises";
-import { runInNewContext } from "node:vm";
-import ts from "typescript";
+import { loadModule } from "./loadModule";
 import * as policy from "../../src/chrome/gridplus/executionPolicy";
 import { decodeGridPlusAccount } from "../../src/chrome/gridplus/codecs";
 import { runPendingRequestResolution } from "../../src/chrome/requests/pendingRequestResolution";
@@ -10,16 +8,12 @@ import { withStorageLock, WALLET_SECRET_OPERATION_LOCK_KEY } from "../../src/chr
 
 const account = { id: "gridplus-1", type: "gridplus" as const, deviceId: "pairing-1", walletUid: "ab".repeat(32),
   hdPath: "m/44'/60'/0'/0/0", hdIndex: 0, address: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266", createdAt: 1 };
-async function load(path: string, mocks: Record<string, unknown>, earlyExit = false, globals: Record<string, unknown> = {}) {
-  const source = await readFile(new URL(`../../src/chrome/${path}.ts`, import.meta.url), "utf8");
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} as any };
-  runInNewContext(`(function(require,module,exports) { ${code}\n})`, globals)((name: string) => {
+function load(path: string, mocks: Record<string, unknown>, earlyExit = false, globals: Record<string, unknown> = {}) {
+  return loadModule(`../../src/chrome/${path}.ts`, (name: string) => {
     if (earlyExit && !(name in mocks)) return {};
     assert.ok(name in mocks, `Unexpected dependency ${name}`);
     return mocks[name];
-  }, module, module.exports);
-  return module.exports;
+  }, globals);
 }
 async function harness() {
   const state = { accounts: [structuredClone(account)] as any[], epoch: "live", unlocked: true, saves: 0, rejected: [] as string[],

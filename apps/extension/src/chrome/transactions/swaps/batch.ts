@@ -64,22 +64,16 @@ export async function handleExecuteSwapBatch(
   const { origin, favicon, ...historyMeta } = groupHistoryMetadata(originalTransactions);
 
   const { estimateGasLimitWithBuffer } = await import("../../gasEstimation");
-  const buffered = await estimateGasLimitWithBuffer(
-    {
-      from: locked.account.address,
-      to: batchTx.to,
-      data: batchTx.data,
-      value: batchTx.value,
-      chainId,
-    },
-    50,
-  );
-  const batchTxParams: TransactionParams = {
+  const reviewedTx = {
     from: locked.account.address,
     to: batchTx.to,
     data: batchTx.data,
     value: batchTx.value,
     chainId,
+  };
+  const buffered = await estimateGasLimitWithBuffer(reviewedTx, 50);
+  const batchTxParams: TransactionParams = {
+    ...reviewedTx,
     ...(buffered ? { gas: buffered.toString() } : {}),
   };
   const pending = await bindPendingBankrCredential(

@@ -21,7 +21,6 @@ interface ChainIconAlias {
   chainIds?: number[];
   names?: string[];
   iconSrc?: string;
-  overlayLabel?: string;
   bg: string;
   border: string;
   text: string;
@@ -36,7 +35,6 @@ const TESTNET_REGISTRY_BY_ID = new Map(
 
 const CHAIN_ICON_ALIASES: ChainIconAlias[] = [
   {
-    chainIds: [43114],
     names: ["avalanche", "avalanche c-chain", "avalanche c chain"],
     iconSrc: "/chainIcons/avalanche.svg",
     bg: "rgba(232, 65, 66, 0.15)",
@@ -93,7 +91,6 @@ const CHAIN_ICON_ALIASES: ChainIconAlias[] = [
     text: "#121212",
   },
   {
-    chainIds: [5000],
     names: ["mantle", "mantle mainnet"],
     iconSrc: "/chainIcons/mantle.svg",
     bg: "rgba(18, 18, 18, 0.12)",
@@ -217,7 +214,7 @@ export function resolveChainIconMeta(
   if (alias) {
     return {
       iconSrc: alias.iconSrc,
-      overlayLabel: alias.overlayLabel ?? inferOverlayLabel(chainName),
+      overlayLabel: inferOverlayLabel(chainName),
       fallbackText: getChainInitials(chainName),
       bg: alias.bg,
       border: alias.border,
@@ -277,11 +274,9 @@ export function getChainEnvironmentLabel(
   const known = KNOWN_CHAINS[chainId];
   if (known) return known.isTestnet ? "TESTNET" : undefined;
 
-  const alias = findAlias(chainId, chainName);
   const normalizedName = normalizeChainName(chainName);
 
   if (
-    alias?.overlayLabel ||
     normalizedName.includes("testnet") ||
     normalizedName.includes("sepolia") ||
     normalizedName.includes("fuji")

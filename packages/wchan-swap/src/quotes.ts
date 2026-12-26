@@ -9,11 +9,6 @@ import {
 } from "./poolKey";
 import type { SwapDirection, WchanQuote } from "./types";
 
-const RETURN_TYPES = [
-  { type: "uint256" as const, name: "amountOut" as const },
-  { type: "uint256" as const, name: "gasEstimate" as const },
-] as const;
-
 export async function getQuote(
   rpcUrl: string,
   chainId: number,
@@ -64,7 +59,7 @@ export async function getQuote(
   const data = json.result as `0x${string}`;
   if (!data || data === "0x") throw new Error("Empty quoter response");
 
-  const [amountOut, gasEstimate] = decodeAbiParameters(RETURN_TYPES, data);
+  const [amountOut, gasEstimate] = decodeAbiParameters(quoterAbi[0].outputs, data);
 
   return { amountIn, amountOut, direction, route: "direct" as const, gasEstimate };
 }
@@ -125,7 +120,7 @@ export async function getQuoteViaBnkrw(
   const data = json.result as `0x${string}`;
   if (!data || data === "0x") throw new Error("Empty quoter response (via-bnkrw)");
 
-  const [amountOut, gasEstimate] = decodeAbiParameters(RETURN_TYPES, data);
+  const [amountOut, gasEstimate] = decodeAbiParameters(quoterAbi[0].outputs, data);
 
   // amountOut from WETH↔BNKRW hop = final WCHAN amount (1:1 wrap)
   return { amountIn, amountOut, direction, route: "via-bnkrw" as const, gasEstimate };
@@ -146,43 +141,29 @@ export async function getBestQuote(
     getQuoteViaBnkrw(rpcUrl, chainId, direction, amountIn),
   ]);
 
-  const directQuote =
-    directResult.status === "fulfilled" ? directResult.value : null;
-  const viaBnkrwQuote =
-    viaBnkrwResult.status === "fulfilled" ? viaBnkrwResult.value : null;
-
-  // Log route comparison
+  const describe = (result: PromiseSettledResult<WchanQuote>) =>
+    result.status === "fulfilled"
+      ? `${result.value.amountOut.toString()} out`
+      : `failed (${result.reason})`;
   console.log("[wchan-swap] Route quotes:", {
-    direct: directQuote
-      ? `${directQuote.amountOut.toString()} out`
-      : `failed${directResult.status === "rejected" ? ` (${directResult.reason})` : ""}`,
-    viaBnkrw: viaBnkrwQuote
-      ? `${viaBnkrwQuote.amountOut.toString()} out`
-      : `failed${viaBnkrwResult.status === "rejected" ? ` (${viaBnkrwResult.reason})` : ""}`,
+    direct: describe(directResult),
+    viaBnkrw: describe(viaBnkrwResult),
   });
 
-  let best: WchanQuote | null = null;
-
-  if (directQuote && viaBnkrwQuote) {
+  let best: WchanQuote;
+  if (directResult.status === "rejected") {
+    if (viaBnkrwResult.status === "rejected") throw directResult.reason;
+    best = viaBnkrwResult.value;
+  } else {
     best =
-      viaBnkrwQuote.amountOut > directQuote.amountOut
-        ? viaBnkrwQuote
-        : directQuote;
-  } else if (directQuote) {
-    best = directQuote;
-  } else if (viaBnkrwQuote) {
-    best = viaBnkrwQuote;
+      viaBnkrwResult.status === "fulfilled" &&
+      viaBnkrwResult.value.amountOut > directResult.value.amountOut
+        ? viaBnkrwResult.value
+        : directResult.value;
   }
 
-  if (best) {
-    console.log(
-      `[wchan-swap] Selected route: ${best.route} (${best.direction} ${best.amountIn.toString()} → ${best.amountOut.toString()})`
-    );
-    return best;
-  }
-
-  // Both failed — rethrow the direct route error
-  throw directResult.status === "rejected"
-    ? directResult.reason
-    : new Error("Both routes failed");
+  console.log(
+    `[wchan-swap] Selected route: ${best.route} (${best.direction} ${best.amountIn.toString()} → ${best.amountOut.toString()})`
+  );
+  return best;
 }

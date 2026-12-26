@@ -1,10 +1,19 @@
 import type { Page } from "@playwright/test";
 
 /** Approve the isolated local QA origin through the actual connection screen. */
-export async function connectQaDapp(dapp: Page, extensionId: string, stateKey: string): Promise<void> {
+export async function connectQaDapp(
+  dapp: Page,
+  extensionId: string,
+  stateKey: string,
+  providerTimeout?: number,
+): Promise<void> {
   const context = dapp.context();
+  await dapp.waitForFunction(
+    (key) => Boolean((window as any)[key]?.provider),
+    stateKey,
+    { timeout: providerTimeout },
+  );
   const before = new Set(context.pages());
-  await dapp.waitForFunction((key) => Boolean((window as any)[key]?.provider), stateKey);
   await dapp.evaluate((key) => {
     const qa = (window as any)[key];
     void qa.provider.request({ method: "eth_requestAccounts" }).then((accounts: string[]) => {

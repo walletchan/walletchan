@@ -1,3 +1,4 @@
+import { isPanelRequest } from "../messageValidation";
 import { bridgeState } from "./bridgeState";
 import { providerRequestPassesSurfacePreflight } from "./requestSurfacePreflight";
 
@@ -65,21 +66,8 @@ export function shouldRequestProviderSidePanel(
   if (!modeEnabled || userActivationActive === false || !requestAccepted) {
     return false;
   }
-  if (
-    (type === "i_dappAccounts" &&
-      (message as { method?: unknown } | null)?.method ===
-        "eth_requestAccounts") ||
-    type === "i_sendTransaction" ||
-    type === "i_signatureRequest" ||
-    type === "i_walletSendCalls"
-  ) {
-    return true;
-  }
-  return (
-    type === "i_walletExecutionPermissions" &&
-    (message as { method?: unknown } | null)?.method ===
-      "wallet_requestExecutionPermissions"
-  );
+  const method = (message as { method?: unknown } | null)?.method;
+  return isPanelRequest(type, method, method);
 }
 
 /**

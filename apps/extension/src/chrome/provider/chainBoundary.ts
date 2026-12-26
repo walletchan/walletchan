@@ -23,13 +23,9 @@ export function parseProviderChainId(value: unknown): number | null {
     return null;
   }
 
-  try {
-    const parsed = BigInt(value);
-    if (parsed <= 0n || parsed > BigInt(Number.MAX_SAFE_INTEGER)) return null;
-    return Number(parsed);
-  } catch {
-    return null;
-  }
+  const parsed = BigInt(value);
+  if (parsed <= 0n || parsed > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+  return Number(parsed);
 }
 
 /** Resolve only content-script-owned chain state from the wallet registry. */

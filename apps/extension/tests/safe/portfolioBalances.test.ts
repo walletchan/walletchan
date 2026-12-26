@@ -11,10 +11,7 @@ test("Safe balances include tokens, DeFi positions and truncated token totals pe
   } as unknown as DecodedPortfolioResponse;
   assert.deepEqual(safePortfolioBalances(portfolio), { 1: 35, 8453: 28, 10: 7 });
 });
-test("Safe balances leave unrequested networks absent from the totals", () => {
-  assert.deepEqual(safePortfolioBalances({ tokens: [], defiPositions: [], omittedTokenValueUsdByChain: {} }), {});
-});
 
-test("empty provider responses do not assert zero for a Safe's missing holdings", () => {
+test("Safe balances leave unrequested networks absent from the totals", () => {
   assert.deepEqual(safePortfolioBalances({ tokens: [], defiPositions: [], omittedTokenValueUsdByChain: {} }), {});
 });

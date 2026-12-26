@@ -10,44 +10,22 @@ import {
 
 const sourceRoot = new URL("../../src/chrome/", import.meta.url);
 
-test("mainnet mutations support all custody wallet types and never impersonators", () => {
-  for (const type of ["bankr", "privateKey", "seedPhrase", "ledger", "keycardShell"] as const) {
-    assert.equal(
-      isPrivacyPoolsMutationAccountType(
-        type,
-        PRIVACY_POOLS_MAINNET_RELEASE_POLICY,
-      ),
-      true,
-    );
+test("privacy mutations respect the mainnet and Sepolia custody policies", () => {
+  const mainnet = PRIVACY_POOLS_MAINNET_RELEASE_POLICY;
+  const sepolia = PRIVACY_POOLS_SEPOLIA_RELEASE_POLICY;
+  for (const [type, policy, allowed] of [
+    ["bankr", mainnet, true],
+    ["privateKey", mainnet, true],
+    ["seedPhrase", mainnet, true],
+    ["ledger", mainnet, true],
+    ["keycardShell", mainnet, true],
+    ["impersonator", mainnet, false],
+    ["safe", mainnet, false],
+    ["bankr", sepolia, false],
+    ["ledger", sepolia, true],
+  ] as const) {
+    assert.equal(isPrivacyPoolsMutationAccountType(type, policy), allowed, type);
   }
-  assert.equal(
-    isPrivacyPoolsMutationAccountType(
-      "impersonator",
-      PRIVACY_POOLS_MAINNET_RELEASE_POLICY,
-    ),
-    false,
-  );
-  assert.equal(
-    isPrivacyPoolsMutationAccountType(
-      "safe",
-      PRIVACY_POOLS_MAINNET_RELEASE_POLICY,
-    ),
-    false,
-  );
-  assert.equal(
-    isPrivacyPoolsMutationAccountType(
-      "bankr",
-      PRIVACY_POOLS_SEPOLIA_RELEASE_POLICY,
-    ),
-    false,
-  );
-  assert.equal(
-    isPrivacyPoolsMutationAccountType(
-      "ledger",
-      PRIVACY_POOLS_SEPOLIA_RELEASE_POLICY,
-    ),
-    true,
-  );
 });
 
 test("Bankr Privacy Pools submission retains encrypted-intent and final-effect gates", async () => {
@@ -98,10 +76,12 @@ test("local Privacy Pools confirmation still covers private-key and seed wallets
     new URL("transactions/localExecution.ts", sourceRoot),
     "utf8",
   );
-  assert.match(execution, /let publishedTxHash: string \| null = null/);
+  const failure = await readFile(new URL("transactions/failure.ts", sourceRoot), "utf8");
+  assert.match(execution, /broadcastTxHash = txHash;[\s\S]*if \(broadcastTxHash\) \{[\s\S]*?success: true,[\s\S]*?\} else \{[\s\S]*?handleTransactionFailure\(txId, pending, errorMessage, \{\s*privacySubmissionOutcomeUncertain: false/);
+  assert.doesNotMatch(execution, /recordPrivacyDirectUnshieldSubmissionFailure\(/);
   assert.match(
-    execution,
-    /recordPrivacyDirectUnshieldSubmissionFailure\(pending, \{[\s\S]*?outcomeUncertain: publishedTxHash !== null/,
+    failure,
+    /recordPrivacyDirectUnshieldSubmissionFailure\(pending, \{\s*outcomeUncertain: options\.privacySubmissionOutcomeUncertain/,
   );
 });
 
@@ -171,7 +151,6 @@ test("canonical receipt finalization mirrors receiver-paid Unshield into Private
     new URL("forceInclusion/receiptSideEffects.ts", sourceRoot),
     "utf8",
   );
-  assert.match(sideEffects, /applyPrivacyUnshieldReceiptMirror/);
   assert.match(
     sideEffects,
     /await applyPrivacyUnshieldReceiptMirror\(args\)/,

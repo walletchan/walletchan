@@ -65,6 +65,27 @@ export function MenuBar({ onOpenSwap, isPremium, isLoadingPremium, onOpenStake }
     }
   }, [tokenData?.marketCap, tokenData?.marketCapRaw]);
 
+  const brand = (
+    <HStack spacing="6px" flexShrink={0}>
+      <Image
+        src="/images/walletchan-icon-nobg.png"
+        alt=""
+        w="16px"
+        h="16px"
+        objectFit="contain"
+      />
+      <Text
+        fontFamily={WIN95_FONT}
+        fontSize={WIN95_FONT_SIZE}
+        fontWeight="900"
+        color="white"
+        letterSpacing="0.5px"
+      >
+        WalletChan OS
+      </Text>
+    </HStack>
+  );
+
   const mcapPill = (
     <HStack
       spacing="0"
@@ -331,24 +352,7 @@ export function MenuBar({ onOpenSwap, isPremium, isLoadingPremium, onOpenStake }
         spacing="8px"
         justify="space-between"
       >
-        <HStack spacing="6px" flexShrink={0}>
-          <Image
-            src="/images/walletchan-icon-nobg.png"
-            alt=""
-            w="16px"
-            h="16px"
-            objectFit="contain"
-          />
-          <Text
-            fontFamily={WIN95_FONT}
-            fontSize={WIN95_FONT_SIZE}
-            fontWeight="900"
-            color="white"
-            letterSpacing="0.5px"
-          >
-            WalletChan OS
-          </Text>
-        </HStack>
+        {brand}
         {mcapPill}
         <HStack spacing="6px" flexShrink={0}>
           {premiumBadge}
@@ -365,24 +369,7 @@ export function MenuBar({ onOpenSwap, isPremium, isLoadingPremium, onOpenStake }
           spacing="8px"
           justify="space-between"
         >
-          <HStack spacing="6px" flexShrink={0}>
-            <Image
-              src="/images/walletchan-icon-nobg.png"
-              alt=""
-              w="16px"
-              h="16px"
-              objectFit="contain"
-            />
-            <Text
-              fontFamily={WIN95_FONT}
-              fontSize={WIN95_FONT_SIZE}
-              fontWeight="900"
-              color="white"
-              letterSpacing="0.5px"
-            >
-              WalletChan OS
-            </Text>
-          </HStack>
+          {brand}
           <HStack spacing="6px" flexShrink={0}>
             {premiumBadge}
             {connectButton}

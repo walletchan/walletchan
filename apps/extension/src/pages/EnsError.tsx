@@ -40,7 +40,6 @@ function displayName(name: string): string {
 type Fallback = {
   url: string;
   label: string;
-  gateway: "wei.limo" | "eth.limo" | "gwei.domains" | "w3eth.io";
 };
 
 function hostedFallback(
@@ -56,21 +55,18 @@ function hostedFallback(
     return {
       url: `${web3GatewayUrl(addr)}${normalizedPath}${search}${hash}`,
       label: "Try on w3eth.io",
-      gateway: "w3eth.io",
     };
   }
   if (/^(?:[a-z0-9-]+\.)+gwei$/.test(lower)) {
     return {
       url: `${gnsGatewayUrl(lower)}${normalizedPath}${search}${hash}`,
       label: "Try on gwei.domains",
-      gateway: "gwei.domains",
     };
   }
   if (/^(?:[a-z0-9-]+\.)+wei$/.test(lower)) {
     return {
       url: `${ensLimoUrl(lower)}${normalizedPath}${search}${hash}`,
       label: "Try on wei.limo",
-      gateway: "wei.limo",
     };
   }
   if (!/^(?:[a-z0-9-]+\.)+eth$/.test(lower)) return null;
@@ -78,7 +74,6 @@ function hostedFallback(
   return {
     url: `${ensLimoUrl(`${trimmed}.eth`)}${normalizedPath}${search}${hash}`,
     label: "Try on eth.limo",
-    gateway: "eth.limo",
   };
 }
 

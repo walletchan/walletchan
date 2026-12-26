@@ -1,5 +1,6 @@
 /** Trusted-UI transport for swap quotes and bridge discovery/status data. */
 
+import { respondWithData } from "./routerResponses";
 import { pinRescueQuote } from "../transactions/swaps/rescueQuotes";
 import { createTokenSearch } from "../swap/tokenSearch";
 
@@ -34,17 +35,6 @@ const HANDLED_ASYNC: BackgroundSwapBridgeDataRouteResult = {
   handled: true,
   keepChannelOpen: true,
 };
-
-function respondWithData(
-  request: Promise<any>,
-  sendResponse: (response?: any) => void,
-): void {
-  request
-    .then((data) => sendResponse({ success: true, data }))
-    .catch((error) =>
-      sendResponse({ success: false, error: error?.message }),
-    );
-}
 
 export function createBackgroundSwapBridgeDataMessageRouter(
   dependencies: Dependencies,

@@ -62,11 +62,9 @@ export function previewShieldPortfolioResponse(
       status: "ready",
       confirmedBalanceWei: (readyBalanceWei + pendingBalanceWei).toString(),
       readyBalanceWei: readyBalanceWei.toString(),
-      maxPrivateSendWei: readyToUnshield ? "10000000000000000" : "0",
+      maxPrivateSendWei: readyBalanceWei.toString(),
       pendingBalanceWei: pendingBalanceWei.toString(),
-      recoverableBalanceWei: pendingEligibility
-        ? previewPendingShieldedWei.toString()
-        : "0",
+      recoverableBalanceWei: pendingBalanceWei.toString(),
       attentionCount: 0,
       lastUpdatedAt: PREVIEW_EPOCH_MS,
     },

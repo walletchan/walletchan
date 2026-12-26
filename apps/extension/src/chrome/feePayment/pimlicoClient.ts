@@ -248,32 +248,30 @@ export class PimlicoClient {
     });
   }
 
-  async getPaymasterData(
+  getPaymasterData(
     userOperation: PackedUserOperationV07,
     token: Address,
     expectedPaymaster: Address,
   ): Promise<PimlicoPaymasterData> {
-    const data = parsePaymasterData(
-      await this.request("pm_getPaymasterData", [
-        userOperation,
-        ENTRY_POINT_V07,
-        `0x${this.chainId.toString(16)}`,
-        { token },
-      ]),
-    );
-    if (data.paymaster.toLowerCase() !== expectedPaymaster.toLowerCase()) {
-      throw new PimlicoRpcError("Pimlico changed the quoted paymaster");
-    }
-    return data;
+    return this.requestPaymasterData("pm_getPaymasterData", userOperation, token, expectedPaymaster);
   }
 
-  async getPaymasterStubData(
+  getPaymasterStubData(
+    userOperation: PackedUserOperationV07,
+    token: Address,
+    expectedPaymaster: Address,
+  ): Promise<PimlicoPaymasterData> {
+    return this.requestPaymasterData("pm_getPaymasterStubData", userOperation, token, expectedPaymaster);
+  }
+
+  private async requestPaymasterData(
+    method: "pm_getPaymasterData" | "pm_getPaymasterStubData",
     userOperation: PackedUserOperationV07,
     token: Address,
     expectedPaymaster: Address,
   ): Promise<PimlicoPaymasterData> {
     const data = parsePaymasterData(
-      await this.request("pm_getPaymasterStubData", [
+      await this.request(method, [
         userOperation,
         ENTRY_POINT_V07,
         `0x${this.chainId.toString(16)}`,

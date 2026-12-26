@@ -91,7 +91,8 @@ test("token metadata keeps onchain fields and swap-logo source precedence", asyn
   );
 });
 
-test("public logo resolution excludes watched-asset custom images", async () => {
+test("public logo resolution excludes watched-asset custom images", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ tokens: [] }));
   const now = Date.now();
   await withStorage(
     {
@@ -101,6 +102,7 @@ test("public logo resolution excludes watched-asset custom images", async () => 
       },
       [tokenLogoCacheKey(1, ADDRESS_WITH_CUSTOM_ONLY)]: {
         logoUrl: "",
+        fallbackVersion: 1,
         fetchedAt: now,
       },
       "bungeeTokens:1": { fetchedAt: now, tokens: [] },
@@ -119,6 +121,7 @@ test("public logo resolution excludes watched-asset custom images", async () => 
     async (reads) => {
       assert.equal(await resolveTokenLogoUrl(1, ADDRESS_WITH_CUSTOM_ONLY), null);
       assert.equal(reads.includes("customTokens"), false);
+      assert.equal(fetch.mock.callCount(), 0);
     },
   );
 });

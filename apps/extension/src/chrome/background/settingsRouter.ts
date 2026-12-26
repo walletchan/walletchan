@@ -37,32 +37,16 @@ export type BackgroundSettingsRouteResult =
   | { handled: false }
   | { handled: true; keepChannelOpen: boolean };
 
-type Dependencies = {
-  getActiveAccount: typeof getActiveAccount;
-  addNetworkIfMissing: typeof addNetworkIfMissing;
-  deleteNetworkEntry: typeof deleteNetworkEntry;
-  ensureNetworksInfo: typeof ensureNetworksInfo;
-  setNetworkHiddenState: typeof setNetworkHiddenState;
-  updateNetworkEntry: typeof updateNetworkEntry;
-  getSidePanelMode: typeof getSidePanelMode;
-  isSidePanelSupportedAsync: typeof isSidePanelSupportedAsync;
-  setSidePanelMode: typeof setSidePanelMode;
-  transitionSidePanelToPopup: typeof transitionSidePanelToPopup;
+type EnvironmentDependencies = {
   openPopupWindow: () => Promise<void>;
   setSyncStorage: (values: Record<string, unknown>) => Promise<void>;
   setActionPopup: (popup: string) => Promise<void>;
   popupPath: string;
 };
 
-type EnvironmentDependencies = Pick<
-  Dependencies,
-  "openPopupWindow" | "setSyncStorage" | "setActionPopup" | "popupPath"
->;
+type Dependencies = EnvironmentDependencies & typeof productionDomainDependencies;
 
-const productionDomainDependencies: Omit<
-  Dependencies,
-  keyof EnvironmentDependencies
-> = {
+const productionDomainDependencies = {
   getActiveAccount,
   addNetworkIfMissing,
   deleteNetworkEntry,

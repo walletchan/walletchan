@@ -21,20 +21,3 @@ export const optimismMintableERC20FactoryAbi = [
     type: "event",
   },
 ] as const;
-
-export const erc20MetadataAbi = [
-  {
-    inputs: [],
-    name: "name",
-    outputs: [{ name: "", type: "string" }],
-    stateMutability: "view",
-    type: "function",
-  },
-  {
-    inputs: [],
-    name: "symbol",
-    outputs: [{ name: "", type: "string" }],
-    stateMutability: "view",
-    type: "function",
-  },
-] as const;

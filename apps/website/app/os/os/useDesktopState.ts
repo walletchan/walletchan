@@ -94,7 +94,6 @@ export function useDesktopState() {
   // Desktop widgets
   const [widgets, setWidgets] = useState<WidgetState[]>([]);
 
-  // Focused window ID
   const [focusedWindowId, setFocusedWindowId] = useState<string | null>(null);
 
   // Whether localStorage state has been loaded
@@ -293,13 +292,6 @@ export function useDesktopState() {
       );
       if (existing) {
         focusWindow(existing.id);
-        if (existing.isMinimized) {
-          setWindows((prev) =>
-            prev.map((w) =>
-              w.id === existing.id ? { ...w, isMinimized: false } : w
-            )
-          );
-        }
         return;
       }
 
@@ -318,13 +310,6 @@ export function useDesktopState() {
       const existing = windows.find((w) => w.id === expectedId);
       if (existing) {
         focusWindow(existing.id);
-        if (existing.isMinimized) {
-          setWindows((prev) =>
-            prev.map((w) =>
-              w.id === existing.id ? { ...w, isMinimized: false } : w
-            )
-          );
-        }
         return;
       }
 
@@ -361,54 +346,12 @@ export function useDesktopState() {
     [windows, customApps, createWindowState] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  /** Toggle the App Store window — open if closed, close if open */
-  const openAppStore = useCallback(() => {
-    const existing = windows.find((w) => w.id === APP_STORE_WINDOW_ID);
-    if (existing) {
-      closeWindow(APP_STORE_WINDOW_ID);
-      return;
-    }
-
-    const z = nextZIndexRef.current++;
-    const storeW = 960;
-    const storeH = 640;
-    const screenW = typeof window !== "undefined" ? window.innerWidth : 1200;
-    const screenH = typeof window !== "undefined" ? window.innerHeight : 800;
-    const desktopH = screenH - MENUBAR_HEIGHT - TASKBAR_HEIGHT;
-    const win: WindowState = {
-      id: APP_STORE_WINDOW_ID,
-      dappId: null,
-      position: {
-        x: Math.max(0, Math.round((screenW - storeW) / 2)),
-        y: Math.max(0, Math.round((desktopH - storeH) / 2)),
-      },
-      size: { w: storeW, h: storeH },
-      chainId: 1,
-      isMinimized: false,
-      isMaximized: false,
-      zIndex: z,
-    };
-    setWindows((prev) => [...prev, win]);
-    setFocusedWindowId(APP_STORE_WINDOW_ID);
-  }, [windows]); // eslint-disable-line react-hooks/exhaustive-deps
-
   /** Open a system window (Swap, Stake, etc.) */
   const openSystemWindow = useCallback(
     (windowId: string) => {
       const existing = windows.find((w) => w.id === windowId);
       if (existing) {
-        if (existing.isMinimized) {
-          setWindows((prev) =>
-            prev.map((w) =>
-              w.id === windowId
-                ? { ...w, isMinimized: false, zIndex: nextZIndexRef.current++ }
-                : w
-            )
-          );
-        } else {
-          focusWindow(windowId);
-        }
-        setFocusedWindowId(windowId);
+        focusWindow(windowId);
         return;
       }
 
@@ -552,6 +495,28 @@ export function useDesktopState() {
     [installedAppIds]
   );
 
+  const checkFavicon = useCallback((url: string, src: string) => {
+    const fallback = () => {
+      fetch(`/api/meta?url=${encodeURIComponent(url)}`)
+        .then((r) => r.json())
+        .then((data) => {
+          if (data?.favicon) {
+            setCustomApps((prev) =>
+              prev.map((a) => a.url === url ? { ...a, iconUrl: data.favicon } : a)
+            );
+          }
+        })
+        .catch(() => {});
+    };
+    const img = new window.Image();
+    img.onload = () => {
+      // Google returns a tiny default globe for unknown domains.
+      if (img.naturalWidth <= 16) fallback();
+    };
+    img.onerror = fallback;
+    img.src = src;
+  }, []);
+
   /** Install a custom URL dapp to the desktop */
   const installCustomApp = useCallback((url: string, name?: string) => {
     let domain = url;
@@ -567,41 +532,8 @@ export function useDesktopState() {
       }];
     });
 
-    // Check if Google favicon is a real icon; if not, fall back to meta API
-    const img = new window.Image();
-    img.onload = () => {
-      // Google returns a tiny 16x16 default globe for unknown domains
-      if (img.naturalWidth <= 16) {
-        fetch(`/api/meta?url=${encodeURIComponent(url)}`)
-          .then((r) => r.json())
-          .then((data) => {
-            if (data?.favicon) {
-              setCustomApps((prev) =>
-                prev.map((a) =>
-                  a.url === url ? { ...a, iconUrl: data.favicon } : a
-                )
-              );
-            }
-          })
-          .catch(() => {});
-      }
-    };
-    img.onerror = () => {
-      fetch(`/api/meta?url=${encodeURIComponent(url)}`)
-        .then((r) => r.json())
-        .then((data) => {
-          if (data?.favicon) {
-            setCustomApps((prev) =>
-              prev.map((a) =>
-                a.url === url ? { ...a, iconUrl: data.favicon } : a
-              )
-            );
-          }
-        })
-        .catch(() => {});
-    };
-    img.src = googleFavicon;
-  }, []);
+    checkFavicon(url, googleFavicon);
+  }, [checkFavicon]);
 
   /** Edit a custom URL dapp's name and/or URL */
   const editCustomApp = useCallback((oldUrl: string, newUrl: string, newName: string) => {
@@ -638,38 +570,7 @@ export function useDesktopState() {
 
       // Re-fetch icon for new URL
       const googleFavicon = `https://www.google.com/s2/favicons?domain=${domain}&sz=64`;
-      const img = new window.Image();
-      img.onload = () => {
-        if (img.naturalWidth <= 16) {
-          fetch(`/api/meta?url=${encodeURIComponent(newUrl)}`)
-            .then((r) => r.json())
-            .then((data) => {
-              if (data?.favicon) {
-                setCustomApps((prev) =>
-                  prev.map((a) =>
-                    a.url === newUrl ? { ...a, iconUrl: data.favicon } : a
-                  )
-                );
-              }
-            })
-            .catch(() => {});
-        }
-      };
-      img.onerror = () => {
-        fetch(`/api/meta?url=${encodeURIComponent(newUrl)}`)
-          .then((r) => r.json())
-          .then((data) => {
-            if (data?.favicon) {
-              setCustomApps((prev) =>
-                prev.map((a) =>
-                  a.url === newUrl ? { ...a, iconUrl: data.favicon } : a
-                )
-              );
-            }
-          })
-          .catch(() => {});
-      };
-      img.src = googleFavicon;
+      checkFavicon(newUrl, googleFavicon);
     } else {
       // URL didn't change, just update name in windows
       const winId = stableWindowId(null, oldUrl);
@@ -679,7 +580,7 @@ export function useDesktopState() {
         )
       );
     }
-  }, []);
+  }, [checkFavicon]);
 
   /** Uninstall a custom URL dapp */
   const uninstallCustomApp = useCallback((url: string) => {
@@ -781,24 +682,21 @@ export function useDesktopState() {
     );
   }, []);
 
-  /** Toggle the Widget Store window */
-  const openWidgetStore = useCallback(() => {
-    const existing = windows.find((w) => w.id === WIDGET_STORE_WINDOW_ID);
+  const toggleStore = useCallback((id: string, storeW: number, storeH: number) => {
+    const existing = windows.find((w) => w.id === id);
     if (existing) {
-      closeWindow(WIDGET_STORE_WINDOW_ID);
+      closeWindow(id);
       return;
     }
 
     const z = nextZIndexRef.current++;
-    const storeW = 560;
-    const storeH = 480;
     const screenW = typeof window !== "undefined" ? window.innerWidth : 1200;
     const screenH = typeof window !== "undefined" ? window.innerHeight : 800;
     const desktopH = screenH - MENUBAR_HEIGHT - TASKBAR_HEIGHT;
     const win: WindowState = {
-      id: WIDGET_STORE_WINDOW_ID,
+      id,
+      ...(id === WIDGET_STORE_WINDOW_ID ? { customName: "Widget Store" } : {}),
       dappId: null,
-      customName: "Widget Store",
       position: {
         x: Math.max(0, Math.round((screenW - storeW) / 2)),
         y: Math.max(0, Math.round((desktopH - storeH) / 2)),
@@ -810,8 +708,11 @@ export function useDesktopState() {
       zIndex: z,
     };
     setWindows((prev) => [...prev, win]);
-    setFocusedWindowId(WIDGET_STORE_WINDOW_ID);
-  }, [windows]); // eslint-disable-line react-hooks/exhaustive-deps
+    setFocusedWindowId(id);
+  }, [windows, closeWindow]);
+
+  const openAppStore = useCallback(() => toggleStore(APP_STORE_WINDOW_ID, 960, 640), [toggleStore]);
+  const openWidgetStore = useCallback(() => toggleStore(WIDGET_STORE_WINDOW_ID, 560, 480), [toggleStore]);
 
   /** Get installed dapps as DappEntry[] */
   const installedDapps = installedAppIds

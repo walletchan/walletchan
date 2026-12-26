@@ -1,3 +1,5 @@
+import { waitForExtensionWorker as waitForWorker, observePage } from "./extension-runtime-qa-support";
+import { waitForPopup } from "./extension-negative-batch-qa-support";
 import { connectQaDapp } from "./extension-dapp-qa-support";
 import { completeQaOnboarding } from "./extension-onboarding-qa-support";
 import AxeBuilder from "@axe-core/playwright";
@@ -126,23 +128,6 @@ function startDappServer(): Promise<{ server: Server; origin: string }> {
   });
 }
 
-async function waitForWorker(context: BrowserContext): Promise<Worker> {
-  return (
-    context.serviceWorkers()[0] ||
-    context.waitForEvent("serviceworker", { timeout: 20_000 })
-  );
-}
-
-function observePage(page: Page, errors: string[]): void {
-  page.on("pageerror", (error) => errors.push(`${page.url()}: ${error.message}`));
-  page.on("console", (message) => {
-    if (message.type() !== "error") return;
-    const value = message.text();
-    if (/failed to load resource|net::ERR_ABORTED/i.test(value)) return;
-    errors.push(`${page.url()}: ${value}`);
-  });
-}
-
 async function completeOnboarding(page: Page, wallet: WalletType): Promise<void> {
   await completeQaOnboarding(page, {
     wallet, password: PASSWORD, privateKey: TEST_PRIVATE_KEY,
@@ -159,26 +144,6 @@ async function completeOnboarding(page: Page, wallet: WalletType): Promise<void>
   if (networks?.success !== true) throw new Error("Could not initialize networks");
 }
 
-async function findPopup(
-  context: BrowserContext,
-  extensionId: string,
-  ignored: Set<Page>,
-): Promise<Page> {
-  const url = `chrome-extension://${extensionId}/index.html`;
-  const startedAt = Date.now();
-  while (Date.now() - startedAt < 20_000) {
-    const popup = context
-      .pages()
-      .find((page) => !ignored.has(page) && page.url().startsWith(url));
-    if (popup) {
-      await popup.waitForLoadState("domcontentloaded");
-      return popup;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  throw new Error("Signature review popup did not open");
-}
-
 async function reopenPopup(
   context: BrowserContext,
   extensionId: string,
@@ -193,7 +158,7 @@ async function reopenPopup(
     chrome.runtime.sendMessage({ type: "openPopupWindow" }),
   );
   if (response?.success !== true) throw new Error("Popup reopen request failed");
-  const popup = await findPopup(context, extensionId, previous);
+  const popup = await waitForPopup(context, extensionId, previous, "Signature review popup did not open");
   await helper.close();
   return popup;
 }
@@ -262,7 +227,7 @@ async function runMethod(
   await dapp.evaluate((requestedMethod) => {
     void (window as any).__signQa.start(requestedMethod);
   }, method);
-  const initial = await findPopup(context, extensionId, ignored);
+  const initial = await waitForPopup(context, extensionId, ignored, "Signature review popup did not open");
   await assertReviewSurface(initial);
   const pending = await worker.evaluate(async () => {
     const stored = await chrome.storage.local.get("pendingSignatureRequests");

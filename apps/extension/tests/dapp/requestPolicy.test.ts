@@ -1,3 +1,4 @@
+import { restoreChrome } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -95,10 +96,6 @@ test("provider transaction/signature intake requires an exact connected origin",
       assert.equal(result.authorized, false);
     });
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });

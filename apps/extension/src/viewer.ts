@@ -19,6 +19,10 @@ import {
 const statusLine = document.querySelector("p")!;
 
 
+async function readBridgeState() {
+  return (await initializeBridgeState()) ?? { address: UNCONNECTED_ADDRESS, chainId: 1 };
+}
+
 async function openWebsite() {
   const name = viewerName(location.href);
   if (!name || window !== top) throw new Error("Invalid website address.");
@@ -35,10 +39,7 @@ async function openWebsite() {
   context.contractAddress = site.address;
   context.value = site.address;
   bindViewerTransport(site.documentId, origin);
-  const init = (await initializeBridgeState()) ?? {
-    address: UNCONNECTED_ADDRESS,
-    chainId: 1,
-  };
+  const init = await readBridgeState();
   const frame = document.createElement("iframe");
   frame.title = name;
   frame.sandbox.add("allow-scripts");
@@ -91,10 +92,7 @@ async function openWebsite() {
       resetDisconnectedChain(true);
     }
     const current = ++revision;
-    const next = (await initializeBridgeState()) ?? {
-      address: UNCONNECTED_ADDRESS,
-      chainId: 1,
-    };
+    const next = await readBridgeState();
     if (revision !== current) return;
     const accounts = bridgeState.siteAccounts ?? [];
     if (JSON.stringify(accounts) !== JSON.stringify(previousAccounts)) {

@@ -1,7 +1,4 @@
-// Shared types for the ENS Browsing subsystem. Ported from dapp3's
-// `src/lib/messaging.ts`. The shape is kept compatible so an upgrade path to
-// Helios-verified resolution (see TODO(helios) markers in resolver.ts) does
-// not require touching downstream code.
+// Shared ENS browsing types ported from dapp3's src/lib/messaging.ts.
 
 export type ResolveKind = "ipfs" | "ipns" | "web3";
 
@@ -38,26 +35,4 @@ export type TabContext = {
   trustedDirectly: boolean;
   contractAddress?: `0x${string}`;
   fromCache?: boolean;
-};
-
-export type ContentUpdatedMessage = {
-  type: "ens-content-updated";
-  ensName: string;
-  kind: ResolveKind;
-  value: string;
-  gatewayUrl: string;
-};
-
-// What the SW returns from `get-theme-tokens` so the banner content script
-// can paint in the user's selected theme. Content scripts can't load Chakra
-// so we hand them a flat color set.
-export type BannerThemeTokens = {
-  themeId: "bauhaus" | "midnight";
-  isDark: boolean;
-  bg: string;
-  fg: string;
-  fgMuted: string;
-  border: string;
-  shadow: string;
-  accent: string;
 };

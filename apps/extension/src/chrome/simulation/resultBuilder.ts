@@ -3,7 +3,6 @@ import type { PublicClient } from "viem";
 import {
   buildNativeChange,
   buildPreflightTokenChanges,
-  buildUnpricedNativeChange,
 } from "./assetChangeNormalization";
 import {
   getNativeCurrency,
@@ -32,7 +31,7 @@ export async function buildSimulationResult(
       : null;
   if (cachedTokenChanges) {
     const native = getNativeCurrency(chainId);
-    const nativeChange = buildUnpricedNativeChange(raw.ethDelta, native);
+    const nativeChange = buildNativeChange(raw.ethDelta, native, null);
     return attachErc1155Changes(client, {
       txSuccess: raw.txSuccess,
       nativeChange,

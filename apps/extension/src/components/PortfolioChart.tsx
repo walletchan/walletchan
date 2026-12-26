@@ -27,8 +27,6 @@ const CHART_HEIGHT = 60;
 const CHART_PADDING_TOP = 4;
 const CHART_PADDING_BOTTOM = 4;
 
-const formatTimestamp = (ts: number): string => formatAbsoluteTimestamp(ts);
-
 function PortfolioChart({
   address,
   snapshots,
@@ -268,12 +266,11 @@ function PortfolioChart({
             }
             pointerEvents="none"
           >
-            {formatTimestamp(hoveredSnap.timestamp)}
+            {formatAbsoluteTimestamp(hoveredSnap.timestamp)}
           </Text>
         )}
       </HStack>
 
-      {/* SVG chart */}
       <Box
         ref={containerRef}
         position="relative"
@@ -324,7 +321,6 @@ function PortfolioChart({
               vectorEffect="non-scaling-stroke"
             />
           ))}
-          {/* Line */}
           <path
             d={path}
             fill="none"

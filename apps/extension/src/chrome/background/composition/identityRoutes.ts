@@ -6,7 +6,6 @@ import {
 } from "../../accountStorage";
 import {
   getCachedApiKey,
-  getAutoLockTimeout,
   getPasswordType,
   tryRestoreSession,
 } from "../../sessionCache";
@@ -67,7 +66,6 @@ export function composeIdentityRoutes() {
       sendRuntimeMessage: (runtimeMessage) =>
         chrome.runtime.sendMessage(runtimeMessage),
       getCachedApiKey,
-      getAutoLockTimeout,
       tryRestoreSession,
       handleUnlockWallet,
       getPasswordType,

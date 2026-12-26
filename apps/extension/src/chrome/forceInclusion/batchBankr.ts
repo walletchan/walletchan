@@ -19,9 +19,9 @@ import {
   createL1PublicClient,
   getL1RpcUrl,
   L1_RECEIPT_TIMEOUT,
-  writeForceInclusionProgress,
 } from "./l1Client";
 import { buildForceInclusionL1GasData } from "./l1GasData";
+import { createSingleProgressWriter } from "./singleHistory";
 import { extractL2Hash } from "./singleOutcome";
 
 export async function processForceInclusionBatchBankr(
@@ -35,21 +35,13 @@ export async function processForceInclusionBatchBankr(
   if (!info) {
     await writeBatchForceInclusionFailure(
       bundleId,
-      pending,
       "Chain does not support force inclusion",
     );
     effectLease?.release();
     return;
   }
   const effectGuard = guardPendingRequestEffectLease(effectLease);
-  const progress = (stage: any, extra?: any) =>
-    writeForceInclusionProgress(bundleId, {
-      stage,
-      l1ChainId: info.l1ChainId,
-      l2ChainId: pending.chainId,
-      timestamp: Date.now(),
-      ...extra,
-    });
+  const progress = createSingleProgressWriter(bundleId, info, pending.chainId);
 
   try {
     const { getAccountById } = await import("../accountStorage");
@@ -63,7 +55,6 @@ export async function processForceInclusionBatchBankr(
     ) {
       await writeBatchForceInclusionFailure(
         bundleId,
-        pending,
         "Pending request account is no longer available",
       );
       effectGuard.releaseIfSafe();
@@ -126,7 +117,6 @@ export async function processForceInclusionBatchBankr(
       await progress("error", { error: "L1 deposit transaction reverted" });
       await writeBatchForceInclusionFailure(
         bundleId,
-        pending,
         "L1 deposit transaction reverted",
       );
       return;
@@ -148,7 +138,7 @@ export async function processForceInclusionBatchBankr(
     if (receipt.status === "reverted") {
       const error = "L1 deposit transaction reverted onchain";
       await progress("error", { error });
-      await writeBatchForceInclusionFailure(bundleId, pending, error);
+      await writeBatchForceInclusionFailure(bundleId, error);
       return;
     }
     const l2Hash = extractL2Hash(receipt);
@@ -193,6 +183,6 @@ export async function processForceInclusionBatchBankr(
     const message =
       error?.shortMessage || error?.message || "Force inclusion failed";
     await progress("error", { error: message });
-    await writeBatchForceInclusionFailure(bundleId, pending, message);
+    await writeBatchForceInclusionFailure(bundleId, message);
   }
 }

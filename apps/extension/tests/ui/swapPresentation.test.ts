@@ -106,10 +106,9 @@ test("Swap uses a compact amber wallet-sized intent form", async () => {
 });
 
 test("view-only Swap stages review and gates execution on the selected developer RPC", async () => {
-  const [view, preparation, , policy] = await Promise.all([
+  const [view, preparation, policy] = await Promise.all([
     readSwapSource("SwapView.tsx"),
     readSwapSource("usePreparedSwap.ts"),
-    readSwapSource("SwapConfirmation.tsx"),
     readSwapSource("useImpersonatedSwapPolicy.ts"),
   ]);
 
@@ -147,13 +146,15 @@ test("Swap keeps custom slippage behind a compact settings control", async () =>
   assert.match(settings, /Custom tolerance/u);
   assert.match(settings, /SLIPPAGE_PRESETS\.map/u);
   assert.match(settings, /variant=\{isSelected \? "brand" : "outline"\}/u);
-  assert.match(sameChainQuote, /<Collapse in=\{isOpen\}/u);
-  assert.match(sameChainQuote, /Minimum received/u);
-  assert.match(sameChainQuote, /gridTemplateColumns="max-content minmax\(0, 1fr\) 16px"/u);
-  assert.doesNotMatch(sameChainQuote, /noOfLines=\{1\}/u);
-  assert.match(bridgeQuote, /<Collapse in=\{isOpen\}/u);
-  assert.match(bridgeQuote, /Minimum received/u);
-  assert.match(bridgeQuote, /formatQuoteSummaryAmount\(minBuyAmount\)/u);
+  for (const quote of [sameChainQuote, bridgeQuote]) {
+    assert.match(quote, /<MinimumReceived/u);
+  }
+  const minimum = await readSwapSource("MinimumReceived.tsx");
+  assert.match(minimum, /gridTemplateColumns="max-content minmax\(0, 1fr\) 16px"/u);
+  assert.doesNotMatch(minimum, /noOfLines=\{1\}/u);
+  assert.match(minimum, /<Collapse in=\{isOpen\}/u);
+  assert.match(minimum, /Minimum received/u);
+  assert.match(minimum, /formatQuoteSummaryAmount\(minBuyAmount\)/u);
   assert.match(preference, /useState\(initialSlippageBps \?\? DEFAULT_SLIPPAGE_BPS\)/u);
   assert.match(
     preference,

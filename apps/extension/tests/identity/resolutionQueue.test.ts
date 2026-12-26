@@ -7,7 +7,6 @@ test("identity queue shares surfaces, prioritizes active demand, and drops aband
   const queue = createIdentityQueue<string>(1);
   const started: string[] = [];
   const done: string[] = [];
-  const releases: Array<() => void> = [];
   let complete!: (value: string) => void;
   const run = (key: string) => async (progress: (value: string) => void) => {
     started.push(key);
@@ -21,7 +20,7 @@ test("identity queue shares surfaces, prioritizes active demand, and drops aband
   release();
   await tick();
   assert.deepEqual(started, ["active"]);
-  releases.push(queue.subscribe("active", 0, run("duplicate"), listener("popup")));
+  const releasePopup = queue.subscribe("active", 0, run("duplicate"), listener("popup"));
   assert.ok(done.includes("popup:active-name"));
   complete("avatar");
   await tick();
@@ -30,7 +29,7 @@ test("identity queue shares surfaces, prioritizes active demand, and drops aband
   complete("inactive-avatar");
   await tick();
   assert.equal(started.includes("abandoned"), false);
-  releases.forEach((release) => release());
+  releasePopup();
 });
 
 test("running work can stop avatar follow-ups after the last surface disconnects", async () => {

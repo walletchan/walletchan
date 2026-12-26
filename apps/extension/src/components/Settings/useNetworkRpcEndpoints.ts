@@ -27,9 +27,7 @@ export function useNetworkRpcEndpoints(
     );
     if (!chainId || !activeRpcUrl) {
       setIsLoading(false);
-      return () => {
-        cancelled = true;
-      };
+      return;
     }
 
     setIsLoading(true);

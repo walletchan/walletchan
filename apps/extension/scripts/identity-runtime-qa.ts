@@ -159,9 +159,6 @@ try {
     assert.ok(capture.identities.length <= 1, "no request contains two account addresses, names, namehashes or NFT IDs");
   }
   assert.ok(captures.some((capture) => capture.request.params[0].data.startsWith("0xc87b56dd")), "NFT tokenURI follow-ups captured");
-  await mkdir(output, { recursive: true });
-  await writeFile(path.join(output, "network.json"), JSON.stringify(captures, null, 2));
-  console.log(JSON.stringify({ passed: true, requests: captures.length, phases: [...new Set(captures.map((capture) => capture.phase))], capture: path.join(output, "network.json") }));
 } finally {
   await mkdir(output, { recursive: true });
   await writeFile(path.join(output, "network.json"), JSON.stringify(captures, null, 2));
@@ -169,3 +166,5 @@ try {
   await new Promise<void>((resolve) => server.close(() => resolve()));
   await rm(profile, { recursive: true, force: true });
 }
+
+console.log(JSON.stringify({ passed: true, requests: captures.length, phases: [...new Set(captures.map((capture) => capture.phase))], capture: path.join(output, "network.json") }));

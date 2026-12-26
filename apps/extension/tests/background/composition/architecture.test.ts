@@ -171,13 +171,9 @@ test("every background router dispatch exactly matches its reviewed message mani
       `${routerName} must export exactly its reviewed message manifest`,
     );
 
-    const escapedManifestName = manifestName.replace(
-      /[.*+?^${}()|[\]\\]/g,
-      "\\$&",
-    );
     const manifestMatch = manifestSource.match(
       new RegExp(
-        `export const ${escapedManifestName}\\s*=\\s*\\[([\\s\\S]*?)\\]\\s*as const`,
+        `export const ${manifestName}\\s*=\\s*\\[([\\s\\S]*?)\\]\\s*as const`,
       ),
     );
     assert.ok(manifestMatch, `${routerName} must define ${manifestName}`);

@@ -87,14 +87,9 @@ export function useChat(): UseChatReturn {
           const latest = message.statusUpdates[message.statusUpdates.length - 1];
           setStatusUpdateText(latest.message);
         }
-        // Refresh conversation to get latest state
-        if (currentConversation?.id === message.conversationId) {
-          getConversation(message.conversationId).then((conv) => {
-            if (conv) {
-              setCurrentConversation(conv);
-            }
-          });
-        }
+        getConversation(message.conversationId).then((conv) => {
+          if (conv) setCurrentConversation(conv);
+        });
       }
     };
 

@@ -1,8 +1,8 @@
+import { captureRoute } from "./responseCapture";
 import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  BACKGROUND_TOKEN_DATA_MESSAGE_TYPES,
   createBackgroundTokenDataMessageRouter,
 } from "../../src/chrome/background/tokenDataRouter";
 
@@ -36,21 +36,10 @@ function dispatch(
   message: Record<string, unknown>,
   sender = trustedSender,
 ): Promise<{ response: any; route: any }> {
-  return new Promise((resolve) => {
-    const router = createBackgroundTokenDataMessageRouter(dependencies);
-    let route: any;
-    route = router(message, sender, (response) => {
-      queueMicrotask(() => resolve({ response, route }));
-    });
-  });
-}
-
-test("token data transport declares one unique route set", () => {
-  assert.equal(
-    new Set(BACKGROUND_TOKEN_DATA_MESSAGE_TYPES).size,
-    BACKGROUND_TOKEN_DATA_MESSAGE_TYPES.length,
+  return captureRoute((respond) =>
+    createBackgroundTokenDataMessageRouter(dependencies)(message, sender, respond),
   );
-});
+}
 
 test("metadata and custom-token routes preserve coercion and optional fields", async () => {
   const calls: unknown[][] = [];

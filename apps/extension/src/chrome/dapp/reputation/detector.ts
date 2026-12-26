@@ -74,10 +74,7 @@ export function checkLocalReputation(
         matchedHostname: checked.match,
         ...common,
       };
-    } else if (
-      checked.result &&
-      ["blacklist", "blocklist"].includes(checked.type)
-    ) {
+    } else if (checked.result && checked.type === "blacklist") {
       result = {
         outcome: "blocked",
         matchType: "blocklist",

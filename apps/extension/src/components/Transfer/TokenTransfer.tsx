@@ -186,13 +186,8 @@ function TokenTransfer({
   if (isNetworkPickerOpen) {
     return (
       <NetworkPicker
-        chainIds={allChains}
+        networks={networkOptions}
         selectedChainId={catalog.selectedChainId}
-        getChainName={getChainName}
-        getNativeSymbol={getNativeSymbol}
-        chainBalances={catalog.chainBalances}
-        fundedChainIds={catalog.fundedChainIds}
-        selectableChainIds={eligibleChainIds}
         onSelect={handleChainChange}
         onBack={() => setIsNetworkPickerOpen(false)}
       />

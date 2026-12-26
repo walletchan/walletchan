@@ -1,4 +1,4 @@
-import { parseEther, parseUnits } from "viem";
+import { prepareSellAmount } from "./prepareSellAmount";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
 import {
   buildApprovalTx,
@@ -44,39 +44,10 @@ export async function prepareSameChainSwap({
   rescueRecipient,
   toast,
 }: PrepareSameChainSwapOptions): Promise<PreparedSwapPlan | null> {
-  let sellAmountWei: string;
-  try {
-    sellAmountWei =
-      sellToken.contractAddress === "native"
-        ? parseEther(sellTokenAmount).toString()
-        : parseUnits(sellTokenAmount, sellToken.decimals).toString();
-  } catch {
-    toast({ title: "Invalid amount", status: "error", duration: 3000 });
-    return null;
-  }
-
-  if (sellToken.contractAddress !== "native") {
-    const balanceResponse = await new Promise<{
-      success: boolean;
-      balance?: string;
-    }>((resolve) => {
-      chrome.runtime.sendMessage(
-        {
-          type: "getTokenBalanceWei",
-          tokenAddress: sellToken.contractAddress,
-          owner: fromAddress,
-          chainId,
-        },
-        resolve,
-      );
-    });
-    if (balanceResponse.success && balanceResponse.balance) {
-      const onchainBalance = BigInt(balanceResponse.balance);
-      if (BigInt(sellAmountWei) > onchainBalance) {
-        sellAmountWei = onchainBalance.toString();
-      }
-    }
-  }
+  const sellAmountWei = await prepareSellAmount(
+    sellToken, sellTokenAmount, fromAddress, chainId, toast,
+  );
+  if (sellAmountWei === null) return null;
 
   const firmQuote = await new Promise<{
     success: boolean;

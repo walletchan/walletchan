@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Box,
   Button,
   Collapse,
   HStack,
@@ -16,8 +15,6 @@ import {
   VStack,
 } from "@chakra-ui/react";
 import {
-  ChevronDownIcon,
-  ChevronRightIcon,
   RepeatIcon,
   WarningTwoIcon,
 } from "@chakra-ui/icons";
@@ -64,15 +61,12 @@ function originLabel(origin: string): string {
 
 export default function DelegatedPermissionsSection({
   accountId,
-  standalone = false,
 }: {
   accountId: string;
-  standalone?: boolean;
 }) {
   const toast = useThemedToast();
   const { tokens } = useTheme();
   const { networksInfo } = useNetworks();
-  const [isExpanded, setIsExpanded] = useState(standalone);
   const [isLoading, setIsLoading] = useState(false);
   const [grants, setGrants] = useState<Erc7715PermissionGrant[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -108,8 +102,8 @@ export default function DelegatedPermissionsSection({
   }, [accountId]);
 
   useEffect(() => {
-    if (isExpanded) loadGrants();
-  }, [isExpanded, loadGrants]);
+    loadGrants();
+  }, [loadGrants]);
 
   useEffect(() => {
     const loadAccounts = () => {
@@ -208,38 +202,7 @@ export default function DelegatedPermissionsSection({
 
   return (
     <VStack spacing={2} align="stretch">
-      {!standalone && (
-        <Box
-          as="button"
-          type="button"
-          onClick={() => setIsExpanded((value) => !value)}
-          textAlign="left"
-          w="full"
-          cursor="pointer"
-          _hover={{ "& > .chevron": { color: "text.primary" } }}
-        >
-          <HStack spacing={1} align="center">
-            {isExpanded ? (
-              <ChevronDownIcon
-                className="chevron"
-                boxSize="14px"
-                color="text.tertiary"
-              />
-            ) : (
-              <ChevronRightIcon
-                className="chevron"
-                boxSize="14px"
-                color="text.tertiary"
-              />
-            )}
-            <Text fontSize="2xs" fontWeight="600" color="text.tertiary">
-              Delegated permissions
-            </Text>
-          </HStack>
-        </Box>
-      )}
-
-      <Collapse in={isExpanded} animateOpacity unmountOnExit>
+      <Collapse in animateOpacity unmountOnExit>
         <VStack spacing={4} align="stretch">
           <HStack justify="space-between" align="center">
             <Text fontSize="sm" color="text.secondary" lineHeight="short">
@@ -345,7 +308,6 @@ export default function DelegatedPermissionsSection({
                         tokenMetadata={tokenMetadata}
                         delegateAccount={delegateAccount}
                         onRevoke={() => setSelectedGrant(grant)}
-                        hasDivider
                       />
                     );
                   })}

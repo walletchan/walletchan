@@ -10,7 +10,7 @@ import { WALLET_SECRET_OPERATION_LOCK_KEY, WALLET_SECRET_STORAGE_LOCK_KEY, withS
 import { getAccounts } from "../accounts/repository";
 import { setActiveAccountId } from "../accounts/selectionStorage";
 import { gridPlusSdk, type GridPlusClient } from "./sdk";
-import { decodeGridPlusAccount, gridPlusDeviceId, gridPlusId, gridPlusWalletUid } from "./codecs";
+import { assertGridPlusPairingLimit, decodeGridPlusAccount, gridPlusDeviceId, gridPlusId, gridPlusWalletUid } from "./codecs";
 import { gridPlusPath, gridPlusPathIndices, type GridPlusDerivationScheme } from "./derivation";
 import { gridPlusOperations } from "./operation";
 import { prepareGridPlusPairing, readGridPlusCredential, readGridPlusPairings } from "./repository";
@@ -151,7 +151,7 @@ export async function importGridPlusAccounts(input: Record<string, unknown>, own
         }
         const records = await readGridPlusPairings();
         records[setup.credential.pairingId] = { ...pairing, addedAt: records[setup.credential.pairingId]?.addedAt ?? pairing.addedAt };
-        decodeGridPlusPairingLimit(records);
+        assertGridPlusPairingLimit(records);
         check(); await setupFor(input.deviceId, owner);
         await chrome.storage.local.set({ accounts: [...accounts, ...created], [GRIDPLUS_PAIRINGS_KEY]: { version: 1, records } });
       }));
@@ -160,10 +160,6 @@ export async function importGridPlusAccounts(input: Record<string, unknown>, own
     void chrome.runtime.sendMessage({ type: "accountsUpdated" }).catch(() => undefined);
     return created;
   });
-}
-
-function decodeGridPlusPairingLimit(records: object) {
-  if (Object.keys(records).length > 100) throw new Error("Too many GridPlus pairings.");
 }
 
 export async function cancelGridPlusSetup(input: Record<string, unknown>, owner: string) {

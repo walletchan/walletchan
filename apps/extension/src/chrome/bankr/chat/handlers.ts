@@ -39,7 +39,6 @@ export async function handleSubmitChatPrompt(
   ) {
     return { success: false, error: "Invalid chat request" };
   }
-  // Get cached API key
   let apiKey = getCachedApiKey();
 
   // If no cached API key, try an expiry-checked session restoration. This
@@ -117,8 +116,6 @@ async function processChatPromptInBackground(
 
     // Poll for completion with status updates
     const result = await pollChatJobUntilComplete(apiKey, jobId, {
-      pollInterval: 2000,
-      maxDuration: 300000, // 5 minutes
       onStatusUpdate: (status) => {
         // Send status updates to UI
         chrome.runtime.sendMessage({
@@ -131,7 +128,6 @@ async function processChatPromptInBackground(
       },
     });
 
-    // Update message with result
     if (result.success) {
       await updateMessageInConversation(conversationId, messageId, {
         content: result.response,
@@ -155,7 +151,6 @@ async function processChatPromptInBackground(
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
 
-    // Update message with error
     await updateMessageInConversation(conversationId, messageId, {
       content: errorMessage,
       status: "error",

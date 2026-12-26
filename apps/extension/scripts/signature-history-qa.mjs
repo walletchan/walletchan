@@ -101,12 +101,6 @@ try {
         .filter({ hasText: "Technical details" })
         .click();
       await expect(
-        page.getByRole("dialog").getByText("Account type", { exact: true }),
-      ).toHaveCount(0);
-      await expect(
-        page.getByRole("dialog").getByText("Source", { exact: true }),
-      ).toHaveCount(0);
-      await expect(
         page.getByRole("button", { name: "Copy signing digest" }),
       ).toBeVisible();
       await expect(

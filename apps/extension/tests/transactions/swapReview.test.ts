@@ -116,10 +116,10 @@ test("reviewed swaps stop at the irreversible boundary", async (t) => {
           if (/\/(atomic|batch|direct|feePayment|review|batchTxEncoding)$/.test(id)) return;
           return "\0swap-review-effects";
         }
-        if (!importer?.match(/\/(swaps\/(direct|localBroadcast|localSequence|atomic|batch|bankrLeg|feePayment)|batch\/batch(Atomic7702Execution|LocalCoordinator)|feePayment\/batchExecution|forceInclusion\/nonceManager|eoaExecution\/(signer|authorization))\.ts$/)) return;
+        if (!importer?.match(/\/(swaps\/(direct|localBroadcast|localSequence|atomic|batch|bankrLeg|feePayment)|batch\/batch(Atomic7702Execution|LocalCoordinator)|feePayment\/(batchExecution|executionSupport)|forceInclusion\/nonceManager|eoaExecution\/(signer|authorization))\.ts$/)) return;
         if (/\/(hardware\/accountCapabilities|eoaExecution\/(signer|authorization))$/.test(id)) return;
         if (id === "../../batchTxHandlers") return root + "src/chrome/batch/batchLocalCoordinator.ts";
-        if (/\/(review|broadcastRejection|localBroadcast|localSequence|bankrLeg|historyMetadata|nonceManager|transactionNonce|batchAtomic7702Execution|batchTxEncoding|feePayment\/batchExecution)$/.test(id)) return;
+        if (/\/(review|broadcastRejection|localBroadcast|localSequence|bankrLeg|historyMetadata|nonceManager|transactionNonce|batchAtomic7702Execution|batchChainMetadata|batchTxEncoding|feePayment\/batchExecution|executionSupport)$/.test(id)) return;
         return "\0swap-review-effects";
       },
       load(id) { if (id === "\0swap-review-effects") return doubles; },

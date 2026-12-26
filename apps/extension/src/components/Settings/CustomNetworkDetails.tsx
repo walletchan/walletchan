@@ -14,39 +14,47 @@ type CustomNetworkDetailsProps = {
   onCurrencyDecimalsChange: (value: string) => void;
 };
 
-export function CustomNetworkDetails({
+export function NativeCurrencyFields({
   currencySymbol,
   currencyDecimals,
   onCurrencySymbolChange,
   onCurrencyDecimalsChange,
-}: CustomNetworkDetailsProps) {
+  symbolPlaceholder,
+}: CustomNetworkDetailsProps & { symbolPlaceholder?: string }) {
+  return (
+    <HStack spacing={3} align="flex-start">
+      <FormControl flex={2}>
+        <FormLabel mb={1.5} color="fg.secondary" fontSize="sm" fontWeight="500">
+          Native token symbol
+        </FormLabel>
+        <Input
+          placeholder={symbolPlaceholder}
+          value={currencySymbol}
+          onChange={(event) => onCurrencySymbolChange(event.target.value.trim())}
+        />
+      </FormControl>
+      <FormControl flex={1}>
+        <FormLabel mb={1.5} color="fg.secondary" fontSize="sm" fontWeight="500">
+          Decimals
+        </FormLabel>
+        <Input
+          type="number"
+          value={currencyDecimals}
+          onChange={(event) => onCurrencyDecimalsChange(event.target.value)}
+        />
+      </FormControl>
+    </HStack>
+  );
+}
+
+export function CustomNetworkDetails(props: CustomNetworkDetailsProps) {
   return (
     <InlineDisclosure
       label="Advanced network details"
       description="Native currency metadata"
     >
       <VStack spacing={4} align="stretch" pt={2}>
-        <HStack spacing={3} align="flex-start">
-          <FormControl flex={2}>
-            <FormLabel mb={1.5} color="fg.secondary" fontSize="sm" fontWeight="500">
-              Native token symbol
-            </FormLabel>
-            <Input
-              value={currencySymbol}
-              onChange={(event) => onCurrencySymbolChange(event.target.value.trim())}
-            />
-          </FormControl>
-          <FormControl flex={1}>
-            <FormLabel mb={1.5} color="fg.secondary" fontSize="sm" fontWeight="500">
-              Decimals
-            </FormLabel>
-            <Input
-              type="number"
-              value={currencyDecimals}
-              onChange={(event) => onCurrencyDecimalsChange(event.target.value)}
-            />
-          </FormControl>
-        </HStack>
+        <NativeCurrencyFields {...props} />
       </VStack>
     </InlineDisclosure>
   );

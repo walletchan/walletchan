@@ -1,3 +1,4 @@
+import { storageArea } from "./storageArea";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { deriveBunkerChainOwner } from "../../src/chrome/safeBunker/chainOwnerDerivation";
@@ -26,13 +27,7 @@ test("master-derived owners and journal encryption authenticate source, chain an
 test("shared phrase lifecycle supports zero EOA accounts, backup, agent restrictions and factor changes", { timeout: 120000 }, async t => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "chrome");
   const local: Record<string, any> = {}, sync: Record<string, any> = { autoLockTimeout: 900000 }, session: Record<string, any> = {};
-  const area = (data: Record<string, any>) => ({
-    async get(keys: any = null, callback?: (v: any) => void) { const names = keys === null ? Object.keys(data) : typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys); const value = structuredClone(Object.fromEntries(names.map((k: string) => [k, data[k]]))); callback?.(value); return value; },
-    async set(value: any) { Object.assign(data, structuredClone(value)); },
-    async remove(keys: string | string[]) { for (const key of typeof keys === "string" ? [keys] : keys) delete data[key]; },
-    async clear() { for (const key of Object.keys(data)) delete data[key]; },
-  });
-  Object.defineProperty(globalThis, "chrome", { configurable: true, value: { runtime: { getURL: (p: string) => `chrome-extension://test${p}`, sendMessage: async () => {}, lastError: undefined }, storage: { local: area(local), sync: area(sync), session: area(session) } } });
+  Object.defineProperty(globalThis, "chrome", { configurable: true, value: { runtime: { getURL: (p: string) => `chrome-extension://test${p}`, sendMessage: async () => {}, lastError: undefined }, storage: { local: storageArea(local), sync: storageArea(sync), session: storageArea(session) } } });
   try {
     const cache = await import("../../src/chrome/sessionCache"), auth = await import("../../src/chrome/authHandlers");
     const { generateVaultKey, encryptVaultKey } = await import("../../src/chrome/crypto");

@@ -1,3 +1,4 @@
+import { isExactObject as exact, parsePrivacyUint as uint } from "../validation";
 import type { Address, Hex } from "viem";
 
 import { PRIVACY_POOLS_DEPLOYMENT } from "../deployment/manifest";
@@ -50,30 +51,12 @@ export interface PrivacyRelayerSubmission {
   readonly txHash: Hex;
 }
 
-const UINT = /^(?:0|[1-9]\d{0,79})$/;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const HEX = /^0x(?:[0-9a-fA-F]{2})*$/;
 const HASH = /^0x[0-9a-fA-F]{64}$/;
 const SIGNATURE = /^0x[0-9a-fA-F]{130}$/;
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function exact(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  const actual = Object.keys(value).sort();
-  const expected = [...keys].sort();
-  return actual.length === expected.length &&
-    actual.every((key, index) => key === expected[index]);
-}
-
-function uint(value: unknown): bigint | null {
-  if (typeof value !== "string" || !UINT.test(value)) return null;
-  try {
-    return BigInt(value);
-  } catch {
-    return null;
-  }
-}
 
 function address(value: unknown): Address | null {
   return typeof value === "string" && ADDRESS.test(value) ? value as Address : null;

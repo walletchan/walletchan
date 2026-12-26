@@ -1,12 +1,6 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { source } from "../helpers/chromeSource";
 import test from "node:test";
-
-const CHROME_ROOT = new URL("../../src/chrome/", import.meta.url);
-
-async function source(path: string): Promise<string> {
-  return readFile(new URL(path, CHROME_ROOT), "utf8");
-}
 
 test("txSimulation is a policy-free stable facade", async () => {
   const coordinator = await source("txSimulation.ts");

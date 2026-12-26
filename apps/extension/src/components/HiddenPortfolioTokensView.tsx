@@ -77,10 +77,7 @@ export default function HiddenPortfolioTokensView({
     [tokens, visibleCount],
   );
   const logoMap = useCachedAvatarMap(visibleTokens.map((token) => token.logoUrl));
-  const tokenCountLabel = useMemo(() => {
-    if (tokens.length === 1) return "1 token hidden across accounts";
-    return `${tokens.length} tokens hidden across accounts`;
-  }, [tokens.length]);
+  const tokenCountLabel = `${tokens.length} token${tokens.length === 1 ? "" : "s"} hidden across accounts`;
 
   const handleUnhideToken = async (token: HiddenPortfolioToken) => {
     const key = getPortfolioTokenKey(token.chainId, token.contractAddress);

@@ -1,36 +1,8 @@
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-type StorageState = Record<string, unknown>;
-
-function createStorageArea(state: StorageState) {
-  return {
-    async get(keys?: string | string[] | Record<string, unknown> | null) {
-      if (keys == null) return { ...state };
-      const names =
-        typeof keys === "string"
-          ? [keys]
-          : Array.isArray(keys)
-            ? keys
-            : Object.keys(keys);
-      return Object.fromEntries(
-        names
-          .filter((key) => key in state)
-          .map((key) => [key, state[key]]),
-      );
-    },
-    async set(values: Record<string, unknown>) {
-      Object.assign(state, values);
-    },
-    async remove(keys: string | string[]) {
-      for (const key of typeof keys === "string" ? [keys] : keys) {
-        delete state[key];
-      }
-    },
-  };
-}
-
-test("per-tab account overrides exist only for connected or pending dapps", async () => {
+test("per-tab account overrides exist only for connected or pending dapps", async (t) => {
   const accountA = {
     id: "account-a",
     type: "privateKey" as const,
@@ -54,7 +26,7 @@ test("per-tab account overrides exist only for connected or pending dapps", asyn
     displayName: "Account C",
     createdAt: 3,
   };
-  const localState: StorageState = {
+  const local = {
     accounts: [accountA, accountB, accountC],
     dappPermissions: {
       "https://connected.example": {
@@ -66,7 +38,7 @@ test("per-tab account overrides exist only for connected or pending dapps", asyn
     },
     pendingDappConnectionRequests: [],
   };
-  const syncState: StorageState = {
+  const sync = {
     activeAccountId: accountA.id,
     address: accountA.address,
     displayAddress: accountA.displayName,
@@ -81,15 +53,10 @@ test("per-tab account overrides exist only for connected or pending dapps", asyn
     [6, { id: 6, url: "https://connected.example/c", active: false }],
   ]);
 
-  globalThis.chrome = {
-    storage: {
-      local: createStorageArea(localState),
-      sync: createStorageArea(syncState),
-    },
-    tabs: {
-      get: async (tabId: number) => tabs.get(tabId),
-    },
-  } as unknown as typeof chrome;
+  const harness = createChromeStorageHarness({ local, sync });
+  t.after(harness.restore);
+  const { local: localState, sync: syncState } = harness.stores;
+  Object.assign(chrome, { tabs: { get: async (tabId: number) => tabs.get(tabId) } });
 
   const {
     activateBrowserTabAccount,

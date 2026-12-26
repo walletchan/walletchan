@@ -1,5 +1,6 @@
+import { restoreChrome } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { assertSubmissionOrder } from "./submissionAssertions";
 import test from "node:test";
 
 type StorageRecord = Record<string, unknown>;
@@ -214,50 +215,8 @@ test("sponsored transfer recovery stores only an encrypted one-time authorizatio
       null,
     );
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });
 
-test("sponsored transfer submission persists the encrypted authorization before the relayer request", async () => {
-  const [authorization, handlers, submission] = await Promise.all([
-    readFile(
-      new URL(
-        "../../src/chrome/sponsoredTransfers/authorization.ts",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-    readFile(
-      new URL(
-        "../../src/chrome/sponsoredTransfers/handlers.ts",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-    readFile(
-      new URL(
-        "../../src/chrome/sponsoredTransfers/submission.ts",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-  ]);
-  assert.match(authorization, /encryptWithVaultKey\(/);
-  const authorizeIndex = handlers.indexOf(
-    "createSponsoredTransferAuthorization({",
-  );
-  const saveIndex = handlers.indexOf("saveSponsoredTransferIntent(record)");
-  const submitIndex = handlers.indexOf("submitSponsoredTransfer(");
-  assert.ok(authorizeIndex >= 0);
-  assert.ok(saveIndex > authorizeIndex);
-  assert.ok(submitIndex > saveIndex);
-  assert.match(submission, /request = fetchTextBounded\(/);
-  assert.match(
-    submission,
-    /catch \(error\)[\s\S]*updateSponsoredTransferIntent\(record\.id,[\s\S]*state: "ambiguous"[\s\S]*outcomeUncertain: true/,
-  );
-});
+test("sponsored transfer submission persists the encrypted authorization before the relayer request", assertSubmissionOrder);

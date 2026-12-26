@@ -50,23 +50,6 @@ export async function getNetworkRpcEndpoints(
   return normalizeSavedRpcEndpoints(activeRpcUrl, history[chainKey(chainId)]);
 }
 
-export async function saveNetworkRpcEndpoints(
-  chainId: unknown,
-  activeRpcUrl: unknown,
-  endpoints: unknown,
-): Promise<SavedRpcEndpoint[]> {
-  const key = chainKey(chainId);
-  const history = await readHistory();
-  if (!(key in history) && Object.keys(history).length >= MAX_RPC_HISTORY_CHAINS) {
-    throw new Error("Too many networks have saved RPC endpoints.");
-  }
-
-  const normalized = normalizeSavedRpcEndpoints(activeRpcUrl, endpoints);
-  history[key] = normalized;
-  await chrome.storage.local.set({ [NETWORK_RPC_URLS_STORAGE_KEY]: history });
-  return normalized;
-}
-
 export async function moveNetworkRpcEndpoints(
   previousChainId: unknown,
   nextChainId: unknown,

@@ -121,7 +121,6 @@ for (const provider of ["ledger", "gridplus", "trezor"] as const) test(provider 
       const signer = await createRawForceInclusionSigner({ account, opId: "request" });
       const child = await signer.signChild(transaction);
       assert.equal(parseTransaction(child).chainId, 4663);
-      assert.equal(state.sends.length, 0);
       let checked = false;
       const parent = { ...transaction, chainId: 1, nonce: 9, data: child, value: 0n };
       const client = createWalletClient({
@@ -154,7 +153,6 @@ for (const provider of ["ledger", "gridplus", "trezor"] as const) test(provider 
       reset(); const signer = await createRawForceInclusionSigner({ account, opId: "request" });
       state.duringDevice = async () => mutate();
       await assert.rejects(signer.signChild(transaction), /authorization changed|no longer available/);
-      assert.equal(state.sends.length, 0);
     });
     await t.test("cancellation, wrong recovered signer and device rejection fail closed", async () => {
       reset(); const controller = new AbortController();

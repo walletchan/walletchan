@@ -76,14 +76,6 @@ export function encodeIpnsLabel(label: string): string {
   return label.replace(/-/g, "--").replace(/\./g, "-");
 }
 
-export function isGatewayHost(
-  host: string,
-  gatewayHost: string = DEFAULT_GATEWAY_HOST,
-): boolean {
-  const escaped = gatewayHost.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`\\.(ipfs|ipns)\\.${escaped}(:\\d+)?$`, "i").test(host);
-}
-
 export function parseGatewayHost(
   host: string,
   gatewayHost: string = DEFAULT_GATEWAY_HOST,

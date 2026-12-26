@@ -71,25 +71,16 @@ export async function broadcastSwapTxLocal(
     const txHash = result.txHash;
     submittedHash = txHash;
 
-    if (txHash) {
-      if (result.receipt) {
-        const succeeded = await applyReceiptToHistory(
-          txId,
-          txHash,
-          pending.tx.chainId,
-          result.receipt,
-          { rpcUrl, signedGasLimit: result.signedGasLimit },
-        );
-        if (!succeeded) {
-          return { success: false, txHash, error: "Transaction reverted onchain" };
-        }
-      } else {
-        await updateTxInHistory(txId, {
-          status: "pending",
-          txHash,
-          broadcastUncertain: result.broadcastUncertain === true,
-        });
-        startReceiptPolling(txId, txHash, pending.tx.chainId, result.signedGasLimit);
+    if (txHash && result.receipt) {
+      const succeeded = await applyReceiptToHistory(
+        txId,
+        txHash,
+        pending.tx.chainId,
+        result.receipt,
+        { rpcUrl, signedGasLimit: result.signedGasLimit },
+      );
+      if (!succeeded) {
+        return { success: false, txHash, error: "Transaction reverted onchain" };
       }
     } else {
       await updateTxInHistory(txId, {
@@ -97,6 +88,7 @@ export async function broadcastSwapTxLocal(
         txHash,
         broadcastUncertain: result.broadcastUncertain === true,
       });
+      if (txHash) startReceiptPolling(txId, txHash, pending.tx.chainId, result.signedGasLimit);
     }
     return {
       success: true,

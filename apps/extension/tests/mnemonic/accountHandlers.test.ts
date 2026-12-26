@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { resetMnemonicSession, resetMnemonicStores } from "./resetSession";
 import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 
 test("seed account handlers preserve recovery and signer invariants", async (t) => {
@@ -24,12 +25,8 @@ test("seed account handlers preserve recovery and signer invariants", async (t) 
     const password = "existing-master-password";
 
     const reset = () => {
-      for (const store of Object.values(chromeHarness.stores)) {
-        for (const key of Object.keys(store)) delete store[key];
-      }
-      chromeHarness.stores.sync.autoLockTimeout = 60_000;
-      sessionModule.clearInMemoryAuthCache();
-      sessionModule.updateCachedAutoLockTimeout(60_000);
+      resetMnemonicStores(chromeHarness);
+      resetMnemonicSession(sessionModule);
       chromeHarness.clearObservations();
     };
 
@@ -48,7 +45,6 @@ test("seed account handlers preserve recovery and signer invariants", async (t) 
         accountDisplayName: "First account",
       });
       assert.equal(added.success, true);
-      if (!added.success) return;
       assert.deepEqual(
         added.accounts.map(({ derivationIndex }) => derivationIndex),
         [0, 1, 2],
@@ -65,7 +61,6 @@ test("seed account handlers preserve recovery and signer invariants", async (t) 
         displayName: "Next account",
       });
       assert.equal(derived.success, true);
-      if (!derived.success) return;
       assert.equal(derived.account.derivationIndex, 3);
       assert.equal(derived.account.displayName, "Next account");
       assert.equal((await accountModule.getAccounts()).length, 4);
@@ -134,7 +129,6 @@ test("seed account handlers preserve recovery and signer invariants", async (t) 
 
       const result = await handlers.addSeedPhraseGroup({ mnemonic });
       assert.equal(result.success, true);
-      if (!result.success) return;
       const accounts = await accountModule.getAccounts();
       assert.equal(accounts.length, 2);
       assert.deepEqual(
@@ -191,7 +185,6 @@ test("seed account handlers preserve recovery and signer invariants", async (t) 
 
       const result = await handlers.addSeedPhraseGroup({ mnemonic });
       assert.equal(result.success, true);
-      if (!result.success) return;
       assert.equal((await accountModule.getAccounts()).length, 1);
       assert.equal((await accountModule.getSeedGroups())[0].accountCount, 0);
       assert.equal(
@@ -233,7 +226,6 @@ test("seed account handlers preserve recovery and signer invariants", async (t) 
 
       const result = await handlers.addSeedPhraseGroup({ mnemonic });
       assert.equal(result.success, true);
-      if (!result.success) return;
       assert.equal(result.account.id, existingId);
       assert.equal(result.account.displayName, "Preserved name");
       assert.equal(result.account.type, "seedPhrase");
@@ -270,7 +262,6 @@ test("seed account handlers preserve recovery and signer invariants", async (t) 
 
       const result = await handlers.addSeedPhraseGroup({ mnemonic });
       assert.equal(result.success, true);
-      if (!result.success) return;
       assert.equal(sessionModule.getCachedPassword(), null);
       assert.equal(
         await mnemonicModule.getMnemonic(result.group.id, {

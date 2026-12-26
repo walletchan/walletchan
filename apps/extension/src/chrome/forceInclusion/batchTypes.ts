@@ -4,7 +4,6 @@ export interface PreparedForceInclusionDeposit {
   txId: string;
   nonce: number;
   l1TxParams: TransactionParams;
-  functionName: string;
 }
 
 export interface ForceInclusionBroadcastResult {

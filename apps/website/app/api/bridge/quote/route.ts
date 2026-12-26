@@ -10,7 +10,6 @@ import { BUNGEE_API_URL, bungeeHeaders } from "../bungee";
 const FEE_RECIPIENT = process.env.BUNGEE_FEE_RECIPIENT ?? "";
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
-const BUNGEE_NATIVE_TOKEN = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
 const UNIVERSAL_NATIVE = "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE";
 
 /** Socket V3 expects the universal mixed-case native sentinel for quotes. */
@@ -19,7 +18,6 @@ function normalizeForSocket(addr: string): string {
   if (lower === ZERO_ADDRESS || lower === UNIVERSAL_NATIVE.toLowerCase()) {
     return UNIVERSAL_NATIVE;
   }
-  if (lower === BUNGEE_NATIVE_TOKEN) return UNIVERSAL_NATIVE;
   return addr;
 }
 
@@ -42,36 +40,28 @@ function asObject(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-function routeName(route: Record<string, unknown>): string | undefined {
+function routeDetails(route: Record<string, unknown>) {
   const details = asObject(route.routeDetails);
   const bridgeDetails = asObject(details?.bridgeDetails);
   const dexDetails = asObject(details?.dexDetails);
   const bridgeProtocol = asObject(bridgeDetails?.protocol);
   const dexProtocol = asObject(dexDetails?.protocol);
 
-  return (
-    getString(bridgeProtocol?.displayName) ??
-    getString(bridgeProtocol?.name) ??
-    getString(dexProtocol?.displayName) ??
-    getString(dexProtocol?.name) ??
-    getString(details?.name)
-  );
-}
-
-function routeLogo(route: Record<string, unknown>): string | undefined {
-  const details = asObject(route.routeDetails);
-  const bridgeDetails = asObject(details?.bridgeDetails);
-  const dexDetails = asObject(details?.dexDetails);
-  const bridgeProtocol = asObject(bridgeDetails?.protocol);
-  const dexProtocol = asObject(dexDetails?.protocol);
-
-  return (
-    getString(bridgeProtocol?.icon) ??
-    getString(bridgeProtocol?.logoURI) ??
-    getString(dexProtocol?.icon) ??
-    getString(dexProtocol?.logoURI) ??
-    getString(details?.logoURI)
-  );
+  return {
+    name:
+      getString(bridgeProtocol?.displayName) ??
+      getString(bridgeProtocol?.name) ??
+      getString(dexProtocol?.displayName) ??
+      getString(dexProtocol?.name) ??
+      getString(details?.name) ??
+      "Socket",
+    logoURI:
+      getString(bridgeProtocol?.icon) ??
+      getString(bridgeProtocol?.logoURI) ??
+      getString(dexProtocol?.icon) ??
+      getString(dexProtocol?.logoURI) ??
+      getString(details?.logoURI),
+  };
 }
 
 function normalizeSocketQuote(data: unknown) {
@@ -99,10 +89,7 @@ function normalizeSocketQuote(data: unknown) {
               getNumber(gasFee.feesInUsd) ?? getNumber(gasFee.feeInUsd),
           }
         : undefined,
-      routeDetails: {
-        name: routeName(route) ?? "Socket",
-        logoURI: routeLogo(route),
-      },
+      routeDetails: routeDetails(route),
       estimatedTime: getNumber(route.estimatedTime),
       approvalData: approval
         ? {
@@ -112,17 +99,15 @@ function normalizeSocketQuote(data: unknown) {
             userAddress: getString(approval.userAddress) ?? "",
           }
         : null,
-      txData: txObject
-        ? {
-            to: getString(txObject.to) ?? "",
-            data: getString(txObject.data) ?? "0x",
-            value: getString(txObject.value) ?? "0",
-            chainId:
-              typeof txObject.chainId === "number"
-                ? txObject.chainId
-                : Number(txObject.chainId ?? result?.originChainId ?? 0),
-          }
-        : undefined,
+      txData: {
+        to: getString(txObject.to) ?? "",
+        data: getString(txObject.data) ?? "0x",
+        value: getString(txObject.value) ?? "0",
+        chainId:
+          typeof txObject.chainId === "number"
+            ? txObject.chainId
+            : Number(txObject.chainId ?? result?.originChainId ?? 0),
+      },
       socketRoute: route,
     }];
   });

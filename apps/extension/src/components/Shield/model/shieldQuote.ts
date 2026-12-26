@@ -95,15 +95,14 @@ export function validateShieldAmountInput(
   return { status: "valid", amountWei, message: null };
 }
 
-function hasExactKeys(value: object, expected: readonly string[]): boolean {
+export function hasExactKeys(value: object, expected: readonly string[]): boolean {
   const actual = Object.keys(value).sort();
-  return (
-    actual.length === expected.length &&
-    actual.every((key, index) => key === [...expected].sort()[index])
-  );
+  const sortedExpected = [...expected].sort();
+  return actual.length === sortedExpected.length &&
+    actual.every((key, index) => key === sortedExpected[index]);
 }
 
-function serializedWei(value: unknown): bigint | null {
+export function serializedWei(value: unknown): bigint | null {
   if (typeof value !== "string" || !SERIALIZED_WEI_PATTERN.test(value)) {
     return null;
   }
@@ -320,9 +319,4 @@ export function formatShieldAmountConversion(
 
 export function shieldMaximumInput(quote: ShieldQuote): string {
   return formatEther(quote.maxShieldableWei);
-}
-
-export function compactShieldSource(account: ShieldSourceAccount): string {
-  if (account.displayName?.trim()) return account.displayName.trim();
-  return `${account.address.slice(0, 6)}…${account.address.slice(-4)}`;
 }

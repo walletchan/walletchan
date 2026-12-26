@@ -1,3 +1,4 @@
+import { exactKeys as hasExactKeys } from "../validation";
 import type { Address, Hex } from "viem";
 import type { PrivacyShieldLifecycleState } from "../../../lib/privacyShieldLifecycle";
 
@@ -37,17 +38,20 @@ export type PrivacyShieldOperationState = "awaiting_wallet_confirmation";
 
 export type PrivacyShieldTrackingState = PrivacyShieldLifecycleState;
 
-export type PrivacyShieldTrackingErrorCode =
-  | "wallet-rejected"
-  | "submission-failed"
-  | "submission-unknown"
-  | "public-reverted"
-  | "event-mismatch"
-  | "event-unavailable"
-  | "asp-unavailable"
-  | "asp-poi-required"
-  | "asp-declined"
-  | "asp-removed";
+const TRACKING_ERROR_VALUES = [
+  "wallet-rejected",
+  "submission-failed",
+  "submission-unknown",
+  "public-reverted",
+  "event-mismatch",
+  "event-unavailable",
+  "asp-unavailable",
+  "asp-poi-required",
+  "asp-declined",
+  "asp-removed",
+] as const;
+
+export type PrivacyShieldTrackingErrorCode = (typeof TRACKING_ERROR_VALUES)[number];
 
 /**
  * Public lifecycle fields intentionally live outside the encrypted details.
@@ -131,15 +135,6 @@ export interface PrivacyShieldOperationDetailsV1 {
 export interface PrivacyOperationMetadataV1 {
   key: typeof PRIVACY_NEXT_DEPOSIT_INDEX_KEY;
   value: number;
-}
-
-function hasExactKeys(value: object, expected: readonly string[]): boolean {
-  const actual = Object.keys(value).sort();
-  const sortedExpected = [...expected].sort();
-  return (
-    actual.length === sortedExpected.length &&
-    actual.every((key, index) => key === sortedExpected[index])
-  );
 }
 
 function isAddress(value: unknown): value is Address {
@@ -321,18 +316,7 @@ const TRACKING_STATES = new Set<PrivacyShieldTrackingState>([
   "failed_needs_support",
 ]);
 
-const TRACKING_ERROR_CODES = new Set<PrivacyShieldTrackingErrorCode>([
-  "wallet-rejected",
-  "submission-failed",
-  "submission-unknown",
-  "public-reverted",
-  "event-mismatch",
-  "event-unavailable",
-  "asp-unavailable",
-  "asp-poi-required",
-  "asp-declined",
-  "asp-removed",
-]);
+const TRACKING_ERROR_CODES = new Set(TRACKING_ERROR_VALUES);
 
 export function defaultPrivacyShieldOperationTracking(
   summary: PrivacyShieldOperationSummaryV1,
@@ -375,16 +359,10 @@ export function isValidPrivacyShieldOperationTracking(
     return false;
   }
   const tracking = value as Partial<PrivacyShieldOperationTrackingV1>;
-  const blockNumber = tracking.blockNumber === null
-    ? null
-    : parseUint(tracking.blockNumber);
-  const commitment = tracking.commitment === null
-    ? null
-    : parseUint(tracking.commitment);
-  const label = tracking.label === null ? null : parseUint(tracking.label);
-  const poolValueWei = tracking.poolValueWei === null
-    ? null
-    : parseUint(tracking.poolValueWei);
+  const blockNumber = parseUint(tracking.blockNumber);
+  const commitment = parseUint(tracking.commitment);
+  const label = parseUint(tracking.label);
+  const poolValueWei = parseUint(tracking.poolValueWei);
   if (
     tracking.version !== 1 ||
     typeof tracking.revision !== "number" ||

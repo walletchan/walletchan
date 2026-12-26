@@ -1,4 +1,4 @@
-import { isCrossDappBatchProcessing } from "./runtime";
+import { isCrossDappBatchProcessing, notifyBatchUpdated } from "./runtime";
 import { updateBundleStatus } from "../batch/bundleStatusStorage";
 import { BUNDLE_STATUS } from "../erc5792Types";
 import { writeResultToStorage } from "../transactions/runtime";
@@ -119,10 +119,4 @@ function entriesRemovedWith(
         candidate.source.parentBundleId === bundleId
       ),
   );
-}
-
-function notifyBatchUpdated(): void {
-  chrome.runtime
-    .sendMessage({ type: "crossDappBatchUpdated" })
-    .catch(() => {});
 }

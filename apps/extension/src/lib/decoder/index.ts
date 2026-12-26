@@ -35,15 +35,8 @@ import {
 import { FOURBYTE_SOURCIFY_LOOKUP_URL, FOURBYTE_DIRECTORY_API_URL } from "@/constants/externalUrls";
 import { fetchJsonBounded } from "@/chrome/network/boundedHttp";
 
-// Inline helper replacing swiss-knife's startHexWith0x
-function startHexWith0x(hexValue?: string): Hex {
-  return hexValue
-    ? hexValue.startsWith("0x")
-      ? hexValue === "0x"
-        ? "0x"
-        : (hexValue as Hex)
-      : (`0x${hexValue}` as Hex)
-    : "0x";
+function startHexWith0x(hexValue = ""): Hex {
+  return hexValue.startsWith("0x") ? (hexValue as Hex) : `0x${hexValue}`;
 }
 
 // =============================================================================
@@ -81,65 +74,24 @@ export async function decodeWithSelector({
   calldata: string;
   _depth?: number;
 }): Promise<TransactionDescription | any | null> {
-  const isNestedDecode = _depth > 0;
-
-  // Strategy 1: ERC-7821 Execute
-  try {
-    return decode7821Execute(calldata);
-  } catch {
-    // Strategy 2: Selector lookup
+  // Packed Safe calls can be nested in bytes. Keep heuristic decoders at the top level.
+  const strict = [decode7821Execute, _decodeWithSelector, decodeSafeMultiSendTransactionsParam];
+  const attempts = _depth > 0 ? strict : [
+    ...strict,
+    decodeUniversalRouterPath,
+    decodeABIEncodedData,
+    decodeUniversalRouterCommands,
+    decodeByGuessingFunctionFragment,
+    decodeAsUtf8Text,
+  ];
+  for (const decode of attempts) {
     try {
-      return await _decodeWithSelector(calldata);
+      return await decode(calldata);
     } catch {
-      // Strategy 3: Safe MultiSend packed format. Runs BEFORE the
-      // `isNestedDecode` early-return because the decoder strictly
-      // validates the layout (operation/to/value/dataLen/data tuples must
-      // consume every byte exactly) — false positives are vanishingly
-      // rare, so it's safe at any depth. CRITICAL for the common case
-      // where the outer call is e.g. `multiSend(bytes transactions)` and
-      // the inner `bytes` param recurses: without this, the nested bytes
-      // (whose first byte is a random `0x00` operation, not a real
-      // selector) hits Strategy 2's lookup, fails, then hits the nested
-      // early-return below and never gets unpacked. Matches swiss-knife's
-      // ordering for the same reason.
-      try {
-        return decodeSafeMultiSendTransactionsParam(calldata);
-      } catch {
-        // fall through to nested-gate + aggressive fallbacks
-      }
-
-      if (isNestedDecode) {
-        return null;
-      }
-
-      // Strategy 4: Uniswap path
-      try {
-        return decodeUniversalRouterPath(calldata);
-      } catch {
-        // Strategy 5: ABI-encoded data guessing
-        try {
-          return decodeABIEncodedData(calldata);
-        } catch {
-          // Strategy 6: Universal Router commands
-          try {
-            return decodeUniversalRouterCommands(calldata);
-          } catch {
-            // Strategy 7: Function fragment guessing
-            try {
-              return decodeByGuessingFunctionFragment(calldata);
-            } catch {
-              // Strategy 8: UTF-8 text
-              try {
-                return decodeAsUtf8Text(calldata);
-              } catch {
-                return null;
-              }
-            }
-          }
-        }
-      }
+      // Each decoder throws when the format does not match.
     }
   }
+  return null;
 }
 
 // =============================================================================
@@ -584,30 +536,6 @@ async function fetchFunctionFrom4Bytes({ selector }: { selector: string }) {
 // ABI-BASED DECODING UTILITIES
 // =============================================================================
 
-function decodeAllPossibilities({
-  functionSignatures,
-  calldata,
-}: {
-  functionSignatures: string[];
-  calldata: string;
-}) {
-  const results: TransactionDescription[] = [];
-  for (const signature of functionSignatures) {
-    try {
-      const parsedTransaction = decodeWithABI({
-        abi: [`function ${signature}`],
-        calldata,
-      });
-      if (parsedTransaction) {
-        results.push(parsedTransaction);
-      }
-    } catch {
-      // skip
-    }
-  }
-  return results;
-}
-
 export function decodeWithABI({
   abi,
   calldata,
@@ -630,14 +558,9 @@ const _decodeWithSelector = async (calldata: string) => {
     if (!fnInterface) {
       throw new Error("");
     }
-    const decodedTransactions = decodeAllPossibilities({
-      functionSignatures: [fnInterface],
-      calldata,
-    });
-    if (decodedTransactions.length === 0) {
-      throw new Error("Failed to decode with function signature");
-    }
-    return decodedTransactions[0];
+    const decoded = decodeWithABI({ abi: [`function ${fnInterface}`], calldata });
+    if (!decoded) throw new Error("Failed to decode with function signature");
+    return decoded;
   } catch {
     throw new Error(`Failed to find function interface for selector ${selector}`);
   }
@@ -675,59 +598,42 @@ export async function decodeRecursive({
   }
 
   if (parsedTransaction) {
-    // Safe MultiSend
-    if (parsedTransaction.txType === "safeMultiSend") {
+    const safe = parsedTransaction.txType === "safeMultiSend";
+    if (safe || parsedTransaction.txType === "7821Execute") {
+      const inputs = [
+        { name: "to", type: "address" },
+        { name: "value", type: "uint256" },
+        { name: "calldata", type: "bytes" },
+      ] as const;
+      const operationNames = ["CALL", "DELEGATECALL", "CREATE"];
+      const encodedAbi = [{
+        name: "tx",
+        type: "function",
+        stateMutability: "nonpayable",
+        inputs: safe ? [{ name: "OperationType", type: "string" }, ...inputs] : inputs,
+        outputs: [],
+      }] as const;
+      const fragment = FunctionFragment.from({
+        name: "tx",
+        type: "function",
+        stateMutability: "nonpayable",
+        inputs: [{ name: "encodedCalldata", type: "bytes" }],
+        outputs: [],
+      });
       return {
         functionName: parsedTransaction.fragment.name,
         signature: parsedTransaction.signature,
         rawArgs: parsedTransaction.args,
         args: await Promise.all(
           parsedTransaction.args[0].map(async (tx: string[], i: number) => {
-            const operation = tx[0];
-            const to = tx[1];
-            const value = tx[2];
-            const txCalldata = tx[4];
-
-            const operationIdToName: { [key: number]: string } = {
-              0: "CALL",
-              1: "DELEGATECALL",
-              2: "CREATE",
-            };
-
-            const _encodedAbi = [
-              {
-                name: "tx",
-                type: "function",
-                stateMutability: "nonpayable",
-                inputs: [
-                  { name: "OperationType", type: "string" },
-                  { name: "to", type: "address" },
-                  { name: "value", type: "uint256" },
-                  { name: "calldata", type: "bytes" },
-                ],
-                outputs: [],
-              },
-            ] as const;
-
-            const encodedCalldata = await encodeFunctionData({
-              abi: _encodedAbi,
+            // Safe includes an operation prefix and a length before the payload.
+            const [to, value, txCalldata] = safe ? [tx[1], tx[2], tx[4]] : tx;
+            const args = [to as Hex, BigInt(value), txCalldata as Hex] as const;
+            const encodedCalldata = encodeFunctionData({
+              abi: encodedAbi,
               functionName: "tx",
-              args: [
-                operationIdToName[Number(operation)],
-                to as Hex,
-                BigInt(value),
-                txCalldata as Hex,
-              ],
+              args: safe ? [operationNames[Number(tx[0])], ...args] : args,
             });
-
-            const fragment = FunctionFragment.from({
-              name: "tx",
-              type: "function",
-              stateMutability: "nonpayable",
-              inputs: [{ name: "encodedCalldata", type: "bytes" }],
-              outputs: [],
-            });
-
             return {
               name: `tx #${i}`,
               baseType: "bytes",
@@ -738,66 +644,7 @@ export async function decodeRecursive({
                 value: encodedCalldata,
                 address: to,
                 chainId,
-                encodedAbi: _encodedAbi,
-                _depth,
-              }),
-            };
-          })
-        ),
-      };
-    }
-
-    // ERC-7821 Execute
-    else if (parsedTransaction.txType === "7821Execute") {
-      return {
-        functionName: parsedTransaction.fragment.name,
-        signature: parsedTransaction.signature,
-        rawArgs: parsedTransaction.args,
-        args: await Promise.all(
-          parsedTransaction.args[0].map(async (tx: string[], i: number) => {
-            const to = tx[0];
-            const value = tx[1];
-            const txCalldata = tx[2];
-
-            const _encodedAbi = [
-              {
-                name: "tx",
-                type: "function",
-                stateMutability: "nonpayable",
-                inputs: [
-                  { name: "to", type: "address" },
-                  { name: "value", type: "uint256" },
-                  { name: "calldata", type: "bytes" },
-                ],
-                outputs: [],
-              },
-            ] as const;
-
-            const encodedCalldata = await encodeFunctionData({
-              abi: _encodedAbi,
-              functionName: "tx",
-              args: [to as Hex, BigInt(value), txCalldata as Hex],
-            });
-
-            const fragment = FunctionFragment.from({
-              name: "tx",
-              type: "function",
-              stateMutability: "nonpayable",
-              inputs: [{ name: "encodedCalldata", type: "bytes" }],
-              outputs: [],
-            });
-
-            return {
-              name: `tx #${i}`,
-              baseType: "bytes",
-              type: "bytes",
-              rawValue: `${to}, ${value}, ${txCalldata}`,
-              value: await decodeParamTypes({
-                input: fragment.inputs[0],
-                value: encodedCalldata,
-                address: to,
-                chainId,
-                encodedAbi: _encodedAbi,
+                encodedAbi,
                 _depth,
               }),
             };
@@ -813,23 +660,9 @@ export async function decodeRecursive({
         signature: parsedTransaction.signature,
         rawArgs: parsedTransaction.args,
         args: await Promise.all(
-          parsedTransaction.fragment.inputs.map(async (input, i) => {
-            const value = parsedTransaction!.args[i];
-            return {
-              name: input.name,
-              baseType: input.baseType,
-              type: input.type,
-              rawValue: value,
-              value: await decodeParamTypes({
-                input,
-                value,
-                address,
-                chainId,
-                abi,
-                _depth,
-              }),
-            };
-          })
+          parsedTransaction.fragment.inputs.map((input, i) =>
+            decodeArgument({ input, value: parsedTransaction!.args[i], address, chainId, abi, _depth })
+          )
         ),
       };
     }
@@ -841,6 +674,17 @@ export async function decodeRecursive({
 // =============================================================================
 // PARAMETER TYPE DECODERS
 // =============================================================================
+
+async function decodeArgument(params: Parameters<typeof decodeParamTypes>[0]) {
+  const { input, value } = params;
+  return {
+    name: input.name,
+    baseType: input.baseType,
+    type: input.type,
+    rawValue: value,
+    value: await decodeParamTypes(params),
+  };
+}
 
 const decodeParamTypes = async ({
   input,
@@ -920,22 +764,9 @@ const decodeTupleParam = async ({
     return null;
   }
   return await Promise.all(
-    input.components.map(async (component, i) => {
-      return {
-        name: component.name,
-        baseType: component.baseType,
-        type: component.type,
-        rawValue: value[i],
-        value: await decodeParamTypes({
-          input: component,
-          value: value[i],
-          address,
-          chainId,
-          abi,
-          _depth,
-        }),
-      };
-    })
+    input.components.map((component, i) =>
+      decodeArgument({ input: component, value: value[i], address, chainId, abi, _depth })
+    )
   );
 };
 
@@ -958,21 +789,8 @@ const decodeArrayParam = async ({
     return [];
   }
   return await Promise.all(
-    value.map(async (v: any) => {
-      return {
-        name: input.arrayChildren!.name,
-        baseType: input.arrayChildren!.baseType,
-        type: input.arrayChildren!.type,
-        rawValue: v,
-        value: await decodeParamTypes({
-          input: input.arrayChildren!,
-          value: v,
-          address,
-          chainId,
-          abi,
-          _depth,
-        }),
-      };
-    })
+    value.map((v: any) =>
+      decodeArgument({ input: input.arrayChildren!, value: v, address, chainId, abi, _depth })
+    )
   );
 };

@@ -1,9 +1,8 @@
-import type { ShieldSourceAccount } from "./shieldQuote";
+import { hasExactKeys, serializedWei, type ShieldSourceAccount } from "./shieldQuote";
 import { PRIVACY_POOLS_DEPLOYMENT } from "@/chrome/privacy/deployment/manifest";
 import { privacyShieldProtocolFeeWei } from "@/lib/privacyShieldAmounts";
 
 const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
-const SERIALIZED_WEI = /^(?:0|[1-9]\d{0,79})$/;
 
 export interface ShieldPreparedReview {
   readonly chainId: typeof PRIVACY_POOLS_DEPLOYMENT.chainId;
@@ -14,15 +13,6 @@ export interface ShieldPreparedReview {
   readonly protocolFeeWei: bigint;
   readonly shieldedAmountWei: bigint;
   readonly destinationAddress: string;
-}
-
-function hasExactKeys(value: object, expected: readonly string[]): boolean {
-  const actual = Object.keys(value).sort();
-  const sortedExpected = [...expected].sort();
-  return (
-    actual.length === sortedExpected.length &&
-    actual.every((key, index) => key === sortedExpected[index])
-  );
 }
 
 export function parseShieldReviewResponse(
@@ -68,27 +58,16 @@ export function parseShieldReviewResponse(
     value.accountAddress.toLowerCase() !== expectedAccount.address.toLowerCase() ||
     typeof value.destinationAddress !== "string" ||
     !EVM_ADDRESS.test(value.destinationAddress) ||
-    /^0x0{40}$/i.test(value.destinationAddress) ||
-    typeof value.amountWei !== "string" ||
-    !SERIALIZED_WEI.test(value.amountWei) ||
-    typeof value.protocolFeeWei !== "string" ||
-    !SERIALIZED_WEI.test(value.protocolFeeWei) ||
-    typeof value.shieldedAmountWei !== "string" ||
-    !SERIALIZED_WEI.test(value.shieldedAmountWei)
+    /^0x0{40}$/i.test(value.destinationAddress)
   ) {
     return null;
   }
-  let amountWei: bigint;
-  let protocolFeeWei: bigint;
-  let shieldedAmountWei: bigint;
-  try {
-    amountWei = BigInt(value.amountWei);
-    protocolFeeWei = BigInt(value.protocolFeeWei);
-    shieldedAmountWei = BigInt(value.shieldedAmountWei);
-  } catch {
-    return null;
-  }
+  const amountWei = serializedWei(value.amountWei);
+  const protocolFeeWei = serializedWei(value.protocolFeeWei);
+  const shieldedAmountWei = serializedWei(value.shieldedAmountWei);
   if (
+    amountWei === null ||
+    protocolFeeWei === null ||
     shieldedAmountWei !== expectedAmountWei ||
     protocolFeeWei !== privacyShieldProtocolFeeWei(
       amountWei,

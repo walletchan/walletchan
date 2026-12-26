@@ -1,4 +1,4 @@
-import { decodeBunkerSwapContext, type BunkerSwapContext } from "./swapContext";
+import { validateSwapContext, type BunkerSwapContext } from "./swapContext";
 import { decodeBunkerTransferMetadata, assertBunkerNativeMax, bunkerNativeMaxAmount } from "./transferMetadata";
 import { ENTRY_POINT_V07 } from "../feePayment/constants";
 import { decodeBunkerSwapMetadata } from "./swapMetadata";
@@ -41,16 +41,14 @@ export async function stateForAccount(accountId: string) {
 }
 export async function queueBunkerOperation(input: { accountId: string; chainId: number; calls: SafeCall[]; routes: BunkerRoute[]; id?: string; recovery?: boolean; swapContext?: BunkerSwapContext; swapMeta?: SwapMeta; transferMeta?: TransferMeta; nativeMax?: { limit: string } }, options: { notifyRenderer?: boolean; fromInbox?: boolean } = {}) {
   assertBunkerCalls(input.calls, input.recovery === true);
-  const swapContext = input.swapContext === undefined ? undefined : decodeBunkerSwapContext(input.swapContext);
   const swapMeta = input.swapMeta === undefined ? undefined : decodeBunkerSwapMetadata(input.swapMeta);
-  if (swapContext && (!swapMeta || swapContext.sell.symbol !== swapMeta.sellTokenSymbol || swapContext.buy.symbol !== swapMeta.buyTokenSymbol)) throw new Error("Invalid Bunker swap context");
+  const swapContext = input.swapContext === undefined ? undefined : validateSwapContext(input.swapContext, swapMeta);
   if (swapMeta && (input.recovery || input.routes.some(route => route.kind !== "wallet"))) throw new Error("Invalid Bunker swap provenance");
   const transferMeta = input.transferMeta === undefined ? undefined : decodeBunkerTransferMetadata(input.transferMeta, input.calls);
   if (input.nativeMax !== undefined) assertBunkerNativeMax(input.nativeMax, input.calls);
   if ((transferMeta || input.nativeMax) && (input.recovery || swapMeta || input.routes.some(route => route.kind !== "wallet"))) throw new Error("Invalid Bunker transfer provenance");
   const account = await getAccountById(input.accountId); if (!account || account.type !== "safeBunker") throw new Error("Bunker account not found");
   if (input.chainId !== account.chainId) throw new Error("Bunker chain mismatch");
-  // Ingress queues public calls while locked; no seed or signing capability is needed.
   return withStorageLock(`bunker:${account.bunkerId}`, () => withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {
     const current = captureBunkerAccess(); current();
     const state = await stateForAccount(input.accountId);

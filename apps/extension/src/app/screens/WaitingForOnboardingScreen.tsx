@@ -1,19 +1,9 @@
+import { openOrFocusOnboarding } from "../openOnboarding";
 import { Box, Button, Image, Text, VStack } from "@chakra-ui/react";
 
 interface WaitingForOnboardingScreenProps {
   isDarkTheme: boolean;
   isFullscreenTab: boolean;
-}
-
-async function openOnboardingTab(): Promise<void> {
-  const onboardingUrl = chrome.runtime.getURL("onboarding.html");
-  const existingTabs = await chrome.tabs.query({ url: onboardingUrl });
-  if (existingTabs.length > 0 && existingTabs[0].id) {
-    await chrome.tabs.update(existingTabs[0].id, { active: true });
-    await chrome.windows.update(existingTabs[0].windowId!, { focused: true });
-    return;
-  }
-  await chrome.tabs.create({ url: onboardingUrl });
 }
 
 export default function WaitingForOnboardingScreen({
@@ -85,7 +75,7 @@ export default function WaitingForOnboardingScreen({
             <Text fontSize="sm" color="text.secondary" fontWeight="500">
               Please complete the setup in the new tab that just opened.
             </Text>
-            <Button variant="secondary" size="sm" onClick={openOnboardingTab}>
+            <Button variant="secondary" size="sm" onClick={() => openOrFocusOnboarding()}>
               Open Setup Tab
             </Button>
           </VStack>

@@ -1,5 +1,6 @@
 import { relayFixture } from "./relayFixture";
 import test from "node:test";
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import { keccak256, recoverMessageAddress, stringToHex, zeroAddress } from "viem";
 import type { Account } from "../../src/chrome/types";
@@ -149,21 +150,13 @@ test("relay rejects simulation mismatches, errors, reverts and expired authority
 
 test("transaction signing rechecks the persisted flag for an already open request", async (t) => {
   const { requireOrdinarySigner } = await import("../../src/chrome/rescue/ordinarySigner");
-  const prior = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  t.after(() => {
-    if (prior) Object.defineProperty(globalThis, "chrome", prior);
-    else Reflect.deleteProperty(globalThis, "chrome");
-  });
   const legacy = { ...source, compromised: undefined };
-  let accounts: Account[] = [legacy, payer];
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: { storage: { local: { get: async () => ({ accounts }) } } },
-  });
+  const harness = createChromeStorageHarness({ local: { accounts: [legacy, payer] } });
+  t.after(harness.restore);
   await requireOrdinarySigner(source.address);
-  accounts = [source, payer];
+  harness.stores.local.accounts = [source, payer];
   await assert.rejects(requireOrdinarySigner(source.address), /Transactions require a separate gas payer/);
   await requireOrdinarySigner(payer.address);
-  accounts = [legacy, payer];
+  harness.stores.local.accounts = [legacy, payer];
   await requireOrdinarySigner(source.address);
 });

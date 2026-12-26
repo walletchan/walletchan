@@ -1,4 +1,4 @@
-import { isCrossDappBatchProcessing } from "./runtime";
+import { isCrossDappBatchProcessing, notifyBatchUpdated } from "./runtime";
 import {
   getPendingBatchTxRequestById,
   removePendingBatchTxRequest,
@@ -259,10 +259,4 @@ function existingBatchLockError(
   return existing.chainId !== chainId
     ? `Pending batch is on ${existing.chainName} — clear it first`
     : null;
-}
-
-function notifyBatchUpdated(): void {
-  chrome.runtime
-    .sendMessage({ type: "crossDappBatchUpdated" })
-    .catch(() => {});
 }

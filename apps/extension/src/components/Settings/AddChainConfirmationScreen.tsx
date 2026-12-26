@@ -8,12 +8,11 @@ import {
   Input,
   Spinner,
   Text,
-  usePrefersReducedMotion,
   VStack,
 } from "@chakra-ui/react";
+import { NativeCurrencyFields } from "./CustomNetworkDetails";
 import { ExternalLinkIcon, WarningTwoIcon } from "@chakra-ui/icons";
 import {
-  useRef,
   type ChangeEventHandler,
   type ClipboardEventHandler,
   type ReactNode,
@@ -53,8 +52,8 @@ interface AddChainConfirmationScreenProps {
   onRpcChange: ChangeEventHandler<HTMLInputElement>;
   onRpcPaste: ClipboardEventHandler<HTMLInputElement>;
   onExplorerChange: ChangeEventHandler<HTMLInputElement>;
-  onCurrencySymbolChange: ChangeEventHandler<HTMLInputElement>;
-  onCurrencyDecimalsChange: ChangeEventHandler<HTMLInputElement>;
+  onCurrencySymbolChange: (value: string) => void;
+  onCurrencyDecimalsChange: (value: string) => void;
   onTechnicalOpenChange: (open: boolean) => void;
 }
 
@@ -96,23 +95,9 @@ export function AddChainConfirmationScreen({
   onCurrencyDecimalsChange,
   onTechnicalOpenChange,
 }: AddChainConfirmationScreenProps) {
-  const technicalDisclosureRef = useRef<HTMLDetailsElement>(null);
-  const prefersReducedMotion = usePrefersReducedMotion();
   const parsedChainId = parseInt(chainId, 10);
   const displayChainId = Number.isFinite(parsedChainId) ? parsedChainId : 0;
   const displayName = chainName.trim() || `Network ${chainId || "unknown"}`;
-
-  const handleTechnicalOpenChange = (open: boolean) => {
-    onTechnicalOpenChange(open);
-    if (!open) return;
-    requestAnimationFrame(() => {
-      if (!technicalDisclosureRef.current?.open) return;
-      technicalDisclosureRef.current.scrollIntoView({
-        behavior: prefersReducedMotion ? "auto" : "smooth",
-        block: "start",
-      });
-    });
-  };
 
   return (
     <ConfirmationScreen
@@ -196,11 +181,11 @@ export function AddChainConfirmationScreen({
       advancedDetails={
         <VStack align="stretch" spacing={4}>
           <InlineDisclosure
-            ref={technicalDisclosureRef}
+            autoScrollOnOpen
             label="RPC and technical details"
             description="Verify the endpoint, explorer, and native currency metadata."
             open={technicalOpen}
-            onOpenChange={handleTechnicalOpenChange}
+            onOpenChange={onTechnicalOpenChange}
           >
             <VStack align="stretch" spacing={4} pt={2}>
               <FormControl isInvalid={!!rpcError}>
@@ -237,29 +222,13 @@ export function AddChainConfirmationScreen({
                 />
               </FormControl>
 
-              <HStack spacing={3} align="flex-start">
-                <FormControl flex={2}>
-                  <FormLabel mb={1.5} color="fg.secondary" fontSize="sm" fontWeight="500">
-                    Native token symbol
-                  </FormLabel>
-                  <Input
-                    placeholder="ETH"
-                    value={currencySymbol}
-                    onChange={onCurrencySymbolChange}
-                  />
-                </FormControl>
-                <FormControl flex={1}>
-                  <FormLabel mb={1.5} color="fg.secondary" fontSize="sm" fontWeight="500">
-                    Decimals
-                  </FormLabel>
-                  <Input
-                    type="number"
-                    value={currencyDecimals}
-                    onChange={onCurrencyDecimalsChange}
-                  />
-                </FormControl>
-              </HStack>
-
+              <NativeCurrencyFields
+                currencySymbol={currencySymbol}
+                currencyDecimals={currencyDecimals}
+                onCurrencySymbolChange={onCurrencySymbolChange}
+                onCurrencyDecimalsChange={onCurrencyDecimalsChange}
+                symbolPlaceholder="ETH"
+              />
             </VStack>
           </InlineDisclosure>
 

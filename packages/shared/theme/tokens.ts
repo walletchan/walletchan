@@ -44,7 +44,6 @@ export const bauhausFontWeights = {
   black: 900,
 } as const;
 
-// Google Fonts import URL for Outfit font
 export const outfitFontUrl =
   "https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;700;900&display=swap";
 

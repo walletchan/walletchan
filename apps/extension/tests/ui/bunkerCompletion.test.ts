@@ -131,10 +131,6 @@ test("swap completion selects its own details with Activity ahead of Assets on B
       setHomeScrollReset: (update: (prior: number) => number) => { reset = update(reset); },
       holdingsTabTrigger: holdings,
       setActivityTabTrigger: (update: (prior: number) => number) => { state.activity = update(state.activity); },
-      recordId(id: string) {
-        assert.equal(id, "swap-result");
-        state.view = "txDetail";
-      },
       setWalletHomeMode: (value: string) => { state.mode = value; },
       setSwapInitialBuyToken: (value: undefined) => { state.buy = value; },
       setSwapInitialSellToken: (value: undefined) => { state.sell = value; },

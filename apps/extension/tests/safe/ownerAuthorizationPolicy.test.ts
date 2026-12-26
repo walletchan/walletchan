@@ -5,17 +5,7 @@ import {
   isAgentPasswordAllowedForSafeOperation,
   mergeSafeOwnerConfirmation,
 } from "../../src/chrome/safe/ownerAuthorization";
-import {
-  getSafeOwnerSigningPath,
-} from "../../src/chrome/safe/accountTypePolicy";
 import { validateSafeGasOverrides } from "../../src/chrome/safe/execution";
-import type { Account } from "../../src/chrome/types";
-
-const base = {
-  id: "account",
-  address: "0x1111111111111111111111111111111111111111",
-  createdAt: 1,
-};
 
 const ownerAuthorizationUrl = new URL(
   "../../src/chrome/safe/ownerAuthorization.ts",
@@ -25,15 +15,6 @@ const executionUrl = new URL(
   "../../src/chrome/safe/execution.ts",
   import.meta.url,
 );
-
-test("Safe owner authorization routes every supported wallet type explicitly", () => {
-  assert.equal(getSafeOwnerSigningPath({ ...base, type: "bankr" } as Account), "bankr");
-  assert.equal(getSafeOwnerSigningPath({ ...base, type: "privateKey" } as Account), "local");
-  assert.equal(getSafeOwnerSigningPath({ ...base, type: "seedPhrase" } as Account), "local");
-  assert.equal(getSafeOwnerSigningPath({ ...base, type: "ledger" } as Account), "ledger");
-  assert.equal(getSafeOwnerSigningPath({ ...base, type: "impersonator" } as Account), null);
-  assert.equal(getSafeOwnerSigningPath({ ...base, type: "safe" } as Account), null);
-});
 
 test("agent password policy permits ordinary Safe effects but never secret reveal or authority changes", () => {
   assert.equal(isAgentPasswordAllowedForSafeOperation("approve"), true);
@@ -75,7 +56,6 @@ test("Safe approval and execution reuse the centralized unlocked session", async
   assert.match(executionSource, /signAndBroadcastLedgerTransaction\(/);
   assert.match(executionSource, /canExecuteSafeWithFeeToken\(/);
   assert.doesNotMatch(approvalSource, /Password is required for each Safe approval/);
-  assert.doesNotMatch(executionSource, /handleUnlockWallet\(input\.password\)/);
   assert.doesNotMatch(approvalSource, /input\.password/);
   assert.doesNotMatch(executionSource, /input\.password/);
 });

@@ -2,4 +2,3 @@
 export { resolveContractAddress } from "./erc4804Resolver";
 export { isGweiName, resolveEns, resolveGwei } from "./nameResolvers";
 export { isWeiName, resolveWei } from "./weiResolver";
-export type { ResolveOptions } from "./resolverSupport";

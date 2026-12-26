@@ -10,18 +10,12 @@ import type {
   RestoredPasskeySessionCredential,
   RestoredSessionCapabilityCredential,
 } from "../session/restoration";
-import type { PasswordType } from "../types";
+import type { UnlockWalletResult } from "./walletUnlock";
 import { hydrateAuthSessionFromVaultKeyBytes } from "./sessionHydration";
-
-type RestoredUnlockResult = {
-  success: boolean;
-  error?: string;
-  passwordType?: PasswordType;
-};
 
 export async function unlockWithRestoredSessionCapability(
   credential: RestoredSessionCapabilityCredential,
-): Promise<RestoredUnlockResult> {
+): Promise<UnlockWalletResult> {
   try {
     const binding = await getCurrentSessionFactorBinding(
       credential.unlockMethod,
@@ -81,7 +75,7 @@ export async function unlockWithRestoredSessionCapability(
 
 export async function unlockWithRestoredPasskeySession(
   credential: RestoredPasskeySessionCredential,
-): Promise<RestoredUnlockResult> {
+): Promise<UnlockWalletResult> {
   try {
     const record = await loadPasskeyUnlockRecord();
     if (

@@ -1,20 +1,16 @@
+import { isObject } from "./validationPrimitives";
 import {
   isErc7715TokenApprovalRevocationPermissionType,
 } from "@/lib/erc7715ApprovalRevocation";
-import { normalizeErc7715Address } from "./address";
+import { normalizeErc7715Address as normalizePreflightAddress } from "./address";
 import {
   getErc7715PermissionJustification,
 } from "./permissionValidation";
 import type { Erc7715SupportedPermissionType } from "./permissionTypes";
 import type {
-  Address,
   Erc7715PermissionRequest,
   Hex,
 } from "./types";
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 export function parseHexChainId(value: unknown): number | null {
   if (typeof value !== "string" || !/^0x[0-9a-f]+$/iu.test(value)) {
@@ -24,12 +20,7 @@ export function parseHexChainId(value: unknown): number | null {
   return Number.isSafeInteger(chainId) && chainId > 0 ? chainId : null;
 }
 
-export function normalizePreflightAddress(
-  value: unknown,
-  label: string,
-): Address {
-  return normalizeErc7715Address(value, label) as Address;
-}
+export { normalizePreflightAddress };
 
 function cloneRecord(value: unknown): Record<string, unknown> {
   return isObject(value) ? { ...value } : {};

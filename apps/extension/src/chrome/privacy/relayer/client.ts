@@ -230,6 +230,14 @@ async function quoteOneRelayer(
   return verifyPrivacyRelayerQuote({ pin, details, quote, amountWei, recipient });
 }
 
+type QuoteRank = Pick<PrivacyRelayerQuoteSelection, "feeBPS" | "expiresAt">;
+
+function compareQuotes(left: QuoteRank, right: QuoteRank): number {
+  return left.feeBPS < right.feeBPS ? -1 :
+    left.feeBPS > right.feeBPS ? 1 :
+      left.expiresAt - right.expiresAt;
+}
+
 /** Query pinned active-profile relayers and return the cheapest verified quote. */
 export async function quotePrivacyUnshield(
   amountWei: bigint,
@@ -257,19 +265,11 @@ export async function quotePrivacyUnshield(
         ? [result.reason]
         : []
     );
-    overCap.sort((left, right) =>
-      left.feeBPS < right.feeBPS ? -1 :
-        left.feeBPS > right.feeBPS ? 1 :
-          left.expiresAt - right.expiresAt
-    );
+    overCap.sort(compareQuotes);
     if (overCap[0]) throw overCap[0];
     throw new Error("No valid Privacy Pools relayer quote");
   }
-  valid.sort((left, right) =>
-    left.feeBPS < right.feeBPS ? -1 :
-      left.feeBPS > right.feeBPS ? 1 :
-        left.expiresAt - right.expiresAt
-  );
+  valid.sort(compareQuotes);
   return valid[0];
 }
 

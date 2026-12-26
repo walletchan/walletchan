@@ -1,5 +1,7 @@
 "use client";
 
+import { ArrowDownIcon } from "../../components/ArrowDownIcon";
+import { formatTokenUsd as formatUsd } from "../../utils/tokenDisplay";
 import { useState, useMemo, useCallback, useEffect } from "react";
 import {
   VStack,
@@ -8,7 +10,6 @@ import {
   Input,
   Box,
   Flex,
-  Icon,
   Link,
   Slider,
   SliderTrack,
@@ -19,18 +20,15 @@ import {
 import {
   useAccount,
   useBalance,
-  useChainId,
-  useSwitchChain,
   useReadContract,
 } from "wagmi";
-import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { formatEther, formatUnits, parseUnits, erc20Abi } from "viem";
 import { base } from "wagmi/chains";
 import {
   DEFAULT_SLIPPAGE_BPS,
   getAddresses,
   type SwapDirection,
-} from "../../../lib/wchan-swap";
+} from "@walletchan/wchan-swap";
 import { ExternalLink } from "lucide-react";
 import { WchanBuyContent } from "../../coins/components/WchanBuyContent";
 import { useTokenData } from "../../contexts/TokenDataContext";
@@ -39,30 +37,8 @@ import { TOKEN_ADDRESS } from "../../constants";
 const CHAIN_ID = base.id;
 const ETH_PRESETS = ["1", "0.1", "0.01", "0.001"];
 
-function ArrowDownIcon(props: React.ComponentProps<typeof Icon>) {
-  return (
-    <Icon viewBox="0 0 24 24" {...props}>
-      <path
-        fill="currentColor"
-        d="M12 4v12.17l-4.59-4.58L6 13l6 6 6-6-1.41-1.41L12 16.17V4z"
-      />
-    </Icon>
-  );
-}
-
-function formatUsd(value: number): string {
-  if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(2)}M`;
-  if (value >= 1_000) return `$${(value / 1_000).toFixed(2)}K`;
-  if (value >= 0.01) return `$${value.toFixed(2)}`;
-  if (value > 0) return "<$0.01";
-  return "$0.00";
-}
-
 export function SwapWchanPanel() {
   const { address, isConnected } = useAccount();
-  const chainId = useChainId();
-  const { switchChain } = useSwitchChain();
-  const isWrongChain = isConnected && chainId !== CHAIN_ID;
 
   const [sellAmount, setSellAmount] = useState("");
   const [slippageBps, setSlippageBps] = useState(DEFAULT_SLIPPAGE_BPS);
@@ -93,7 +69,6 @@ export function SwapWchanPanel() {
     };
   }, []);
 
-  // ETH balance
   const { data: ethBalance, refetch: refetchBalance } = useBalance({
     address,
     chainId: CHAIN_ID,
@@ -175,6 +150,7 @@ export function SwapWchanPanel() {
     refetchWchanBalance();
   }, [refetchBalance, refetchWchanBalance]);
 
+  const displayedBalance = activeTab === "sell" ? formattedWchanBalance : formattedBalance;
   return (
     <Box h="100%" overflowY="auto" bg="white">
       <VStack spacing={5} align="stretch" p={5} pb={8}>
@@ -234,52 +210,28 @@ export function SwapWchanPanel() {
               >
                 You Pay
               </Text>
-              {isConnected &&
-                (activeTab === "sell"
-                  ? formattedWchanBalance && (
-                      <HStack spacing={1}>
-                        <Text
-                          fontSize="xs"
-                          color="gray.500"
-                          fontWeight="medium"
-                        >
-                          Balance: {formattedWchanBalance} WCHAN
-                        </Text>
-                        <Box
-                          as="button"
-                          fontSize="xs"
-                          fontWeight="bold"
-                          color="bauhaus.blue"
-                          textTransform="uppercase"
-                          onClick={handleMaxClick}
-                          _hover={{ textDecoration: "underline" }}
-                        >
-                          Max
-                        </Box>
-                      </HStack>
-                    )
-                  : formattedBalance && (
-                      <HStack spacing={1}>
-                        <Text
-                          fontSize="xs"
-                          color="gray.500"
-                          fontWeight="medium"
-                        >
-                          Balance: {formattedBalance} ETH
-                        </Text>
-                        <Box
-                          as="button"
-                          fontSize="xs"
-                          fontWeight="bold"
-                          color="bauhaus.blue"
-                          textTransform="uppercase"
-                          onClick={handleMaxClick}
-                          _hover={{ textDecoration: "underline" }}
-                        >
-                          Max
-                        </Box>
-                      </HStack>
-                    ))}
+              {isConnected && displayedBalance && (
+                <HStack spacing={1}>
+                  <Text
+                    fontSize="xs"
+                    color="gray.500"
+                    fontWeight="medium"
+                  >
+                    Balance: {displayedBalance} {activeTab === "sell" ? "WCHAN" : "ETH"}
+                  </Text>
+                  <Box
+                    as="button"
+                    fontSize="xs"
+                    fontWeight="bold"
+                    color="bauhaus.blue"
+                    textTransform="uppercase"
+                    onClick={handleMaxClick}
+                    _hover={{ textDecoration: "underline" }}
+                  >
+                    Max
+                  </Box>
+                </HStack>
+              )}
             </HStack>
             <HStack
               border="2px solid"

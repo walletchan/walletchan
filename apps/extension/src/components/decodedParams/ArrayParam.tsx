@@ -20,12 +20,10 @@ export function ArrayParam({ value, chainId }: ArrayParamProps) {
     );
   }
 
-  // Collapsed summary
   const summary = `[${value.length} item${value.length !== 1 ? "s" : ""}]`;
 
   return (
     <VStack align="start" spacing={1} w="full">
-      {/* Collapsed header */}
       <HStack spacing={1} align="center" cursor="pointer" onClick={onToggle}>
         {isOpen ? <ChevronDownIcon boxSize={3} /> : <ChevronRightIcon boxSize={3} />}
         <Code
@@ -40,7 +38,6 @@ export function ArrayParam({ value, chainId }: ArrayParamProps) {
         </Code>
       </HStack>
 
-      {/* Expanded items */}
       <Collapse in={isOpen} animateOpacity>
         <Box pl={3} borderLeft="2px solid" borderColor="border.default" w="full">
           <VStack align="start" spacing={1.5} w="full">

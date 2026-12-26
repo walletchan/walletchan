@@ -1,3 +1,5 @@
+import { parseErc20Arguments } from "./erc20Arguments";
+
 /**
  * ERC20 transfer(address,uint256) detection and parsing.
  *
@@ -23,20 +25,6 @@ export function isErc20Transfer(data: string | undefined): boolean {
 
 export function parseTransferCalldata(data: string): ParsedTransfer | null {
   if (!isErc20Transfer(data)) return null;
-  if (data.length !== 138) return null;
-
-  try {
-    const recipientWord = data.slice(10, 74).toLowerCase();
-    // Upper 12 bytes MUST be zero — refuses non-canonical encodings that could
-    // hide the real address from a naive `.slice(-40)` parser.
-    if (!/^0{24}[0-9a-f]{40}$/.test(recipientWord)) return null;
-    const recipient = `0x${recipientWord.slice(-40)}` as `0x${string}`;
-
-    const amountHex = data.slice(74, 138);
-    const amount = BigInt(`0x${amountHex}`);
-
-    return { recipient, amount };
-  } catch {
-    return null;
-  }
+  const args = parseErc20Arguments(data);
+  return args && { recipient: args.address, amount: args.amount };
 }

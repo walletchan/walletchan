@@ -1,29 +1,10 @@
 import { bridgeExtraValue, feePercentFromBps } from "./quotedFee";
 import { useState } from "react";
-import { Box, HStack, Text, VStack, Icon, Collapse } from "@chakra-ui/react";
+import { Box, HStack, Text, VStack } from "@chakra-ui/react";
 import { formatUnits } from "viem";
 import type { BungeeQuoteResponse } from "@walletchan/shared/bungee";
 import { getExecutableBridgeRoute } from "./bridgeRouteUtils";
-import { formatQuoteSummaryAmount } from "./swapViewUtils";
-
-function ChevronIcon({
-  isOpen,
-  ...props
-}: { isOpen: boolean } & React.ComponentProps<typeof Icon>) {
-  return (
-    <Icon
-      viewBox="0 0 24 24"
-      transform={isOpen ? "rotate(180deg)" : undefined}
-      transition="transform 0.2s"
-      {...props}
-    >
-      <path
-        fill="currentColor"
-        d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"
-      />
-    </Icon>
-  );
-}
+import { MinimumReceived } from "./MinimumReceived";
 
 function formatAmount(amount: string, decimals: number): string {
   try {
@@ -83,7 +64,6 @@ export default function BridgeQuoteDisplay({
     }
   })();
   const minBuyAmount = formatAmount(minBuyAmountWei, buyTokenDecimals);
-  const displayMinBuyAmount = formatQuoteSummaryAmount(minBuyAmount);
   const minBuyUsd = (() => {
     if (!buyTokenPriceUsd || buyTokenPriceUsd <= 0) return null;
     try {
@@ -114,122 +94,71 @@ export default function BridgeQuoteDisplay({
     : null;
 
   return (
-    <Box
-      bg="surface.sunken"
-      border="1px solid"
-      borderColor="border.default"
-      borderRadius="lg"
-      px={3}
-      py={2}
+    <MinimumReceived
+      minBuyAmount={minBuyAmount}
+      buyTokenSymbol={buyTokenSymbol}
+      minBuyUsd={minBuyUsd}
+      isOpen={isOpen}
+      onToggle={() => setIsOpen((v) => !v)}
     >
-      <Box
-        as="button"
-        display="grid"
-        gridTemplateColumns="max-content minmax(0, 1fr) 16px"
-        columnGap={2}
-        alignItems="center"
-        w="full"
-        textAlign="left"
-        onClick={() => setIsOpen((v) => !v)}
-        cursor="pointer"
-        aria-expanded={isOpen}
-      >
+      {walletFeePercent !== null && (
+        <HStack justify="space-between">
+          <Text
+            fontSize="xs"
+            fontWeight="600"
+            color="fg.secondary"
+          >
+            Wallet Fee
+          </Text>
+          <Text fontSize="sm" fontWeight="500">
+            {walletFeePercent}%
+          </Text>
+        </HStack>
+      )}
+
+      <HStack justify="space-between">
         <Text
           fontSize="xs"
           fontWeight="600"
           color="fg.secondary"
+        >
+          Route
+        </Text>
+        <Box
+          px={1.5}
+          py={0.5}
+          border="1px solid"
+          borderColor="border.default"
+          borderRadius="md"
+          fontSize="xs"
+          fontWeight="700"
           whiteSpace="nowrap"
         >
-          Minimum received
-        </Text>
-        <VStack spacing={0} align="flex-end" minW={0}>
+          {routeName}
+        </Box>
+      </HStack>
+
+      {protocolFeeDisplay && (
+        <HStack justify="space-between">
           <Text
-            fontSize="sm"
-            fontWeight="700"
-            whiteSpace="nowrap"
-            sx={{ fontVariantNumeric: "tabular-nums" }}
-            title={`${minBuyAmount} ${buyTokenSymbol}`}
+            fontSize="xs"
+            fontWeight="600"
+            color="fg.secondary"
           >
-            {displayMinBuyAmount} {buyTokenSymbol}
+            Bridge Fee
           </Text>
-          {minBuyUsd && (
-            <Text fontSize="xs" color="text.tertiary" fontWeight="600">
-              {minBuyUsd}
+          <VStack spacing={0} align="flex-end">
+            <Text fontSize="xs" fontWeight="700">
+              {protocolFeeDisplay}
             </Text>
-          )}
-        </VStack>
-        <ChevronIcon isOpen={isOpen} boxSize={4} color="text.tertiary" />
-      </Box>
-
-      <Collapse in={isOpen} animateOpacity>
-        <VStack
-          spacing={2}
-          align="stretch"
-          mt={2}
-          pt={2}
-          borderTop="1px solid"
-          borderColor="border.subtle"
-        >
-          {walletFeePercent !== null && (
-            <HStack justify="space-between">
-              <Text
-                fontSize="xs"
-                fontWeight="600"
-                color="fg.secondary"
-              >
-                Wallet Fee
+            {protocolFeeUsd && (
+              <Text fontSize="2xs" color="text.tertiary" fontWeight="600">
+                {protocolFeeUsd}
               </Text>
-              <Text fontSize="sm" fontWeight="500">
-                {walletFeePercent}%
-              </Text>
-            </HStack>
-          )}
-
-          <HStack justify="space-between">
-            <Text
-              fontSize="xs"
-              fontWeight="600"
-              color="fg.secondary"
-            >
-              Route
-            </Text>
-            <Box
-              px={1.5}
-              py={0.5}
-              border="1px solid"
-              borderColor="border.default"
-              borderRadius="md"
-              fontSize="xs"
-              fontWeight="700"
-              whiteSpace="nowrap"
-            >
-              {routeName}
-            </Box>
-          </HStack>
-
-          {protocolFeeDisplay && (
-            <HStack justify="space-between">
-              <Text
-                fontSize="xs"
-                fontWeight="600"
-                color="fg.secondary"
-              >
-                Bridge Fee
-              </Text>
-              <VStack spacing={0} align="flex-end">
-                <Text fontSize="xs" fontWeight="700">
-                  {protocolFeeDisplay}
-                </Text>
-                {protocolFeeUsd && (
-                  <Text fontSize="2xs" color="text.tertiary" fontWeight="600">
-                    {protocolFeeUsd}
-                  </Text>
-                )}
-              </VStack>
-            </HStack>
-          )}
-        </VStack>
-      </Collapse>
-    </Box>
+            )}
+          </VStack>
+        </HStack>
+      )}
+    </MinimumReceived>
   );
 }

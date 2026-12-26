@@ -9,10 +9,6 @@ import {
 } from "../../src/chrome/background/chatRouter";
 
 test("chat transport preserves local conversation and remote prompt arguments", async () => {
-  assert.equal(
-    new Set(BACKGROUND_CHAT_MESSAGE_TYPES).size,
-    BACKGROUND_CHAT_MESSAGE_TYPES.length,
-  );
   const calls: unknown[][] = [];
   const handler = (name: string, result: unknown) => async (...args: unknown[]) => {
     calls.push([name, ...args]);

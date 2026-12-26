@@ -109,6 +109,14 @@ export async function updatePrivacyShieldOperationTracking(
   }
 }
 
+function decodeDepositIndex(raw: unknown): number {
+  if (raw === undefined) return 0;
+  if (!isValidPrivacyOperationMetadata(raw)) {
+    throw new Error("Invalid privacy operation metadata");
+  }
+  return raw.value;
+}
+
 export async function readNextPrivacyDepositIndex(): Promise<number> {
   const database = await openPrivacyOperationsDatabase();
   const transaction = database.transaction(
@@ -122,14 +130,11 @@ export async function readNextPrivacyDepositIndex(): Promise<number> {
       .get(PRIVACY_NEXT_DEPOSIT_INDEX_KEY),
   );
   await completion;
-  if (raw === undefined) return 0;
-  if (!isValidPrivacyOperationMetadata(raw)) {
-    throw new Error("Invalid privacy operation metadata");
-  }
-  if (raw.value > MAX_PRIVACY_DEPOSIT_INDEX) {
+  const index = decodeDepositIndex(raw);
+  if (index > MAX_PRIVACY_DEPOSIT_INDEX) {
     throw new Error("Privacy deposit index exhausted");
   }
-  return raw.value;
+  return index;
 }
 
 /** Recovery may only move the derivation cursor forward; it can never reuse an index. */
@@ -147,12 +152,7 @@ export async function advanceNextPrivacyDepositIndex(minimum: number): Promise<n
   const store = transaction.objectStore(PRIVACY_OPERATIONS_METADATA_STORE);
   try {
     const raw = await requestResult(store.get(PRIVACY_NEXT_DEPOSIT_INDEX_KEY));
-    const current = raw === undefined
-      ? 0
-      : isValidPrivacyOperationMetadata(raw)
-        ? raw.value
-        : null;
-    if (current === null) throw new Error("Invalid privacy operation metadata");
+    const current = decodeDepositIndex(raw);
     const next = Math.max(current, minimum);
     if (next !== current) {
       store.put({ key: PRIVACY_NEXT_DEPOSIT_INDEX_KEY, value: next });
@@ -201,14 +201,7 @@ export async function commitPrivacyShieldOperation(
       await completion;
       return { status: "existing", operation: existingByRequest };
     }
-    const currentIndex = rawMetadata === undefined
-      ? 0
-      : isValidPrivacyOperationMetadata(rawMetadata)
-        ? rawMetadata.value
-        : null;
-    if (currentIndex === null) {
-      throw new Error("Invalid privacy operation metadata");
-    }
+    const currentIndex = decodeDepositIndex(rawMetadata);
     if (currentIndex !== expectedDepositIndex) {
       transaction.abort();
       await completion.catch(() => undefined);

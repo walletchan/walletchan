@@ -32,12 +32,9 @@ export function AssetRow({
   const directionColor =
     change.direction === "out" ? "chart.negative" : "chart.positive";
   const showName = change.name && change.name !== change.symbol;
-  const amountLabel = isNft
-    ? `${change.direction === "out" ? "\u2212" : "+"}${
-        change.nft!.amount ?? change.formattedAmount
-      }`
-    : `${change.direction === "out" ? "\u2212" : "+"}${change.formattedAmount}`;
-  const nftDisplayName =
+  const sign = change.direction === "out" ? "\u2212" : "+";
+  const amountLabel = sign + (change.nft?.amount ?? change.formattedAmount);
+  const displayName =
     change.nft?.metadata?.name ||
     (showName ? change.name : null) ||
     `${change.address.slice(0, 6)}...${change.address.slice(-4)}`;
@@ -105,11 +102,7 @@ export function AssetRow({
                   lineHeight="1.15"
                   noOfLines={1}
                 >
-                  {isNft
-                    ? nftDisplayName
-                    : showName
-                      ? change.name
-                      : `${change.address.slice(0, 6)}...${change.address.slice(-4)}`}
+                  {displayName}
                 </Text>
                 {!hasTokenPopover && (
                   <>

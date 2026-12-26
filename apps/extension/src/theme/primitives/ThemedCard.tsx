@@ -1,11 +1,6 @@
 /**
  * ThemedCard — the canonical surface primitive.
  *
- * Replaces the dozens of inline `<Box bg="bauhaus.white" border="2px solid"
- * borderColor="bauhaus.black" boxShadow="...">` patterns scattered through the
- * codebase. Reads structural tokens from the active theme so the same
- * component instance renders correctly under any theme.
- *
  * Variants:
  *   - "default" — surface.raised + theme-default elevation (most common)
  *   - "raised"  — surface.raised + elevated cardHover shadow (modal-like)

@@ -5,9 +5,7 @@ import {
 } from "@/lib/remoteImagePolicy";
 
 /** Reject attacker-controlled LAN, loopback, credentialed, and non-HTTPS URLs. */
-export function isAllowedAvatarUrl(value: string): boolean {
-  return isAllowedRemoteImageUrl(value);
-}
+export { isAllowedRemoteImageUrl as isAllowedAvatarUrl };
 
 /** Normalize only an explicitly supported raster response media type. */
 export function normalizeAvatarRasterContentType(

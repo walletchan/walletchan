@@ -109,20 +109,10 @@ export async function planEviction(
   };
 }
 
-export const DEFAULT_WEB3_SIZE_CAP_BYTES = 50 * 1024 * 1024; // 50 MB
-export const DEFAULT_WEB3_ENTRY_BUDGET = 200;
-
-export async function getWeb3Budgets(): Promise<{
-  sizeCapBytes: number;
-  entryBudget: number;
-}> {
-  // Hard-coded for now; expose in Settings later if users complain about the
-  // defaults (deferred per plan §3).
-  return {
-    sizeCapBytes: DEFAULT_WEB3_SIZE_CAP_BYTES,
-    entryBudget: DEFAULT_WEB3_ENTRY_BUDGET,
-  };
-}
+export const WEB3_BUDGETS = {
+  sizeCapBytes: 50 * 1024 * 1024,
+  entryBudget: 200,
+} as const;
 
 export async function sha256Hex(body: Uint8Array): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", body as BufferSource);

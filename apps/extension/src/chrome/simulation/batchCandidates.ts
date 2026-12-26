@@ -143,17 +143,13 @@ export async function discoverBatchAssetCandidates({
     candidates.push(address);
   };
 
+  // Prioritize trace results and call targets before direct-call calldata hints.
+  for (const entry of accessList) add(entry.address as Address);
+  for (const call of calls) add(call.to as Address);
   if (strategy !== "directCalls") {
-    // Preserve the established ERC-7821 candidate order and behavior.
-    for (const entry of accessList) add(entry.address as Address);
-    for (const call of calls) add(call.to as Address);
     return candidates.slice(0, MAX_SIMULATION_ASSET_CHANGES);
   }
 
-  // Direct traces are the only source for dynamically resolved assets (for
-  // example Aave receipt tokens), so prioritize them before calldata hints.
-  for (const entry of accessList) add(entry.address as Address);
-  for (const call of calls) add(call.to as Address);
   for (const call of calls) {
     const data = (call.data && call.data !== "0x" ? call.data : "0x") as `0x${string}`;
     for (const address of extractCalldataAddressCandidates(data, [from])) add(address);

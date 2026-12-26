@@ -41,28 +41,35 @@ async function buildProbe(
     });
     const outputPath = path.join(outDir, "probe.js");
     const source = await readFile(outputPath, "utf8");
-    const imported = await import(
-      `${pathToFileURL(outputPath).href}?mode=${mode}-${profile}-${Date.now()}`
-    );
+    const imported = await import(pathToFileURL(outputPath).href);
     return { mode, probe: imported.PRIVACY_POOLS_PROFILE_PROBE, source };
   } finally {
     await rm(outDir, { recursive: true, force: true });
   }
 }
 
-test("the explicit Sepolia build profile is independent of Vite mode", async () => {
-  const builds = await Promise.all([
-    buildProbe("development", "sepolia"),
-    buildProbe("production", "sepolia"),
+function buildBothModes(profile: "mainnet" | "sepolia") {
+  return Promise.all([
+    buildProbe("development", profile),
+    buildProbe("production", profile),
   ]);
-  for (const { mode, probe, source } of builds) {
-    const { walletchanApiBase, ...privacyProbe } = probe;
-    assert.equal(
-      walletchanApiBase,
-      mode === "development"
-        ? "http://localhost:3030/api"
-        : "https://walletchan.eth.sh/api",
-    );
+}
+
+function checkApiBase({ mode, probe }: Awaited<ReturnType<typeof buildProbe>>) {
+  const { walletchanApiBase, ...privacyProbe } = probe;
+  assert.equal(
+    walletchanApiBase,
+    mode === "development"
+      ? "http://localhost:3030/api"
+      : "https://walletchan.eth.sh/api",
+  );
+  return privacyProbe;
+}
+
+test("the explicit Sepolia build profile is independent of Vite mode", async () => {
+  for (const build of await buildBothModes("sepolia")) {
+    const { source } = build;
+    const privacyProbe = checkApiBase(build);
     assert.deepEqual(privacyProbe, {
     profile: "sepolia",
     chainId: 11_155_111,
@@ -87,18 +94,9 @@ test("the explicit Sepolia build profile is independent of Vite mode", async () 
 });
 
 test("the mainnet build profile is independent of Vite mode", async () => {
-  const builds = await Promise.all([
-    buildProbe("development", "mainnet"),
-    buildProbe("production", "mainnet"),
-  ]);
-  for (const { mode, probe, source } of builds) {
-    const { walletchanApiBase, ...privacyProbe } = probe;
-    assert.equal(
-      walletchanApiBase,
-      mode === "development"
-        ? "http://localhost:3030/api"
-        : "https://walletchan.eth.sh/api",
-    );
+  for (const build of await buildBothModes("mainnet")) {
+    const { source } = build;
+    const privacyProbe = checkApiBase(build);
     assert.deepEqual(privacyProbe, {
     profile: "mainnet",
     chainId: 1,

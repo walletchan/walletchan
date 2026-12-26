@@ -7,7 +7,7 @@ import {
   useChainId,
   useSwitchChain,
   useSendTransaction,
-  useReadContract,
+  usePublicClient,
   useWriteContract,
   useWaitForTransactionReceipt,
   useCapabilities,
@@ -15,7 +15,7 @@ import {
   useWaitForCallsStatus,
 } from "wagmi";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
-import { erc20Abi, maxUint256, type Address } from "viem";
+import { erc20Abi, encodeFunctionData, type Address } from "viem";
 import {
   BUNGEE_NATIVE_TOKEN,
   type BungeeQuoteResponse,
@@ -162,22 +162,7 @@ export function BridgeButton({
     setStep("idle");
   }, [pendingTxHash, txReceipt]);
 
-  // Check on-chain allowance for ERC20 (manual non-atomic path).
-  const manualApprovalSpender = quote?.result?.manualRoutes?.[0]?.approvalData
-    ?.spenderAddress as Address | undefined;
-  const { data: currentAllowance } = useReadContract({
-    address: inputToken as Address,
-    abi: erc20Abi,
-    functionName: "allowance",
-    args:
-      address && manualApprovalSpender
-        ? [address, manualApprovalSpender]
-        : undefined,
-    chainId: originChainId,
-    query: {
-      enabled: !isNative(inputToken) && !!address && !!manualApprovalSpender,
-    },
-  });
+  const client = usePublicClient({ chainId: originChainId });
 
   const handleBridge = async () => {
     if (!address || !isConnected) return;
@@ -208,31 +193,37 @@ export function BridgeButton({
         throw new Error("Socket did not return bridge transaction data");
       }
 
-      // ---- Path A: ERC-5792 batched manual mode (1 popup) ----
-      if (supportsAtomicBatch) {
-        const calls: Array<{
-          to: `0x${string}`;
-          data: `0x${string}`;
-          value: bigint;
-        }> = [];
+      // The firm route can use a different spender from the indicative quote.
+      let approval;
+      if (approvalData && !isNative(inputToken)) {
+        if (!client) throw new Error("Origin chain unavailable");
+        if (approvalData.tokenAddress.toLowerCase() !== inputToken.toLowerCase()) {
+          throw new Error("Bridge approval token does not match the selected token");
+        }
+        const token = approvalData.tokenAddress as Address;
+        const spender = approvalData.spenderAddress as Address;
+        const amount = BigInt(approvalData.amount);
+        const allowance = await client.readContract({
+          address: token,
+          abi: erc20Abi,
+          functionName: "allowance",
+          args: [address, spender],
+        });
+        if (allowance < amount) {
+          approval = {
+            address: token,
+            abi: erc20Abi,
+            functionName: "approve",
+            args: [spender, amount],
+          } as const;
+        }
+      }
 
-        if (
-          approvalData &&
-          !isNative(inputToken) &&
-          (currentAllowance ?? 0n) < BigInt(approvalData.amount)
-        ) {
-          // approve(spender, amount)
-          const approveData =
-            "0x095ea7b3" +
-            approvalData.spenderAddress.replace(/^0x/, "").padStart(64, "0") +
-            BigInt(approvalData.amount)
-              .toString(16)
-              .padStart(64, "0");
-          calls.push({
-            to: approvalData.tokenAddress as `0x${string}`,
-            data: approveData as `0x${string}`,
-            value: 0n,
-          });
+      if (supportsAtomicBatch) {
+        const calls: Array<{ to: Address; data: `0x${string}`; value: bigint }> = [];
+        if (approval) {
+          const { address: to, ...call } = approval;
+          calls.push({ to, data: encodeFunctionData(call), value: 0n });
         }
 
         calls.push({
@@ -242,7 +233,7 @@ export function BridgeButton({
         });
 
         setStep("broadcasting");
-        const { id } = await sendCallsAsync({ calls });
+        const { id } = await sendCallsAsync({ calls, chainId: originChainId, forceAtomic: true });
         setPendingBundleId(id);
         setPendingQuoteId(route.quoteId);
         onSubmitted({ requestHash: route.quoteId, chainId: originChainId });
@@ -250,29 +241,17 @@ export function BridgeButton({
         return;
       }
 
-      // ---- Path B: Manual mode without atomic batching ----
-      // ERC20: approve if needed, then send the bridge tx
-      // Native: skip approve, just send
-      if (
-        approvalData &&
-        !isNative(inputToken) &&
-        (currentAllowance ?? 0n) < BigInt(approvalData.amount)
-      ) {
+      if (approval) {
+        if (!client) throw new Error("Origin chain unavailable");
         setStep("approving");
-        const approveHash = await writeContractAsync({
-          address: approvalData.tokenAddress as Address,
-          abi: erc20Abi,
-          functionName: "approve",
-          args: [
-            approvalData.spenderAddress as Address,
-            BigInt(approvalData.amount),
-          ],
-          chainId: originChainId,
-        });
-        // Wait for receipt before broadcasting the bridge tx
-        // (best-effort: many wallets will accept the next tx anyway)
-        await new Promise((r) => setTimeout(r, 2000));
-        void approveHash;
+        const hash = await writeContractAsync({ ...approval, chainId: originChainId });
+        const receipt = await client.waitForTransactionReceipt({ hash });
+        if (receipt.status !== "success") {
+          throw new Error("Token approval reverted. Bridge transaction was not sent.");
+        }
+        if (receipt.transactionHash.toLowerCase() !== hash.toLowerCase()) {
+          throw new Error("Approval was replaced. Refresh the bridge quote and try again.");
+        }
       }
 
       setStep("broadcasting");

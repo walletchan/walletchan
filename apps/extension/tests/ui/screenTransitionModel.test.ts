@@ -55,11 +55,13 @@ test("back navigation ignores stale completion from the resting screen layer", (
   assert.equal(gate.consumeDelay(8, exitDefinition, 200, 210), 0);
 });
 
+const screenSource = readFile(
+  new URL("../../src/components/ScreenTransition.tsx", import.meta.url),
+  "utf8",
+);
+
 test("the screen stack starts and consumes the completion gate around Framer callbacks", async () => {
-  const source = await readFile(
-    new URL("../../src/components/ScreenTransition.tsx", import.meta.url),
-    "utf8",
-  );
+  const source = await screenSource;
 
   assert.match(source, /onAnimationStart=/);
   assert.match(source, /completionGateRef\.current\.start\(layer\.key, definition\)/);
@@ -68,10 +70,7 @@ test("the screen stack starts and consumes the completion gate around Framer cal
 });
 
 test("back navigation restores the beneath layer before the exit settles", async () => {
-  const source = await readFile(
-    new URL("../../src/components/ScreenTransition.tsx", import.meta.url),
-    "utf8",
-  );
+  const source = await screenSource;
   const preRevealRestore = source.indexOf("restoreScroll(saved.scrollTop, state.beneathKey)");
   const exitSettlement = source.indexOf("const onAboveSettled");
 
@@ -81,10 +80,7 @@ test("back navigation restores the beneath layer before the exit settles", async
 });
 
 test("forward navigation releases focus before making the prior layer inert", async () => {
-  const source = await readFile(
-    new URL("../../src/components/ScreenTransition.tsx", import.meta.url),
-    "utf8",
-  );
+  const source = await screenSource;
   const blur = source.indexOf("activeElement.blur()");
   const inert = source.indexOf("const inertProps");
 

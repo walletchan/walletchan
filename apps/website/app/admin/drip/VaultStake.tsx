@@ -31,7 +31,6 @@ const POLL_MS = 5_000;
 function fmtBal(wei: bigint | undefined): string {
   if (!wei) return "0";
   const num = parseFloat(formatUnits(wei, 18));
-  if (num === 0) return "0";
   if (num < 0.0001) return "<0.0001";
   return num.toLocaleString(undefined, {
     minimumFractionDigits: 4,

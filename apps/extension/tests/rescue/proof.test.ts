@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { spawn, execFileSync } from "node:child_process";
+import { startRescueNode } from "./startRescueNode";
+import { execFileSync } from "node:child_process";
 import {
   createTestClient,
   decodeFunctionData,
@@ -55,31 +56,11 @@ test(
   "sponsored replacement, transfer, replay and lost nonce race on pinned v1.3 runtimes",
   { skip: !dir },
   async (t) => {
-    const port = 20000 + (process.pid % 30000);
-    const node = spawn("anvil", [
-      "--chain-id",
-      "1",
-      "--hardfork",
-      "prague",
-      "--port",
-      String(port),
-      "--host",
-      "127.0.0.1",
-    ]);
-    t.after(() => {
-      node.kill();
-    });
-    await new Promise<void>((resolve, reject) => {
-      node.on("error", reject);
-      node.on("exit", () => reject(Error("Anvil exited")));
-      node.stdout.on("data", (b) => {
-        if (String(b).includes("Listening on")) resolve();
-      });
-    });
+    const rpcUrl = await startRescueNode(t, 1);
     const client = createTestClient({
       chain: mainnet,
       mode: "anvil",
-      transport: http("http://127.0.0.1:" + port),
+      transport: http(rpcUrl),
     }).extend(publicActions);
     for (const k of Object.keys(contracts) as (keyof typeof contracts)[]) {
       const bytecode = readFileSync(dir + "/" + k, "utf8").trim() as Hex;

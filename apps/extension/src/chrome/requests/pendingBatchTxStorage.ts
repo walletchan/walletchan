@@ -3,10 +3,8 @@ import type { PendingBatchTxRequest, PinnedBatchTxRequest } from "../erc5792Type
 import { bindPendingBankrCredential } from "../bankr/credentialBinding";
 import { withStorageLock } from "../storageLock";
 
-const STORAGE_KEY = "pendingBatchTxRequests";
-const STORAGE_LOCK_KEY = `local:${STORAGE_KEY}`;
-export const PENDING_BATCH_TX_STORAGE_KEY = STORAGE_KEY;
-export const PENDING_BATCH_TX_STORAGE_LOCK_KEY = STORAGE_LOCK_KEY;
+export const PENDING_BATCH_TX_STORAGE_KEY = "pendingBatchTxRequests";
+export const PENDING_BATCH_TX_STORAGE_LOCK_KEY = `local:${PENDING_BATCH_TX_STORAGE_KEY}`;
 const MAX_PENDING_BATCH_REQUESTS = 20;
 const MAX_PENDING_BATCH_REQUESTS_PER_ORIGIN = 5;
 
@@ -18,13 +16,13 @@ export function bindPendingBatchTxRequestCredential(
 }
 
 export async function getPendingBatchTxRequests(): Promise<PendingBatchTxRequest[]> {
-  const data = await chrome.storage.local.get(STORAGE_KEY);
-  return data[STORAGE_KEY] || [];
+  const data = await chrome.storage.local.get(PENDING_BATCH_TX_STORAGE_KEY);
+  return data[PENDING_BATCH_TX_STORAGE_KEY] || [];
 }
 
 export async function savePendingBatchTxRequest(request: PinnedBatchTxRequest): Promise<void> {
   const boundRequest = await bindPendingBatchTxRequestCredential(request);
-  await withStorageLock(STORAGE_LOCK_KEY, async () => {
+  await withStorageLock(PENDING_BATCH_TX_STORAGE_LOCK_KEY, async () => {
     const requests = await getPendingBatchTxRequests();
     if (requests.some((pending) => pending.id === request.id)) {
       throw new Error("Batch request already exists");
@@ -39,17 +37,17 @@ export async function savePendingBatchTxRequest(request: PinnedBatchTxRequest): 
       throw new Error("This site has too many pending batch requests");
     }
     requests.push(boundRequest);
-    await chrome.storage.local.set({ [STORAGE_KEY]: requests });
+    await chrome.storage.local.set({ [PENDING_BATCH_TX_STORAGE_KEY]: requests });
   });
   const { updateBadge } = await import("./pendingTxStorage");
   await updateBadge();
 }
 
 export async function removePendingBatchTxRequest(bundleId: string): Promise<void> {
-  await withStorageLock(STORAGE_LOCK_KEY, async () => {
+  await withStorageLock(PENDING_BATCH_TX_STORAGE_LOCK_KEY, async () => {
     const requests = await getPendingBatchTxRequests();
     const filtered = requests.filter((r) => r.id !== bundleId);
-    await chrome.storage.local.set({ [STORAGE_KEY]: filtered });
+    await chrome.storage.local.set({ [PENDING_BATCH_TX_STORAGE_KEY]: filtered });
   });
   const { updateBadge } = await import("./pendingTxStorage");
   await updateBadge();
@@ -70,7 +68,7 @@ export async function getPendingBatchTxRequestById(
 export async function markPendingBatchTxRequestReady(
   bundleId: string,
 ): Promise<PendingBatchTxRequest | null> {
-  return withStorageLock(STORAGE_LOCK_KEY, async () => {
+  return withStorageLock(PENDING_BATCH_TX_STORAGE_LOCK_KEY, async () => {
     const requests = await getPendingBatchTxRequests();
     const index = requests.findIndex((request) => request.id === bundleId);
     if (index === -1 || requests[index].intakeStatus !== "validating") {
@@ -81,7 +79,7 @@ export async function markPendingBatchTxRequestReady(
     delete readyRequest.intakeStatus;
     const next = [...requests];
     next[index] = readyRequest;
-    await chrome.storage.local.set({ [STORAGE_KEY]: next });
+    await chrome.storage.local.set({ [PENDING_BATCH_TX_STORAGE_KEY]: next });
     return readyRequest;
   });
 }
@@ -90,7 +88,7 @@ export async function markPendingBatchTxRequestReady(
 export async function refreshRemoteBatchModes(
   accountId: string, address: string, supportsNative: (chainId: number) => boolean | undefined,
 ) {
-  await withStorageLock(STORAGE_LOCK_KEY, async () => {
+  await withStorageLock(PENDING_BATCH_TX_STORAGE_LOCK_KEY, async () => {
     const requests = await getPendingBatchTxRequests();
     let changed = false;
     for (const row of requests) {
@@ -105,7 +103,7 @@ export async function refreshRemoteBatchModes(
         changed = true;
       }
     }
-    if (changed) await chrome.storage.local.set({ [STORAGE_KEY]: requests });
+    if (changed) await chrome.storage.local.set({ [PENDING_BATCH_TX_STORAGE_KEY]: requests });
   });
 }
 
@@ -118,7 +116,7 @@ async function saveCalls(requests: PendingBatchTxRequest[], index: number, calls
   const target = requests[index];
   const next = [...requests];
   next[index] = { ...target, params: { ...target.params, calls } };
-  await chrome.storage.local.set({ [STORAGE_KEY]: next });
+  await chrome.storage.local.set({ [PENDING_BATCH_TX_STORAGE_KEY]: next });
 }
 
 /** Persist one reviewed calldata edit for every downstream signer path. */
@@ -126,7 +124,7 @@ export async function updateCallInPendingBatchTxRequest(
   bundleId: string, callIndex: number,
   newData: string,
 ): Promise<{ success: boolean; error?: string }> {
-  return withStorageLock(STORAGE_LOCK_KEY, async () => {
+  return withStorageLock(PENDING_BATCH_TX_STORAGE_LOCK_KEY, async () => {
     const requests = await getPendingBatchTxRequests();
     const idx = requests.findIndex((r) => r.id === bundleId);
     if (idx === -1) return { success: false, error: "Batch not found" };
@@ -158,7 +156,7 @@ export async function updateCallInPendingBatchTxRequest(
 export async function removeCallFromPendingBatchTxRequest(
   bundleId: string, callIndex: number,
 ): Promise<{ found: boolean; remainingCalls: number; error?: string }> {
-  return withStorageLock(STORAGE_LOCK_KEY, async () => {
+  return withStorageLock(PENDING_BATCH_TX_STORAGE_LOCK_KEY, async () => {
     const requests = await getPendingBatchTxRequests();
     const idx = requests.findIndex((r) => r.id === bundleId);
     if (idx === -1) return { found: false, remainingCalls: 0 };

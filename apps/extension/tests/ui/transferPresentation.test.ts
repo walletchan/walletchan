@@ -19,17 +19,8 @@ test("Send keeps one amber commitment path without a Swap detour", async () => {
 
 test("view-only Send reaches normal pinned review intake", async () => {
   const [screen, submission, intake] = await Promise.all([
-    readFile(
-      new URL("../../src/components/Transfer/TokenTransfer.tsx", import.meta.url),
-      "utf8",
-    ),
-    readFile(
-      new URL(
-        "../../src/components/Transfer/hooks/useTransferSubmission.ts",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
+    readTransferSource("TokenTransfer.tsx"),
+    readTransferSource("hooks/useTransferSubmission.ts"),
     readFile(
       new URL(
         "../../src/chrome/transactions/internalTransfer.ts",
@@ -86,13 +77,9 @@ test("Send and multi-token rows share one compact slider with a live percentage"
     "utf8",
   );
 
-  assert.match(source, /<SliderFilledTrack bg="accent\.highlight" \/>/u);
-  assert.match(source, /boxSize: "16px"[\s\S]*?borderRadius: "md"/u);
-  assert.match(source, /<AdaptiveAmountInput[\s\S]*?<BalanceSlider[\s\S]*?<AdaptiveBalance/u);
   assert.match(source, /<SliderThumb[\s\S]*?\{valueText\}<\/Text>/u);
   assert.doesNotMatch(source, /<SliderMark/u);
   assert.match(await readTransferSource("../MultiToken/AmountSlider.tsx"), /<BalanceSlider/u);
-  assert.match(source, /boxSize="24px"/u);
 });
 
 test("Send conversion value switches currency mode inside the amount field before MAX", async () => {

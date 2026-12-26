@@ -59,9 +59,6 @@ function ApprovalRow({
 }) {
   const unverified = change.verification === "unverified";
   const expiration = expirationLabel(change.expiration);
-  const semanticColor = change.isUnlimited
-    ? "status.error.emphasis"
-    : "status.warning.emphasis";
   const allowance = amountLabel(change);
   return (
     <Box
@@ -106,7 +103,7 @@ function ApprovalRow({
           </Text>
           <Text
             minW={0}
-            color={change.isUnlimited ? semanticColor : "fg.primary"}
+            color={change.isUnlimited ? "status.error.emphasis" : "fg.primary"}
             fontSize="sm"
             fontWeight="600"
             sx={{ fontVariantNumeric: "tabular-nums" }}

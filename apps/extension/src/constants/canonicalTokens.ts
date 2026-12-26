@@ -8,7 +8,6 @@ import {
  * native contracts are preferred; where Circle has not issued native USDC,
  * the chain's established canonical USDC.e bridge representation is used.
  *
- * Source: https://developers.circle.com/stablecoins/usdc-contract-addresses
  * Sources:
  * - https://developers.circle.com/stablecoins/usdc-contract-addresses
  * - Chain-native token registries already used by WalletChan's 0x integration

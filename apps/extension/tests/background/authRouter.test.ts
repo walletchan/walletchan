@@ -1,4 +1,5 @@
 // Background auth transport contract.
+import { responseCapture } from "./responseCapture";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -7,20 +8,6 @@ import {
   BACKGROUND_AUTH_MESSAGE_TYPES,
   createBackgroundAuthMessageRouter,
 } from "../../src/chrome/background/authRouter";
-
-function responseCapture(events?: string[]) {
-  let resolve!: (value: unknown) => void;
-  const response = new Promise<unknown>((done) => {
-    resolve = done;
-  });
-  return {
-    response,
-    sendResponse(value?: unknown) {
-      events?.push("response");
-      resolve(value);
-    },
-  };
-}
 
 test("declared auth routes exactly match the delegated router switch", async () => {
   const source = await readFile(
@@ -37,10 +24,6 @@ test("declared auth routes exactly match the delegated router switch", async () 
   assert.deepEqual(
     [...new Set(switchTypes)].sort(),
     [...BACKGROUND_AUTH_MESSAGE_TYPES].sort(),
-  );
-  assert.equal(
-    BACKGROUND_AUTH_MESSAGE_TYPES.length,
-    new Set(BACKGROUND_AUTH_MESSAGE_TYPES).size,
   );
 });
 

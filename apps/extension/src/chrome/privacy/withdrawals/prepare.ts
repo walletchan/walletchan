@@ -21,7 +21,11 @@ import {
   quotePrivacyUnshield,
 } from "../relayer/client";
 import { encryptPrivacyUnshieldDetails } from "./crypto";
-import { derivePrivacyWithdrawalLineage } from "./lineage";
+import {
+  derivePrivacyWithdrawalLineage,
+  findCurrentWithdrawalCommitment,
+  serializeWithdrawalLineage,
+} from "./lineage";
 import { commitPrivacyUnshield } from "./repository";
 import {
   defaultPrivacyUnshieldTracking,
@@ -135,17 +139,7 @@ export async function preparePrivacyUnshieldQuote(input: {
   const details: PrivacyUnshieldDetailsV1 = {
     version: 1,
     operationId,
-    commitmentId: selected.record.id,
-    commitmentRevision: selected.record.revision,
-    commitmentHash: selected.details.commitment,
-    label: selected.details.label,
-    balanceWei: selected.details.balanceWei,
-    depositIndex: selected.details.depositIndex,
-    withdrawalIndex: selected.details.withdrawalIndex,
-    expectedSpentNullifier: lineage.spentNullifier.toString(),
-    expectedNewCommitment: lineage.newCommitment.toString(),
-    expectedNewBalanceWei: lineage.newBalanceWei.toString(),
-    expectedNewWithdrawalIndex: lineage.newWithdrawalIndex.toString(),
+    ...serializeWithdrawalLineage(selected, lineage),
     relayerUrl: quote.relayerUrl,
     signerAddress: quote.signerAddress,
     feeReceiverAddress: quote.feeReceiverAddress,
@@ -177,14 +171,11 @@ export async function preparePrivacyUnshieldQuote(input: {
     try { assertPrivacyMasterAuthorization(expectedEpoch); } catch {
       throw new PrivacyUnshieldPrepareError("auth-required");
     }
-    const latest = (await readPrivacyCommitments(material.key, material.keyId))
-      .find((item) => item.record.id === selected.record.id);
-    if (
-      !latest || latest.record.revision !== selected.record.revision ||
-      latest.details.status !== "private_ready" ||
-      latest.details.commitment !== selected.details.commitment ||
-      latest.details.balanceWei !== selected.details.balanceWei
-    ) throw new PrivacyUnshieldPrepareError("operation-unavailable");
+    const latest = findCurrentWithdrawalCommitment(
+      await readPrivacyCommitments(material.key, material.keyId),
+      selected,
+    );
+    if (!latest) throw new PrivacyUnshieldPrepareError("operation-unavailable");
     await assertPrivacyCommitmentSpendable({
       commitment: latest.details,
       masterKeys: material.masterKeys,

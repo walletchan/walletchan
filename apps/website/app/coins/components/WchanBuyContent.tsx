@@ -14,7 +14,7 @@ import { useAccount, useChainId, useSwitchChain } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { formatEther, parseEther } from "viem";
 import { base } from "wagmi/chains";
-import { SLIPPAGE_PRESETS, type SwapDirection } from "../../../lib/wchan-swap";
+import { SLIPPAGE_PRESETS, type SwapDirection } from "@walletchan/wchan-swap";
 import { useSwapQuote } from "../../swap-wchan/hooks/useSwapQuote";
 import { SwapButton } from "../../swap-wchan/components/SwapButton";
 import { SlippageSettings } from "../../swap/components/SlippageSettings";

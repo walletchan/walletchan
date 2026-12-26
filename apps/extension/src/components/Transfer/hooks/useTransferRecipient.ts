@@ -39,13 +39,12 @@ export function useTransferRecipient({
     excluded.add(fromAddress.toLowerCase());
     return contacts.filter((contact) => !excluded.has(contact.address.toLowerCase()));
   }, [accounts, contacts, fromAddress]);
-  const { contactIdentities: recipientContactIdentities } = useAddressContactIdentities(eligibleRecipientContacts, chainId, {
+  const {
+    contactIdentities: recipientContactIdentities,
+    identitiesByAddress: contactIdentitiesByAddress,
+  } = useAddressContactIdentities(eligibleRecipientContacts, chainId, {
     resolveAddresses: isRecipientPickerOpen ? eligibleRecipientContacts.map((contact) => contact.address) : [],
   });
-  const contactIdentitiesByAddress = useMemo(
-    () => new Map(recipientContactIdentities.map((identity) => [identity.contact.address.toLowerCase(), identity])),
-    [recipientContactIdentities],
-  );
 
   const otherAccounts = useMemo(
     () =>
@@ -203,22 +202,17 @@ export function useTransferRecipient({
     });
   }, [accountsByAddress, contactIdentitiesByAddress, getAccountDisplayName, identities, interoperable.active, localRecipientIdentity, otherAccounts, recipient, recipientContacts]);
 
-  const selectRecipientAccount = (account: Account) => {
-    setRecipient(account.address);
+  const closeRecipientPicker = () => {
     setIsRecipientPickerOpen(false);
     setRecipientSearch("");
   };
 
   const selectRecipientAddress = (address: string) => {
     setRecipient(address);
-    setIsRecipientPickerOpen(false);
-    setRecipientSearch("");
+    closeRecipientPicker();
   };
 
-  const closeRecipientPicker = () => {
-    setIsRecipientPickerOpen(false);
-    setRecipientSearch("");
-  };
+  const selectRecipientAccount = (account: Account) => selectRecipientAddress(account.address);
 
   return {
     chainId,

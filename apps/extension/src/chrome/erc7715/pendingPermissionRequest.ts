@@ -1,15 +1,10 @@
-import type { Account } from "../types";
+import type { LocalSigningAccount } from "./preflightEligibility";
 import type { Erc7715MappedCaveat } from "./caveatDefinitions";
 import type { Erc7715SupportedPermissionType } from "./permissionTypes";
 import type {
   Erc7715PermissionRequest,
   PendingErc7715PermissionRequest,
 } from "./types";
-
-type LocalSigningAccount = Extract<
-  Account,
-  { type: "privateKey" | "seedPhrase" | "gridplus" }
->;
 
 export function makePendingPermissionRequest({
   account,

@@ -18,9 +18,9 @@ import {
   ScreenBody,
   StickyActionBar,
 } from "@/components/ui";
-import PendingRequestRow from "@/components/PendingRequestRow";
+import PendingRequestRow, { type PendingRequestHandlers } from "@/components/PendingRequestRow";
 
-interface PendingTxListProps {
+interface PendingTxListProps extends PendingRequestHandlers {
   txRequests: PendingTxRequest[];
   signatureRequests: PendingSignatureRequest[];
   permissionRequests?: PendingErc7715PermissionRequest[];
@@ -29,11 +29,6 @@ interface PendingTxListProps {
   bunkerRequests?: PendingBunkerRequest[];
   onSelectBunker?: (id: string) => void;
   onBack: () => void;
-  onSelectTx: (txRequest: PendingTxRequest) => void;
-  onSelectSignature: (sigRequest: PendingSignatureRequest) => void;
-  onSelectPermission?: (request: PendingErc7715PermissionRequest) => void;
-  onSelectBatch?: (batchRequest: PendingBatchTxRequest) => void;
-  onSelectCrossDappBatch?: () => void;
   onRejectAll: () => void;
 }
 
@@ -45,12 +40,8 @@ function PendingTxList({
   batchRequests = [],
   crossDappBatch,
   onBack,
-  onSelectTx,
-  onSelectSignature,
-  onSelectPermission,
-  onSelectBatch,
-  onSelectCrossDappBatch,
   onRejectAll,
+  ...requestHandlers
 }: PendingTxListProps) {
   const combinedRequests = getCombinedRequests(
     txRequests,
@@ -100,11 +91,7 @@ function PendingTxList({
                   item={item}
                   position={index + 1}
                   totalCount={totalCount}
-                  onSelectTx={onSelectTx}
-                  onSelectSignature={onSelectSignature}
-                  onSelectPermission={onSelectPermission}
-                  onSelectBatch={onSelectBatch}
-                  onSelectCrossDappBatch={onSelectCrossDappBatch}
+                  {...requestHandlers}
                 />
               ))}
               {bunkerRequests.map((request) => <ListItem key={`bunker:${request.id}`} as="button" interactive type="button" w="full" textAlign="start" onClick={() => onSelectBunker?.(request.id)}>

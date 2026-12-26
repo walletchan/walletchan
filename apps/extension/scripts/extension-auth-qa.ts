@@ -1,9 +1,9 @@
+import { waitForExtensionWorker } from "./extension-runtime-qa-support";
 import { completeQaOnboarding } from "./extension-onboarding-qa-support";
 import {
   chromium,
   type BrowserContext,
   type Page,
-  type Worker,
 } from "@playwright/test";
 import { access, mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
@@ -32,13 +32,6 @@ const BUILD_DIR = path.join(APP_DIR, "build");
 const MASTER_PASSWORD = "walletchan-auth-qa-master";
 const AGENT_PASSWORD = "walletchan-auth-qa-agent";
 const TEST_PRIVATE_KEY = `0x${"22".repeat(32)}`;
-
-async function waitForWorker(context: BrowserContext): Promise<Worker> {
-  return (
-    context.serviceWorkers()[0] ||
-    context.waitForEvent("serviceworker", { timeout: 20_000 })
-  );
-}
 
 async function completeOnboarding(page: Page, wallet: WalletType): Promise<void> {
   await completeQaOnboarding(page, {
@@ -219,7 +212,7 @@ async function runWallet(wallet: WalletType): Promise<AuthQaEvidence> {
     context.on("page", (page) => {
       page.on("pageerror", (error) => pageErrors.push(error.message));
     });
-    const worker = await waitForWorker(context);
+    const worker = await waitForExtensionWorker(context);
     worker.on("close", () => pageErrors.push("Extension service worker closed"));
     const extensionId = new URL(worker.url()).host;
     // Keep a normal browser window alive while real extension popup windows

@@ -20,7 +20,3 @@ export function isTrustedHardwareBackgroundSender(
     return false;
   }
 }
-
-/** Compatibility name retained for focused Ledger tests and imports. */
-export const isTrustedLedgerBackgroundSender =
-  isTrustedHardwareBackgroundSender;

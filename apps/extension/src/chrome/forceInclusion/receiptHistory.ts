@@ -82,7 +82,6 @@ export async function applyReceiptToHistory(
   await applyPostNotificationReceiptEffects({
     txId,
     txHash,
-    chainId,
     receipt,
     succeeded,
   });

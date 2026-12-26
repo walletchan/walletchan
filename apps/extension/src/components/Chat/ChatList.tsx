@@ -35,8 +35,6 @@ interface ChatListProps {
   onToggleFavorite: (id: string) => void;
 }
 
-const formatTimestamp = formatRelativeTime;
-
 export function ChatList({
   conversations,
   onBack,
@@ -139,7 +137,7 @@ export function ChatList({
                         {conversation.title}
                       </ListItemTitle>
                       <ListItemDescription>
-                        {formatTimestamp(conversation.updatedAt)}
+                        {formatRelativeTime(conversation.updatedAt)}
                         {conversation.favorite ? " · Favorite" : ""}
                       </ListItemDescription>
                     </ListItemContent>

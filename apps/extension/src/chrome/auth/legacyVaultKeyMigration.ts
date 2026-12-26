@@ -69,23 +69,19 @@ export async function migrateToVaultKeySystem(
 ): Promise<void> {
   try {
     await withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {
-      // Generate a new vault key
       const vaultKeyBytes = generateVaultKey();
       const vaultKey = await importVaultKey(vaultKeyBytes);
 
-      // Encrypt vault key with master password
       const encryptedVaultKeyMaster = await encryptVaultKey(
         vaultKeyBytes,
         password,
       );
 
-      // Re-encrypt API key with vault key (if exists)
       let encryptedApiKeyVault: EncryptedData | null = null;
       if (apiKey) {
         encryptedApiKeyVault = await encryptWithVaultKey(vaultKey, apiKey);
       }
 
-      // Re-encrypt all private keys with vault key (if vault exists)
       const { loadVault } = await import("../vaultCrypto");
       const vault = await loadVault();
       let updatedVault = vault;

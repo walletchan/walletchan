@@ -84,13 +84,8 @@ export function separateErc20FeeTransfers(
       transfer.token.toLowerCase() !== token ||
       transfer.counterparty.toLowerCase() !== paymaster
     ) continue;
-    let amount: bigint;
-    try {
-      amount = BigInt(transfer.amountWei);
-    } catch {
-      continue;
-    }
-    if (amount <= 0n) continue;
+    const amount = positiveAmount(transfer);
+    if (amount === null) continue;
     matched.add(index);
     if (transfer.direction === "out") debits += amount;
     else refunds += amount;

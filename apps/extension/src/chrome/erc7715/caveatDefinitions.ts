@@ -35,3 +35,16 @@ export type Erc7715MappedCaveat = {
   terms: Hex;
   args: typeof ERC7710_EMPTY_CAVEAT_ARGS;
 };
+
+export const NONCE_ENFORCER_ABI = [
+  {
+    type: "function",
+    name: "currentNonce",
+    stateMutability: "view",
+    inputs: [
+      { name: "delegationManager", type: "address" },
+      { name: "delegator", type: "address" },
+    ],
+    outputs: [{ type: "uint256" }],
+  },
+] as const;

@@ -230,17 +230,15 @@ export function useShieldOperations(): {
       if (confirmationTimer) clearTimeout(confirmationTimer);
       confirmationTimer = setTimeout(
         () => {
-          // A lifecycle projection can advance while the background is still
-          // paging through the mainnet event history. Read that durable update
-          // immediately instead of waiting for the long-running sync response.
-          void load().catch(() => {
-            // Keep the last verified snapshot; the active sync will retry.
-          });
-          if (running) {
-            rerunRequested = true;
-          } else {
+          if (!running) {
             void syncAndLoad();
+            return;
           }
+          // Read the durable projection now instead of waiting for a long-running sync.
+          rerunRequested = true;
+          void load().catch(() => {
+            // Keep the last verified snapshot until the queued sync retries.
+          });
         },
         CONFIRMATION_REFRESH_DELAY_MS,
       );

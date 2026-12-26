@@ -187,44 +187,24 @@ test("visible custom networks use their configured RPC when Safe supports the ch
 });
 
 test("hidden networks are excluded from broad Safe discovery", async () => {
+  const arc = {
+    chainId: 5042,
+    chainName: "Arc",
+    shortName: "arc",
+    transactionService: "https://api.safe.global/tx-service/arc",
+    isTestnet: false,
+  };
+  const getNetworksInfo = async () => ({
+    Arc: { chainId: 5042, rpcUrl: "https://user-rpc.example", isCustom: true, hidden: true },
+  });
   const chains = await getSafeEligibleChains(undefined, {
-    getServices: async () => [{
-      chainId: 5042,
-      chainName: "Arc",
-      shortName: "arc",
-      transactionService: "https://api.safe.global/tx-service/arc",
-      publicRpcUrl: "https://safe-public.example",
-      isTestnet: false,
-    }],
-    getNetworksInfo: async () => ({
-      Arc: {
-        chainId: 5042,
-        rpcUrl: "https://user-rpc.example",
-        isCustom: true,
-        hidden: true,
-      },
-    }),
+    getServices: async () => [{ ...arc, publicRpcUrl: "https://safe-public.example" }],
+    getNetworksInfo,
   });
 
   assert.deepEqual(chains, []);
   await assert.rejects(
-    getSafeEligibleChains(5042, {
-      getServices: async () => [{
-        chainId: 5042,
-        chainName: "Arc",
-        shortName: "arc",
-        transactionService: "https://api.safe.global/tx-service/arc",
-        isTestnet: false,
-      }],
-      getNetworksInfo: async () => ({
-        Arc: {
-          chainId: 5042,
-          rpcUrl: "https://user-rpc.example",
-          isCustom: true,
-          hidden: true,
-        },
-      }),
-    }),
+    getSafeEligibleChains(5042, { getServices: async () => [arc], getNetworksInfo }),
     /show this network/i,
   );
 });

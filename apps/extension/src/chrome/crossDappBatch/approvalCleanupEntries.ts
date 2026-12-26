@@ -93,18 +93,14 @@ export function buildWalletGeneratedApprovalCleanupEntry(
   parent: CrossDappBatchEntry,
   revoke: ApprovalRevokeCall,
 ): CrossDappBatchEntry {
-  const source = parent.source?.kind === "wallet_sendCalls"
-    ? {
-        kind: "walletGenerated" as const,
-        parentTxId: parent.txId,
-        parentBundleId: parent.source.bundleId,
-        reason: "approvalRevoke" as const,
-      }
-    : {
-        kind: "walletGenerated" as const,
-        parentTxId: parent.txId,
-        reason: "approvalRevoke" as const,
-      };
+  const source = {
+    kind: "walletGenerated" as const,
+    parentTxId: parent.txId,
+    ...(parent.source?.kind === "wallet_sendCalls"
+      ? { parentBundleId: parent.source.bundleId }
+      : {}),
+    reason: "approvalRevoke" as const,
+  };
   return {
     txId:
       `${parent.txId}:approval-revoke:${revoke.tokenAddress}:${revoke.spender}`,

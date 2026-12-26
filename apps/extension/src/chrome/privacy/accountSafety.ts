@@ -40,15 +40,9 @@ export class PrivacyAccountRemovalError extends Error {
   }
 }
 
-type Dependencies = {
-  readPrivacyVault: typeof readPrivacyVault;
-  listAllPrivacyShieldOperations: typeof listAllPrivacyShieldOperations;
-  listAllPrivacyRagequits: typeof listAllPrivacyRagequits;
-  readPrivacyAspMasterMaterial: typeof readPrivacyAspMasterMaterial;
-  readPrivacyCommitments: typeof readPrivacyCommitments;
-};
+type Dependencies = typeof productionDependencies;
 
-const productionDependencies: Dependencies = {
+const productionDependencies = {
   readPrivacyVault,
   listAllPrivacyShieldOperations,
   listAllPrivacyRagequits,

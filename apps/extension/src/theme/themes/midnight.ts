@@ -1,26 +1,4 @@
-/**
- * Midnight theme — calm, precise, focused dark mode.
- *
- * Phase 3 of the theming rollout (see _docs/THEMING_PRD.md §4 for the full
- * design brief). Where Bauhaus is bold/constructive/extroverted, Midnight is
- * its opposite: premium financial tooling at night, an environment for
- * reading transaction data carefully — not a poster.
- *
- * Until Phases 4–12 migrate every screen to intent tokens, switching to
- * Midnight will leave non-migrated surfaces looking like dark Bauhaus rather
- * than the intended Midnight aesthetic. That's expected and tracked in the
- * PRD test gate. The theme is gated behind a dev-only toggle until Phase 4
- * lands the in-app Settings picker.
- *
- * Design rules encoded here (vs. Bauhaus):
- *   - Soft luminous shadows, no hard offsets
- *   - 1px borders — Midnight gets weight from contrast, not stroke thickness
- *   - Modest radii (10–16px) — modern but still deliberate
- *   - Title-case headings, sentence-case labels — never uppercase
- *   - Snappier transitions (160ms cubic-bezier vs. 200ms ease-out)
- *   - Press uses scale(0.98) instead of translate(2px, 2px)
- *   - No corner ornaments, no thick dividers
- */
+// Midnight relies on contrast and thin borders instead of hard shadows.
 
 import type { ThemeTokens } from "../tokens";
 
@@ -38,15 +16,6 @@ const SURFACE_RAISED_HOVER = "#18181B";
 const SURFACE_SUNKEN = "#0A0A0B";
 const SURFACE_OVERLAY = "rgba(0, 0, 0, 0.72)";
 
-// Foreground steps — retuned for legibility on navy surfaces.
-//   primary:   main text (was #E8ECF4, kept)
-//   secondary: supporting text, labels, secondary numeric data (balances).
-//              Lifted from #8B93A7 (~5:1) → #B8C0D4 (~7.5:1 on surface.raised)
-//              so token balances and address subtext read clearly.
-//   muted:    tertiary data (price-per-unit, timestamps, helper text).
-//              Lifted from #525A6E (~2.6:1, fails WCAG AA) → #8891A8 (~4.6:1,
-//              passes AA for normal text) so the USD price column next to
-//              balances stops fading into the background.
 const FG_PRIMARY = "#F4F4F5";
 const FG_SECONDARY = "#A1A1AA";
 const FG_MUTED = "#85858F";
@@ -78,9 +47,7 @@ const ERROR_FG = "#F87171";
 const ERROR_BG = "rgba(239, 68, 68, 0.10)";
 const ERROR_BORDER = "rgba(239, 68, 68, 0.28)";
 
-// Informational surfaces should feel calm and explanatory, not branded or
-// cautionary. Keep them out of the primary violet family so permission/revoke
-// callouts do not read as warnings.
+// Distinguish informational callouts from warnings.
 const INFO_FG = "#60A5FA";
 const INFO_BG = "rgba(59, 130, 246, 0.10)";
 const INFO_BORDER = "rgba(59, 130, 246, 0.28)";
@@ -154,9 +121,6 @@ export const midnightTokens: ThemeTokens = {
     status: {
       progress: { bg: "rgba(251, 146, 60, 0.12)", fg: "#FB923C", border: "rgba(251, 146, 60, 0.3)", emphasis: "#FB923C" },
       success: { bg: SUCCESS_BG, fg: SUCCESS_FG, border: SUCCESS_BORDER, emphasis: SUCCESS_FG },
-      // `tint` is the same recessed surface used for cross-dapp / fallback rows;
-      // Bauhaus uses a literal cornsilk for parity, Midnight reuses surface.sunken
-      // so the muted luminous shadows still read against it.
       warning: {
         bg: WARNING_BG,
         fg: WARNING_FG,

@@ -2,7 +2,7 @@ import { LockIcon, RepeatIcon } from "@chakra-ui/icons";
 import { Text, VStack } from "@chakra-ui/react";
 
 import { ListSurface } from "@/components/ui";
-import { SettingsRow, SettingsRowListProvider } from "../SettingsRow";
+import { SettingsRow } from "../SettingsRow";
 import type { RecoveryStatus } from "./types";
 
 interface Props {
@@ -18,32 +18,28 @@ export function RecoveryMenu({ status, notice, error, onBackup, onRestore }: Pro
   return (
     <VStack spacing={4} align="stretch">
       <ListSurface aria-label="Privacy Pools recovery options">
-        <SettingsRowListProvider>
-          <SettingsRow
-            title="Back up current phrase"
-            subtitle={ready ? undefined : "Open Shield once to create a Privacy Pools phrase"}
-            icon={<LockIcon boxSize={4} />}
-            iconBg="status.warning.tint"
-            iconColor="status.warning.emphasis"
-            iconDarkColor="status.warning.emphasis"
-            iconHoverColor="status.warning.emphasis"
-            cornerAccent="highlight"
-            showChevron={ready}
-            onClick={onBackup}
-            disabled={!ready}
-          />
-          <SettingsRow
-            title="Restore existing phrase"
-            icon={<RepeatIcon boxSize={4} />}
-            iconBg="status.warning.tint"
-            iconColor="status.warning.emphasis"
-            iconDarkColor="status.warning.emphasis"
-            iconHoverColor="status.warning.emphasis"
-            cornerAccent="highlight"
-            showChevron
-            onClick={onRestore}
-          />
-        </SettingsRowListProvider>
+        <SettingsRow
+          title="Back up current phrase"
+          subtitle={ready ? undefined : "Open Shield once to create a Privacy Pools phrase"}
+          icon={<LockIcon boxSize={4} />}
+          iconBg="status.warning.tint"
+          iconColor="status.warning.emphasis"
+          iconDarkColor="status.warning.emphasis"
+          iconHoverColor="status.warning.emphasis"
+          showChevron={ready}
+          onClick={onBackup}
+          disabled={!ready}
+        />
+        <SettingsRow
+          title="Restore existing phrase"
+          icon={<RepeatIcon boxSize={4} />}
+          iconBg="status.warning.tint"
+          iconColor="status.warning.emphasis"
+          iconDarkColor="status.warning.emphasis"
+          iconHoverColor="status.warning.emphasis"
+          showChevron
+          onClick={onRestore}
+        />
       </ListSurface>
 
       {notice ? (

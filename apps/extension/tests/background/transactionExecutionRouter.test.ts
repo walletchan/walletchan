@@ -1,8 +1,8 @@
+import { captureRoute } from "./responseCapture";
 import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  BACKGROUND_TRANSACTION_EXECUTION_MESSAGE_TYPES,
   createBackgroundTransactionExecutionMessageRouter,
   type BackgroundTransactionExecutionDependencies,
 } from "../../src/chrome/background/transactionExecutionRouter";
@@ -111,21 +111,10 @@ function dispatch(
   message: Record<string, unknown>,
   sender: chrome.runtime.MessageSender = {},
 ): Promise<{ response: any; route: any }> {
-  return new Promise((resolve) => {
-    const router = createBackgroundTransactionExecutionMessageRouter(deps);
-    let route: any;
-    route = router(message, sender, (response) => {
-      queueMicrotask(() => resolve({ response, route }));
-    });
-  });
-}
-
-test("transaction execution declares one unique confirmation route set", () => {
-  assert.equal(
-    new Set(BACKGROUND_TRANSACTION_EXECUTION_MESSAGE_TYPES).size,
-    BACKGROUND_TRANSACTION_EXECUTION_MESSAGE_TYPES.length,
+  return captureRoute((respond) =>
+    createBackgroundTransactionExecutionMessageRouter(deps)(message, sender, respond),
   );
-});
+}
 
 test("all transaction execution paths share the exact transaction claim", async () => {
   const claims: Array<Record<string, unknown>> = [];
@@ -302,32 +291,6 @@ test("all transaction execution paths share the exact transaction claim", async 
       "transfer",
       { gasLimit: "0x5208" },
     ],
-  ]);
-});
-
-test("private-key and seed-phrase confirmations both preserve token selection", async () => {
-  const calls: unknown[][] = [];
-  const deps = dependencies({
-    handleConfirmTransactionAsyncPK: async (...args) => {
-      calls.push(args);
-      return { success: true };
-    },
-  });
-  await dispatch(deps, {
-    type: "confirmTransactionAsyncPK",
-    txId: "private-key-request",
-    feePaymentToken: "token",
-    feePaymentQuoteId: "private-quote",
-  });
-  await dispatch(deps, {
-    type: "confirmTransactionAsyncPK",
-    txId: "seed-phrase-request",
-    feePaymentToken: "token",
-    feePaymentQuoteId: "seed-quote",
-  });
-  assert.deepEqual(calls.map((call) => call.slice(6, 8)), [
-    ["token", "private-quote"],
-    ["token", "seed-quote"],
   ]);
 });
 

@@ -1,3 +1,4 @@
+import { source as chromeSource } from "../helpers/chromeSource";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -58,13 +59,7 @@ test("finalized ERC-3009 observations classify only unanimous terminal outcomes"
 });
 
 test("each authorization read is pinned to its fetched finalized block", async () => {
-  const source = await readFile(
-    new URL(
-      "../../src/chrome/sponsoredTransfers/reconciliation.ts",
-      import.meta.url,
-    ),
-    "utf8",
-  );
+  const source = await chromeSource("sponsoredTransfers/reconciliation.ts");
   const start = source.indexOf("async function observeAuthorization");
   const end = source.indexOf("/**\n * Resolve an ambiguous", start);
   const observation = source.slice(start, end);
@@ -85,27 +80,9 @@ test("each authorization read is pinned to its fetched finalized block", async (
 
 test("an ambiguous or submitting authorization reconciles but never re-POSTs", async () => {
   const [handlers, recovery, submission] = await Promise.all([
-    readFile(
-      new URL(
-        "../../src/chrome/sponsoredTransfers/handlers.ts",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-    readFile(
-      new URL(
-        "../../src/chrome/sponsoredTransfers/recovery.ts",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-    readFile(
-      new URL(
-        "../../src/chrome/sponsoredTransfers/submission.ts",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
+    chromeSource("sponsoredTransfers/handlers.ts"),
+    chromeSource("sponsoredTransfers/recovery.ts"),
+    chromeSource("sponsoredTransfers/submission.ts"),
   ]);
   const recoveredStart = handlers.indexOf("if (record) {");
   const createStart = handlers.indexOf("if (!record) {", recoveredStart);
@@ -212,20 +189,8 @@ test("uncertain sponsored UI uses a dedicated status action and never the normal
 
 test("all successful sponsored submissions return the stored intent id and dispatch ACK before navigation", async () => {
   const [handlerSource, submissionSource, uiSource] = await Promise.all([
-    readFile(
-      new URL(
-        "../../src/chrome/sponsoredTransfers/handlers.ts",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-    readFile(
-      new URL(
-        "../../src/chrome/sponsoredTransfers/submission.ts",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
+    chromeSource("sponsoredTransfers/handlers.ts"),
+    chromeSource("sponsoredTransfers/submission.ts"),
     readFile(
       new URL(
         "../../src/components/Transfer/hooks/useSponsoredTransfer.ts",
@@ -278,13 +243,7 @@ test("all successful sponsored submissions return the stored intent id and dispa
 
 test("lost relayer responses remain recoverable after the transfer screen reopens", async () => {
   const [submissionSource, uiSource] = await Promise.all([
-    readFile(
-      new URL(
-        "../../src/chrome/sponsoredTransfers/submission.ts",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
+    chromeSource("sponsoredTransfers/submission.ts"),
     readFile(
       new URL(
         "../../src/components/Transfer/hooks/useSponsoredTransfer.ts",
@@ -312,13 +271,7 @@ test("lost relayer responses remain recoverable after the transfer screen reopen
 });
 
 test("status and acknowledgement messages are extension-only routed handlers", async () => {
-  const source = await readFile(
-    new URL(
-      "../../src/chrome/background/sponsoredTransferRouter.ts",
-      import.meta.url,
-    ),
-    "utf8",
-  );
+  const source = await chromeSource("background/sponsoredTransferRouter.ts");
   assert.equal(
     classifyBackgroundMessage("checkSponsoredTransferStatus"),
     "wallet-ui",
@@ -348,55 +301,13 @@ test("account removal and reset cannot destroy unresolved sponsored recovery sta
     resetRouter,
     resetExecution,
   ] = await Promise.all([
-    readFile(
-      new URL(
-        "../../src/chrome/background/composition/accountRoutes.ts",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-    readFile(
-      new URL(
-        "../../src/chrome/background/composition/executionRoutes.ts",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-    readFile(
-      new URL(
-        "../../src/chrome/background/composition/dataRoutes.ts",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-    readFile(
-      new URL(
-        "../../src/chrome/background/accountManagementRouter.ts",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-    readFile(
-      new URL(
-        "../../src/chrome/background/sponsoredTransferRouter.ts",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-    readFile(
-      new URL(
-        "../../src/chrome/background/resetRouter.ts",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-    readFile(
-      new URL(
-        "../../src/chrome/background/reset/execution.ts",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
+    chromeSource("background/composition/accountRoutes.ts"),
+    chromeSource("background/composition/executionRoutes.ts"),
+    chromeSource("background/composition/dataRoutes.ts"),
+    chromeSource("background/accountManagementRouter.ts"),
+    chromeSource("background/sponsoredTransferRouter.ts"),
+    chromeSource("background/resetRouter.ts"),
+    chromeSource("background/reset/execution.ts"),
   ]);
   const removalStart = accountRouter.indexOf("async function removeAccount(");
   const removalEnd = accountRouter.indexOf(
@@ -457,9 +368,6 @@ test("account removal and reset cannot destroy unresolved sponsored recovery sta
     /runInternalIrreversibleOperation,[\s\S]*handleSponsoredTransfer,[\s\S]*handleCheckSponsoredTransferStatus,[\s\S]*handleAcknowledgeSponsoredTransfer/,
   );
 
-  const resetKeys = await readFile(
-    new URL("../../src/chrome/storage/resetManifest.ts", import.meta.url),
-    "utf8",
-  );
+  const resetKeys = await chromeSource("storage/resetManifest.ts");
   assert.match(resetKeys, /"sponsoredTransferIntents"/);
 });

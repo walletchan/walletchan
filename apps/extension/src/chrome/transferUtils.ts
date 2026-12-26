@@ -1,20 +1,7 @@
 /**
  * Utilities for building token transfer calldata
  */
-import { encodeFunctionData, parseUnits, parseEther } from "viem";
-
-const erc20TransferAbi = [
-  {
-    name: "transfer",
-    type: "function",
-    stateMutability: "nonpayable",
-    inputs: [
-      { name: "to", type: "address" },
-      { name: "amount", type: "uint256" },
-    ],
-    outputs: [{ name: "", type: "bool" }],
-  },
-] as const;
+import { encodeFunctionData, erc20Abi, parseUnits, parseEther } from "viem";
 
 export interface TransferParams {
   to: string;
@@ -52,7 +39,7 @@ export function buildTransferTx(params: TransferParams): {
 
   // ERC20 transfer
   const data = encodeFunctionData({
-    abi: erc20TransferAbi,
+    abi: erc20Abi,
     functionName: "transfer",
     args: [to as `0x${string}`, parseUnits(amount, decimals)],
   });

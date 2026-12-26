@@ -1,12 +1,7 @@
 import assert from "node:assert/strict";
-import { readFile, readdir } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
+import { CHROME_ROOT, source } from "../helpers/chromeSource";
 import test from "node:test";
-
-const CHROME_ROOT = new URL("../../src/chrome/", import.meta.url);
-
-async function source(path: string): Promise<string> {
-  return readFile(new URL(path, CHROME_ROOT), "utf8");
-}
 
 test("network infrastructure has no legacy root implementations", async () => {
   const entries = await readdir(CHROME_ROOT, { withFileTypes: true });

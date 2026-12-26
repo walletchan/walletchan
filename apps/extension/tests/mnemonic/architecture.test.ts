@@ -36,7 +36,6 @@ test("mnemonic record, crypto, repository, coordination, and facade keep one-way
     assert.doesNotMatch(source, /chrome\.storage|crypto\.subtle/);
   }
 
-  assert.match(facade, /Compatibility facade/);
   assert.doesNotMatch(facade, /\b(?:async )?function\b|chrome\.|crypto\.subtle/);
   for (const moduleName of [
     "mnemonic/record",

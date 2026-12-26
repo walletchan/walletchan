@@ -1,4 +1,3 @@
-import { normalizeErc7715Address } from "./address";
 import {
   ERC7710_EMPTY_CAVEAT_ARGS,
   METAMASK_DELEGATOR_V1_3_CAVEAT_ENFORCERS,
@@ -21,7 +20,7 @@ function stripHexPrefix(value: Hex): string {
   return value.slice(2);
 }
 
-function concatHex(parts: Hex[]): Hex {
+export function concatHex(parts: Hex[]): Hex {
   return `0x${parts.map(stripHexPrefix).join("")}`;
 }
 
@@ -63,10 +62,6 @@ export function numberValue(value: unknown, label: string): number {
     throw new Error(`${label} must be a safe integer`);
   }
   return value;
-}
-
-export function addressValue(value: unknown, label: string): Address {
-  return normalizeErc7715Address(value, label);
 }
 
 export function caveat(
@@ -150,45 +145,16 @@ export function nativeStreamingTerms({
   ]);
 }
 
-export function erc20PeriodTransferTerms({
-  tokenAddress,
-  periodAmount,
-  periodDuration,
-  startDate,
-}: {
-  tokenAddress: Address;
-  periodAmount: bigint;
-  periodDuration: bigint | number;
-  startDate: number;
-}): Hex {
-  return concatHex([
-    tokenAddress,
-    fixedWidthHex(periodAmount, 32),
-    fixedWidthHex(periodDuration, 32),
-    fixedWidthHex(startDate, 32),
-  ]);
+export function erc20PeriodTransferTerms(
+  terms: Parameters<typeof nativePeriodTransferTerms>[0] & { tokenAddress: Address },
+): Hex {
+  return concatHex([terms.tokenAddress, nativePeriodTransferTerms(terms)]);
 }
 
-export function erc20StreamingTerms({
-  tokenAddress,
-  initialAmount,
-  maxAmount,
-  amountPerSecond,
-  startTime,
-}: {
-  tokenAddress: Address;
-  initialAmount: bigint;
-  maxAmount: bigint;
-  amountPerSecond: bigint;
-  startTime: number;
-}): Hex {
-  return concatHex([
-    tokenAddress,
-    fixedWidthHex(initialAmount, 32),
-    fixedWidthHex(maxAmount, 32),
-    fixedWidthHex(amountPerSecond, 32),
-    fixedWidthHex(startTime, 32),
-  ]);
+export function erc20StreamingTerms(
+  terms: Parameters<typeof nativeStreamingTerms>[0] & { tokenAddress: Address },
+): Hex {
+  return concatHex([terms.tokenAddress, nativeStreamingTerms(terms)]);
 }
 
 export function expiryFromRules(rules: unknown): number | null {

@@ -23,29 +23,16 @@ function isSnapPoint(value: number): boolean {
 export function useSliderValueSound(initialValue = 0) {
   const isChanging = useRef(false);
   const lastValue = useRef<number | null>(initialValue);
-  const lastSnapPoint = useRef<number | null>(
-    isSnapPoint(initialValue) ? initialValue : null,
-  );
-
   const onChangeStart = useCallback((value: number) => {
     isChanging.current = true;
     lastValue.current = value;
-    lastSnapPoint.current = isSnapPoint(value) ? value : null;
   }, []);
 
   const onValueChange = useCallback((value: number): boolean => {
     if (lastValue.current === value) return false;
 
     lastValue.current = value;
-    if (isSnapPoint(value)) {
-      if (lastSnapPoint.current !== value) {
-        void playInteractionSound("sliderSnap");
-      }
-      lastSnapPoint.current = value;
-    } else {
-      lastSnapPoint.current = null;
-      void playInteractionSound("sliderValueChange");
-    }
+    void playInteractionSound(isSnapPoint(value) ? "sliderSnap" : "sliderValueChange");
 
     return true;
   }, []);
@@ -55,7 +42,6 @@ export function useSliderValueSound(initialValue = 0) {
     isChanging.current = false;
 
     lastValue.current = value;
-    lastSnapPoint.current = isSnapPoint(value) ? value : null;
   }, []);
 
   return {

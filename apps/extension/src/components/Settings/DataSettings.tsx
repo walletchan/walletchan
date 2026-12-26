@@ -1,6 +1,5 @@
 import { Box, VStack } from "@chakra-ui/react";
 import { AppHeader, AppScreen, ListSurface, ScreenBody } from "@/components/ui";
-import { SettingsRowListProvider } from "./SettingsRow";
 import { LEAF_ENTRIES, renderLeafRow, type RowContext } from "./settingsRegistry";
 
 interface Props {
@@ -17,9 +16,7 @@ function DataSettings({ onBack, ctx }: Props) {
         <ScreenBody pt={4} pb={6}>
           <VStack align="stretch" spacing={4}>
             <ListSurface aria-label="Data settings">
-              <SettingsRowListProvider>
-                {entries.map((entry) => renderLeafRow(entry.id, ctx))}
-              </SettingsRowListProvider>
+              {entries.map((entry) => renderLeafRow(entry.id, ctx))}
             </ListSurface>
           </VStack>
         </ScreenBody>

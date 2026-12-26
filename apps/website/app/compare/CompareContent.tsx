@@ -15,18 +15,11 @@ import {
 import { ExternalLink } from "lucide-react";
 import { Navigation } from "../components/Navigation";
 import { Footer } from "../components/Footer";
-import { BuyModal, type BuyToken } from "../coins/components/BuyModal";
-import { TOKEN_ADDRESS } from "../constants";
+import { BuyModal } from "../coins/components/BuyModal";
+import { WCHAN_TOKEN } from "../constants";
 import { noTokenWallets } from "../data/compareTokens";
 import { useSiteNav } from "../lib/useSiteNav";
 import { useCompareData } from "./useCompareData";
-
-const WCHAN_TOKEN: BuyToken = {
-  address: TOKEN_ADDRESS,
-  name: "WalletChan",
-  symbol: "WCHAN",
-  imageUrl: "/images/walletchan-icon-nobg.png",
-};
 
 function formatGap(gap: number): string {
   if (gap >= 1_000_000) return `$${(gap / 1_000_000).toFixed(2)}M`;

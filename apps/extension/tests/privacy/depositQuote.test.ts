@@ -1,8 +1,8 @@
+import { ADDRESS, account, requestFor } from "./shieldFixture";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { formatEther } from "viem";
 
-import type { Account, AccountType } from "../../src/chrome/types";
 import { quotePrivacyShield } from "../../src/chrome/privacy/deposit/quote";
 import { PrivacyShieldQuoteError } from "../../src/chrome/privacy/deposit/quotePolicy";
 import {
@@ -10,38 +10,10 @@ import {
   privacyShieldNetAmountWei,
 } from "../../src/lib/privacyShieldAmounts";
 
-const ADDRESS = "0x1111111111111111111111111111111111111111";
-
-function account(type: AccountType): Account {
-  return {
-    id: `${type}-1`,
-    type,
-    address: ADDRESS,
-    createdAt: 1,
-    ...(type === "seedPhrase"
-      ? { seedGroupId: "seed-1", derivationIndex: 0 }
-      : type === "ledger"
-        ? {
-            deviceId: ADDRESS.toLowerCase(),
-            hdPath: "m/44'/60'/0'/0/0",
-            hdIndex: 0,
-          }
-        : {}),
-  } as Account;
-}
-
-function requestFor(source: Account) {
-  return {
-    accountId: source.id,
-    accountAddress: source.address,
-    accountType: source.type,
-    amount: "0.1",
-  };
-}
 
 test("quote supports every signing custody source account", async () => {
   for (const type of ["bankr", "privateKey", "seedPhrase", "ledger"] as const) {
-    const source = account(type);
+    const source = account(type, "1");
     let observedAddress = "";
     const quote = await quotePrivacyShield(requestFor(source), {
       getAccountById: async () => source,
@@ -65,7 +37,7 @@ test("quote supports every signing custody source account", async () => {
 });
 
 test("Max re-simulates the exact full-balance gross value", async () => {
-  const source = account("privateKey");
+  const source = account("privateKey", "1");
   const availableGrossAmountWei = 2_000_000_000_000_099n;
   const shieldedAmountWei = privacyShieldNetAmountWei(
     availableGrossAmountWei,
@@ -106,7 +78,7 @@ test("Max re-simulates the exact full-balance gross value", async () => {
 
 test("quote rejects view-only and stale account snapshots before RPC", async () => {
   let rpcCalls = 0;
-  const impersonator = account("impersonator");
+  const impersonator = account("impersonator", "1");
   await assert.rejects(
     quotePrivacyShield(requestFor(impersonator), {
       getAccountById: async () => impersonator,
@@ -121,7 +93,7 @@ test("quote rejects view-only and stale account snapshots before RPC", async () 
       error.code === "view-only-account",
   );
 
-  const source = account("privateKey");
+  const source = account("privateKey", "1");
   await assert.rejects(
     quotePrivacyShield(
       { ...requestFor(source), accountAddress: "0x2222222222222222222222222222222222222222" },
@@ -135,7 +107,7 @@ test("quote rejects view-only and stale account snapshots before RPC", async () 
 });
 
 test("quote maps RPC details to one non-sensitive failure code", async () => {
-  const source = account("bankr");
+  const source = account("bankr", "1");
   await assert.rejects(
     quotePrivacyShield(requestFor(source), {
       getAccountById: async () => source,

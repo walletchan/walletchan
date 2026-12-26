@@ -1,19 +1,9 @@
-/**
- * Stable account-storage facade.
- *
- * Storage schemas and public import paths remain unchanged while ownership is
- * split into repository, selection, Bankr, local, seed-account, and seed-group
- * modules that can be reviewed and tested independently.
- */
+/** Stable account-storage facade. */
 
 export {
-  addressExists,
-  findAccountByAddress,
   findNonImpersonatorAccountByAddress,
   getAccountById,
   getAccounts,
-  getAccountsByType,
-  getFirstAccount,
   normalizeEvmAccountAddress,
   reorderAccounts,
   updateAccountDisplayName,
@@ -31,7 +21,6 @@ export {
 export {
   addBankrAccount,
   addBankrAccountWithCredentialUpdate,
-  updateBankrAccountAddress,
   updateBankrAccountAddressWithCredentialUpdate,
   validateBankrAccountAddressUpdate,
 } from "./accounts/bankrStorage";

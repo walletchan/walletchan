@@ -1,3 +1,4 @@
+import { batchChainMetadata } from "./batchChainMetadata";
 import { isTransactionBroadcastRejected } from "../localSigning/broadcastRejection";
 import { eoaExecutionSigner, type EoaSigningMaterial } from "../eoaExecution/signer";
 import { getStoredResolvedChainById } from "../../lib/chains";
@@ -40,23 +41,18 @@ export async function processSingleLocalBatch(
   try {
     const resolvedChain = await getStoredResolvedChainById(chainId);
     const rpcUrl = resolvedChain?.rpcUrl;
-    const customChainMeta = resolvedChain?.isCustom
-      ? {
-          name: resolvedChain.name,
-          nativeCurrency: resolvedChain.nativeCurrency,
-          explorer: resolvedChain.explorer || undefined,
-        }
-      : undefined;
+    const customChainMeta = batchChainMetadata(resolvedChain);
+    const baseTx = {
+      from: fromAddress,
+      to: call.to || "0x0000000000000000000000000000000000000000",
+      data: call.data || "0x",
+      value: call.value || "0x0",
+      chainId,
+    };
     if (!refill) await addTxToHistory({
       id: bundleId,
       status: "processing",
-      tx: {
-        from: fromAddress,
-        to: call.to || "0x0000000000000000000000000000000000000000",
-        data: call.data || "0x",
-        value: call.value || "0x0",
-        chainId,
-      },
+      tx: { ...baseTx },
       origin: pending.origin,
       favicon: pending.favicon,
       chainName: pending.chainName,
@@ -84,11 +80,7 @@ export async function processSingleLocalBatch(
 
     const result = await eoaExecutionSigner(privateKey).signAndBroadcast(
       {
-        from: fromAddress,
-        to: call.to || "0x0000000000000000000000000000000000000000",
-        data: call.data || "0x",
-        value: call.value || "0x0",
-        chainId,
+        ...baseTx,
         nonce,
         gas: estimate?.gasLimit || "500000",
         maxFeePerGas: estimate?.maxFeePerGas || undefined,

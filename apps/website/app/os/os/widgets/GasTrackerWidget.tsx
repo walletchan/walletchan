@@ -35,21 +35,18 @@ async function fetchGasPrices(): Promise<GasPrices> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify([
-      { jsonrpc: "2.0", id: 1, method: "eth_gasPrice", params: [] },
       { jsonrpc: "2.0", id: 2, method: "eth_maxPriorityFeePerGas", params: [] },
       { jsonrpc: "2.0", id: 3, method: "eth_getBlockByNumber", params: ["latest", false] },
     ]),
   });
   const results = await res.json();
 
-  const gasPriceWei = results.find((r: { id: number }) => r.id === 1)?.result as string;
   const maxPriorityWei = results.find((r: { id: number }) => r.id === 2)?.result as string;
   const block = results.find((r: { id: number }) => r.id === 3)?.result;
 
   const baseFeeWei = block?.baseFeePerGas as string;
   const baseFee = weiHexToGwei(baseFeeWei);
   const suggestedPriority = weiHexToGwei(maxPriorityWei);
-  const suggestedGasPrice = weiHexToGwei(gasPriceWei);
 
   // Use suggested priority, but ensure minimum spread between tiers
   // so they don't all show the same value when priority is ~0

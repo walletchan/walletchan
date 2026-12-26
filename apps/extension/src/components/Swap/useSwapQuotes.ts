@@ -189,12 +189,12 @@ export function useSwapQuotes({
     let cancelled = false;
     (async () => {
       if (!chainHasNativeToken(buyChainId)) {
-        if (!cancelled) setDestNativeInfo(null);
+        setDestNativeInfo(null);
         return;
       }
       const nativeMeta = getNativeAssetMeta(buyChainId, networksInfo);
       if (nativeMeta) {
-        if (!cancelled) setDestNativeInfo(nativeMeta);
+        setDestNativeInfo(nativeMeta);
         return;
       }
       try {

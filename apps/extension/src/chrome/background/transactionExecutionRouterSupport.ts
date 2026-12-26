@@ -117,19 +117,7 @@ export function prepareFeePaymentQuoteForMessage(
       );
 }
 
-function feePaymentToken(value: unknown): "native" | "token" {
-  if (value === undefined || value === "native") return "native";
-  if (value === "token") return "token";
-  throw new Error("Invalid gas-payment token");
-}
-
-export function validatedFeePaymentToken(value: unknown, forceInclusion: unknown): "native" | "token" {
-  const token = feePaymentToken(value);
-  if (token === "token" && forceInclusion === true) {
-    throw new Error("Force inclusion requires native gas payment");
-  }
-  return token;
-}
+export { validatedFeePaymentToken } from "./feePaymentToken";
 
 export function getHardwareTransactionHandler(dependencies: BackgroundTransactionExecutionDependencies, type: string) {
   switch (type) {

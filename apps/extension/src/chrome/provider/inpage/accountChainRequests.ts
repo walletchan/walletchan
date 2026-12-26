@@ -23,7 +23,7 @@ export async function requestAddEthereumChain(
   const addParams = params[0];
   const chainId = Number(addParams.chainId as string);
   const requestId = crypto.randomUUID();
-  const result = new Promise<null>((resolve, reject) => {
+  return new Promise<null>((resolve, reject) => {
     window.postMessage(
       {
         type: "i_addEthereumChain",
@@ -63,8 +63,6 @@ export async function requestAddEthereumChain(
       { signal: controller.signal } as AddEventListenerOptions,
     );
   });
-  await result;
-  return null;
 }
 
 export async function requestSwitchEthereumChain(
@@ -73,7 +71,7 @@ export async function requestSwitchEthereumChain(
 ): Promise<null> {
   const chainId = Number(params[0].chainId as string);
   const id = crypto.randomUUID();
-  const result = new Promise<null>((resolve, reject) => {
+  return new Promise<null>((resolve, reject) => {
     window.postMessage({ type: "i_switchEthereumChain", msg: { id, chainId } }, "*");
     const controller = new AbortController();
     window.addEventListener(
@@ -101,8 +99,6 @@ export async function requestSwitchEthereumChain(
       { signal: controller.signal } as AddEventListenerOptions,
     );
   });
-  await result;
-  return null;
 }
 
 export function requestSignature(

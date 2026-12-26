@@ -1,3 +1,4 @@
+import type { SwapMeta } from "../history/types";
 import { isAddress } from "viem";
 import { exactRecord } from "./record";
 
@@ -21,4 +22,12 @@ export function decodeBunkerSwapContext(value: unknown): BunkerSwapContext {
   };
   if (!Number.isInteger(record.slippageBps) || (record.slippageBps as number) < 0 || (record.slippageBps as number) > 10000) throw new Error("Invalid Bunker swap context");
   return { sell: token(record.sell), buy: token(record.buy), slippageBps: record.slippageBps as number };
+}
+
+export function validateSwapContext(value: unknown, meta?: SwapMeta) {
+  const context = decodeBunkerSwapContext(value);
+  if (!meta || context.sell.symbol !== meta.sellTokenSymbol || context.buy.symbol !== meta.buyTokenSymbol) {
+    throw new Error("Invalid Bunker swap context");
+  }
+  return context;
 }

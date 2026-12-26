@@ -1,26 +1,6 @@
-/**
- * Synchronous in-memory mirror of the cached Bungee `/supported-chains`
- * response. Lets the (sync) chain-icon resolver pick up Bungee logos for
- * chains outside the built-in registry so chain badges stop falling
- * back to "CH" initials.
- *
- * Data source: `chrome.storage.local["bungeeChains"]` — populated by
- * `getCachedBungeeChains()` in `chrome/bridgeApi.ts` (24h TTL). This
- * module fire-and-forget reads on import and listens for storage changes
- * so the in-memory copy stays in sync with whatever Bungee returned last.
- *
- * Deliberately React-free: this module is transitively imported by
- * `chainIcons.ts`, which is consumed by `portfolio/tokenCatalog.ts` inside the
- * service-worker background bundle. Pulling React in here would inflate
- * the background bundle and blow up at boot (`process is not defined`
- * inside React's dev shim). The matching React hook lives in
- * `useBungeeChainsVersion.ts` and subscribes via `subscribeBungeeChains`.
- *
- * UX implication: on a cold popup boot the first paint may briefly show
- * the registry/fallback icon for Bungee-only chains. As soon as the
- * chrome.storage read resolves (typically <50ms), subscribed components
- * re-render with the real logo.
- */
+// Keep the synchronous Bungee logo cache React-free. The service worker
+// imports it through chainIcons. On cold starts the UI uses fallback icons
+// until storage loads and useBungeeChainsVersion triggers a refresh.
 
 import type { BungeeChain } from "@walletchan/shared/bungee";
 

@@ -1,3 +1,4 @@
+import { restoreChrome } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -60,13 +61,8 @@ test("the local account effect boundary rejects removal, type conversion, and ad
         assertLocalAccountEffectBinding(expected),
         /account is no longer available/i,
       );
-      state.accounts = [intactAccount];
     }
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });

@@ -1,3 +1,4 @@
+import { restoreChrome } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -153,11 +154,7 @@ test("missing or invalid auto-lock settings migrate to 15 minutes while explicit
     assert.equal(browserSession.encryptedSessionPassword, undefined);
     assert.equal(local.sessionEncKey, undefined);
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });
 

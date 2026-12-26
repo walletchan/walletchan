@@ -41,7 +41,6 @@ export async function addKeyToVault(
     }
     assertVaultSafeForMutation(vault);
 
-    // Check if entry already exists.
     const existingIndex = vault.entries.findIndex((e) => e.id === accountId);
     if (existingIndex !== -1) {
       throw new Error("Account already exists in vault");
@@ -87,9 +86,6 @@ export async function addKeyToVault(
   });
 }
 
-/**
- * Removes a private key from the vault
- */
 export async function removeKeyFromVault(
   accountId: string,
   expectedAuthEpoch?: string,

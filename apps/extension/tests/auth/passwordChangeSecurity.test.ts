@@ -1,25 +1,10 @@
+import { selectShallowValues } from "../helpers/storageSelectors";
+import { restoreChrome } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import test from "node:test";
 
 type StorageRecord = Record<string, unknown>;
-
-function selectStorageValues(
-  storage: StorageRecord,
-  keys?: string | string[] | StorageRecord | null,
-): StorageRecord {
-  if (keys == null) return { ...storage };
-  if (typeof keys === "string") return { [keys]: storage[keys] };
-  if (Array.isArray(keys)) {
-    return Object.fromEntries(keys.map((key) => [key, storage[key]]));
-  }
-  return Object.fromEntries(
-    Object.entries(keys).map(([key, fallback]) => [
-      key,
-      storage[key] ?? fallback,
-    ]),
-  );
-}
 
 test("password rotation preserves every wallet type and fails closed", async (t) => {
   const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
@@ -34,7 +19,7 @@ test("password rotation preserves every wallet type and fails closed", async (t)
       keys?: string | string[] | StorageRecord | null,
       callback?: (values: StorageRecord) => void,
     ) {
-      const values = selectStorageValues(storage, keys);
+      const values = selectShallowValues(storage, keys);
       if (callback) {
         callback(values);
         return;
@@ -542,11 +527,10 @@ test("password rotation preserves every wallet type and fails closed", async (t)
       },
     );
 
-    await t.test("wrong passwords and agent sessions perform no writes", async () => {
-      const currentPassword = "current-master-password";
+    async function installAgentWallet(currentPassword: string) {
+      reset();
       const vaultKeyBytes = cryptoModule.generateVaultKey();
       const vaultKey = await cryptoModule.importVaultKey(vaultKeyBytes);
-      reset();
       local.encryptedVaultKeyMaster = await cryptoModule.encryptVaultKey(
         vaultKeyBytes,
         currentPassword,
@@ -561,6 +545,12 @@ test("password rotation preserves every wallet type and fails closed", async (t)
         vaultKey,
         "bankr-api-key",
       );
+      return vaultKeyBytes;
+    }
+
+    await t.test("wrong passwords and agent sessions perform no writes", async () => {
+      const currentPassword = "current-master-password";
+      const vaultKeyBytes = await installAgentWallet(currentPassword);
       localSetCalls.length = 0;
 
       let result = await authModule.handleChangePassword(
@@ -589,24 +579,8 @@ test("password rotation preserves every wallet type and fails closed", async (t)
     });
 
     await t.test("corrupt password-derived data aborts before any write", async () => {
-      reset();
       const oldPassword = "old-master-password";
-      const vaultKeyBytes = cryptoModule.generateVaultKey();
-      const vaultKey = await cryptoModule.importVaultKey(vaultKeyBytes);
-      local.encryptedVaultKeyMaster = await cryptoModule.encryptVaultKey(
-        vaultKeyBytes,
-        oldPassword,
-      );
-      local.encryptedVaultKeyAgent = await cryptoModule.encryptVaultKey(
-        vaultKeyBytes,
-        "agent-password",
-      );
-      local.agentPasswordEnabled = true;
-      local.passkeyUnlock = { configured: true };
-      local.encryptedApiKeyVault = await cryptoModule.encryptWithVaultKey(
-        vaultKey,
-        "bankr-api-key",
-      );
+      const vaultKeyBytes = await installAgentWallet(oldPassword);
       local.mnemonicVault = {
         version: 1,
         entries: [
@@ -638,24 +612,8 @@ test("password rotation preserves every wallet type and fails closed", async (t)
     });
 
     await t.test("an atomic storage failure preserves the old password and factors", async () => {
-      reset();
       const oldPassword = "old-master-password";
-      const vaultKeyBytes = cryptoModule.generateVaultKey();
-      const vaultKey = await cryptoModule.importVaultKey(vaultKeyBytes);
-      local.encryptedVaultKeyMaster = await cryptoModule.encryptVaultKey(
-        vaultKeyBytes,
-        oldPassword,
-      );
-      local.encryptedVaultKeyAgent = await cryptoModule.encryptVaultKey(
-        vaultKeyBytes,
-        "agent-password",
-      );
-      local.agentPasswordEnabled = true;
-      local.passkeyUnlock = { configured: true };
-      local.encryptedApiKeyVault = await cryptoModule.encryptWithVaultKey(
-        vaultKey,
-        "bankr-api-key",
-      );
+      await installAgentWallet(oldPassword);
       const originalWrapper = structuredClone(local.encryptedVaultKeyMaster);
       rejectLocalSet = true;
       const originalConsoleError = console.error;
@@ -844,10 +802,6 @@ test("password rotation preserves every wallet type and fails closed", async (t)
       );
     });
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });

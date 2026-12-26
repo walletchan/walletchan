@@ -1,24 +1,9 @@
+import { selectShallowValues } from "../helpers/storageSelectors";
+import { restoreChrome } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 
 type StorageRecord = Record<string, unknown>;
-
-function selectStorageValues(
-  storage: StorageRecord,
-  keys?: string | string[] | StorageRecord | null,
-): StorageRecord {
-  if (keys == null) return { ...storage };
-  if (typeof keys === "string") return { [keys]: storage[keys] };
-  if (Array.isArray(keys)) {
-    return Object.fromEntries(keys.map((key) => [key, storage[key]]));
-  }
-  return Object.fromEntries(
-    Object.entries(keys).map(([key, fallback]) => [
-      key,
-      storage[key] ?? fallback,
-    ]),
-  );
-}
 
 test("impersonator transaction requests queue for rejection but cannot sign", async () => {
   const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
@@ -37,7 +22,7 @@ test("impersonator transaction requests queue for rejection but cannot sign", as
 
   const storageArea = (storage: StorageRecord) => ({
     async get(keys?: string | string[] | StorageRecord | null) {
-      return selectStorageValues(storage, keys);
+      return selectShallowValues(storage, keys);
     },
     async set(values: StorageRecord) {
       Object.assign(storage, values);
@@ -115,7 +100,6 @@ test("impersonator transaction requests queue for rejection but cannot sign", as
     );
 
     assert.equal(isRequestSigningAccount(account), false);
-    assert.ok(await getPendingTxRequestById(request.id));
 
     const signatureRequest = pinnedSignatureRequest(account, {
       id: "watch-only-signature",
@@ -143,10 +127,6 @@ test("impersonator transaction requests queue for rejection but cannot sign", as
       null,
     );
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });

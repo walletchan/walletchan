@@ -11,69 +11,12 @@
  */
 
 import { forwardRef } from "react";
-import { Box, type BoxProps } from "@chakra-ui/react";
-import { useTheme } from "../ThemeProvider";
-import type { ThemedCardVariant, ThemedCardWeight } from "./ThemedCard";
+import { ThemedCard, type ThemedCardProps } from "./ThemedCard";
 
-export interface ThemedPanelProps extends BoxProps {
-  variant?: ThemedCardVariant;
-  weight?: ThemedCardWeight;
-  interactive?: boolean;
-}
+export type ThemedPanelProps = ThemedCardProps;
 
 export const ThemedPanel = forwardRef<HTMLDivElement, ThemedPanelProps>(
-  function ThemedPanel(
-    { variant = "default", weight = "thin", interactive = false, children, ...rest },
-    ref,
-  ) {
-    const { tokens } = useTheme();
-    const isDarkTheme = tokens.colorMode === "dark";
-
-    const surfaceBg = variant === "sunken" ? "surface.sunken" : "surface.raised";
-    const baseShadow =
-      variant === "sunken"
-        ? "none"
-        : variant === "raised"
-          ? tokens.shadows.cardHover
-          : tokens.shadows.card;
-
-    const interactiveProps = interactive
-      ? {
-          cursor: "pointer",
-          transition: tokens.motion.transitionBase,
-          _hover: {
-            bg: "surface.raisedHover",
-            borderColor: "border.default",
-            transform: tokens.motion.hover.transform,
-            boxShadow: tokens.motion.hover.shadowOverride ?? tokens.shadows.cardHover,
-          },
-          _active: {
-            transform: tokens.motion.press.transform,
-            boxShadow: tokens.motion.press.shadowOverride ?? baseShadow,
-          },
-          _focusVisible: {
-            boxShadow: tokens.shadows.focus,
-            outline: "none",
-          },
-        }
-      : {};
-
-    return (
-      <Box
-        ref={ref}
-        bg={surfaceBg}
-        border={tokens.borders[weight]}
-        borderColor={
-          isDarkTheme && variant !== "raised" ? "border.subtle" : "border.default"
-        }
-        borderRadius={tokens.radii.card}
-        boxShadow={baseShadow}
-        p={4}
-        {...interactiveProps}
-        {...rest}
-      >
-        {children}
-      </Box>
-    );
+  function ThemedPanel(props, ref) {
+    return <ThemedCard ref={ref} p={4} {...props} />;
   },
 );

@@ -1,18 +1,15 @@
+import { restoreChrome } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import test from "node:test";
 
 type StorageRecord = Record<string, unknown>;
 
-function clone<T>(value: T): T {
-  return structuredClone(value);
-}
-
 function selectStorageValues(
   storage: StorageRecord,
   keys?: string | string[] | StorageRecord | null,
 ): StorageRecord {
-  if (keys == null) return clone(storage);
+  if (keys == null) return structuredClone(storage);
   const names =
     typeof keys === "string"
       ? [keys]
@@ -20,7 +17,7 @@ function selectStorageValues(
         ? keys
         : Object.keys(keys);
   return Object.fromEntries(
-    names.map((key) => [key, clone(storage[key])]),
+    names.map((key) => [key, structuredClone(storage[key])]),
   );
 }
 
@@ -60,7 +57,7 @@ test("partial vault-key upgrades preserve legacy Bankr access", async (t) => {
       ) {
         throw new Error("simulated migration storage failure");
       }
-      Object.assign(storage, clone(values));
+      Object.assign(storage, structuredClone(values));
     },
     async remove(keys: string | string[]) {
       for (const key of Array.isArray(keys) ? keys : [keys]) {
@@ -259,10 +256,6 @@ test("partial vault-key upgrades preserve legacy Bankr access", async (t) => {
       },
     );
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });

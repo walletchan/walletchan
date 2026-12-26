@@ -133,14 +133,7 @@ function ChangePassword({ onComplete, onCancel }: ChangePasswordProps) {
           setStep("verify");
           return;
         }
-        toast({
-          title: "Error changing password",
-          description: response.error || "Unknown error",
-          status: "error",
-          duration: 5000,
-          isClosable: true,
-        });
-        return;
+        throw new Error(response.error || "Unknown error");
       }
 
       toast({

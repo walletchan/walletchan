@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 import path from "path";
-import { sharedConfig, sharedBuildConfig, buildDir } from "./vite.config";
+import { sharedConfig, sharedBuildConfig, buildDir, standalonePageOutput } from "./vite.config";
 
 // Builds the ENS browsing standalone pages (launcher + interstitial + error +
 // setup-kubo) in a single rollup pass, mirroring vite.config.onboarding.ts.
@@ -19,20 +19,7 @@ export default defineConfig({
         "ens-error": path.resolve(__dirname, "ens-error.html"),
         "setup-kubo": path.resolve(__dirname, "setup-kubo.html"),
       },
-      output: {
-        entryFileNames: "static/js/[name].js",
-        chunkFileNames: "static/js/[name]-[hash].js",
-        manualChunks: {
-          "vendor-react": ["react", "react-dom"],
-          "vendor-chakra": [
-            "@chakra-ui/react",
-            "@chakra-ui/icons",
-            "@emotion/react",
-            "@emotion/styled",
-            "framer-motion",
-          ],
-        },
-      },
+      output: standalonePageOutput,
     },
   },
 });

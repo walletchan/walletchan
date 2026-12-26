@@ -1,4 +1,3 @@
-import React from "react";
 import ReactDOM from "react-dom";
 import { ThemeProvider } from "@/theme";
 import { LOCALSTORAGE_THEME_KEY } from "@/theme/bootstrap";

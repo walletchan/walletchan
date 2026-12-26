@@ -147,68 +147,58 @@ function presentRequest(item: CombinedRequest): RequestPresentation {
     };
   }
 
+  const { origin, chainName, timestamp, favicon } = item.request;
+  const common = { title: getOriginDisplay(origin), origin, chainName, timestamp, favicon };
+
   if (item.type === "tx") {
     return {
-      title: getOriginDisplay(item.request.origin),
+      ...common,
       typeLabel: "Transaction",
       detail: item.request.tx.to
         ? truncateAddress(item.request.tx.to)
         : "Contract deployment",
       chainId: item.request.tx.chainId,
-      chainName: item.request.chainName,
-      timestamp: item.request.timestamp,
-      origin: item.request.origin,
-      favicon: item.request.favicon,
     };
   }
 
   if (item.type === "batch") {
     return {
-      title: getOriginDisplay(item.request.origin),
+      ...common,
       typeLabel: "Batch transaction",
       detail: `${item.request.params.calls.length} ${item.request.params.calls.length === 1 ? "call" : "calls"}`,
       chainId: item.request.chainId,
-      chainName: item.request.chainName,
-      timestamp: item.request.timestamp,
-      origin: item.request.origin,
-      favicon: item.request.favicon,
     };
   }
 
   if (item.type === "permission") {
     return {
-      title: getOriginDisplay(item.request.origin),
+      ...common,
       typeLabel: "Permission",
       detail: getPermissionDisplayName(item.request.permissionType),
       chainId: item.request.chainId,
-      chainName: item.request.chainName,
-      timestamp: item.request.timestamp,
-      origin: item.request.origin,
-      favicon: item.request.favicon,
     };
   }
 
   return {
-    title: getOriginDisplay(item.request.origin),
+    ...common,
     typeLabel: "Signature",
     detail: getMethodDisplayName(item.request.signature.method),
     chainId: item.request.signature.chainId,
-    chainName: item.request.chainName,
-    timestamp: item.request.timestamp,
-    origin: item.request.origin,
-    favicon: item.request.favicon,
   };
 }
 
-interface PendingRequestRowProps {
-  item: CombinedRequest;
-  position: number;
-  totalCount: number;
+export interface PendingRequestHandlers {
   onSelectTx: (txRequest: PendingTxRequest) => void;
   onSelectSignature: (sigRequest: PendingSignatureRequest) => void;
   onSelectPermission?: (request: PendingErc7715PermissionRequest) => void;
   onSelectBatch?: (batchRequest: PendingBatchTxRequest) => void;
   onSelectCrossDappBatch?: () => void;
+}
+
+interface PendingRequestRowProps extends PendingRequestHandlers {
+  item: CombinedRequest;
+  position: number;
+  totalCount: number;
 }
 
 export default function PendingRequestRow({

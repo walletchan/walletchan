@@ -113,23 +113,18 @@ test("Trezor account setup is master-gated, atomic, reset-aware, and UI-only", a
   );
   assert.match(handlers, /passwordType !== "master"/);
   assert.match(handlers, /WALLET_SECRET_OPERATION_LOCK_KEY/);
-  assert.deepEqual(
-    [...router.matchAll(/^\s+"([^"]+)",?$/gm)].map((match) => match[1]),
-    [
-      "trezorConnect",
-      "trezorScan",
-      "trezorCancel",
-      "addTrezorAccounts",
-      "getTrezorDevices",
-    ],
-  );
-  for (const type of [
+  const expectedTypes = [
     "trezorConnect",
     "trezorScan",
     "trezorCancel",
     "addTrezorAccounts",
     "getTrezorDevices",
-  ]) {
+  ];
+  assert.deepEqual(
+    [...router.matchAll(/^\s+"([^"]+)",?$/gm)].map((match) => match[1]),
+    expectedTypes,
+  );
+  for (const type of expectedTypes) {
     assert.match(policy, new RegExp(`"${type}"`));
   }
   assert.match(reset, /"trezorDevices"/);
@@ -224,7 +219,6 @@ test("Trezor transaction and signature paths recover exact signers before releas
 
 test("Trezor Safe and Privacy paths reuse the exact hardware signer while excluded modes fail closed", async () => {
   const [
-    capabilities,
     safeOwner,
     safeExecution,
     privacyPolicy,
@@ -233,7 +227,6 @@ test("Trezor Safe and Privacy paths reuse the exact hardware signer while exclud
     swap,
     walletConnect,
   ] = await Promise.all([
-    source("src/chrome/hardware/accountCapabilities.ts"),
     source("src/chrome/safe/ownerAuthorization.ts"),
     source("src/chrome/safe/execution.ts"),
     source("src/chrome/privacy/deployment/accountPolicy.ts"),
@@ -242,10 +235,6 @@ test("Trezor Safe and Privacy paths reuse the exact hardware signer while exclud
     source("src/chrome/transactions/swaps/direct.ts"),
     source("src/chrome/walletConnect/sessionAccountPolicy.ts"),
   ]);
-  assert.match(
-    capabilities,
-    /trezor:[\s\S]+signingTransport: "trezor"[\s\S]+erc5792Batch: false[\s\S]+eip7702: false[\s\S]+feeTokenExecution: false/,
-  );
   assert.match(safeOwner, /signTrezorTypedDataForAccount/);
   assert.match(safeExecution, /signAndBroadcastTrezorTransaction/);
   assert.match(privacyPolicy, /privacyPoolsSingleTransaction/);

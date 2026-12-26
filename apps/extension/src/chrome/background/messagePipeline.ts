@@ -8,6 +8,12 @@ import { isTrustedWalletUiSender } from "../trustedWalletUiSender";
 import { classifyBackgroundMessage } from "./messageAccessPolicy";
 import type { BackgroundRouteComposition } from "./composition/routes";
 
+function channelDecision(
+  result: { handled: false } | { handled: true; keepChannelOpen: boolean },
+): boolean | undefined {
+  return result.handled ? result.keepChannelOpen : undefined;
+}
+
 export function createBackgroundMessagePipeline(
   routes: BackgroundRouteComposition,
 ): (
@@ -62,233 +68,45 @@ export function createBackgroundMessagePipeline(
       return true;
     }
 
-    const authRoute = routes.routeBackgroundAuthMessage(message, sendResponse);
-    if (authRoute.handled) return authRoute.keepChannelOpen;
-
-    const bankrCredentialRoute =
-      routes.routeBackgroundBankrCredentialMessage(message, sender, sendResponse);
-    if (bankrCredentialRoute.handled) {
-      return bankrCredentialRoute.keepChannelOpen;
-    }
-
-    const onboardingRoute = routes.routeBackgroundOnboardingMessage(message, sendResponse);
-    if (onboardingRoute.handled) return onboardingRoute.keepChannelOpen;
-
-    const privacyRoute = routes.routeBackgroundPrivacyMessage(
-      message,
-      sendResponse,
-    );
-    if (privacyRoute.handled) return privacyRoute.keepChannelOpen;
-
-    const privacyRecoveryRoute = routes.routeBackgroundPrivacyRecoveryMessage(
-      message,
-      sendResponse,
-    );
-    if (privacyRecoveryRoute.handled) {
-      return privacyRecoveryRoute.keepChannelOpen;
-    }
-
-    const accountStateRoute = routes.routeBackgroundAccountStateMessage(
-      message,
-      sender,
-      sendResponse,
-    );
-    if (accountStateRoute.handled) return accountStateRoute.keepChannelOpen;
-
-    const contactBookRoute = routes.routeBackgroundContactBookMessage(
-      message,
-      sendResponse,
-    );
-    if (contactBookRoute.handled) return contactBookRoute.keepChannelOpen;
-
-    const settingsRoute = routes.routeBackgroundSettingsMessage(
-      message,
-      sendResponse,
-    );
-    if (settingsRoute.handled) return settingsRoute.keepChannelOpen;
-
-    const dappPermissionRoute =
-      routes.routeBackgroundDappPermissionMessage(
-        message,
-        sender,
-        sendResponse,
-      );
-    if (dappPermissionRoute.handled) {
-      return dappPermissionRoute.keepChannelOpen;
-    }
-
-    const providerRpcRoute = routes.routeBackgroundProviderRpcMessage(
-      message,
-      sender,
-    );
-    if (providerRpcRoute.handled) return providerRpcRoute.keepChannelOpen;
-
-    const walletConnectSessionRoute =
-      routes.routeBackgroundWalletConnectSessionMessage(message, sendResponse);
-    if (walletConnectSessionRoute.handled) {
-      return walletConnectSessionRoute.keepChannelOpen;
-    }
-
-    const watchAssetRoute = routes.routeBackgroundWatchAssetMessage(
-      message,
-      sender,
-      sendResponse,
-    );
-    if (watchAssetRoute.handled) return watchAssetRoute.keepChannelOpen;
-
-    const chainPromptRoute = routes.routeBackgroundChainPromptMessage(
-      message,
-      sender,
-      sendResponse,
-    );
-    if (chainPromptRoute.handled) return chainPromptRoute.keepChannelOpen;
-
-    const signingRequestRoute =
-      routes.routeBackgroundSigningRequestMessage(
-        message,
-        sender,
-        sendResponse,
-      );
-    if (signingRequestRoute.handled) {
-      return signingRequestRoute.keepChannelOpen;
-    }
-
-    const transactionExecutionRoute =
-      routes.routeBackgroundTransactionExecutionMessage(
-        message,
-        sender,
-        sendResponse,
-      );
-    if (transactionExecutionRoute.handled) {
-      return transactionExecutionRoute.keepChannelOpen;
-    }
-
-    const swapExecutionRoute = routes.routeBackgroundSwapExecutionMessage(
-      message,
-      sendResponse,
-    );
-    if (swapExecutionRoute.handled) {
-      return swapExecutionRoute.keepChannelOpen;
-    }
-
-    const sponsoredTransferRoute =
-      routes.routeBackgroundSponsoredTransferMessage(message, sendResponse);
-    if (sponsoredTransferRoute.handled) {
-      return sponsoredTransferRoute.keepChannelOpen;
-    }
-
-    const transactionStatusRoute =
-      routes.routeBackgroundTransactionStatusMessage(message, sendResponse);
-    if (transactionStatusRoute.handled) {
-      return transactionStatusRoute.keepChannelOpen;
-    }
-
-    const accountManagementRoute =
-      routes.routeBackgroundAccountManagementMessage(
-        message,
-        sender,
-        sendResponse,
-      );
-    if (accountManagementRoute.handled) return accountManagementRoute.keepChannelOpen;
-
-    const ledgerRoute = routes.routeBackgroundLedgerMessage(message, sendResponse);
-    if (ledgerRoute.handled) return ledgerRoute.keepChannelOpen;
-
-    const gridPlusRoute = routes.routeGridPlusMessage(message, sender, sendResponse);
-    if (gridPlusRoute.handled) return gridPlusRoute.keepChannelOpen;
-    const bunkerRoute = routes.routeBackgroundSafeBunkerMessage(message, sender, sendResponse);
-    if (bunkerRoute.handled) return bunkerRoute.keepChannelOpen;
-    const trezorRoute = routes.routeBackgroundTrezorMessage(message, sendResponse);
-    if (trezorRoute.handled) return trezorRoute.keepChannelOpen;
-
-    const safeAccountRoute = routes.routeBackgroundSafeAccountMessage(
-      message,
-      sender,
-      sendResponse,
-    );
-    if (safeAccountRoute.handled) return safeAccountRoute.keepChannelOpen;
-
-    const safeProposalRoute = routes.routeBackgroundSafeProposalMessage(
-      message,
-      sender,
-      sendResponse,
-    );
-    if (safeProposalRoute.handled) return safeProposalRoute.keepChannelOpen;
-
-    const secretManagementRoute =
-      routes.routeBackgroundSecretManagementMessage(
-        message,
-        sender,
-        sendResponse,
-      );
-    if (secretManagementRoute.handled) {
-      return secretManagementRoute.keepChannelOpen;
-    }
-
-    const batchRequestRoute = routes.routeBackgroundBatchRequestMessage(
-      message,
-      sender,
-      sendResponse,
-    );
-    if (batchRequestRoute.handled) {
-      return batchRequestRoute.keepChannelOpen;
-    }
-
-    const delegationRoute = routes.routeBackgroundDelegationMessage(
-      message,
-      sendResponse,
-    );
-    if (delegationRoute.handled) return delegationRoute.keepChannelOpen;
-
-    const crossDappBatchRoute =
-      routes.routeBackgroundCrossDappBatchMessage(message, sendResponse);
-    if (crossDappBatchRoute.handled) {
-      return crossDappBatchRoute.keepChannelOpen;
-    }
-
-    const erc7715PermissionRoute =
-      routes.routeBackgroundErc7715PermissionMessage(
-        message,
-        sender,
-        sendResponse,
-      );
-    if (erc7715PermissionRoute.handled) {
-      return erc7715PermissionRoute.keepChannelOpen;
-    }
-
-    const gasSimulationRoute =
-      routes.routeBackgroundGasSimulationMessage(message, sendResponse);
-    if (gasSimulationRoute.handled) {
-      return gasSimulationRoute.keepChannelOpen;
-    }
-
-    const swapBridgeDataRoute =
-      routes.routeBackgroundSwapBridgeDataMessage(message, sendResponse);
-    if (swapBridgeDataRoute.handled) {
-      return swapBridgeDataRoute.keepChannelOpen;
-    }
-
-    const tokenDataRoute = routes.routeBackgroundTokenDataMessage(
-      message,
-      sender,
-      sendResponse,
-    );
-    if (tokenDataRoute.handled) return tokenDataRoute.keepChannelOpen;
-
-    const chatRoute = routes.routeBackgroundChatMessage(message, sendResponse);
-    if (chatRoute.handled) return chatRoute.keepChannelOpen;
-
-    const clearSigningRoute = routes.routeBackgroundClearSigningMessage(
-      message,
-      sendResponse,
-    );
-    if (clearSigningRoute.handled) return clearSigningRoute.keepChannelOpen;
-
-    const resetRoute = routes.routeBackgroundResetMessage(
-      message,
-      sendResponse,
-    );
-    if (resetRoute.handled) return resetRoute.keepChannelOpen;
+    // A handled synchronous response returns false and must stop dispatch.
+    const decision =
+      channelDecision(routes.routeBackgroundAuthMessage(message, sendResponse)) ??
+      channelDecision(routes.routeBackgroundBankrCredentialMessage(message, sender, sendResponse)) ??
+      channelDecision(routes.routeBackgroundOnboardingMessage(message, sendResponse)) ??
+      channelDecision(routes.routeBackgroundPrivacyMessage(message, sendResponse)) ??
+      channelDecision(routes.routeBackgroundPrivacyRecoveryMessage(message, sendResponse)) ??
+      channelDecision(routes.routeBackgroundAccountStateMessage(message, sender, sendResponse)) ??
+      channelDecision(routes.routeBackgroundContactBookMessage(message, sendResponse)) ??
+      channelDecision(routes.routeBackgroundSettingsMessage(message, sendResponse)) ??
+      channelDecision(routes.routeBackgroundDappPermissionMessage(message, sender, sendResponse)) ??
+      channelDecision(routes.routeBackgroundProviderRpcMessage(message, sender)) ??
+      channelDecision(routes.routeBackgroundWalletConnectSessionMessage(message, sendResponse)) ??
+      channelDecision(routes.routeBackgroundWatchAssetMessage(message, sender, sendResponse)) ??
+      channelDecision(routes.routeBackgroundChainPromptMessage(message, sender, sendResponse)) ??
+      channelDecision(routes.routeBackgroundSigningRequestMessage(message, sender, sendResponse)) ??
+      channelDecision(routes.routeBackgroundTransactionExecutionMessage(message, sender, sendResponse)) ??
+      channelDecision(routes.routeBackgroundSwapExecutionMessage(message, sendResponse)) ??
+      channelDecision(routes.routeBackgroundSponsoredTransferMessage(message, sendResponse)) ??
+      channelDecision(routes.routeBackgroundTransactionStatusMessage(message, sendResponse)) ??
+      channelDecision(routes.routeBackgroundAccountManagementMessage(message, sender, sendResponse)) ??
+      channelDecision(routes.routeBackgroundLedgerMessage(message, sendResponse)) ??
+      channelDecision(routes.routeGridPlusMessage(message, sender, sendResponse)) ??
+      channelDecision(routes.routeBackgroundSafeBunkerMessage(message, sender, sendResponse)) ??
+      channelDecision(routes.routeBackgroundTrezorMessage(message, sendResponse)) ??
+      channelDecision(routes.routeBackgroundSafeAccountMessage(message, sender, sendResponse)) ??
+      channelDecision(routes.routeBackgroundSafeProposalMessage(message, sender, sendResponse)) ??
+      channelDecision(routes.routeBackgroundSecretManagementMessage(message, sender, sendResponse)) ??
+      channelDecision(routes.routeBackgroundBatchRequestMessage(message, sender, sendResponse)) ??
+      channelDecision(routes.routeBackgroundDelegationMessage(message, sendResponse)) ??
+      channelDecision(routes.routeBackgroundCrossDappBatchMessage(message, sendResponse)) ??
+      channelDecision(routes.routeBackgroundErc7715PermissionMessage(message, sender, sendResponse)) ??
+      channelDecision(routes.routeBackgroundGasSimulationMessage(message, sendResponse)) ??
+      channelDecision(routes.routeBackgroundSwapBridgeDataMessage(message, sendResponse)) ??
+      channelDecision(routes.routeBackgroundTokenDataMessage(message, sender, sendResponse)) ??
+      channelDecision(routes.routeBackgroundChatMessage(message, sendResponse)) ??
+      channelDecision(routes.routeBackgroundClearSigningMessage(message, sendResponse)) ??
+      channelDecision(routes.routeBackgroundResetMessage(message, sendResponse));
+    if (decision !== undefined) return decision;
 
     if (message.type && typeof message.type === "string") {
       console.warn(`[WalletChan] Unknown message type: ${message.type}`);

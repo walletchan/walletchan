@@ -61,8 +61,6 @@ export function resolveTokenMetadataClient(
             typeof metadata?.decimals === "number"
           ) {
             metadataCache.set(key, metadata);
-          } else {
-            metadataCache.delete(key);
           }
           resolve(metadata);
         },

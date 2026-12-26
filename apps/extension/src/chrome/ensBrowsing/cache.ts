@@ -16,6 +16,7 @@
 // `ensResolveCache` to avoid collision with other features.
 
 import { encodeIpnsLabel } from "./gateway";
+import { normalizeName } from "./normalizeName";
 import type { ResolveKind } from "./types";
 
 export type CachedResolve = {
@@ -35,20 +36,13 @@ const MAX_ENTRIES = 500;
 
 type CacheMap = Record<string, CachedResolve>;
 
-function normalizeCacheKey(name: string): string {
-  const lower = name.toLowerCase().replace(/\.$/, "");
-  const rawAddressLabel = lower.match(/^(0x[a-f0-9]{40})\.eth$/);
-  if (rawAddressLabel?.[1]) return rawAddressLabel[1];
-  return lower;
-}
-
 async function readMap(): Promise<CacheMap> {
   const raw = await chrome.storage.local.get(ENS_RESOLVE_CACHE_KEY);
   return (raw[ENS_RESOLVE_CACHE_KEY] as CacheMap | undefined) ?? {};
 }
 
 export async function getCached(name: string): Promise<CachedResolve | null> {
-  const lower = normalizeCacheKey(name);
+  const lower = normalizeName(name);
   const map = await readMap();
   const entry = map[lower];
   if (!entry) return null;
@@ -57,7 +51,7 @@ export async function getCached(name: string): Promise<CachedResolve | null> {
 }
 
 export async function setCached(entry: CachedResolve): Promise<void> {
-  const lower = normalizeCacheKey(entry.ensName);
+  const lower = normalizeName(entry.ensName);
   const map = await readMap();
   const existing = map[lower];
   map[lower] = { ...existing, ...entry, ensName: lower };
@@ -102,7 +96,7 @@ export async function updateCachedMetadata(
   ensName: string,
   metadata: { title?: string; favicon?: string },
 ): Promise<void> {
-  const lower = normalizeCacheKey(ensName);
+  const lower = normalizeName(ensName);
   const map = await readMap();
   const entry = map[lower];
   if (!entry) return;
@@ -133,16 +127,4 @@ export async function findCachedByGatewayLabel(
     if (entryLabel.toLowerCase() === needle) return entry;
   }
   return null;
-}
-
-export async function clearCached(name: string): Promise<void> {
-  const lower = normalizeCacheKey(name);
-  const map = await readMap();
-  if (!(lower in map)) return;
-  delete map[lower];
-  await chrome.storage.local.set({ [ENS_RESOLVE_CACHE_KEY]: map });
-}
-
-export async function clearAllCached(): Promise<void> {
-  await chrome.storage.local.remove(ENS_RESOLVE_CACHE_KEY);
 }

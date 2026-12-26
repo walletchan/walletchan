@@ -29,7 +29,6 @@ interface GasFeePopoverProps {
   tiers?: GasEstimateTiers;
   gasLimit: bigint | null;
   nativePriceUsd: number | null;
-  nativeCurrencySymbol: string;
   selectedTier: GasTierSelection;
   onTierChange: (tier: GasTierSelection) => void;
   customBadge?: string;
@@ -59,7 +58,6 @@ export function GasFeePopover({
   tiers,
   gasLimit,
   nativePriceUsd,
-  nativeCurrencySymbol,
   selectedTier,
   onTierChange,
   customBadge,
@@ -134,7 +132,6 @@ export function GasFeePopover({
                       gasLimit={gasLimit}
                       estimate={estimate}
                       nativePriceUsd={nativePriceUsd}
-                      nativeCurrencySymbol={nativeCurrencySymbol}
                       selected={selectedTier}
                       onChange={onTierChange}
                       layout="menu"

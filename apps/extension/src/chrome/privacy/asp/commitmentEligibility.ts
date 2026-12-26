@@ -67,13 +67,13 @@ export async function refreshPrivacyCommitmentEligibility(): Promise<PrivacyComm
     if (byLabel.has(label)) throw new Error("Duplicate private commitment label");
     byLabel.set(label, candidate);
   }
-  let deposits: PrivacyAspDeposit[];
-  try {
-    deposits = await fetchPrivacyAspStatuses([...byLabel.keys()]);
-  } catch {
+  const unavailable = async (
+    phase: "status-fetch" | "status-processing" | "membership-verification",
+    reviewed: number,
+  ): Promise<PrivacyCommitmentEligibilityResult> => {
     warnPrivacyAspRefreshDeferred({
       surface: "private-commitments",
-      phase: "status-fetch",
+      phase,
       candidateCount: candidates.length,
     });
     for (const candidate of candidates) {
@@ -89,31 +89,20 @@ export async function refreshPrivacyCommitmentEligibility(): Promise<PrivacyComm
         },
       );
     }
-    return { status: "unavailable", reviewed: 0, ready: 0 };
+    return { status: "unavailable", reviewed, ready: 0 };
+  };
+
+  let deposits: PrivacyAspDeposit[];
+  try {
+    deposits = await fetchPrivacyAspStatuses([...byLabel.keys()]);
+  } catch {
+    return unavailable("status-fetch", 0);
   }
   let response: ReturnType<typeof partitionPrivacyAspStatusResponse>;
   try {
     response = partitionPrivacyAspStatusResponse([...byLabel.keys()], deposits);
   } catch {
-    warnPrivacyAspRefreshDeferred({
-      surface: "private-commitments",
-      phase: "status-processing",
-      candidateCount: candidates.length,
-    });
-    for (const candidate of candidates) {
-      if (candidate.details.status === "private_ready") continue;
-      await updatePrivacyCommitmentStatus(
-        material.key,
-        material.keyId,
-        candidate.record.id,
-        "asp_unavailable",
-        {
-          revision: candidate.record.revision,
-          status: candidate.details.status,
-        },
-      );
-    }
-    return { status: "unavailable", reviewed: deposits.length, ready: 0 };
+    return unavailable("status-processing", deposits.length);
   }
   logPrivacyAspStatusResponse({
     surface: "private-commitments",
@@ -186,27 +175,7 @@ export async function refreshPrivacyCommitmentEligibility(): Promise<PrivacyComm
       }
     }
   } catch {
-    warnPrivacyAspRefreshDeferred({
-      surface: "private-commitments",
-      phase: approved.length > 0
-        ? "membership-verification"
-        : "status-processing",
-      candidateCount: candidates.length,
-    });
-    for (const candidate of candidates) {
-      if (candidate.details.status === "private_ready") continue;
-      await updatePrivacyCommitmentStatus(
-        material.key,
-        material.keyId,
-        candidate.record.id,
-        "asp_unavailable",
-        {
-          revision: candidate.record.revision,
-          status: candidate.details.status,
-        },
-      );
-    }
-    return { status: "unavailable", reviewed: deposits.length, ready: 0 };
+    return unavailable(approved.length > 0 ? "membership-verification" : "status-processing", deposits.length);
   }
   for (const decision of decisions) {
     await updatePrivacyCommitmentStatus(

@@ -1,3 +1,4 @@
+import { isExactObject as exact } from "../validation";
 import type { Address, Hex } from "viem";
 
 import { decodeBase64Bounded, decodeBase64Exact } from "../../cryptography/base64";
@@ -17,25 +18,31 @@ export const PRIVACY_RAGEQUITS_STORE = "ragequits";
 export const MAX_PRIVACY_RAGEQUITS = 256;
 export const MAX_VISIBLE_PRIVACY_RAGEQUITS = 20;
 
-export type PrivacyRagequitState =
-  | "awaiting_wallet_confirmation"
-  | "submission_unknown"
-  | "submitted"
-  | "public_confirmed"
-  | "recovered"
-  | "wallet_rejected"
-  | "submission_failed"
-  | "public_reverted"
-  | "failed_recoverable"
-  | "failed_needs_support";
+const RAGEQUIT_STATES = [
+  "awaiting_wallet_confirmation",
+  "submission_unknown",
+  "submitted",
+  "public_confirmed",
+  "recovered",
+  "wallet_rejected",
+  "submission_failed",
+  "public_reverted",
+  "failed_recoverable",
+  "failed_needs_support",
+] as const;
 
-export type PrivacyRagequitErrorCode =
-  | "wallet-rejected"
-  | "submission-failed"
-  | "submission-unknown"
-  | "public-reverted"
-  | "event-mismatch"
-  | "event-unavailable";
+export type PrivacyRagequitState = (typeof RAGEQUIT_STATES)[number];
+
+const RAGEQUIT_ERRORS = [
+  "wallet-rejected",
+  "submission-failed",
+  "submission-unknown",
+  "public-reverted",
+  "event-mismatch",
+  "event-unavailable",
+] as const;
+
+export type PrivacyRagequitErrorCode = (typeof RAGEQUIT_ERRORS)[number];
 
 export interface PrivacyRagequitSummaryV1 {
   schema: "walletchan-privacy-ragequit-v1";
@@ -98,34 +105,8 @@ const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const HASH = /^0x[0-9a-fA-F]{64}$/;
 const UINT = /^(?:0|[1-9]\d{0,79})$/;
 const HEX_DATA = /^0x[0-9a-fA-F]{8,8192}$/;
-const STATES = new Set<PrivacyRagequitState>([
-  "awaiting_wallet_confirmation",
-  "submission_unknown",
-  "submitted",
-  "public_confirmed",
-  "recovered",
-  "wallet_rejected",
-  "submission_failed",
-  "public_reverted",
-  "failed_recoverable",
-  "failed_needs_support",
-]);
-const ERRORS = new Set<PrivacyRagequitErrorCode>([
-  "wallet-rejected",
-  "submission-failed",
-  "submission-unknown",
-  "public-reverted",
-  "event-mismatch",
-  "event-unavailable",
-]);
-
-function exact(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  const actual = Object.keys(value).sort();
-  const expected = [...keys].sort();
-  return actual.length === expected.length &&
-    actual.every((key, index) => key === expected[index]);
-}
+const STATES = new Set(RAGEQUIT_STATES);
+const ERRORS = new Set(RAGEQUIT_ERRORS);
 
 function uint(value: unknown): bigint | null {
   if (typeof value !== "string" || !UINT.test(value)) return null;

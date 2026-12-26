@@ -21,15 +21,4 @@ export async function fetchSwapJson<T>(
   return { response, data: data as T };
 }
 
-export function swapApiError(
-  data: { error?: unknown; reason?: unknown },
-  status: number,
-): string {
-  const remote =
-    typeof data.error === "string"
-      ? data.error
-      : typeof data.reason === "string"
-        ? data.reason
-        : `API error ${status}`;
-  return remote.slice(0, 1_000);
-}
+export { boundedApiError as swapApiError } from "../network/boundedHttp";

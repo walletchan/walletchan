@@ -3,26 +3,7 @@ import {
   PREVIEW_ROUTE_REGISTRY,
   isPreviewRoute,
 } from "./routeRegistry";
-import type {
-  FrameMode,
-  PreviewRoute,
-  PreviewState,
-  PreviewWalletType,
-} from "./types";
-
-const FRAME_MODES: readonly FrameMode[] = [
-  "compact",
-  "popup",
-  "window",
-  "sidepanel",
-  "fullscreen",
-];
-const WALLET_TYPES: readonly PreviewWalletType[] = [
-  "bankr",
-  "privateKey",
-  "seedPhrase",
-  "viewOnly",
-];
+import { FRAME_MODES, WALLET_TYPES, type PreviewRoute, type PreviewState } from "./types";
 
 export const DEFAULT_PREVIEW_STATE: PreviewState = {
   route: "all",
@@ -61,18 +42,16 @@ export function parsePreviewState(input: string | URL): ParsedPreviewState {
   const defaultFrame = route === "onboarding"
     ? "fullscreen"
     : DEFAULT_PREVIEW_STATE.frame;
-  const frame = FRAME_MODES.includes(requestedFrame as FrameMode)
-    ? (requestedFrame as FrameMode)
-    : defaultFrame;
-  if (requestedFrame && !FRAME_MODES.includes(requestedFrame as FrameMode)) {
+  const knownFrame = FRAME_MODES.find((mode) => mode === requestedFrame);
+  const frame = knownFrame ?? defaultFrame;
+  if (requestedFrame && !knownFrame) {
     warnings.push(`Unknown frame: ${requestedFrame}`);
   }
 
   const requestedWallet = url.searchParams.get("wallet");
-  let wallet = WALLET_TYPES.includes(requestedWallet as PreviewWalletType)
-    ? (requestedWallet as PreviewWalletType)
-    : DEFAULT_PREVIEW_STATE.wallet;
-  if (requestedWallet && !WALLET_TYPES.includes(requestedWallet as PreviewWalletType)) {
+  const knownWallet = WALLET_TYPES.find((type) => type === requestedWallet);
+  let wallet = knownWallet ?? DEFAULT_PREVIEW_STATE.wallet;
+  if (requestedWallet && !knownWallet) {
     warnings.push(`Unknown wallet: ${requestedWallet}`);
   }
   if (definition && !definition.wallets.includes(wallet)) {

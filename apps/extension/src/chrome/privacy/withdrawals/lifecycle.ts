@@ -18,6 +18,7 @@ import { listPrivacyWithdrawalEvents } from "../events/repository";
 import { syncPrivacyDepositEvents } from "../events/sync";
 import type { PrivacyWithdrawalEventV1 } from "../events/types";
 import { discardPrivacyPortfolioReservationWindow } from "../portfolioHistory/repository";
+import { advance, setState } from "./tracking";
 import { isPrivacyNullifierSpent } from "./onchain";
 import { decryptPrivacyUnshieldDetails } from "./crypto";
 import {
@@ -28,7 +29,6 @@ import {
 import {
   isWalletRejectedPrivacyUnshield,
   type PrivacyAnyUnshieldDetailsV1,
-  type PrivacyUnshieldState,
   type PrivacyUnshieldTrackingV1,
   type StoredPrivacyUnshieldV1,
 } from "./types";
@@ -48,30 +48,6 @@ const WITHDRAW_EVENT_ABI = parseAbi([
 const HASH = /^0x[0-9a-fA-F]{64}$/;
 const active = new Set<string>();
 const DIRECT_CONFIRMATION_HANDOFF_GRACE_MS = 60_000;
-
-function advance(
-  current: Readonly<PrivacyUnshieldTrackingV1>,
-  state: PrivacyUnshieldState,
-  patch: Partial<Omit<PrivacyUnshieldTrackingV1, "version" | "revision" | "state" | "updatedAt">> = {},
-): PrivacyUnshieldTrackingV1 {
-  return {
-    ...current,
-    ...patch,
-    version: 1,
-    revision: current.revision + 1,
-    state,
-    updatedAt: Math.max(Date.now(), current.updatedAt),
-  };
-}
-
-async function setState(
-  id: string,
-  state: PrivacyUnshieldState,
-  patch: Partial<Omit<PrivacyUnshieldTrackingV1, "version" | "revision" | "state" | "updatedAt">> = {},
-): Promise<void> {
-  const updated = await updatePrivacyUnshieldTracking(id, (current) => advance(current, state, patch));
-  if (!updated) throw new Error("Unshield operation is unavailable");
-}
 
 async function releasePendingCommitment(
   operation: StoredPrivacyUnshieldV1,
@@ -133,43 +109,28 @@ async function applyVerifiedWithdrawal(
   }
   await withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {
     const commitments = await readPrivacyCommitments(material.key, material.keyId);
-    const current = commitments.find((item) =>
-      item.record.id === details.commitmentId
-    );
     const replacement = commitments.find((item) =>
       item.details.commitment === details.expectedNewCommitment &&
       item.details.balanceWei === details.expectedNewBalanceWei &&
       item.details.withdrawalIndex === details.expectedNewWithdrawalIndex &&
       (item.details.status === "private_ready" || item.details.status === "spent")
     );
-    if (
-      replacement ||
-      (current?.details.commitment === details.expectedNewCommitment &&
-        current.details.balanceWei === details.expectedNewBalanceWei &&
-        current.details.withdrawalIndex === details.expectedNewWithdrawalIndex &&
-        (current.details.status === "private_ready" || current.details.status === "spent"))
-    ) {
-      await setState(operation.summary.id, "private_balance_updated", {
-        txHash: event.transactionHash,
-        blockNumber: event.blockNumber,
-        errorCode: null,
-      });
-      return;
+    if (!replacement) {
+      await applyPrivacyCommitmentWithdrawal(
+        material.key,
+        material.keyId,
+        {
+          commitmentId: details.commitmentId,
+          expectedRevision: details.commitmentRevision + 1,
+          expectedCommitment: details.commitmentHash,
+          expectedBalanceWei: details.balanceWei,
+          expectedWithdrawalIndex: details.withdrawalIndex,
+          newCommitment: details.expectedNewCommitment,
+          newBalanceWei: details.expectedNewBalanceWei,
+          newWithdrawalIndex: details.expectedNewWithdrawalIndex,
+        },
+      );
     }
-    await applyPrivacyCommitmentWithdrawal(
-      material.key,
-      material.keyId,
-      {
-        commitmentId: details.commitmentId,
-        expectedRevision: details.commitmentRevision + 1,
-        expectedCommitment: details.commitmentHash,
-        expectedBalanceWei: details.balanceWei,
-        expectedWithdrawalIndex: details.withdrawalIndex,
-        newCommitment: details.expectedNewCommitment,
-        newBalanceWei: details.expectedNewBalanceWei,
-        newWithdrawalIndex: details.expectedNewWithdrawalIndex,
-      },
-    );
     await setState(operation.summary.id, "private_balance_updated", {
       txHash: event.transactionHash,
       blockNumber: event.blockNumber,

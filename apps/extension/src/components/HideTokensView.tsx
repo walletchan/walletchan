@@ -82,16 +82,14 @@ async function loadHideTokenData(address: string) {
     new Set([...catalog.customTokenKeys, ...catalog.recentReceivedTokenKeys]),
     MANAGE_PORTFOLIO_TOKEN_LIMIT,
   );
-  let displayTokens = manageableTokens.filter((token) => {
-    return parseFloat(token.balance || "0") > 0;
-  });
+  let displayTokens: PortfolioToken[];
   const totalValueUsd = catalog.totalValueUsd;
 
   try {
     const onchain = await fetchOnchainBalances(address, manageableTokens);
     displayTokens = onchain.tokens;
   } catch {
-    displayTokens.sort((a, b) => b.valueUsd - a.valueUsd);
+    displayTokens = [...manageableTokens].sort((a, b) => b.valueUsd - a.valueUsd);
   }
 
   return {

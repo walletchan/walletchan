@@ -1,57 +1,10 @@
+import { ADDRESS, account, establishSession, publicQuote as quote } from "./shieldFixture";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { Account } from "../../src/chrome/types";
 import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 
-const ADDRESS = "0x1111111111111111111111111111111111111111";
 const REQUEST_ID = "00000000-0000-4000-8000-000000000002";
-
-function account(type: "privateKey" | "seedPhrase" | "ledger" | "keycardShell"): Account {
-  return {
-    id: `${type}-shield-submit`,
-    type,
-    address: ADDRESS,
-    createdAt: 1,
-    ...(type === "seedPhrase"
-      ? { seedGroupId: "seed-shield-submit", derivationIndex: 0 }
-      : type === "ledger" || type === "keycardShell"
-        ? {
-            deviceId: type === "keycardShell" ? "0123abcd" : ADDRESS.toLowerCase(),
-            hdPath: "m/44'/60'/0'/0/0",
-            hdIndex: 0,
-          }
-        : {}),
-  } as Account;
-}
-
-function quote() {
-  return Object.freeze({
-    chainId: 11_155_111,
-    amountWei: "101010101010101010",
-    balanceWei: "500000000000000000",
-    minimumAmountWei: "1000000000000000",
-    protocolFeeWei: "1010101010101010",
-    shieldedAmountWei: "100000000000000000",
-    gasReserveWei: "200000000000000",
-    totalRequiredWei: "101210101010101010",
-    maxShieldableWei: "494802000000000000",
-    vettingFeeBPS: "100",
-    canAfford: true,
-  });
-}
-
-async function establishMasterSession() {
-  const cryptoModule = await import("../../src/chrome/crypto");
-  const session = await import("../../src/chrome/sessionCache");
-  session.clearInMemoryAuthCache();
-  session.setCachedVaultKey(
-    await cryptoModule.importVaultKey(cryptoModule.generateVaultKey()),
-  );
-  session.setCachedPasswordType("master");
-  session.setCachedPasswordDirect("privacy-submit-master");
-  return session;
-}
 
 test("durable Shield operations queue one exact normal confirmation for every local signer", async () => {
   const identity = await import("../../src/chrome/privacy/identity");
@@ -63,12 +16,12 @@ test("durable Shield operations queue one exact normal confirmation for every lo
       ["privateKey", "seedPhrase", "ledger", "keycardShell"] as const
     ).entries()
   ) {
-    const selected = account(type);
+    const selected = account(type, "shield-submit");
     const harness = createChromeStorageHarness({
       local: { accounts: [selected] },
       sync: { activeAccountId: selected.id, autoLockTimeout: 60_000 },
     });
-    const session = await establishMasterSession();
+    const session = await establishSession("privacy-submit-master");
     let stored: any = null;
     let queued: any = null;
     const runtimeMessages: unknown[] = [];
@@ -170,7 +123,7 @@ test("durable Shield operations queue one exact normal confirmation for every lo
 
 test("Shield confirmation queue rejects an agent session before releasing operation details", async () => {
   const submission = await import("../../src/chrome/privacy/operations/submission");
-  const session = await establishMasterSession();
+  const session = await establishSession("privacy-submit-master");
   session.setCachedPasswordType("agent");
   try {
     await assert.rejects(

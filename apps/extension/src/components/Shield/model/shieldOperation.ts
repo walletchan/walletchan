@@ -12,26 +12,7 @@ export const MAX_SHIELD_OPERATION_ACTIVITY = 20;
 export interface ShieldPendingOperation {
   readonly id: string;
   readonly revision: number;
-  readonly state:
-    | "awaiting_wallet_confirmation"
-    | "submission_unknown"
-    | "submitted"
-    | "public_confirmed"
-    | "awaiting_event"
-    | "awaiting_asp"
-    | "asp_unavailable"
-    | "asp_poi_required"
-    | "asp_approved"
-    | "private_ready"
-    | "wallet_rejected"
-    | "submission_failed"
-    | "public_reverted"
-    | "asp_declined"
-    | "asp_removed"
-    | "ragequit_available"
-    | "ragequit_recovered"
-    | "failed_recoverable"
-    | "failed_needs_support";
+  readonly state: (typeof SHIELD_STATES)[number];
   readonly createdAt: number;
   readonly chainId: typeof PRIVACY_POOLS_DEPLOYMENT.chainId;
   readonly accountId: string;
@@ -69,7 +50,7 @@ export interface ShieldPortfolioSeries {
   }>;
 }
 
-const OPERATION_STATES = new Set<ShieldPendingOperation["state"]>([
+const SHIELD_STATES = [
   "awaiting_wallet_confirmation",
   "submission_unknown",
   "submitted",
@@ -89,7 +70,8 @@ const OPERATION_STATES = new Set<ShieldPendingOperation["state"]>([
   "ragequit_recovered",
   "failed_recoverable",
   "failed_needs_support",
-]);
+] as const;
+const OPERATION_STATES = new Set(SHIELD_STATES);
 
 function hasExactKeys(value: object, expected: readonly string[]): boolean {
   const actual = Object.keys(value).sort();

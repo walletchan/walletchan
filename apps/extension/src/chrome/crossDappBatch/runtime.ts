@@ -11,3 +11,9 @@ export function finishCrossDappBatchProcessing(): void {
 }
 
 export function isCrossDappBatchProcessing(): boolean { return processing; }
+
+export function notifyBatchUpdated(): void {
+  chrome.runtime
+    .sendMessage({ type: "crossDappBatchUpdated" })
+    .catch(() => {});
+}

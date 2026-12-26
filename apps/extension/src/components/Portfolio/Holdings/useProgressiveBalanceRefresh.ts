@@ -47,14 +47,6 @@ export function useProgressiveBalanceRefresh({
   const attemptedLoadVersionRef = useRef(state.loadVersionRef.current);
   const [refreshing, setRefreshing] = useState(false);
   const [lowValueRefreshing, setLowValueRefreshing] = useState(false);
-  const visibleTokenKeys = useMemo(
-    () =>
-      visibleTokens
-        .map((token) => getPortfolioTokenKey(token.chainId, token.contractAddress))
-        .sort()
-        .join("|"),
-    [visibleTokens],
-  );
   const visibleLowValueTokenKeys = useMemo(
     () =>
       new Set(
@@ -142,7 +134,6 @@ export function useProgressiveBalanceRefresh({
       state.setTokens(nextTokens);
       state.setOnchainFetchedTokenKeys(nextFetchedKeys);
       state.setTotalValueUsd(total);
-      state.setLastFetched(fetchedAt);
       logPortfolioPerformance("visible-balance-refresh-complete", {
         visibleTokenCount: visibleTokens.length,
         visibleLowValueTokenCount: visibleLowValueTokens.length,
@@ -231,7 +222,6 @@ export function useProgressiveBalanceRefresh({
     refreshVisibleBalances,
     refreshing,
     state.portfolioBalanceRefreshing,
-    visibleTokenKeys,
   ]);
 
   return lowValueRefreshing;

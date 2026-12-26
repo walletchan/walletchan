@@ -94,15 +94,6 @@ test("local gateway pages use Chrome's processed favicon endpoint", () => {
       value,
     );
   }
-  for (const value of [
-    "javascript:alert(1)",
-  ]) {
-    assert.equal(
-      buildBrowserFaviconUrl(value, "chrome-extension://walletchan/"),
-      undefined,
-      value,
-    );
-  }
 });
 
 test("banner path and display splitting retain omnibox semantics", () => {

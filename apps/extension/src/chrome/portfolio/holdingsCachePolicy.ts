@@ -154,7 +154,7 @@ export function readPortfolioHoldingsCacheStore(
   return readStoreDetailed(value).store;
 }
 
-function isFresh(
+export function isFresh(
   snapshot: PortfolioHoldingsCacheSnapshot,
   now: number,
 ): boolean {

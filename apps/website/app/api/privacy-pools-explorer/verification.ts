@@ -1,4 +1,4 @@
-import { parsePrivacyAspLeaves } from "@walletchan/shared/privacy/aspPolicy";
+export { parsePrivacyAspLeaves as parseAspLeaves } from "@walletchan/shared/privacy/aspPolicy";
 import {
   decodeFunctionData,
   parseAbi,
@@ -89,11 +89,6 @@ type AspRoots = {
   onchainMtRoot: string;
 };
 
-type AspLeaves = {
-  aspLeaves: string[];
-  stateTreeLeaves: string[];
-};
-
 export function parseNetwork(value: unknown): PrivacyPoolsExplorerNetwork | null {
   return value === "mainnet" || value === "sepolia" ? value : null;
 }
@@ -181,10 +176,6 @@ export function parseAspRoots(value: unknown): AspRoots {
     throw new Error("Privacy Pools ASP returned invalid roots");
   }
   return roots as AspRoots;
-}
-
-export function parseAspLeaves(value: unknown): AspLeaves {
-  return parsePrivacyAspLeaves(value);
 }
 
 export async function fetchBoundedJson(url: string, headers: HeadersInit, maxBytes = MAX_RESPONSE_BYTES) {

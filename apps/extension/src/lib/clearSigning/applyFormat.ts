@@ -169,13 +169,7 @@ function renderField(
     if (!isPresent(resolved)) return null;
     const elements = Array.isArray(resolved) ? resolved : [resolved];
     const groups: Array<RenderedField[]> = elements.map((element) => {
-      const childInput: RenderInput = {
-        data: element,
-        chainId: input.chainId,
-        nativeCurrency: input.nativeCurrency,
-        tokenMetadata: input.tokenMetadata,
-        envelope: input.envelope,
-      };
+      const childInput: RenderInput = { ...input, data: element };
       return (field.fields || [])
         .map((sub) => renderField(sub, childInput, context))
         .filter((r): r is RenderedField => r !== null);
@@ -236,12 +230,7 @@ function renderCalldataField(
     typeof params.calleePath === "string"
       ? resolveInputPath(input, params.calleePath)
       : undefined;
-  const amountLit =
-    params.amount === undefined
-      ? undefined
-      : typeof params.amount === "bigint"
-        ? (params.amount as bigint).toString()
-        : String(params.amount);
+  const amountLit = params.amount === undefined ? undefined : String(params.amount);
   const amountAt =
     typeof params.amountPath === "string"
       ? resolveInputPath(input, params.amountPath)
@@ -274,26 +263,6 @@ function renderCalldataField(
   const spenderIsArray = Array.isArray(spenderAt);
   const selectorIsArray = Array.isArray(selectorAt);
   const chainIdIsArray = Array.isArray(chainIdAt);
-
-  if (
-    !dataIsArray &&
-    !calleeIsArray &&
-    !amountIsArray &&
-    !spenderIsArray &&
-    !selectorIsArray &&
-    !chainIdIsArray
-  ) {
-    const value = buildCalldataValue(
-      dataAt,
-      calleeAt ?? calleeLit,
-      amountAt ?? amountLit,
-      spenderAt ?? spenderLit,
-      selectorAt ?? selectorLit,
-      chainIdAt ?? chainIdLit,
-    );
-    if (!value) return null;
-    return { label: field.label || "", values: [value], visible: true };
-  }
 
   // Zipped iteration. Use the data array's length as the source of truth;
   // pair each index with calleeAt[i] / amountAt[i] / selectorAt[i] when those
@@ -357,15 +326,9 @@ function buildCalldataValue(
     }
   }
   const amountStr =
-    amount === undefined || amount === null
-      ? undefined
-      : typeof amount === "bigint"
-        ? amount.toString()
-        : typeof amount === "number"
-          ? String(amount)
-          : typeof amount === "string"
-            ? amount
-            : undefined;
+    typeof amount === "bigint" || typeof amount === "number" || typeof amount === "string"
+      ? String(amount)
+      : undefined;
   return {
     kind: "calldata",
     callee,
@@ -392,22 +355,19 @@ function toRenderedValue(
   if (raw === undefined || raw === null) return { kind: "missing" };
 
   switch (format) {
-    case "addressname":
-    case "addressName".toLowerCase(): {
+    case "addressname": {
       const text = String(raw);
       const address = resolveSenderAddressAlias(text, params, input);
       return /^0x[0-9a-fA-F]{40}$/.test(text)
         ? { kind: "address", address }
         : { kind: "raw", text };
     }
-    case "interoperableaddressname":
-    case "interoperableAddressName".toLowerCase(): {
+    case "interoperableaddressname": {
       const parsed = parseInteroperableAddress(String(raw));
       if (parsed?.address) return { kind: "address", address: parsed.address };
       return { kind: "raw", text: stringifyValue(raw) };
     }
-    case "tokenamount":
-    case "tokenAmount".toLowerCase(): {
+    case "tokenamount": {
       const amountRaw = stringifyAmount(raw);
       // Token address resolution order:
       //   1. params.token / params.tokenAddress — literal 0x address baked into
@@ -507,15 +467,13 @@ function toRenderedValue(
       const text = enumMap?.[stringifyAmount(raw)] ?? enumMap?.[String(raw)];
       return { kind: "enum", text: text || stringifyValue(raw) };
     }
-    case "chainid":
-    case "chainId".toLowerCase(): {
+    case "chainid": {
       const chainId = resolveChainIdValue(raw);
       return chainId === null
         ? { kind: "raw", text: stringifyValue(raw) }
         : { kind: "chainId", chainId };
     }
-    case "tokenticker":
-    case "tokenTicker".toLowerCase(): {
+    case "tokenticker": {
       const tokenAddress = normalizeAddress(String(raw));
       if (!tokenAddress) return { kind: "raw", text: stringifyValue(raw) };
       const tokenChainId = resolveChainIdParam(params, input, itemIndex);
@@ -532,7 +490,6 @@ function toRenderedValue(
       };
     }
     case "gweiname":
-    case "gweiName".toLowerCase():
       return {
         kind: "gweiName",
         tokenId: stringifyAmount(raw),
@@ -544,8 +501,7 @@ function toRenderedValue(
         ...decodeContentHashForDisplay(raw),
       };
     }
-    case "nftname":
-    case "nftName".toLowerCase(): {
+    case "nftname": {
       const collection =
         typeof params.collection === "string"
           ? params.collection
@@ -606,11 +562,7 @@ function fieldVisibilityRulesPass(
       continue;
     }
 
-    const resolvedParams = resolveRuntimeReferences(
-      field.params || {},
-      input,
-      context.descriptor,
-    );
+    const resolvedParams = resolveParams(field, input, context);
     if (hasInvalidRuntimeReference(resolvedParams)) return false;
     if (field.value !== undefined) {
       const resolvedValue = resolveRuntimeReferences(
@@ -877,19 +829,8 @@ function mergeReferencedField(
   base: Erc7730Field,
   override: Erc7730Field,
 ): Erc7730Field {
-  const baseRest = { ...base };
-  const baseParams = baseRest.params;
-  const baseFields = baseRest.fields;
-  delete baseRest.$ref;
-  delete baseRest.params;
-  delete baseRest.fields;
-
-  const overrideRest = { ...override };
-  const overrideParams = overrideRest.params;
-  const overrideFields = overrideRest.fields;
-  delete overrideRest.$ref;
-  delete overrideRest.params;
-  delete overrideRest.fields;
+  const { $ref: _baseRef, params: baseParams, fields: baseFields, ...baseRest } = base;
+  const { $ref: _overrideRef, params: overrideParams, fields: overrideFields, ...overrideRest } = override;
 
   const merged: Erc7730Field = {
     ...baseRest,
@@ -1345,7 +1286,7 @@ function formatCompactNumber(value: number): string {
   return value.toFixed(digits).replace(/\.?0+$/, "");
 }
 
-function formatDuration(seconds: number): string {
+export function formatDuration(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return String(seconds);
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);

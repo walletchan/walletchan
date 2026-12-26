@@ -57,11 +57,6 @@ interface HomeDappDockProps {
   onChainSelect: (chainName: string) => void;
   onDisconnect: (origin: string) => Promise<void>;
 }
-function SiteMark({ label, src, fallbackSrc }: {
-  label: string; src?: string | null; fallbackSrc?: string | null;
-}) {
-  return <DappSiteIcon src={src} fallbackSrc={fallbackSrc} label={label} />;
-}
 export default function HomeDappDock({
   context, accounts, activeAccount,
   selectedChain,
@@ -154,7 +149,7 @@ export default function HomeDappDock({
           overflow="hidden"
         >
           <HStack minW={0} flex={1} spacing={2} pl={3} pr={1} py={2}>
-            <SiteMark label={siteLabel} src={siteIcon} fallbackSrc={displayOrigin?.faviconFallbackSrc} />
+            <DappSiteIcon label={siteLabel} src={siteIcon} fallbackSrc={displayOrigin?.faviconFallbackSrc} />
             <VStack minW={0} flex={1} align="stretch" spacing={0} textAlign="start">
               <Text color="fg.primary" fontSize="sm" fontWeight="600" noOfLines={1}>
                 {siteLabel}
@@ -271,7 +266,7 @@ export default function HomeDappDock({
             <DrawerCloseButton top={4} right={3} boxSize="40px" />
             <DrawerHeader px={4} pt={7} pb={3} pr={14}>
               <HStack spacing={3}>
-                <SiteMark label={siteLabel} src={siteIcon} fallbackSrc={displayOrigin?.faviconFallbackSrc} />
+                <DappSiteIcon label={siteLabel} src={siteIcon} fallbackSrc={displayOrigin?.faviconFallbackSrc} />
                 <VStack minW={0} align="stretch" spacing={0}>
                   <Text as="h2" color="fg.primary" fontSize="lg" lineHeight="1.3" noOfLines={1}>
                     {siteLabel}

@@ -231,10 +231,6 @@ export async function initWalletConnect(): Promise<boolean> {
     void flushWalletConnectTerminalResponses(walletKit);
     return true;
   }
-  if (!PROJECT_ID) {
-    initError = "WalletConnect project ID is not configured";
-    return false;
-  }
 
   const generation = walletConnectGeneration;
   let pendingInit = initPromise;

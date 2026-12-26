@@ -381,13 +381,11 @@ export function assertErc7715PermissionEditIsAllowed(
     if (editedExpiry === null) {
       throw new Error("Streaming permissions require an expiration date");
     }
-    if (editedExpiry !== null) {
-      const elapsedSeconds = BigInt(Math.max(0, editedExpiry - editedStart));
-      const exposureAtExpiry =
-        initialAmount + amountPerSecond * elapsedSeconds;
-      if (exposureAtExpiry > ERC7715_MAX_UINT256) {
-        throw new Error("Permission total stream exposure is too large");
-      }
+    const elapsedSeconds = BigInt(Math.max(0, editedExpiry - editedStart));
+    const exposureAtExpiry =
+      initialAmount + amountPerSecond * elapsedSeconds;
+    if (exposureAtExpiry > ERC7715_MAX_UINT256) {
+      throw new Error("Permission total stream exposure is too large");
     }
   }
 

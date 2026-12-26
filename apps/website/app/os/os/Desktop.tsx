@@ -443,7 +443,6 @@ export function Desktop() {
                 key={widget.id}
                 widget={widget}
                 widgetDef={widgetDef}
-                isFocused={false}
                 onFocus={() => focusWidget(widget.id)}
                 onClose={() => removeWidget(widget.id)}
                 onDragStop={(pos) => updateWidgetPosition(widget.id, pos)}

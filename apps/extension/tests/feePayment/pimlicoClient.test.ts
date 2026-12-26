@@ -10,24 +10,17 @@ import {
   PimlicoClient,
   PimlicoRpcError,
 } from "../../src/chrome/feePayment/pimlicoClient";
-import { INSUFFICIENT_REMAINING_USDC_ERROR } from "../../src/chrome/feePayment/errors";
+import { INSUFFICIENT_REMAINING_FEE_TOKEN_ERROR } from "../../src/chrome/feePayment/errors";
 
 const USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 const PAYMASTER = "0x1111111111111111111111111111111111111111";
 const SENDER = "0x2222222222222222222222222222222222222222";
 
-function jsonResponse(value: unknown): Response {
-  return new Response(JSON.stringify(value), {
-    status: 200,
-    headers: { "content-type": "application/json" },
-  });
-}
-
 test("requests a chain-pinned v0.7 token quote through the proxy", async (t) => {
   let requestBody: Record<string, unknown> | undefined;
   t.mock.method(globalThis, "fetch", async (_input, init) => {
     requestBody = JSON.parse(String(init?.body));
-    return jsonResponse({
+    return Response.json({
       jsonrpc: "2.0",
       id: 1,
       result: {
@@ -58,7 +51,7 @@ test("requests a chain-pinned v0.7 token quote through the proxy", async (t) => 
 
 test("rejects a quote for a token the extension did not request", async (t) => {
   t.mock.method(globalThis, "fetch", async () =>
-    jsonResponse({
+    Response.json({
       jsonrpc: "2.0",
       id: 1,
       result: [
@@ -84,7 +77,7 @@ test("rejects a quote for a token the extension did not request", async (t) => {
 
 test("rejects a paymaster substitution after quote selection", async (t) => {
   t.mock.method(globalThis, "fetch", async () =>
-    jsonResponse({
+    Response.json({
       jsonrpc: "2.0",
       id: 1,
       result: {
@@ -103,7 +96,7 @@ test("rejects a paymaster substitution after quote selection", async (t) => {
 
 test("accepts an empty paymaster data payload", async (t) => {
   t.mock.method(globalThis, "fetch", async () =>
-    jsonResponse({
+    Response.json({
       jsonrpc: "2.0",
       id: 1,
       result: {
@@ -123,7 +116,7 @@ test("accepts an empty paymaster data payload", async (t) => {
 
 test("rejects mismatched JSON-RPC envelopes", async (t) => {
   t.mock.method(globalThis, "fetch", async () =>
-    jsonResponse({ jsonrpc: "2.0", id: 99, result: "0x01" }),
+    Response.json({ jsonrpc: "2.0", id: 99, result: "0x01" }),
   );
   const client = new PimlicoClient("http://localhost/pimlico", 8453);
 
@@ -143,7 +136,7 @@ test("requires HTTPS except for local development", () => {
 
 test("strictly parses Pimlico UserOperation gas price tiers", async (t) => {
   t.mock.method(globalThis, "fetch", async () =>
-    jsonResponse({
+    Response.json({
       jsonrpc: "2.0",
       id: 1,
       result: {
@@ -167,7 +160,7 @@ test("simulates a fresh 7702 sender with only the official delegation code", asy
   let requestBody: Record<string, unknown> | undefined;
   t.mock.method(globalThis, "fetch", async (_input, init) => {
     requestBody = JSON.parse(String(init?.body));
-    return jsonResponse({
+    return Response.json({
       jsonrpc: "2.0",
       id: 1,
       result: {
@@ -193,7 +186,7 @@ test("does not attach a state override for an already-delegated sender", async (
   let requestBody: Record<string, unknown> | undefined;
   t.mock.method(globalThis, "fetch", async (_input, init) => {
     requestBody = JSON.parse(String(init?.body));
-    return jsonResponse({
+    return Response.json({
       jsonrpc: "2.0",
       id: 1,
       result: {
@@ -211,7 +204,7 @@ test("does not attach a state override for an already-delegated sender", async (
 
 test("explains when the transaction leaves no USDC for the paymaster", async (t) => {
   t.mock.method(globalThis, "fetch", async () =>
-    jsonResponse({
+    Response.json({
       jsonrpc: "2.0",
       id: 1,
       error: {
@@ -227,14 +220,14 @@ test("explains when the transaction leaves no USDC for the paymaster", async (t)
       .estimateUserOperationGas({ sender: SENDER } as never),
     (error: unknown) =>
       error instanceof PimlicoRpcError &&
-      error.message === INSUFFICIENT_REMAINING_USDC_ERROR &&
+      error.message === INSUFFICIENT_REMAINING_FEE_TOKEN_ERROR &&
       error.code === -32500,
   );
 });
 
 test("preserves unrelated Pimlico simulation errors", async (t) => {
   t.mock.method(globalThis, "fetch", async () =>
-    jsonResponse({
+    Response.json({
       jsonrpc: "2.0",
       id: 1,
       error: { code: -32500, message: "AA23 reverted" },
@@ -251,7 +244,7 @@ test("preserves unrelated Pimlico simulation errors", async (t) => {
 
 test("rejects a receipt for a different UserOperation hash", async (t) => {
   t.mock.method(globalThis, "fetch", async () =>
-    jsonResponse({
+    Response.json({
       jsonrpc: "2.0",
       id: 1,
       result: {

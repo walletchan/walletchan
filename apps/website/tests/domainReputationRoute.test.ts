@@ -49,7 +49,6 @@ test("forwards only the normalized hostname with server authentication", async (
     let observedUrl = "";
     let observedAuthorization = "";
     let observedBody = "";
-    const priorFetch = globalThis.fetch;
     globalThis.fetch = async (input, init) => {
       observedUrl = String(input);
       observedAuthorization = new Headers(init?.headers).get("authorization") ?? "";
@@ -64,16 +63,12 @@ test("forwards only the normalized hostname with server authentication", async (
         },
       }), { status: 200, headers: { "content-type": "application/json" } });
     };
-    try {
-      const response = await POST(request({ hostname: "APP.Example.com." }));
-      assert.equal(response.status, 200);
-      assert.equal(observedUrl, "https://railway.example/v1/domain/check");
-      assert.equal(observedAuthorization, `Bearer ${"s".repeat(32)}`);
-      assert.deepEqual(JSON.parse(observedBody), { hostname: "app.example.com" });
-      assert.equal(response.headers.get("cache-control"), "no-store");
-    } finally {
-      globalThis.fetch = priorFetch;
-    }
+    const response = await POST(request({ hostname: "APP.Example.com." }));
+    assert.equal(response.status, 200);
+    assert.equal(observedUrl, "https://railway.example/v1/domain/check");
+    assert.equal(observedAuthorization, `Bearer ${"s".repeat(32)}`);
+    assert.deepEqual(JSON.parse(observedBody), { hostname: "app.example.com" });
+    assert.equal(response.headers.get("cache-control"), "no-store");
   });
 });
 

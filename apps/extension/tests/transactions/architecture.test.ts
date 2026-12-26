@@ -1,3 +1,4 @@
+import { transactionsBudgets } from "../helpers/moduleBudgets";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
@@ -103,7 +104,7 @@ test("focused transaction modules stay one-way and audit-sized", async () => {
   const budgets: Record<string, number> = {
     "transactions/runtime.ts": 140,
     "transactions/requestIntake.ts": 300,
-    "extensionPopup.ts": 20,
+    ...transactionsBudgets,
     "signatures/requestSigner.ts": 60,
     "transactions/accountMutations.ts": 240,
     "transactions/securityReset.ts": 100,
@@ -116,27 +117,10 @@ test("focused transaction modules stay one-way and audit-sized", async () => {
     "transactions/localExecution.ts": 320,
     "transactions/noncePolicy.ts": 60,
     "transactions/nonceReview.ts": 100,
-    "transactions/replacementPolicy.ts": 180,
-    "transactions/replacementPreparation.ts": 220,
-    "transactions/impersonatedExecution.ts": 250,
     "transactions/failure.ts": 100,
     "transactions/displayMetadata.ts": 160,
     "transactions/notification.ts": 80,
-    "transactions/bankrSession.ts": 60,
-    "transactions/bankrPolicy.ts": 80,
-    "transactions/bankrHistory.ts": 80,
-    "transactions/bankrImmediateConfirmation.ts": 180,
-    "transactions/bankrProcessing.ts": 180,
-    "transactions/bankrConfirmation.ts": 200,
-    "transactions/requestActions.ts": 100,
-    "transactions/swaps/types.ts": 60,
     "transactions/swaps/review.ts": 35,
-    "transactions/swaps/accountPolicy.ts": 130,
-    "transactions/swaps/bankrLeg.ts": 180,
-    "transactions/swaps/localBroadcast.ts": 140,
-    "transactions/swaps/direct.ts": 320,
-    "transactions/swaps/batch.ts": 160,
-    "transactions/swaps/atomic.ts": 200,
   };
 
   for (const [name, maximumLines] of Object.entries(budgets)) {
@@ -172,20 +156,6 @@ test("focused transaction modules stay one-way and audit-sized", async () => {
     facade.split("\n").length <= 80,
     "txHandlers.ts must remain an implementation-free compatibility facade",
   );
-  assert.doesNotMatch(facade, /function handleTransactionRequest\(/);
-  assert.doesNotMatch(facade, /function openExtensionPopup\(/);
-  assert.doesNotMatch(facade, /function handleAddPrivateKeyAccount\(/);
-  assert.doesNotMatch(facade, /function performSecurityReset\(/);
-  assert.doesNotMatch(facade, /function handleInitiateTransfer\(/);
-  assert.doesNotMatch(facade, /function handleConfirmSignatureRequest\(/);
-  assert.doesNotMatch(
-    facade,
-    /function handleConfirmSignatureRequestBankr\(/,
-  );
-  assert.doesNotMatch(facade, /function handleConfirmTransactionAsyncPK\(/);
-  assert.doesNotMatch(facade, /function processLocalTransactionInBackground\(/);
-  assert.doesNotMatch(facade, /function showNotification\(/);
-  assert.doesNotMatch(facade, /function handleTransactionFailure\(/);
   assert.doesNotMatch(facade, /(?:async\s+)?function\s+/);
   assert.doesNotMatch(facade, /beginPendingRequestEffectLease/);
   assert.doesNotMatch(facade, /signAndBroadcastTransaction/);

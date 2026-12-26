@@ -178,7 +178,6 @@ export async function exportActivity(filter: SignatureHistoryFilter) {
   };
 }
 
-/** Status-route dependencies kept together at their owning feature boundary. */
 export const ACTIVITY_HISTORY_ROUTES = {
   getActivityHistorySummary,
   getSignatureHistory,

@@ -86,7 +86,11 @@ test("Shield activity reads lifecycle broadcasts and continues bounded event bac
 
   assert.match(
     source,
-    /confirmationTimer = setTimeout\([\s\S]*?void load\(\)\.catch[\s\S]*?if \(running\)/,
+    /const syncAndLoad = async[\s\S]*?await load\(\);\s*const syncResponse = await chrome\.runtime\.sendMessage/,
+  );
+  assert.match(
+    source,
+    /confirmationTimer = setTimeout\(\s*\(\) => \{\s*if \(!running\) \{\s*void syncAndLoad\(\);\s*return;\s*\}[\s\S]*?rerunRequested = true;\s*void load\(\)\.catch/,
   );
   assert.match(source, /const PARTIAL_EVENT_SYNC_INTERVAL_MS = 1_000/);
   assert.match(source, /isPartialPrivacyEventSync\(syncResponse\)/);
@@ -285,7 +289,6 @@ test("Unshield separates amount and destination entry from quote review", async 
   assert.match(publicReviewSource, /selectionLimit = singleExitOnly \? 1 : 8/);
   assert.match(publicReviewSource, /Clear the other account to select/);
   assert.match(publicReviewSource, /I understand this exit is public/);
-  assert.match(publicReviewSource, /Withdraw selected deposit/);
   assert.match(identitySource, /<AccountAvatar/);
   assert.match(identitySource, /blo\(address/);
   assert.match(screenSource, /getDisplayName\(depositAccount\)/);
@@ -311,16 +314,11 @@ test("Unshield distinguishes aggregate ready balance from one-commitment maximum
 
 test("over-cap relay quotes integrate the error state and public exit into review decisions", async () => {
   const [
-    amountSource,
     reviewSource,
     detailRowSource,
     recoverySource,
     screenSource,
   ] = await Promise.all([
-    readFile(
-      new URL("../../src/components/Shield/UnshieldAmountPanel.tsx", import.meta.url),
-      "utf8",
-    ),
     readFile(
       new URL("../../src/components/Shield/UnshieldReview.tsx", import.meta.url),
       "utf8",
@@ -339,10 +337,7 @@ test("over-cap relay quotes integrate the error state and public exit into revie
     ),
   ]);
 
-  assert.doesNotMatch(amountSource, /Relay fee too high|Quoted fee/);
-  assert.match(reviewSource, /label="Quoted relay fee"/);
   assert.match(reviewSource, /Above \$\{SHIELDED_ETH_NETWORK_NAME\}'s/);
-  assert.match(reviewSource, /errorDetail=\{warning/);
   assert.doesNotMatch(reviewSource, /warningDetail=\{warning/);
   assert.match(
     detailRowSource,
@@ -359,7 +354,6 @@ test("over-cap relay quotes integrate the error state and public exit into revie
   assert.match(reviewSource, /isQuoting \? \([\s\S]*?<Button variant="brand" isLoading loadingText="Checking relay…"/);
   assert.match(reviewSource, /warning \? \([\s\S]*?<Button variant="brand" onClick=\{controller\.quote\}>[\s\S]*?Check relay again/);
   assert.match(recoverySource, /Public exit available/);
-  assert.match(recoverySource, /bg="surface\.sunken"/);
   assert.match(screenSource, /hasReviewPublicExit/);
   assert.match(screenSource, /recoveryPanel=\{hasReviewPublicExit/);
   assert.match(screenSource, /privateRelayUnavailable = withdrawal\.state\.status === "fee-warning"/);

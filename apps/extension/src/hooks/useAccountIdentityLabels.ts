@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import type { Account } from "@/chrome/types";
-import { useAddressContacts } from "@/hooks/useAddressContacts";
+import { useAddressContactLabelMap } from "@/hooks/useAddressContacts";
 import { useEnsIdentities, type EnsIdentityDemand } from "@/hooks/useEnsIdentities";
 import {
   getAccountPickerDisplayName,
@@ -12,11 +12,7 @@ import {
 export function useAccountIdentityLabels(accounts: Account[], _chainId?: number, demand: EnsIdentityDemand = {}) {
   const addresses = useMemo(() => accounts.map((account) => account.address), [accounts]);
   const { identities } = useEnsIdentities(addresses, 1, demand);
-  const { contacts } = useAddressContacts();
-  const contactLabels = useMemo(
-    () => new Map(contacts.map((contact) => [contact.address.toLowerCase(), contact.label])),
-    [contacts],
-  );
+  const contactLabels = useAddressContactLabelMap();
   const getEnsName = useCallback(
     (account: Account) => identities.get(account.address.toLowerCase())?.name ?? null,
     [identities],

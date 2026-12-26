@@ -45,6 +45,12 @@ export function RescueReview({
   // Only direct sends need source-chain contract consent. Swaps receive on the output chain.
   const step = output ? { ...reviewWithRecipient, recipient: null } : reviewWithRecipient;
   const invalid = !source || !allowed || !review.recipient;
+  const needsReview = invalid || expired;
+  const reviewAction = (
+    <Button variant="secondary" fontSize="sm" px={2} isDisabled={busy} onClick={index ? () => onDone() : onBack}>
+      {index ? (needsReview ? "View Activity" : "Stop here") : "Edit"}
+    </Button>
+  );
   return (
     <RescueDecisionScreen
       source={source}
@@ -100,7 +106,7 @@ export function RescueReview({
         />
       }
       actionNotice={
-        invalid || expired ? (
+        needsReview ? (
           <Text role="alert" fontSize="sm" color="status.warning.emphasis">
             {invalid ? "Selection changed. Review it again." : "Quotes expired. Check Activity before retrying."}
           </Text>
@@ -110,21 +116,8 @@ export function RescueReview({
           )
         )
       }
-      rejectAction={
-        !invalid &&
-        !expired && (
-          <Button variant="secondary" fontSize="sm" px={2} isDisabled={busy} onClick={index ? () => onDone() : onBack}>
-            {index ? "Stop here" : "Edit"}
-          </Button>
-        )
-      }
-      confirmAction={
-        (invalid || expired) && (
-          <Button variant="secondary" fontSize="sm" px={2} isDisabled={busy} onClick={index ? () => onDone() : onBack}>
-            {index ? "View Activity" : "Edit"}
-          </Button>
-        )
-      }
+      rejectAction={!needsReview && reviewAction}
+      confirmAction={needsReview && reviewAction}
     />
   );
 }

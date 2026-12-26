@@ -128,22 +128,3 @@ export function addBoundedTokenApproval(
     approvalAdded,
   };
 }
-
-// Compatibility exports for older tests and callers while the domain moves
-// from its original USDC-only implementation to exact catalog tokens.
-export const createUsdcApprovalCall = createTokenApprovalCall;
-export const createDummyUsdcApprovalCall = createDummyTokenApprovalCall;
-export function addBoundedUsdcApproval(
-  calls: readonly FeePaymentCall[],
-  params: {
-    usdc: Address;
-    quote: PimlicoTokenQuote;
-    estimatedUserOperation: PackedUserOperationV07;
-    currentAllowance: bigint;
-  },
-) {
-  return addBoundedTokenApproval(calls, {
-    ...params,
-    token: params.usdc,
-  });
-}

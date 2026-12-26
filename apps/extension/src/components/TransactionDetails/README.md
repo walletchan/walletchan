@@ -37,7 +37,7 @@ here and should stay organized by one user-facing responsibility per file.
 | `SwapSummary.tsx` | Render same-chain swaps as a compact action/from/to receipt ledger when bridge context is absent | None |
 | `DelegationReceipt.tsx` | Render EIP-7702 enable/revoke results with delegate and policy context | Address tools delegated to the shared labeled-address popover |
 | `Erc7715RevokeReceipt.tsx` | Render a confirmed permission revocation as the shared summary ledger rather than reusing its pre-confirmation warning card | Address and token tools delegated to shared popovers |
-| `DecodedFunctionSummary.tsx` | Render the existing calldata decoder's resolved function, contract, and optional native payment when no clear-signed summary exists | Address actions delegated to the shared labeled-address popover |
+| `../shared/DecodedFunctionSummary.tsx` | Render the existing calldata decoder's resolved function, contract, and optional native payment when no clear-signed summary exists | Address actions delegated to the shared labeled-address popover |
 | `TransactionMeta.tsx` | Render the signing identity, gas fee, sequential-batch context, and timestamp as compact post-submission metadata | None |
 | `feeDisplay.ts` | Pure ERC-20 fee amount and unresolved-state formatting | None |
 | `AdvancedDetails.tsx` | Own the single technical disclosure, scroll its heading into view on user expansion, and compose raw transaction, gas diagnostics, then the signed nonce | Scrolls the existing detail viewport only |

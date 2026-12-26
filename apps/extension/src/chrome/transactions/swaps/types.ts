@@ -27,8 +27,4 @@ export interface SwapExecutionResult {
   error?: string;
 }
 
-export interface SwapGasOverride {
-  gasLimit: string;
-  maxFeePerGas: string;
-  maxPriorityFeePerGas: string;
-}
+export type { GasOverrides as SwapGasOverride } from "../localExecution";

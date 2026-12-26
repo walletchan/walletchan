@@ -1,16 +1,13 @@
 import {
-  createPublicClient,
   decodeFunctionResult,
   encodeFunctionData,
   type Address,
   type PublicClient,
   type Hex,
 } from "viem";
-import { secureHttpTransport } from "../network/rpcClient";
 import { buildIsolatedSimulatorOverride } from "../simulation/simulatorOverride";
 import type { BatchGasCall, RawBatchGasResult } from "./types";
 
-const RPC_TIMEOUT = 15_000;
 const SIMULATE_BATCH_GAS_ABI = [
   {
     type: "function" as const,
@@ -60,15 +57,9 @@ export async function tryBatchGasInjection(
   calls: BatchGasCall[],
   fromAddress: string,
   chainId: number,
-  rpcUrl: string,
+  client: PublicClient,
 ): Promise<RawBatchGasResult[] | null> {
   try {
-    const client = createPublicClient({
-      transport: secureHttpTransport(rpcUrl, {
-        timeout: RPC_TIMEOUT,
-        retryCount: 1,
-      }, { chainId, priority: "review" }),
-    });
     const encodedCalls = calls.map((call) => ({
       to: call.to as Address,
       value:

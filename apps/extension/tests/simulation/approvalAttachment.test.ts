@@ -1,24 +1,9 @@
+import { result } from "./result";
 import assert from "node:assert/strict";
 import test from "node:test";
 
 import { attachApprovalProjection } from "../../src/chrome/simulation/approvalAttachment";
 import type { ApprovalProjection } from "../../src/chrome/simulation/approvalSimulation";
-import type { SimulationResult } from "../../src/chrome/simulation/types";
-
-function result(
-  overrides: Partial<SimulationResult> = {},
-): SimulationResult {
-  return {
-    txSuccess: true,
-    nativeChange: null,
-    tokenChanges: [],
-    approvalChanges: [],
-    approvalDetectionIncomplete: false,
-    simulationFailed: false,
-    metadataComplete: true,
-    ...overrides,
-  };
-}
 
 function projection(): ApprovalProjection {
   return {

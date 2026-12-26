@@ -2,66 +2,10 @@ import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import test from "node:test";
 
-type StorageRecord = Record<string, unknown>;
-
-function selectStorageValues(
-  storage: StorageRecord,
-  keys?: string | string[] | StorageRecord | null,
-): StorageRecord {
-  if (keys == null) return structuredClone(storage);
-  const names =
-    typeof keys === "string"
-      ? [keys]
-      : Array.isArray(keys)
-        ? keys
-        : Object.keys(keys);
-  return Object.fromEntries(
-    names.map((key) => [key, structuredClone(storage[key])]),
-  );
-}
+import { installNativeSessionStorage } from "./testStorage";
 
 test("native session upgrades remove only stale Firefox fallback secrets", async (t) => {
-  const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  const local: StorageRecord = {};
-  const sync: StorageRecord = { autoLockTimeout: 0 };
-  const session: StorageRecord = {};
-
-  const storageArea = (storage: StorageRecord) => ({
-    get(
-      keys?: string | string[] | StorageRecord | null,
-      callback?: (values: StorageRecord) => void,
-    ) {
-      const values = selectStorageValues(storage, keys);
-      if (callback) {
-        callback(values);
-        return;
-      }
-      return Promise.resolve(values);
-    },
-    async set(values: StorageRecord) {
-      Object.assign(storage, structuredClone(values));
-    },
-    async remove(keys: string | string[]) {
-      for (const key of Array.isArray(keys) ? keys : [keys]) {
-        delete storage[key];
-      }
-    },
-    async clear() {
-      for (const key of Object.keys(storage)) delete storage[key];
-    },
-  });
-
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      runtime: { lastError: undefined },
-      storage: {
-        local: storageArea(local),
-        sync: storageArea(sync),
-        session: storageArea(session),
-      },
-    },
-  });
+  const { local, sync, session, restore } = installNativeSessionStorage({ sync: { autoLockTimeout: 0 } });
 
   try {
     local.__session__encryptedSessionPassword = {
@@ -134,10 +78,6 @@ test("native session upgrades remove only stale Firefox fallback secrets", async
       assert.deepEqual(session.encryptedSessionVaultKey, currentCiphertext);
     });
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restore();
   }
 });

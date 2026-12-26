@@ -54,3 +54,5 @@ content becomes renderer-visible.
   It reuses `contenthashHistory.ts` bounded query/block-timestamp helpers and
   owns only a capped, one-minute in-memory advisory cache. The trusted-UI Send
   route returns timestamps without participating in resolution or signing.
+
+`normalizeName.ts` shares ENS and raw-address identity normalization between bookmarks and the resolution cache.

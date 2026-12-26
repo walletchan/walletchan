@@ -24,12 +24,10 @@ function MenuItem({
   icon,
   label,
   onClick,
-  hasSubmenu,
 }: {
   icon?: string;
   label: string;
   onClick?: () => void;
-  hasSubmenu?: boolean;
 }) {
   return (
     <Box
@@ -55,11 +53,6 @@ function MenuItem({
       <Text flex={1} fontWeight="bold" noOfLines={1}>
         {label}
       </Text>
-      {hasSubmenu && (
-        <Text fontSize="8px" color="inherit" flexShrink={0}>
-          ▶
-        </Text>
-      )}
     </Box>
   );
 }

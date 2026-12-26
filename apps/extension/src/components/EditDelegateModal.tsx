@@ -87,8 +87,7 @@ export default function EditDelegateModal({
   const resolvedChain = getResolvedChainById(chainId, networksInfo);
   const chainName = resolvedChain?.name || chain?.name || `Chain ${chainId}`;
 
-  useEffect(() => {
-    if (!isOpen) return;
+  const reset = () => {
     setChoice(initialChoice());
     setCustomAddress(
       currentStatus?.customDelegate ?? currentStatus?.onchainDelegate ?? "",
@@ -97,6 +96,11 @@ export default function EditDelegateModal({
     setSubmitting(false);
     setConfirmingCustom(false);
     setUnderstandText("");
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     isOpen,
@@ -197,17 +201,6 @@ export default function EditDelegateModal({
     chainId,
     currentStatus?.onchainDelegate,
   ]);
-
-  const reset = () => {
-    setChoice(initialChoice());
-    setCustomAddress(
-      currentStatus?.customDelegate ?? currentStatus?.onchainDelegate ?? "",
-    );
-    setCustomError(null);
-    setSubmitting(false);
-    setConfirmingCustom(false);
-    setUnderstandText("");
-  };
 
   const handleClose = () => {
     if (submitting) return;
@@ -322,6 +315,15 @@ export default function EditDelegateModal({
   const eip7702Disabled = account.type === "gridplus" && account.eip7702Disabled === true;
   const setDisabled = eip7702Disabled || submitting || defaultIsNoOp || customIsNoOp || probeBlocks;
 
+  const probeError = (() => {
+    if (probeState.kind === "unsupported") {
+      return "Contract does not implement ERC-7821 batch execution.";
+    }
+    if (probeState.kind === "rpcError") {
+      return `Couldn't probe contract: ${probeState.message}`;
+    }
+    return null;
+  })();
   const setDisabledReason: string | null = (() => {
     if (eip7702Disabled) return "EIP-7702 is disabled in this account’s settings.";
     if (submitting) return null;
@@ -334,26 +336,10 @@ export default function EditDelegateModal({
     if (probeState.kind === "queued" || probeState.kind === "checking") {
       return "Checking ERC-7821 support…";
     }
-    if (probeState.kind === "unsupported") {
-      return "Contract does not implement ERC-7821 batch execution.";
-    }
-    if (probeState.kind === "rpcError") {
-      return `Couldn't probe contract: ${probeState.message}`;
-    }
-    return null;
+    return probeError;
   })();
 
-  const inlineError: string | null = (() => {
-    if (customError) return customError;
-    if (choice !== "custom") return null;
-    if (probeState.kind === "unsupported") {
-      return "Contract does not implement ERC-7821 batch execution.";
-    }
-    if (probeState.kind === "rpcError") {
-      return `Couldn't probe contract: ${probeState.message}`;
-    }
-    return null;
-  })();
+  const inlineError = customError || (choice === "custom" ? probeError : null);
 
   if (!isOpen) return null;
 

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  BACKGROUND_CROSS_DAPP_BATCH_MESSAGE_TYPES,
   createBackgroundCrossDappBatchMessageRouter,
   type BackgroundCrossDappBatchDependencies,
 } from "../../src/chrome/background/crossDappBatchRouter";
@@ -46,13 +45,6 @@ function dispatch(
     assert.deepEqual(route, { handled: true, keepChannelOpen: true });
   });
 }
-
-test("cross-dapp transport declares one unique route set", () => {
-  assert.equal(
-    new Set(BACKGROUND_CROSS_DAPP_BATCH_MESSAGE_TYPES).size,
-    BACKGROUND_CROSS_DAPP_BATCH_MESSAGE_TYPES.length,
-  );
-});
 
 test("single and ERC-5792 sources acquire both source and active-batch claims", async () => {
   const claims: any[][] = [];

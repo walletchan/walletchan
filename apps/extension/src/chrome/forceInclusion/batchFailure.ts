@@ -1,4 +1,4 @@
-import { BUNDLE_STATUS, type PendingBatchTxRequest } from "../erc5792Types";
+import { BUNDLE_STATUS } from "../erc5792Types";
 import { updateBundleStatus } from "../batch/bundleStatusStorage";
 import { showNotification } from "../transactions/notification";
 import { writeResultToStorage } from "../transactions/runtime";
@@ -6,7 +6,6 @@ import { updateTxInHistory } from "../txHistoryStorage";
 
 export async function writeBatchForceInclusionFailure(
   bundleId: string,
-  _pending: PendingBatchTxRequest,
   error: string,
 ): Promise<void> {
   await updateBundleStatus(bundleId, {

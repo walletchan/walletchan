@@ -65,19 +65,11 @@ export async function decryptPrivacyCommitmentDetails(
       8_192,
     );
     if (!iv || !ciphertext) return null;
-    const header: CommitmentHeader = {
-      version: record.version,
-      id: record.id,
-      keyId: record.keyId,
-      revision: record.revision,
-      createdAt: record.createdAt,
-      updatedAt: record.updatedAt,
-    };
     const plaintext = await crypto.subtle.decrypt(
       {
         name: "AES-GCM",
         iv: iv.buffer as ArrayBuffer,
-        additionalData: aad(header).buffer as ArrayBuffer,
+        additionalData: aad(record).buffer as ArrayBuffer,
       },
       key,
       ciphertext.buffer as ArrayBuffer,

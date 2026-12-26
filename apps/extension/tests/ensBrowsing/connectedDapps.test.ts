@@ -1,3 +1,4 @@
+import { restoreChrome } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -60,11 +61,7 @@ test("browser connected dapps expose only bounded sanitized display metadata", a
     assert.equal(older.title?.length, 120);
     assert.equal("secretLikeExtraField" in older, false);
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });
 
@@ -120,11 +117,7 @@ test("top-level browser route returns the connected dapp projection", async () =
       ],
     });
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });
 
@@ -194,10 +187,6 @@ test("top-level browser disconnect revokes permission without deleting its favor
     assert.deepEqual(state.dappPermissions, {});
     assert.deepEqual(state.ensBookmarks, { "app.example/": favorite });
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });

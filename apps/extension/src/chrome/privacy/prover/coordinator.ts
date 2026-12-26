@@ -238,6 +238,29 @@ export function createPrivacyProverCoordinator(
     }
   };
 
+  function dispatchProof(
+    request:
+      | { action: "prove-commitment"; input: PrivacyCommitmentProofInput }
+      | { action: "prove-withdrawal"; input: PrivacyWithdrawalProofInput },
+  ) {
+    return enqueue(async () => {
+      const result = await executeProof(request.action, (id) => {
+        const parsed = parsePrivacyProverProofRequest({
+          version: 1,
+          id,
+          kind: "request",
+          ...request,
+        });
+        if (!parsed) throw new Error("invalid-request");
+        return parsed;
+      });
+      if (!("action" in result) || result.action !== request.action) {
+        throw new Error("invalid-result");
+      }
+      return result;
+    });
+  }
+
   return {
     computeTreeRoots(leaves) {
       return enqueue(async () => {
@@ -264,44 +287,10 @@ export function createPrivacyProverCoordinator(
       return activeSelfTest;
     },
     proveCommitment(input) {
-      return enqueue(async () => {
-        const result = await executeProof("prove-commitment", (id) => {
-          const request = {
-            version: 1 as const,
-            id,
-            kind: "request" as const,
-            action: "prove-commitment" as const,
-            input,
-          };
-          const parsed = parsePrivacyProverProofRequest(request);
-          if (!parsed) throw new Error("invalid-request");
-          return parsed;
-        });
-        if (!("action" in result) || result.action !== "prove-commitment") {
-          throw new Error("invalid-result");
-        }
-        return result;
-      });
+      return dispatchProof({ action: "prove-commitment", input });
     },
     proveWithdrawal(input) {
-      return enqueue(async () => {
-        const result = await executeProof("prove-withdrawal", (id) => {
-          const request = {
-            version: 1 as const,
-            id,
-            kind: "request" as const,
-            action: "prove-withdrawal" as const,
-            input,
-          };
-          const parsed = parsePrivacyProverProofRequest(request);
-          if (!parsed) throw new Error("invalid-request");
-          return parsed;
-        });
-        if (!("action" in result) || result.action !== "prove-withdrawal") {
-          throw new Error("invalid-result");
-        }
-        return result;
-      });
+      return dispatchProof({ action: "prove-withdrawal", input });
     },
   };
 }
@@ -400,16 +389,7 @@ export function runPrivacyProverFixedSelfTest(): Promise<PrivacyProverSelfTestSu
       "bridge-timeout",
       "bridge-failed",
       "invalid-result",
-      "artifact-load-failed",
-      "worker-launch-failed",
-      "curve-setup-failed",
-      "commitment-proof-failed",
-      "commitment-verification-failed",
-      "withdrawal-proof-failed",
-      "withdrawal-verification-failed",
-      "worker-timeout",
-      "worker-runtime-failed",
-      "worker-message-failed",
+      ...PRIVACY_PROVER_FAILURE_CODES,
     ]);
     const code =
       error instanceof Error && allowedCodes.has(error.message)

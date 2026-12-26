@@ -1,3 +1,4 @@
+import { failedEstimate } from "../gas/failedEstimate";
 import { createPublicClient } from "viem";
 import {
   FORCE_INCLUSION_CHAINS,
@@ -20,22 +21,6 @@ import {
   prepareEstimatedArbitrumMessage,
 } from "./preparation";
 
-function failedEstimate(error: string): GasEstimate {
-  return {
-    gasLimit: "0",
-    maxFeePerGas: "0",
-    maxPriorityFeePerGas: "0",
-    baseFee: "0",
-    estimatedCostWei: "0",
-    nativePriceUsd: null,
-    nativeCurrencySymbol: "ETH",
-    accountBalance: "0",
-    insufficientBalance: false,
-    estimationFailed: true,
-    estimationError: error,
-    dappProvidedGas: false,
-  };
-}
 export async function estimateArbitrumForceInclusionGas(
   tx: {
     from: string;

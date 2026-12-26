@@ -18,13 +18,11 @@ export function useTransactionNonce(
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    let cancelled = false;
     setValue("");
     setLoadError(null);
     setLoading(supported);
-    if (!supported) return () => {
-      cancelled = true;
-    };
+    if (!supported) return;
+    let cancelled = false;
 
     chrome.runtime.sendMessage(
       { type: "getTransactionNonce", txId },

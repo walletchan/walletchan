@@ -6,6 +6,9 @@ import { gridPlusSdk } from "../../src/chrome/gridplus/sdk";
 
 const makeClient = () => new Client({ name: "WalletChan", privKey: "01".repeat(32), timeout: 20, retryCount: 0, skipRetryOnWrongWallet: true });
 
+const originalFetch = globalThis.fetch;
+test.afterEach(() => { globalThis.fetch = originalFetch; });
+
 test("pinned SDK honors zero retries and proxy constants match the real package", () => {
   assert.equal(JSON.parse(makeClient().getStateData()).retryCount, 0);
   assert.equal(gridPlusSdk.signing.CURVES.SECP256K1, Constants.SIGNING.CURVES.SECP256K1);
@@ -15,9 +18,7 @@ test("pinned SDK honors zero retries and proxy constants match the real package"
   }
 });
 
-test("SDK relay egress rejects redirects/ambient credentials and oversized responses", async (t) => {
-  const original = globalThis.fetch;
-  t.after(() => { globalThis.fetch = original; });
+test("SDK relay egress rejects redirects/ambient credentials and oversized responses", async () => {
   let calls = 0;
   let cancelled = false;
   globalThis.fetch = async (_url, options) => {
@@ -37,9 +38,7 @@ test("SDK relay egress rejects redirects/ambient credentials and oversized respo
   assert.equal(cancelled, true);
 });
 
-test("SDK relay deadline covers body streaming after headers arrive", async (t) => {
-  const original = globalThis.fetch;
-  t.after(() => { globalThis.fetch = original; });
+test("SDK relay deadline covers body streaming after headers arrive", async () => {
   globalThis.fetch = async (_url, options) => new Response(new ReadableStream({ start(controller) {
     options?.signal?.addEventListener("abort", () => controller.error(new Error("body deadline")), { once: true });
   } }));
@@ -50,9 +49,7 @@ test("SDK relay deadline covers body streaming after headers arrive", async (t) 
   });
 });
 
-test("real SDK device responses expose only known failure identifiers", async t => {
-  const original = globalThis.fetch;
-  t.after(() => { globalThis.fetch = original; });
+test("real SDK device responses expose only known failure identifiers", async () => {
   for (const [status, code] of [
     [130, "busy"], [131, "timeout"], [132, "declined"], [133, "pairingFailed"], [134, "pairingDisabled"],
     [137, "timeout"], [138, "wrongWallet"], [139, "locked"], [135, null], [142, null], [255, null],
@@ -71,9 +68,7 @@ test("real SDK device responses expose only known failure identifiers", async t 
   }
 });
 
-test("network and relay failures cannot inject device messages or expose relay content", async t => {
-  const original = globalThis.fetch;
-  t.after(() => { globalThis.fetch = original; });
+test("network and relay failures cannot inject device messages or expose relay content", async () => {
   const text = "Device Locked / pairing-secret / Request declined by user";
   for (const reply of [
     async () => { throw new TypeError(text); },

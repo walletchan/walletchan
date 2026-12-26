@@ -14,7 +14,6 @@ test("ERC-7715 persistence separates types, prompts, grants, and results", async
     readChromeModule("erc7715/resultStorage.ts"),
   ]);
 
-  assert.match(facade, /Stable facade/);
   assert.doesNotMatch(facade, /chrome\.|\b(?:async )?function\b/);
   assert.doesNotMatch(types, /chrome\.|from ["'].\/(?:sessionCache|localSigner|storageLock)["']/);
   assert.doesNotMatch(pending, /masterAuthorization|localSigner|walletConnect/);

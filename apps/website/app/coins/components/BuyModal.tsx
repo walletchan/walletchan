@@ -1,5 +1,7 @@
 "use client";
 
+import { ArrowDownIcon } from "../../components/ArrowDownIcon";
+import { formatTokenUsd as formatUsd } from "../../utils/tokenDisplay";
 import { useState, useMemo, useCallback, useEffect } from "react";
 import {
   Modal,
@@ -15,7 +17,6 @@ import {
   Button,
   Box,
   Flex,
-  Icon,
   Image,
   Slider,
   SliderTrack,
@@ -38,7 +39,7 @@ import {
   DEFAULT_SLIPPAGE_BPS,
   SWAP_CHAIN_ID,
 } from "../../swap/constants";
-import { DEFAULT_SLIPPAGE_BPS as WCHAN_DEFAULT_SLIPPAGE_BPS, getAddresses, type SwapDirection } from "../../../lib/wchan-swap";
+import { DEFAULT_SLIPPAGE_BPS as WCHAN_DEFAULT_SLIPPAGE_BPS, getAddresses, type SwapDirection } from "@walletchan/wchan-swap";
 import { QuoteDisplay } from "../../swap/components/QuoteDisplay";
 import { SwapButton } from "../../swap/components/SwapButton";
 import { SlippageSettings } from "../../swap/components/SlippageSettings";
@@ -53,17 +54,6 @@ export interface BuyToken {
   symbol: string;
   imageUrl?: string;
   tokenURI?: string;
-}
-
-function ArrowDownIcon(props: React.ComponentProps<typeof Icon>) {
-  return (
-    <Icon viewBox="0 0 24 24" {...props}>
-      <path
-        fill="currentColor"
-        d="M12 4v12.17l-4.59-4.58L6 13l6 6 6-6-1.41-1.41L12 16.17V4z"
-      />
-    </Icon>
-  );
 }
 
 interface TokenURIMetadata {
@@ -146,14 +136,6 @@ function WalletDisplay({ appearance }: { appearance: BuyModalAppearance }) {
       </Text>
     </Box>
   );
-}
-
-function formatUsd(value: number): string {
-  if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(2)}M`;
-  if (value >= 1_000) return `$${(value / 1_000).toFixed(2)}K`;
-  if (value >= 0.01) return `$${value.toFixed(2)}`;
-  if (value > 0) return "<$0.01";
-  return "$0.00";
 }
 
 const ETH_PRESETS = ["1", "0.1", "0.01", "0.001"];

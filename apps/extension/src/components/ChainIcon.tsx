@@ -48,6 +48,24 @@ export default function ChainIcon({
   const fallbackBg = isDarkTheme ? "whiteAlpha.900" : meta.bg;
   const fallbackText = isDarkTheme ? "fg.inverse" : meta.text;
   const fallbackBorder = isDarkTheme ? "border.default" : meta.border;
+  const initials = (
+    <Box
+      bg={fallbackBg}
+      color={fallbackText}
+      boxSize={size}
+      display="flex"
+      alignItems="center"
+      justifyContent="center"
+      fontSize="7px"
+      fontWeight="900"
+      letterSpacing="-0.5px"
+      border="1px solid"
+      borderColor={fallbackBorder}
+      borderRadius="full"
+    >
+      {meta.fallbackText}
+    </Box>
+  );
   return (
     <Box position="relative" boxSize={size} flexShrink={0}>
       {showCustomLogoSurface && logoColorScheme && (
@@ -78,43 +96,9 @@ export default function ChainIcon({
           p={showCustomLogoSurface ? "1px" : undefined}
           borderRadius={showCustomLogoSurface || withChip ? "full" : undefined}
           objectFit="contain"
-          fallback={
-            <Box
-              bg={fallbackBg}
-              color={fallbackText}
-              boxSize={size}
-              display="flex"
-              alignItems="center"
-              justifyContent="center"
-              fontSize="7px"
-              fontWeight="900"
-              letterSpacing="-0.5px"
-              border="1px solid"
-              borderColor={fallbackBorder}
-              borderRadius="full"
-            >
-              {meta.fallbackText}
-            </Box>
-          }
+          fallback={initials}
         />
-      ) : (
-        <Box
-          bg={fallbackBg}
-          color={fallbackText}
-          boxSize={size}
-          display="flex"
-          alignItems="center"
-          justifyContent="center"
-          fontSize="7px"
-          fontWeight="900"
-          letterSpacing="-0.5px"
-          border="1px solid"
-          borderColor={fallbackBorder}
-          borderRadius="full"
-        >
-          {meta.fallbackText}
-        </Box>
-      )}
+      ) : initials}
       {meta.overlayLabel && (
         <Box
           position="absolute"

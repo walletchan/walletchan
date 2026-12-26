@@ -168,14 +168,13 @@ async function deleteTransactions(ids: string[]): Promise<void> {
   await transactionDone(transaction);
 }
 
+function isSettled(entry: StoredTransaction): boolean {
+  return entry.status === "success" || entry.status === "failed" || entry.status === "dropped";
+}
+
 async function enforceRetention(): Promise<void> {
   const transactions = await allStoredTransactions();
-  const settled = transactions.filter(
-    (entry) =>
-      entry.status === "success" ||
-      entry.status === "failed" ||
-      entry.status === "dropped",
-  );
+  const settled = transactions.filter(isSettled);
   const remove = new Set<string>();
   const groups = new Map<string, StoredTransaction[]>();
   for (const entry of settled) {
@@ -210,12 +209,7 @@ async function enforceRetention(): Promise<void> {
     );
   }
   const oldest = remaining
-    .filter(
-      (entry) =>
-        entry.status === "success" ||
-        entry.status === "failed" ||
-        entry.status === "dropped",
-    )
+    .filter(isSettled)
     .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
   const budgetRemovals: string[] = [];
   for (const entry of oldest) {
@@ -234,6 +228,13 @@ export async function putHistoryTransaction(
   await enforceRetention();
 }
 
+function projectTransaction(transaction: StoredTransaction): CompletedTransaction {
+  const result = structuredClone(transaction) as StoredTransaction;
+  delete (result as Partial<StoredTransaction>).ownerAddress;
+  delete (result as Partial<StoredTransaction>).sizeBytes;
+  return result;
+}
+
 async function hydrateTransaction(
   transaction: StoredTransaction,
 ): Promise<CompletedTransaction> {
@@ -247,9 +248,7 @@ async function hydrateTransaction(
   const transfers = await requestResult(
     store.getAll(range) as IDBRequest<StoredTransfer[]>,
   );
-  const result = structuredClone(transaction) as StoredTransaction;
-  delete (result as Partial<StoredTransaction>).ownerAddress;
-  delete (result as Partial<StoredTransaction>).sizeBytes;
+  const result = projectTransaction(transaction);
   for (const leg of ["source", "destination"] as const) {
     const header = leg === "source" ? result.assetChanges : result.destAssetChanges;
     if (!header) continue;
@@ -276,10 +275,7 @@ export async function readHistoryTransaction(
   );
   if (!stored) return null;
   if (hydrate) return hydrateTransaction(stored);
-  const compact = structuredClone(stored);
-  delete (compact as Partial<StoredTransaction>).ownerAddress;
-  delete (compact as Partial<StoredTransaction>).sizeBytes;
-  return compact;
+  return projectTransaction(stored);
 }
 
 export async function readAllHistoryTransactions(): Promise<CompletedTransaction[]> {
@@ -287,12 +283,7 @@ export async function readAllHistoryTransactions(): Promise<CompletedTransaction
   const transactions = await allStoredTransactions();
   return transactions
     .sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id))
-    .map((entry) => {
-      const compact = structuredClone(entry);
-      delete (compact as Partial<StoredTransaction>).ownerAddress;
-      delete (compact as Partial<StoredTransaction>).sizeBytes;
-      return compact;
-    });
+    .map(projectTransaction);
 }
 
 function historyIndex(store: IDBObjectStore, owner?: string, chainId?: number | null) {
@@ -361,12 +352,7 @@ export async function queryHistoryPage(options: {
     };
   });
   const hasMore = stored.length > limit;
-  const items = stored.slice(0, limit).map((entry) => {
-    const compact = structuredClone(entry);
-    delete (compact as Partial<StoredTransaction>).ownerAddress;
-    delete (compact as Partial<StoredTransaction>).sizeBytes;
-    return compact;
-  });
+  const items = stored.slice(0, limit).map(projectTransaction);
   // Older Send rows lack token hints. Read only a bounded source prefix for
   // those visible batches, without hydrating every transfer on the page.
   const missing = items.filter(tx => !tx.sendTokens && tx.assetChanges && isBatchSend(tx));

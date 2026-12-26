@@ -1,3 +1,4 @@
+import { failedEstimate } from "./failedEstimate";
 import type { Address, StateOverride } from "viem";
 import { getNativeCurrencySymbol } from "@/constants/chainRegistry";
 import { convertLegacyGasPriceToEip1559 } from "../gasFeeNormalization";
@@ -36,20 +37,7 @@ export async function estimateGas(
     getNativeCurrencySymbol(tx.chainId),
   ]);
   if (!client) {
-    return {
-      gasLimit: "0",
-      maxFeePerGas: "0",
-      maxPriorityFeePerGas: "0",
-      baseFee: "0",
-      estimatedCostWei: "0",
-      nativePriceUsd: null,
-      nativeCurrencySymbol,
-      accountBalance: "0",
-      insufficientBalance: false,
-      estimationFailed: true,
-      estimationError: "No RPC URL configured for this chain",
-      dappProvidedGas: false,
-    };
+    return failedEstimate("No RPC URL configured for this chain", nativeCurrencySymbol);
   }
 
   const from = accountAddress as Address;

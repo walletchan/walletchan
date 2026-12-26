@@ -1,5 +1,6 @@
 import { encodeAbiParameters, encodeFunctionData, getAddress, keccak256 } from "viem";
 import { bytesToHex } from "../cryptoUtils";
+import { concatHex } from "./caveatEncoding";
 import {
   ERC7710_DELEGATION_MANAGER,
   ERC7710_ROOT_AUTHORITY,
@@ -67,22 +68,7 @@ const DELEGATION_MANAGER_ABI = [
       {
         name: "_delegation",
         type: "tuple",
-        components: [
-          { name: "delegate", type: "address" },
-          { name: "delegator", type: "address" },
-          { name: "authority", type: "bytes32" },
-          {
-            name: "caveats",
-            type: "tuple[]",
-            components: [
-              { name: "enforcer", type: "address" },
-              { name: "terms", type: "bytes" },
-              { name: "args", type: "bytes" },
-            ],
-          },
-          { name: "salt", type: "uint256" },
-          { name: "signature", type: "bytes" },
-        ],
+        components: DELEGATION_CONTEXT_ABI[0].components,
       },
     ],
     outputs: [],
@@ -91,14 +77,6 @@ const DELEGATION_MANAGER_ABI = [
 
 function checksumAddress(address: Address): Address {
   return getAddress(address) as Address;
-}
-
-function stripHexPrefix(value: Hex): string {
-  return value.slice(2);
-}
-
-function concatHex(parts: Hex[]): Hex {
-  return `0x${parts.map(stripHexPrefix).join("")}` as Hex;
 }
 
 export function randomSaltHex(): Hex {

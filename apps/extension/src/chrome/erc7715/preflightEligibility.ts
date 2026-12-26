@@ -1,3 +1,4 @@
+import { isObject } from "./validationPrimitives";
 import { hasAccountTypeCapability, isEoa7702ExecutionAccount } from "../hardware/accountCapabilities";
 import { EIP_7702_DEFAULT_DELEGATE } from "@/constants/chainRegistry";
 import { getStoredResolvedChainById } from "@/lib/chains";
@@ -33,10 +34,6 @@ type NormalizedPermissionPreflight = {
   caveats: ReturnType<typeof buildErc7715PermissionCaveats>;
 };
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 export async function assertRequestExecutionPermissionsEligible(
   params: unknown[],
   account?: Account,
@@ -65,7 +62,6 @@ export async function assertRequestExecutionPermissionsEligible(
     );
   }
 
-  const delegateReads = new Map<number, Promise<Address | null>>();
   const normalizedRequests: NormalizedPermissionPreflight[] = [];
   const nowSeconds = Math.floor(Date.now() / 1000);
 
@@ -117,26 +113,17 @@ export async function assertRequestExecutionPermissionsEligible(
       throw new Error(`Chain ${chainId} has no RPC URL configured`);
     }
 
-    if (!delegateReads.has(chainId)) {
-      delegateReads.set(
-        chainId,
-        (async () => {
-          const read = await readOnchainDelegate(
-            resolvedChain.rpcUrl,
-            chainId,
-            activeAccount.address as Address,
-          );
-          if (!read.ok) {
-            throw new Error(
-              `Could not verify current account delegation: ${read.error}`,
-            );
-          }
-          return read.delegate;
-        })(),
+    const read = await readOnchainDelegate(
+      resolvedChain.rpcUrl,
+      chainId,
+      activeAccount.address as Address,
+    );
+    if (!read.ok) {
+      throw new Error(
+        `Could not verify current account delegation: ${read.error}`,
       );
     }
-
-    const delegate = await delegateReads.get(chainId);
+    const delegate = read.delegate;
     if (!delegate) {
       throw new Error(
         "Account must be delegated to WalletChan's default MetaMask DeleGator before requesting permissions",

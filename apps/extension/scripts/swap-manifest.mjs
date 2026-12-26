@@ -49,8 +49,6 @@ const chromeOnlyTrezorFiles = [
   "trezor-symbol.svg",
   "trezor-usb-permissions.html",
   "trezor-wordmark.svg",
-  "vendor/trezor/content-script.js",
-  "vendor/trezor/usb-permissions.js",
 ];
 for (const relativePath of chromeOnlyTrezorFiles) {
   rmSync(resolve(cwd(), buildDir, relativePath), { force: true });

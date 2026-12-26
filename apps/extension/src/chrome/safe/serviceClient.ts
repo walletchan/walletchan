@@ -26,7 +26,7 @@ async function request(input: {
     throw new SafeServiceError("Safe service unavailable for network", 404);
   }
   const fetchJson = async (url: string): Promise<unknown> => {
-    for (let attempt = 0; attempt < 2; attempt += 1) {
+    for (let retried = false; ; retried = true) {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
       try {
@@ -42,7 +42,7 @@ async function request(input: {
         });
         const text = await response.text();
         if (text.length > MAX_RESPONSE_CHARS) throw new Error("Safe service response is too large");
-        if (response.status === 429 && attempt === 0) {
+        if (response.status === 429 && !retried) {
           await new Promise<void>((resolve) => setTimeout(resolve, RATE_LIMIT_RETRY_MS));
           continue;
         }
@@ -62,7 +62,6 @@ async function request(input: {
         clearTimeout(timeout);
       }
     }
-    throw new SafeServiceError("Safe service rate limit exceeded", 429);
   };
 
   return fetchJson(`${service.transactionService}${serviceEndpoint(input)}`);

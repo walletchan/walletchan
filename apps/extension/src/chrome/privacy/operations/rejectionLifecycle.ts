@@ -11,14 +11,9 @@ import {
 } from "./rejectionRepository";
 import type { StoredPrivacyShieldOperationV1 } from "./types";
 
-type Dependencies = {
-  getPending: typeof getPendingTxRequests;
-  removePending: typeof removePendingTxRequest;
-  deleteRejected: typeof deleteRejectedPrivacyShieldOperation;
-  deleteRejectedBatch: typeof deleteRejectedPrivacyShieldOperations;
-};
+type Dependencies = typeof productionDependencies;
 
-const productionDependencies: Dependencies = {
+const productionDependencies = {
   getPending: getPendingTxRequests,
   removePending: removePendingTxRequest,
   deleteRejected: deleteRejectedPrivacyShieldOperation,

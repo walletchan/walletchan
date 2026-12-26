@@ -1,37 +1,10 @@
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 
 test("custom network storage rejects unsafe or malformed metadata", async () => {
-  const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  const sync: Record<string, unknown> = {
-    networksInfo: {},
-  };
-  const local: Record<string, unknown> = {};
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      storage: {
-        sync: {
-          async get(keys: string | string[]) {
-            const list = Array.isArray(keys) ? keys : [keys];
-            return Object.fromEntries(list.map((key) => [key, sync[key]]));
-          },
-          async set(values: Record<string, unknown>) {
-            Object.assign(sync, structuredClone(values));
-          },
-        },
-        local: {
-          async get(keys: string | string[]) {
-            const list = Array.isArray(keys) ? keys : [keys];
-            return Object.fromEntries(list.map((key) => [key, local[key]]));
-          },
-          async set(values: Record<string, unknown>) {
-            Object.assign(local, structuredClone(values));
-          },
-        },
-      },
-    },
-  });
+  const harness = createChromeStorageHarness({ sync: { networksInfo: {} } });
+  const { local, sync } = harness.stores;
 
   try {
     const { addNetworkIfMissing, updateNetworkEntry } = await import(
@@ -84,7 +57,6 @@ test("custom network storage rejects unsafe or malformed metadata", async () => 
         continue;
       }
       assert.equal(result.success, true);
-      if (!result.success) continue;
       const expected = explorer ? "https://custom-explorer.example" : "https://etherscan.io";
       assert.equal(getResolvedChainByName("Ethereum", result.networksInfo)?.explorer, expected);
       const rpcOnly = await updateNetworkEntry({
@@ -92,9 +64,7 @@ test("custom network storage rejects unsafe or malformed metadata", async () => 
         entry: { chainId: 1, rpcUrl: "https://another-ethereum-rpc.example" },
       });
       assert.equal(rpcOnly.success, true);
-      if (rpcOnly.success) {
-        assert.equal(getResolvedChainByName("Ethereum", rpcOnly.networksInfo)?.explorer, expected);
-      }
+      assert.equal(getResolvedChainByName("Ethereum", rpcOnly.networksInfo)?.explorer, expected);
     }
     const base = {
       chainId: 12345,
@@ -126,10 +96,8 @@ test("custom network storage rejects unsafe or malformed metadata", async () => 
       ],
     });
     assert.equal(valid.success, true);
-    if (valid.success) {
-      assert.equal(valid.networksInfo[valid.chainName].rpcUrl, "https://rpc.example");
-      assert.equal(valid.networksInfo[valid.chainName].explorer, "https://explorer.example");
-    }
+    assert.equal(valid.networksInfo[valid.chainName].rpcUrl, "https://rpc.example");
+    assert.equal(valid.networksInfo[valid.chainName].explorer, "https://explorer.example");
 
     for (const [name, rpcUrls, error] of [
       ["Unsafe saved RPC", [base.rpcUrl, "javascript:alert(1)"], /RPC URL/],
@@ -165,13 +133,11 @@ test("custom network storage rejects unsafe or malformed metadata", async () => 
       ],
     });
     assert.equal(switched.success, true);
-    if (switched.success) {
-      assert.equal(
-        switched.networksInfo[switched.chainName].rpcUrl,
-        "https://backup-rpc.example",
-      );
-      assert.equal("rpcUrls" in switched.networksInfo[switched.chainName], false);
-    }
+    assert.equal(
+      switched.networksInfo[switched.chainName].rpcUrl,
+      "https://backup-rpc.example",
+    );
+    assert.equal("rpcUrls" in switched.networksInfo[switched.chainName], false);
     assert.deepEqual(
       (
         local.networkRpcUrls as Record<
@@ -282,7 +248,6 @@ test("custom network storage rejects unsafe or malformed metadata", async () => 
         requestOrigin: "https://app.example",
       });
       assert.equal(result.success, true, accountType);
-      if (!result.success) continue;
       const saved = result.networksInfo[result.chainName];
       assert.equal(saved.hidden, undefined, accountType);
       assert.equal(saved.rpcUrl, requestedRpc, accountType);
@@ -315,14 +280,12 @@ test("custom network storage rejects unsafe or malformed metadata", async () => 
       requestOrigin: "https://app.example",
     });
     assert.equal(bankrResult.success, true);
-    if (bankrResult.success) {
-      assert.equal(bankrResult.shouldSwitch, false);
-      assert.equal(
-        bankrResult.networksInfo[bankrResult.chainName].hidden,
-        undefined,
-      );
-      assert.notEqual(sync.chainName, bankrResult.chainName);
-    }
+    assert.equal(bankrResult.shouldSwitch, false);
+    assert.equal(
+      bankrResult.networksInfo[bankrResult.chainName].hidden,
+      undefined,
+    );
+    assert.notEqual(sync.chainName, bankrResult.chainName);
 
     const blockedPrivatePromotion = await approveDappNetworkRequest({
       chainName: "Linea Sepolia",
@@ -368,16 +331,10 @@ test("custom network storage rejects unsafe or malformed metadata", async () => 
       requestOrigin: "https://app.example",
     });
     assert.equal(dappAdded.success, true);
-    if (dappAdded.success) {
-      assert.equal(dappAdded.existed, undefined);
-      assert.equal(dappAdded.networksInfo[dappAdded.chainName].isCustom, true);
-      assert.equal(dappAdded.shouldSwitch, true);
-    }
+    assert.equal(dappAdded.existed, undefined);
+    assert.equal(dappAdded.networksInfo[dappAdded.chainName].isCustom, true);
+    assert.equal(dappAdded.shouldSwitch, true);
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    harness.restore();
   }
 });

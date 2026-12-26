@@ -1,13 +1,5 @@
 /**
  * ClearSigningView — renders an ERC-7730 descriptor for a tx or EIP-712 message.
- *
- * Mounts in:
- *   - TransactionConfirmation.tsx          (kind="calldata")
- *   - BatchTransactionConfirmation.tsx     (kind="calldata", per call)
- *   - SignatureRequestConfirmation.tsx     (kind="eip712")
- *
- * Returns `null` until a descriptor is resolved and a format matches. Callers
- * pass an `onResolved` callback so they can collapse the raw decoder beneath.
  */
 
 import {

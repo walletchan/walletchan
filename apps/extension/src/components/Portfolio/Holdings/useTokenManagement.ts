@@ -60,7 +60,7 @@ export function useTokenManagement({
         previous - Math.max(0, tokenToHide.valueUsd || 0),
       );
       setTokenToHide(null);
-      await loadPortfolio(true, { forceSnapshot: true });
+      await loadPortfolio({ forceSnapshot: true });
     } finally {
       setHidingToken(false);
     }

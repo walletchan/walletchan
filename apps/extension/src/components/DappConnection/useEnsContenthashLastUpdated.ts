@@ -17,13 +17,11 @@ export function useEnsContenthashLastUpdated(
   }>({ ensName: null, value: { status: "idle", updatedAt: null } });
 
   useEffect(() => {
-    let active = true;
     if (!enabled || !ensName) {
       setState({ ensName: null, value: { status: "idle", updatedAt: null } });
-      return () => {
-        active = false;
-      };
+      return;
     }
+    let active = true;
     setState({ ensName, value: { status: "loading", updatedAt: null } });
 
     chrome.runtime

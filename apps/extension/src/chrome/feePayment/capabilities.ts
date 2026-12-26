@@ -85,8 +85,6 @@ export function evaluateTokenFeePaymentEligibility(input: {
   };
 }
 
-export const evaluateUsdcFeePaymentEligibility = evaluateTokenFeePaymentEligibility;
-
 export function buildFeePaymentTokenOptions(input: {
   feeTokens: readonly PimlicoFeeToken[];
   balances: readonly (bigint | undefined)[];

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 import { syncTokens } from "../../src/components/Rescue/useInventoryBalances";
 import { addCustomToken } from "../../src/chrome/customTokenStorage";
 import { loadPortfolioTokenCatalog } from "../../src/chrome/portfolio/tokenCatalog";
@@ -9,22 +10,11 @@ test("rescue groups custom, unpriced and hidden assets by chain without changing
   const owner = "0x" + "ab".repeat(20);
   const contractAddress = "0x" + "cd".repeat(20);
   const custom = "0x" + "ef".repeat(20);
-  const store: Record<string, unknown> = { hiddenPortfolioTokens: [{ contractAddress, chainId: 1 }] };
-  const previous = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      runtime: { sendMessage: async () => [] },
-      storage: {
-        local: { get: async () => store, set: async (updates: object) => Object.assign(store, updates) },
-        sync: { get: async () => ({}) },
-      },
-    },
+  const harness = createChromeStorageHarness({
+    local: { hiddenPortfolioTokens: [{ contractAddress, chainId: 1 }] },
   });
-  t.after(() => {
-    if (previous) Object.defineProperty(globalThis, "chrome", previous);
-    else Reflect.deleteProperty(globalThis, "chrome");
-  });
+  t.after(harness.restore);
+  t.mock.method(chrome.runtime, "sendMessage", async () => []);
   const metadata = { symbol: "COIN", decimals: 18, name: "Coin" };
   t.mock.method(globalThis, "fetch", async () =>
     Response.json({

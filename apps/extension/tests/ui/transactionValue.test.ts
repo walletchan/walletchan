@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  formatNativeValueCompact,
-  parseTransactionValueWei,
-} from "../../src/components/TransactionConfirmation/transactionValue";
+import { formatNativeValueCompact } from "../../src/lib/nativeValueFormat";
+import { parseTransactionValueWei } from "../../src/components/TransactionConfirmation/transactionValue";
 
 test("transaction value parsing accepts decimal and hexadecimal quantities", () => {
   assert.deepEqual(parseTransactionValueWei("1000000000000000000"), {

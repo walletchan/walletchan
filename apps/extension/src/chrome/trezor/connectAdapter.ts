@@ -15,6 +15,7 @@ import {
   type TrezorConnectedDevice,
   type TrezorMessageSignature,
   type TrezorSignedTransaction,
+  type TrezorSignerStatus,
   type TrezorTransaction,
   type TrezorTypedDataSignature,
 } from "./types";
@@ -35,13 +36,7 @@ import {
 } from "./connectValidation";
 
 export type TrezorDispatchStatus = (
-  status:
-    | "connecting"
-    | "selecting-device"
-    | "awaiting-confirmation"
-    | "scanning"
-    | "signing"
-    | "success",
+  status: Exclude<TrezorSignerStatus, "error">,
 ) => void;
 
 const TREZOR_MANIFEST = {

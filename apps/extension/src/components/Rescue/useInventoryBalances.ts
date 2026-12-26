@@ -115,8 +115,7 @@ export function useInventoryBalances(inventories: Inventories, setInventories: U
     // Multicall native and ERC-20 balances together per chain. Prioritize
     // chains with custom tokens so slow unrelated RPCs don't delay them.
     const priority = new Set(batch.filter((t) => t.contractAddress !== "native").map((t) => t.chainId));
-    async function refresh() {
-      if (!owner) return;
+    const refresh = async () => {
       for (const urgent of [true, false]) {
         const chunk = batch.filter((t) => priority.has(t.chainId) === urgent && active.get(tokenKey(t)) === needed.get(tokenKey(t)));
         if (!chunk.length) continue;
@@ -149,7 +148,7 @@ export function useInventoryBalances(inventories: Inventories, setInventories: U
           return result;
         });
       }
-    }
+    };
     void refresh().catch(() => {
       if (active.size) setError(true);
     });

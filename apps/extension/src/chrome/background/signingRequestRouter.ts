@@ -6,6 +6,7 @@
  * persistence, signing, and publication remain injected dependencies.
  */
 
+import { errorMessage } from "./routerResponses";
 import type * as PendingRequestResolutionModule from "../requests/pendingRequestResolution";
 import type { ProviderRequestSurfaceType } from "../windowing/providerRequestSurface";
 
@@ -75,10 +76,6 @@ const HANDLED_SYNC: BackgroundSigningRequestRouteResult = {
   handled: true,
   keepChannelOpen: false,
 };
-
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
 
 export function createBackgroundSigningRequestMessageRouter(
   dependencies: Dependencies,

@@ -23,23 +23,12 @@ import {
   isChainLive,
   DEFAULT_SLIPPAGE_BPS,
   SLIPPAGE_PRESETS,
-} from "../../../lib/wchan-swap";
+} from "@walletchan/wchan-swap";
 import { useSwapQuote } from "../hooks/useSwapQuote";
 import { SwapButton } from "./SwapButton";
 import { SlippageSettings } from "../../swap/components/SlippageSettings";
 
 const CHAIN_ID = base.id;
-
-function ArrowDownIcon(props: React.ComponentProps<typeof Icon>) {
-  return (
-    <Icon viewBox="0 0 24 24" {...props}>
-      <path
-        fill="currentColor"
-        d="M12 4v12.17l-4.59-4.58L6 13l6 6 6-6-1.41-1.41L12 16.17V4z"
-      />
-    </Icon>
-  );
-}
 
 function SwapArrowIcon(props: React.ComponentProps<typeof Icon>) {
   return (
@@ -75,14 +64,12 @@ export function SwapCard() {
   const live = isChainLive(CHAIN_ID);
   const addrs = getAddresses(CHAIN_ID);
 
-  // ETH balance
   const { data: ethBalance, refetch: refetchEthBalance } = useBalance({
     address,
     chainId: CHAIN_ID,
     query: { enabled: !!address },
   });
 
-  // WCHAN balance
   const { data: wchanBalance, refetch: refetchWchanBalance } = useReadContract({
     address: addrs.wchan,
     abi: erc20Abi,

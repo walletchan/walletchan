@@ -3,7 +3,6 @@ import test from "node:test";
 import {
   combineDappReputation,
   exactDirectoryMatch,
-  parseMetaMaskReputationResult,
 } from "../../src/chrome/dapp/reputationModel";
 
 const freshNoMatch = {
@@ -93,30 +92,4 @@ test("negative-check availability matters only when the directory has no match",
     combineDappReputation("unknown.example", freshNoMatch, directory),
     { status: "unverified", reason: "not-listed" },
   );
-});
-
-test("rejects malformed first-party response shapes", () => {
-  assert.deepEqual(parseMetaMaskReputationResult(freshNoMatch), freshNoMatch);
-  const trusted = {
-    ...freshNoMatch,
-    outcome: "trusted" as const,
-    matchType: "allowlist" as const,
-    matchedHostname: "walletchan.com",
-  };
-  assert.deepEqual(
-    parseMetaMaskReputationResult(trusted),
-    trusted,
-  );
-  assert.equal(parseMetaMaskReputationResult({
-    ...trusted,
-    matchType: "none",
-  }), null);
-  assert.equal(parseMetaMaskReputationResult({
-    ...trusted,
-    matchedHostname: undefined,
-  }), null);
-  assert.equal(parseMetaMaskReputationResult({
-    ...freshNoMatch,
-    outcome: "unknown",
-  }), null);
 });

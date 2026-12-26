@@ -17,7 +17,7 @@ export function HoldingsModals({
       <EditCustomTokenModal
         isOpen={management.editModal.isOpen}
         onClose={management.editModal.onClose}
-        onUpdated={() => loadPortfolio(true, { forceSnapshot: true })}
+        onUpdated={() => loadPortfolio({ forceSnapshot: true })}
         token={management.editingToken}
       />
       <HideTokenModal

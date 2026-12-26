@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, memo } from "react";
+import { useState, useEffect, memo } from "react";
 import {
   Box,
   VStack,
@@ -32,13 +32,7 @@ interface CalldataDecoderProps {
   defaultCollapsed?: boolean;
   /** Keeps an expanded decoder dismissible; defaults to `defaultCollapsed`. */
   collapsible?: boolean;
-  /**
-   * Drop the card drop-shadow. The default `boxShadow="card"` is calibrated
-   * to lift the decoder off a flat page background; when the decoder is
-   * embedded inside another raised card (e.g. as the nested-calldata
-   * fallback inside `ClearSigningView`), the shadow stacks visibly and the
-   * decoder reads as floating mid-card. Set this in those nested contexts.
-   */
+  /** Blend into the surrounding card without a separate border or background. */
   flat?: boolean;
 }
 /**
@@ -141,7 +135,6 @@ function CalldataDecoder({ calldata, to, chainId, onFunctionName, defaultCollaps
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<"decoded" | "raw">("raw");
   const [expanded, setExpanded] = useState(!defaultCollapsed);
-  const localResultRef = useRef<DecodeRecursiveResult>(null);
 
   useEffect(() => {
     if (!calldata || calldata === "0x") {
@@ -161,7 +154,6 @@ function CalldataDecoder({ calldata, to, chainId, onFunctionName, defaultCollaps
         if (cancelled) return;
 
         if (localDecoded && localDecoded.functionName) {
-          localResultRef.current = localDecoded;
           setResult(localDecoded);
           setTab("decoded");
           setLoading(false);
@@ -176,7 +168,7 @@ function CalldataDecoder({ calldata, to, chainId, onFunctionName, defaultCollaps
 
             if (cancelled) return;
 
-            if (isAbiDecodeBetter(localResultRef.current, abiDecoded)) {
+            if (isAbiDecodeBetter(localDecoded, abiDecoded)) {
               setResult(abiDecoded);
             }
           } catch {

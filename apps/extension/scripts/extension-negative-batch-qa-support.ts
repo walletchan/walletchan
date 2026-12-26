@@ -161,12 +161,9 @@ export async function closeWalletProfile(profile: WalletProfile): Promise<void> 
   await rm(profile.profileDir, { recursive: true, force: true });
 }
 
-export async function waitForProvider(dapp: Page): Promise<void> {
-  await dapp.waitForFunction(() => (window as any).__walletQa?.provider, undefined, { timeout: 15_000 });
-}
-
 export async function waitForPopup(
   context: BrowserContext, extensionId: string, ignored: Set<Page>,
+  timeoutMessage = "Extension review popup did not open",
 ): Promise<Page> {
   const prefix = `chrome-extension://${extensionId}/index.html`;
   const started = Date.now();
@@ -175,7 +172,7 @@ export async function waitForPopup(
     if (popup) { await popup.waitForLoadState("domcontentloaded"); return popup; }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  throw new Error("Extension review popup did not open");
+  throw new Error(timeoutMessage);
 }
 
 export async function reopenPopup(profile: WalletProfile): Promise<Page> {

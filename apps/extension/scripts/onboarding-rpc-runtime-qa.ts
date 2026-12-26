@@ -207,8 +207,6 @@ try {
     await context.close();
     contexts.splice(contexts.indexOf(context), 1);
   }
-  await writeFile(path.join(output, "network.json"), JSON.stringify({ captures, defaultAttempts }, null, 2));
-  console.log(JSON.stringify({ success: true, wallets: ["privateKey", "seedImport", "seedCreate"], rpcRequests: captures.length, defaultEthereumRequests: defaultAttempts.length, output }));
 } finally {
   await mkdir(output, { recursive: true });
   await writeFile(path.join(output, "network.json"), JSON.stringify({ captures, defaultAttempts }, null, 2));
@@ -217,3 +215,5 @@ try {
   if (proxy.listening) await new Promise<void>((resolve) => proxy.close(() => resolve()));
   await Promise.all(profiles.map((profile) => rm(profile, { recursive: true, force: true })));
 }
+
+console.log(JSON.stringify({ success: true, wallets: ["privateKey", "seedImport", "seedCreate"], rpcRequests: captures.length, defaultEthereumRequests: defaultAttempts.length, output }));

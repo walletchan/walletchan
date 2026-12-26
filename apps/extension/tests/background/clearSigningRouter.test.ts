@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  BACKGROUND_CLEAR_SIGNING_MESSAGE_TYPES,
   createBackgroundClearSigningMessageRouter,
   type BackgroundClearSigningDependencies,
 } from "../../src/chrome/background/clearSigningRouter";
@@ -21,10 +20,6 @@ function dispatch(
 }
 
 test("clear-signing transport preserves payloads, defaults, and boolean coercion", async () => {
-  assert.equal(
-    new Set(BACKGROUND_CLEAR_SIGNING_MESSAGE_TYPES).size,
-    BACKGROUND_CLEAR_SIGNING_MESSAGE_TYPES.length,
-  );
   let descriptorMessage: unknown;
   let enabledValue: unknown;
   const dependencies: BackgroundClearSigningDependencies = {

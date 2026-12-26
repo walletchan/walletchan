@@ -1,5 +1,6 @@
 /** Focused transport for EIP-3085 prompts and connected-site chain notices. */
 
+import { errorMessage } from "./routerResponses";
 import type * as AccountStorage from "../accountStorage";
 import type * as DappRequestPolicy from "../dapp/requestPolicy";
 import type * as MetadataPromptLifecycle from "../requests/pendingMetadataPromptLifecycle";
@@ -55,10 +56,6 @@ const HANDLED_SYNC: BackgroundChainPromptRouteResult = {
   handled: true,
   keepChannelOpen: false,
 };
-
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
 
 export function createBackgroundChainPromptMessageRouter(
   dependencies: Dependencies,

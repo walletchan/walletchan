@@ -1,29 +1,5 @@
-/**
- * Inline one-liner summary for a transaction call — used in batch confirmation
- * `CallCard` headers so each row reads
- *   "Send 100 USDC to vitalik.eth"            (ERC-20 transfer)
- *   "Send 0.1 ETH to vitalik.eth"             (native transfer)
- *   "Approve unlimited USDC to uniswap-router"
- *   "Revoke USDC approval from uniswap-router"   (approve(spender, 0))
- * instead of just "transfer" / "approve" / "Native Transfer".
- *
- * Handles two ERC-20 selectors today plus the empty-calldata + value > 0
- * native-send shape. Extend `decodeCall` to add more selectors. The renderer
- * in `BatchTransactionConfirmation` consumes a single shape regardless of
- * mode — only `prefix` and `logoUrl` differ.
- *
- * Returns `null` when the call isn't a recognized send/approve/revoke.
- * Otherwise the result progressively enhances as token metadata and the
- * counterparty name resolve:
- *
- *   1. "Send tokens to 0xabcd…0123"     (decoded, awaiting token info / name)
- *   2. "Send 100 USDC to 0xabcd…0123"   (have token info, no name yet)
- *   3. "Send 100 USDC to vitalik.eth"   (have token info + name)
- *
- * The summary purposefully mirrors the field set rendered by the built-in
- * ERC-20 descriptors (`Amount` + `Recipient`/`Spender`) so the inline label
- * and the full descriptor card stay in lockstep.
- */
+// Mirror the descriptor fields as token metadata and names resolve.
+// Unrecognized calls have no inline summary.
 
 import { useEffect, useMemo, useState } from "react";
 import { decodeFunctionData, parseAbiItem } from "viem";
@@ -83,31 +59,15 @@ function decodeCall(
   if (data && data.startsWith("0x") && data.length >= 10) {
     const selector = data.slice(0, 10).toLowerCase();
     try {
-      if (selector === TRANSFER_SELECTOR) {
+      if (selector === TRANSFER_SELECTOR || selector === APPROVE_SELECTOR) {
         const { args } = decodeFunctionData({
-          abi: [TRANSFER_ABI],
-          data: data as `0x${string}`,
-        });
-        if (!args || args.length < 2) return null;
-        return {
-          mode: "send",
-          counterparty: String(args[0]),
-          amount: BigInt(args[1] as bigint | string | number),
-          isNative: false,
-        };
-      }
-      if (selector === APPROVE_SELECTOR) {
-        const { args } = decodeFunctionData({
-          abi: [APPROVE_ABI],
+          abi: [TRANSFER_ABI, APPROVE_ABI],
           data: data as `0x${string}`,
         });
         if (!args || args.length < 2) return null;
         const amount = BigInt(args[1] as bigint | string | number);
         return {
-          // approve(spender, 0) strips an existing allowance — read as
-          // "Revoke" so the summary reads "Revoke USDC approval from X"
-          // instead of "Approve 0 USDC to X".
-          mode: amount === 0n ? "revoke" : "approve",
+          mode: selector === TRANSFER_SELECTOR ? "send" : amount === 0n ? "revoke" : "approve",
           counterparty: String(args[0]),
           amount,
           isNative: false,
@@ -220,54 +180,26 @@ export function useErc20InlineSummary(
     [chainId, networksInfo],
   );
 
-  // Token metadata + logo goes through the same resolver as tx history,
-  // clear-signing, portfolio stubs, and swap surfaces. That resolver fans in
-  // onchain ERC-20 metadata, swap/Bungee token lists, watched custom tokens,
-  // and hardcoded logo fallbacks, then warms the shared image-byte cache.
-  // Native sends short-circuit the whole fetch and read symbol/decimals out
-  // of the chain registry instead; no token logo (parity with the activity
-  // tab's native-send rendering — chain icon already lives on the row's
-  // outer container).
+  // Custom networks supply symbol and decimals. Use the registry icon for
+  // consistency with the asset changes panel.
+  const nativeInfo = useMemo<TokenInfo | null>(() => {
+    if (!decoded?.isNative) return null;
+    const native = resolvedChain?.nativeCurrency;
+    const builtin = getNativeCurrency(chainId);
+    return {
+      symbol: native?.symbol || builtin.symbol,
+      decimals: typeof native?.decimals === "number" ? native.decimals : builtin.decimals,
+      logoUrl: builtin.icon || undefined,
+    };
+  }, [decoded, resolvedChain, chainId]);
   const [tokenInfo, setTokenInfo] = useState<TokenInfo | null>(() => {
-    if (!decoded) return null;
-    if (decoded.isNative) {
-      const native = resolvedChain?.nativeCurrency;
-      const builtin = getNativeCurrency(chainId);
-      return {
-        symbol: native?.symbol || builtin.symbol,
-        decimals:
-          typeof native?.decimals === "number"
-            ? native.decimals
-            : builtin.decimals,
-        logoUrl: builtin.icon || undefined,
-      };
-    }
+    if (!decoded || decoded.isNative) return nativeInfo;
     if (!to || !/^0x[a-fA-F0-9]{40}$/.test(to)) return null;
     return toTokenInfo(getCachedTokenMetadataSync(chainId, to));
   });
   useEffect(() => {
-    if (!decoded) {
-      setTokenInfo(null);
-      return;
-    }
-
-    if (decoded.isNative) {
-      // Symbol/decimals: prefer the React-resolved network (handles user-added
-      //   custom networks), fall back to the built-in registry, and finally
-      //   to the canonical ETH defaults from txSimulation.
-      // Logo: reuse the same lookup `AssetChangesDisplay` consumes (built off
-      //   CHAIN_REGISTRY) so the inline batch row's icon matches the
-      //   simulation panel on the same screen — ETH → ethereum.svg on all
-      //   ETH-native chains, otherwise the chain's own icon (Polygon → POL,
-      //   BNB Chain → BNB, etc.).
-      const native = resolvedChain?.nativeCurrency;
-      const builtin = getNativeCurrency(chainId);
-      const symbol = native?.symbol || builtin.symbol;
-      const decimals =
-        typeof native?.decimals === "number"
-          ? native.decimals
-          : builtin.decimals;
-      setTokenInfo({ symbol, decimals, logoUrl: builtin.icon || undefined });
+    if (!decoded || decoded.isNative) {
+      setTokenInfo(nativeInfo);
       return;
     }
 
@@ -299,7 +231,7 @@ export function useErc20InlineSummary(
     return () => {
       cancelled = true;
     };
-  }, [decoded, to, chainId, resolvedChain]);
+  }, [decoded, to, chainId, nativeInfo]);
 
   // Image-bytes cache for the token logo — same chrome.storage data-URL cache
   // used by ENS avatars and every other token icon in the UI.

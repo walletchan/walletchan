@@ -11,7 +11,7 @@ import {
   shouldUseSidePanelForRequest,
 } from "../../src/chrome/windowing/modePolicy";
 
-test("browser capability policy accepts Chrome and Brave but rejects partial APIs and Firefox", () => {
+test("browser capability policy accepts complete sidePanel APIs but rejects partial APIs and Firefox", () => {
   const sidePanel = {
     setPanelBehavior: async () => {},
     open: async () => {},
@@ -19,13 +19,7 @@ test("browser capability policy accepts Chrome and Brave but rejects partial API
 
   assert.equal(popupPathForBrowser({ sidePanel } as any), "popup-init.html");
   assert.equal(popupPathForBrowser(undefined), "");
-  for (const browser of ["Chrome", "Brave"]) {
-    assert.equal(
-      detectSidePanelSupport({ sidePanel } as any),
-      true,
-      `${browser} should use its complete sidePanel API`,
-    );
-  }
+  assert.equal(detectSidePanelSupport({ sidePanel } as any), true);
   assert.equal(
     detectSidePanelSupport({
       sidePanel: { setPanelBehavior: async () => {} },

@@ -36,6 +36,7 @@ import {
   handleInitiateErc7715PermissionRevoke,
   isErc7715PermissionMethod,
 } from "../../erc7715PermissionHandlers";
+import { estimateForceInclusionGas } from "../../forceInclusion/single";
 import { handleSplitBatchIntoIndividualTxs } from "../../forceInclusion/splitBatchSequencer";
 import { estimateGas } from "../../gasEstimation";
 import { getPendingErc7715PermissionRequests } from "../../pendingErc7715PermissionStorage";
@@ -124,12 +125,7 @@ export function composeAdvancedRoutes(
   const routeBackgroundGasSimulationMessage =
     createBackgroundGasSimulationMessageRouter({
       estimateGas,
-      estimateForceInclusionGas: async (tx, accountAddress) => {
-        const { estimateForceInclusionGas } = await import(
-          "../../forceInclusion/single"
-        );
-        return estimateForceInclusionGas(tx, accountAddress);
-      },
+      estimateForceInclusionGas,
       estimateBatchGasSequential,
       simulateAssetChanges,
       simulateBatchAssetChanges,

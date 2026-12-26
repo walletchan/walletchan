@@ -1,4 +1,4 @@
-import { providerRequestId, providerOrigin } from "./transport";
+import { providerTransaction, post, providerRequestId, providerOrigin } from "./transport";
 import type { NetworksInfo } from "@/types";
 import { waitForStorageResult } from "../../storageResultWaiter";
 import { validateProviderChainBoundary } from "../chainBoundary";
@@ -8,8 +8,29 @@ import {
   pageFaviconUrl,
 } from "./bridgeState";
 
-function post(type: string, msg: Record<string, unknown>): void {
-  window.postMessage({ type, msg }, "*");
+function forwardResult(
+  id: unknown,
+  key: string,
+  type: "sendTransactionResult" | "signatureRequestResult" | "watchAssetResult",
+): void {
+  waitForStorageResult<{
+    success: boolean;
+    txHash?: string;
+    signature?: string;
+    error?: string;
+    code?: number;
+  }>(key, null)
+    .then((result) =>
+      post(type, {
+        id,
+        success: result.success,
+        ...(type === "sendTransactionResult" ? { txHash: result.txHash } : {}),
+        ...(type === "signatureRequestResult" ? { signature: result.signature } : {}),
+        error: result.error,
+        code: result.code,
+      }),
+    )
+    .catch((error) => post(type, { id, success: false, error: error.message }));
 }
 
 async function chainPin(
@@ -22,18 +43,8 @@ async function chainPin(
 }
 
 async function handleSendTransaction(msg: any): Promise<void> {
-  const {
-    id,
-    from,
-    to,
-    data,
-    value,
-    chainId,
-    gas,
-    gasPrice,
-    maxFeePerGas,
-    maxPriorityFeePerGas,
-  } = msg;
+  const { id, chainId } = msg;
+  const tx = providerTransaction(msg);
   const boundary = await chainPin(chainId);
   if (!boundary.valid) {
     post("sendTransactionResult", {
@@ -45,45 +56,11 @@ async function handleSendTransaction(msg: any): Promise<void> {
     return;
   }
   const txId = providerRequestId();
-  waitForStorageResult<{
-    success: boolean;
-    txHash?: string;
-    error?: string;
-    code?: number;
-  }>(
-    `txResult:${txId}`,
-    null,
-  )
-    .then((result) =>
-      post("sendTransactionResult", {
-        id,
-        success: result.success,
-        txHash: result.txHash,
-        error: result.error,
-        code: result.code,
-      }),
-    )
-    .catch((error) =>
-      post("sendTransactionResult", {
-        id,
-        success: false,
-        error: error.message,
-      }),
-    );
+  forwardResult(id, `txResult:${txId}`, "sendTransactionResult");
   chrome.runtime.sendMessage({
     type: "sendTransaction",
     txId,
-    tx: {
-      from,
-      to,
-      data,
-      value,
-      chainId: boundary.chainId,
-      ...(gas ? { gas } : {}),
-      ...(gasPrice ? { gasPrice } : {}),
-      ...(maxFeePerGas ? { maxFeePerGas } : {}),
-      ...(maxPriorityFeePerGas ? { maxPriorityFeePerGas } : {}),
-    },
+    tx: { ...tx, chainId: boundary.chainId },
     providerChainId: boundary.chainId,
     origin: providerOrigin(),
     favicon: pageFaviconUrl(),
@@ -103,31 +80,7 @@ async function handleSignature(msg: any): Promise<void> {
     return;
   }
   const sigId = providerRequestId();
-  waitForStorageResult<{
-    success: boolean;
-    signature?: string;
-    error?: string;
-    code?: number;
-  }>(
-    `sigResult:${sigId}`,
-    null,
-  )
-    .then((result) =>
-      post("signatureRequestResult", {
-        id,
-        success: result.success,
-        signature: result.signature,
-        error: result.error,
-        code: result.code,
-      }),
-    )
-    .catch((error) =>
-      post("signatureRequestResult", {
-        id,
-        success: false,
-        error: error.message,
-      }),
-    );
+  forwardResult(id, `sigResult:${sigId}`, "signatureRequestResult");
   chrome.runtime.sendMessage({
     type: "signatureRequest",
     sigId,
@@ -151,25 +104,7 @@ async function handleWatchAsset(msg: any): Promise<void> {
     return;
   }
   const watchAssetId = providerRequestId();
-  waitForStorageResult<{ success: boolean; error?: string; code?: number }>(
-    `watchAssetResult:${watchAssetId}`,
-    null,
-  )
-    .then((result) =>
-      post("watchAssetResult", {
-        id,
-        success: result.success,
-        error: result.error,
-        code: result.code,
-      }),
-    )
-    .catch((error) =>
-      post("watchAssetResult", {
-        id,
-        success: false,
-        error: error.message,
-      }),
-    );
+  forwardResult(id, `watchAssetResult:${watchAssetId}`, "watchAssetResult");
   chrome.runtime.sendMessage({
     type: "watchAsset",
     watchAssetId,

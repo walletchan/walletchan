@@ -11,7 +11,7 @@ import {
   VStack,
 } from "@chakra-ui/react";
 import { ExternalLink } from "lucide-react";
-import { VerifiedBadge } from "../components/ui/TweetCard";
+import { VerifiedBadge, XIcon } from "../components/ui/TweetCard";
 import { getTweetId } from "../data/tweets";
 import { palette } from "./design";
 
@@ -104,20 +104,6 @@ const testimonials: Testimonial[] = [
     desktopSpan: 3,
   },
 ];
-
-function XIcon({ size = 18 }: { size?: number }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width={size}
-      height={size}
-      fill="currentColor"
-      aria-hidden="true"
-    >
-      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-    </svg>
-  );
-}
 
 function renderTweetText(text: string) {
   return text.split(/(@[A-Za-z0-9_]+)/g).map((part, index) => {
@@ -256,7 +242,7 @@ function TestimonialCard({
           _hover={{ color: palette.white }}
           _focusVisible={{ boxShadow: `0 0 0 3px ${palette.blue}` }}
         >
-          <XIcon />
+          <XIcon size={18} ariaHidden />
         </Link>
       </HStack>
 

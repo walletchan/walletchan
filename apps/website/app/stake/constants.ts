@@ -11,5 +11,4 @@ const drip = DRIP_ADDRESSES[STAKE_CHAIN_ID];
 export const WCHAN_VAULT_ADDR = drip.wchanVault as `0x${string}`;
 export const WCHAN_TOKEN_ADDR = drip.wchan as `0x${string}`;
 export const OLD_VAULT_ADDR = migrate.oldVault as `0x${string}`;
-export const OLD_TOKEN_ADDR = migrate.oldToken as `0x${string}`;
 export const MIGRATE_ZAP_ADDR = migrate.migrateZap as `0x${string}`;

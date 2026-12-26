@@ -236,7 +236,7 @@ export function BunkerTransactionConfirmation({ account, view, operation, onBack
       {selfPaid && feeToken === "native" && review?.feePayment?.sufficientBalance === false && <Text role="alert" color="status.error.emphasis" fontSize="xs">Insufficient {view.nativeCurrencySymbol} balance for the maximum gas charge. Choose another gas token.</Text>}
       {preparing && !rejecting && <GasFeeLoading />}
       {!selfPaid && (gas ?? review?.gas) && <Box display={preparing && !rejecting ? "none" : undefined}>
-        <BunkerGasFields symbol={view.nativeCurrencySymbol} nativePriceUsd={nativePriceUsd} compact key={`${operation.id}:${payer}`} value={(gas ?? review?.gas)!} onChange={(next) => { setGas(next); setReview(null); }} disabled={busy} />
+        <BunkerGasFields symbol={view.nativeCurrencySymbol} nativePriceUsd={nativePriceUsd} key={`${operation.id}:${payer}`} value={(gas ?? review?.gas)!} onChange={(next) => { setGas(next); setReview(null); }} disabled={busy} />
       </Box>}
       {selfPaid && feeToken === "native" && review && <HStack justify="space-between" align="start">
         <Text fontSize="xs" color="fg.secondary">Maximum fee</Text>

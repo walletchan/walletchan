@@ -44,10 +44,6 @@ test("declares an exact unique Ledger account-management route set", () => {
     "addLedgerAccounts",
     "getLedgerDevices",
   ]);
-  assert.equal(
-    new Set(BACKGROUND_LEDGER_MESSAGE_TYPES).size,
-    BACKGROUND_LEDGER_MESSAGE_TYPES.length,
-  );
 });
 
 test("routes pairing, scanning, storage, reads, and cancellation", async () => {

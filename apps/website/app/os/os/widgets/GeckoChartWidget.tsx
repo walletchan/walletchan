@@ -115,73 +115,8 @@ export function GeckoChartWidget({ config, onSaveConfig }: WidgetComponentProps)
             )}
           </VStack>
 
-          {/* Resolution selector — horizontal pills */}
-          <VStack spacing={1.5} w="100%" align="start">
-            <Text fontSize="11px" fontWeight="bold" color="rgba(255,255,255,0.6)">
-              Candle Size
-            </Text>
-            <HStack spacing="6px" flexWrap="wrap">
-              {RESOLUTIONS.map((r) => {
-                const isActive = resolution === r.value;
-                return (
-                  <Box
-                    key={r.value}
-                    as="button"
-                    px="10px"
-                    py="4px"
-                    fontSize="11px"
-                    fontWeight={isActive ? "bold" : "normal"}
-                    color={isActive ? "white" : "rgba(255,255,255,0.5)"}
-                    bg={isActive ? ACCENT_BLUE : "rgba(255,255,255,0.06)"}
-                    border="1px solid"
-                    borderColor={isActive ? ACCENT_BLUE : "rgba(255,255,255,0.1)"}
-                    borderRadius="6px"
-                    _hover={{
-                      bg: isActive ? ACCENT_BLUE : "rgba(255,255,255,0.1)",
-                      color: "white",
-                    }}
-                    onClick={() => setResolution(r.value)}
-                  >
-                    {r.label}
-                  </Box>
-                );
-              })}
-            </HStack>
-          </VStack>
-
-          {/* Chart type selector */}
-          <VStack spacing={1.5} w="100%" align="start">
-            <Text fontSize="11px" fontWeight="bold" color="rgba(255,255,255,0.6)">
-              Chart Type
-            </Text>
-            <HStack spacing="6px">
-              {CHART_TYPES.map((ct) => {
-                const isActive = chartType === ct.value;
-                return (
-                  <Box
-                    key={ct.value}
-                    as="button"
-                    px="10px"
-                    py="4px"
-                    fontSize="11px"
-                    fontWeight={isActive ? "bold" : "normal"}
-                    color={isActive ? "white" : "rgba(255,255,255,0.5)"}
-                    bg={isActive ? ACCENT_BLUE : "rgba(255,255,255,0.06)"}
-                    border="1px solid"
-                    borderColor={isActive ? ACCENT_BLUE : "rgba(255,255,255,0.1)"}
-                    borderRadius="6px"
-                    _hover={{
-                      bg: isActive ? ACCENT_BLUE : "rgba(255,255,255,0.1)",
-                      color: "white",
-                    }}
-                    onClick={() => setChartType(ct.value)}
-                  >
-                    {ct.label}
-                  </Box>
-                );
-              })}
-            </HStack>
-          </VStack>
+          <ChartSelector label="Candle Size" options={RESOLUTIONS} selected={resolution} onSelect={setResolution} wrap />
+          <ChartSelector label="Chart Type" options={CHART_TYPES} selected={chartType} onSelect={setChartType} />
 
           {/* Apply */}
           <Box
@@ -220,5 +155,48 @@ export function GeckoChartWidget({ config, onSaveConfig }: WidgetComponentProps)
         sandbox="allow-scripts allow-same-origin allow-popups"
       />
     </Box>
+  );
+}
+
+function ChartSelector({ label, options, selected, onSelect, wrap }: {
+  label: string;
+  options: { label: string; value: string }[];
+  selected: string;
+  onSelect: (value: string) => void;
+  wrap?: boolean;
+}) {
+  return (
+    <VStack spacing={1.5} w="100%" align="start">
+      <Text fontSize="11px" fontWeight="bold" color="rgba(255,255,255,0.6)">
+        {label}
+      </Text>
+      <HStack spacing="6px" flexWrap={wrap ? "wrap" : undefined}>
+        {options.map((r) => {
+          const isActive = selected === r.value;
+          return (
+            <Box
+              key={r.value}
+              as="button"
+              px="10px"
+              py="4px"
+              fontSize="11px"
+              fontWeight={isActive ? "bold" : "normal"}
+              color={isActive ? "white" : "rgba(255,255,255,0.5)"}
+              bg={isActive ? ACCENT_BLUE : "rgba(255,255,255,0.06)"}
+              border="1px solid"
+              borderColor={isActive ? ACCENT_BLUE : "rgba(255,255,255,0.1)"}
+              borderRadius="6px"
+              _hover={{
+                bg: isActive ? ACCENT_BLUE : "rgba(255,255,255,0.1)",
+                color: "white",
+              }}
+              onClick={() => onSelect(r.value)}
+            >
+              {r.label}
+            </Box>
+          );
+        })}
+      </HStack>
+    </VStack>
   );
 }

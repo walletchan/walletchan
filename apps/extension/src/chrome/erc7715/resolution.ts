@@ -48,9 +48,3 @@ export function runErc7715PermissionResolution(
 
   return resolution;
 }
-
-export function isErc7715PermissionResolutionInFlight(
-  requestId: string,
-): boolean {
-  return inFlightResolutions.has(requestId);
-}

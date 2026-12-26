@@ -3,13 +3,8 @@ import type {
   Erc7730Descriptor,
 } from "@/lib/clearSigning/types";
 
-export interface GetDescriptorMessage {
+export interface GetDescriptorMessage extends DescriptorLookup {
   type: "GET_CLEAR_SIGNING_DESCRIPTOR";
-  chainId: number;
-  address: string;
-  kind: DescriptorKind;
-  selector?: string;
-  formatKey?: string;
 }
 
 export interface GetDescriptorResponse {

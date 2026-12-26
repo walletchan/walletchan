@@ -101,14 +101,10 @@ function safeHttpsUrl(value: unknown): string | undefined {
 
 function parseToken(value: unknown): PortfolioToken | null {
   if (!isRecord(value)) return null;
-  const address = contractAddress(value.contractAddress);
-  const chainId = positiveSafeInteger(value.chainId);
-  const balance = numericText(value.balance);
+  const asset = parseDefiAsset(value);
+  if (!asset) return null;
   const decimals = value.decimals;
   if (
-    !address ||
-    !chainId ||
-    !balance ||
     typeof decimals !== "number" ||
     !Number.isInteger(decimals) ||
     decimals < 0 ||
@@ -117,23 +113,7 @@ function parseToken(value: unknown): PortfolioToken | null {
     return null;
   }
 
-  const symbol = boundedText(value.symbol, MAX_SYMBOL_LENGTH, "???");
-  return {
-    symbol,
-    name: boundedText(value.name, MAX_TEXT_LENGTH, symbol),
-    contractAddress: address,
-    chainId,
-    decimals,
-    balance,
-    balanceFormatted: boundedText(
-      value.balanceFormatted,
-      MAX_NUMERIC_TEXT_LENGTH,
-      balance,
-    ),
-    priceUsd: finiteUsd(value.priceUsd),
-    valueUsd: finiteUsd(value.valueUsd),
-    logoUrl: safeHttpsUrl(value.logoUrl),
-  };
+  return { ...asset, decimals, priceUsd: finiteUsd(value.priceUsd) };
 }
 
 function parseDefiAsset(value: unknown): DefiAsset | null {

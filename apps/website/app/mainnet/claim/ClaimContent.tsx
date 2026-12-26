@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDuration } from "../formatDuration";
 import { useState, useCallback, useEffect, useRef } from "react";
 import {
   Box,
@@ -36,6 +37,7 @@ import {
   useWaitForTransactionReceipt,
 } from "wagmi";
 import {
+  erc20Abi,
   createPublicClient,
   http,
   formatUnits,
@@ -56,58 +58,9 @@ import {
 } from "viem/op-stack";
 import { Navigation } from "../../components/Navigation";
 import { CHAIN_RPC_URLS } from "../../wagmiConfig";
-import { useBridgeHistory } from "../useBridgeHistory";
+import { useBridgeHistory, type WithdrawalStatus } from "../useBridgeHistory";
 import { BridgeHistoryWidget } from "../BridgeHistoryButton";
 import { mainnetHref } from "../useMainnetUrl";
-
-// --- ABIs ---
-
-const erc20MetadataAbi = [
-  {
-    inputs: [],
-    name: "name",
-    outputs: [{ name: "", type: "string" }],
-    stateMutability: "view",
-    type: "function",
-  },
-  {
-    inputs: [],
-    name: "symbol",
-    outputs: [{ name: "", type: "string" }],
-    stateMutability: "view",
-    type: "function",
-  },
-  {
-    inputs: [],
-    name: "decimals",
-    outputs: [{ name: "", type: "uint8" }],
-    stateMutability: "view",
-    type: "function",
-  },
-] as const;
-
-const optimismPortal2Abi = [
-  {
-    name: "provenWithdrawals",
-    type: "function",
-    stateMutability: "view",
-    inputs: [
-      { name: "_withdrawalHash", type: "bytes32" },
-      { name: "_proofSubmitter", type: "address" },
-    ],
-    outputs: [
-      { name: "disputeGameProxy", type: "address" },
-      { name: "timestamp", type: "uint64" },
-    ],
-  },
-  {
-    name: "finalizedWithdrawals",
-    type: "function",
-    stateMutability: "view",
-    inputs: [{ name: "", type: "bytes32" }],
-    outputs: [{ name: "", type: "bool" }],
-  },
-] as const;
 
 const proveWithdrawalAbi = [
   {
@@ -174,13 +127,6 @@ const OPTIMISM_PORTAL =
 
 // --- Types ---
 
-type WithdrawalStatus =
-  | "waiting-to-prove"
-  | "ready-to-prove"
-  | "waiting-to-finalize"
-  | "ready-to-finalize"
-  | "finalized";
-
 interface TokenInfo {
   address: Address;
   name: string;
@@ -203,7 +149,6 @@ interface WithdrawalData {
   localToken: TokenInfo;
   remoteToken: TokenInfo;
   status: WithdrawalStatus;
-  proofTimestamp?: number;
   timeToFinalize?: { seconds: number; timestamp: number };
 }
 
@@ -230,37 +175,25 @@ function shortenAddress(addr: string): string {
   return `${addr.slice(0, 6)}...${addr.slice(-4)}`;
 }
 
-function formatDuration(seconds: number): string {
-  if (seconds <= 0) return "Ready now";
-  const d = Math.floor(seconds / 86400);
-  const h = Math.floor((seconds % 86400) / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const parts: string[] = [];
-  if (d > 0) parts.push(`${d}d`);
-  if (h > 0) parts.push(`${h}h`);
-  if (m > 0 || parts.length === 0) parts.push(`${m}m`);
-  return parts.join(" ");
-}
-
 async function fetchTokenInfo(
   client: typeof l1Client | typeof l2Client,
   address: Address
 ): Promise<TokenInfo> {
   const [name, symbol, decimals] = await Promise.all([
     client
-      .readContract({ address, abi: erc20MetadataAbi, functionName: "name" })
+      .readContract({ address, abi: erc20Abi, functionName: "name" })
       .catch(() => "Unknown"),
     client
       .readContract({
         address,
-        abi: erc20MetadataAbi,
+        abi: erc20Abi,
         functionName: "symbol",
       })
       .catch(() => "???"),
     client
       .readContract({
         address,
-        abi: erc20MetadataAbi,
+        abi: erc20Abi,
         functionName: "decimals",
       })
       .catch(() => 18),
@@ -582,43 +515,23 @@ export default function ClaimContent() {
       });
 
       // 6. Get timing info if applicable
-      let proofTimestamp: number | undefined;
       let timeToFinalizeInfo:
         | { seconds: number; timestamp: number }
         | undefined;
 
-      if (
-        status === "waiting-to-finalize" ||
-        status === "ready-to-finalize"
-      ) {
-        if (address) {
-          try {
-            const proven = await l1Client.readContract({
-              address: OPTIMISM_PORTAL,
-              abi: optimismPortal2Abi,
-              functionName: "provenWithdrawals",
-              args: [withdrawal.withdrawalHash as `0x${string}`, address],
-            });
-            proofTimestamp = Number(proven[1]);
-          } catch {
-            // proof might have been submitted by another address
-          }
-        }
-
-        if (status === "waiting-to-finalize") {
-          try {
-            const ttf = await getTimeToFinalize(l1Client, {
-              targetChain: base,
-              withdrawalHash:
-                withdrawal.withdrawalHash as `0x${string}`,
-            });
-            timeToFinalizeInfo = {
-              seconds: Number(ttf.seconds),
-              timestamp: Number(ttf.timestamp),
-            };
-          } catch {
-            // dispute game may not be resolved yet
-          }
+      if (status === "waiting-to-finalize") {
+        try {
+          const ttf = await getTimeToFinalize(l1Client, {
+            targetChain: base,
+            withdrawalHash:
+              withdrawal.withdrawalHash as `0x${string}`,
+          });
+          timeToFinalizeInfo = {
+            seconds: Number(ttf.seconds),
+            timestamp: Number(ttf.timestamp),
+          };
+        } catch {
+          // dispute game may not be resolved yet
         }
       }
 
@@ -673,7 +586,6 @@ export default function ClaimContent() {
         localToken,
         remoteToken,
         status,
-        proofTimestamp,
         timeToFinalize: timeToFinalizeInfo,
       });
     } catch (e: unknown) {
@@ -683,7 +595,7 @@ export default function ClaimContent() {
     } finally {
       setLoading(false);
     }
-  }, [txInput, address, addEntry, updateEntry]);
+  }, [txInput, addEntry, updateEntry]);
 
   // Auto-fill from URL query param
   useEffect(() => {

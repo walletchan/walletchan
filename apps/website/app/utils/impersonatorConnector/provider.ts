@@ -19,76 +19,48 @@ export const IMPERSONATOR_LAST_USED_ADDRESS_KEY =
 export const IMPERSONATOR_LAST_USED_ENS_KEY =
   "impersonatorConnector.lastUsedEns";
 
-export function getStoredImpersonatorAddress(): Address | undefined {
-  if (typeof window === "undefined") return undefined;
-  const stored = localStorage.getItem(IMPERSONATOR_ADDRESS_KEY);
-  try {
-    return stored && isAddress(stored) ? getAddress(stored) : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-export function getStoredImpersonatorENS(): string | undefined {
-  if (typeof window === "undefined") return undefined;
-  const stored = localStorage.getItem(IMPERSONATOR_ENS_KEY);
-  return stored || undefined;
-}
-
-export function setStoredImpersonatorAddress(
-  address: Address | null,
-  ensName?: string | null
-): void {
-  if (typeof window === "undefined") return;
-  if (address && isAddress(address)) {
-    localStorage.setItem(IMPERSONATOR_ADDRESS_KEY, getAddress(address));
-    if (ensName) {
-      localStorage.setItem(IMPERSONATOR_ENS_KEY, ensName);
-    } else {
-      localStorage.removeItem(IMPERSONATOR_ENS_KEY);
+function identityStorage(addressKey: string, ensKey: string) {
+  function getAddressValue(): Address | undefined {
+    if (typeof window === "undefined") return;
+    const stored = localStorage.getItem(addressKey);
+    try {
+      return stored && isAddress(stored) ? getAddress(stored) : undefined;
+    } catch {
+      return undefined;
     }
-  } else {
-    localStorage.removeItem(IMPERSONATOR_ADDRESS_KEY);
-    localStorage.removeItem(IMPERSONATOR_ENS_KEY);
   }
-}
 
-export function getLastUsedImpersonatorAddress(): Address | undefined {
-  if (typeof window === "undefined") return undefined;
-  const stored = localStorage.getItem(IMPERSONATOR_LAST_USED_ADDRESS_KEY);
-  try {
-    return stored && isAddress(stored) ? getAddress(stored) : undefined;
-  } catch {
-    return undefined;
+  function getENS() {
+    if (typeof window === "undefined") return;
+    return localStorage.getItem(ensKey) || undefined;
   }
-}
 
-export function getLastUsedImpersonatorENS(): string | undefined {
-  if (typeof window === "undefined") return undefined;
-  const stored = localStorage.getItem(IMPERSONATOR_LAST_USED_ENS_KEY);
-  return stored || undefined;
-}
-
-export function setLastUsedImpersonatorAddress(
-  address: Address | null,
-  ensName?: string | null
-): void {
-  if (typeof window === "undefined") return;
-  if (address && isAddress(address)) {
-    localStorage.setItem(
-      IMPERSONATOR_LAST_USED_ADDRESS_KEY,
-      getAddress(address)
-    );
-    if (ensName) {
-      localStorage.setItem(IMPERSONATOR_LAST_USED_ENS_KEY, ensName);
+  function set(address: Address | null, ensName?: string | null) {
+    if (typeof window === "undefined") return;
+    if (address && isAddress(address)) {
+      localStorage.setItem(addressKey, getAddress(address));
+      if (ensName) localStorage.setItem(ensKey, ensName);
+      else localStorage.removeItem(ensKey);
     } else {
-      localStorage.removeItem(IMPERSONATOR_LAST_USED_ENS_KEY);
+      localStorage.removeItem(addressKey);
+      localStorage.removeItem(ensKey);
     }
-  } else {
-    localStorage.removeItem(IMPERSONATOR_LAST_USED_ADDRESS_KEY);
-    localStorage.removeItem(IMPERSONATOR_LAST_USED_ENS_KEY);
   }
+
+  return { getAddressValue, getENS, set };
 }
+
+export const {
+  getAddressValue: getStoredImpersonatorAddress,
+  getENS: getStoredImpersonatorENS,
+  set: setStoredImpersonatorAddress,
+} = identityStorage(IMPERSONATOR_ADDRESS_KEY, IMPERSONATOR_ENS_KEY);
+
+export const {
+  getAddressValue: getLastUsedImpersonatorAddress,
+  getENS: getLastUsedImpersonatorENS,
+  set: setLastUsedImpersonatorAddress,
+} = identityStorage(IMPERSONATOR_LAST_USED_ADDRESS_KEY, IMPERSONATOR_LAST_USED_ENS_KEY);
 
 export type ImpersonatorProviderDependencies = {
   chains: readonly Chain[];
@@ -257,12 +229,7 @@ export function createImpersonatorEip1193Provider({
           `[ImpersonatorProvider] Error forwarding RPC request '${method}':`,
           error
         );
-        const code =
-          error.code ||
-          (error instanceof Provider.ProviderRpcError
-            ? (error as any).code
-            : null) ||
-          -32000;
+        const code = error.code || -32000;
         const message =
           error.shortMessage ||
           error.message ||

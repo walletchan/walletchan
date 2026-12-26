@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDuration } from "./formatDuration";
 import { useEffect } from "react";
 import {
   Drawer,
@@ -44,18 +45,6 @@ function relativeTime(ts: number): string {
   if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
   return `${Math.floor(diff / 86400)}d ago`;
-}
-
-function formatDuration(seconds: number): string {
-  if (seconds <= 0) return "Ready now";
-  const d = Math.floor(seconds / 86400);
-  const h = Math.floor((seconds % 86400) / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const parts: string[] = [];
-  if (d > 0) parts.push(`${d}d`);
-  if (h > 0) parts.push(`${h}h`);
-  if (m > 0 || parts.length === 0) parts.push(`${m}m`);
-  return parts.join(" ");
 }
 
 /** Priority: ready-to-* (actionable) first, then waiting by least time left, then done last */

@@ -1,10 +1,10 @@
 #!/bin/bash
-# Release script for WalletChan extension
+# Prepare the version files for a WalletChan release PR
 # Usage: bash scripts/release.sh <patch|minor|major>
 #
 # Handles the monorepo correctly: bumps version in package.json,
 # syncs to public/manifest.json (Chrome) and manifest.firefox.json (Firefox),
-# commits all three files, tags, and pushes.
+# and promotes the unreleased changelog. Publishing happens after the PR merges.
 
 set -euo pipefail
 
@@ -18,6 +18,17 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 EXT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd "$EXT_DIR/../.." && pwd)"
 CHANGELOG="$REPO_ROOT/CHANGELOG.md"
+
+branch=$(git -C "$REPO_ROOT" symbolic-ref --quiet --short HEAD || true)
+if [[ -z "$branch" || "$branch" == master ]]; then
+  echo "Error: prepare the release on a topic branch from origin/master."
+  exit 1
+fi
+base=$(git -C "$REPO_ROOT" rev-parse --verify refs/remotes/origin/master)
+if [[ "$(git -C "$REPO_ROOT" rev-parse HEAD)" != "$base" ]]; then
+  echo "Error: fetch origin and start a fresh release branch at origin/master."
+  exit 1
+fi
 
 # Ensure working tree is clean, including untracked files. `git diff` alone
 # ignores untracked source/assets that would be omitted from the release commit
@@ -110,15 +121,5 @@ fs.writeFileSync(path, md);
 "
 echo "Promoted [Unreleased] → [$NEW_VERSION] in CHANGELOG.md"
 
-# 4. Commit from repo root (so git paths resolve correctly)
-cd "$REPO_ROOT"
-git add apps/extension/package.json apps/extension/public/manifest.json apps/extension/manifest.firefox.json CHANGELOG.md
-git commit --no-gpg-sign -m "chore: release v$NEW_VERSION"
-
-# 5. Tag and push
-git tag "v$NEW_VERSION"
-git push origin master --tags
-
-echo ""
-echo "Released v$NEW_VERSION"
-echo "GitHub Actions will build and publish the release."
+echo "Prepared v$NEW_VERSION on $branch. No commit, tag or push was made."
+echo "Follow _docs/PUBLISHING.md for release checks, fresh ZIPs, PR and post-merge tagging."

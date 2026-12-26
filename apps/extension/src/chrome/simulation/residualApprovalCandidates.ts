@@ -14,7 +14,7 @@ export interface ResidualApprovalCandidate {
   evidence: "transferFromTrace" | "approvalEvent" | "callTarget";
 }
 
-function candidateKey(candidate: ResidualApprovalCandidate): string {
+export function candidateKey(candidate: ResidualApprovalCandidate): string {
   return [
     candidate.tokenAddress.toLowerCase(),
     candidate.owner.toLowerCase(),

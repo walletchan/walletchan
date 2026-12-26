@@ -2,6 +2,7 @@ import { makeProviderError } from "../errors";
 import {
   isExecutionPermissionRequestInProgress,
   pendingExecutionPermissionCallbacks,
+  scheduleQueryTimeout,
   setExecutionPermissionRequestInProgress,
 } from "./pendingRequests";
 import type { ProviderRequestContext } from "./requestContext";
@@ -35,11 +36,7 @@ export function requestExecutionPermissions(
       "*",
     );
     if (!isEffectful) {
-      setTimeout(() => {
-        if (!pendingExecutionPermissionCallbacks.has(id)) return;
-        pendingExecutionPermissionCallbacks.delete(id);
-        reject(makeProviderError(`${method} timeout`));
-      }, 15_000);
+      scheduleQueryTimeout(pendingExecutionPermissionCallbacks, id, reject, method);
     }
   });
   return isEffectful

@@ -1,4 +1,7 @@
 /** ERC-5792 provider transport and trusted-UI batch decision routing. */
+import { validatedFeePaymentToken } from "./feePaymentToken";
+import { errorMessage } from "./routerResponses";
+
 export const BACKGROUND_BATCH_REQUEST_MESSAGE_TYPES = [
   "walletGetCapabilities",
   "walletSendCalls",
@@ -46,27 +49,6 @@ const HANDLED_PROVIDER: BackgroundBatchRequestRouteResult = {
   handled: true,
   keepChannelOpen: false,
 };
-
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
-
-function feePaymentToken(value: unknown): "native" | "token" {
-  if (value === undefined || value === "native") return "native";
-  if (value === "token") return "token";
-  throw new Error("Invalid gas-payment token");
-}
-
-function validatedFeePaymentToken(
-  value: unknown,
-  forceInclusion: unknown,
-): "native" | "token" {
-  const token = feePaymentToken(value);
-  if (token === "token" && forceInclusion === true) {
-    throw new Error("Force inclusion requires native gas payment");
-  }
-  return token;
-}
 
 function resolveBatchAction(
   options: {

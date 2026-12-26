@@ -68,9 +68,7 @@ export async function handleAddLedgerAccounts(message: Record<string, unknown>) 
   return accounts;
 }
 
-export async function handleGetLedgerDevices() {
-  return getLedgerDevices();
-}
+export { getLedgerDevices as handleGetLedgerDevices };
 
 export async function handleLedgerCancel(message: Record<string, unknown>) {
   await cancelLedgerOperation(requireString(message.opId, "operation ID"));

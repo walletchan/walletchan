@@ -1,3 +1,4 @@
+import { errorMessage } from "./routerResponses";
 import type { EnsRecipientHistory } from "../ensBrowsing/recipientHistory";
 /**
  * Focused transport for injected dapp requests and trusted-UI permission
@@ -61,10 +62,6 @@ const HANDLED_SYNC: BackgroundDappPermissionRouteResult = {
   handled: true,
   keepChannelOpen: false,
 };
-
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
 
 export function createBackgroundDappPermissionMessageRouter(
   dependencies: Dependencies,

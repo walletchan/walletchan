@@ -2,16 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  BACKGROUND_DELEGATION_MESSAGE_TYPES,
   createBackgroundDelegationMessageRouter,
   type BackgroundDelegationDependencies,
 } from "../../src/chrome/background/delegationRouter";
 
-test("delegation transport declares unique routes and preserves EIP-7702 arguments", async () => {
-  assert.equal(
-    new Set(BACKGROUND_DELEGATION_MESSAGE_TYPES).size,
-    BACKGROUND_DELEGATION_MESSAGE_TYPES.length,
-  );
+test("delegation transport preserves EIP-7702 arguments", async () => {
   const calls: unknown[][] = [];
   const dependencies: BackgroundDelegationDependencies = {
     handleGetDelegationStatus: async (...args) => {

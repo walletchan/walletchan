@@ -1,3 +1,4 @@
+import { privacyDatabasePromises } from "../indexedDb";
 import {
   isValidPrivacyDepositEvent,
   isValidPrivacyEventCheckpoint,
@@ -22,20 +23,10 @@ import {
 
 let databasePromise: Promise<IDBDatabase> | null = null;
 
-function requestResult<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error("Privacy event request failed"));
-  });
-}
-
-function transactionComplete(transaction: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    transaction.oncomplete = () => resolve();
-    transaction.onabort = () => reject(transaction.error ?? new Error("Privacy event transaction aborted"));
-    transaction.onerror = () => reject(transaction.error ?? new Error("Privacy event transaction failed"));
-  });
-}
+const { requestResult, transactionComplete } = privacyDatabasePromises(
+  "Privacy event",
+  "Privacy event request failed",
+);
 
 async function openDatabase(): Promise<IDBDatabase> {
   if (databasePromise) return databasePromise;
@@ -106,16 +97,6 @@ export async function readPrivacyEventCheckpoint(): Promise<PrivacyEventCheckpoi
 }
 
 /** Commit one bounded log page and its canonical checkpoint together. */
-export async function commitPrivacyDepositEventPage(
-  events: PrivacyDepositEventV1[],
-  checkpoint: PrivacyEventCheckpointV1,
-): Promise<void> {
-  return commitPrivacyPoolEventPage(
-    { deposits: events, withdrawals: [], ragequits: [] },
-    checkpoint,
-  );
-}
-
 export async function commitPrivacyPoolEventPage(
   events: PrivacyPoolEventPageV1,
   checkpoint: PrivacyEventCheckpointV1,
@@ -176,15 +157,16 @@ async function listEvents<T>(
   storeName: string,
   maximum: number,
   validator: (value: unknown) => value is T,
+  collectionError = "Invalid privacy event collection",
+  eventError = collectionError,
 ): Promise<T[]> {
   const database = await openDatabase();
   const transaction = database.transaction(storeName, "readonly");
   const completion = transactionComplete(transaction);
   const raw = await requestResult(transaction.objectStore(storeName).getAll());
   await completion;
-  if (!Array.isArray(raw) || raw.length > maximum || raw.some((event) => !validator(event))) {
-    throw new Error("Invalid privacy event collection");
-  }
+  if (!Array.isArray(raw) || raw.length > maximum) throw new Error(collectionError);
+  if (raw.some((event) => !validator(event))) throw new Error(eventError);
   return raw;
 }
 
@@ -222,21 +204,14 @@ export async function findPrivacyDepositEventByPrecommitment(
   return raw;
 }
 
-export async function listPrivacyDepositEvents(): Promise<PrivacyDepositEventV1[]> {
-  const database = await openDatabase();
-  const transaction = database.transaction(PRIVACY_DEPOSIT_EVENTS_STORE, "readonly");
-  const completion = transactionComplete(transaction);
-  const raw = await requestResult(
-    transaction.objectStore(PRIVACY_DEPOSIT_EVENTS_STORE).getAll(),
+export function listPrivacyDepositEvents(): Promise<PrivacyDepositEventV1[]> {
+  return listEvents(
+    PRIVACY_DEPOSIT_EVENTS_STORE,
+    MAX_PRIVACY_DEPOSIT_EVENTS,
+    isValidPrivacyDepositEvent,
+    "Invalid privacy deposit event collection",
+    "Invalid privacy deposit event",
   );
-  await completion;
-  if (!Array.isArray(raw) || raw.length > MAX_PRIVACY_DEPOSIT_EVENTS) {
-    throw new Error("Invalid privacy deposit event collection");
-  }
-  if (raw.some((event) => !isValidPrivacyDepositEvent(event))) {
-    throw new Error("Invalid privacy deposit event");
-  }
-  return raw;
 }
 
 export async function clearPrivacyPublicEventCache(): Promise<void> {

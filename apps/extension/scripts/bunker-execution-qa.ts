@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
-import { chromium } from "@playwright/test";
+import { chromium, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -167,10 +167,7 @@ try {
   const confirm = page.getByRole("button", { name: "Confirm", exact: true });
   await confirm.waitFor();
   // Asset-preview unavailability is informational and never needs acknowledgment.
-  for (let i = 0; i < 60 && !await confirm.isEnabled(); i++) {
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  assert.ok(await confirm.isEnabled(), "reviewed valid execution can be confirmed without acknowledging preview availability");
+  await expect(confirm, "reviewed valid execution can be confirmed without acknowledging preview availability").toBeEnabled({ timeout: 30_000 });
   assert.equal(await page.getByRole("checkbox", { name: /asset preview/i }).count(), 0);
   await page.screenshot({ path: `${out}/preview-without-checkbox.png`, fullPage: true });
   // Pending requests use the ordinary Home banner and extension toolbar badge.
@@ -184,9 +181,7 @@ try {
   await page.screenshot({ path: `${out}/home-pending-banner.png`, fullPage: true });
   await banner.click();
   await page.getByRole("heading", { name: "Transaction request", exact: true }).waitFor();
-  for (let i = 0; i < 60 && !await confirm.isEnabled(); i++) {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
+  await expect(confirm, "reopening the pending request completes review").toBeEnabled({ timeout: 30_000 });
   // Footer reuses the wallet's anchored gas chooser, with automatic re-review.
   await page.getByRole("button", { name: /^Gas fee/ }).click();
   await page.getByRole("button", { name: /^Fast/ }).click();
@@ -197,10 +192,7 @@ try {
   // Reload resumes this durable request directly, without visiting request management.
   await page.reload();
   await page.getByRole("heading", { name: "Transaction request", exact: true }).waitFor({ timeout: 30000 });
-  for (let i = 0; i < 60 && !await confirm.isEnabled(); i++) {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  assert.ok(await confirm.isEnabled(), "cold request resumes with its payer and fresh review");
+  await expect(confirm, "cold request resumes with its payer and fresh review").toBeEnabled({ timeout: 30_000 });
   const payerMenu = page.getByRole("button", { name: "Choose gas payer", exact: true });
   const rememberPayer = page.getByRole("checkbox", { name: "set default payer for future", exact: true });
   assert.equal(await rememberPayer.count(), 0, "saved default needs no checkbox or badge");
@@ -231,7 +223,7 @@ try {
   await page.getByRole("menuitem").filter({ hasText: /0xf39/i }).click();
   await page.getByRole("heading", { name: "Transaction request", exact: true }).click();
   await page.getByRole("menu").waitFor({ state: "hidden" });
-  for (let i = 0; i < 60 && !await confirm.isEnabled(); i++) await new Promise(resolve => setTimeout(resolve, 500));
+  await expect(confirm, "changing the payer completes review before layout checks").toBeEnabled({ timeout: 30_000 });
   const matrix: unknown[] = [];
   for (const theme of ["midnight", "bauhaus"]) {
     await page.evaluate((theme) => chrome.storage.local.set({ selectedThemeId: theme }), theme);
@@ -251,9 +243,7 @@ try {
     calls: [{ to: "0x3333333333333333333333333333333333333333", value: "2000000000000000", data: "0x", operation: 0 }] }), account.id);
   assert.ok(second.success);
   await page.getByText("1/2", { exact: true }).waitFor();
-  for (let i = 0; i < 60 && !await confirm.isEnabled(); i++) {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
+  await expect(confirm, "the first queued request remains confirmable").toBeEnabled({ timeout: 30_000 });
   await page.getByText("set default payer for future", { exact: true }).click();
   confirming = true;
   await confirm.click();
@@ -393,10 +383,7 @@ try {
   await page.getByRole("button", { name: "Reject", exact: true }).click();
   await page.getByRole("heading", { name: "Transaction request", exact: true }).waitFor();
   await page.getByText("1/2", { exact: true }).waitFor({ state: "hidden" });
-  for (let i = 0; i < 60 && !await confirm.isEnabled(); i++) {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  assert.ok(await confirm.isEnabled(), "rejecting the head exposes a confirmable next request");
+  await expect(confirm, "rejecting the head exposes a confirmable next request").toBeEnabled({ timeout: 30_000 });
   await page.getByRole("button", { name: "Reject", exact: true }).click();
   await page.getByRole("button", { name: "Choose account", exact: true }).waitFor();
   for (const id of ["qa-group-three", "qa-group-four"]) {

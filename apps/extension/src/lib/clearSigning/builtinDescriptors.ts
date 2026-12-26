@@ -16,7 +16,7 @@
  * extension.
  */
 
-import type { Erc7730Descriptor } from "./types";
+import type { Erc7730Descriptor, Erc7730Format } from "./types";
 
 const GNS_NAME_NFT_ADDRESS = "0x9d51d507bc7264d4fe8ad1cf7fe191933a0a81d6";
 const GNS_SUBDOMAIN_REGISTRAR_ADDRESS =
@@ -245,6 +245,14 @@ function gnsBaseDescriptor(chainId: number, contractAddress: string, contractNam
 }
 
 function gnsNameNftDescriptor(chainId: number): Erc7730Descriptor {
+  const transferFormat = (): Erc7730Format => ({
+    intent: "Transfer .gwei name",
+    fields: [
+      { path: "#.from", label: "From", format: "addressName" },
+      { path: "#.to", label: "Recipient", format: "addressName" },
+      { path: "#.tokenId", label: "Name", format: "gweiName" },
+    ],
+  });
   return {
     ...gnsBaseDescriptor(chainId, GNS_NAME_NFT_ADDRESS, "GNS NameNFT"),
     display: {
@@ -320,30 +328,9 @@ function gnsNameNftDescriptor(chainId: number): Erc7730Descriptor {
             { path: "#.to", label: "Recipient", format: "addressName" },
           ],
         },
-        "transferFrom(address from,address to,uint256 tokenId)": {
-          intent: "Transfer .gwei name",
-          fields: [
-            { path: "#.from", label: "From", format: "addressName" },
-            { path: "#.to", label: "Recipient", format: "addressName" },
-            { path: "#.tokenId", label: "Name", format: "gweiName" },
-          ],
-        },
-        "safeTransferFrom(address from,address to,uint256 tokenId)": {
-          intent: "Transfer .gwei name",
-          fields: [
-            { path: "#.from", label: "From", format: "addressName" },
-            { path: "#.to", label: "Recipient", format: "addressName" },
-            { path: "#.tokenId", label: "Name", format: "gweiName" },
-          ],
-        },
-        "safeTransferFrom(address from,address to,uint256 tokenId,bytes data)": {
-          intent: "Transfer .gwei name",
-          fields: [
-            { path: "#.from", label: "From", format: "addressName" },
-            { path: "#.to", label: "Recipient", format: "addressName" },
-            { path: "#.tokenId", label: "Name", format: "gweiName" },
-          ],
-        },
+        "transferFrom(address from,address to,uint256 tokenId)": transferFormat(),
+        "safeTransferFrom(address from,address to,uint256 tokenId)": transferFormat(),
+        "safeTransferFrom(address from,address to,uint256 tokenId,bytes data)": transferFormat(),
         "approve(address to,uint256 tokenId)": {
           intent: "Approve .gwei name",
           fields: [

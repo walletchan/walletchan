@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFile } from "node:fs/promises";
-import { runInNewContext } from "node:vm";
-import ts from "typescript";
+import { loadModule } from "./loadModule";
 import * as executionPolicy from "../../src/chrome/gridplus/executionPolicy";
 import * as viem from "viem";
 import * as viemUtils from "viem/utils";
@@ -16,16 +14,6 @@ import * as decoder from "../../src/chrome/gridplus/decoder";
 const signer = privateKeyToAccount(`0x${"01".repeat(32)}`);
 const delegate = "0x1111111111111111111111111111111111111111";
 const input = { contractAddress: delegate, chainId: 1, nonce: 1 } as const;
-
-export async function load(relative: string, mocks: Record<string, unknown>) {
-  const source = await readFile(new URL(relative, import.meta.url), "utf8");
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} as any };
-  runInNewContext(`(function(require,module,exports) { ${code}\n})`)((name: string) => {
-    assert.ok(mocks[name], `unexpected dependency ${name}`); return mocks[name];
-  }, module, module.exports);
-  return module.exports;
-}
 
 test("authorization preimages match independent viem vectors, including zero and large nonces", async () => {
   for (const chainId of [1, 8453, 31337]) for (const nonce of [0, 1, 127, 128, 65536, Number.MAX_SAFE_INTEGER]) {
@@ -62,7 +50,7 @@ async function harness() {
     state.prompts.push(request);
     return { sig: viem.parseSignature(await signer.sign({ hash: state.alterSignature ? viem.keccak256("0x01") : viem.keccak256(request.data.payload) })) };
   } };
-  const module = await load("../../src/chrome/gridplus/signing.ts", {
+  const module = await loadModule("../../src/chrome/gridplus/signing.ts", {
     "./executionPolicy": executionPolicy,
     viem: { ...viem, createWalletClient: () => ({ prepareTransactionRequest: async (tx: any) => ({ ...tx, account: undefined, chain: undefined,
       type: tx.type || "eip1559", chainId: 1, gas: tx.gas || 100000n, maxFeePerGas: tx.maxFeePerGas || 2n, maxPriorityFeePerGas: tx.maxPriorityFeePerGas || 1n }), request: async () => state.nonce }) },

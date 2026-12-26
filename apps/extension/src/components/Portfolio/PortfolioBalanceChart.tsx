@@ -98,7 +98,7 @@ function PortfolioBalanceChart({
   >(null);
   const totalValueUsdRef = useRef(totalValueUsd);
   totalValueUsdRef.current = totalValueUsd;
-  const displayedBalanceRef = useRef<number | null>(totalValueUsd);
+  const displayedBalanceRef = useRef(totalValueUsd);
   const balanceTintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
@@ -115,8 +115,7 @@ function PortfolioBalanceChart({
 
   const handleChartHoverValueChange = useCallback((value: number | null) => {
     const nextValue = value ?? totalValueUsdRef.current;
-    const previousValue =
-      displayedBalanceRef.current ?? totalValueUsdRef.current;
+    const previousValue = displayedBalanceRef.current;
 
     setHoveredChartValue(value);
     displayedBalanceRef.current = nextValue;

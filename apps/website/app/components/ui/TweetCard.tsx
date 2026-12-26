@@ -20,9 +20,9 @@ import { Card } from "./Card";
 const MotionBox = motion(Box);
 
 // X (Twitter) logo icon
-function XIcon({ size = 20 }: { size?: number }) {
+export function XIcon({ size = 20, ariaHidden }: { size?: number; ariaHidden?: boolean }) {
   return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor">
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-hidden={ariaHidden}>
       <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
     </svg>
   );
@@ -111,45 +111,15 @@ function renderTextWithLinks(
   // Match cashtags ($WORD) or any URL-like patterns from our urlMap
   const displayUrls = Array.from(urlMap.keys());
 
-  if (displayUrls.length === 0) {
-    // No URLs, just handle cashtags
-    const cashtagRegex = /(\$[A-Za-z][A-Za-z0-9]*)/g;
-    const parts = text.split(cashtagRegex);
-
-    if (parts.length === 1) {
-      return text;
-    }
-
-    return parts.map((part, index) => {
-      if (part.match(cashtagRegex)) {
-        const encodedCashtag = encodeURIComponent(part);
-        return (
-          <Link
-            key={index}
-            href={`https://x.com/search?q=${encodedCashtag}&src=cashtag_click`}
-            isExternal
-            color="bauhaus.blue"
-            fontWeight="semibold"
-            _hover={{ textDecoration: "underline" }}
-          >
-            {part}
-          </Link>
-        );
-      }
-      return part;
-    });
-  }
-
   // Escape special regex chars in display URLs and create combined pattern
   const escapedUrls = displayUrls.map((url) =>
     url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
   );
-  const combinedPattern = new RegExp(
-    `(\\$[A-Za-z][A-Za-z0-9]*|${escapedUrls.join("|")})`,
-    "g",
-  );
-
+  const combinedPattern = escapedUrls.length
+    ? new RegExp(`(\\$[A-Za-z][A-Za-z0-9]*|${escapedUrls.join("|")})`, "g")
+    : /(\$[A-Za-z][A-Za-z0-9]*)/g;
   const parts = text.split(combinedPattern);
+  if (!escapedUrls.length && parts.length === 1) return text;
 
   return parts.map((part, index) => {
     // Check if it's a cashtag

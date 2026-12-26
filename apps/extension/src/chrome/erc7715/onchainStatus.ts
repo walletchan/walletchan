@@ -10,6 +10,7 @@ import { readOnchainDelegate } from "@/utils/delegationResolution";
 import { secureHttpTransport } from "../network/rpcClient";
 import {
   ERC7710_DELEGATION_MANAGER,
+  NONCE_ENFORCER_ABI,
   METAMASK_DELEGATOR_V1_3_CAVEAT_ENFORCERS,
 } from "./caveatDefinitions";
 import { hashErc7710Delegation } from "./delegationSigning";
@@ -28,19 +29,6 @@ const DELEGATION_MANAGER_DISABLED_ABI = [
     stateMutability: "view",
     inputs: [{ name: "delegationHash", type: "bytes32" }],
     outputs: [{ type: "bool" }],
-  },
-] as const;
-
-const NONCE_ENFORCER_ABI = [
-  {
-    type: "function",
-    name: "currentNonce",
-    stateMutability: "view",
-    inputs: [
-      { name: "delegationManager", type: "address" },
-      { name: "delegator", type: "address" },
-    ],
-    outputs: [{ type: "uint256" }],
   },
 ] as const;
 

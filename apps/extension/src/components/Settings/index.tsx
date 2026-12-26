@@ -36,7 +36,7 @@ import {
   type ActionLeafId,
   type RowContext,
 } from "./settingsRegistry";
-import { ShieldIcon, DatabaseIcon, LinkChainIcon, AccountsIcon } from "./icons";
+import { ShieldIcon, DatabaseIcon, AccountsIcon } from "./icons";
 export type { SettingsTab } from "./types";
 import type { SettingsTab } from "./types";
 
@@ -213,7 +213,6 @@ function Settings({
   } else if (tab === "autoLock") {
     body = (
       <AutoLockSettings
-        onComplete={() => returnFromLeaf("autoLock")}
         onCancel={() => returnFromLeaf("autoLock")}
       />
     );
@@ -280,25 +279,7 @@ function Settings({
     const trimmedQuery = query.trim();
     const matches = trimmedQuery ? filterLeaves(trimmedQuery) : [];
 
-    const renderRootLeaf = (id: LeafId) => {
-      if (id === "chains") {
-        return (
-          <SettingsRow
-            key={id}
-            title="Chains"
-            subtitle="Configure chain RPC endpoints"
-            icon={<LinkChainIcon boxSize={5} />}
-            iconBg={isDarkTheme ? "border.strong" : chainStrip.bg}
-            iconColor={isDarkTheme ? "fg.primary" : chainStrip.fg}
-            iconHoverColor="fg.primary"
-            showChevron
-            onClick={() => navigateToLeaf(id)}
-          />
-        );
-      }
-
-      return renderLeafRow(id, rowCtx);
-    };
+    const renderRootLeaf = (id: LeafId) => renderLeafRow(id, rowCtx);
 
     const accountsRow = (
       <SettingsRow
@@ -308,7 +289,6 @@ function Settings({
         icon={<AccountsIcon boxSize={5} />}
         iconBg="accent.secondary"
         iconColor="accentFg.secondary"
-        cornerAccent="secondary"
         showChevron
         onClick={() => setTab("accounts")}
       />
@@ -327,7 +307,6 @@ function Settings({
         icon={<ShieldIcon boxSize={5} />}
         iconBg="accent.highlight"
         iconColor="accentFg.highlight"
-        cornerAccent="highlight"
         showChevron
         onClick={() => setTab("security")}
       />,
@@ -342,7 +321,6 @@ function Settings({
         iconBg="accent.primary"
         iconColor="accentFg.primary"
         iconHoverColor="chart.negative"
-        cornerAccent="primary"
         showChevron
         onClick={() => setTab("data")}
       />,

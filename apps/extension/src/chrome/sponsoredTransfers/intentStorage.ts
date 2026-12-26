@@ -131,17 +131,11 @@ async function loadIntents(): Promise<SponsoredTransferIntentRecord[]> {
       "Sponsored transfer recovery state is invalid; reset it before sending again",
     );
   }
-  return raw;
-}
-
-function retainedIntents(
-  records: SponsoredTransferIntentRecord[],
-): SponsoredTransferIntentRecord[] {
   // A renderer's wall clock is not authoritative for an ERC-3009 deadline or
   // for whether a success response reached the popup. Every record remains
   // until finalized-chain reconciliation proves safe expiry or the trusted UI
   // explicitly acknowledges a submitted/consumed result.
-  return records;
+  return raw;
 }
 
 function matchesReviewedTransfer(
@@ -166,7 +160,7 @@ export async function findSponsoredTransferIntent(input: {
   to: string;
   value: string;
 }): Promise<SponsoredTransferIntentRecord | null> {
-  const records = retainedIntents(await loadIntents());
+  const records = await loadIntents();
   const exact = records.find((record) => record.id === input.id);
   if (exact) {
     if (!matchesReviewedTransfer(exact, input)) {
@@ -184,7 +178,7 @@ export async function findSponsoredTransferIntent(input: {
 export async function hasUnresolvedSponsoredTransferIntent(
   accountAddress?: string,
 ): Promise<boolean> {
-  const records = retainedIntents(await loadIntents());
+  const records = await loadIntents();
   return records.some(
     (record) =>
       !accountAddress ||
@@ -195,7 +189,7 @@ export async function hasUnresolvedSponsoredTransferIntent(
 export async function getUnresolvedSponsoredTransferIntents(
   accountAddress: string,
 ): Promise<SponsoredTransferIntentRecord[]> {
-  return retainedIntents(await loadIntents()).filter(
+  return (await loadIntents()).filter(
     (record) =>
       record.state !== "submitted" &&
       record.state !== "consumed" &&
@@ -206,7 +200,7 @@ export async function getUnresolvedSponsoredTransferIntents(
 export async function getSponsoredTransferIntentsForAddress(
   accountAddress: string,
 ): Promise<SponsoredTransferIntentRecord[]> {
-  return retainedIntents(await loadIntents()).filter(
+  return (await loadIntents()).filter(
     (record) =>
       record.accountAddress.toLowerCase() === accountAddress.toLowerCase(),
   );
@@ -217,7 +211,7 @@ export async function acknowledgeSponsoredTransferIntent(
   accountAddress: string,
 ): Promise<boolean> {
   return withStorageLock(STORAGE_LOCK, async () => {
-    const records = retainedIntents(await loadIntents());
+    const records = await loadIntents();
     const record = records.find((item) => item.id === id);
     if (
       !record ||
@@ -226,14 +220,7 @@ export async function acknowledgeSponsoredTransferIntent(
     ) {
       return false;
     }
-    const next = records.filter((item) => item.id !== id);
-    if (next.length === 0) {
-      await chrome.storage.local.remove(SPONSORED_TRANSFER_INTENTS_KEY);
-    } else {
-      await chrome.storage.local.set({
-        [SPONSORED_TRANSFER_INTENTS_KEY]: next,
-      });
-    }
+    await removeIntentUnlocked(records, id);
     return true;
   });
 }
@@ -243,7 +230,7 @@ export async function saveSponsoredTransferIntent(
 ): Promise<void> {
   if (!isRecord(record)) throw new Error("Invalid sponsored transfer intent");
   await withStorageLock(STORAGE_LOCK, async () => {
-    const records = retainedIntents(await loadIntents()).filter(
+    const records = (await loadIntents()).filter(
       (item) => item.id !== record.id,
     );
     if (records.length >= MAX_INTENTS) {
@@ -264,7 +251,7 @@ export async function updateSponsoredTransferIntent(
   },
 ): Promise<void> {
   await withStorageLock(STORAGE_LOCK, async () => {
-    const records = retainedIntents(await loadIntents());
+    const records = await loadIntents();
     const index = records.findIndex((record) => record.id === id);
     if (index < 0) throw new Error("Sponsored transfer intent not found");
     records[index] = {
@@ -281,15 +268,18 @@ export async function updateSponsoredTransferIntent(
 
 export async function removeSponsoredTransferIntent(id: string): Promise<void> {
   await withStorageLock(STORAGE_LOCK, async () => {
-    const records = retainedIntents(await loadIntents()).filter(
-      (record) => record.id !== id,
-    );
-    if (records.length === 0) {
-      await chrome.storage.local.remove(SPONSORED_TRANSFER_INTENTS_KEY);
-    } else {
-      await chrome.storage.local.set({
-        [SPONSORED_TRANSFER_INTENTS_KEY]: records,
-      });
-    }
+    await removeIntentUnlocked(await loadIntents(), id);
   });
+}
+
+async function removeIntentUnlocked(
+  records: SponsoredTransferIntentRecord[],
+  id: string,
+): Promise<void> {
+  const next = records.filter((record) => record.id !== id);
+  if (next.length === 0) {
+    await chrome.storage.local.remove(SPONSORED_TRANSFER_INTENTS_KEY);
+  } else {
+    await chrome.storage.local.set({ [SPONSORED_TRANSFER_INTENTS_KEY]: next });
+  }
 }

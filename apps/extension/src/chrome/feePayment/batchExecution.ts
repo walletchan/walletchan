@@ -18,11 +18,7 @@ import { addTxToHistory, updateTxInHistory } from "../txHistoryStorage";
 import type { AtomicBatchHistoryMeta } from "../batch/batchAtomic7702Execution";
 import { writeResultToStorage } from "../transactions/runtime";
 import { signFeePaymentEip7702Authorization } from "./authorization";
-import {
-  getFeePaymentChainContext,
-  getFeeTokenAllowance,
-  getFeeTokenBalance,
-} from "./chainState";
+import { getFeePaymentChainContext } from "./chainState";
 import { PimlicoClient } from "./pimlicoClient";
 import { removePendingUserOperation } from "./pendingOperations";
 import type { Address, Hex } from "./pimlicoTypes";
@@ -31,7 +27,7 @@ import { submitUserOperationRecoverably } from "./submission";
 import { encodeMetaMaskDeleGatorCalls } from "./userOperation";
 import type { PreparedFeePaymentQuote } from "./quotes";
 import { assertFeePaymentQuoteChainState } from "./quoteValidation";
-import { verifyUserOperationReceiptOnchain } from "./receiptValidation";
+import { prepareQuotedOperation, waitForVerifiedReceipt } from "./executionSupport";
 import { applyErc20FeeReceiptEnrichment } from "../forceInclusion/receiptPoller";
 
 function callsFromBatch(pending: PendingBatchTxRequest) {
@@ -53,73 +49,54 @@ async function pollBatchReceipt(
   sender: Address,
   userOperationHash: Hex,
 ): Promise<boolean> {
-  const client = new PimlicoClient(
-    `${WALLETCHAN_PIMLICO_PROXY_BASE}/${pending.chainId}`,
-    pending.chainId,
-  );
-  for (let attempt = 0; attempt < 60; attempt += 1) {
-    const receipt = await client.getUserOperationReceipt(userOperationHash);
-    if (receipt) {
-      const verified = await verifyUserOperationReceiptOnchain({
-        chainId: pending.chainId,
-        sender,
-        userOperationHash,
-        bundlerReceipt: receipt,
-      });
-      if (!verified) {
-        await new Promise((resolve) => setTimeout(resolve, 2_000));
-        continue;
-      }
-      if (verified.success) {
-        await updateBundleStatus(bundleId, {
-          status: BUNDLE_STATUS.CONFIRMED,
-          atomic: true,
-          txHash: verified.txHash,
-          receipts: [toBundleReceipt(verified.receipt)],
-          completedAt: Date.now(),
-        });
-        await updateTxInHistory(bundleId, {
-          status: "success",
-          txHash: verified.txHash,
-          completedAt: Date.now(),
-        });
-        await writeResultToStorage(`batchTxResult:${bundleId}`, {
-          success: true,
-          txHash: verified.txHash,
-        });
-      } else {
-        await updateBundleStatus(bundleId, {
-          status: BUNDLE_STATUS.REVERTED,
-          atomic: true,
-          txHash: verified.txHash,
-          receipts: [toBundleReceipt(verified.receipt)],
-          completedAt: Date.now(),
-          error: "UserOperation reverted",
-        });
-        await updateTxInHistory(bundleId, {
-          status: "failed",
-          txHash: verified.txHash,
-          error: "UserOperation reverted",
-          completedAt: Date.now(),
-        });
-        await writeResultToStorage(`batchTxResult:${bundleId}`, {
-          success: false,
-          error: "Batch transaction reverted",
-        });
-      }
-      await applyErc20FeeReceiptEnrichment(
-        bundleId,
-        verified.txHash,
-        pending.chainId,
-        verified.receipt,
-        verified.paymaster,
-      );
-      await removePendingUserOperation(bundleId);
-      return true;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  const verified = await waitForVerifiedReceipt(pending.chainId, sender, userOperationHash);
+  if (!verified) return false;
+  if (verified.success) {
+    await updateBundleStatus(bundleId, {
+      status: BUNDLE_STATUS.CONFIRMED,
+      atomic: true,
+      txHash: verified.txHash,
+      receipts: [toBundleReceipt(verified.receipt)],
+      completedAt: Date.now(),
+    });
+    await updateTxInHistory(bundleId, {
+      status: "success",
+      txHash: verified.txHash,
+      completedAt: Date.now(),
+    });
+    await writeResultToStorage(`batchTxResult:${bundleId}`, {
+      success: true,
+      txHash: verified.txHash,
+    });
+  } else {
+    await updateBundleStatus(bundleId, {
+      status: BUNDLE_STATUS.REVERTED,
+      atomic: true,
+      txHash: verified.txHash,
+      receipts: [toBundleReceipt(verified.receipt)],
+      completedAt: Date.now(),
+      error: "UserOperation reverted",
+    });
+    await updateTxInHistory(bundleId, {
+      status: "failed",
+      txHash: verified.txHash,
+      error: "UserOperation reverted",
+      completedAt: Date.now(),
+    });
+    await writeResultToStorage(`batchTxResult:${bundleId}`, {
+      success: false,
+      error: "Batch transaction reverted",
+    });
   }
-  return false;
+  await applyErc20FeeReceiptEnrichment(
+    bundleId,
+    verified.txHash,
+    pending.chainId,
+    verified.receipt,
+    verified.paymaster,
+  );
+  await removePendingUserOperation(bundleId);
+  return true;
 }
 
 export async function processUsdcBatchInBackground(input: {
@@ -198,24 +175,7 @@ export async function processUsdcBatchInBackground(input: {
       `${WALLETCHAN_PIMLICO_PROXY_BASE}/${pending.chainId}`,
       pending.chainId,
     );
-    if (!quote.prepared.approvalAdded) {
-      const allowance = await getFeeTokenAllowance(
-        context.client,
-        token.address,
-        sender,
-        quote.prepared.quote.paymaster,
-      );
-      if (allowance < quote.prepared.maximumTokenCost) {
-        throw new Error(`${token.symbol} allowance changed; refresh the gas quote`);
-      }
-    }
-    if ((await getFeeTokenBalance(context.client, token.address, sender)) < quote.prepared.maximumTokenCost) {
-      throw new Error(`Insufficient ${token.symbol} balance for the maximum gas charge`);
-    }
-    const userOperation = {
-      ...quote.prepared.userOperation,
-      ...(eip7702Auth ? { eip7702Auth } : { eip7702Auth: undefined }),
-    };
+    const userOperation = await prepareQuotedOperation(context.client, quote, sender, eip7702Auth);
     const latest = pending.accountId ? await getAccountById(pending.accountId) : null;
     if (!latest || latest.id !== signer.account.id || latest.address.toLowerCase() !== sender.toLowerCase()) {
       throw new Error("Pending request account is no longer available");

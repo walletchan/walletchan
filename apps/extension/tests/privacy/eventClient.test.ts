@@ -30,6 +30,21 @@ const DEPOSITOR = "0x1111111111111111111111111111111111111111";
 const TX_HASH = `0x${"22".repeat(32)}`;
 const BLOCK_HASH = `0x${"33".repeat(32)}`;
 
+const expectedDeposit = {
+  version: 1,
+  id: `${TX_HASH}:2`,
+  chainId: 11_155_111,
+  blockNumber: "100",
+  blockHash: BLOCK_HASH,
+  logIndex: 2,
+  transactionHash: TX_HASH,
+  depositor: DEPOSITOR,
+  commitment: "123",
+  label: "456",
+  valueWei: "99000",
+  precommitment: "789",
+};
+
 test("bounded Sepolia log client decodes the exact pool deposit event", async () => {
   const originalFetch = globalThis.fetch;
   const topics = encodeEventTopics({
@@ -69,20 +84,7 @@ test("bounded Sepolia log client decodes the exact pool deposit event", async ()
   try {
     const events = await readPrivacyDepositEvents("https://rpc.example", 90n, 110n);
     assert.equal(events.length, 1);
-    assert.deepEqual(events[0], {
-      version: 1,
-      id: `${TX_HASH}:2`,
-      chainId: 11_155_111,
-      blockNumber: "100",
-      blockHash: BLOCK_HASH,
-      logIndex: 2,
-      transactionHash: TX_HASH,
-      depositor: DEPOSITOR,
-      commitment: "123",
-      label: "456",
-      valueWei: "99000",
-      precommitment: "789",
-    });
+    assert.deepEqual(events[0], expectedDeposit);
     assert.equal(isValidPrivacyDepositEvent(events[0]), true);
   } finally {
     globalThis.fetch = originalFetch;
@@ -131,20 +133,7 @@ test("event paging shrinks only for explicit range errors, never rate limits", (
 });
 
 test("event and checkpoint codecs reject route drift and inconsistent cursors", () => {
-  const event = {
-    version: 1,
-    id: `${TX_HASH}:2`,
-    chainId: 11_155_111,
-    blockNumber: "100",
-    blockHash: BLOCK_HASH,
-    logIndex: 2,
-    transactionHash: TX_HASH,
-    depositor: DEPOSITOR,
-    commitment: "123",
-    label: "456",
-    valueWei: "99000",
-    precommitment: "789",
-  };
+  const event = { ...expectedDeposit };
   assert.equal(isValidPrivacyDepositEvent(event), true);
   assert.equal(isValidPrivacyDepositEvent({ ...event, chainId: 1 }), false);
   assert.equal(isValidPrivacyDepositEvent({ ...event, secret: "1" }), false);

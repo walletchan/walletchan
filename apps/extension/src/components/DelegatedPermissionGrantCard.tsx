@@ -26,22 +26,8 @@ import {
   isErc7715TokenApprovalRevocationPermissionType,
 } from "@/lib/erc7715PermissionEditing";
 import type { TokenDisplayMetadata } from "@/lib/tokenMetadataClient";
-import { AddressActions as SharedAddressActions } from "@/components/shared/LabeledAddressPopover";
+import { AddressActions } from "@/components/shared/LabeledAddressPopover";
 import { useAddressContact } from "@/hooks/useAddressContacts";
-
-function AddressActions({
-  address,
-  explorer,
-  label,
-  showAddress = true,
-}: {
-  address: string;
-  explorer?: string;
-  label: string;
-  showAddress?: boolean;
-}) {
-  return <SharedAddressActions address={address} explorer={explorer} contextLabel={label} compact showAddress={showAddress} />;
-}
 
 function DelegateIdentity({
   address,
@@ -58,7 +44,7 @@ function DelegateIdentity({
 }) {
   const { contact } = useAddressContact(address);
   if (!account) {
-    return <AddressActions address={address} explorer={explorer} label="delegate" />;
+    return <AddressActions address={address} explorer={explorer} compact contextLabel="delegate" />;
   }
 
   const displayName = contact?.label || account.displayName || resolvedName || shortAddress(address);
@@ -110,7 +96,7 @@ function DelegateIdentity({
       <AddressActions
         address={address}
         explorer={explorer}
-        label="delegate"
+        compact contextLabel="delegate"
         showAddress={false}
       />
     </HStack>
@@ -125,7 +111,6 @@ export default function DelegatedPermissionGrantCard({
   tokenMetadata,
   delegateAccount,
   onRevoke,
-  hasDivider = false,
 }: {
   grant: Erc7715PermissionGrant;
   chainName: string;
@@ -134,7 +119,6 @@ export default function DelegatedPermissionGrantCard({
   tokenMetadata: TokenDisplayMetadata | null | undefined;
   delegateAccount?: Account;
   onRevoke: () => void;
-  hasDivider?: boolean;
 }) {
   const { identities } = useEnsIdentities(delegateAccount ? [grant.request.to] : []);
   const identity = identities.get(grant.request.to.toLowerCase());
@@ -156,7 +140,7 @@ export default function DelegatedPermissionGrantCard({
     <Box
       px={4}
       py={3.5}
-      borderTopWidth={hasDivider ? "1px" : "0"}
+      borderTopWidth="1px"
       borderTopStyle="solid"
       borderTopColor="border.default"
     >
@@ -248,7 +232,7 @@ export default function DelegatedPermissionGrantCard({
               <AddressActions
                 address={tokenAddress}
                 explorer={explorer}
-                label="token"
+                compact contextLabel="token"
               />
             </HStack>
           )}

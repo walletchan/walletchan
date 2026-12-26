@@ -77,53 +77,40 @@ export function getPublicWithdrawalOffer(input: {
   preferredOperationId?: string | null;
   allowPrivateReady?: boolean;
 }): PublicWithdrawalOffer | null {
+  function toOffer(operation: PublicWithdrawalOperation): PublicWithdrawalOffer | null {
+    if (
+      !isRecoverableAccountType(operation.accountType) ||
+      (!PUBLIC_WITHDRAW_OPERATION_STATES.has(operation.state) &&
+        !(input.allowPrivateReady && operation.state === "private_ready")) ||
+      operation.shieldedAmountWei <= 0n
+    ) return null;
+    const offer = {
+      amountWei: operation.shieldedAmountWei,
+      accountId: operation.accountId,
+      accountAddress: operation.accountAddress,
+      accountType: operation.accountType,
+      sourceOperationId: operation.id,
+    };
+    return { ...offer, activeAccountMatches: accountMatches(input.account, offer) };
+  }
+
   if (input.preferredOperationId) {
     const preferred = input.operations.find((operation) =>
       operation.id === input.preferredOperationId
     );
-    if (
-      !preferred ||
-      !isRecoverableAccountType(preferred.accountType) ||
-      (!PUBLIC_WITHDRAW_OPERATION_STATES.has(preferred.state) &&
-        !(input.allowPrivateReady && preferred.state === "private_ready")) ||
-      preferred.shieldedAmountWei <= 0n
-    ) return null;
-    const offer = {
-      amountWei: preferred.shieldedAmountWei,
-      accountId: preferred.accountId,
-      accountAddress: preferred.accountAddress,
-      accountType: preferred.accountType,
-      sourceOperationId: preferred.id,
-    } as const;
-    return {
-      ...offer,
-      activeAccountMatches: accountMatches(input.account, offer),
-    };
+    return preferred ? toOffer(preferred) : null;
   }
 
   const offers = input.operations
-    .filter((operation) =>
-      isRecoverableAccountType(operation.accountType) &&
-      (PUBLIC_WITHDRAW_OPERATION_STATES.has(operation.state) ||
-        (input.allowPrivateReady && operation.state === "private_ready")) &&
-      operation.shieldedAmountWei > 0n
-    )
+    .flatMap((operation) => {
+      const offer = toOffer(operation);
+      return offer ? [{ offer, createdAt: operation.createdAt }] : [];
+    })
     .sort((left, right) =>
-      left.createdAt - right.createdAt || left.accountId.localeCompare(right.accountId)
+      left.createdAt - right.createdAt || left.offer.accountId.localeCompare(right.offer.accountId)
     )
-    .map((operation): PublicWithdrawalOffer => ({
-      amountWei: operation.shieldedAmountWei,
-      accountId: operation.accountId,
-      accountAddress: operation.accountAddress,
-      accountType: operation.accountType as PublicWithdrawalOffer["accountType"],
-      activeAccountMatches: accountMatches(input.account, {
-        accountId: operation.accountId,
-        accountAddress: operation.accountAddress,
-        accountType: operation.accountType as PublicWithdrawalOffer["accountType"],
-      }),
-      sourceOperationId: operation.id,
-    }));
-  const matchingOffer = offers.find((offer) => accountMatches(input.account, offer));
+    .map(({ offer }) => offer);
+  const matchingOffer = offers.find((offer) => offer.activeAccountMatches);
   if (matchingOffer) {
     return matchingOffer;
   }
@@ -143,8 +130,7 @@ export function getPublicWithdrawalOffer(input: {
     };
   }
 
-  const offer = offers[0];
-  return offer ?? null;
+  return offers[0] ?? null;
 }
 
 export interface PublicRecoveryPreview {

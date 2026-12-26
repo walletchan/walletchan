@@ -271,7 +271,9 @@ scenario, and every supported wallet type. It verifies:
 - WCAG 2.0/2.1/2.2 A and AA rules with axe on each canonical Midnight route;
 - deterministic screenshots for both popup themes and compact Midnight.
 
-Results are written to the ignored `apps/extension/preview-qa/` directory:
+Each run creates a fresh `run-*` directory under `apps/extension/preview-qa/`
+or the parent directory specified by `PREVIEW_QA_OUTPUT`. The runner prints
+the report path and leaves previous runs intact. Each run contains
 
 - `index.html` — visual screenshot/failure gallery;
 - `index.json` — machine-readable case results and accessibility findings;

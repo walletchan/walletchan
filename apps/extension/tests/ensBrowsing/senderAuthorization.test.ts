@@ -1,3 +1,4 @@
+import { restoreChrome } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -50,19 +51,23 @@ function ordinarySiteSender(): chrome.runtime.MessageSender {
   };
 }
 
-test("ENS browsing messages are bound to their exact page and top frame", () => {
+function extensionUrl(path: string) {
+  return new URL(path, EXTENSION_ROOT).toString();
+}
+
+function installExtensionRuntime() {
   const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
   Object.defineProperty(globalThis, "chrome", {
     configurable: true,
     value: {
-      runtime: {
-        getURL(path: string) {
-          return new URL(path, EXTENSION_ROOT).toString();
-        },
-      },
+      runtime: { getURL: extensionUrl },
     },
   });
+  return originalChrome;
+}
 
+test("ENS browsing messages are bound to their exact page and top frame", () => {
+  const originalChrome = installExtensionRuntime();
   try {
     const interstitial = extensionSender(
       "interstitial.html#https://example.eth/",
@@ -186,91 +191,23 @@ test("ENS browsing messages are bound to their exact page and top frame", () => 
       ),
       false,
     );
-    assert.equal(
-      isAuthorizedEnsBrowsingSender(
-        "ens-list-connected-dapps",
-        extensionSender("browse.html"),
-      ),
-      true,
-    );
-    assert.equal(
-      isAuthorizedEnsBrowsingSender(
-        "ens-list-connected-dapps",
-        extensionSender("browse.html", {
+    for (const type of [
+      "ens-list-connected-dapps",
+      "ens-revoke-connected-dapp",
+      "ens-search-dapp-directory",
+      "ens-cache-browser-image",
+      "ens-open-dapp-url",
+    ] as const) {
+      assert.equal(isAuthorizedEnsBrowsingSender(type, extensionSender("browse.html")), true, type);
+      assert.equal(
+        isAuthorizedEnsBrowsingSender(type, extensionSender("browse.html", {
           frameId: 4,
           topUrl: "https://attacker.example/",
-        }),
-      ),
-      false,
-    );
-    assert.equal(
-      isAuthorizedEnsBrowsingSender(
-        "ens-revoke-connected-dapp",
-        extensionSender("browse.html"),
-      ),
-      true,
-    );
-    assert.equal(
-      isAuthorizedEnsBrowsingSender(
-        "ens-revoke-connected-dapp",
-        extensionSender("browse.html", {
-          frameId: 4,
-          topUrl: "https://attacker.example/",
-        }),
-      ),
-      false,
-    );
-    assert.equal(
-      isAuthorizedEnsBrowsingSender(
-        "ens-search-dapp-directory",
-        extensionSender("browse.html"),
-      ),
-      true,
-    );
-    assert.equal(
-      isAuthorizedEnsBrowsingSender(
-        "ens-search-dapp-directory",
-        extensionSender("browse.html", {
-          frameId: 4,
-          topUrl: "https://attacker.example/",
-        }),
-      ),
-      false,
-    );
-    assert.equal(
-      isAuthorizedEnsBrowsingSender(
-        "ens-cache-browser-image",
-        extensionSender("browse.html"),
-      ),
-      true,
-    );
-    assert.equal(
-      isAuthorizedEnsBrowsingSender(
-        "ens-cache-browser-image",
-        extensionSender("browse.html", {
-          frameId: 4,
-          topUrl: "https://attacker.example/",
-        }),
-      ),
-      false,
-    );
-    assert.equal(
-      isAuthorizedEnsBrowsingSender(
-        "ens-open-dapp-url",
-        extensionSender("browse.html"),
-      ),
-      true,
-    );
-    assert.equal(
-      isAuthorizedEnsBrowsingSender(
-        "ens-open-dapp-url",
-        extensionSender("browse.html", {
-          frameId: 4,
-          topUrl: "https://attacker.example/",
-        }),
-      ),
-      false,
-    );
+        })),
+        false,
+        type,
+      );
+    }
     assert.equal(
       isAuthorizedEnsBrowsingSender(
         "ens-cache-browser-image",
@@ -307,27 +244,12 @@ test("ENS browsing messages are bound to their exact page and top frame", () => 
       false,
     );
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });
 
 test("embedded interstitial requests fail before cache or resolver work", () => {
-  const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      runtime: {
-        getURL(path: string) {
-          return new URL(path, EXTENSION_ROOT).toString();
-        },
-      },
-    },
-  });
-
+  const originalChrome = installExtensionRuntime();
   try {
     const sender = extensionSender("interstitial.html#https://example.eth/", {
       frameId: 5,
@@ -348,27 +270,12 @@ test("embedded interstitial requests fail before cache or resolver work", () => 
       assert.deepEqual(response, { ok: false, error: "Unauthorized" });
     }
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });
 
 test("browser image caching requires the exact launcher and a string URL", () => {
-  const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      runtime: {
-        getURL(path: string) {
-          return new URL(path, EXTENSION_ROOT).toString();
-        },
-      },
-    },
-  });
-
+  const originalChrome = installExtensionRuntime();
   try {
     let response: unknown;
     assert.equal(
@@ -399,11 +306,7 @@ test("browser image caching requires the exact launcher and a string URL", () =>
     );
     assert.deepEqual(response, { ok: false, error: "Unauthorized" });
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });
 
@@ -413,11 +316,7 @@ test("the exact launcher opens only safe HTTPS dapp URLs in a new tab", async ()
   Object.defineProperty(globalThis, "chrome", {
     configurable: true,
     value: {
-      runtime: {
-        getURL(path: string) {
-          return new URL(path, EXTENSION_ROOT).toString();
-        },
-      },
+      runtime: { getURL: extensionUrl },
       tabs: {
         create: async (properties: chrome.tabs.CreateProperties) => {
           opened = properties;
@@ -462,10 +361,6 @@ test("the exact launcher opens only safe HTTPS dapp URLs in a new tab", async ()
     assert.deepEqual(invalidResponse, { ok: false, error: "Invalid URL" });
     assert.equal(opened, undefined);
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      Reflect.deleteProperty(globalThis, "chrome");
-    }
+    restoreChrome(originalChrome);
   }
 });

@@ -259,6 +259,7 @@ export function buildSlider(t: ThemeTokens) {
 }
 
 export function buildTabs(t: ThemeTokens) {
+  const tablist = { borderBottomWidth: "1px", borderColor: "border.subtle" };
   // Chakra's stock tabs are part of the established Bauhaus rendering. An
   // empty override preserves those defaults while Midnight gets a semantic
   // recipe that does not depend on Chakra's gray/blue color scales.
@@ -309,10 +310,7 @@ export function buildTabs(t: ThemeTokens) {
     },
     variants: {
       line: {
-        tablist: {
-          borderBottomWidth: "1px",
-          borderColor: "border.subtle",
-        },
+        tablist,
         tab: {
           borderBottomWidth: "1px",
           borderColor: "transparent",
@@ -324,10 +322,7 @@ export function buildTabs(t: ThemeTokens) {
         },
       },
       enclosed: {
-        tablist: {
-          borderBottomWidth: "1px",
-          borderColor: "border.subtle",
-        },
+        tablist,
         tab: {
           border: t.borders.hairline,
           borderColor: "transparent",
@@ -342,10 +337,7 @@ export function buildTabs(t: ThemeTokens) {
         },
       },
       "enclosed-colored": {
-        tablist: {
-          borderBottomWidth: "1px",
-          borderColor: "border.subtle",
-        },
+        tablist,
         tab: {
           bg: "surface.sunken",
           border: t.borders.hairline,

@@ -1,21 +1,4 @@
-/**
- * Theme factory — converts a `ThemeTokens` object into a Chakra `extendTheme`
- * configuration.
- *
- * The factory's job is to:
- *   1. Translate intent tokens (`accent.primary`, `surface.raised`, etc.) into
- *      Chakra's `colors` map.
- *   2. Re-emit legacy aliases (`bauhaus.*`, `bg.*`, `text.*`, etc.) so existing
- *      component code keeps rendering correctly during the migration.
- *   3. Build component variants (Button, Input, Modal, Menu, etc.) that read
- *      from tokens — same shape as the original `theme.ts` but parameterized.
- *   4. Apply optional `componentOverrides` from the theme as a final escape
- *      hatch.
- *
- * The output of `createChakraTheme(bauhausTokens)` MUST be functionally
- * equivalent to the original `apps/extension/src/theme.ts` so the Bauhaus
- * theme renders identically post-refactor.
- */
+// Preserve existing color aliases when constructing Chakra themes.
 
 import { extendTheme, type ThemeConfig } from "@chakra-ui/react";
 import type { ThemeTokens } from "./tokens";
@@ -45,9 +28,6 @@ import {
   buildTooltip,
 } from "./recipes/overlays";
 
-/**
- * Build a Chakra theme from a `ThemeTokens` object.
- */
 export function createChakraTheme(tokens: ThemeTokens) {
   const config: ThemeConfig = {
     initialColorMode: tokens.colorMode,

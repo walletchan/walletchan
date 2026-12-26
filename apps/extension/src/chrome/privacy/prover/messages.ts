@@ -1,3 +1,4 @@
+import { isExactObject } from "../validation";
 import { parsePrivacyAspTreeRequest, type PrivacyAspTreeRequest } from "../asp/treeMessages";
 export const PRIVACY_PROVER_OFFSCREEN_PATH = "privacy-prover-offscreen.html";
 export const PRIVACY_PROVER_OFFSCREEN_TARGET =
@@ -143,18 +144,6 @@ export function isPrivacyProverBackgroundSender(
     sender.id === runtimeId &&
     sender.url === backgroundUrl &&
     sender.tab === undefined
-  );
-}
-
-function isExactObject(value: unknown, keys: readonly string[]): boolean {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
-  }
-  const actual = Object.keys(value).sort();
-  const expected = [...keys].sort();
-  return (
-    actual.length === expected.length &&
-    actual.every((key, index) => key === expected[index])
   );
 }
 

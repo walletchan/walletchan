@@ -16,13 +16,13 @@ test("frozen passkey records remain readable across extension upgrades", async (
   const chromeHarness = createChromeStorageHarness();
 
   try {
-    await t.test("released V1 raw-PRF wrappers still recover the general key", async () => {
-      chromeHarness.stores.local.passkeyUnlock =
-        structuredClone(FROZEN_PASSKEY_FIXTURE.v1);
+    async function unwrapFixture(version: "v1" | "v2") {
+      const fixture = FROZEN_PASSKEY_FIXTURE[version];
+      chromeHarness.stores.local.passkeyUnlock = structuredClone(fixture);
       chromeHarness.clearObservations();
 
       const record = await loadPasskeyUnlockRecord();
-      assert.deepEqual(record, FROZEN_PASSKEY_FIXTURE.v1);
+      assert.deepEqual(record, fixture);
       assert.ok(record);
       const unwrapped = await unwrapPasskeyRecordKeys(
         record,
@@ -33,27 +33,18 @@ test("frozen passkey records remain readable across extension upgrades", async (
         asBase64(unwrapped.vaultKeyBytes),
         FROZEN_PASSKEY_FIXTURE.expectedVaultKeyBase64,
       );
+      return unwrapped;
+    }
+
+    await t.test("released V1 raw-PRF wrappers still recover the general key", async () => {
+      const unwrapped = await unwrapFixture("v1");
       assert.equal(unwrapped.mnemonicKeyBytes, undefined);
       assert.deepEqual(chromeHarness.writes, []);
     });
 
     await t.test("V2 HKDF wrappers recover both purpose-separated keys", async () => {
-      chromeHarness.stores.local.passkeyUnlock =
-        structuredClone(FROZEN_PASSKEY_FIXTURE.v2);
-      chromeHarness.clearObservations();
-
-      const record = await loadPasskeyUnlockRecord();
-      assert.deepEqual(record, FROZEN_PASSKEY_FIXTURE.v2);
-      assert.ok(record);
-      const unwrapped = await unwrapPasskeyRecordKeys(
-        record,
-        FROZEN_PASSKEY_FIXTURE.prfKeyMaterial,
-      );
-      assert.ok(unwrapped?.mnemonicKeyBytes);
-      assert.equal(
-        asBase64(unwrapped.vaultKeyBytes),
-        FROZEN_PASSKEY_FIXTURE.expectedVaultKeyBase64,
-      );
+      const unwrapped = await unwrapFixture("v2");
+      assert.ok(unwrapped.mnemonicKeyBytes);
       assert.equal(
         asBase64(unwrapped.mnemonicKeyBytes),
         FROZEN_PASSKEY_FIXTURE.expectedMnemonicKeyBase64,

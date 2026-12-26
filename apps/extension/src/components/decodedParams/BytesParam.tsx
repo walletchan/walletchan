@@ -24,24 +24,20 @@ export function BytesParam({ value, rawValue, chainId }: BytesParamProps) {
   const isDarkTheme = isDarkThemeId(themeId);
   const [tab, setTab] = useState<BytesTab>("decoded");
 
-  // Determine if we have nested decoded calldata
   const bytesResult = typeof value === "object" && value !== null && "decoded" in value
     ? value as DecodeBytesParamResult
     : null;
   const hasDecoded = !!bytesResult?.decoded?.functionName;
 
-  // Get raw hex from rawValue (the original bytes before decoding)
   const rawHex = typeof rawValue === "string" && rawValue.startsWith("0x")
     ? rawValue
     : typeof value === "string" && value.startsWith("0x")
     ? value
     : "0x";
 
-  // Auto-select tab if no decoded data
   const effectiveTab = hasDecoded ? tab : tab === "decoded" ? "decimal" : tab;
   const truncated = rawHex.length > 24 ? `${rawHex.slice(0, 14)}...${rawHex.slice(-8)}` : rawHex;
 
-  // Decimal conversion
   let decimalValue = "";
   try {
     if (rawHex && rawHex !== "0x" && rawHex.length > 2) {
@@ -49,7 +45,6 @@ export function BytesParam({ value, rawValue, chainId }: BytesParamProps) {
     }
   } catch { /* ignore */ }
 
-  // Text conversion
   let textValue = "";
   try {
     if (rawHex && rawHex !== "0x" && rawHex.length > 2) {
@@ -63,7 +58,6 @@ export function BytesParam({ value, rawValue, chainId }: BytesParamProps) {
 
   return (
     <VStack align="start" spacing={1} w="full">
-      {/* Collapsed summary + toggle */}
       <HStack spacing={1} align="center" cursor="pointer" onClick={onToggle}>
         {isOpen ? <ChevronDownIcon boxSize={3} /> : <ChevronRightIcon boxSize={3} />}
         <Code
@@ -79,10 +73,8 @@ export function BytesParam({ value, rawValue, chainId }: BytesParamProps) {
         <CopyButton value={rawHex} />
       </HStack>
 
-      {/* Expanded content */}
       <Collapse in={isOpen} animateOpacity>
         <Box pl={3} borderLeft="2px solid" borderColor="border.default" w="full">
-          {/* Tab buttons */}
           <HStack spacing={0} mb={2}>
             {hasDecoded && (
               <ParamTabButton
@@ -104,7 +96,6 @@ export function BytesParam({ value, rawValue, chainId }: BytesParamProps) {
             />
           </HStack>
 
-          {/* Decoded calldata (nested) */}
           {effectiveTab === "decoded" && hasDecoded && bytesResult?.decoded && (
             <VStack align="start" spacing={1.5}>
               <Code
@@ -129,7 +120,6 @@ export function BytesParam({ value, rawValue, chainId }: BytesParamProps) {
             </VStack>
           )}
 
-          {/* Decimal view */}
           {effectiveTab === "decimal" && (
             <HStack spacing={1}>
               <Text
@@ -145,7 +135,6 @@ export function BytesParam({ value, rawValue, chainId }: BytesParamProps) {
             </HStack>
           )}
 
-          {/* Text view */}
           {effectiveTab === "text" && (
             <HStack spacing={1} align="start">
               <Text

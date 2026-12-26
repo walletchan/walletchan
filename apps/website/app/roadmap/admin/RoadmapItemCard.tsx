@@ -22,22 +22,7 @@ import {
   X,
   Check,
 } from "lucide-react";
-
-interface RoadmapItem {
-  _id: string;
-  title: string;
-  description?: string;
-  status: "done" | "in-progress" | "planned" | "idea";
-  category?: string;
-  order: number;
-}
-
-const STATUS_EMOJI: Record<string, string> = {
-  done: "\u2705",
-  "in-progress": "\uD83D\uDEA7",
-  planned: "\uD83D\uDCCB",
-  idea: "\uD83D\uDCA1",
-};
+import { STATUS_CONFIG, type RoadmapItem } from "../roadmap";
 
 interface Props {
   item: RoadmapItem;
@@ -223,7 +208,7 @@ export default function RoadmapItemCard({
 
         {/* Status emoji */}
         <Text fontSize="xl" flexShrink={0}>
-          {STATUS_EMOJI[item.status]}
+          {STATUS_CONFIG[item.status]?.emoji}
         </Text>
 
         {/* Content */}

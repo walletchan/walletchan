@@ -1,3 +1,4 @@
+import { captureRoute } from "./responseCapture";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -36,21 +37,10 @@ function dispatch(
   dependencies: BackgroundErc7715PermissionDependencies,
   message: Record<string, unknown>,
 ): Promise<{ response: any; route: any }> {
-  return new Promise((resolve) => {
-    const router = createBackgroundErc7715PermissionMessageRouter(dependencies);
-    let route: any;
-    route = router(message, sender, (response) => {
-      queueMicrotask(() => resolve({ response, route }));
-    });
-  });
-}
-
-test("ERC-7715 transport declares one unique route set", () => {
-  assert.equal(
-    new Set(BACKGROUND_ERC7715_PERMISSION_MESSAGE_TYPES).size,
-    BACKGROUND_ERC7715_PERMISSION_MESSAGE_TYPES.length,
+  return captureRoute((respond) =>
+    createBackgroundErc7715PermissionMessageRouter(dependencies)(message, sender, respond),
   );
-});
+}
 
 test("grant reads validate the account and keep newest grants first", async () => {
   const invalid = await dispatch(createDependencies(), {

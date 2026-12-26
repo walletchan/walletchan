@@ -91,11 +91,9 @@ export function pickBestNativeSearchMatch(
     }) ||
     coins.find((coin) => {
       const coinName = coin.name.trim().toLowerCase();
-      const coinSymbol = coin.symbol.trim().toLowerCase();
       return (
         coinName.includes(targetCurrencyName) ||
-        targetCurrencyName.includes(coinName) ||
-        coinSymbol === targetSymbol
+        targetCurrencyName.includes(coinName)
       );
     }) ||
     coins[0]

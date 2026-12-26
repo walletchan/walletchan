@@ -1,4 +1,4 @@
-import { normalizeLookupHostname } from "../validation.js";
+import { normalizeLookupHostname, record } from "../validation.js";
 
 export const DIRECTORY_REFRESH_MS = 12 * 60 * 60 * 1_000;
 export const PROTOCOLS_URL = "https://api.llama.fi/protocols";
@@ -17,12 +17,6 @@ export interface DirectorySnapshot {
   fetchedAt: string;
   protocols: DirectoryEntry[];
   curatedDomains: { whitelist: string[]; blacklist: string[] };
-}
-
-function record(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
 }
 
 function protocol(value: unknown): DirectoryEntry | null {

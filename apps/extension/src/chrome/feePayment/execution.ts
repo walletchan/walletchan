@@ -17,23 +17,16 @@ import { addTxToHistory, updateTxInHistory } from "../txHistoryStorage";
 import type { Account } from "../types";
 import { writeResultToStorage } from "../transactions/runtime";
 import { processingTxIds } from "../transactions/runtime";
-import {
-  getFeePaymentChainContext,
-  getFeeTokenAllowance,
-  getFeeTokenBalance,
-} from "./chainState";
+import { getFeePaymentChainContext } from "./chainState";
 import { signFeePaymentEip7702Authorization } from "./authorization";
 import { PimlicoClient } from "./pimlicoClient";
 import { removePendingUserOperation } from "./pendingOperations";
 import type { Address, Hex } from "./pimlicoTypes";
 import { signPreparedUserOperation, assertFeePaymentSignerCurrent, type FeePaymentSigner } from "./signing";
 import { submitUserOperationRecoverably } from "./submission";
-import { verifyUserOperationReceiptOnchain } from "./receiptValidation";
+import { prepareQuotedOperation, waitForVerifiedReceipt } from "./executionSupport";
 import type { PreparedFeePaymentQuote } from "./quotes";
 import { assertFeePaymentQuoteChainState } from "./quoteValidation";
-
-const RECEIPT_POLL_INTERVAL_MS = 2_000;
-const RECEIPT_POLL_ATTEMPTS = 60;
 
 export async function pollFeePaymentReceipt(
   txId: string,
@@ -41,54 +34,35 @@ export async function pollFeePaymentReceipt(
   sender: Address,
   userOperationHash: Hex,
 ): Promise<boolean> {
-  const client = new PimlicoClient(
-    `${WALLETCHAN_PIMLICO_PROXY_BASE}/${chainId}`,
-    chainId,
-  );
-  for (let attempt = 0; attempt < RECEIPT_POLL_ATTEMPTS; attempt += 1) {
-    const receipt = await client.getUserOperationReceipt(userOperationHash);
-    if (receipt) {
-      const verified = await verifyUserOperationReceiptOnchain({
-        chainId,
-        sender,
-        userOperationHash,
-        bundlerReceipt: receipt,
-      });
-      if (!verified) {
-        await new Promise((resolve) => setTimeout(resolve, RECEIPT_POLL_INTERVAL_MS));
-        continue;
-      }
-      if (verified.success) {
-        await applyReceiptToHistory(
-          txId,
-          verified.txHash,
-          chainId,
-          verified.receipt,
-          { feePaymentPaymaster: verified.paymaster },
-        );
-        await writeResultToStorage(`txResult:${txId}`, {
-          success: true,
-          txHash: verified.txHash,
-        });
-      } else {
-        await applyReceiptToHistory(
-          txId,
-          verified.txHash,
-          chainId,
-          { ...verified.receipt, status: "reverted" },
-          { feePaymentPaymaster: verified.paymaster },
-        );
-        await writeResultToStorage(`txResult:${txId}`, {
-          success: false,
-          error: "Transaction reverted",
-        });
-      }
-      await removePendingUserOperation(txId);
-      return true;
-    }
-    await new Promise((resolve) => setTimeout(resolve, RECEIPT_POLL_INTERVAL_MS));
+  const verified = await waitForVerifiedReceipt(chainId, sender, userOperationHash);
+  if (!verified) return false;
+  if (verified.success) {
+    await applyReceiptToHistory(
+      txId,
+      verified.txHash,
+      chainId,
+      verified.receipt,
+      { feePaymentPaymaster: verified.paymaster },
+    );
+    await writeResultToStorage(`txResult:${txId}`, {
+      success: true,
+      txHash: verified.txHash,
+    });
+  } else {
+    await applyReceiptToHistory(
+      txId,
+      verified.txHash,
+      chainId,
+      { ...verified.receipt, status: "reverted" },
+      { feePaymentPaymaster: verified.paymaster },
+    );
+    await writeResultToStorage(`txResult:${txId}`, {
+      success: false,
+      error: "Transaction reverted",
+    });
   }
-  return false;
+  await removePendingUserOperation(txId);
+  return true;
 }
 
 export async function processUsdcTransactionInBackground(input: {
@@ -154,26 +128,7 @@ export async function processUsdcTransactionInBackground(input: {
       `${WALLETCHAN_PIMLICO_PROXY_BASE}/${chainId}`,
       chainId,
     );
-    if (!quote.prepared.approvalAdded) {
-      const allowance = await getFeeTokenAllowance(
-        context.client,
-        token.address,
-        sender,
-        quote.prepared.quote.paymaster,
-      );
-      if (allowance < quote.prepared.maximumTokenCost) {
-        throw new Error(`${token.symbol} allowance changed; refresh the gas quote`);
-      }
-    }
-    const balance = await getFeeTokenBalance(context.client, token.address, sender);
-    if (balance < quote.prepared.maximumTokenCost) {
-      throw new Error(`Insufficient ${token.symbol} balance for the maximum gas charge`);
-    }
-    const userOperation = {
-      ...quote.prepared.userOperation,
-      ...(eip7702Auth ? { eip7702Auth } : { eip7702Auth: undefined }),
-    };
-
+    const userOperation = await prepareQuotedOperation(context.client, quote, sender, eip7702Auth);
     const latest = pending.accountId
       ? await getAccountById(pending.accountId)
       : null;

@@ -1,27 +1,4 @@
-/**
- * Shared "Smart account setup / replacement" banner.
- *
- * Rendered on any confirmation surface where the tx will bundle an EIP-7702
- * authorization tuple (`batchPlan.needsAuthorization === true`):
- *
- *   • BatchTransactionConfirmation     — dapp-initiated batches
- *   • CrossDappBatchConfirmation       — via the BatchTransactionConfirmation
- *                                        wrapper, so this one's free
- *   • SwapConfirmation                 — PK/SP atomic swaps via 7702
- *
- * Two text variants, switched on `onchainDelegate`:
- *
- *   Fresh   — EOA has no current delegation. "Smart account setup".
- *   Replace — EOA delegated to a non-7821-capable contract. "Smart account
- *             upgrade". Same neutral visual treatment as Fresh (border, icon
- *             colors) so the user isn't startled by a warning-style banner
- *             on what is functionally an upgrade. The expanded details still
- *             show BOTH addresses (current + new) so nothing happens silently.
- *
- * Surfaces that already render this banner only need to pass the
- * authorization-relevant props from their `batchPlan`; the chain explorer URL
- * is the only locally-derived dependency.
- */
+// Keep upgrades visually neutral like fresh setup. Expanded details show both delegates.
 
 import { useState } from "react";
 import {

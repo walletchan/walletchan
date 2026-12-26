@@ -1,3 +1,4 @@
+import { batchChainMetadata } from "./batchChainMetadata";
 import { isTransactionBroadcastRejected } from "../localSigning/broadcastRejection";
 import { eoaExecutionSigner, type EoaSigningMaterial } from "../eoaExecution/signer";
 /** Sequential PK/seed batch execution state machine. */
@@ -39,7 +40,6 @@ export async function processSequentialLocalBatch(
     txId: string;
     call: ERC5792Call;
     nonce: number;
-    functionName?: string;
   }> = [];
 
   try {
@@ -55,13 +55,7 @@ export async function processSequentialLocalBatch(
     return;
   }
   rpcUrl = resolvedChain?.rpcUrl;
-  customChainMeta = resolvedChain?.isCustom
-    ? {
-        name: resolvedChain.name,
-        nativeCurrency: resolvedChain.nativeCurrency,
-        explorer: resolvedChain.explorer || undefined,
-      }
-    : undefined;
+  customChainMeta = batchChainMetadata(resolvedChain);
 
   // Phase 1 (sequential): assign nonces + write history entries
     for (let i = 0; i < calls.length; i++) {
@@ -96,7 +90,7 @@ export async function processSequentialLocalBatch(
         chainId,
       );
 
-      prepared.push({ txId, call, nonce, functionName: fnName });
+      prepared.push({ txId, call, nonce });
     }
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "Failed to prepare batch";
@@ -144,6 +138,17 @@ export async function processSequentialLocalBatch(
     error?: string;
     broadcastUncertain?: boolean;
   }> = [];
+
+  async function skipRemaining(start: number, error: string) {
+    for (const skipped of prepared.slice(start)) {
+      await updateTxInHistory(skipped.txId, {
+        status: "failed",
+        error,
+        completedAt: Date.now(),
+      });
+      results.push({ txId: skipped.txId, success: false, error });
+    }
+  }
 
   for (let i = 0; i < prepared.length; i++) {
     const item = prepared[i];
@@ -212,18 +217,7 @@ export async function processSequentialLocalBatch(
       if (broadcastUncertain) {
         const skippedError =
           "Skipped because the previous transaction's broadcast is still unconfirmed";
-        for (const skipped of prepared.slice(i + 1)) {
-          await updateTxInHistory(skipped.txId, {
-            status: "failed",
-            error: skippedError,
-            completedAt: Date.now(),
-          });
-          results.push({
-            txId: skipped.txId,
-            success: false,
-            error: skippedError,
-          });
-        }
+        await skipRemaining(i + 1, skippedError);
         break;
       }
     } catch (error) {
@@ -241,18 +235,7 @@ export async function processSequentialLocalBatch(
 
       const skippedError =
         "Skipped because an earlier batch transaction failed to broadcast";
-      for (const skipped of prepared.slice(i + 1)) {
-        await updateTxInHistory(skipped.txId, {
-          status: "failed",
-          error: skippedError,
-          completedAt: Date.now(),
-        });
-        results.push({
-          txId: skipped.txId,
-          success: false,
-          error: skippedError,
-        });
-      }
+      await skipRemaining(i + 1, skippedError);
       break;
     }
   }

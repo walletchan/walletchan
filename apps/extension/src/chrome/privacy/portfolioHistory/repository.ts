@@ -1,3 +1,4 @@
+import { privacyDatabasePromises } from "../indexedDb";
 import { formatEther } from "viem";
 import { fetchNativePrice } from "../../gasEstimation";
 import { getCachedPrivacyKey } from "../../sessionCache";
@@ -39,20 +40,10 @@ let seriesLock = Promise.resolve<PrivacyPortfolioSeries>({
   snapshots: [],
 });
 
-function result<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error("Private portfolio storage failed"));
-  });
-}
-
-function complete(transaction: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    transaction.oncomplete = () => resolve();
-    transaction.onabort = () => reject(transaction.error ?? new Error("Private portfolio transaction aborted"));
-    transaction.onerror = () => reject(transaction.error ?? new Error("Private portfolio transaction failed"));
-  });
-}
+const { requestResult: result, transactionComplete: complete } = privacyDatabasePromises(
+  "Private portfolio",
+  "Private portfolio storage failed",
+);
 
 async function openDatabase(): Promise<IDBDatabase> {
   if (databasePromise) return databasePromise;
@@ -113,6 +104,25 @@ export function privacyPortfolioSnapshotIdsInWindow(
     .map(({ record }) => record.id);
 }
 
+function decryptSnapshots(
+  records: readonly StoredPrivacyPortfolioSnapshotV1[],
+  key: CryptoKey,
+  keyId: string,
+) {
+  return Promise.all(records
+    .filter((record) => record.keyId === keyId)
+    .map(async (record) => ({
+      record,
+      details: await decryptPrivacyPortfolioSnapshot(key, record),
+    })));
+}
+
+function hasSnapshotDetails(
+  item: { record: StoredPrivacyPortfolioSnapshotV1; details: PrivacyPortfolioSnapshotDetailsV1 | null },
+): item is { record: StoredPrivacyPortfolioSnapshotV1; details: PrivacyPortfolioSnapshotDetailsV1 } {
+  return Boolean(item.details);
+}
+
 /** Remove chart points produced by a private reservation that never submitted. */
 export function discardPrivacyPortfolioReservationWindow(
   key: CryptoKey,
@@ -123,17 +133,8 @@ export function discardPrivacyPortfolioReservationWindow(
   const cleanup = seriesLock
     .catch(() => ({ priceUsd: null, totalValueUsd: null, snapshots: [] }))
     .then(async (current) => {
-      const decrypted = (await Promise.all(
-        (await readRecords())
-          .filter((record) => record.keyId === keyId)
-          .map(async (record) => ({
-            record,
-            details: await decryptPrivacyPortfolioSnapshot(key, record),
-          })),
-      )).filter((item): item is {
-        record: StoredPrivacyPortfolioSnapshotV1;
-        details: PrivacyPortfolioSnapshotDetailsV1;
-      } => Boolean(item.details));
+      const decrypted = (await decryptSnapshots(await readRecords(), key, keyId))
+        .filter(hasSnapshotDetails);
       await commitRecord(
         null,
         privacyPortfolioSnapshotIdsInWindow(decrypted, startedAt, endedAt),
@@ -159,11 +160,8 @@ async function readSeries(readyBalanceWei: string): Promise<PrivacyPortfolioSeri
     readRecords(),
     fetchNativePrice(PRIVACY_POOLS_DEPLOYMENT.chainId).catch(() => null),
   ]);
-  const decrypted = (await Promise.all(
-    records
-      .filter((record) => record.keyId === privacyKey.keyId)
-      .map(async (record) => ({ record, details: await decryptPrivacyPortfolioSnapshot(privacyKey.key, record) })),
-  )).filter((item): item is { record: StoredPrivacyPortfolioSnapshotV1; details: PrivacyPortfolioSnapshotDetailsV1 } => Boolean(item.details));
+  const decrypted = (await decryptSnapshots(records, privacyKey.key, privacyKey.keyId))
+    .filter(hasSnapshotDetails);
   decrypted.sort((left, right) => left.details.timestamp - right.details.timestamp);
 
   const now = Date.now();

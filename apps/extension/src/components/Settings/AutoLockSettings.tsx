@@ -13,7 +13,6 @@ import { SettingsScreenFrame } from "./SettingsScreenFrame";
 import { DEFAULT_AUTO_LOCK_TIMEOUT_MS } from "@/constants/securityPolicy";
 
 interface AutoLockSettingsProps {
-  onComplete: () => void;
   onCancel: () => void;
 }
 

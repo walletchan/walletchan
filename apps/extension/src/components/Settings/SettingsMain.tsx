@@ -22,7 +22,6 @@ import {
   ScreenBody,
 } from "@/components/ui";
 import { SettingsViewport } from "./SettingsScreenFrame";
-import { SettingsRowListProvider } from "./SettingsRow";
 
 interface SettingsMainProps {
   showBackButton: boolean;
@@ -108,7 +107,7 @@ export function SettingsMain({
                   isSearching ? "Settings search results" : "Settings"
                 }
               >
-                <SettingsRowListProvider>{rows}</SettingsRowListProvider>
+                {rows}
               </ListSurface>
             ) : (
               <EmptyState aria-live="polite">

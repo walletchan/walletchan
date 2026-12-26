@@ -67,7 +67,4 @@ export interface TrezorMessageSignature {
   signature: string;
 }
 
-export interface TrezorTypedDataSignature {
-  address: string;
-  signature: string;
-}
+export type TrezorTypedDataSignature = TrezorMessageSignature;

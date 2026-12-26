@@ -244,13 +244,6 @@
   border-radius: 8px;
   border: 1px solid var(--bunker-line);
 }
-.bunker-card-loading {
-  aspect-ratio: 1200/630;
-  display: grid;
-  place-items: center;
-  color: var(--bunker-muted);
-  font-size: 13px;
-}
 .bunker-networks {
   margin-top: 12px;
 }

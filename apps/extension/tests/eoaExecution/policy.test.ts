@@ -5,9 +5,11 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import * as executionPolicy from "../../src/chrome/gridplus/executionPolicy";
 
+const policyCode = readFile(new URL("../../src/chrome/hardware/accountCapabilities.ts", import.meta.url), "utf8")
+  .then((source) => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText);
+
 test("Chromium GridPlus builds join PK/seed shared 7702 execution, with shared execution features", async () => {
-  const source = await readFile(new URL("../../src/chrome/hardware/accountCapabilities.ts", import.meta.url), "utf8");
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const code = await policyCode;
   for (const enabled of [false, true]) {
     const module = { exports: {} as any };
     runInNewContext(`(function(require,module,exports) { ${code}\n})`)((name: string) => {
@@ -26,8 +28,7 @@ test("Chromium GridPlus builds join PK/seed shared 7702 execution, with shared e
 });
 
 test("optional GridPlus capabilities can be withdrawn independently of signing and revocation", async () => {
-  const source = await readFile(new URL("../../src/chrome/hardware/accountCapabilities.ts", import.meta.url), "utf8");
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const code = await policyCode;
   const optional = ["erc5792Batch", "crossDappBatch", "erc7715", "feeTokenExecution", "sponsoredTransfer", "directSwap",
     "privacyPoolsSingleTransaction", "privacyPoolsMultiExit", "approvalCleanupMutation"];
   for (const disabled of optional) {

@@ -31,7 +31,7 @@ window.renders = [];
 function Harness() {
   const state = useHoldingsState({ address: '0x0000000000000000000000000000000000000002', chainReloadKey: 'test' });
   const load = usePortfolioLoader({ address: '0x0000000000000000000000000000000000000002', chainReloadKey: 'test', state });
-  window.refresh = () => load(true, { suppressSkeleton: true,
+  window.refresh = () => load({ suppressSkeleton: true,
     forceRefreshTokenKeys: keys });
   useEffect(() => { state.applyHoldingsSnapshot(window.snapshot); void window.refresh(); }, []);
   window.renders.push(state.tokens.map(t => t.balance));

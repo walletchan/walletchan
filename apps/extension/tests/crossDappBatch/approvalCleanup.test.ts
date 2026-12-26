@@ -136,16 +136,16 @@ test("assembled cleanup fails closed for Ledger", async () => {
   }
 });
 
-test("an assembled batch appends multiple cleanup entries with one update", async () => {
+function cleanupBatch(accountType: "seedPhrase" | "privateKey", accountId: string, txId: string) {
   const batch = {
     fromAddress: WALLET,
     chainId: 8453,
     chainName: "Base",
-    accountType: "seedPhrase",
-    accountId: "seed-1",
+    accountType,
+    accountId,
     createdAt: 1,
     entries: [{
-      txId: "swap-request",
+      txId,
       tx: {
         from: WALLET,
         to: TARGET,
@@ -157,12 +157,28 @@ test("an assembled batch appends multiple cleanup entries with one update", asyn
       favicon: null,
       addedAt: 1,
       source: { kind: "eth_sendTransaction" },
-      accountType: "seedPhrase",
+      accountType,
     }],
   } as const;
   const harness = createChromeStorageHarness({
     local: { crossDappBatch: batch },
   });
+  const dependencies = {
+    resolvePinnedAccount: async () => ({
+      ok: true as const,
+      account: {
+        id: accountId,
+        type: accountType,
+        address: WALLET,
+      } as any,
+    }),
+    eligibilityError: async () => null,
+  };
+  return { harness, dependencies };
+}
+
+test("an assembled batch appends multiple cleanup entries with one update", async () => {
+  const { harness, dependencies } = cleanupBatch("seedPhrase", "seed-1", "swap-request");
   try {
     const result = await handleAppendApprovalRevokesToCrossDappBatch(
       [
@@ -173,17 +189,7 @@ test("an assembled batch appends multiple cleanup entries with one update", asyn
           sourceCallIndex: 0,
         },
       ],
-      {
-        resolvePinnedAccount: async () => ({
-          ok: true as const,
-          account: {
-            id: "seed-1",
-            type: "seedPhrase",
-            address: WALLET,
-          } as any,
-        }),
-        eligibilityError: async () => null,
-      },
+      dependencies,
     );
     assert.deepEqual(result, { success: true });
     const stored = harness.snapshot("local").crossDappBatch as any;
@@ -203,43 +209,7 @@ test("an assembled batch appends multiple cleanup entries with one update", asyn
 });
 
 test("an earlier revoke does not suppress cleanup after a later token pull", async () => {
-  const batch = {
-    fromAddress: WALLET,
-    chainId: 8453,
-    chainName: "Base",
-    accountType: "privateKey",
-    accountId: "pk-1",
-    createdAt: 1,
-    entries: [{
-      txId: "first-swap",
-      tx: {
-        from: WALLET,
-        to: TARGET,
-        data: "0x",
-        value: "0x0",
-        chainId: 8453,
-      },
-      origin: "https://swap.example",
-      favicon: null,
-      addedAt: 1,
-      source: { kind: "eth_sendTransaction" },
-      accountType: "privateKey",
-    }],
-  } as const;
-  const harness = createChromeStorageHarness({
-    local: { crossDappBatch: batch },
-  });
-  const dependencies = {
-    resolvePinnedAccount: async () => ({
-      ok: true as const,
-      account: {
-        id: "pk-1",
-        type: "privateKey",
-        address: WALLET,
-      } as any,
-    }),
-    eligibilityError: async () => null,
-  };
+  const { harness, dependencies } = cleanupBatch("privateKey", "pk-1", "first-swap");
   try {
     assert.deepEqual(
       await handleAppendApprovalRevokeToCrossDappBatch(

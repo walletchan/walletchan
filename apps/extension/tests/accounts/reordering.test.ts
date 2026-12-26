@@ -1,39 +1,10 @@
+import { createChromeStorageHarness } from "../helpers/chromeStorageHarness";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-type StorageRecord = Record<string, unknown>;
-
 test("account reordering persists only exact permutations", async (t) => {
-  const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
-  const local: StorageRecord = {};
-
-  Object.defineProperty(globalThis, "chrome", {
-    configurable: true,
-    value: {
-      storage: {
-        local: {
-          async get(key: string) {
-            return { [key]: structuredClone(local[key]) };
-          },
-          async set(values: StorageRecord) {
-            Object.assign(local, structuredClone(values));
-          },
-          async remove(keys: string | string[]) {
-            for (const key of Array.isArray(keys) ? keys : [keys]) {
-              delete local[key];
-            }
-          },
-        },
-        sync: {
-          async get() {
-            return {};
-          },
-          async set() {},
-          async remove() {},
-        },
-      },
-    },
-  });
+  const harness = createChromeStorageHarness();
+  const { local } = harness.stores;
 
   try {
     const {
@@ -137,10 +108,6 @@ test("account reordering persists only exact permutations", async (t) => {
       }
     });
   } finally {
-    if (originalChrome) {
-      Object.defineProperty(globalThis, "chrome", originalChrome);
-    } else {
-      delete (globalThis as { chrome?: unknown }).chrome;
-    }
+    harness.restore();
   }
 });

@@ -78,17 +78,9 @@ export function getShieldedReceiveAmountWei(
   shieldedAmountWei: unknown,
 ): string | null {
   if (state !== "asp_approved" && state !== "private_ready") return null;
-  if (
-    typeof shieldedAmountWei !== "string" ||
-    !/^(0|[1-9]\d*)$/.test(shieldedAmountWei)
-  ) {
-    return null;
-  }
-  try {
-    return BigInt(shieldedAmountWei) > 0n ? shieldedAmountWei : null;
-  } catch {
-    return null;
-  }
+  return typeof shieldedAmountWei === "string" && /^[1-9]\d*$/.test(shieldedAmountWei)
+    ? shieldedAmountWei
+    : null;
 }
 
 /**
@@ -224,22 +216,11 @@ export function getPrivacyShieldActivityState(
         pending: false,
       };
     }
-    const contexts: Record<1 | 2 | 3 | 4, string> = {
-      1: "Waiting for wallet confirmation",
-      2: `Confirming on ${networkName}`,
-      3: "Indexing deposit",
-      4: "Compliance check pending",
-    };
-    const statusLabels: Record<1 | 2 | 3 | 4, string> = {
-      1: "Confirmation pending",
-      2: "Confirming",
-      3: "Indexing",
-      4: "Compliance check pending",
-    };
+    const awaitingWallet = progress.step === 1;
     return {
-      context: contexts[progress.step],
-      statusLabel: statusLabels[progress.step],
-      tone: progress.step === 4 ? "warning" : "info",
+      context: awaitingWallet ? "Waiting for wallet confirmation" : `Confirming on ${networkName}`,
+      statusLabel: awaitingWallet ? "Confirmation pending" : "Confirming",
+      tone: "info",
       pending: true,
     };
   }

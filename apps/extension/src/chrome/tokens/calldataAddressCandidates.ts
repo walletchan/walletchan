@@ -8,10 +8,9 @@ export function extractCalldataAddressCandidates(
   calldata: `0x${string}`,
   excludedAddresses: readonly string[] = [],
 ): Address[] {
-  const excluded = new Set(
+  const seen = new Set(
     excludedAddresses.map((address) => address.toLowerCase()),
   );
-  const seen = new Set<string>(excluded);
   const candidates: Address[] = [];
   const hex = calldata.slice(2);
   const paddedAddressPattern =

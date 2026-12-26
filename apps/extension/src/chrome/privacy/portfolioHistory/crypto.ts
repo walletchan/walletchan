@@ -57,17 +57,11 @@ export async function decryptPrivacyPortfolioSnapshot(
     const iv = decodeBase64Exact(record.encryptedDetails.iv, 12);
     const ciphertext = decodeBase64Bounded(record.encryptedDetails.ciphertext, 17, 2_048);
     if (!iv || !ciphertext) return null;
-    const header: Header = {
-      version: record.version,
-      id: record.id,
-      keyId: record.keyId,
-      createdAt: record.createdAt,
-    };
     const plaintext = await crypto.subtle.decrypt(
       {
         name: "AES-GCM",
         iv: iv.buffer as ArrayBuffer,
-        additionalData: aad(header).buffer as ArrayBuffer,
+        additionalData: aad(record).buffer as ArrayBuffer,
       },
       key,
       ciphertext.buffer as ArrayBuffer,

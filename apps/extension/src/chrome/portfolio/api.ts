@@ -16,7 +16,6 @@ export type {
   PortfolioToken,
 } from "./apiTypes";
 
-const PORTFOLIO_API_URL = WALLETCHAN_PORTFOLIO_API;
 const PORTFOLIO_TIMEOUT_MS = 15_000;
 const PORTFOLIO_RESPONSE_MAX_BYTES = 4 * 1024 * 1024;
 
@@ -31,15 +30,11 @@ export async function fetchPortfolio(
   signal?: AbortSignal,
   options: { forceRefresh?: boolean } = {},
 ): Promise<DecodedPortfolioResponse> {
-  const url = `${PORTFOLIO_API_URL}?address=${encodeURIComponent(address)}${options.forceRefresh ? "&refresh=1" : ""}`;
+  const url = `${WALLETCHAN_PORTFOLIO_API}?address=${encodeURIComponent(address)}${options.forceRefresh ? "&refresh=1" : ""}`;
 
   const { response, text } = await fetchTextBounded(
     url,
-    {
-      method: "GET",
-      signal,
-      ...(options.forceRefresh ? { cache: "no-store" as const } : {}),
-    },
+    { method: "GET", signal },
     {
       timeoutMs: PORTFOLIO_TIMEOUT_MS,
       maxBytes: PORTFOLIO_RESPONSE_MAX_BYTES,
@@ -69,7 +64,7 @@ export async function fetchPortfolioSummary(
   address: string,
   signal?: AbortSignal,
 ): Promise<PortfolioSummaryResponse> {
-  const url = `${PORTFOLIO_API_URL}?address=${encodeURIComponent(address)}&summary=1`;
+  const url = `${WALLETCHAN_PORTFOLIO_API}?address=${encodeURIComponent(address)}&summary=1`;
   const { response, text } = await fetchTextBounded(
     url,
     { method: "GET", signal },

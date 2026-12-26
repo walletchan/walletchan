@@ -159,12 +159,13 @@ export default function ActivityMedia({
     );
   };
 
-  if (isShieldActivityTransaction(tx)) {
+  const shield = isShieldActivityTransaction(tx);
+  if (shield || tx.safeExecutionMeta) {
     return (
       <Box position="relative" flexShrink={0} w="32px" h="32px">
         <Box
-          bg="surface.sunken"
-          color="accent.highlight"
+          bg={shield ? "surface.sunken" : isDarkTheme ? "status.success.bg" : iconChipBg}
+          color={shield ? "accent.highlight" : "status.success.emphasis"}
           borderRadius="md"
           w="32px"
           h="32px"
@@ -172,31 +173,9 @@ export default function ActivityMedia({
           alignItems="center"
           justifyContent="center"
           border="1px solid"
-          borderColor="border.subtle"
+          borderColor={shield ? "border.subtle" : "border.default"}
         >
-          <PrivacyShieldIcon boxSize="20px" />
-        </Box>
-        <ChainBadge tx={tx} />
-      </Box>
-    );
-  }
-
-  if (tx.safeExecutionMeta) {
-    return (
-      <Box position="relative" flexShrink={0} w="32px" h="32px">
-        <Box
-          bg={isDarkTheme ? "status.success.bg" : iconChipBg}
-          color="status.success.emphasis"
-          borderRadius="md"
-          w="32px"
-          h="32px"
-          display="flex"
-          alignItems="center"
-          justifyContent="center"
-          border="1px solid"
-          borderColor="border.default"
-        >
-          <SafeIcon boxSize="20px" />
+          {shield ? <PrivacyShieldIcon boxSize="20px" /> : <SafeIcon boxSize="20px" />}
         </Box>
         <ChainBadge tx={tx} />
       </Box>
@@ -250,42 +229,25 @@ export default function ActivityMedia({
       );
     }
 
+    const tokenLayer = {
+      position: "absolute",
+      top: "2px",
+      bg: "surface.sunken",
+      borderRadius: "full",
+      boxSize: "28px",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      overflow: "hidden",
+      border: "2px solid",
+      borderColor: "surface.raised",
+    } as const;
     return (
       <Box position="relative" flexShrink={0} w="50px" h="32px">
-        <Box
-          position="absolute"
-          left={0}
-          top="2px"
-          bg="surface.sunken"
-          borderRadius="full"
-          w="28px"
-          h="28px"
-          display="flex"
-          alignItems="center"
-          justifyContent="center"
-          overflow="hidden"
-          border="2px solid"
-          borderColor="surface.raised"
-          zIndex={1}
-        >
+        <Box {...tokenLayer} left={0} zIndex={1}>
           {renderTokenLogo(sellLogo, sellSymbol, "22px")}
         </Box>
-        <Box
-          position="absolute"
-          left="22px"
-          top="2px"
-          bg="surface.sunken"
-          borderRadius="full"
-          w="28px"
-          h="28px"
-          display="flex"
-          alignItems="center"
-          justifyContent="center"
-          overflow="hidden"
-          border="2px solid"
-          borderColor="surface.raised"
-          zIndex={2}
-        >
+        <Box {...tokenLayer} left="22px" zIndex={2}>
           {renderTokenLogo(buyLogo, buySymbol, "22px")}
         </Box>
         {!tx.bridge && (

@@ -19,23 +19,17 @@ import {
   Copy,
   ExternalLink,
 } from "lucide-react";
-import { BuyModal, type BuyToken } from "../coins/components/BuyModal";
+import { BuyModal } from "../coins/components/BuyModal";
 import {
   DEXSCREENER_URL,
   GECKOTERMINAL_EMBED_URL,
   GECKOTERMINAL_URL,
   TOKEN_ADDRESS,
+  WCHAN_TOKEN,
 } from "../constants";
 import { useTokenData } from "../contexts/TokenDataContext";
 import { useVaultData } from "../contexts/VaultDataContext";
 import { hairline, palette } from "./design";
-
-const WCHAN_TOKEN: BuyToken = {
-  address: TOKEN_ADDRESS,
-  name: "WalletChan",
-  symbol: "WCHAN",
-  imageUrl: "/images/walletchan-icon-nobg.png",
-};
 
 const TOKEN_VANITY_PREFIX = "0xBa5ED0000";
 

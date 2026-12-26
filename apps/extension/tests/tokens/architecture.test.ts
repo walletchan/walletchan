@@ -1,5 +1,6 @@
+import { tokensBudgets } from "../helpers/moduleBudgets";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { source } from "../helpers/chromeSource";
 import test from "node:test";
 
 import * as calldataFacade from "../../src/chrome/calldataAddressCandidates";
@@ -14,12 +15,6 @@ import * as preflight from "../../src/chrome/tokens/erc20CandidatePreflight";
 import * as nft from "../../src/chrome/tokens/nftMetadata";
 import * as logos from "../../src/chrome/tokens/tokenLogoConstants";
 import * as metadata from "../../src/chrome/tokens/tokenMetadata";
-
-const CHROME_ROOT = new URL("../../src/chrome/", import.meta.url);
-
-async function source(path: string): Promise<string> {
-  return readFile(new URL(path, CHROME_ROOT), "utf8");
-}
 
 test("token compatibility facades preserve every public runtime identity", () => {
   assert.equal(customFacade.getCustomTokens, custom.getCustomTokens);
@@ -96,14 +91,7 @@ test("token dependency direction isolates pure policy from effects", async () =>
 
 test("token modules remain independently auditable", async () => {
   const budgets: Record<string, number> = {
-    "tokens/types.ts": 40,
-    "tokens/customTokenStorage.ts": 85,
-    "tokens/tokenLogoConstants.ts": 15,
-    "tokens/tokenMetadata.ts": 180,
-    "tokens/nftMetadataPolicy.ts": 115,
-    "tokens/nftMetadata.ts": 115,
-    "tokens/erc20CandidatePreflight.ts": 150,
-    "tokens/calldataAddressCandidates.ts": 55,
+    ...tokensBudgets,
   };
   for (const [path, maximum] of Object.entries(budgets)) {
     const lines = (await source(path)).split("\n").length;
