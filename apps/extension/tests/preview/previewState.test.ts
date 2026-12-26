@@ -79,7 +79,7 @@ test("keeps view-only signing fixtures separate from the three signer types", ()
 
 test("every documented core scenario is accepted as reload-stable URL state", () => {
   const expected: Record<string, readonly string[]> = {
-    home: ["gas-tank", "backup-pending", "default", "portfolio-loading", "portfolio-empty", "portfolio-error", "portfolio-debt", "portfolio-debt-only", "private", "private-ready", "stress", "safe-account", "safe-no-owner"],
+    home: ["gas-tank", "chart-swap", "backup-pending", "default", "portfolio-loading", "portfolio-empty", "portfolio-error", "portfolio-debt", "portfolio-debt-only", "private", "private-ready", "stress", "safe-account", "safe-no-owner"],
     unlock: ["pending-requests", "pending-safe-request", "empty", "invalid-password", "submitting", "success", "biometric-configured"],
     tx: ["default", "increase-allowance", "loading", "simulation-error", "malformed-disabled", "legacy-approval-dirty", "stress", "impersonator-disabled", "readme-review", "readme-fees-usdc", "gas-tank", "gas-tank-low", "gas-tank-unavailable", "gas-tank-expired"],
     signature: ["safe-no-owner", "personal-sign", "typed-data-long", "cow-sell", "cow-buy", "cow-partial", "cow-zero-receiver", "cow-spoof", "safe-warnings", "safe-no-warnings", "siwe-blocked", "submitting", "impersonator-disabled"],
