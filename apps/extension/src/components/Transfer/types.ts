@@ -21,6 +21,7 @@ export interface TokenTransferProps {
   accounts?: Account[];
   selectableChainIds?: ReadonlySet<number>;
   onBack: () => void;
+  onSafeProposalCreated?: (id: string) => void;
   onTransferInitiated: (sponsored?: boolean, txId?: string) => void;
 }
 

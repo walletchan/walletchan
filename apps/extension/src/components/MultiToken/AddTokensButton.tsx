@@ -2,7 +2,7 @@ import { Button } from "@chakra-ui/react";
 import { AddIcon } from "@chakra-ui/icons";
 
 interface AddTokensButtonProps {
-  label: "Send multiple" | "Swap multiple";
+  label: "Multiple" | "Send multiple" | "Swap multiple";
   onClick?: () => void;
   size?: "xs" | "sm";
 }

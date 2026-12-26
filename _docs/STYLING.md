@@ -151,6 +151,7 @@ Import public app primitives from `@/components/ui` only.
   media/content/title/description/meta/action slots.
 - `FullScreenPicker` is used for searchable or long choices. It is never a
   Modal.
+- Use `CompactModal` for short forms with Cancel and Save actions.
 - `ActionSheet` is restricted to two through six single-step contextual
   choices.
 - `EmptyState` and `SkeletonRow` make empty/loading geometry reusable.

@@ -1,3 +1,4 @@
+import { formatWithCommas } from "@/lib/convertUtils";
 import { CheckIcon } from "@chakra-ui/icons";
 import {
   Box, Popover, PopoverBody, PopoverContent, PopoverTrigger, Portal, Text,
@@ -126,7 +127,7 @@ function TokenRow({
       {showBalance ? (
         <ListItemMeta maxW="47%" title={token.balance + " " + token.symbol}>
           <Text as="span" display="block" color="fg.primary">
-            {formatTokenBalance(token.balance)}
+            {formatWithCommas(formatTokenBalance(token.balance))}
           </Text>
           {token.valueUsd > 0 && (
             <Text as="span" display="block" fontSize="xs">{formatUsd(token.valueUsd)}</Text>

@@ -159,10 +159,10 @@ test("Send places the recipient above a single asset and amount card", async () 
   ]);
   assert.match(screen, /<ScreenBody[\s\S]*?recipientField[\s\S]*?<TokenSelectionSection/u);
   assert.match(multi, /<ScreenBody[\s\S]*?\{props\.field\}[\s\S]*?<AmountList/u);
-  assert.match(card, /You send\s*<\/Text>\s*<AddTokensButton label="Send multiple"[^>]*onClick=\{onAddTokens\}/u);
-  assert.match(card, /<TokenSelector\s[\s\S]*?onOpenChainPicker=\{onOpenNetworkPicker\}[\s\S]*?<AmountSection[\s\S]*?<\/TokenSelector>/u);
+  assert.match(card, /total \? "Total amount" : "You send"\}\s*<\/Text>\s*<AddTokensButton label="Send multiple"[^>]*onClick=\{onAddTokens\}/u);
+  assert.match(card, /<TokenSelector\s[\s\S]*?onSelectChain=\{onSelectChain\}[\s\S]*?<AmountSection[\s\S]*?<\/TokenSelector>/u);
   assert.doesNotMatch(card, /<BalanceSlider/u);
-  assert.match(picker, /<AssetSelector[\s\S]*?onOpenChainPicker=\{onOpenChainPicker\}[\s\S]*?\{children\}\s*<\/AssetSelector>/u);
+  assert.match(picker, /<AssetSelector[\s\S]*?onOpenChainPicker=\{\(\) => setPanel\("chains"\)\}[\s\S]*?\{children\}\s*<\/AssetSelector>/u);
 });
 
 test("native MAX preparation is shared by every signing wallet type", async () => {

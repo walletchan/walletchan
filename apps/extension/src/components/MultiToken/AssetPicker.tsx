@@ -1,3 +1,4 @@
+import { formatWithCommas } from "@/lib/convertUtils";
 import { useEffect, useRef, useState } from "react";
 import { Box, Button, Center, Icon, Text } from "@chakra-ui/react";
 import { CheckIcon } from "@chakra-ui/icons";
@@ -107,7 +108,7 @@ export function AssetPicker({ holdings, selected, network, filterChainId, onFilt
                   onClick={() => toggle(token)} isDisabled={!checked && atLimit} opacity={!checked && atLimit ? 0.55 : 1}>
                   <AssetRow token={token} network={network(token.chainId)} showContract={duplicate} />
                   <Box textAlign="right" maxW="38%" sx={{ fontVariantNumeric: "tabular-nums" }}>
-                    <Text fontSize="sm" fontWeight="600" isTruncated>{token.balanceFormatted}</Text>
+                    <Text fontSize="sm" fontWeight="600" isTruncated>{formatWithCommas(token.balanceFormatted)}</Text>
                     {token.valueUsd > 0 && <Text fontSize="xs" color="fg.secondary" isTruncated>{formatUsd(token.valueUsd)}</Text>}
                   </Box>
                   <Center boxSize="20px" flexShrink={0} borderRadius="sm" borderWidth="1px"

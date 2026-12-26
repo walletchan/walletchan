@@ -16,7 +16,6 @@ export interface TokenSelectorProps {
   customTokenError?: string | null;
   chainName?: string;
   isLoadingHoldings?: boolean;
-  networkOptions?: readonly NetworkSelectorOption[];
-  onOpenChainPicker: () => void;
-  onSelectChain?: (chainId: number) => void;
+  networkOptions: readonly NetworkSelectorOption[];
+  onSelectChain: (chainId: number) => void;
 }

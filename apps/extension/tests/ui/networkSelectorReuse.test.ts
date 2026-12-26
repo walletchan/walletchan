@@ -6,10 +6,9 @@ const readSource = (path: string) =>
   readFile(new URL(`../../src/${path}`, import.meta.url), "utf8");
 
 test("network pickers reuse the shared selector or its ordering model", async () => {
-  const [shared, swap, send, tokenSelector, homepage, dappDock, accountControls] = await Promise.all([
+  const [shared, swap, tokenSelector, homepage, dappDock, accountControls] = await Promise.all([
     readSource("components/shared/NetworkSelector/NetworkSelectorScreen.tsx"),
     readSource("components/Swap/BridgeChainTokenPickerScreen.tsx"),
-    readSource("components/Transfer/NetworkPicker.tsx"),
     readSource("components/Swap/TokenSelector.tsx"),
     readSource("components/PortfolioTabs.tsx"),
     readSource("components/HomeDappDock.tsx"),
@@ -24,7 +23,7 @@ test("network pickers reuse the shared selector or its ordering model", async ()
   assert.match(shared, /network\.nativeSymbol\?\.toLowerCase\(\)\.includes\(normalizedSearch\)/u);
   assert.match(shared, /isDisabled=\{!isSelectable\}/u);
   assert.match(shared, /Safe not deployed/u);
-  for (const picker of [swap, send, tokenSelector, await readSource("components/MultiToken/AssetPicker.tsx")]) {
+  for (const picker of [swap, tokenSelector, await readSource("components/MultiToken/AssetPicker.tsx")]) {
     assert.match(picker, /<NetworkSelectorScreen\s+variant="transfer"/u);
   }
   const filters = await readSource("components/Portfolio/PortfolioFilters.tsx");

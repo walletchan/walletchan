@@ -52,7 +52,11 @@ async function inspect(page, item, output) {
     send: "Review send", swap: "Review swap", "swap-review": "Confirm Swap",
     "batch-swap": "Confirm", "tx-approval": "Confirm", "tx-fees": "Confirm", signature: "Sign",
   }[item.id];
-  if (action) await checkBrandAction(page.getByRole("button", { name: action, exact: true }));
+  if (output.includes("ImportRecipients")) {
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeInViewport();
+  } else if (output.includes("DistributionReview")) {
+    await expect(page.getByRole("button", { name: "Confirm send", exact: true })).toBeInViewport({ ratio: 1 });
+  } else if (action) await checkBrandAction(page.getByRole("button", { name: action, exact: true }));
   if (problems.length) throw Error(problems.join("\n"));
 }
 
@@ -82,6 +86,7 @@ async function reviewForm(page, mode, save) {
   await expect(review).toBeEnabled();
   await save("Single");
   await toggle.click();
+  if (send) await expect(page.getByText("5,321.12", { exact: true })).toBeVisible();
   await expect(button(new RegExp(token + ".*Base", "s")).first()).toHaveAttribute("aria-pressed", "true");
   await button(/ETH.*Ethereum/s).first().click();
   await button("Continue with 2 tokens").click();
@@ -110,6 +115,142 @@ async function reviewForm(page, mode, save) {
   if (send) {
     await expect(page.locator("#send-recipient")).toHaveValue(recipient);
     await checkSendFooter(page);
+    await button("Multiple").click();
+    const first = page.getByLabel("Recipient 1 amount", { exact: true });
+    const second = page.getByLabel("Recipient 2 amount", { exact: true });
+    const split = page.getByLabel("Split equally", { exact: true });
+    await expect(split).toBeChecked();
+    await page.getByText("Split equally", { exact: true }).click();
+    await expect(split).not.toBeChecked();
+    await expect(first).toHaveValue("6.17");
+    await expect(second).toHaveValue("6.17");
+    await field.fill("20");
+    await expect(split).not.toBeChecked();
+    await expect(first).toHaveValue("6.17");
+    await expect(second).toHaveValue("6.17");
+    await split.press("Space");
+    await expect(first).toHaveValue("10");
+    await field.fill(value);
+    await expect(split).toBeChecked();
+    await expect(review).toBeDisabled();
+    await page.locator("#payee-1").fill(recipient);
+    await expect(page.getByRole("alert").filter({ hasText: "Combine amounts" })).toBeVisible();
+    await page.locator("#payee-1").fill("0xb06a00000000000000000000000000000000dac2");
+    await second.fill("3.83");
+    await second.blur();
+    await expect(field).toHaveValue("10");
+    await expect(review).toBeEnabled();
+    await expect(split).not.toBeChecked();
+    await field.fill("15");
+    await expect(split).not.toBeChecked();
+    await expect(first).toHaveValue("6.17");
+    await expect(second).toHaveValue("3.83");
+    await expect(review).toBeDisabled();
+    await field.fill("10");
+    await expect(review).toBeEnabled();
+    await page.getByText("Split equally", { exact: true }).click();
+    await expect(split).toBeChecked();
+    await expect(first).toHaveValue("5");
+    await button("Add recipient").click();
+    await expect(first).toHaveValue("3.333334");
+    await save("RemoveRecipient");
+    for (let i = 0; i < 3; i++) {
+      const address = await page.locator("#payee-" + i).boundingBox();
+      const remove = await button("Remove recipient " + (i + 1)).boundingBox();
+      expect(remove.x).toBeGreaterThan(address.x + address.width);
+      expect(remove.y + remove.height / 2).toBeCloseTo(address.y + address.height / 2, 0);
+    }
+    const removeThird = button("Remove recipient 3");
+    const background = await removeThird.evaluate(node => getComputedStyle(node).backgroundColor);
+    const red = await removeThird.evaluate(node => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--chakra-colors-chart-negative)";
+      node.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    });
+    await removeThird.hover();
+    await expect(removeThird.locator("svg")).toHaveCSS("color", red);
+    await expect(removeThird).toHaveCSS("background-color", background);
+    await removeThird.click();
+    await expect(second).toHaveValue("5");
+    await field.fill("2469.123456");
+    await field.blur();
+    await expect(page.getByText("$1,234.56", { exact: true })).toHaveCount(2);
+    await page.locator("[data-screen-scroll-owner]").evaluate(node => node.scrollTop = 0);
+    await save("Recipients");
+    await review.click();
+    await expect(button("Confirm send")).toBeEnabled();
+    const confirmation = page.locator("[data-screen-scroll-owner]:visible");
+    await expect(confirmation.getByText("2 recipients", { exact: true })).toBeVisible();
+    for (const index of [1, 2]) {
+      await expect(confirmation.getByLabel("Recipient " + index, { exact: true })).toHaveText(index + ".");
+    }
+    await expect(confirmation.getByText("Treasury recipient", { exact: true })).toBeVisible();
+    await expect(confirmation.getByText("2,469.123456", { exact: true })).toBeVisible();
+    await expect(confirmation.getByText("1,234.561728 USDC", { exact: true })).toHaveCount(2);
+    await expect(confirmation.getByText("$1,234.56", { exact: true })).toHaveCount(2);
+    await save("DistributionReview");
+    await button("Edit").click();
+    await expect(second).toHaveValue("1234.561728");
+    await expect(review).toBeEnabled();
+    const openImport = button("Import recipients");
+    await openImport.click();
+    const list = page.getByRole("textbox", { name: "Recipients and amounts" });
+    await expect(list).toBeFocused();
+    await save("ImportRecipients");
+    await list.fill("broken line");
+    await expect(button("Save")).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(second).toHaveValue("1234.561728");
+    await openImport.click();
+    await list.fill(`0x314ab97b76e39d63c78d5c86c2daf8eaa306b182 3.141592
+apoorv.eth,2.7182
+0x141ca95b6177615fb1417cf70e930e102bf8f584=1.41421`);
+    await expect(page.getByText("3 recipients · 7.274002 USDC")).toBeVisible();
+    await button("Save").click();
+    await expect(field).toHaveValue("7.274002");
+    await expect(split).not.toBeChecked();
+    await expect(first).toHaveValue("3.141592");
+    await expect(second).toHaveValue("2.7182");
+    await expect(page.getByLabel("Recipient 3 amount")).toHaveValue("1.41421");
+    await expect(page.getByRole("combobox").nth(1)).toHaveValue("apoorv.eth");
+    await openImport.click();
+    await list.fill(recipient + " 1.25\n0xb06a00000000000000000000000000000000dac2=2");
+    await button("Save").click();
+    await expect(field).toHaveValue("3.25");
+    await expect(page.getByLabel("Recipient 3 amount")).toHaveCount(0);
+    await expect(review).toBeEnabled();
+    await review.click();
+    await expect(button("Confirm send")).toBeEnabled();
+    await expect(confirmation.getByText("1.25 USDC", { exact: true })).toBeVisible();
+    await expect(confirmation.getByText("2 USDC", { exact: true })).toBeVisible();
+    await button("Edit").click();
+    await button("Go back").click();
+    await expect(field).toHaveValue(value);
+    await expect(page.locator("#send-recipient")).toHaveValue(recipient);
+    const network = name => button("Change network, currently " + name);
+    const chainRow = name => page.locator("button[aria-pressed]").filter({ has: page.getByText(name, { exact: true }) });
+    const search = page.getByLabel("Search tokens by name, symbol or address", { exact: true });
+    await network("Base").click();
+    await button("Back").click();
+    await expect(field).toHaveValue(value);
+    await network("Base").click();
+    await chainRow("Ethereum").click();
+    await expect(search).toBeFocused();
+    await page.getByRole("banner").getByRole("button", { name: "Change network, currently Ethereum" }).click();
+    await chainRow("Base").click();
+    await expect(search).toBeFocused();
+    await button(/USDC.*5,321\.12/s).first().click();
+    await button("Multiple").click();
+    await network("Base").click();
+    await chainRow("Ethereum").click();
+    await expect(search).toBeFocused();
+    await button("Back").click();
+    await expect(network("Ethereum")).toBeVisible();
+    await expect(split).toBeChecked();
   }
 }
 
@@ -156,7 +297,7 @@ async function snapshot(browser, dist, item, run, profile, matrix) {
       const file = join(run, name + ".png");
       await page.mouse.move(1, 1);
       await inspect(page, item, file);
-      if (paired && item.id === "send") await checkSendFooter(page);
+      if (paired && item.id === "send" && state !== "DistributionReview" && state !== "ImportRecipients") await checkSendFooter(page);
       images.push({ file, state, theme, frame });
     }
     if (item.driver) {
@@ -164,6 +305,23 @@ async function snapshot(browser, dist, item, run, profile, matrix) {
       await review(page, save);
     } else if (paired) await reviewForm(page, item.id, save);
     else await save("");
+    if (item.id === "tx-approval" && !matrix) {
+      const button = name => page.getByRole("button", { name, exact: true });
+      await button("Add note").click();
+      const note = page.getByRole("textbox", { name: "Transaction note" });
+      await expect(note).toBeFocused();
+      await expect(button("Save")).toBeDisabled();
+      await note.fill("Lunch");
+      await button("Save").click();
+      await button("Edit note").click();
+      await expect(note).toHaveValue("Lunch");
+      await note.fill("Changed");
+      await button("Cancel").click();
+      await button("Edit note").click();
+      await expect(note).toHaveValue("Lunch");
+      await page.keyboard.press("Escape");
+      await expect(note).toHaveCount(0);
+    }
     if (item.id === "swap" && !matrix) {
       const button = name => page.getByRole("button", { name, exact: true });
       const amount = page.getByRole("textbox", { name: "Amount to pay", exact: true });

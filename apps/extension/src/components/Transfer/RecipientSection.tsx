@@ -33,6 +33,8 @@ interface RecipientSectionProps {
   chooserRef?: Ref<HTMLButtonElement>;
   inputRef?: Ref<HTMLInputElement>;
   compact?: boolean;
+  fieldId?: string;
+  multipleAction?: React.ReactNode;
   chooserPlacement?: "inline" | "field";
   hasPoisoningWarning?: boolean;
 }
@@ -45,7 +47,7 @@ export function RecipientSection({
   lastRecipient,
   chooserRef,
   inputRef,
-  compact = false,
+  compact = false, fieldId, multipleAction,
   chooserPlacement = "inline",
   hasPoisoningWarning = false,
 }: RecipientSectionProps) {
@@ -93,6 +95,7 @@ export function RecipientSection({
 
   return (
     <Box>
+      {destination && multipleAction && <HStack justify="end">{multipleAction}</HStack>}
       {!compact && (
         <HStack justify="space-between" align="center" minH={isSend ? "34px" : undefined} mb={1}>
           <HStack spacing={1} flexShrink={0}>
@@ -114,6 +117,7 @@ export function RecipientSection({
               </Button>
             )}
           </HStack>
+          {!destination && multipleAction}
           <RecipientIdentity recipientState={recipientState} explorerUrl={explorerUrl} chooserPlacement={chooserPlacement} />
         </HStack>
       )}
@@ -141,7 +145,7 @@ export function RecipientSection({
           bg={compact ? "surface.sunken" : isSend ? "surface.raised" : undefined}
           color={displayAddress ? "transparent" : "fg.primary"}
           title={displayAddress}
-          id="send-recipient"
+          id={fieldId ?? "send-recipient"}
           placeholder={isSend ? "Address, name or contact" : "0x, contacts, .eth, .gwei"}
           value={recipient}
           onFocus={() => { setEditing(true); setSuggestionsOpen(true); }}

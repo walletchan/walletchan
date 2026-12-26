@@ -6,6 +6,11 @@ existing direct and lazy imports retain the same default-export contract.
 
 ## Responsibilities
 
+- `Distribution.tsx` and `DistributionRow.tsx` edit one asset across payees.
+  `ImportRecipients.tsx` previews pasted rows parsed by `model/recipientImport.ts`.
+  `model/distribution.ts` validates exact splits and encodes transfers.
+  `prepareDistribution.ts` checks the live balance, batching and Disperse runtime before review.
+
 - `TokenTransfer.tsx` composes the screen, pickers and validation gates. It
   does not fetch balances or publish transactions directly.
 - `SendFooter.tsx` owns the signer, recipient notice and actions for both single
@@ -22,8 +27,8 @@ existing direct and lazy imports retain the same default-export contract.
   editor. `CalldataSection.tsx` keeps the data visible until removed and offers decoding.
 - `TransferNotices.tsx` renders sponsorship eligibility/status and view-only
   notices.
-- `NetworkPicker.tsx` passes Send's computed network options and selection callback to
-  the shared `NetworkSelector`. For a Safe account it keeps undeployed networks
+- `Swap/TokenSelector.tsx` opens the shared `NetworkSelector` from either Send form
+  and shows tokens on the selected chain. For a Safe account it keeps undeployed networks
   visible but disabled and ranks verified deployments first. The token picker's compact network pill opens
   that same searchable selector as a nested screen; choosing a network updates
   Send and returns directly to token discovery. `RecipientPicker.tsx` owns recipient-only

@@ -1,8 +1,8 @@
 import { isDirectSigningAccountType } from "@/chrome/accounts/accountTypePolicy";
 import { MultiTokenFlow } from "../MultiToken/lazy";
 import { RecipientChainNotice } from "./RecipientChainNotice";
-import { Text, VStack } from "@chakra-ui/react";
-import { memo, useCallback, useMemo, useRef, useState } from "react";
+import { Center, Text, VStack } from "@chakra-ui/react";
+import { lazy, Suspense, memo, useCallback, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
 import { SendFooter } from "./SendFooter";
@@ -12,12 +12,11 @@ import { getResolvedChainById, getVisibleChains } from "@/lib/chains";
 import { SendOptionsMenu } from "./SendOptionsMenu";
 import { CalldataSection } from "./CalldataSection";
 import { DeploymentBanner } from "./DeploymentBanner";
-import { NetworkPicker } from "./NetworkPicker";
 import { TransferRecipientPicker } from "./RecipientPicker";
 import { EnsRecipientHistoryNotice } from "./EnsRecipientHistoryNotice";
 import { RecipientSection } from "./RecipientSection";
 import { RecipientSafetyNotice } from "./RecipientSafetyNotice";
-import { useSendRecipientSafety } from "./hooks/useSendRecipientSafety";
+import { useRecipientCheck, useSendRecipientReferences } from "./hooks/useSendRecipientSafety";
 import { SponsorshipEligibilityNotice, TransferNotices } from "./TransferNotices";
 import { TokenSelectionSection } from "./TokenSelectionSection";
 import { useSponsoredTransfer } from "./hooks/useSponsoredTransfer";
@@ -27,6 +26,11 @@ import { useTransferRecipient } from "./hooks/useTransferRecipient";
 import { useTransferSubmission } from "./hooks/useTransferSubmission";
 import type { TokenTransferProps } from "./types";
 
+import { AddTokensButton } from "../MultiToken/AddTokensButton";
+import LoadingDots from "../LoadingDots";
+
+const Distribution = lazy(() => import("./Distribution"));
+
 function TokenTransfer({
   accountId, token: initialToken,
   fromAddress,
@@ -34,11 +38,11 @@ function TokenTransfer({
   accountType,
   accounts = [],
   selectableChainIds,
-  onBack,
+  onBack, onSafeProposalCreated,
   onTransferInitiated,
 }: TokenTransferProps) {
   const { networksInfo } = useNetworks();
-  const [isNetworkPickerOpen, setIsNetworkPickerOpen] = useState(false);
+  const [distributing, setDistributing] = useState(false);
   const [multiple, setMultiple] = useState(false);
   const dataInput = useRef<HTMLTextAreaElement>(null);
   const catalog = useTransferCatalog({
@@ -62,12 +66,13 @@ function TokenTransfer({
     recipient: recipientState.recipient,
     resolvedAddress: recipientState.resolvedAddress,
   });
-  const recipientSafety = useSendRecipientSafety({
+  const references = useSendRecipientReferences();
+  const recipientSafety = useRecipientCheck({
     recipient: recipientState.recipient,
     resolvedAddress: recipientState.isValid && !recipientState.isResolving ? recipientState.resolvedAddress : null,
     fromAddress,
     chainId: catalog.selectedChainId,
-  });
+  }, references);
 
   const eligibleChainIds = useMemo(() => new Set(
     getVisibleChains(networksInfo, accountType, chainId)
@@ -172,7 +177,6 @@ function TokenTransfer({
   const handleChainChange = (selectedChainId: number) => {
     catalog.changeChain(selectedChainId);
     resetSelectionFields();
-    setIsNetworkPickerOpen(false);
   };
   const handleTokenSelect = (token: PortfolioToken) => {
     catalog.selectToken(token);
@@ -183,17 +187,6 @@ function TokenTransfer({
     resetSelectionFields();
   };
 
-  if (isNetworkPickerOpen) {
-    return (
-      <NetworkPicker
-        networks={networkOptions}
-        selectedChainId={catalog.selectedChainId}
-        onSelect={handleChainChange}
-        onBack={() => setIsNetworkPickerOpen(false)}
-      />
-    );
-  }
-
   const recipientPicker = recipientState.isRecipientPickerOpen ? (
     <TransferRecipientPicker recipientState={recipientState} />
   ) : null;
@@ -201,10 +194,38 @@ function TokenTransfer({
   const multiSigner = accountId && isDirectSigningAccountType(accountType) &&
     !preparation.isContractDeployment && !preparation.hasNativeCalldata && preparation.isHexDataValid
     ? { accountId, accountType, fromAddress } : null;
+  const selection = {
+    selectedChainId: catalog.selectedChainId,
+    chainName,
+    token: catalog.selectedToken,
+    holdings: catalog.holdings,
+    holdingsLoading: catalog.holdingsLoading,
+    resolvedCustomToken: catalog.resolvedCustomToken,
+    customTokenLoading: catalog.customTokenLoading,
+    customTokenError: catalog.customTokenError,
+    networkOptions,
+    onSelectChain: handleChainChange,
+    onSelectToken: handleTokenSelect,
+    onResolveCustomAddress: catalog.resolveCustomAddress,
+    onSelectCustomToken: handleCustomTokenSelect,
+  };
+  const safe = (accountType === "safe" || accountType === "safeBunker") && accountId && onSafeProposalCreated &&
+    !preparation.hasNativeCalldata && preparation.isHexDataValid
+    ? { accountId, accountType, fromAddress, onCreated: onSafeProposalCreated } as const : null;
+  const sender = compromised ? null : multiSigner ?? safe;
+  if (distributing && sender) return (
+    <Suspense fallback={<Center h="full"><LoadingDots /></Center>}>
+      <Distribution key={accountId} references={references} sender={sender} accounts={accounts} selection={selection}
+        preparation={preparation} initialRecipient={recipientState.recipient}
+        eligible={eligibleChainIds.has(catalog.selectedChainId)} explorerUrl={explorerUrl}
+        onBack={() => setDistributing(false)} onCancel={onBack} onDone={(id) => onTransferInitiated(true, id)} />
+    </Suspense>
+  );
   const recipientField = (
     <VStack align="stretch" spacing={0}>
       <RecipientSection
         chooserPlacement="field"
+        multipleAction={!multiple && sender && !isBusy && <AddTokensButton label="Multiple" size="sm" onClick={() => setDistributing(true)} />}
         recipientState={recipientState} deferContractCheck={multiple && !!multiSigner}
         explorerUrl={explorerUrl}
         hasPoisoningWarning={Boolean(recipientSafety.match) && recipientState.isValid && !recipientState.isResolving}
@@ -281,20 +302,7 @@ function TokenTransfer({
           <TokenSelectionSection
             preparation={preparation}
             onAddTokens={multiSigner && !isBusy ? () => setMultiple(true) : undefined}
-            selectedChainId={catalog.selectedChainId}
-            chainName={chainName}
-            token={catalog.selectedToken}
-            holdings={catalog.holdings}
-            holdingsLoading={catalog.holdingsLoading}
-            resolvedCustomToken={catalog.resolvedCustomToken}
-            customTokenLoading={catalog.customTokenLoading}
-            customTokenError={catalog.customTokenError}
-            networkOptions={networkOptions}
-            onOpenNetworkPicker={() => setIsNetworkPickerOpen(true)}
-            onSelectChain={handleChainChange}
-            onSelectToken={handleTokenSelect}
-            onResolveCustomAddress={catalog.resolveCustomAddress}
-            onSelectCustomToken={handleCustomTokenSelect}
+            {...selection}
           />
 
           {preparation.isNativeToken && preparation.calldataMode && (

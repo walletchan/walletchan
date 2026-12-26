@@ -2,6 +2,7 @@ export * from "./ActionSheet";
 export * from "./AssetDeltaRow";
 export * from "./AppHeader";
 export * from "./AppScreen";
+export * from "./CompactModal";
 export * from "./ConfirmationScreen";
 export * from "./EmptyState";
 export * from "./FullScreenPicker";
