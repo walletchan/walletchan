@@ -11,7 +11,6 @@ import { formatUsd } from "@/lib/currencyFormatUtils";
 import { ConfirmationScreen } from "@/components/ui";
 import { FromAccountDisplay } from "@/components/FromAccountDisplay";
 import { HardwareAccountSigningStatus } from "@/components/HardwareWallet/HardwareAccountSigningStatus";
-import { useThemedToast } from "@/hooks/useThemedToast";
 import { SwapPriceImpactNotice } from "../Swap/SwapPriceImpactNotice";
 import { useImpactAcknowledgement } from "../Swap/useSwapPriceImpactDecision";
 import { submitPreparedCalls, submittedActionId } from "../Swap/executePreparedSwap";
@@ -35,7 +34,6 @@ export function ReviewScreen({ review, network, onBack, onDone, allowed,
   const { networksInfo } = useNetworks();
   const { groups, output, signer, expiresAt } = review;
   const single = groups.length === 1;
-  const toast = useThemedToast();
   const breakdown = useRef<HTMLDivElement>(null);
   const [fees, setFees] = useState<Record<number, GroupFees>>({});
   const [recipients, setRecipients] = useState<Record<number, RecipientStatus>>({});
@@ -102,10 +100,7 @@ export function ReviewScreen({ review, network, onBack, onDone, allowed,
         return;
       }
     }
-    if (mounted.current) {
-      toast({ title: "Submitted for processing", description: "Track each transaction in Activity.", status: "info" });
-      onDone(txId);
-    }
+    if (mounted.current) onDone(txId);
   };
   const notice = failure ? (
     <Box role="alert" fontSize="sm" overflowWrap="anywhere">
@@ -190,7 +185,7 @@ export function ReviewScreen({ review, network, onBack, onDone, allowed,
       confirmAction={failure ? <Button variant="brand" onClick={() => onDone()}>View Activity</Button> :
         expired && !busy ? <Button variant="brand" onClick={onBack}>Refresh quotes</Button> :
         <Button variant="brand" onClick={submit} isDisabled={!ready || busy} isLoading={busy}
-          loadingText={repricing ? "Updating amounts…" : "Submitting " + progress + " of " + groups.length}>
+          loadingText={repricing ? "Updating amounts…" : single ? "Submitting" : `Submitting ${progress} of ${groups.length}`}>
           {output ? "Confirm swap" : "Confirm send"}
         </Button>}
     />

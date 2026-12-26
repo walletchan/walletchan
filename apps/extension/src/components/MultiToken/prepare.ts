@@ -15,6 +15,7 @@ import { amountIssue, assetKey, groupByNetwork, isFunded, MAX_INPUTS, units,
 
 export type Signer = PreparedAccountLock & { accountType: DirectSigningAccountType };
 export type Review = {
+  payments?: import("../Transfer/model/distribution").Payment[];
   groups: Group[];
   output: Output | null;
   recipient: string | null;

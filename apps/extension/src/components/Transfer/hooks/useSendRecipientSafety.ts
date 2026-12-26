@@ -13,12 +13,19 @@ type ReferenceState = {
 };
 
 /** Mounted only by Send. No signing, mutation, or remote address lookup. */
-export function useSendRecipientSafety(options: {
+type RecipientOptions = {
   recipient: string;
   resolvedAddress: string | null;
   fromAddress: string;
   chainId: number;
-}) {
+};
+
+export function useSendRecipientSafety(options: RecipientOptions) {
+  const references = useSendRecipientReferences();
+  return useRecipientCheck(options, references);
+}
+
+export function useSendRecipientReferences() {
   const [state, setState] = useState<ReferenceState>({ status: "loading", references: [], revision: 0 });
   const requestVersion = useRef(0);
   const mounted = useRef(false);
@@ -59,6 +66,13 @@ export function useSendRecipientSafety(options: {
     };
   }, [reload]);
 
+  return { state, reload };
+}
+
+export type RecipientReferences = ReturnType<typeof useSendRecipientReferences>;
+
+// Share one history read across all rows while keeping consent local to each one.
+export function useRecipientCheck(options: RecipientOptions, { state, reload }: RecipientReferences) {
   const match = useMemo(() => findAddressPoisoningMatch(options.resolvedAddress, state.references),
     [options.resolvedAddress, state.references]);
   const context = JSON.stringify([options.fromAddress, options.chainId, options.recipient,

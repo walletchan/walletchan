@@ -8,6 +8,7 @@ import type { TransferPreparation } from "./hooks/useTransferPreparation";
 
 interface TokenSelectionSectionProps {
   preparation: TransferPreparation;
+  total?: boolean;
   onAddTokens?: () => void;
   selectedChainId: number;
   chainName: string;
@@ -18,7 +19,6 @@ interface TokenSelectionSectionProps {
   customTokenLoading: boolean;
   customTokenError: string | null;
   networkOptions: readonly NetworkSelectorOption[];
-  onOpenNetworkPicker: () => void;
   onSelectChain: (chainId: number) => void;
   onSelectToken: (token: PortfolioToken) => void;
   onResolveCustomAddress: (address: string) => Promise<void>;
@@ -28,7 +28,7 @@ interface TokenSelectionSectionProps {
 export function TokenSelectionSection({
   preparation,
   selectedChainId,
-  onAddTokens,
+  onAddTokens, total,
   chainName,
   token,
   holdings,
@@ -37,7 +37,6 @@ export function TokenSelectionSection({
   customTokenLoading,
   customTokenError,
   networkOptions,
-  onOpenNetworkPicker,
   onSelectChain,
   onSelectToken,
   onResolveCustomAddress,
@@ -48,7 +47,7 @@ export function TokenSelectionSection({
     <Box role="group" aria-label="You send">
       <HStack justify="space-between" mb={1} minH="32px">
         <Text fontSize="sm" fontWeight="600" color="fg.secondary">
-          You send
+          {total ? "Total amount" : "You send"}
         </Text>
         <AddTokensButton label="Send multiple" size="sm" onClick={onAddTokens} />
       </HStack>
@@ -65,7 +64,6 @@ export function TokenSelectionSection({
         chainName={chainName}
         isLoadingHoldings={holdingsLoading}
         networkOptions={networkOptions}
-        onOpenChainPicker={onOpenNetworkPicker}
         onSelectChain={onSelectChain}
       >
         <AmountSection token={token} preparation={preparation} insufficient={insufficient} />

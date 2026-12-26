@@ -2434,7 +2434,6 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
       onExecutionSubmitted={showSafeExecution} onExecutionConfirmed={showSafeExecution} />;
   }
 
-  // Transfer view
   if (view === "transfer") {
     return (
       <AppFeatureFrame isFullscreenTab={isFullscreenTab}>
@@ -2450,6 +2449,7 @@ function App({ renderGasTank }: { renderGasTank?: (hidden: boolean) => ReactNode
                 setView("main");
                 setHoldingsTabTrigger((n) => n + 1);
               }}
+              onSafeProposalCreated={(id) => { setTransferToken(null); if (activeAccount?.type === "safeBunker") openBunker(activeAccount, id); else openSafeApprovals(id); }}
               onTransferInitiated={(sponsored, txId) => {
                 setTransferToken(null);
                 if (sponsored) openSubmittedTransaction(txId);

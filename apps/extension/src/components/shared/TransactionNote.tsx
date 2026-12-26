@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { EditIcon } from "@chakra-ui/icons";
-import {
-  Box, Button, HStack, IconButton, Modal, ModalBody, ModalContent, ModalFooter,
-  ModalHeader, ModalOverlay, Text, Textarea, Tooltip,
-} from "@chakra-ui/react";
+import { Box, HStack, IconButton, Text, Textarea, Tooltip } from "@chakra-ui/react";
+import { CompactModal } from "@/components/ui";
 
 type Props = { id: string; note?: string; target: "request" | "history" | "safe"; review?: boolean; onSaved?: (value: string) => void };
 
@@ -76,23 +74,13 @@ export function TransactionNote({ id, note = "", target, review, onSaved }: Prop
           </Text>
         </Box>
       )}
-      <Modal isOpen={draft !== null} onClose={close} initialFocusRef={field} isCentered>
-        <ModalOverlay />
-        <ModalContent mx={4} maxW="sm">
-          <ModalHeader px={4} pt={3} pb={2} fontSize="md">{label}</ModalHeader>
-          <ModalBody px={4} py={0}>
-            <Textarea ref={field} aria-label="Transaction note" placeholder="Write a note…"
-              rows={3} minH="76px" fontSize="sm" px={3} py={2} resize="none" maxLength={2000} value={draft ?? ""} isReadOnly={saving}
-              onChange={event => setDraft(event.target.value)} />
-            {error && <Text role="alert" fontSize="sm" mt={2}>Couldn’t save note. Try again.</Text>}
-          </ModalBody>
-          <ModalFooter gap={2} px={4} py={3}>
-            <Button size="sm" variant="ghost" onClick={close} isDisabled={saving}>Cancel</Button>
-            <Button size="sm" variant="brand" onClick={save} isLoading={saving}
-              isDisabled={draft?.trim() === saved}>Save</Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+      <CompactModal title={label} isOpen={draft !== null} onClose={close} initialFocusRef={field}
+        onSave={save} isSaving={saving} isSaveDisabled={draft?.trim() === saved}>
+        <Textarea ref={field} aria-label="Transaction note" placeholder="Write a note…"
+          rows={3} minH="76px" fontSize="sm" px={3} py={2} resize="none" maxLength={2000} value={draft ?? ""} isReadOnly={saving}
+          onChange={event => setDraft(event.target.value)} />
+        {error && <Text role="alert" fontSize="sm" mt={2}>Couldn’t save note. Try again.</Text>}
+      </CompactModal>
     </>
   );
 }

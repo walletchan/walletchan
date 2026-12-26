@@ -37,6 +37,29 @@ confirmation and Unshield screens keep their existing behavior. The warning
 also appears when entering Send with a Safe account, but does not alter Safe
 proposal approval/execution or infer payees from its outer execution history.
 
+#### Multiple recipients
+
+Multiple beside Recipient distributes one asset on one network. Split equally
+starts on and assigns any remaining base units in row order. Editing a row
+turns it off and recalculates the total. In manual mode, changing the total
+keeps row amounts intact. Review requires their sum to match the total.
+
+Import accepts one address or name and token amount per line, separated by
+whitespace, a comma or an equals sign. Save replaces the draft in manual
+mode and sums the token base units. Each row resolves and checks its own
+destination before review, including duplicate checks after resolution.
+The review pins addresses and amounts, with native MAX recalculated for the
+whole batch. Safe uses a call-only proposal and Bunker stages its own review.
+Compromised senders stay on the sponsored rescue path.
+
+Direct signers use the same batch eligibility and execution as multi-token
+Send. Without a batch, check the legacy and CREATEX deployments against
+[Disperse’s runtime](https://github.com/banteg/disperse/blob/master/wagmi-disperse/src/deploy.ts)
+before constructing calls. Native sends attach the sum to `disperseEther`.
+ERC-20 sends approve exactly the sum then call `disperseToken`. The approval
+can persist if distribution fails. Tokens without standard boolean return
+values and native recipients requiring more than the transfer stipend may fail.
+
 #### Address Contact Book
 
 Settings → Address book manages the optional local-only `addressContacts` list.

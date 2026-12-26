@@ -47,12 +47,11 @@ export default function TokenSelector({
   chainName,
   isLoadingHoldings = false,
   networkOptions,
-  onOpenChainPicker,
   onSelectChain,
 }: TokenSelectorProps) {
   const { networksInfo } = useNetworks();
-  const [isOpen, setIsOpen] = useState(false);
-  const [panel, setPanel] = useState<"tokens" | "chains">("tokens");
+  const [panel, setPanel] = useState<"tokens" | "chains" | "nestedChains" | null>(null);
+  const isOpen = panel !== null;
   const [search, setSearch] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -60,22 +59,16 @@ export default function TokenSelector({
   const searchTerm = search.trim().toLowerCase();
   const excludeLower = excludeAddress?.toLowerCase();
   const closeDropdown = useCallback(() => {
-    setIsOpen(false);
-    setPanel("tokens");
+    setPanel(null);
     setSearch("");
     requestAnimationFrame(() => triggerRef.current?.focus());
   }, []);
-  const handleTriggerClick = () => {
-    setPanel("tokens");
-    setIsOpen(true);
-  };
   useEffect(() => {
-    if (isOpen) {
-      lastSubmittedRef.current = "";
-      const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 50);
-      return () => window.clearTimeout(focusTimer);
-    }
-  }, [isOpen]);
+    if (panel !== "tokens") return;
+    lastSubmittedRef.current = "";
+    const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 50);
+    return () => window.clearTimeout(focusTimer);
+  }, [panel]);
   // Auto-resolve when a valid address is typed/pasted
   useEffect(() => {
     const val = search.trim();
@@ -131,7 +124,7 @@ export default function TokenSelector({
     return POPULAR_PER_CHAIN[chainId]?.filter((symbol) => !held.has(symbol));
   }, [chainId, holdings]);
   const page = useTokenPage({
-    open: isOpen && panel === "tokens",
+    open: panel === "tokens",
     chainId,
     term: searchTerm,
     localCount: filteredHoldings.length + (native ? 1 : 0),
@@ -175,16 +168,11 @@ export default function TokenSelector({
     closeDropdown();
   };
 
-  const handleOpenNetworkPicker = () => {
-    setPanel("chains");
-  };
-
   const handleSelectChain = (nextChainId: number | null) => {
-    if (nextChainId === null || !onSelectChain) return;
+    if (nextChainId === null) return;
     if (nextChainId !== chainId) onSelectChain(nextChainId);
     setSearch("");
     setPanel("tokens");
-    window.setTimeout(() => inputRef.current?.focus(), 30);
   };
 
   return (
@@ -195,25 +183,22 @@ export default function TokenSelector({
         chainName={chainName}
         triggerRef={triggerRef}
         isOpen={isOpen}
-        onOpenTokenPicker={handleTriggerClick}
-        onOpenChainPicker={onOpenChainPicker}
+        onOpenTokenPicker={() => setPanel("tokens")}
+        onOpenChainPicker={() => setPanel("chains")}
       >
         {children}
       </AssetSelector>
 
       {isOpen && (
         <FullScreenPickerLayer>
-          {panel === "chains" && networkOptions && onSelectChain ? (
+          {panel !== "tokens" ? (
             <NetworkSelectorScreen
               variant="transfer"
               title="Select send chain"
               networks={networkOptions}
               selectedChainId={chainId}
               onSelect={handleSelectChain}
-              onBack={() => {
-                setPanel("tokens");
-                window.setTimeout(() => inputRef.current?.focus(), 30);
-              }}
+              onBack={panel === "chains" ? closeDropdown : () => setPanel("tokens")}
             />
           ) : (
             <TokenPickerContent
@@ -243,11 +228,7 @@ export default function TokenSelector({
               loading={isLoadingHoldings || page.loading}
               chainId={chainId}
               chainName={chainName ?? getNativeAssetMeta(chainId, networksInfo)?.chainName ?? "this network"}
-              onOpenNetworkPicker={
-                networkOptions && onSelectChain
-                  ? handleOpenNetworkPicker
-                  : undefined
-              }
+              onOpenNetworkPicker={() => setPanel("nestedChains")}
             />
           )}
         </FullScreenPickerLayer>

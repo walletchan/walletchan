@@ -10,6 +10,7 @@ This is the public, domain-free application layer described in
   480px content measure when an extension tab provides more horizontal space.
   Search controls may render compact contextual content beside their visible
   label without placing it inside the query field.
+- `CompactModal` owns compact form spacing, focus and Cancel/Save actions.
 - Confirmation modules own generic outcome, delta, and disclosure layout.
 - `index.ts` is the public export boundary.
 

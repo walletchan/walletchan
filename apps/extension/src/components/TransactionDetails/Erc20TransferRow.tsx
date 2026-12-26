@@ -1,5 +1,6 @@
-import { Button, Box, HStack, Text, VStack } from "@chakra-ui/react";
-import { ExternalLinkIcon } from "@chakra-ui/icons";
+import { Box, HStack, Text, VStack } from "@chakra-ui/react";
+import { LabeledAddressPopover } from "@/components/shared/LabeledAddressPopover";
+import { truncateAddress } from "@/lib/addressUtils";
 import type { ReactNode } from "react";
 import type { AssetTransferRecord } from "@/chrome/txHistoryStorage";
 import TokenLogo from "@/components/TokenLogo";
@@ -12,6 +13,32 @@ export type FormatUsd = (
   chainId: number,
   addressOrNative: string,
 ) => string | null;
+
+export function TransferBreakdown({ children }: { children: ReactNode }) {
+  return (
+    <VStack spacing={2} align="stretch" mt={1.5} ml={1} pl={2}
+      borderLeft="1px solid" borderColor="border.subtle">
+      {children}
+    </VStack>
+  );
+}
+
+export function TransferCounterparty({ address, direction, chainId, explorer }: {
+  address: string;
+  direction: "in" | "out";
+  chainId: number;
+  explorer?: string;
+}) {
+  const outgoing = direction === "out";
+  return (
+    <HStack spacing={1.5} minW={0}>
+      <Text fontSize="2xs" color="fg.secondary" flexShrink={0}>{outgoing ? "to" : "from"}</Text>
+      <LabeledAddressPopover address={address} chainId={chainId} explorer={explorer}
+        label={truncateAddress(address)} contextLabel={outgoing ? "recipient address" : "sender address"}
+        showFallbackAvatar maxW="180px" />
+    </HStack>
+  );
+}
 
 export function Erc20TokenIdentity({
   token,
@@ -88,8 +115,6 @@ export default function Erc20TransferRow({
   formatUsd: FormatUsd;
 }) {
   const isNegative = direction === "out";
-  const cpShort = `${transfer.counterparty.slice(0, 6)}…${transfer.counterparty.slice(-4)}`;
-  const cpLink = explorer ? `${explorer}/address/${transfer.counterparty}` : null;
   const usd = formatUsd(
     transfer.amountWei,
     transfer.decimals ?? 18,
@@ -98,73 +123,32 @@ export default function Erc20TransferRow({
   );
 
   return (
-    <HStack
-      justify="space-between"
-      align="flex-start"
-      spacing={3}
-      w="full"
-      minW={0}
-      py={2}
-    >
-      <Box minW={0} flex="1">
-        <Erc20TokenIdentity
-          token={transfer.token}
-          logoUrl={transfer.logoUrl}
-          symbol={transfer.symbol}
-          explorer={explorer}
-          meta={
-            cpLink ? (
-              <Button
-                size="xs"
-                variant="ghost"
-                justifyContent="flex-start"
-                fontWeight="600"
-                fontSize="2xs"
-                fontFamily="mono"
-                lineHeight="1.2"
-                color="text.tertiary"
-                onClick={() => chrome.tabs.create({ url: cpLink })}
-                rightIcon={<ExternalLinkIcon boxSize={2.5} />}
-                _hover={{ bg: "transparent", color: "text.secondary" }}
-                px={0}
-                h="24px"
-                minH="24px"
-                minW={0}
-                maxW="full"
-              >
-                {isNegative ? "to" : "from"} {cpShort}
-              </Button>
-            ) : (
-              <Text
-                fontSize="2xs"
-                fontFamily="mono"
-                lineHeight="1.2"
-                color="text.tertiary"
-                noOfLines={1}
-              >
-                {isNegative ? "to" : "from"} {cpShort}
-              </Text>
-            )
-          }
-        />
-      </Box>
-      <VStack spacing={0} align="flex-end" minW={0} maxW="52%">
-        <Text
-          fontSize="sm"
-          fontWeight="700"
-          color={isNegative ? "chart.negative" : "chart.positive"}
-          fontFamily="mono"
-          textAlign="right"
-          overflowWrap="anywhere"
-        >
-          {appendTokenSymbol(formatted, transfer.symbol ?? "")}
-        </Text>
-        {usd && (
-          <Text fontSize="2xs" color="text.tertiary" fontWeight="600">
-            {usd}
+    <Box py={2} minW={0} w="full">
+      <HStack justify="space-between" spacing={2} minW={0}>
+        <Erc20TokenIdentity token={transfer.token} logoUrl={transfer.logoUrl}
+          symbol={transfer.symbol} explorer={explorer} />
+        <VStack spacing={0} align="flex-end" minW={0} maxW="64%" flexShrink={0}>
+          <Text
+            fontSize="sm"
+            fontWeight="700"
+            color={isNegative ? "chart.negative" : "chart.positive"}
+            fontFamily="mono"
+            textAlign="right"
+            overflowWrap="anywhere"
+          >
+            {appendTokenSymbol(formatted, transfer.symbol ?? "")}
           </Text>
-        )}
-      </VStack>
-    </HStack>
+          {usd && (
+            <Text fontSize="2xs" color="text.tertiary" fontWeight="600">
+              {usd}
+            </Text>
+          )}
+        </VStack>
+      </HStack>
+      <TransferBreakdown>
+        <TransferCounterparty address={transfer.counterparty} direction={direction}
+          chainId={chainId} explorer={explorer} />
+      </TransferBreakdown>
+    </Box>
   );
 }

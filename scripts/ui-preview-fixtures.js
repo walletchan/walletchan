@@ -1,4 +1,5 @@
 // Preview-only browser entry. Vite resolves these imports against apps/extension.
+import { encodeAbiParameters, numberToHex, parseUnits } from "viem";
 import { installPreviewChrome } from "/src/preview/previewChrome";
 import { previewPortfolioResponse } from "/src/preview/portfolioScenarioFixtures";
 import { USDC_LOGO_URL, WALLETCHAN_ICON_URL } from "/src/constants/externalUrls";
@@ -22,6 +23,10 @@ async function start() {
   if (chrome.runtime.id !== "walletchan-preview") throw Error("Expected mock runtime");
   // Give the editor a second funded chain without changing the default preview.
   if (new URLSearchParams(location.search).get("flow") === "multiple") {
+    if (location.pathname.endsWith("/send")) {
+      Object.assign(usdc, { balance: "5321.123", balanceFormatted: "5321.123", valueUsd: 5321.123 });
+      previewPortfolioResponse.totalValueUsd += 5000;
+    }
     const eth = previewPortfolioResponse.tokens.find(token => token.symbol === "ETH" && token.chainId === 8453);
     previewPortfolioResponse.tokens.push({ ...eth, chainId: 1 });
     previewPortfolioResponse.totalValueUsd += eth.valueUsd;
@@ -31,6 +36,19 @@ async function start() {
       if (typeof init?.body === "string" && init.body.includes("eth_getCode")) {
         const rpc = JSON.parse(init.body);
         if (rpc.method === "eth_getCode") return Response.json({ jsonrpc: "2.0", id: rpc.id, result: "0x" });
+      }
+      if (location.pathname.endsWith("/send") && typeof init?.body === "string" && init.body.includes("eth_call")) {
+        const rpc = JSON.parse(init.body);
+        const balance = numberToHex(parseUnits(usdc.balance, usdc.decimals), { size: 32 });
+        if (rpc.method === "eth_call" && rpc.params[0].to?.toLowerCase() === usdc.contractAddress.toLowerCase()
+          && rpc.params[0].data?.startsWith("0x70a08231")) {
+          return Response.json({ jsonrpc: "2.0", id: rpc.id, result: balance });
+        }
+        if (document.querySelector('[id^="payee-"]') && rpc.method === "eth_call" && rpc.params[0].data?.startsWith("0x82ad56cb")) {
+          const result = encodeAbiParameters([{ type: "tuple[]", components: [{ type: "bool" }, { type: "bytes" }] }],
+            [[[true, balance]]]);
+          return Response.json({ jsonrpc: "2.0", id: rpc.id, result });
+        }
       }
       return previewFetch(url, init);
     };

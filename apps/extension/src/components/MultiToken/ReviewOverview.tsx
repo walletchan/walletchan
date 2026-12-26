@@ -1,11 +1,13 @@
 import { reviewedRate, summarizeRates } from "../Swap/quotedFee";
 import { ReviewedWalletFee, ZeroSwapFee } from "../Swap/ReviewedWalletFee";
 import { ArrowDownIcon } from "@chakra-ui/icons";
-import { Box, Center, HStack, Text } from "@chakra-ui/react";
+import { Box, Center, Flex, HStack, Text } from "@chakra-ui/react";
 import { formatUnits } from "viem";
 import { NATIVE_TOKEN_ADDRESS } from "@/chrome/swapApi";
 import { ReviewRecipient, ReviewMinimum } from "../Swap/ReviewDestination";
-import { AddressActionsPopover } from "@/components/shared/LabeledAddressPopover";
+import { truncateAddress } from "@/lib/addressUtils";
+import { formatWithCommas } from "@/lib/convertUtils";
+import { AddressActionsPopover, LabeledAddressPopover } from "@/components/shared/LabeledAddressPopover";
 import { ListSurface } from "@/components/ui";
 import { useNetworks } from "@/contexts/NetworksContext";
 import { getResolvedChainById } from "@/lib/chains";
@@ -15,12 +17,13 @@ import { AssetRow, type RowToken } from "./AssetRow";
 import { assetKey, impact, sharesSymbol, totalOutput, units } from "./model";
 import type { Review } from "./prepare";
 
-function AmountRow({ token, network, amount, price, receiving, feeOverride }: {
+function AmountRow({ token, network, amount, price, receiving, feeOverride, exact }: {
   token: RowToken;
   network: string;
   amount: string;
   price: number;
   receiving?: boolean;
+  exact?: boolean;
   feeOverride?: string;
 }) {
   return (
@@ -31,7 +34,7 @@ function AmountRow({ token, network, amount, price, receiving, feeOverride }: {
           <Text fontSize="2xs" color="fg.secondary">{feeOverride}% swap fee</Text>
         )}
         <Text title={amount + " " + token.symbol} fontSize="md" fontWeight="700" color={receiving ? "chart.positive" : "fg.primary"}>
-          {receiving && "+"}{formatTokenAmount(amount, { thousandsSeparator: true })}
+          {receiving && "+"}{exact ? formatWithCommas(amount) : formatTokenAmount(amount, { thousandsSeparator: true })}
         </Text>
         {price > 0 && <Text fontSize="xs" color="fg.secondary">{formatUsd(Number(amount) * price)}</Text>}
       </Box>
@@ -47,6 +50,7 @@ export function ReviewOverview({ review, network, recipientChainId }: {
   const { networksInfo } = useNetworks();
   const { groups, output, recipient } = review;
   const legs = groups.flatMap(group => group.legs);
+  const distribution = review.payments && groups[0];
   const quotes = legs.flatMap(leg => leg.quote ?? []);
   const rates = legs.map(({ token, quote }) =>
     output && quote ? reviewedRate(quote, token.chainId !== output.chainId) : null);
@@ -60,7 +64,12 @@ export function ReviewOverview({ review, network, recipientChainId }: {
     <Box>
       <HStack mb={2} justify="space-between" fontSize="sm" fontWeight="600" color="fg.secondary">
         <Text as="h2">{output ? "You pay" : "You send"}</Text>
-        {usd !== null && <Text>{formatUsd(usd)}</Text>}
+        {distribution ? (
+          <Text fontSize="xs">
+            {review.payments?.length} recipients
+            {!distribution.batchTx && (distribution.transactions.length === 1 ? " · 1 transaction" : " · 2 transactions")}
+          </Text>
+        ) : usd !== null && <Text>{formatUsd(usd)}</Text>}
       </HStack>
       <ListSurface as="div">
         {legs.map((leg, index) => {
@@ -69,7 +78,7 @@ export function ReviewOverview({ review, network, recipientChainId }: {
           const duplicate = token.contractAddress !== "native" && legs.some(other => sharesSymbol(token, other.token));
           return (
             <Box key={assetKey(token)} _notFirst={{ borderTopWidth: "1px", borderColor: "border.subtle" }}>
-              <AmountRow token={token} network={network(token.chainId)} price={token.priceUsd}
+              <AmountRow token={token} exact={!!distribution} network={network(token.chainId)} price={token.priceUsd}
                 feeOverride={sharedRate && rates[index] !== sharedRate ? rates[index] ?? undefined : undefined}
                 amount={formatUnits(units(leg.amount, token.decimals), token.decimals)} />
               {duplicate && (
@@ -87,13 +96,15 @@ export function ReviewOverview({ review, network, recipientChainId }: {
             </Box>
           );
         })}
-        {output && <>
-          <Box px={3} mt={2} borderTopWidth="1px" borderColor="border.subtle" position="relative">
-            <Text pt={2} fontSize="xs" color="fg.secondary" fontWeight="600">You receive (est.)</Text>
+        {(output || distribution) && (
+          <Box px={3} mt={2} mb={distribution ? 2 : undefined} borderTopWidth="1px" borderColor="border.subtle" position="relative">
+            {output && <Text pt={2} fontSize="xs" color="fg.secondary" fontWeight="600">You receive (est.)</Text>}
             <Center position="absolute" top="0" left="50%" transform="translate(-50%, -50%)" boxSize="26px" rounded="full" bg="accent.highlight" color="accentFg.highlight">
               <ArrowDownIcon aria-hidden />
             </Center>
           </Box>
+        )}
+        {output && <>
           <AmountRow token={{ symbol: output.info.symbol, chainId: output.chainId, logoUrl: output.logo,
             contractAddress: output.address.toLowerCase() === NATIVE_TOKEN_ADDRESS.toLowerCase() ? "native" : output.address }}
             network={network(output.chainId)} price={output.price} receiving
@@ -103,6 +114,36 @@ export function ReviewOverview({ review, network, recipientChainId }: {
             amount={minimum ? formatMinimumAmount(minimum) + " " + output.info.symbol : "Unavailable"} />
           {sharedRate && <ReviewedWalletFee rate={sharedRate} fallback={quotes.some(q => q.feeTierFallback)} />}
         </>}
+        {distribution && !distribution.batchTx && (
+          <Text px={3} pb={2} fontSize="xs" color="fg.secondary">
+            {distribution.transactions.length === 1 ? "Via Disperse"
+              : "Approve the total, then distribute via Disperse. Approval remains if distribution fails."}
+          </Text>
+        )}
+        {review.payments?.map(({ address, amount }, index, payments) => {
+          const asset = legs[0].token;
+          const value = Number(amount) * asset.priceUsd;
+          return (
+            <Flex key={address} align="center" justify="space-between" gap={1.5} px={3} py={2.5}
+              sx={{ "@media (max-width: 349px)": { flexWrap: "wrap" } }}
+              borderTopWidth={index ? "1px" : 0} borderColor="border.subtle">
+              <HStack minW={0} spacing={1.5}>
+                <Text flexShrink={0} minW={payments.length >= 10 ? "2.5ch" : "1.5ch"} textAlign="right"
+                  fontSize="xs" fontWeight="600" color="fg.secondary" sx={{ fontVariantNumeric: "tabular-nums" }}
+                  aria-label={"Recipient " + (index + 1)}>{index + 1}.</Text>
+                <LabeledAddressPopover address={address} chainId={asset.chainId} label={truncateAddress(address)}
+                  explorer={getResolvedChainById(asset.chainId, networksInfo)?.explorer}
+                  contextLabel="recipient address" showFallbackAvatar maxW="180px" />
+              </HStack>
+              <Box ml="auto" flexShrink={0} maxW="calc(100% - 160px)" textAlign="right" overflowWrap="anywhere"
+                sx={{ fontVariantNumeric: "tabular-nums", "@media (max-width: 370px)": { fontSize: "13px" },
+                  "@media (max-width: 349px)": { maxW: "100%" } }} fontSize="sm">
+                <Text fontWeight="600">{formatWithCommas(amount)} {asset.symbol}</Text>
+                {value > 0 && Number.isFinite(value) && <Text fontSize="xs" color="fg.secondary">{formatUsd(value)}</Text>}
+              </Box>
+            </Flex>
+          );
+        })}
         {recipient && <ReviewRecipient address={recipient} chainId={recipientChainId} />}
       </ListSurface>
     </Box>

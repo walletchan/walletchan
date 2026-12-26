@@ -46,8 +46,8 @@ here and should stay organized by one user-facing responsibility per file.
 | `BatchDelegationStatus.tsx` | Explain active or unverified delegation after a reverted GridPlus batch | Read current delegation for the history account and network |
 | `TransactionError.tsx` | Render bounded error detail and the optional rebroadcast action | Copy action; rebroadcast callback is owned by the controller |
 | `AssetChangesCard.tsx` | Order native/ERC-20/NFT outflows before inflows and reuse the request-review NFT row/media boundary | None directly |
-| `Erc20TransferRow.tsx` | Render one summarized ERC-20 counterparty row with shared safe token imagery, symbol fallback, and hover/focus token-symbol contract disclosure | Explorer navigation, token copy delegated to the shared popover |
-| `Erc20TransferGroupRow.tsx` | Render aggregate ERC-20 movement and own multi-counterparty expansion | Explorer navigation, token copy delegated to the shared popover |
+| `Erc20TransferRow.tsx` | Render one summarized ERC-20 counterparty row with shared safe token imagery, symbol fallback, and hover/focus token-symbol contract disclosure | Shared token and address popovers handle copy and explorer actions |
+| `Erc20TransferGroupRow.tsx` | Render aggregate ERC-20 movement and own multi-counterparty expansion | Shared token and address popovers handle copy and explorer actions |
 | `ForceInclusionSteps.tsx` | Render L1 deposit and L2 inclusion as one rounded two-stage receipt ledger, with each terminal status linked to its chain explorer | Opens the matching L1 or L2 explorer transaction |
 | `ArbitrumForceInclusionAction.tsx` | Show the delayed Arbitrum recovery action only after on-chain force eligibility | Reads force status and requests the guarded L1 force transaction |
 | `formatting.ts` | Pure amount, grouping, swap-selection, and timestamp helpers | None |
@@ -97,9 +97,9 @@ large hook.
 - Token identities reuse the request-review `TokenLogo` fallback. Missing,
   rejected, and still-rasterizing remote logos must show the token symbol rather
   than an invisible inert image. Keep the symbol and its `to` / `from`
-  counterparty visually tight while preserving the counterparty explorer
-  action's 24px minimum target. Vertically center the token mark against the
-  complete symbol-and-counterparty identity stack.
+  counterparty visually tight. Use the shared address pill for single transfers
+  and mount grouped pills only when expanded. Use the same left border and
+  inset for single and grouped transfers.
 - When no structured clear-signing summary exists, the already-mounted calldata
   decoder may promote its resolved function name into a lightweight summary;
   the summary must not start a second decode or show a zero-value payment row.

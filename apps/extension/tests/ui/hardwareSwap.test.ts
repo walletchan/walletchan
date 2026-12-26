@@ -10,7 +10,7 @@ test("hardware plans stay sequential, native-funded and account-bound", async ()
   const state = { encodes: 0, delegationReads: 0 };
   Object.assign(globalThis, { __hardwareSwapUi: state });
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-  const server = await createServer({ root, configFile: false,
+  const server = await createServer({ root, configFile: false, define: { __WALLETCHAN_FIREFOX_BUILD__: "false" },
     server: { middlewareMode: true, hmr: false }, optimizeDeps: { noDiscovery: true },
     resolve: { alias: { "@": path.join(root, "src") } },
     plugins: [{ name: "hardware-plan-boundaries", enforce: "pre",
@@ -38,7 +38,7 @@ test("hardware plans stay sequential, native-funded and account-bound", async ()
     }
     assert.equal(state.encodes, 0); assert.equal(state.delegationReads, 0);
     // Keep existing Bankr/local atomic behavior independent of hardware support.
-    for (const accountType of ["bankr", "privateKey", "seedPhrase"]) {
+    for (const accountType of ["bankr", "privateKey", "seedPhrase", "gridplus"]) {
       const plan = await buildSwapBatchPlan({ transactions, accountType, accountId: accountType, chainId: 8453, fromAddress: "0xfrom" });
       assert.ok(plan.batchTx);
       assert.equal(Boolean(plan.delegation), accountType !== "bankr");
