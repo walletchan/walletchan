@@ -7,7 +7,7 @@ outline: 3
 
 # Smart account delegation
 
-EIP-7702 lets an eligible private-key or seed-phrase EOA temporarily act
+EIP-7702 lets an eligible private-key, seed-phrase or GridPlus EOA act
 through smart-account code while keeping the same address.
 
 ## Why WalletChan uses it
@@ -31,7 +31,7 @@ can affect another wallet or application. It does not silently overwrite it.
 
 ## Account settings
 
-Private-key and seed accounts show per-network delegate state. You can:
+Private-key, seed and eligible GridPlus accounts show per-network delegate state. You can:
 
 - Set WalletChan's reviewed default delegate.
 - Enter a custom delegate with a high-risk confirmation.
@@ -42,8 +42,8 @@ revocation can be agent-capable where policy allows.
 
 ## Scope
 
-Delegation is account- and chain-specific. Enabling it on Base does not enable
-it on Ethereum. Ledger, Trezor, view-only, Safe and Safe Bunker accounts do not use this EOA
+Delegation persists onchain until changed or revoked. It is account- and chain-specific. Enabling it on Base does not enable
+it on Ethereum. Ledger, Trezor, Keycard Shell, WalletConnect, view-only, Safe and Safe Bunker accounts do not use this EOA
 delegation flow.
 
 ## Security

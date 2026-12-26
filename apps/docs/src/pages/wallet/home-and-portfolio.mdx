@@ -63,6 +63,34 @@ a position or portfolio total can be negative. Position details distinguish
 borrowed assets from holdings. WCHAN holdings and position legs use an
 additional price lookup when the portfolio source has no WCHAN price.
 
+## Portfolio Bundle
+
+Open **More → Portfolio Bundle** to group accounts in a full tab. Bookmark
+the tab to reopen that bundle. Anyone can create or edit a bundle or choose
+**Explore demo data** to try it offline with sample balances.
+
+To see real holdings, one eligible member must reach [Legend or higher](/wallet/staking)
+on Base by itself. Stakes do not add together. Eligible members include local
+and hardware accounts, deployed Base Bunkers and qualifying Safes with an
+eligible owner. A Safe uses its own stake. If verification fails, check the
+selected members and Base RPC before refreshing.
+
+Expand a token to see each address’s balance. Filter assets and positions
+by network. Balances load one address at a time and can be reused for six
+hours. The age reflects the oldest result. Reload manually for a fresh check.
+Custom tokens known only to your RPC may be missing.
+
+## Balance heatmaps
+
+Open **Heatmap** on an account or bundle to see daily or monthly changes
+in UTC. Transfers affect these values too. Blank dates lack data. Hiding
+dollar amounts still shows percentage changes and the account identity.
+
+The chart and heatmap need two snapshots in the last eight days. WalletChan
+keeps detailed snapshots for eight days and daily history for up to 400 days
+locally. Complete bundle refreshes record at most one point per hour.
+Changing members resets bundle history. Renaming keeps it.
+
 ## Activity
 
 Activity is scoped to the selected account and network filter in Public mode.
@@ -74,6 +102,7 @@ Private mode uses a separate privacy ledger. See
 Depending on account and mode, the main actions are **Send**, **Swap**,
 **Shield**, and **More**. More includes **Stake**, **WalletConnect**,
 **WalletChan Browser** on Chromium, **Revoke approvals**, and **Rescue funds**.
+Open [Gas Tank](/wallet/gas-tank) in the header or **Quick actions → Lock wallet** to lock.
 Open **Settings** for **Address book** and **Connected dapps**.
 
 Safe accounts replace direct execution with proposal-aware actions and do not

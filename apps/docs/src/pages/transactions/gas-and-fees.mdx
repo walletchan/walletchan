@@ -10,6 +10,8 @@ outline: 3
 Gas pays for EVM computation and inclusion. WalletChan estimates it, applies
 network-specific headroom, and keeps the fee decision next to Confirm.
 
+If you need native currency for fees, [refill gas from Base USDC](/wallet/gas-tank) on eligible transactions.
+
 ## Local gas tiers
 
 Private-key, seed-phrase, and eligible Ledger/Trezor transactions offer **Slow**,
@@ -46,8 +48,8 @@ module route described below.
 
 | Account | Fee-token eligibility |
 | --- | --- |
-| Private key / seed | Existing or reviewed first-use WalletChan delegation |
-| Ledger / Trezor / view-only | Not supported |
+| Private key / seed / eligible GridPlus | Existing or reviewed first-use WalletChan delegation |
+| Ledger / Trezor / Keycard Shell / WalletConnect account / view-only | Not supported |
 | Safe | Eligible private-key/seed executor at execution quorum |
 | Safe Bunker | Supported self-paid quotes; see its separate gas-payer flow |
 | Bankr | Only when the official delegate is already active |

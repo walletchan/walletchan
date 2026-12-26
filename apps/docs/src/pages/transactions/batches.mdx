@@ -33,7 +33,9 @@ cannot silently become sequential.
 | Account | Batch behavior |
 | --- | --- |
 | Private key / seed | EIP-7702 + ERC-7821 atomic when compatible; otherwise sequential if allowed |
-| Ledger / Trezor | Not advertised for ERC-5792 batches |
+| GridPlus | Compatible EIP-7702 batches when enabled |
+| WalletConnect account | Original wallet batch or separate calls if permitted |
+| Ledger / Trezor / Keycard Shell | Not advertised for ERC-5792 batches |
 | View-only | Unsupported |
 | Safe | Creates a Safe proposal; bundle stays pending through real execution |
 | Safe Bunker | Reviewed dapp calls on its bound network, with owner rotation |
@@ -49,7 +51,7 @@ remove one source, reject its original request, reject all, or confirm once.
 
 WalletChan pins the assembled batch to the original account/chain and fans the
 final transaction hash/status back to each source. Bankr can use an atomic
-plan; local private-key/seed accounts require a compatible EIP-7702 path.
+plan. Private-key, seed and GridPlus accounts require a compatible EIP-7702 path.
 
 ## Partial sequential execution
 

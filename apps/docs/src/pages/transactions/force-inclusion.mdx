@@ -27,15 +27,15 @@ account and parent-chain access.
 ## Arbitrum route
 
 Arbitrum One and Robinhood mainnet/testnet use a separate signed delayed-inbox
-path for eligible private-key, seed-phrase, and Ledger accounts. Each route uses
+path for eligible local and hardware accounts. Each route uses
 its configured Ethereum or Sepolia parent deployment. A later permissionless
 force step is only available after the protocol deadline.
 
 ## Account support
 
 - Private-key and seed accounts can use eligible local L1 signing.
-- Ledger supports eligible single transactions, with device approval for each
-  required signature. Ledger force-inclusion batches are unavailable.
+- Ledger, Trezor, GridPlus and Keycard Shell support eligible single transactions, with device approval for each
+  required signature. Use individual transactions for hardware approval.
 - View-only and Safe accounts are excluded.
 - Bankr can use eligible OP Stack routes where its parent-L1 access supports
   them; Arbitrum delayed-inbox routes are unavailable for Bankr.

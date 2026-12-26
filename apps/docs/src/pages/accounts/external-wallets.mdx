@@ -1,0 +1,63 @@
+---
+title: Connect GridPlus, Keycard Shell or a WalletConnect account
+description: Pair a GridPlus Lattice1, exchange QR codes with Keycard Shell or use another wallet to sign transactions through WalletConnect.
+outline: 3
+---
+
+# Sign with an external wallet
+
+Choose the wallet during setup or from **Add account**. Keep its recovery
+backup. WalletChan cannot reveal or recover the external wallet’s keys.
+Check the address before funding it and verify each request on the signer.
+
+## Pair a GridPlus Lattice1
+
+1. In Chromium, choose **GridPlus**. Enter the **Device ID** and select
+   **Connect**. If you run your own relay, set its URL before connecting.
+2. Enter the **Pairing code** shown on the device and select **Pair GridPlus**.
+3. Check the active wallet or SafeCard, derivation path and addresses. Select
+   the addresses you want to use.
+
+If pairing expires, reconnect from the pending review with the same wallet.
+Reconnecting does not sign the request. Check the details again before approval.
+
+EIP-7702 is enabled by default for each GridPlus account. You can turn it off
+in account settings to stop new delegation-based batches, fee-token payments
+and permission grants. An existing onchain delegation stays active until you
+[revoke it](/smart-accounts/delegation).
+
+## Scan Keycard Shell QR codes
+
+1. In Chromium, choose **Keycard Shell** and allow camera access. Scan the
+   Ethereum account QR code exported by Shell.
+2. Match the derivation path to the one you used before, including Ledger
+   Legacy where applicable. Verify and select your addresses.
+3. To sign, scan WalletChan’s request with Shell. Check the details on Shell,
+   approve there and show the signed QR code to WalletChan’s camera.
+
+If scanning fails, check camera permissions and adjust the distance. If you
+reject on Shell, cancel the waiting request in WalletChan too. Shell signs
+individual transactions and messages. It cannot authorize EIP-7702 batches.
+
+Both devices can approve [Safe proposals](/accounts/safe) as linked owners,
+execute with native gas and sign eligible single [force inclusion
+transactions](/transactions/force-inclusion).
+
+## Use another wallet through WalletConnect
+
+Choose **WalletConnect** in account setup. Scan the code with the signing wallet
+or copy the pairing URI into it. Keep the URI private. Approve the accounts and
+networks there, then select the addresses in WalletChan. To connect a dapp to
+WalletChan instead, use [More → WalletConnect](/dapps/walletconnect).
+
+Review in WalletChan, then approve in the original wallet. That wallet signs
+messages and broadcasts transactions. Available networks and methods depend
+on the session. Custom networks, Safe ownership through this connection,
+replacement transactions, delegation, token-paid gas and force inclusion
+are unavailable.
+
+The wallet can handle a supported batch directly. When separate calls are
+allowed, each can prompt in order. If you lose the connection, reconnect the
+same address and network and check [Activity](/wallet/activity) and the other
+wallet before retrying. Earlier calls may already have succeeded. WalletChan
+does not automatically resend interrupted calls.

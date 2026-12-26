@@ -17,11 +17,13 @@ advanced feature supports it.
 | --- | ---: | --- |
 | Ethereum | 1 | Swaps, EIP-7702, Bankr |
 | Arbitrum | 42161 | Swaps, EIP-7702, Bankr |
+| Arc | 5042 | Hidden by default, swaps, bridging, EIP-7702 |
 | Avalanche | 43114 | Swaps |
 | Base | 8453 | Swaps, EIP-7702, Flashblocks, Bankr |
 | Berachain | 80094 | EIP-7702; built-in swaps unavailable |
 | BNB Chain | 56 | Swaps, EIP-7702, Bankr |
-| HyperEVM | 999 | Swaps, EIP-7702 |
+| Elysium | 99901 | Hidden by default, swaps, HYPE for gas |
+| HyperEVM | 999 | Swaps |
 | Ink | 57073 | Swaps, EIP-7702 |
 | Linea | 59144 | Swaps, EIP-7702 |
 | Mantle | 5000 | Hidden by default |
@@ -29,7 +31,7 @@ advanced feature supports it.
 | Mode | 34443 | Hidden by default |
 | Monad | 143 | Swaps, EIP-7702 |
 | Optimism | 10 | Swaps, EIP-7702, Bankr |
-| Plasma | 9745 | Swaps |
+| Plasma | 9745 | Swaps, EIP-7702 |
 | Polygon | 137 | Swaps, EIP-7702, Bankr |
 | Robinhood Chain | 4663 | Bankr; registry availability may precede general network launch |
 | Scroll | 534352 | Hidden by default |
@@ -39,13 +41,12 @@ advanced feature supports it.
 | World Chain | 480 | Swaps |
 | ZKsync Era | 324 | Swaps |
 
-Built-in availability, visibility defaults, and service support can change
-with WalletChan releases.
+Abstract and Blast mainnets and their Sepolia testnets are retired. Explicit custom networks with the same IDs remain available.
 
 ## Testnets
 
 WalletChan includes corresponding test networks such as Ethereum Sepolia and
-Hoodi, Base/Arbitrum/Optimism/Unichain Sepolia, Avalanche Fuji, Polygon Amoy,
+Hoodi, Base/Arbitrum/Optimism/Unichain Sepolia, Avalanche Fuji, Polygon Amoy, Arc Testnet (5042002), Elysium Testnet (99801),
 and testnets for the other built-in families. Testnets ship hidden and must be
 enabled explicitly from **Settings → Chains**.
 
@@ -85,6 +86,6 @@ on each network. Only use the networks offered after compatible infrastructure
 checks; ZKsync Era is excluded. A visible EVM network alone is not a guarantee
 of Bunker support.
 
-Upgrades replace exact retired shipped RPC defaults for Base, Ethereum Sepolia
+Upgrades replace exact retired shipped RPC defaults for Base, Ethereum mainnet, Ethereum Sepolia
 and Tempo. Distinct custom endpoints and visibility choices remain intact.
 See [saved RPC management](/settings/networks-and-rpcs).

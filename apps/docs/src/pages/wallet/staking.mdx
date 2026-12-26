@@ -19,6 +19,23 @@ WalletChan includes the Base WCHAN vault.
 APY is historical/estimated and can change. A displayed zero is a valid value,
 not necessarily a loading error.
 
+## Swap and bridge fee discounts
+
+Your rank uses the sending account’s sWCHAN balance on Base. Check the
+wallet fee on the [final quote](/wallet/swap-and-bridge). If the balance
+check fails, the quote can use Rookie pricing. Exempt routes may charge
+no wallet fee. Network and provider costs can still apply.
+
+| Rank | Minimum sWCHAN | Wallet fee |
+| --- | ---: | ---: |
+| Rookie | 0 | 0.40% |
+| Elite | 50 million | 0.30% |
+| Legend | 500 million | 0.20% |
+| God-Tier | 1 billion | 0% |
+
+Legend also unlocks [Portfolio Bundle holdings](/wallet/home-and-portfolio#portfolio-bundle)
+when the qualifying account is an eligible member.
+
 ## Stake
 
 Choose **Stake**, enter WCHAN or its USD equivalent, use a percentage/MAX
@@ -42,9 +59,9 @@ requires the normal confirmation flow.
 
 ## Account differences
 
-- Eligible private-key/seed accounts can use atomic execution and fall back to
+- Eligible private-key, seed and GridPlus accounts can use atomic execution and fall back to
   sequential calls.
-- Ledger asks for each sequential hardware approval.
+- Ledger and Keycard Shell ask for each sequential hardware approval.
 - Built-in staking is unavailable for Trezor. Use a suitable staking dapp for
   ordinary supported hardware-signed transactions.
 - View-only can inspect balances but cannot stake, unstake, or claim.

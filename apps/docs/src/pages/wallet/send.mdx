@@ -19,6 +19,36 @@ WalletChan ranks funded networks and assets first. A Safe network where the
 Safe is not verified/deployed remains visible but cannot be selected for a
 proposal.
 
+## Send several tokens to one address
+
+Choose **Send multiple** and pick 2 to 10 funded assets. New selections start
+at the full balance. Adjust each amount or slider. Native MAX reserves gas.
+Verify the recipient on every network, especially if it is a contract.
+Assets stay on their original networks. To convert them into one asset,
+use [Swap multiple](/wallet/swap-and-bridge).
+
+This requires an account that signs directly. Safe, Safe Bunker and view-only
+accounts cannot use it. Review fees per network. Closing the wallet stops
+later groups. Check [Activity](/wallet/activity) before retrying because
+submitted groups settle independently.
+
+## Send one token to several addresses
+
+Select **Multiple** beside the recipient. Choose one token on one network.
+**Split equally** divides the total, assigning leftover smallest units in
+row order. Edit a row to set individual amounts. Their sum must match the total.
+
+Use **Import** to paste one address or name and token amount per line, such
+as `alice.eth, 1.25`. A space or equals sign also works. Check the preview
+before **Save** replaces the draft. Resolve duplicate destinations and check
+each address and amount in review.
+
+Safe creates a proposal and Safe Bunker uses its own review. Direct signers
+can batch transfers where supported. Otherwise WalletChan checks for a
+compatible Disperse contract. If none is available, send individually.
+An ERC-20 distribution can leave an approval if the transfer fails.
+[Check allowances](/transactions/approval-cleanup) before retrying.
+
 ## Choose a recipient
 
 Recipient input accepts:
@@ -103,7 +133,7 @@ WalletChan blocks zero, invalid, and over-balance amounts before review.
 
 ## Advanced calldata
 
-Open Advanced to include valid `0x` calldata. This is useful for an explicit
+Open the Send options menu to include valid `0x` calldata. This is useful for an explicit
 contract call or deployment flow, but changes the transaction from a simple
 transfer. WalletChan tries to decode supported calldata and shows raw data as a
 fallback.
@@ -114,7 +144,8 @@ Send uses the normal [transaction review](/transactions/review). The exact
 completion path depends on the account:
 
 - Private-key and seed accounts sign locally.
-- Ledger and Trezor ask for hardware approval.
+- Ledger, Trezor, GridPlus and Keycard Shell require device approval.
+- [WalletConnect accounts](/accounts/external-wallets) prompt in the original wallet.
 - View-only shows a no-signing warning. Unsigned submission exists only for an
   explicitly opted-in local/fork RPC.
 - Safe creates a proposal and moves funds only after approval and execution.

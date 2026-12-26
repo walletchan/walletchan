@@ -1,6 +1,6 @@
 ---
 title: Decode block explorer transactions
-description: Use WalletChan's clear signing, decoded calldata, and batch-call views directly on supported block explorer transaction pages.
+description: Decode transactions on Etherscan and Blockscout, show local address book labels and control what WalletChan displays on explorer pages.
 searchPriority: 8
 outline: 3
 ---
@@ -9,11 +9,11 @@ outline: 3
 
 WalletChan can add its transaction-details view to supported block explorer
 `/tx/<hash>` pages. This works for the explorers configured for WalletChan's
-active built-in and custom EVM networks, including Etherscan and BaseScan.
+active built-in and custom EVM networks, including Etherscan, BaseScan and Blockscout. On Blockscout, expand **View details** and find **Raw input**.
 
 ## Switch between explorer and WalletChan details
 
-On a supported transaction page, WalletChan adds two tabs to the explorer's
+On an Etherscan transaction page, WalletChan adds two tabs to the explorer's
 **Input Data** section:
 
 - The explorer tab preserves the site's original input-data display and tools.
@@ -35,14 +35,20 @@ transaction before displaying anything.
 The explorer view is read-only. It cannot access wallet accounts, history,
 credentials, pending requests, signing, or transaction submission.
 
-## Turn explorer enhancements off
+## Show address book labels
 
-Open **Settings → Enhance Block Explorers** and disable **WalletChan transaction
-details**. WalletChan immediately removes an existing injected view and stops
-explorer resolution, iframe creation, and transaction RPC work until the
-setting is enabled again.
+On supported Etherscan and Blockscout pages, WalletChan uses saved contacts,
+account names and cached account names from ENS. Explorer links and copy
+controls still work. A site can infer a match from the displayed label even
+while WalletChan is locked. Turn labels off before visiting if that matters
+to you.
 
-The preference is on by default and syncs with your extension settings.
+## Control explorer enhancements
+
+Open **Settings → Enhance Block Explorers**. Both switches start on.
+**Address book labels** applies only on this device. **Decoded transactions**
+syncs with extension settings. Turning decoding off removes the embedded
+view and stops its RPC requests. You can keep either feature on independently.
 
 ## Related guides
 
