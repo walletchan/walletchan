@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { needsQuoteReview } from "../quoteReview";
 import { parseEther, formatUnits } from "viem";
 
 export interface SwapQuote {
+  reviewExpiresAt?: number;
   buyAmount: string;
   sellAmount: string;
   buyToken: string;
@@ -134,7 +136,13 @@ export function useSwapQuote({
       const params = new URLSearchParams(request);
       params.set("taker", takerAddress);
       const firm = await fetchSwap("quote", params, signal);
-      return signal.aborted ? null : firm;
+      if (signal.aborted) return null;
+      if (needsQuoteReview(quote, firm)) {
+        // Refresh the visible amounts and fees, but never reuse executable calldata.
+        setResult({ request, signal, quote: { ...firm, transaction: undefined }, error: null });
+        throw new Error("The minimum received or fees changed. Review the updated quote before swapping.");
+      }
+      return firm;
     },
     [request, quote, current]
   );

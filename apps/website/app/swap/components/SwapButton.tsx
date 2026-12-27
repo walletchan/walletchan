@@ -10,11 +10,13 @@ import {
   useSendTransaction,
   useWaitForTransactionReceipt,
   useReadContract,
+  usePublicClient,
   useWriteContract,
 } from "wagmi";
-import { erc20Abi, type Address, maxUint256 } from "viem";
+import { erc20Abi, type Address } from "viem";
 import { base } from "wagmi/chains";
 import { NATIVE_TOKEN_ADDRESS, SWAP_CHAIN_ID } from "../constants";
+import { assertFreshQuote } from "../quoteReview";
 import type { SwapQuote } from "../hooks/useSwapQuote";
 
 type SwapStep = "idle" | "switching" | "approving" | "quoting" | "swapping";
@@ -38,6 +40,7 @@ export function SwapButton({
 }: SwapButtonProps) {
   const { address, isConnected } = useAccount();
   const chainId = useChainId();
+  const client = usePublicClient({ chainId: base.id });
   const { switchChainAsync } = useSwitchChain();
   const { sendTransactionAsync } = useSendTransaction();
   const { writeContractAsync } = useWriteContract();
@@ -94,28 +97,49 @@ export function SwapButton({
         await switchChainAsync({ chainId: SWAP_CHAIN_ID });
       }
 
-      // Step 2: Approve if needed (ERC20 only)
-      if (needsApproval && allowanceSpender) {
-        setStep("approving");
-        await writeContractAsync({
-          address: sellToken as Address,
-          abi: erc20Abi,
-          functionName: "approve",
-          args: [allowanceSpender, maxUint256],
-          chainId: base.id,
-        });
-        // Wait briefly for approval to be mined
-        await new Promise((r) => setTimeout(r, 3000));
-      }
-
-      // Step 3: Fetch firm quote
+      // Socket and 0x can use different spenders. Only approve the firm route.
       setStep("quoting");
-      const firmQuote = await fetchFirmQuote(address);
-      if (!firmQuote?.transaction) {
-        throw new Error("Failed to get firm quote");
+      let firmQuote = await fetchFirmQuote(address);
+      if (!firmQuote?.transaction || firmQuote.sellToken.toLowerCase() !== sellToken.toLowerCase() ||
+          firmQuote.sellAmount !== quote?.sellAmount) {
+        throw new Error("Failed to get a matching firm quote");
       }
 
-      // Step 4: Execute swap
+      const spender = firmQuote.issues?.allowance?.spender as Address | undefined;
+      if (!isNativeSell && spender) {
+        if (!client) throw new Error("Base unavailable");
+        const token = sellToken as Address;
+        const amount = BigInt(firmQuote.sellAmount);
+        const allowance = await client.readContract({
+          address: token, abi: erc20Abi, functionName: "allowance", args: [address, spender],
+        });
+        if (allowance < amount) {
+          assertFreshQuote(firmQuote);
+          setStep("approving");
+          const hash = await writeContractAsync({
+            address: token, abi: erc20Abi, functionName: "approve",
+            args: [spender, amount], chainId: base.id,
+          });
+          const receipt = await client.waitForTransactionReceipt({ hash });
+          if (receipt.status !== "success" || receipt.transactionHash !== hash) {
+            throw new Error("Approval failed or was replaced. Refresh the quote and try again.");
+          }
+
+          // Approval can outlive the quote. Refresh against the active request
+          // and never submit a new route that needs a different approval.
+          setStep("quoting");
+          firmQuote = await fetchFirmQuote(address);
+          const nextSpender = firmQuote?.issues?.allowance?.spender;
+          if (!firmQuote?.transaction || firmQuote.sellToken.toLowerCase() !== token.toLowerCase() ||
+              firmQuote.sellAmount !== quote.sellAmount ||
+              (nextSpender && nextSpender.toLowerCase() !== spender.toLowerCase())) {
+            throw new Error("Swap route changed. Refresh the quote and try again.");
+          }
+        }
+      }
+
+      // Execute only the current firm transaction.
+      assertFreshQuote(firmQuote);
       setStep("swapping");
       const hash = await sendTransactionAsync({
         to: firmQuote.transaction.to as Address,
