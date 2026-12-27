@@ -92,7 +92,7 @@ export function RescueReview({
         <ReviewOverview
           review={reviewWithRecipient}
           network={network}
-          recipientChainId={output?.chainId ?? group.chainId}
+          rescueRecipientChainId={output?.chainId ?? group.chainId}
         />
       }
       advancedLabel="Transactions"

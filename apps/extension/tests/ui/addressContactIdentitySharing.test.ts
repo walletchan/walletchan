@@ -61,3 +61,19 @@ test("Address Book and Send share contact identity enrichment and contact-list c
   assert.doesNotMatch(recipientSection, /placeholder="0x\.\.\., ENS/u);
   assert.doesNotMatch(recipientPicker, /blo\(/u);
 });
+
+test("Send reviews share recipient pills without assigning one network to a multi-chain recipient", async () => {
+  const read = (file: string) => readFile(new URL("../../src/components/" + file, import.meta.url), "utf8");
+  const [overview, pill, rescue] = await Promise.all([
+    read("MultiToken/ReviewOverview.tsx"),
+    read("shared/LabeledAddressPopover.tsx"),
+    read("MultiToken/RescueReview.tsx"),
+  ]);
+  assert.match(overview, /output \|\| distribution \|\| sendRecipient[\s\S]*?<ArrowDownIcon/u);
+  assert.match(overview, /recipientPill\(address, asset\.chainId\)/u);
+  assert.match(overview, /recipientPill\(sendRecipient, groups\.length === 1 \? groups\[0\]\.chainId : null\)/u);
+  assert.match(overview, /explorer=\{chainId == null \? undefined : getResolvedChainById/u);
+  assert.match(pill, /chainId !== null \? \[address\] : \[\]/u);
+  assert.match(rescue, /rescueRecipientChainId=\{output\?\.chainId \?\? group\.chainId\}/u);
+  assert.match(overview, /<ReviewRecipient address=\{recipient\} chainId=\{rescueRecipientChainId\}/u);
+});
