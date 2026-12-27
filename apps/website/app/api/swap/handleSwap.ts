@@ -1,9 +1,10 @@
+import { fetchSocketSwap } from "./socketSwap";
 import { NextRequest, NextResponse } from "next/server";
 import { isAddress } from "viem";
 import {
   detectWchanSwap,
   fetchWchanQuote,
-  compareBestRoute,
+  formatWchanResponse,
 } from "./wchanRoute";
 import { appliedFee, resolveFeeBps } from "./feeResolver";
 import { resolveSwapFeeToken } from "./preferredFeeTokens";
@@ -40,13 +41,12 @@ async function fetch0x(
 ): Promise<{ ok: boolean; data: Record<string, unknown> }> {
   const params = new URLSearchParams({ chainId, sellToken, buyToken, sellAmount });
 
-  if (endpoint === "quote" && taker) params.set("taker", taker);
+  if (taker) params.set("taker", taker);
   if (FEE_RECIPIENT && feeBps !== "0") {
     params.set("swapFeeRecipient", FEE_RECIPIENT);
     params.set("swapFeeBps", feeBps);
     params.set("swapFeeToken", feeToken);
   }
-  if (endpoint === "price" && taker) params.set("taker", taker);
   if (slippageBps) params.set("slippageBps", slippageBps);
   // 0x validates whether an alternate recipient is supported on this route.
   if (recipient) params.set("recipient", recipient);
@@ -118,13 +118,6 @@ export async function handleSwap(request: NextRequest, endpoint: Endpoint) {
     );
   }
 
-  if (!ZEROX_API_KEY) {
-    return NextResponse.json(
-      { error: "0x API key not configured" },
-      { status: 500 },
-    );
-  }
-
   const chainIdParam = searchParams.get("chainId") ?? DEFAULT_CHAIN_ID;
   if (!ZEROX_SWAP_SUPPORTED_CHAIN_IDS.has(chainIdParam)) {
     return NextResponse.json(
@@ -134,94 +127,55 @@ export async function handleSwap(request: NextRequest, endpoint: Endpoint) {
   }
 
   const slippageBps = searchParams.get("slippageBps") ?? undefined;
-  const slippageBpsNum = slippageBps && /^\d+$/.test(slippageBps) ? Number(slippageBps) : 100;
+  const slippageBpsNum = Number(slippageBps ?? "100");
 
   if (!executable && recipient && !isAddress(recipient)) return invalidRecipient();
   if (taker !== null && !isAddress(taker)) return invalidTaker();
 
-  const fee = await resolveFeeBps(taker);
-  const { feeBps } = fee;
-  const feeToken = resolveSwapFeeToken(chainIdParam, sellToken, buyToken);
-
-  // -----------------------------------------------------------------------
-  // WCHAN custom routing: compare 0x vs Uniswap V4.
-  // The V4 fallback cannot direct tokens to a non-taker address.
-  // -----------------------------------------------------------------------
-  const wchanCheck = detectWchanSwap(chainIdParam, sellToken, buyToken);
-
-  if (wchanCheck.isWchan && !recipient) {
-    try {
-      const [zeroXResult, wchanResult] = await Promise.allSettled([
-        fetch0x(endpoint, chainIdParam, sellToken, buyToken, sellAmount, feeBps, feeToken, taker ?? undefined, slippageBps),
-        fetchWchanQuote(wchanCheck.direction, sellAmount),
-      ]);
-
-      const zeroXRes =
-        zeroXResult.status === "fulfilled" ? zeroXResult.value : null;
-      const wchanQuote =
-        wchanResult.status === "fulfilled" ? wchanResult.value : null;
-
-      if (wchanResult.status === "rejected") {
-        console.warn("[wchanRoute] Custom quote failed:", wchanResult.reason);
-      }
-
-      const best = await compareBestRoute(
-        zeroXRes?.data ?? null,
-        zeroXRes?.ok ?? false,
-        wchanQuote,
-        sellToken,
-        buyToken,
-        sellAmount,
-        slippageBpsNum,
-        taker ?? undefined,
-        executable,
-      );
-
-      if (best) {
-        return NextResponse.json({ ...best.data, ...appliedFee(fee, !FEE_RECIPIENT || best.source === "wchan-v4") });
-      }
-
-      // Both failed — return 0x error if we have it
-      if (zeroXRes) {
-        return NextResponse.json(zeroXRes.data, { status: 502 });
-      }
-      return NextResponse.json({ error: `Failed to fetch ${endpoint}` }, { status: 500 });
-    } catch (error) {
-      console.error(`WCHAN ${endpoint} routing error:`, error);
-      return NextResponse.json(
-        { error: `Failed to fetch ${endpoint}` },
-        { status: 500 },
-      );
-    }
+  if ((slippageBps !== undefined && !/^\d+$/.test(slippageBps)) || slippageBpsNum > 10000) {
+    return NextResponse.json({ error: "Invalid slippageBps" }, { status: 400 });
   }
 
-  // -----------------------------------------------------------------------
-  // Standard 0x-only flow
-  // -----------------------------------------------------------------------
-  try {
-    const result = await fetch0x(
-      endpoint,
-      chainIdParam,
-      sellToken,
-      buyToken,
-      sellAmount,
-      feeBps,
-      feeToken,
-      taker ?? undefined,
-      slippageBps,
-      recipient,
-    );
-
-    if (!result.ok) {
-      return NextResponse.json(result.data, { status: 502 });
+  const fee = await resolveFeeBps(taker);
+  const providerQuote = async () => {
+    const socket = await fetchSocketSwap({
+      chainId: chainIdParam, sellToken, buyToken, sellAmount,
+      taker, recipient, slippageBps: slippageBpsNum, executable,
+      feeRecipient: FEE_RECIPIENT, feeBps: fee.feeBps,
+    }).catch(() => null);
+    if (socket) return { ok: true, data: socket, status: 200 };
+    if (!ZEROX_API_KEY) {
+      return { ok: false, data: { error: "No swap provider available" }, status: 503 };
     }
-
-    return NextResponse.json({ ...result.data, ...appliedFee(fee, !FEE_RECIPIENT) });
-  } catch (error) {
-    console.error(`0x ${endpoint} API error:`, error);
-    return NextResponse.json(
-      { error: `Failed to fetch ${endpoint}` },
-      { status: 500 },
+    const result = await fetch0x(
+      endpoint, chainIdParam, sellToken, buyToken, sellAmount, fee.feeBps,
+      resolveSwapFeeToken(chainIdParam, sellToken, buyToken), taker ?? undefined,
+      slippageBps, recipient,
     );
+    return { ...result, status: result.ok ? 200 : 502 };
+  };
+
+  // Keep the fee-exempt WCHAN route in competition with the selected provider.
+  const wchan = detectWchanSwap(chainIdParam, sellToken, buyToken);
+  try {
+    const [provider, custom] = await Promise.all([
+      providerQuote().catch(() => null),
+      wchan.isWchan && !recipient ? fetchWchanQuote(wchan.direction, sellAmount).catch(() => null) : null,
+    ]);
+    if (custom) {
+      const output = provider?.ok ? provider.data.buyAmount : null;
+      if (typeof output !== "string" || !/^\d+$/.test(output) || custom.amountOut > BigInt(output)) {
+        const data = await formatWchanResponse({
+          quote: custom, sellToken, buyToken, sellAmount, slippageBps: slippageBpsNum,
+          taker: taker ?? undefined, includeTransaction: executable,
+        });
+        return NextResponse.json({ ...data, ...appliedFee(fee, true) });
+      }
+    }
+    if (!provider) return NextResponse.json({ error: "Swap provider unavailable" }, { status: 502 });
+    if (!provider.ok) return NextResponse.json(provider.data, { status: provider.status });
+    return NextResponse.json({ ...provider.data, ...appliedFee(fee, !FEE_RECIPIENT) });
+  } catch {
+    return NextResponse.json({ error: `Failed to fetch ${endpoint}` }, { status: 500 });
   }
 }

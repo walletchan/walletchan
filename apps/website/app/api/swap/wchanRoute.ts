@@ -1,6 +1,6 @@
 /**
  * WCHAN custom routing — compares Uniswap V4 direct/via-BNKRW routes
- * against the 0x quote and returns whichever gives better output.
+ * against the aggregator quote and returns whichever gives better output.
  *
  * Only applies to ETH <> WCHAN swaps on Base (chainId 8453).
  */
@@ -322,64 +322,4 @@ export async function formatWchanResponse(opts: FormatOptions) {
   }
 
   return response;
-}
-
-/**
- * Compare parsed 0x response against custom WCHAN quote.
- * Returns the formatted response for whichever is better.
- */
-export async function compareBestRoute(
-  zeroXData: Record<string, unknown> | null,
-  zeroXOk: boolean,
-  wchanQuote: WchanQuote | null,
-  sellToken: string,
-  buyToken: string,
-  sellAmount: string,
-  slippageBps: number,
-  taker?: string,
-  includeTransaction?: boolean,
-): Promise<{ data: Record<string, unknown>; source: string } | null> {
-  const zeroXBuyAmount =
-    zeroXOk && zeroXData?.buyAmount
-      ? BigInt(zeroXData.buyAmount as string)
-      : 0n;
-
-  const wchanBuyAmount = wchanQuote?.amountOut ?? 0n;
-
-  console.log("[wchanRoute] Quote comparison:", {
-    "0x": zeroXOk ? zeroXBuyAmount.toString() : "failed",
-    wchan: wchanQuote ? wchanBuyAmount.toString() : "failed",
-    wchanRoute: wchanQuote?.route ?? "n/a",
-  });
-
-  // Both failed
-  if (!zeroXOk && !wchanQuote) return null;
-
-  // Only 0x succeeded
-  if (zeroXOk && !wchanQuote) {
-    return { data: zeroXData!, source: "0x" };
-  }
-
-  if (wchanQuote && (!zeroXOk || wchanBuyAmount > zeroXBuyAmount)) {
-    if (zeroXOk) {
-      console.log(
-        `[wchanRoute] WCHAN route wins: ${wchanBuyAmount} > ${zeroXBuyAmount} (${wchanQuote.route})`,
-      );
-    }
-    const formatted = await formatWchanResponse({
-      quote: wchanQuote,
-      sellToken,
-      buyToken,
-      sellAmount,
-      slippageBps,
-      taker,
-      includeTransaction,
-    });
-    return { data: formatted, source: "wchan-v4" };
-  }
-
-  console.log(
-    `[wchanRoute] 0x route wins: ${zeroXBuyAmount} >= ${wchanBuyAmount}`,
-  );
-  return { data: zeroXData!, source: "0x" };
 }
