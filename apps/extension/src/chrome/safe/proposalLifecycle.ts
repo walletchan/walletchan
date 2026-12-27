@@ -1,3 +1,4 @@
+import { assertSafeSwapFresh } from "./swapExpiry";
 import { getSafeAccountRecord } from "./accountRepository";
 import { buildSafeTransaction } from "./transactionBuilder";
 import {
@@ -76,6 +77,7 @@ async function rejectPendingSafeRoute(proposal: SafeProposalRecord, error: strin
 }
 
 export async function createReviewedSafeProposal(input: {
+  swapExpiresAt?: number;
   safeAccountId: string;
   chainId: number;
   calls: SafeCall[];
@@ -102,6 +104,7 @@ export async function createReviewedSafeProposal(input: {
     chainId: input.chainId,
     onchainNonce,
     build: (nonce) => {
+      assertSafeSwapFresh(input);
       const built = buildSafeTransaction({
         chainId: input.chainId,
         safeAddress: safe.address,
@@ -119,6 +122,7 @@ export async function createReviewedSafeProposal(input: {
         safeVersion: snapshot.version,
         safeConfigEpoch: snapshot.configEpoch,
         verifiedAtBlock: snapshot.verifiedAtBlock,
+        ...(input.swapExpiresAt !== undefined && { swapExpiresAt: input.swapExpiresAt }),
         calls: built.calls,
         transaction: built.transaction,
         state: "draft",

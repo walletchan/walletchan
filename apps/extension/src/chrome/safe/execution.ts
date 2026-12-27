@@ -1,3 +1,4 @@
+import { assertSafeSwapFresh, SafeSwapExpiredError } from "./swapExpiry";
 import { isExecutionPending } from "./proposalStatus";
 import { isTransactionBroadcastRejected } from "../localSigning/broadcastRejection";
 import { ensureGridPlusSigningSession } from "../gridplus/client";
@@ -75,6 +76,7 @@ export {
 } from "./executionSettlement";
 
 export async function liveExecutable(proposal: SafeProposalRecord) {
+  assertSafeSwapFresh(proposal);
   const live = await verifySafeOnchainState({ chainId: proposal.chainId, safeAddress: proposal.safeAddress });
   if (live.configEpoch !== proposal.safeConfigEpoch) throw new Error("Safe configuration changed; review again");
   if (BigInt(live.nonce) !== BigInt(proposal.transaction.nonce)) throw new Error("Safe proposal nonce is not executable");
@@ -208,6 +210,7 @@ export async function executeSafeProposal(input: {
         },
         input.allowSimulationFailure,
       );
+      assertSafeSwapFresh(proposal);
       const preparedAt = Date.now();
       const prepared = await updateSafeProposal(proposal.id, (record) => ({
         ...record,
@@ -224,6 +227,7 @@ export async function executeSafeProposal(input: {
         updatedAt: preparedAt,
       }));
       await ensureSafeExecutorHistory(prepared, true);
+      assertSafeSwapFresh(proposal);
     };
     let result;
     if (account.type === "ledger" || account.type === "keycardShell" ||
@@ -273,7 +277,7 @@ export async function executeSafeProposal(input: {
     return updated;
   } catch (error) {
     const current = await getSafeProposal(proposal.id).catch(() => null);
-    const rejected = isTransactionBroadcastRejected(error);
+    const rejected = error instanceof SafeSwapExpiredError || isTransactionBroadcastRejected(error);
     if (rejected && current?.transactionHash && current.effectClaim?.claimId === claimId) {
       await discardRejectedExecutorHistory(proposal.id, current.transactionHash).catch(() => {
         console.warn("[safe] could not remove rejected executor history");
@@ -406,6 +410,7 @@ export async function reconcileSafeExecution(id: string): Promise<SafeProposalRe
   }
   if (
     proposal.state === "ambiguous" &&
+    (proposal.swapExpiresAt === undefined || Date.now() < proposal.swapExpiresAt) &&
     proposal.transactionHash &&
     proposal.serializedExecution &&
     proposal.executionPreparedAt &&
@@ -416,6 +421,7 @@ export async function reconcileSafeExecution(id: string): Promise<SafeProposalRe
     const { serializedExecution: raw, transactionHash: hash, chainId, executor } = proposal;
     const broadcast = await withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {
       await requireOrdinaryRetrySigner(raw, hash, chainId, executor?.address);
+      assertSafeSwapFresh(proposal);
       return broadcastSerializedTransaction(client as any, raw, { chainId, supportsSyncSend: false });
     });
     return updateSafeProposal(id, (record) => {

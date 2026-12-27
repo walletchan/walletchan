@@ -34,6 +34,7 @@ for (const bridge of [false, true]) test((bridge ? "Socket" : "0x") + " pins pay
   let bought = usdc as string;
   let minimum = "990000";
   let supported = true;
+  const reviewExpiresAt = Date.now() + 24000;
   let seen = 0;
   const tx = { to: router, value: sell.amount, data: "0x12345678" + receiver.slice(2), chainId };
   const deps = {
@@ -42,7 +43,7 @@ for (const bridge of [false, true]) test((bridge ? "Socket" : "0x") + " pins pay
       assert.equal(params.taker, sender);
       assert.equal(params.recipient, receiver);
       assert.equal(params.buyToken, usdc);
-      return { ...params, transaction: tx, buyToken: bought, buyAmount: "1000000", minBuyAmount: minimum, liquidityAvailable: true };
+      return { ...params, reviewExpiresAt, transaction: tx, buyToken: bought, buyAmount: "1000000", minBuyAmount: minimum, liquidityAvailable: true };
     },
     fetchBridgeQuote: async (params: any) => {
       seen++;
@@ -59,6 +60,7 @@ for (const bridge of [false, true]) test((bridge ? "Socket" : "0x") + " pins pay
   } as unknown as NonNullable<Parameters<typeof fundingRoute>[3]>;
   const run = () => fundingRoute(sell, sender, tank, deps);
   const q = await run();
+  if (!bridge) assert.equal(q.entries.at(-1)?.reviewExpiresAt, reviewExpiresAt);
   assert.equal(q.entries.at(-1)?.swapMeta?.tankFunding?.recipient, receiver);
   if (bridge) {
     assert.equal(q.entries.at(-1)?.bridge?.receiverAddress, receiver);

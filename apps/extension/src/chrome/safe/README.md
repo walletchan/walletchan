@@ -23,6 +23,8 @@ Safe private key or treats a Safe as an EOA.
 - `accountRefresh.ts`: chain-scoped direct-RPC re-verification for already
   imported Safes. Transaction Service discovery never decides whether a known
   Safe remains available onchain.
+- `swapExpiry.ts` checks local swap deadlines before approval, publication and
+  execution. Rejection and receipt reconciliation remain available.
 - `proposalLifecycle.ts` prepares unsigned drafts using a live nonce read and
   the imported authority binding. `onchainState.ts:readSafeDraftNonce` grants
   no signing authority; review and irreversible effects retain full verification.

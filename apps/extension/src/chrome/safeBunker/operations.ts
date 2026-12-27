@@ -1,4 +1,4 @@
-import { validateSwapContext, type BunkerSwapContext } from "./swapContext";
+import { bunkerSwapDeadline, validateSwapContext, type BunkerSwapContext } from "./swapContext";
 import { decodeBunkerTransferMetadata, assertBunkerNativeMax, bunkerNativeMaxAmount } from "./transferMetadata";
 import { ENTRY_POINT_V07 } from "../feePayment/constants";
 import { decodeBunkerSwapMetadata } from "./swapMetadata";
@@ -164,6 +164,10 @@ export async function reviewBunkerOperation(accountId: string, id: string, payer
       ownerIndex: state.ownerIndex, nextIndex: state.nextIndex, nonce: Number(live.nonce), configEpoch: live.configEpoch,
       transaction: built.transaction, safeTxHash: built.safeTxHash, gas, maxFee };
     }
+    if (op.swapContext) {
+      base.expiresAt = Math.min(base.expiresAt, bunkerSwapDeadline(op));
+      if (base.expiresAt <= Date.now()) throw new Error("Swap quote expired. Refresh the swap.");
+    }
     if (op.nativeMax && !op.signature && op.transferMeta) op.transferMeta = { ...op.transferMeta, amount: formatUnits(BigInt(op.calls[0].value), 18) };
     op.review = { ...base, digest: keccak256(stringToHex(JSON.stringify({ id, calls: op.calls, routes: op.routes, ...base }))) };
     if (!op.signature) op.state = "reviewed";
@@ -190,7 +194,7 @@ export async function confirmBunkerOperation(accountId: string, id: string, dige
   }
   return withStorageLock(`bunker:${account.bunkerId}`, async () => {
     let state = await stateForAccount(accountId); let op = state.operations.find((o) => o.id === id);
-    if (!op?.review || op.review.digest !== digest || op.review.expiresAt < Date.now() || ["confirmed", "reverted", "rejected", "invalidated"].includes(op.state)) throw new Error("Review this Bunker operation again");
+    if (!op?.review || op.review.digest !== digest || Math.min(op.review.expiresAt, bunkerSwapDeadline(op)) <= Date.now() || ["confirmed", "reverted", "rejected", "invalidated"].includes(op.state)) throw new Error("Review this Bunker operation again");
     if (op.kind === "recovery") captureBunkerAccess()();
     if (state.recovery) throw new Error("Complete recovery scan first");
     if (op.outer) throw new Error("Check the submitted transaction before retrying");
@@ -204,6 +208,7 @@ export async function confirmBunkerOperation(accountId: string, id: string, dige
       if (!op!.signature && state.usedOwners.includes(next)) throw new Error("Bunker review changed");
       const rebuilt = buildBunkerTransaction(state.plan.address, BigInt(review.nonce), owner, next, op!.calls, op!.kind !== "transaction", state.chainId);
       if (rebuilt.safeTxHash !== review.safeTxHash || JSON.stringify(rebuilt.transaction) !== JSON.stringify(review.transaction)) throw new Error("Bunker reviewed transaction changed");
+      if (review.expiresAt <= Date.now()) throw new Error("Review this Bunker operation again");
       const signature = op!.signature ?? await withBunkerOwnerKey(seed, state.chainId, state.ownerIndex, (key) => privateKeyToAccount(key).sign({ hash: review.safeTxHash }));
       return { owner, next, signature };
     });
@@ -226,16 +231,17 @@ export async function confirmBunkerOperation(accountId: string, id: string, dige
         to: state.plan.address, data, rpc: client.transport.url as string, gas: review.gas, current,
         beforeBroadcast: async ({ serializedTransaction, transactionHash }) => {
           bunkerExecutionProgress(accountId, id, "checking");
-          if (review.expiresAt < Date.now()) throw new Error("Review this Bunker operation again");
+          if (review.expiresAt <= Date.now()) throw new Error("Review this Bunker operation again");
           const block = await preflightBunkerExecution(state, review, prepared.owner, prepared.next, data, client);
           const gate = await authorizeBunkerOperation(state, op!); gate(); routeGate(); current();
-          if (review.expiresAt < Date.now()) throw new Error("Review this Bunker operation again");
+          if (review.expiresAt <= Date.now()) throw new Error("Review this Bunker operation again");
           state = await stateForAccount(accountId); op = state.operations.find((o) => o.id === id)!;
           if (op.review?.digest !== digest || op.outer) throw new Error("Bunker execution claim changed");
           op.outer = { raw: serializedTransaction, hash: transactionHash, payerId: review.payerId, payerAddress: review.payerAddress };
           op.state = "ambiguous"; op.scanBlock = block.toString();
           if (remember) state.defaultPayer = { id: review.payerId, address: review.payerAddress };
           gate(); routeGate(); current(); await writeBunkerState(state, current); gate(); current();
+          if (Date.now() >= bunkerSwapDeadline(op)) throw new Error("Swap quote expired. Check status before recovery.");
           bunkerExecutionProgress(accountId, id, "broadcasting");
         } });
       await withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {

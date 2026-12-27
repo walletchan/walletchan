@@ -7,10 +7,19 @@ export interface BunkerSwapToken {
   address: string; name: string; symbol: string; decimals: number;
   amount: string; priceUsd: number; logo: string | null;
 }
-export interface BunkerSwapContext { sell: BunkerSwapToken; buy: BunkerSwapToken; slippageBps: number }
+export interface BunkerSwapContext { reviewExpiresAt?: number; sell: BunkerSwapToken; buy: BunkerSwapToken; slippageBps: number }
+
+/** Refreshing gas or changing payer must never renew the swap quote. */
+export function bunkerSwapDeadline(op: { swapContext?: BunkerSwapContext; createdAt: number }) {
+  return op.swapContext ? Math.min(op.swapContext.reviewExpiresAt ?? Infinity, op.createdAt + 90_000) : Infinity;
+}
 
 export function decodeBunkerSwapContext(value: unknown): BunkerSwapContext {
-  const record = exactRecord(value, ["sell", "buy", "slippageBps"]);
+  const hasExpiry = !!value && typeof value === "object" && "reviewExpiresAt" in value;
+  const record = exactRecord(value, ["sell", "buy", "slippageBps", ...(hasExpiry ? ["reviewExpiresAt"] : [])]);
+  if (hasExpiry && (!Number.isSafeInteger(record.reviewExpiresAt) || (record.reviewExpiresAt as number) <= 0)) {
+    throw new Error("Invalid Bunker swap deadline");
+  }
   const token = (value: unknown): BunkerSwapToken => {
     const t = exactRecord(value, ["address", "name", "symbol", "decimals", "amount", "priceUsd", "logo"]);
     const text = (v: unknown, limit: number) => typeof v === "string" && v.length > 0 && v.length <= limit && !Array.from(v).some(c => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127);
@@ -21,7 +30,7 @@ export function decodeBunkerSwapContext(value: unknown): BunkerSwapContext {
     return t as unknown as BunkerSwapToken;
   };
   if (!Number.isInteger(record.slippageBps) || (record.slippageBps as number) < 0 || (record.slippageBps as number) > 10000) throw new Error("Invalid Bunker swap context");
-  return { sell: token(record.sell), buy: token(record.buy), slippageBps: record.slippageBps as number };
+  return { ...(hasExpiry && { reviewExpiresAt: record.reviewExpiresAt as number }), sell: token(record.sell), buy: token(record.buy), slippageBps: record.slippageBps as number };
 }
 
 export function validateSwapContext(value: unknown, meta?: SwapMeta) {

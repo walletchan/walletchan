@@ -54,11 +54,12 @@ export function routeBackgroundSafeProposalMessage(
     case "createSafeProposal": work = (async () => {
       const account = await getAccountById(message.safeAccountId);
       if (account?.type === "safeBunker") {
+        if (message.swapExpiresAt !== undefined) throw new Error("Review this swap in Bunker");
         const id = crypto.randomUUID();
         return enqueueBunkerRequest({ id, accountId: account.id, chainId: message.chainId, calls: message.calls,
           routes: [{ kind: "wallet", origin: "WalletChan swap", requestId: id }] });
       }
-      return gated("sendProposal", () => createReviewedSafeProposal({ safeAccountId: message.safeAccountId, chainId: message.chainId, calls: message.calls, route: message.route }));
+      return gated("sendProposal", () => createReviewedSafeProposal({ safeAccountId: message.safeAccountId, chainId: message.chainId, calls: message.calls, route: message.route, swapExpiresAt: message.swapExpiresAt }));
     })(); break;
     case "changeSafeProposalNonce": work = gated("sendProposal", () => changeSafeProposalNonce({ proposalId: message.proposalId, nonce: message.nonce })); break;
     case "appendApprovalRevokeToSafeProposal": work = gated(

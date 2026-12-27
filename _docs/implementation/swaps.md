@@ -82,6 +82,11 @@ open the existing Safe approval screen for owner signing and execution.
 Ledger and Trezor built-in swaps use sequential hardware transactions.
 View-only accounts require the [explicit developer-RPC exception](./chains.md#runtime-chain-resolution).
 
+Firm same-chain quotes use the earlier of the API's `reviewExpiresAt` (Unix
+milliseconds) and 90 seconds from preparation. A missing deadline uses that
+90-second limit. Approvals, MAX adjustments and multi-token groups retain
+the earliest applicable deadline. Expiry requires a fresh quote and review.
+
 Swap eligibility follows the exact chain IDs checked in 0x's **Swap and
 Gasless APIs** table. `chainRegistry.ts` derives `ZEROX_SUPPORTED_CHAIN_IDS`
 from built-in `isSwapSupported` flags, while the website price and quote

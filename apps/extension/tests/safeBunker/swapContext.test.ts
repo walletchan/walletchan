@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { decodeBunkerSwapContext } from "../../src/chrome/safeBunker/swapContext";
+import { bunkerSwapDeadline, decodeBunkerSwapContext } from "../../src/chrome/safeBunker/swapContext";
 import { decodeBunkerState } from "../../src/chrome/safeBunker/stateCodec";
 import { isBunkerPayerAvailable } from "../../src/chrome/safeBunker/payerPolicy";
 import type { Account } from "../../src/chrome/types";
@@ -21,6 +21,9 @@ test("resumable swap review is optional in old journals and preserves exact boun
   const next = { ...state, operations: [{ ...operation, swapMeta, swapContext: context }] };
   assert.deepEqual(decodeBunkerState(next).operations[0].swapContext, context);
   assert.deepEqual(decodeBunkerSwapContext(context), context);
+  const timed = { ...context, reviewExpiresAt: Date.now() + 20000 };
+  assert.deepEqual(decodeBunkerState({ ...state, operations: [{ ...operation, swapMeta, swapContext: timed }] }).operations[0].swapContext, timed);
+  assert.throws(() => decodeBunkerSwapContext({ ...context, reviewExpiresAt: "123" }));
   for (const bad of [{ ...context, extra: true }, { ...context, slippageBps: 10001 }, { ...context, buy: { ...context.buy, amount: "0" } }, { ...context, sell: { ...context.sell, priceUsd: Infinity } }]) {
     assert.throws(() => decodeBunkerSwapContext(bad));
   }
@@ -48,4 +51,10 @@ test("saved gas payer falls back when removed, replaced, or no longer eligible",
     assert.equal(isBunkerPayerAvailable(saved, bunker, [{ id: "payer", address, type } as Account]), ["privateKey", "seedPhrase", "ledger", "trezor", "keycardShell"].includes(type), type);
   }
   assert.equal(isBunkerPayerAvailable({ id: "bunker", address }, bunker, []), true);
+});
+
+test("Bunker payer refresh cannot extend an earlier swap deadline or a legacy quote", () => {
+  assert.equal(bunkerSwapDeadline(operation), Infinity);
+  assert.equal(bunkerSwapDeadline({ ...operation, swapContext: context }), 90001);
+  assert.equal(bunkerSwapDeadline({ ...operation, swapContext: { ...context, reviewExpiresAt: 45001 } }), 45001);
 });

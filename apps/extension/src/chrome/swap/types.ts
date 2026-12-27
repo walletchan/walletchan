@@ -1,4 +1,6 @@
 export interface SwapQuoteResponse {
+  /** Absolute API review deadline in milliseconds. Older providers omit it. */
+  reviewExpiresAt?: number;
   buyAmount: string;
   sellAmount: string;
   buyToken: string;

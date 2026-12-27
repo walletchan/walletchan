@@ -88,6 +88,7 @@ needed; signed intents never change. MAX grouping is blocked. Activity reuses
 normal Send metadata. Internal staking uses the same queued-call coordinator.
 
 Optional `swapContext` retains bounded internal swap review/refresh inputs.
+Changing the gas payer or refreshing gas preserves the original quote expiry.
 Operation identity reuse compares it; public views expose it for the shared swap
 review. Group members retain validated swap/transfer metadata and context, and
 swap groups must separate before review. `payerPolicy.ts` validates saved payer

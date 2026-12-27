@@ -222,6 +222,7 @@ export function decodeSafeProposal(value: unknown): SafeProposalRecord {
         ? "rejection"
         : (() => { throw new Error("Invalid Safe proposal purpose"); })(),
     ...(typeof raw.note === "string" && raw.note && { note: raw.note.slice(0, 2000) }),
+    ...(raw.swapExpiresAt !== undefined && { swapExpiresAt: integer(raw.swapExpiresAt, "swap expiry", 1) }),
     createdAt: integer(raw.createdAt, "creation time", 1),
     updatedAt: integer(raw.updatedAt, "update time", 1),
     executionAt: raw.executionAt === undefined ? undefined : integer(raw.executionAt, "execution time", 1),

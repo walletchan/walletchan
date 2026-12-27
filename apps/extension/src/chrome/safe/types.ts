@@ -129,6 +129,7 @@ export interface SafeProposalRoute {
 }
 
 export interface SafeProposalRecord {
+  swapExpiresAt?: number;
   note?: string;
   version: 1;
   id: string;

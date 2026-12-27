@@ -1,5 +1,13 @@
 # Recipient, order, history and execution boundaries
 
+### Swap quote expiry
+
+WalletChan checks the review deadline during signing and before submission.
+A Safe swap retains its deadline across local approval, publication, execution
+and retry. Expiry still permits rejection and receipt reconciliation. A Safe
+signature does not encode this local deadline. Other clients can still execute
+a published proposal, and expiry cannot recall an already submitted transaction.
+
 ### Send ENS history advisory
 
 `getEnsRecipientHistory` is wallet-UI-only in the exhaustive message audience

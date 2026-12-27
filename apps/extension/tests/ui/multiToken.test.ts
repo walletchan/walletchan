@@ -137,6 +137,7 @@ test("firm approvals stay with each swap or bridge and batch once per source net
     const gas = { gasLimit: "100", maxFeePerGas: "10", estimatedCostWei: "1000", accountBalance: "1000000000000000000" };
     let bridgeValue = "0";
     let expiresAt: number | undefined;
+    let swapLimit: number | undefined;
     Object.assign(globalThis, { chrome: { runtime: { sendMessage(message: any, callback: (result: any) => void) {
       const ok = (value: object) => {
         if (message.rescue && "data" in value) {
@@ -158,7 +159,7 @@ test("firm approvals stay with each swap or bridge and batch once per source net
           return ok({ delegate: spender, needsAuthorization: true });
         case "getTokenBalanceWei": return ok({ balance: "5000000" });
         case "checkTokenAllowance": return ok({ allowance: "0" });
-        case "fetchSwapQuote": return ok({ data: {
+        case "fetchSwapQuote": return ok({ data: { reviewExpiresAt: swapLimit,
           sellAmount: message.sellAmount, buyAmount: "1200000", minBuyAmount: "1100000",
           sellToken: message.sellToken, buyToken: message.buyToken, issues: { allowance: { spender } },
           transaction: { to: spender, data: "0x12345678", value: localValue === "input" ? message.sellAmount : localValue, gas: "200000" },
@@ -193,12 +194,20 @@ test("firm approvals stay with each swap or bridge and batch once per source net
     assert.equal(groups[0].legs[0].quote.feeBps, "40");
     assert.equal(groups[0].legs[0].quote.feeTierFallback, true);
     const { prepareSameChainSwap } = await server.ssrLoadModule("/src/components/Swap/prepareSameChainSwap.ts");
+    swapLimit = Date.now() + 24000;
     const single = await prepareSameChainSwap({
       sellToken: token, sellTokenAmount: "1.25", chainId: token.chainId, buyTokenAddress: destination,
       buyTokenInfo: token, fromAddress, accountType: "ledger", slippageBps: 50, toast: options.toast,
       indicativeQuote: { issues: { allowance: { spender: destination } } },
     });
     assert.equal(single.transactions.length, 2);
+    assert.ok(single.transactions.every((entry: any) => entry.reviewExpiresAt === swapLimit));
+    const short = await prepare(options);
+    assert.equal(short.expiresAt, swapLimit);
+    assert.ok(short.groups.every((g: any) => g.transactions.every((tx: any) => tx.reviewExpiresAt === swapLimit)));
+    swapLimit = Date.now() - 1;
+    await assert.rejects(prepare(options), /quote expired/);
+    swapLimit = undefined;
     assert.equal(single.transactions[0].tx.data.slice(34, 74), spender.slice(2));
     const { buildSwapBatchPlan } = await server.ssrLoadModule("/src/components/Swap/swapBatchPlan.ts");
     for (const accountId of ["grid-off", "grid-on"]) {
