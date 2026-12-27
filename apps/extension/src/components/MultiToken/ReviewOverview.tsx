@@ -2,7 +2,7 @@ import { reviewedRate, summarizeRates } from "../Swap/quotedFee";
 import { ReviewedWalletFee, ZeroSwapFee } from "../Swap/ReviewedWalletFee";
 import { ArrowDownIcon } from "@chakra-ui/icons";
 import { Box, Center, Flex, HStack, Text } from "@chakra-ui/react";
-import { formatUnits } from "viem";
+import { formatUnits, getAddress } from "viem";
 import { NATIVE_TOKEN_ADDRESS } from "@/chrome/swapApi";
 import { ReviewRecipient, ReviewMinimum } from "../Swap/ReviewDestination";
 import { truncateAddress } from "@/lib/addressUtils";
@@ -42,8 +42,8 @@ function AmountRow({ token, network, amount, price, receiving, feeOverride, exac
   );
 }
 
-export function ReviewOverview({ review, network, recipientChainId }: {
-  recipientChainId?: number;
+export function ReviewOverview({ review, network, rescueRecipientChainId }: {
+  rescueRecipientChainId?: number;
   review: Review;
   network: (id: number) => string;
 }) {
@@ -51,6 +51,13 @@ export function ReviewOverview({ review, network, recipientChainId }: {
   const { groups, output, recipient } = review;
   const legs = groups.flatMap(group => group.legs);
   const distribution = review.payments && groups[0];
+  const sendRecipient = recipient && !output && !distribution && rescueRecipientChainId == null
+    ? getAddress(recipient) : null;
+  const recipientPill = (address: string, chainId: number | null) => (
+    <LabeledAddressPopover address={address} chainId={chainId} label={truncateAddress(address)}
+      explorer={chainId == null ? undefined : getResolvedChainById(chainId, networksInfo)?.explorer}
+      contextLabel="recipient address" showFallbackAvatar maxW="180px" />
+  );
   const quotes = legs.flatMap(leg => leg.quote ?? []);
   const rates = legs.map(({ token, quote }) =>
     output && quote ? reviewedRate(quote, token.chainId !== output.chainId) : null);
@@ -96,8 +103,8 @@ export function ReviewOverview({ review, network, recipientChainId }: {
             </Box>
           );
         })}
-        {(output || distribution) && (
-          <Box px={3} mt={2} mb={distribution ? 2 : undefined} borderTopWidth="1px" borderColor="border.subtle" position="relative">
+        {(output || distribution || sendRecipient) && (
+          <Box px={3} mt={2} mb={distribution || sendRecipient ? 2 : undefined} borderTopWidth="1px" borderColor="border.subtle" position="relative">
             {output && <Text pt={2} fontSize="xs" color="fg.secondary" fontWeight="600">You receive (est.)</Text>}
             <Center position="absolute" top="0" left="50%" transform="translate(-50%, -50%)" boxSize="26px" rounded="full" bg="accent.highlight" color="accentFg.highlight">
               <ArrowDownIcon aria-hidden />
@@ -131,9 +138,7 @@ export function ReviewOverview({ review, network, recipientChainId }: {
                 <Text flexShrink={0} minW={payments.length >= 10 ? "2.5ch" : "1.5ch"} textAlign="right"
                   fontSize="xs" fontWeight="600" color="fg.secondary" sx={{ fontVariantNumeric: "tabular-nums" }}
                   aria-label={"Recipient " + (index + 1)}>{index + 1}.</Text>
-                <LabeledAddressPopover address={address} chainId={asset.chainId} label={truncateAddress(address)}
-                  explorer={getResolvedChainById(asset.chainId, networksInfo)?.explorer}
-                  contextLabel="recipient address" showFallbackAvatar maxW="180px" />
+                {recipientPill(address, asset.chainId)}
               </HStack>
               <Box ml="auto" flexShrink={0} maxW="calc(100% - 160px)" textAlign="right" overflowWrap="anywhere"
                 sx={{ fontVariantNumeric: "tabular-nums", "@media (max-width: 370px)": { fontSize: "13px" },
@@ -144,7 +149,12 @@ export function ReviewOverview({ review, network, recipientChainId }: {
             </Flex>
           );
         })}
-        {recipient && <ReviewRecipient address={recipient} chainId={recipientChainId} />}
+        {sendRecipient ? (
+          <HStack px={3} py={2.5} justify="space-between">
+            <Text fontSize="xs" fontWeight="600" color="fg.secondary">Recipient</Text>
+            {recipientPill(sendRecipient, groups.length === 1 ? groups[0].chainId : null)}
+          </HStack>
+        ) : recipient && <ReviewRecipient address={recipient} chainId={rescueRecipientChainId} />}
       </ListSurface>
     </Box>
   );

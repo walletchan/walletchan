@@ -224,7 +224,8 @@ function isRawAddressLabel(label: string, address: string): boolean {
 interface LabeledAddressPopoverProps {
   /** Display the address without identity enrichment (for an already named input). */
   addressOnly?: boolean;
-  chainId: number;
+  /** A shared recipient across networks has no single ENS resolution context. */
+  chainId: number | null;
   account?: Account | null;
   address: string;
   contextLabel?: string;
@@ -252,10 +253,10 @@ export function LabeledAddressPopover({
   const isDarkTheme = isDarkThemeId(themeId);
   const isAddress = ADDRESS_REGEX.test(address);
   const identityAddresses = useMemo(
-    () => (isAddress && !addressOnly ? [address] : []),
-    [address, isAddress, addressOnly],
+    () => (isAddress && !addressOnly && chainId !== null ? [address] : []),
+    [address, isAddress, addressOnly, chainId],
   );
-  const { identities } = useEnsIdentities(identityAddresses, chainId);
+  const { identities } = useEnsIdentities(identityAddresses, chainId ?? undefined);
   const identity = identities.get(address.toLowerCase());
   const cachedIdentityAvatar = useCachedAvatarSrc(identity?.avatar);
   const [fetchedAccount, setFetchedAccount] = useState<Account | null>(null);
