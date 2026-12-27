@@ -29,6 +29,7 @@ test("focused simulation modules do not depend on coordinator or authority domai
     "simulation/approvalMetadata.ts",
     "simulation/approvalProjection.ts",
     "simulation/approvalSimulation.ts",
+    "simulation/approvalFallback.ts",
     "simulation/residualApprovalCandidates.ts",
     "simulation/residualApprovalProjection.ts",
     "simulation/residualApprovalTrace.ts",

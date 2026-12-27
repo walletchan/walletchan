@@ -7,6 +7,7 @@ import {
   mergeAllowancePairs,
   readAllowancePreStates,
 } from "./approvalAllowanceState";
+import { projectStaticApprovalFallback } from "./approvalFallback";
 import { discoverApprovalIntentsFromLogs } from "./approvalLogs";
 import {
   discoverApprovalIntents,
@@ -45,6 +46,7 @@ export interface ApprovalProjection {
 }
 
 interface ApprovalSimulationOptions {
+  allowAtomicFallback?: boolean;
   includeApprovalChanges?: boolean;
   includeResidualApprovals?: boolean;
   tracedResidualCandidates?: TracedResidualApprovalCandidate[];
@@ -133,7 +135,9 @@ export async function simulateApprovalChanges(
     return enrichProjection(
       client,
       chainId,
-      buildFallbackApprovalChanges(staticDiscovery.intents),
+      client && options.allowAtomicFallback
+        ? await projectStaticApprovalFallback(client, calls, ownerAddress, staticDiscovery.intents)
+        : buildFallbackApprovalChanges(staticDiscovery.intents),
       [],
       true,
     );

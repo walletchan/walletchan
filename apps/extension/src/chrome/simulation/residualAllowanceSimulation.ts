@@ -14,9 +14,10 @@ import {
 import type { ApprovalSimulationCall } from "./approvalIntents";
 import type { AllowanceState } from "./approvalProjection";
 import { BATCH_SIMULATION_GAS_LIMIT } from "./constants";
-import type { ResidualApprovalCandidate } from "./residualApprovalCandidates";
 import { ALLOWANCE_BATCH_SIMULATOR_ABI } from "./residualApprovalSimulatorAbis";
 import { buildIsolatedSimulatorOverride } from "./simulatorOverride";
+
+type AllowanceCandidate = Pick<AllowancePair, "tokenAddress" | "owner" | "spender">;
 
 export interface ResidualAllowanceSimulation {
   allSuccess: boolean;
@@ -26,7 +27,7 @@ export interface ResidualAllowanceSimulation {
 }
 
 function empty(
-  candidates: ResidualApprovalCandidate[],
+  candidates: AllowanceCandidate[],
 ): ResidualAllowanceSimulation {
   const before = new Map<string, AllowanceState | null>();
   const after = new Map<string, AllowanceState | null>();
@@ -49,7 +50,7 @@ function empty(
 export async function simulateResidualAllowanceStates(input: {
   client: PublicClient;
   calls: ApprovalSimulationCall[];
-  candidates: ResidualApprovalCandidate[];
+  candidates: AllowanceCandidate[];
   ownerAddress: string;
   blockNumber: bigint;
 }): Promise<ResidualAllowanceSimulation> {

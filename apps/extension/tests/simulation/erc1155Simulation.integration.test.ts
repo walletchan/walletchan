@@ -629,6 +629,73 @@ test(
           assert.equal(result.erc1155Deltas?.[0].delta, -3n);
         },
       );
+      await t.test("atomic allowance fallback reads the grant after the router spends it", async () => {
+        const { projectStaticApprovalFallback } = await import("../../src/chrome/simulation/approvalFallback");
+        const { discoverApprovalIntents } = await import("../../src/chrome/simulation/approvalIntents");
+        const approve = encoded("Fixture20", "approve", [fixtures.FixtureRouter.address, 10n]);
+        const spend = (amount: bigint) => encoded("FixtureRouter", "spend", [fixtures.Fixture20.address, amount]);
+        for (const spent of [0n, 6n, 10n, 11n]) {
+          const calls = [approve, spend(spent)];
+          const { intents } = discoverApprovalIntents(calls, owner);
+          const changes = await projectStaticApprovalFallback(client, calls, owner, intents);
+          assert.deepEqual(
+            changes.map(row => [row.verification, row.previousAmount, row.remainingAmount]),
+            spent === 11n ? [["unverified", null, null]] :
+              spent === 10n ? [] : [["verified", "0", String(10n - spent)]],
+          );
+        }
+      });
+      await t.test("without eth_simulateV1, only an atomic batch can establish full consumption", async t => {
+        const localFetch = globalThis.fetch;
+        const { WALLETCHAN_SWAP_API_BASE } = await import("../../src/constants/externalUrls");
+        const priceUrl = `${WALLETCHAN_SWAP_API_BASE}/token-price?chainId=31337&address=${fixtures.Fixture20.address}`;
+        const unexpected: string[] = [];
+        local.addressContacts = [{ address: fixtures.FixtureRouter.address, label: "Fixture router" }];
+        t.after(() => {
+          globalThis.fetch = localFetch;
+          assert.deepEqual(unexpected, []);
+        });
+        globalThis.fetch = (input, init) => {
+          const target = new URL(input instanceof Request ? input.url : input);
+          if (target.href === priceUrl) return Promise.resolve(Response.json({ priceUsd: 1 }));
+          if (target.origin !== url) {
+            unexpected.push(target.href);
+            throw new Error("Unexpected request during allowance simulation");
+          }
+          const request = JSON.parse(String(init?.body || "{}"));
+          if (request.method === "eth_simulateV1") {
+            return Promise.resolve(Response.json({
+              id: request.id, jsonrpc: "2.0", error: { code: -32601, message: "method not found" },
+            }));
+          }
+          return localFetch(input, init);
+        };
+        const calls = [
+          encoded("Fixture20", "approve", [fixtures.FixtureRouter.address, 10n]),
+          encoded("FixtureRouter", "spend", [fixtures.Fixture20.address, 10n]),
+        ];
+        for (const [index, type] of [
+          "privateKey", "seedPhrase", "bankr", "ledger", "trezor", "gridplus", "impersonator",
+        ].entries()) {
+          const sender = `0x${String(index).padStart(40, "a")}`;
+          local.accounts = [{ id: type, type, address: sender }];
+          const preview = await simulateBatchAssetChanges(calls, sender, 31337);
+          assert.equal(preview.simulationFailed, false, type);
+          assert.equal(preview.txSuccess, true, type);
+          assert.equal(preview.approvalDetectionIncomplete, true, type);
+          assert.deepEqual(preview.approvalChanges, [], type);
+        }
+        const single = await simulateAssetChanges({ ...calls[0], from: owner, chainId: 31337 }, owner);
+        assert.deepEqual(single.approvalChanges.map(row => [row.verification, row.remainingAmount]), [["verified", "10"]]);
+        for (const preview of [
+          await simulateBatchAssetChangesNonAtomic(calls, owner, 31337),
+          await simulateSafeAssetChanges(calls, owner, undefined, 31337),
+          await simulateBatchAssetChanges([...calls, { data: "0x00" }], owner, 31337),
+          await simulateAssetChanges({ ...calls[0], from: peer, chainId: 31337 }, owner),
+        ]) {
+          assert.deepEqual(preview.approvalChanges.map(row => row.verification), ["unverified"]);
+        }
+      });
     } finally {
       globalThis.fetch = originalFetch;
       if (oldChrome) Object.defineProperty(globalThis, "chrome", oldChrome);
