@@ -39,6 +39,12 @@ Rule: check `cachedVaultKey` to determine which system is active before saving A
 
 ## chrome.storage.local
 
+In the next release, Safe swap proposals in `safeProposals` may include `swapExpiresAt`.
+Encrypted `safeBunkerJournalsV2` swap contexts may include `reviewExpiresAt`.
+Both are Unix milliseconds. Existing records decode without migration. Legacy
+Bunker swap contexts use 90 seconds from operation creation. Older Safe proposals
+without a recorded deadline retain their existing lifecycle.
+
 Safe proposal records additionally accept optional `executionAt` milliseconds
 for Activity timing. Receipt reconciliation enriches it from the inclusion
 block (receipt observation time if that lookup fails); imported executions use

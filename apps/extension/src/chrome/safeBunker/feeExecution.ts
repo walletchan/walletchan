@@ -1,3 +1,4 @@
+import { bunkerSwapDeadline } from "./swapContext";
 import { BunkerSubmissionError, submitBunkerUserOperation } from "./feeSubmission";
 import { assertBunkerGasWithinReview } from "./feeGas";
 import { privateKeyToAccount } from "viem/accounts";
@@ -25,7 +26,7 @@ export async function confirmBunkerUserOperation(accountId: string, id: string, 
   return withStorageLock(`bunker:${initial.id}`, async () => {
     let state = await stateForAccount(accountId), op = state.operations.find(o => o.id === id);
     const review = op?.review, fee = review?.feePayment;
-    if (!op || !review || !fee || review.digest !== digest || review.expiresAt <= Date.now() || op.userOperationHash || !["reviewed", "signed"].includes(op.state)) throw new Error("Review this Bunker operation again");
+    if (!op || !review || !fee || review.digest !== digest || Math.min(review.expiresAt, bunkerSwapDeadline(op)) <= Date.now() || op.userOperationHash || !["reviewed", "signed"].includes(op.state)) throw new Error("Review this Bunker operation again");
     if (state.recovery || state.exposureUnknown && op.kind !== "recovery" || state.operations.some(o => o.id !== id && outstanding(o)) && op.kind !== "recovery") throw new Error("Bunker owner exposure is unresolved");
     const routeGate = await authorizeBunkerOperation(state, op);
     const { live, owner, next } = await verifyBunkerOwner(state, current(), client, op.signature ? review.nextIndex : undefined, current);
@@ -67,6 +68,7 @@ export async function confirmBunkerUserOperation(accountId: string, id: string, 
     bunkerExecutionProgress(accountId, id, "broadcasting");
     // Any failure after release remains ambiguous. Reconcile by deterministic hash;
     // never create a replacement operation while this owner signature may execute.
+    if (review.expiresAt <= Date.now()) throw new Error("Review this Bunker operation again");
     const submission = await submitBunkerUserOperation(provider, signed, hash);
     await withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {
       state = await stateForAccount(accountId); op = state.operations.find(o => o.id === id)!;

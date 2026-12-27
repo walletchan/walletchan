@@ -1,3 +1,4 @@
+import { bunkerSwapDeadline } from "./swapContext";
 import { requireOrdinarySigner } from "../rescue/ordinarySigner";
 import { expireUnsubmittedBunkerFees } from "./feeExpiry";
 import { bunkerExecutionData } from "./transaction";
@@ -168,6 +169,7 @@ export async function retryBunkerOperation(accountId: string, operationId: strin
     await requireOrdinarySigner(op.outer.payerAddress, state.chainId);
     if (live.nonce !== String(op.review!.nonce)) throw new Error("Safe nonce changed. Reconcile instead of retrying.");
     const gate = await authorizeBunkerOperation(state, op); current(); gate();
+    if (Date.now() >= bunkerSwapDeadline(op)) throw new Error("Swap quote expired. Check status before recovery.");
     const result = await broadcastBunkerBytes(client, op.outer.raw);
     op.state = result.broadcastUncertain ? "ambiguous" : "pending"; await writeBunkerState(state, current);
     await publishBunkerRoutes(state, op, "submitted");

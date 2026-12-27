@@ -106,3 +106,21 @@ test("Bunker staging sends only account-bound unsigned calls through its own rou
     assert.deepEqual(messages[1].swapMeta, swapMeta);
   } finally { (globalThis as any).chrome = previous; }
 });
+
+test("Safe proposal preserves the earliest deadline across approval and swap calls", async () => {
+  const { createSafeSwapProposal } = await import("../../src/components/Swap/safeSwapProposal");
+  const original = globalThis.chrome;
+  const deadline = Date.now() + 20_000;
+  (globalThis as any).chrome = { runtime: { sendMessage(message: any, reply: (value: unknown) => void) {
+    assert.equal(message.swapExpiresAt, deadline);
+    reply({ success: true, result: { id: "swap" } });
+  } } };
+  try {
+    assert.equal(await createSafeSwapProposal({
+      safeAccountId: "safe", chainId: 8453, transactions: [
+        { ...transaction({ data: "0x095ea7b3" }), reviewExpiresAt: deadline + 30_000 },
+        { ...transaction(), reviewExpiresAt: deadline },
+      ],
+    }), "swap");
+  } finally { (globalThis as any).chrome = original; }
+});

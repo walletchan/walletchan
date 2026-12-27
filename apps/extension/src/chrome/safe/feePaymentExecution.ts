@@ -1,3 +1,4 @@
+import { assertSafeSwapFresh, SafeSwapExpiredError } from "./swapExpiry";
 import { createEoaFeePaymentSigner, assertFeePaymentSignerCurrent } from "../feePayment/signing";
 import { resolveEoaExecutionSigner } from "../eoaExecution/signer";
 import { WALLETCHAN_PIMLICO_PROXY_BASE } from "@/constants/externalUrls";
@@ -275,6 +276,7 @@ export async function executeSafeProposalWithFeeToken(input: {
             context.chain.rpcUrl,
           );
         }, input.allowSimulationFailure);
+        assertSafeSwapFresh(proposal);
         const preparedAt = Date.now();
         const prepared = await updateSafeProposal(proposal.id, (record) => ({
           ...record,
@@ -293,6 +295,7 @@ export async function executeSafeProposalWithFeeToken(input: {
         preparedForBroadcast = true;
         return () => {
           if (!isCurrentAuthCeremonyEpoch(authEpoch) || !getPasswordType()) throw new Error("Authentication changed during signing");
+          assertSafeSwapFresh(proposal);
           assertFeePaymentSignerCurrent(signer);
         };
       },
@@ -318,7 +321,7 @@ export async function executeSafeProposalWithFeeToken(input: {
   } catch (error) {
     const current = await getSafeProposal(proposal.id).catch(() => null);
     const definitelyNotBroadcast =
-      !preparedForBroadcast ||
+      !preparedForBroadcast || error instanceof SafeSwapExpiredError ||
       (error instanceof PimlicoRpcError && error.definitive);
     const recovered = await releaseSafeProposalEffect(
       proposal.id,

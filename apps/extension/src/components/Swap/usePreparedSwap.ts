@@ -166,10 +166,13 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
       setSwapGasValid(true);
       setInitialFeeToken(feeToken);
       const { expiresAt, quote, transactions } = plan;
-      setPreparedTransactions((options.accountType !== "seedPhrase" && options.accountType !== "privateKey") ? transactions : transactions.map(entry => ({
+      const deadline = Math.min(reviewLimit, expiresAt ?? Infinity,
+        ...transactions.map(entry => entry.reviewExpiresAt ?? Infinity));
+      if (!Number.isSafeInteger(deadline) || deadline <= Date.now()) throw Error("Quote expired. Refresh the quote.");
+      setPreparedTransactions(transactions.map(entry => ({
         ...entry,
-        reviewExpiresAt: Math.min(entry.reviewExpiresAt ?? Infinity, expiresAt ?? Infinity, reviewLimit),
-        ...(entry.swapMeta && !options.rescueRecipient && { refillRetry: {
+        reviewExpiresAt: deadline,
+        ...((options.accountType === "seedPhrase" || options.accountType === "privateKey") && entry.swapMeta && !options.rescueRecipient && { refillRetry: {
           sell: sellToken.contractAddress, sellDecimals: sellToken.decimals, amount: quote.sellAmount,
           buy: options.buyTokenAddress, buyDecimals: buyTokenInfo.decimals, slippageBps: options.slippageBps,
         }}),
@@ -187,7 +190,7 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
         if (!options.accountId) throw new Error("Bunker swap account unavailable");
         await createBunkerSwapRequest({ safeAccountId: options.accountId,
           chainId: options.sellChainId, transactions: plan.transactions,
-          swapContext: { slippageBps: options.slippageBps,
+          swapContext: { reviewExpiresAt: deadline, slippageBps: options.slippageBps,
             sell: { address: sellToken.contractAddress, name: sellToken.name, symbol: sellToken.symbol, decimals: sellToken.decimals,
               amount: plan.quote.sellAmount, priceUsd: sellToken.priceUsd || 0, logo: sellToken.logoUrl || null },
             buy: { address: options.buyTokenAddress, name: buyTokenInfo.name, symbol: buyTokenInfo.symbol, decimals: buyTokenInfo.decimals,

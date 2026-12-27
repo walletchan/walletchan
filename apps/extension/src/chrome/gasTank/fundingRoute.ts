@@ -46,6 +46,10 @@ export async function fundingRoute(input: FundingInput, from: string, tank: Tank
   } else if (kind === "swap") {
     const q = await deps.fetchSwapQuote({ chainId, taker: from, recipient, sellToken: sell,
       buyToken: USDC, sellAmount: amount, slippageBps });
+    if (q.reviewExpiresAt !== undefined) {
+      if (!Number.isSafeInteger(q.reviewExpiresAt) || q.reviewExpiresAt <= Date.now()) throw invalidRoute();
+      expiresAt = Math.min(expiresAt, q.reviewExpiresAt);
+    }
     if (!q.transaction || !q.liquidityAvailable || q.sellToken.toLowerCase() !== sell.toLowerCase() ||
         q.buyToken.toLowerCase() !== USDC.toLowerCase() || q.sellAmount !== amount ||
         q.issues?.permit2Approval || q.issues?.balance) throw invalidRoute();
@@ -111,5 +115,6 @@ export async function fundingRoute(input: FundingInput, from: string, tank: Tank
         (logs.length && ((!native && netTokenCredit(logs,sell,from) !== -BigInt(amount)) ||
           tankCredit(logs, recipient) < BigInt(minimum))))) throw invalidRoute();
   }
+  if (Date.now() >= expiresAt) throw invalidRoute();
   return { entries, output, minimum, expiresAt, estimatedTime, kind, firmQuote };
 }

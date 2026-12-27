@@ -10,7 +10,7 @@ import { getSwapSubmissionKind, walletBroadcastsSwap } from "../../src/component
 
 // Exercise the real preparation and review hooks; only React scheduling and
 // external quote/submission boundaries are replaced with deterministic doubles.
-function harness(accountType = "privateKey", isBridge = false) {
+function harness(accountType = "privateKey", isBridge = false, expiresAt?: number) {
   const slots: any[] = [];
   let cursor = 0;
   let dirty = false;
@@ -49,14 +49,19 @@ function harness(accountType = "privateKey", isBridge = false) {
     if (failRefresh) throw new Error("Quote unavailable");
     return {
       transactions: [{ ...(isBridge ? { bridge: {} } : { swapMeta: {} }), tx: { to: "0x1", data: "0x", value: "0", chainId: 1 } }],
-      quote: { buyAmount, sellAmount }, batchTx: null, delegation: null,
+      expiresAt, quote: { buyAmount, sellAmount }, batchTx: null, delegation: null,
     };
   };
   const mocks: Record<string, unknown> = {
     react, viem: { formatUnits },
     "./nativeMax": { applyNativeMax: () => assert.fail("Unexpected MAX adjustment") },
     "@/hooks/useThemedToast": { useThemedToast: () => () => {} },
-    "./swapSubmissionModel": { getSwapSubmissionKind, walletBroadcastsSwap },
+    "./swapSubmissionModel": {
+      // The unbundled test runtime disables GridPlus. Model the Chromium build.
+      getSwapSubmissionKind: (type: string, bridge: boolean) =>
+        type === "gridplus" ? "walletExecution" : getSwapSubmissionKind(type as Parameters<typeof getSwapSubmissionKind>[0], bridge),
+      walletBroadcastsSwap,
+    },
     "@/constants/swapSubmission": { reviewedSwapEntries },
     "@/contexts/NetworksContext": { useNetworks: () => ({ networksInfo: network }) },
     "@/lib/chains": { getResolvedChainById: (_id: number, value: unknown) => value },
@@ -266,4 +271,20 @@ test("a new swap after cancelling has its own note", async () => {
   review.cancel();
   await h.render().stagePlan();
   assert.notEqual(h.render().noteRequestId, review.noteRequestId);
+});
+
+test("all signers stop at the earlier API deadline even if the review timer was suspended", async t => {
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  for (const type of ["privateKey", "seedPhrase", "bankr", "ledger", "trezor", "gridplus", "keycardShell", "safe"]) {
+    const h = harness(type, false, now + 48000);
+    h.quote("99");
+    await h.render().stagePlan();
+    const review = h.render();
+    assert.equal(review.preparedTransactions[0].reviewExpiresAt, now + 48000, type);
+    now += 48000;
+    await review.confirm("native", null);
+    assert.equal(h.render().quoteExpired, true, type);
+    assert.equal(h.counts().executions + h.counts().proposals, 0, type);
+  }
 });

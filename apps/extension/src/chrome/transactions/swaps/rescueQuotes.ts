@@ -91,6 +91,10 @@ export function pinRescueQuote(request: QuoteRequest, data: SwapQuoteResponse | 
     minimum = route.output.minAmountOut;
   } else {
     const quote = data as SwapQuoteResponse;
+    if (quote.reviewExpiresAt !== undefined) {
+      if (!Number.isSafeInteger(quote.reviewExpiresAt)) throw invalid();
+      expires = Math.min(expires, quote.reviewExpiresAt);
+    }
     tx = quote.transaction;
     if (
       !tx ||

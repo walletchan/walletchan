@@ -96,8 +96,6 @@ export async function prepare({
     const transactions = legs.flatMap((leg) => leg.transactions);
     const ids = transactions.flatMap((entry) => entry.bridge?.requestHash ?? []);
     if (new Set(ids).size !== ids.length) throw Error("Duplicate bridge route. Refresh quotes.");
-    // Hardware accounts may wait for receipts between prompts within this group.
-    if (output) for (const entry of transactions) entry.reviewExpiresAt = expiresAt;
     const batch = rescue ? { batchTx: null, delegation: null } : await buildSwapBatchPlan({ transactions, chainId, ...signer });
     return { ...batch, chainId, chainName: network(chainId), transactions, legs };
   };
@@ -115,5 +113,10 @@ export async function prepare({
     if (!adjusted) throw Error("Could not update MAX on " + network(chainId));
     return adjusted;
   }));
+  // A MAX adjustment in another network may have shortened the shared review.
+  if (output) {
+    if (!Number.isSafeInteger(expiresAt) || Date.now() >= expiresAt) throw Error("Quotes expired before submission.");
+    for (const group of groups) for (const entry of group.transactions) entry.reviewExpiresAt = expiresAt;
+  }
   return { groups, recipient, output, signer, expiresAt };
 }

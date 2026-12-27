@@ -44,6 +44,7 @@ export async function prepareSameChainSwap({
   rescueRecipient,
   toast,
 }: PrepareSameChainSwapOptions): Promise<PreparedSwapPlan | null> {
+  const reviewLimit = Date.now() + 90_000;
   const sellAmountWei = await prepareSellAmount(
     sellToken, sellTokenAmount, fromAddress, chainId, toast,
   );
@@ -204,12 +205,17 @@ export async function prepareSameChainSwap({
     chainId,
     fromAddress,
   });
+  if (firm.reviewExpiresAt !== undefined && !Number.isSafeInteger(firm.reviewExpiresAt)) {
+    throw Error("Invalid quote expiry");
+  }
+  const expiresAt = Math.min(reviewLimit, firm.reviewExpiresAt ?? Infinity);
+  if (Date.now() >= expiresAt) throw Error("Swap quote expired. Refresh the quote.");
   if (rescueRecipient) {
     if (!firm.rescueOutput || !firm.reviewExpiresAt) throw Error("Refresh the receiver quote.");
-    for (const entry of transactions) entry.reviewExpiresAt = firm.reviewExpiresAt;
   }
+  for (const entry of transactions) entry.reviewExpiresAt = expiresAt;
   return {
-    ...(firm.reviewExpiresAt !== undefined && { expiresAt: firm.reviewExpiresAt }),
+    expiresAt,
     transactions,
     batchTx,
     delegation,

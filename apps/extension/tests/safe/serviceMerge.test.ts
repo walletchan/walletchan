@@ -197,3 +197,11 @@ test("direct proposal reconciliation uses the claim-preserving service merge", a
     /mergeSafeServiceProposal\(current, remote\)/,
   );
 });
+
+test("Safe service sync cannot drop or extend a local swap deadline", () => {
+  const current = proposal({ state: "approvedLocally", swapExpiresAt: 150 });
+  for (const swapExpiresAt of [undefined, 500]) {
+    const remote = proposal({ state: "readyToExecute", swapExpiresAt });
+    assert.equal(mergeSafeServiceProposal(current, remote, 200).swapExpiresAt, 150);
+  }
+});

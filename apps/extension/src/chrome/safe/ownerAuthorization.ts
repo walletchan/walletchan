@@ -1,3 +1,4 @@
+import { assertSafeSwapFresh } from "./swapExpiry";
 import { ensureGridPlusSigningSession } from "../gridplus/client";
 import { signGridPlusTypedDataForAccount } from "../gridplus/signing";
 import { prepareSignatureHistory, commitSignatureHistory, discardSignatureHistory } from "../signatureHistory/repository";
@@ -180,6 +181,7 @@ export async function approveSafeProposalWithOwner(input: {
     await ensureSafeSigningSession(authority.account);
     const authEpoch = getAuthCeremonyEpoch();
     await assertLiveReview(proposal, authority.ownerAddress);
+    assertSafeSwapFresh(proposal);
     const signature = await signForOwner({
       account: authority.account,
       proposal,
@@ -213,6 +215,7 @@ export async function approveSafeProposalWithOwner(input: {
       accountId: authority.account.id,
       accountType: authority.account.type,
     });
+    assertSafeSwapFresh(proposal);
     await commitSignatureHistory(history);
     if (!isCurrentAuthCeremonyEpoch(authEpoch) || !getPasswordType()) throw new Error("Authentication state changed; unlock and try again");
     return await releaseSafeProposalEffect(proposal.id, claimId, (current) => {

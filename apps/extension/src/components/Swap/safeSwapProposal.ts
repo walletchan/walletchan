@@ -48,6 +48,7 @@ export async function createSafeSwapProposal({
           safeAccountId,
           chainId,
           calls,
+          swapExpiresAt: Math.min(Date.now() + 90_000, ...transactions.map(entry => entry.reviewExpiresAt ?? Infinity)),
           route: { kind: "wallet", origin: "WalletChan" },
         },
         (result: CreateSafeProposalResponse) => {

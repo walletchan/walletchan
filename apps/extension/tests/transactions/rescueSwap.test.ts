@@ -169,3 +169,11 @@ test("ordinary multi-token send checks direct transfers and allows same-seed des
   accounts[1] = { ...source, id: "other", address: recipient, seedGroupId: "different" };
   await assert.rejects(validateRescueSwap(entries, source, 1));
 });
+
+test("rescue pins never extend the provider deadline", () => {
+  const reviewExpiresAt = Date.now() + 30000;
+  assert.equal(pinRescueQuote(request, { ...quote, reviewExpiresAt }).reviewExpiresAt, reviewExpiresAt);
+  for (const invalid of [Date.now(), Infinity, NaN]) {
+    assert.throws(() => pinRescueQuote(request, { ...quote, reviewExpiresAt: invalid }));
+  }
+});

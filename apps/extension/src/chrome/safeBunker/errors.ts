@@ -77,6 +77,8 @@ const POLICY_MESSAGES = new Set([
   "Bunker has insufficient native balance",
   "Review this Bunker operation again",
   "Review MAX transfers separately",
+  "Swap quote expired. Refresh the swap.",
+  "Swap quote expired. Check status before recovery.",
   "Separate grouped swaps before execution",
   "Earlier Bunker requests must settle first",
   "Waiting for the previous transaction to confirm.",

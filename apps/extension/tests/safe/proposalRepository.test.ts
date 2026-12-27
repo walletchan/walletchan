@@ -1,3 +1,4 @@
+import { assertSafeSwapFresh } from "../../src/chrome/safe/swapExpiry";
 import { proposalAt, target } from "./proposalFixture";
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
@@ -361,4 +362,19 @@ test("a signed Safe proposal cannot be represented as locally cancelled", async 
     /require an onchain rejection transaction/,
   );
   assert.equal((await getSafeProposal(initial.id))?.state, "approvedLocally");
+});
+
+test("Safe swap proposal deadlines survive storage and expire without blocking ordinary proposals", async t => {
+  installed.push(installNativeSessionStorage());
+  const swapExpiresAt = Date.now() + 30000;
+  const saved = await createSafeProposal({ ...proposal(), swapExpiresAt });
+  const loaded = (await getSafeProposal(saved.id))!;
+  assert.equal(loaded.swapExpiresAt, swapExpiresAt);
+  assertSafeSwapFresh(loaded);
+  t.mock.method(Date, "now", () => swapExpiresAt);
+  assert.throws(() => assertSafeSwapFresh(loaded), /expired/);
+  assertSafeSwapFresh(proposal());
+  assert.equal((await cancelSafeProposal(loaded.id)).state, "cancelled");
+  const { canStartSafeProposalRejection } = await import("../../src/chrome/safe/proposalRejectionPolicy");
+  assert.ok(canStartSafeProposalRejection({ ...approvedProposal(), swapExpiresAt }));
 });

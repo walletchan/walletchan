@@ -1,3 +1,4 @@
+import { assertSafeSwapFresh } from "./swapExpiry";
 import { getSafeAccountRecord } from "./accountRepository";
 import {
   claimSafeProposalEffect,
@@ -50,12 +51,14 @@ export async function publishSafeProposalConfirmations(id: string): Promise<Safe
   if (!proposal) throw new Error("Safe proposal not found");
   const unpublished = proposal.confirmations.filter((item) => !item.publishedAt);
   if (unpublished.length === 0) return proposal;
+  assertSafeSwapFresh(proposal);
   const claimed = await claimSafeProposalEffect(id, { kind: "publish" });
   const claimId = claimed.effectClaim!.claimId;
   await updateSafeProposal(id, (record) => ({ ...record, state: "publishing", updatedAt: Date.now() }));
   try {
     const alreadyPublished = proposal.confirmations.some((item) => item.publishedAt);
     for (let index = 0; index < unpublished.length; index++) {
+      assertSafeSwapFresh(proposal);
       const confirmation = unpublished[index];
       if (!alreadyPublished && index === 0) {
         await publishSafeProposal(proposal, confirmation);

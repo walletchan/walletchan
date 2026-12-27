@@ -93,6 +93,7 @@ export function mergeSafeServiceProposal(
   return {
     ...remote,
     route: current.route,
+    swapExpiresAt: current.swapExpiresAt,
     confirmations: mergeConfirmations(current.confirmations, remote.confirmations),
     purpose: current.purpose ?? remote.purpose,
     rejectedBySafeTxHash: current.rejectedBySafeTxHash,
