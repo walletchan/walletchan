@@ -7,7 +7,7 @@ import { EXPLORER_LABELS_KEY, getExplorerLabelsEnabled } from "@/lib/explorerEnh
 const addressPattern = /^0x[\da-f]{40}$/i;
 const copyControl = "td [data-clipboard-text]";
 const candidates = [
-  ".address-entity", "a[href]", "td .hash-tag", copyControl, "#mainaddress", "#address", "#contractAddress",
+  ".address-entity", "a[href]", ".hash-tag", copyControl, "#mainaddress", "#address", "#contractAddress",
   "span[title^='0x']", "span[data-bs-title^='0x']", "span[data-bs-original-title^='0x']",
   "[data-highlight-target^='0x']", "[data-highlight-value^='0x']", "[data-full-address^='0x']",
 ].join(",");
@@ -74,12 +74,22 @@ function readAddress(element: HTMLElement): string | undefined {
     if (element.origin !== location.origin && !(
       EXPLORER_LABEL_ORIGINS.has(element.origin) && /^\/address\//i.test(element.pathname)
     )) return;
-    // On token links, ?a= filters by holder. Only the path identifies the linked asset.
     const match = element.pathname.match(/^\/(?:address|token)\/(0x[\da-f]{40})\/?$/i);
     if (!match) return;
+    // The navbar's Token Flow Visualizer links to a default token.
+    if (element.hash === "#balances#flow" || element.closest("nav.navbar .dropdown-item")) return;
     // Icon-only shortcuts and tab navigation do not represent an address.
     if (!element.textContent?.trim() || (element.search && new URLSearchParams(element.search).has("tab")
       && !element.closest(".address-entity"))) return;
+    // In Etherscan holder and transfer cells the link represents the participant.
+    // Elsewhere the same URL labels the token, with ?a= only filtering its history.
+    if (/^\/token\//i.test(element.pathname) && element.closest("td") &&
+        /^\/token\/generic-(?:tokenholders|tokentxns)2\/?$/i.test(location.pathname)) {
+      const participant = new URLSearchParams(element.search).get("a");
+      if (participant !== null) {
+        return !element.hash && addressPattern.test(participant) ? participant.toLowerCase() : undefined;
+      }
+    }
     return match[1].toLowerCase();
   }
   if (element.closest("a")) return;
