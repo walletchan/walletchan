@@ -60,6 +60,9 @@ export async function fetchSocketSwap(request: SwapRequest) {
       !same(result.userAddress, userAddress) || !same(result.receiverAddress, receiverAddress) ||
       !same(result.input?.token?.address, sellToken) || result.input?.amount !== sellAmount) return null;
 
+  // Rescue and Gas Tank in v4.5.0 replace the deadline with 90s from
+  // receipt. Allow for the client's 15s request timeout or fall back to 0x.
+  const minReviewMs = request.recipient ? 90_000 + 15_000 : 0;
   const nativeSell = same(sellToken, native);
   for (const route of result.routes) {
     const tx = route?.txData?.object;
@@ -68,11 +71,14 @@ export async function fetchSocketSwap(request: SwapRequest) {
     const gas = route?.gasFee;
     // Some DEXes (e.g. OpenOcean) return a numeric gas limit.
     const gasLimit = Number.isSafeInteger(gas?.gasLimit) ? String(gas.gasLimit) : gas?.gasLimit;
+    // v4.5.0 expects a millisecond deadline. Leave time for the request to
+    // reach the wallet and for the signed transaction to reach the network.
+    const reviewExpiresAt = route?.expiresAt * 1000 - 10_000;
     if (route?.userOp !== "tx" || route.txData?.kind !== "evm_tx" ||
         !details?.dexDetails || details.bridgeDetails || String(tx?.chainId) !== chainId ||
         !address(tx.to) || typeof tx.data !== "string" || !/^0x(?:[\da-f]{2}){4,}$/i.test(tx.data) ||
         !uint(tx.value) || BigInt(tx.value) !== (nativeSell ? BigInt(sellAmount) : 0n) ||
-        !Number.isSafeInteger(route.expiresAt) || route.expiresAt * 1000 <= Date.now()) continue;
+        !Number.isSafeInteger(reviewExpiresAt) || reviewExpiresAt <= Date.now() + minReviewMs) continue;
 
     if (!same(output?.token?.address, buyToken) || String(output.token.chainId) !== chainId ||
         !uint(output.amount) || !uint(output.minAmountOut) || BigInt(output.minAmountOut) === 0n ||
@@ -97,7 +103,7 @@ export async function fetchSocketSwap(request: SwapRequest) {
     const source = details.dexDetails.protocol?.displayName;
     return {
       routeSource: "socket",
-      expiresAt: route.expiresAt,
+      reviewExpiresAt,
       liquidityAvailable: true, sellToken, buyToken, sellAmount,
       buyAmount: output.amount, minBuyAmount: output.minAmountOut,
       gas: gasLimit, gasPrice: gas.gasPrice, totalNetworkFee: gas.estimatedFee,

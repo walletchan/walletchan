@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { NextRequest } from "next/server";
 
+const expiresAt = Math.floor(Date.now() / 1000) + 180;
 const user = "0x1111111111111111111111111111111111111111";
 const receiver = "0x2222222222222222222222222222222222222222";
 const spender = "0x3333333333333333333333333333333333333333";
@@ -14,7 +15,7 @@ process.env.ZEROX_API_KEY = "fixture";
 
 function fixture(sell = usdc, buy = native) {
   const route = {
-    userOp: "tx", expiresAt: Math.floor(Date.now() / 1000) + 60,
+    userOp: "tx", expiresAt,
     output: { token: { address: buy, chainId: 1 }, amount: "10000", minAmountOut: "9950" },
     routeDetails: {
       dexDetails: { protocol: { displayName: "Fynd" } },
@@ -57,6 +58,7 @@ test("Socket prices and firm swaps preserve tier, recipient, minimum, gas and ex
   for (const endpoint of ["price", "quote"] as const) {
     const data = await (await handleSwap(request(), endpoint)).json();
     assert.equal(data.routeSource, "socket");
+    assert.equal(data.reviewExpiresAt, expiresAt * 1000 - 10_000);
     assert.equal(data.minBuyAmount, "9950");
     assert.equal(data.gas, "100000");
     assert.equal(data.totalNetworkFee, "200000");
@@ -106,6 +108,7 @@ test("failed or unsafe Socket quotes fall back once with the same 0x terms", asy
     () => Response.json({ success: true, result: { routes: [] } }),
     () => Response.json({ ...payload, result: { ...payload.result, receiverAddress: user } }),
     () => Response.json({ ...payload, result: { ...payload.result, routes: [
+      { ...r, expiresAt: Math.floor(Date.now() / 1000) + 60 },
       { ...r, txData: { ...r.txData, object: { ...r.txData.object, value: "1" } } },
       { ...r, approval: { ...r.approval, tokenAddress: native } },
       { ...r, output: { ...r.output, minAmountOut: "9000" } },
@@ -126,4 +129,28 @@ test("failed or unsafe Socket quotes fall back once with the same 0x terms", asy
     assert.equal(calls[1].searchParams.get("swapFeeBps"), "40");
     assert.equal(calls[1].searchParams.get("slippageBps"), "50");
   }
+});
+
+test("v4.5.0 regular swaps receive a millisecond deadline while short recipient quotes use 0x", async t => {
+  const { handleSwap } = await import("../app/api/swap/handleSwap");
+  const calls: string[] = [];
+  const expiry = Math.floor(Date.now() / 1000) + 58;
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    if (url === process.env.BASE_RPC_URL) return Response.json({ result: "0x" + "0".repeat(64) });
+    const { host, searchParams } = new URL(url);
+    calls.push(host);
+    if (host === "api.0x.org") return Response.json({ buyAmount: "123" });
+    const payload = fixture(native, usdc);
+    payload.result.receiverAddress = searchParams.get("receiverAddress")!;
+    payload.result.routes[0].expiresAt = expiry;
+    return Response.json(payload);
+  });
+  const regular = new URL(request(native, usdc).url);
+  regular.searchParams.delete("recipient");
+  const quote = await (await handleSwap(new NextRequest(regular), "quote")).json();
+  assert.equal(quote.routeSource, "socket");
+  assert.equal(quote.reviewExpiresAt, expiry * 1000 - 10_000);
+  const rescue = await (await handleSwap(request(native, usdc), "quote")).json();
+  assert.equal(rescue.buyAmount, "123");
+  assert.deepEqual(calls, ["socket.invalid", "socket.invalid", "api.0x.org"]);
 });

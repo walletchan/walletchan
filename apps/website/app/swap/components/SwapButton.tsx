@@ -16,6 +16,7 @@ import {
 import { erc20Abi, type Address } from "viem";
 import { base } from "wagmi/chains";
 import { NATIVE_TOKEN_ADDRESS, SWAP_CHAIN_ID } from "../constants";
+import { assertFreshQuote } from "../quoteReview";
 import type { SwapQuote } from "../hooks/useSwapQuote";
 
 type SwapStep = "idle" | "switching" | "approving" | "quoting" | "swapping";
@@ -113,6 +114,7 @@ export function SwapButton({
           address: token, abi: erc20Abi, functionName: "allowance", args: [address, spender],
         });
         if (allowance < amount) {
+          assertFreshQuote(firmQuote);
           setStep("approving");
           const hash = await writeContractAsync({
             address: token, abi: erc20Abi, functionName: "approve",
@@ -137,6 +139,7 @@ export function SwapButton({
       }
 
       // Execute only the current firm transaction.
+      assertFreshQuote(firmQuote);
       setStep("swapping");
       const hash = await sendTransactionAsync({
         to: firmQuote.transaction.to as Address,
