@@ -62,11 +62,30 @@ check whether the destination can show it on return and reopen.
   views, both themes, real and missing marks, long names and IDs. Look at
   the first viewport, expanded content and last row. Compare spacing and
   alignment with adjacent rows. Remove repeated facts and unnecessary steps.
-- Revisit the original brief from a fresh start. Follow transactions through
-  [Activity and details](references/activity.md) using the same record.
-  Review the assembled flow even when other agents checked individual parts.
-  Fix, recapture and add a regression for repeatable misses. Report paths
-  actually seen and unverified gaps separately from build and test results.
+- Revisit the brief and review the assembled flow even when others checked
+  individual parts. Follow transactions through [Activity and details](references/activity.md)
+  using the same record. Fix, recapture and add a regression for repeatable
+  misses. Report paths seen and gaps separately from build and test results.
+
+## Independent design pass
+
+For [large UI changes](../../../AGENTS.md#independent-design-pass), use the
+interaction map to find gaps. Compare it with the integrated diff, including
+new files and shared callers. Start from the brief and the rendered screens
+before reading the implementers’ conclusions.
+
+1. For each changed flow, compare the first viewport with its closest live
+   equivalent. Can you tell what changes, what could go wrong and what
+   the primary action will do without opening details? Restore missing
+   actions and simplify competing headings, repeated labels and nested cards.
+2. Replay the **same** crowded or risky state in 360px Midnight and 320px
+   Bauhaus. Open the menu or dialog, then cancel and return. Check that
+   icons and labels fit their controls and related values line up. Measure
+   rendered edges when alignment is ambiguous.
+3. Preserve the original captures. After fixes, refresh affected views
+   under the same case names and inspect them at actual size, including
+   siblings that share the control. Leave changes to wallet behavior and
+   consent to the lead. Return the fixes, evidence and remaining gaps.
 
 Keep critiques and drafts local. Follow [reference policy](../../../_docs/design/references/README.md)
 for promoted images. Keep durable decisions at their owner.

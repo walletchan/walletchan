@@ -38,6 +38,22 @@ scope exclusions across delegates. Separate behavior fixes from refactors.
    For new transaction behavior check Activity, Details and cold reopen.
    Report what you exercised and any gaps.
 
+## Independent design pass
+
+For a new multi-screen flow or substantial changes across screens, including
+through a shared component, the lead agent must start one fresh subagent
+who did none of the implementation. Do this after integration and before
+handoff. Skip isolated tweaks and read-only reviews.
+
+Give the reviewer the brief, user decisions, scope limits, changed paths
+and captures. Pause overlapping edits.
+Have them use [DESIGN.md](DESIGN.md), the relevant app guides and the
+[extension review steps](.agents/skills/walletchan-ui/SKILL.md#independent-design-pass)
+where applicable. They inspect the assembled flow, fix in-scope design
+issues and recapture it. The lead checks the final renders, resolves gaps
+and reruns affected checks. If delegation is unavailable or the user
+opts out, do the pass locally and disclose that it was a self-review.
+
 ## Wallet safety
 
 - Block production WalletChan API traffic in tests, including workers. Fail on unexpected calls. Use fixtures unless live testing is explicitly requested.
