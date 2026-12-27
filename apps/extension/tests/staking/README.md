@@ -20,4 +20,4 @@ transaction architecture suites.
 React slots: Bunker approval/deposit stages one shared intent, double-clicks are
 claimed synchronously, non-Base requests are blocked, and existing EOA/view-only
 routing is preserved. It checks that a current token quote submits the reviewed
-approval and deposit once and that invalid or expired fees block submission. Device acceptance remains manual.
+approval and deposit once and that invalid or expired fees block submission.

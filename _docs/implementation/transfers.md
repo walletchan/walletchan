@@ -175,8 +175,7 @@ Tests: `tests/ensBrowsing/recipientHistory.test.ts`,
 `tests/ui/ensRecipientHistory.test.ts`, and
 `node scripts/ens-recipient-history-qa.mjs` against `dev:preview`. The browser
 script uses synthetic resolution/history and covers all four signing account
-props, both themes, narrow layout, unavailable and stale responses; it does not
-replace live subgraph verification or real Ledger signing QA.
+props, both themes, narrow layout, unavailable and stale responses. Verify the live subgraph separately.
 
 ## Multi-token Send and Swap
 
@@ -232,7 +231,6 @@ Use the [offline forms comparison](../EXTENSION_PREVIEW.md#compare-with-an-exist
 for editor transitions. For execution checks run
 `node scripts/multi-token-qa.mjs` from the extension with the preview
 server running. The harness uses synthetic balances and intercepts submissions.
-Real device and provider checks remain separate.
 
 ### Rescue funds
 

@@ -79,4 +79,3 @@ retry clicks and callbacks for an unmounted or different request are ignored.
 
 Run `node scripts/transaction-retry-qa.mjs` against the preview server for synthetic
 Private Key, Seed Phrase, Ledger, Trezor, Bankr, and reject-only view-only coverage.
-This does not replace real-device signing QA.

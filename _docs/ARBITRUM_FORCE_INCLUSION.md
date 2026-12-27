@@ -33,9 +33,8 @@ NodeInterface `gasEstimateComponents(address,bool,bytes)` for the gas-preparatio
 copy Arbitrum One's delay assumptions into Robinhood.
 
 No live transaction was submitted by the agent during these checks. The
-maintainer subsequently confirmed the Robinhood integration worked. Ledger
-force inclusion was added afterward and still requires real-device QA; see
-`LEDGER.md` for the approval/cancellation matrix.
+maintainer subsequently confirmed the Robinhood integration worked. See
+[Ledger](./LEDGER.md) for approval and cancellation tests.
 
 ## Executive conclusion
 

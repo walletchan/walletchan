@@ -25,6 +25,5 @@ EOA-domain rejection before persistence and SafeTx acceptance for all four owner
 Review regressions also cover deprecated methods in old pending records,
 malformed field definitions, selected-account changes, import-during-signing
 races across all four transports, and unchanged permit/batch signing digests.
-Ledger confirmation/release success uses mocked device I/O; real-device QA is
-still required. Low-level internal Safe/UserOperation signatures remain covered
-separately and are not routed through the external-request policy.
+Ledger confirmation and release tests mock device I/O. Separate tests cover
+internal Safe and UserOperation signatures, which bypass the external-request policy.

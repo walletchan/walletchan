@@ -25,4 +25,5 @@ exec docker run --rm -i --network none -v "$(dirname "$0")/test_walletchan:/driv
 - `emulator.ts` uses fixed synthetic test keys and the upstream test chain code. It exercises both paths, all four legacy signature widths, EIP-1559, personal messages, SIWE, refusal and reordered EIP-712 frames including a Safe transaction.
 - `browser.ts` uses a disposable Chromium profile and loopback dapp. It sends a firmware export through a simulated camera, captures pixels from the extension’s signing tab, checks the reviewed digest, and presents the firmware reply through the same scanner. It checks stale responses and adding another account. With Anvil it also verifies the mined sender and nonce.
 
-Only use synthetic inputs. The test harness is outside the extension bundle. A real Shell, card, camera and user review are still needed to check optics, timing, device prompts and release-firmware compatibility.
+Only use synthetic inputs. The test harness is outside the extension bundle.
+Check QR readability, timing, device prompts and firmware compatibility with Shell, a card and a camera.

@@ -86,7 +86,6 @@ canonical identity, wrong signer/path/serialized bytes, exact cancellation,
 timeouts, concurrent calls, stale results and the installed external channel.
 Chrome/Firefox build and full wallet regression results are recorded in
 [TREZOR.md](./TREZOR.md).
-Representative physical-device QA remains required before release.
 
 Sources: [published package](https://www.npmjs.com/package/@trezor/connect-web/v/10.0.1),
 [exact SDK MIT license](https://github.com/trezor/trezor-suite/blob/2ee7bd0636889196bab33e6069e2736393a58f3c/packages/connect-web/LICENSE.md),

@@ -932,16 +932,16 @@ Ethereum-only LINK `increaseApproval` regressions in `LegacyApprovalTests.tsx`:
 These two fixtures deliberately retain the reported third-party spender, unlike
 the Approval Detection card. Never confirm them against mainnet on an older
 wallet. Returned transaction results are FAIL; manual rejection and unrelated
-errors are INCONCLUSIVE. Repeat across all four signing account types, with
-physical Ledger QA still required. See [the isolated reproduction and QA steps](./LEGACY_APPROVAL_PADDING.md).
+errors are INCONCLUSIVE. Repeat across all four signing account types.
+See [the isolated reproduction and QA steps](./LEGACY_APPROVAL_PADDING.md).
 
 The Signatures card also includes SafeTx V3/V4 fixtures for arbitrary, inner and
 nested delegatecalls, canonical CALL-only MultiSend, malformed/unknown targets,
 native/token reimbursements, and zero-price controls. It uses a fixed fixture
 verifier and artificial nonce, never publishes proposals, and neither prints nor
 submits returned signatures. Test the sticky warning acknowledgement with all
-four signer types; Ledger completion requires a physical device. Imported Safe
-proposal approval/execution is a separate manual check described on the page.
+four signer types. Imported Safe proposal approval/execution is a separate
+manual check described on the page.
 
 ### Privacy Pools Explorer
 

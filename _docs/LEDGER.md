@@ -91,9 +91,12 @@ The offscreen document receives only public device/path metadata and the exact u
 - Token-funded Safe execution is rejected; native-gas Safe execution is
   supported.
 - Built-in swaps and bridges sign and broadcast each reviewed call separately using the existing Ledger transaction signer. Approval/setup calls precede the swap or bridge; no atomic batch is used. Rejection or uncertain submission stops the remaining calls.
-- A real Ledger is required for final hardware validation; automated builds can validate bundling, storage and routing but cannot approve device prompts.
-  Safe owner approval and native-gas execution must both be included in the
-  real-device matrix.
+
+## Device checks
+
+After transport or signing changes, test WebHID discovery, address scans,
+transaction signing, personal and EIP-712 signatures, Safe owner approval
+and native-gas execution.
 
 ## Dependencies
 
@@ -127,8 +130,7 @@ Batch deposits, fee-token gas, custom nonce overrides, replacements, Privacy
 Pools, and EIP-7702 operations cannot use this Ledger force-inclusion path.
 Master and agent sessions use the same hardware flow. No keys leave the device.
 
-Real-device QA for this feature remains required: test OP Stack (one approval),
-Robinhood/Arbitrum (child then parent approvals), reject each approval and retry,
-lock/disconnect during the prompt, and the later force action when eligible.
-Run with both master and agent sessions. Automated tests mock the device; they
-cannot verify device firmware, Ethereum-app display, or blind-signing behavior.
+Test OP Stack (one approval) and Robinhood/Arbitrum (child then parent approvals).
+Reject each approval and retry. Lock or disconnect the device during a prompt.
+Test the force action once eligible. Repeat with master and agent sessions.
+Check the Ethereum app display and blind-signing behavior.

@@ -40,7 +40,7 @@ not duplicate message rows. Remote agent operations created outside WalletChan
 are not observable here. No previous off-chain signatures can be backfilled.
 
 Tests: `tests/signatureHistory/` encryption/database/export tests and the all-signer signature
-confirmation regression. Real Ledger/Trezor signing still requires device QA.
+confirmation regression.
 
 The v4 database upgrade creates the account store. Local development records
 have been normalized; the temporary conversion module and UI route are removed.

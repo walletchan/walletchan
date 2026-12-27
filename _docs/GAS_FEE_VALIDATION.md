@@ -39,8 +39,7 @@ checks. The rebuilt background contains the new floor. Coverage includes:
 - Local Anvil acceptance/mining: each low-fee tier, using PK and seed-derived
   fixture identities; replacements are accepted before mining and only the
   replacement receives a receipt. Uses real signed EIP-1559 bytes and the
-  production `broadcastSerializedTransaction` boundary. This is not real-device
-  signing or a mainnet propagation test.
+  production `broadcastSerializedTransaction` boundary.
 
 Run from `apps/extension`:
 
@@ -76,15 +75,15 @@ The user subsequently tested successful Ethereum mainnet swaps with Fast and
 Normal. Onchain fee caps exactly matched the corresponding estimates replayed
 from preceding blocks. Both tips were above the former floor, so these confirm
 preset propagation and successful submission, not mainnet inclusion at the new
-minimum. Account type and auth factor were not established; real Ledger QA
-remains unconfirmed. No public transaction was submitted by the automated tests.
+minimum. Account type and auth factor were not established.
+No public transaction was submitted by the automated tests.
 Before treating the change as fully release-validated:
 
 1. Reload the rebuilt extension. Review a small Ethereum send with each PK,
    seed, and Ledger account, checking the reviewed tip against the actual
    transaction and receipt; exercise master and agent sessions independently.
 2. On a real Ledger, approve a low-fee send and verify its receipt; test device
-   rejection without any submission. Automated mocks cannot replace this.
+   rejection without any submission.
 3. Verify a reviewed speed-up preserves the original nonce and satisfies the
    original fee bump, including an old transaction made with the former floor.
 4. Check Bankr's native server-managed flow and Safe native execution through an

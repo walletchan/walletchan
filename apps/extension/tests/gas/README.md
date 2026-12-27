@@ -22,5 +22,4 @@ transaction legacy-fee conversion remains covered in `../transactions/`.
   extension directory with `WALLETCHAN_TEST_ANVIL=1 pnpm exec tsx --test
   tests/gas/*.test.ts`. Anvil must be on PATH; no public transaction is sent.
 
-See `_docs/GAS_FEE_VALIDATION.md` at the repository root for validation scope
-and the outstanding real-device/mainnet checks.
+See `_docs/GAS_FEE_VALIDATION.md` at the repository root for validation scope and mainnet checks.

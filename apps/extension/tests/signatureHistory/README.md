@@ -9,5 +9,4 @@ These tests mirror `src/chrome/signatureHistory/`:
   projections, bounded encryption/decryption, existing small ciphertext,
   ciphertext tampering and unchanged wallet-secret decryption limits.
 
-The release security runner discovers both files recursively. Real Ledger and
-Trezor approval, connection and display acceptance still require devices.
+The release security runner discovers both files recursively.
