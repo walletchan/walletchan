@@ -91,6 +91,43 @@ try {
     await expect(page.locator("#usdc + span:empty")).toHaveCount(0);
     await expect(badges).toHaveCount(3);
   }
+  for (const host of ["basescan.org", "etherscan.io", "arbiscan.io", "bscscan.com"]) {
+    await page.goto(`https://${host}/token/${owner}?a=${friend}`);
+    await page.locator("main").evaluate((el, [token, holder]) => {
+      el.innerHTML = `<nav class="navbar"><a class="dropdown-item" href="/token/${token}#balances#flow">Token Flow Visualizer</a></nav>
+        <div class="badge"><span class="hash-tag text-truncate" title="Filtered by Address">${holder}</span><button>Clear</button></div>
+        <span class="hash-tag">0xab…ab</span><code><span class="hash-tag">${holder}</span></code>
+        <a href="/token/${token}?a=${holder}">Known token</a>`;
+    }, [owner, friend]);
+    await expect(page.locator(".badge .hash-tag + span:empty + button")).toBeVisible();
+    await expect(page.locator("main span:empty")).toHaveCount(2);
+    await expect.poll(snapshot).toContain("Renamed");
+    await page.locator(".badge .hash-tag").evaluate(el => el.textContent = "0x" + "11".repeat(20));
+    await expect(page.locator(".badge span:empty")).toHaveCount(0);
+    await expect(page.locator("main > a + span:empty")).toBeVisible();
+    for (const [tab, path] of [["balances", "generic-tokenholders2"], ["transactions", "generic-tokentxns2"]]) {
+      await page.goto(`https://${host}/token/${owner}#${tab}`);
+      await page.evaluate(path => {
+        const frame = document.createElement("iframe");
+        frame.src = "/token/" + path;
+        document.body.append(frame);
+      }, path);
+      const frame = page.frameLocator("iframe");
+      await frame.locator("main").evaluate((el, [token, participant, tab]) => {
+        const prefix = tab === "balances" ? "/token/" : "";
+        const cell = address => `<td><span><a target="_parent" href="${prefix}${token}?a=${address}">Trader</a></span>
+          <a class="js-clipboard" data-clipboard-text="${address}">Copy</a></td>`;
+        el.innerHTML = `<table><tr>${cell(participant)}${cell("0x" + "11".repeat(20))}
+          <td><a href="/token/${token}?a=${participant}#analytics">Analytics</a></td></tr></table>`;
+      }, [owner, friend, tab]);
+      // Even a saved contract must never label an unknown participant.
+      await expect(frame.locator("td span:empty")).toHaveCount(1);
+      await expect(frame.locator("td:first-child a + span:empty")).toBeVisible();
+      await frame.locator("td:first-child a[target]").evaluate(el => el.href = el.href.replace(/a=.*/, "a=0x" + "22".repeat(20)));
+      await expect(frame.locator("td span:empty")).toHaveCount(0);
+      await page.locator("iframe").evaluate(el => el.remove());
+    }
+  }
   await page.goto(`https://basescan.org/address/${owner}`);
   for (const path of ["address-nft-transfers", "address-crosschaintx", "nft-transfers", "unrelated-table"]) {
     await page.evaluate(path => {
