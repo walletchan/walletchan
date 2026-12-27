@@ -35,6 +35,15 @@ Skip duplicate submission rows, payer steps and separate fee pages.
 
 ## Verify decisions under change
 
+- Compare ordinary requests and custom reviews with the same failing call.
+  Check that the notice, Confirm icon and required dialog agree. Cancel must
+  return without sending. Repeat with a clean call.
+- In both Send directions (many recipients or many tokens), keep the
+  direction arrow and shared recipient pill. Verify copy and applicable
+  explorer actions even for a single shared recipient. Try a long name.
+- Resize the review with short and long network names. Keep **Estimated
+  changes** while it fits, then try **Changes** before moving the chain
+  pill above it. Keep the info button reachable.
 - In [multi-token review](../../../../apps/extension/src/components/MultiToken/ReviewScreen.tsx) vary assets and
   networks independently. Check one → many → one, single-chain fee tokens,
   `TransactionsDisclosure`, per-network edits and partial success. Count decisions
@@ -48,3 +57,16 @@ Skip duplicate submission rows, payer steps and separate fee pages.
   Test Back, changed consent, device rejection and [history](activity.md).
   `pnpm ui:review rescue --matrix` covers the guided tab. Use [runtime QA](../../../../apps/extension/tests/rescue/README.md)
   for sponsored requests and submission.
+
+## Frames
+
+For eligible batches, keep the choice in Advanced details. Default to
+**All or nothing** and name the alternative **By recipient**, **By token**
+or **By dapp request**. Keep each original request intact. With details
+closed, can the user tell what can still succeed if Call 2 fails? Repeat in
+both modes. Count user calls from one, excluding PROOF and VERIFY.
+
+Try a missing gas estimate alone and a predicted revert with a usable
+estimate. Both need a second decision. Only the latter predicts failure.
+Match the call number in the notice and expanded row. Check actual group
+outcomes separately in reopened [Details](activity.md).
