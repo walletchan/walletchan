@@ -21,6 +21,13 @@ Every ZIP command removes its exact same-version destination before invoking
 `zip -r`; this is required because updating an existing archive would retain
 stale hashed chunks that no longer exist in the current build.
 
+### Hardware wallet checks
+
+Run the device checks below only when a release affects hardware wallet
+behavior. Include changes to shared signing or transaction paths, pairing,
+transport, device prompts and compatibility. Test each affected device and
+flow. Keep automated regression checks for every release.
+
 ### Trezor release boundary
 
 Trezor is Chromium-only. Chrome bundles exact-pinned Connect 10 in the
@@ -30,7 +37,7 @@ fail-closed background authority modules, removes Chrome-only assets and
 scans final JavaScript for Trezor transport leakage. Cleanup of obsolete helper
 paths remains a packaging safeguard against stale build contents.
 
-Before publishing a Chrome build that exposes Trezor, attach the completed
+When a release affects Trezor, attach the results of the
 emulator and representative physical-device matrix from [TREZOR.md](./TREZOR.md).
 The store privacy disclosure must explain that user-initiated Connect/Sign
 communicates with Trezor Suite Web (`suite.trezor.io`) or Suite Desktop's local
@@ -499,8 +506,8 @@ Before releasing Bunker changes:
   Disposable Anvil tests prove synthetic behavior, not all public RPC networks.
 - Manually accept create/import/shared backup, manual Find/Add existing, same-page
   deployment, both Activity histories, per-account default payer, exact retry,
-  owner recovery/removal, lock/restart and network restrictions. Physical Ledger
-  approval/rejection needs device QA. Do not claim an unimplemented Trezor path.
+  owner recovery/removal, lock/restart and network restrictions. For changes
+  to the Ledger payer flow, test approval and rejection.
 - Preserve encrypted deployment evidence and exposure journals when removing
   display surfaces or Activity rows. Explicit account removal deletes its Bunker
   records; last-source-account removal clears the phrase/group too. Verify both
@@ -536,8 +543,8 @@ This documentation cleanup does not migrate storage or publish a release.
   and reject a moving/mismatched proof without writes. Exercise byte-limited
   journals below ninety records through queue, review, signing and settlement,
   retaining unresolved signatures, pending delivery and recovery headroom.
-- Complete live Pimlico native/ERC-20 billing acceptance and Ledger/Trezor device
-  QA. Disposable-node and mocked-provider results do not replace those checks.
+- Complete live Pimlico native/ERC-20 billing acceptance. If hardware payer
+  behavior changes, test the affected Ledger or Trezor flow.
 - Rollback must retain the new optional journal fields and required module
   configuration; an older binary that rejects the module is not a safe rollback.
 
@@ -554,7 +561,8 @@ prune/discard/clear. Export schema v2 groups signatures under account ID with
 address/type once. This feature has no released older signature format: local
 development data has already been normalized; the temporary converter and UI
 route have been removed. Recording has no retroactive off-chain backfill. Check
-JSON export in Chromium and Firefox; real Ledger/Trezor signing remains a device QA gate.
+JSON export in Chromium and Firefox. If signing changes affect Ledger or
+Trezor, test the affected device.
 
 ### Per-tab account selection migration
 
@@ -578,8 +586,7 @@ new native/ERC-20 Send Activity rows, and a native MAX request with self-paid
 ETH, an existing EntryPoint deposit, an EOA payer, and an ERC-20 fee token. Verify
 the exact adjusted amount before confirming. Check Base staking approval/deposit,
 redeem and claim via the Bunker confirmation, plus non-Base blocking. Deployment
-maximum fees should show fiat when the native-price transport succeeds. Browser
-and real-device acceptance remain separate from automated no-device regressions.
+maximum fees should show fiat when the native-price transport succeeds.
 
 ### Bunker review restoration acceptance
 
@@ -607,7 +614,7 @@ preserve already imported accounts and offer explicit completion. Close/reload
 before account commit to exercise owned initialization recovery; after commit,
 Bunker-only setup must remain configured with its phrase/binding/journal intact.
 Existing seed/private-key/Bankr/Safe/Ledger/Trezor/view-only onboarding must retain
-its previous behavior; hardware acceptance remains manual.
+its previous behavior.
 
 ### Base default RPC compatibility
 

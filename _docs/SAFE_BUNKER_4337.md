@@ -95,8 +95,7 @@ Tests cover real Safe/module/EntryPoint bytecode on disposable Sepolia and Base
 Sepolia nodes, native gas charged to Safe, unchanged Safe nonce, owner rotation,
 master-only access, exact EIP-712 hashes including paymaster fields, strict
 module configuration and shared bounded ERC-20 encoding. Provider responses are fixtures;
-these are not live Pimlico sponsorship/billing acceptance. Hardware payer QA still
-requires real Ledger/Trezor devices. Browser fee-picker fixtures validate the
+these are not live Pimlico sponsorship/billing acceptance. Browser fee-picker fixtures validate the
 shared drawer, one-token selection and both themes without broadcasting.
 
 Native-balance discovery is independent of gas estimates. When no native balance

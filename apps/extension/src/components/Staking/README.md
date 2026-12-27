@@ -42,4 +42,4 @@ summary in the shared Bunker confirmation: approval/deposit, redeem and claim
 use the Bunker rotation and payer coordinator. Preparation is claimed before
 awaiting a runtime response, and Bunkers on other chains cannot start Base
 staking. Tests cover calldata/amount decisions and every wallet-type execution
-plan; hardware acceptance additionally requires real-device QA.
+plan.

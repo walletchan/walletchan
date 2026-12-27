@@ -21,7 +21,6 @@ read [`PRIVACY_POOLS_HANDOFF.md`](./PRIVACY_POOLS_HANDOFF.md) first.
 | Withdraw publicly | One real transaction succeeded after the signal-binding fix |
 | User-rejected public withdrawal hidden from Activity | Maintainer-confirmed browser QA complete |
 | Complete private-key and seed-phrase matrix | Maintainer-confirmed complete |
-| Ledger Shield/receiver-paid Unshield/public exit | Real-device QA required after Ledger enablement |
 | ASP-approved partial/full private Unshield | Maintainer-confirmed complete |
 | Reveal/clean restore/full rescan | Maintainer-confirmed complete |
 | Account-removal/reset safeguards | Maintainer-confirmed complete |

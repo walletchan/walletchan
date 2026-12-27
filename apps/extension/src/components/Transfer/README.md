@@ -73,7 +73,6 @@ existing direct and lazy imports retain the same default-export contract.
   With `dev:preview` running, `qa:preview:send-safety` exercises the real Send
   component for all four signer props in both themes, keyboard acknowledgement,
   recipient changes, exact matches, unavailable reads and stale responses.
-  Ledger renderer coverage does not replace real-device signing QA.
 
 - `hooks/useTransferCatalog.ts` owns portfolio/catalog loading, selected-token
   balance and price fallbacks, custom-token lookup, and chain/token selection.

@@ -97,7 +97,6 @@ QA: `tests/clearSigning/cowOrder.test.ts`, existing clear-signing tests and
 `node scripts/cow-order-qa.mjs` against `pnpm dev:preview`. The synthetic browser
 matrix mounts the production signature review for private-key, seed, Bankr,
 Ledger and Trezor props plus reject-only Safe/view-only cases in both themes.
-It does not replace actual signing or real-device Ledger/Trezor QA.
 
 ## Supported field formats
 

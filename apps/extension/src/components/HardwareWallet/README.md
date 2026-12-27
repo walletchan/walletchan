@@ -19,9 +19,8 @@ authorization, signing, or broadcast policy.
 - `HardwareWalletSetupShell.tsx` owns the shared full-tab setup frame.
 
 Provider domains supply local assets, copy, derivation options, and operations.
-Ledger and Chromium Trezor are wired through this shared UI. Trezor's full
-emulator and physical-device release gates remain tracked in
-[the Trezor guide](../../../../../_docs/TREZOR.md); Firefox does not expose the Trezor provider.
+Ledger and [Trezor](../../../../../_docs/TREZOR.md) share this UI on Chromium.
+Firefox does not expose either provider.
 
 GridPlus uses the same address picker and signing status. Its
 `autoConnect` option starts the shared picker after the separate pairing form

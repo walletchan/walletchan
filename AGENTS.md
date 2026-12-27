@@ -48,9 +48,9 @@ scope exclusions across delegates. Separate behavior fixes from refactors.
   authorization, validation and required consent.
 - For changes touching transactions, signatures or authentication, test **all
   six signing wallet types**. Cover private key, seed phrase, Bankr API,
-  Ledger, Trezor and GridPlus. Test hardware with both automated tests and
-  real devices. Mark device QA pending
-  until performed. Test Safe proposals and eligible linked owners separately.
+  Ledger, Trezor and GridPlus. Keep automated coverage for all signers.
+  [Test affected devices](_docs/PUBLISHING.md#hardware-wallet-checks) when hardware behavior changes.
+  Test Safe proposals and eligible linked owners separately.
   [Safe Bunker](_docs/security/bunker.md#phrase-and-authority) operations require
   live master authority. Agent sessions cannot execute them.
 - Keep impersonators view-only. Never sign for them or submit through a
@@ -97,6 +97,8 @@ scope exclusions across delegates. Separate behavior fixes from refactors.
 
 ## Verification and delivery
 
+- In docs and PRs, omit routine device QA status. Report checks performed
+  and specific failures or blockers relevant to the change.
 - Run [focused regressions](_docs/AGENT_REFERENCE.md#regression-tests).
   Name the failure each test catches and assert an observable effect.
   For UI structure, run `pnpm test:extension-ui` and keep architecture,

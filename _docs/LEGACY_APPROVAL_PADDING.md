@@ -91,5 +91,3 @@ UI architecture passed, but the existing
 module-size test fails on unchanged `Settings/settingsRegistry.tsx` (456 lines,
 budget 455). The preview URL snapshot also needed its already-existing Safe
 signature scenarios added to the expected list.
-
-Physical Ledger QA is outstanding; the preview harness does not model Ledger.

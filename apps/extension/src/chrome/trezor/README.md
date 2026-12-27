@@ -31,4 +31,4 @@ Suite Web uses an externally connectable channel with the pinned
 approval tab and exact origin/path; outgoing requests cannot be appended after
 that tab navigates elsewhere. Suite Desktop uses the official loopback socket.
 Neither channel grants WalletChan wallet-UI authority. See the migration and
-dependency review under `_docs/`; physical-device QA remains a release gate.
+dependency review under `_docs/`.

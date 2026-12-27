@@ -276,9 +276,7 @@ keys/funds and verified upstream runtimes. They cover separate chain IDs 1115511
 and 84532, deployment/rotation, persistence, history, owner discovery, recovery and
 failure handling. They do not establish public-network acceptance. UI tests cover
 manual discovery, default-payer hydration and request preloading/cancellation.
-Real Chrome acceptance is assigned to the user; physical hardware wallet QA needs devices.
-Do not claim those passed from typechecks or synthetic tests. Source changes also
-require the full root `pnpm build:extension` before Chrome reload.
+Run the full root `pnpm build:extension` after source changes and before Chrome reload.
 
 Bankr execution, provider message/
 typed-data signing, EOA delegation/permissions, Shield, sponsorship/force inclusion

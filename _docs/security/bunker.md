@@ -154,8 +154,7 @@ Ordinary Activity history remains. Removal serializes with unsigned inbox intake
 which rechecks the live account under its queue lock. Unresolved signed effects,
 queued requests and submitted unactivated deployments block deletion. No retained
 exposure archive remains after removal: onchain rediscovery cannot recover
-signatures that never landed. Unresolved effects also block reset. Real device/public-chain
-acceptance is separate from synthetic local-chain tests.
+signatures that never landed. Unresolved effects also block reset.
 
 ### Safe Bunker hardware payer parity
 

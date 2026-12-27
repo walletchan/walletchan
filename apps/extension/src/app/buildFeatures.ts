@@ -10,6 +10,6 @@ declare const __WALLETCHAN_FIREFOX_BUILD__: boolean;
 export const GRIDPLUS_BUILD_ENABLED =
   typeof __WALLETCHAN_FIREFOX_BUILD__ !== "undefined" && !__WALLETCHAN_FIREFOX_BUILD__;
 
-/** Keep stored Shell accounts readable until Firefox camera QA is complete. */
+/** Firefox can read stored Shell accounts but cannot import or sign with them. */
 export const KEYCARD_SHELL_BUILD_ENABLED =
   typeof __WALLETCHAN_FIREFOX_BUILD__ === "undefined" || !__WALLETCHAN_FIREFOX_BUILD__;

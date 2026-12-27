@@ -44,7 +44,6 @@ acceptance. Use only disposable profiles, synthetic keys and local chains when
 updating/running them. Never log, screenshot or retain recovery words or signed
 calldata. `ledgerPayer.test.ts` covers the Ledger, Trezor and Keycard Shell payer paths,
 including payer changes during approval and Shell cancellation before broadcast.
-Physical devices and public networks require separate acceptance.
 
 ERC-4337 fixtures: Safe4337Module/SafeModuleSetup are released
 @safe-global/safe-4337 0.3.0 artifacts, with the module constructor bound to

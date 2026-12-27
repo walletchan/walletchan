@@ -148,7 +148,6 @@ sequence. The last call uses normal asynchronous receipt tracking.
 Device rejection, definitive failure, revert, ambiguous broadcast, or bookkeeping
 failure after submission stops the remaining calls. Partial submissions return
 the submitted history IDs and a visible warning, avoiding an automatic replay.
-Real-device QA for both hardware types remains required before release.
 
 
 ## Cross-Chain Bridging

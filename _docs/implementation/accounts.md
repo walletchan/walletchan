@@ -126,7 +126,7 @@ request with Shell, review on the device, then scan its signature with the
 computer camera. Cancelling on Shell alone cannot notify WalletChan. Use Cancel
 in the signing tab as well. Sequential calls require separate approvals.
 Raw signing, delegation, batches, token gas and sponsored transfers are disabled.
-Firefox import and signing are gated pending camera and lifecycle checks.
+Firefox does not support Keycard Shell import or signing.
 
 See [the host and browser tests](../../apps/extension/scripts/keycard-shell/README.md)
 and [signature checks](../security/signatures.md#keycard-shell).
@@ -327,9 +327,8 @@ trusted `confirmSignatureRequest` route.
   the whole Trezor vendor subtree, including empty directories, before archive
   inspection.
 
-Current emulator setup, supported scope, validation evidence and remaining
-physical-device release gates live in [TREZOR.md](../TREZOR.md). WalletChan does
-not yet send Trezor clear-signing metadata.
+See [TREZOR.md](../TREZOR.md) for emulator setup, supported operations and tests.
+WalletChan does not yet send Trezor clear-signing metadata.
 
 ### Seed Phrase Architecture
 

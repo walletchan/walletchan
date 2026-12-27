@@ -251,7 +251,7 @@ with mocked signer I/O and both master and agent factors. Generic regressions
 require different child schemas to hash differently even with empty arrays, and
 agree with ethers plus the clear-signing type encoding. Prefix aliases cannot
 change the digest; a remote signature over the previous incorrect digest is
-rejected. Live site and hardware acceptance require separate QA.
+rejected. Verify the live site separately.
 
 **Files**: `eip712Validator.ts` (stable facade),
 `signatures/eip712/` (validation policy),

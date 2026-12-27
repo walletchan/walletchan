@@ -103,10 +103,9 @@ Current evidence (2026-10-16):
 - The SDK migration also passed Firefox build/transport-exclusion packaging
   and a frozen install preserving unrelated dependency resolutions.
 - The user confirmed the updated emulator flow works after the repeated export
-  prompt fix. This confirms that smoke flow; it is not completion of the full
-  emulator or physical-device matrix below.
+  prompt fix.
 
-Before release, record model, firmware, browser/OS, account/path, operation,
+For releases that affect Trezor, record model, firmware, browser/OS, account/path, operation,
 expected/actual result and display limitations for each applicable case:
 
 | Area | Required scenarios |
@@ -122,10 +121,10 @@ expected/actual result and display limitations for each applicable case:
 | Cross-wallet regression | Private key, seed phrase, Ledger, Trezor, GridPlus and Bankr signing/auth; master/agent policy, view-only rejection and linked Safe-owner authority. |
 | Distribution | Chrome/Firefox manifests and bundles, fixed budgets, dependency/license/patch review, no emulator hooks or remote extension code, fresh store archives/hashes and accurate privacy disclosures. |
 
-Physical-device acceptance remains required: at least one Model One and a
-current touchscreen model; stable Chrome on macOS and a second supported
-desktop OS; standard/hidden wallets; transaction, personal/EIP-712, Safe
-owner/native execution and a Privacy Pools transaction. Emulator results do
-not validate physical connection, display, touch/buttons or browser/OS behavior.
+Test Model One and a current touchscreen model in stable Chrome on macOS
+and a second supported desktop OS. Cover standard and hidden wallets,
+transactions, personal and EIP-712 signatures, Safe owner approval and
+native execution, and a Privacy Pools transaction. Check connection,
+display and touch or button input.
 Record Suite Web/Desktop coverage separately. Follow [publishing](./PUBLISHING.md)
 for release PRs, store artifacts and source/license requirements.

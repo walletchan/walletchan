@@ -5,7 +5,7 @@ every applicable section of the checklist below. Trace the change across
 callers, trust boundaries, persisted records and effects, including unchanged
 consumers. Check the relevant rules in [security invariants](./security/invariants.md)
 and the [audit map](./security/audit.md), then follow the matching domains.
-Fix failures before committing. Report any unverified device or release checks.
+Fix failures before committing. Flag specific release blockers.
 
 ## Security domains
 

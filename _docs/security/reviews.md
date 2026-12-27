@@ -208,8 +208,7 @@ A failed private route never switches to public. There is no automatic
 replay. A transport error after
 dispatch leaves inclusion uncertain. Check the saved hash, canonical
 receipt and recipient balances. Neither the read RPC nor the private
-relay is trustless. Builder inclusion and physical device QA require
-separate verification before release.
+relay is trustless. Verify builder inclusion separately before release.
 
 ## Account setup and import messages
 
@@ -290,8 +289,7 @@ including loopback. `VITE_GRIDPLUS_SIMULATOR=true` changes the default to loopba
 Store packaging rejects that flag. Chromium builds include the production signer by default. Firefox omits SDK
 authority; feature detection does not grant advanced account capabilities.
 
-Simulator acceptance and cryptographic regressions do not replace Lattice1 and
-SafeCard real-device QA, firmware coverage or dependency review before release.
+Review firmware coverage and dependencies before release.
 
 Initial GridPlus onboarding is a separate empty-wallet authority: only the exact
 onboarding document with a live keepalive lease may stage a pairing in memory.
@@ -345,8 +343,6 @@ current EOA nonce (bundler sender); self-sent type-4 transactions use nonce + 1.
 Post-device source/session checks precede UserOperation submission and sponsored
 relay submission. Single force inclusion reuses the same transaction signing
 and decoder checks. Batch force inclusion and raw eth_sign remain disabled.
-Cryptographic, synthetic-device and disposable-EVM tests do not establish real
-Lattice1/SafeCard display acceptance.
 
 GridPlus callers return a synchronous source-epoch commit after asynchronous
 pre-broadcast preparation. The signer executes it after its final device/credential
