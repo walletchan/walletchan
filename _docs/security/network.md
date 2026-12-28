@@ -426,7 +426,11 @@ must never be exposed through content-script forwarding. No signing authority or
 secret material is involved. Cross-surface jobs share cache/in-flight work by
 chain and address; disconnected UI subscriptions cannot start queued requests.
 Reverse candidates and cached contact-name hints still require matching forward
-records. Verified-name progress is transient; only complete results use the
+records. Failed checks fall through in service order. Ethereum profiles use the
+configured mainnet RPC for XNS reverse lookup and verify the exact registry
+name against the original address before display. XNS never supplies an ENS
+avatar, network selection or payment authorization.
+Verified-name progress is transient; only complete results use the
 existing six-hour `ensIdentityCache` shape. Identity RPC clients disable both
 Multicall auto-aggregation and HTTP JSON-RPC batching. Explicit Multicalls contain
 one account only, including namehash and NFT avatar follow-ups. Seed discovery

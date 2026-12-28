@@ -13,7 +13,7 @@ label-first address disclosure shared by transaction and approval surfaces.
 
 `LabeledAddressPopover.tsx` owns the compact identity pill plus hover/focus
 address, clipboard, and explorer disclosure across transaction and EIP-712
-review. It resolves the shared cached ENS/Basename/WNS/GNS/Mega identity and
+review. It resolves the shared cached onchain identity and
 gives a local address-book label first priority, followed by a matching wallet
 account's display name before any public name or API label. Resolved avatars
 render through the privileged raster cache; only matching wallet accounts may

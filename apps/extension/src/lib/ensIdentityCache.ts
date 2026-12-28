@@ -70,7 +70,7 @@ export async function resolveIdentityLocally(
   if (!options.force && cached && isCacheValid(cached)) return { name: cached.name, avatar: cached.avatar };
   if (!isNeeded()) throw new Error("Identity lookup cancelled");
   const hints = new Map<string, string>();
-  if (cached?.needsAvatar && cached.name) hints.set(address.toLowerCase(), cached.name);
+  if (!options.force && cached?.needsAvatar && cached.name) hints.set(address.toLowerCase(), cached.name);
   const identity = await resolveEnsIdentityForAccount(address, hints, chainId, options.onName, isNeeded);
   if (isNeeded()) await saveEnsIdentityCache({ [key]: { ...identity, reverseVersion: 2, resolvedAt: Date.now() } });
   return identity;

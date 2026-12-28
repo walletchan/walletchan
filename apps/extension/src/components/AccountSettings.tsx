@@ -448,8 +448,7 @@ function AccountSettings({
         });
       } else {
         toast({
-          title: "No ENS name found",
-          description: "This address has no ENS or Basename",
+          title: "No onchain name found",
           status: "info",
           duration: 3000,
         });

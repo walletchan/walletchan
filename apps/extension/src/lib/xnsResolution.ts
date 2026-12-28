@@ -1,8 +1,13 @@
 import { parseAbi, zeroAddress, type Address } from "viem";
 import { getMainnetNameServiceClient } from "./ensUtils";
 
-const registry = "0x6e797ba2d3103aF167918e71a7E01DE40D45f74b";
-const abi = parseAbi(["function getAddress(string fullName) view returns (address)"]);
+export const xnsRegistry = {
+  address: "0x6e797ba2d3103aF167918e71a7E01DE40D45f74b",
+  abi: parseAbi([
+    "function getAddress(string fullName) view returns (address)",
+    "function getName(address addr) view returns (string)",
+  ]),
+} as const;
 
 // XNS namespaces are part of the name, never destination chain labels.
 export function isXnsName(name: string): boolean {
@@ -17,7 +22,7 @@ export async function resolveXnsAddress(name: string): Promise<Address | null> {
   if (!isXnsName(name)) return null;
   const client = await getMainnetNameServiceClient();
   const address = await client.readContract({
-    address: registry, abi, functionName: "getAddress", args: [name],
+    ...xnsRegistry, functionName: "getAddress", args: [name],
   });
   return address === zeroAddress ? null : address;
 }

@@ -20,7 +20,9 @@ export function DistributionRow({ id, index, accounts, initialRecipient, chainId
   onAmount: (value: string) => void; onRemove?: () => void;
   report: (id: number, address: string, picking: boolean) => void; picker: HTMLDivElement | null;
 }) {
-  const state = useTransferRecipient({ accounts, initialRecipient, chainId, fromAddress, allowInteroperableNames: true });
+  const state = useTransferRecipient({
+    accounts, initialRecipient, chainId, fromAddress, allowInteroperableNames: true, debounceErrors: true,
+  });
   const { recipient, isRecipientPickerOpen, isRecipientContract, acknowledgeContract } = state;
   const address = state.isValid && !state.isResolving && state.matchesNetwork ? state.resolvedAddress : null;
   const safety = useRecipientCheck({ recipient, resolvedAddress: address, fromAddress, chainId }, references);

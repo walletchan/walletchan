@@ -2,6 +2,7 @@
 
 This directory audits service-worker and renderer egress boundaries:
 
+- `accountNameResolution.test.ts` checks account-name priority, verification, cache writes and forced refresh. `xnsResolution.test.ts` checks XNS syntax and forward lookup.
 - `rpcResilience.test.ts` covers Ethereum selection, queueing, deduplication, review header reuse, fallback boundaries and failed estimates.
 - `rpcHttpClient.test.ts` and `safeRpcForwarding.test.ts` cover configured RPC
   target policy, bounded JSON-RPC, redirects, credentials, and concurrency.

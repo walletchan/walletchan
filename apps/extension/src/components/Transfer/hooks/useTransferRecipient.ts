@@ -10,8 +10,11 @@ import { useAddressContacts } from "@/hooks/useAddressContacts";
 import { useAddressContactIdentities } from "@/hooks/useAddressContactIdentities";
 import { buildRecipientSuggestions } from "../model/recipientSuggestions";
 
+const RECIPIENT_ERROR_DELAY_MS = 1_000;
+
 interface UseTransferRecipientOptions {
   accounts?: Account[];
+  debounceErrors?: boolean;
   deferContractCheck?: boolean;
   excludedAccountAddresses?: ReadonlySet<string>;
   fromAddress: string;
@@ -22,6 +25,7 @@ interface UseTransferRecipientOptions {
 
 export function useTransferRecipient({
   accounts,
+  debounceErrors = false,
   deferContractCheck = false,
   excludedAccountAddresses,
   fromAddress,
@@ -131,6 +135,16 @@ export function useTransferRecipient({
         error: null,
       }
     : remoteResolver;
+
+  // Returning to the same text after an edit still starts a fresh pause.
+  const edit = useMemo(() => ({ recipient, chainId }), [recipient, chainId]);
+  const [settledEdit, setSettledEdit] = useState<typeof edit>();
+  useEffect(() => {
+    if (!debounceErrors || !edit.recipient) return;
+    const timer = setTimeout(() => setSettledEdit(edit), RECIPIENT_ERROR_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [debounceErrors, edit]);
+
   const cachedRecipientAvatar = useCachedAvatarSrc(resolver.avatar);
   const recipientKind = useRecipientAddressKind(
     !deferContractCheck && resolver.isValid && !resolver.isResolving
@@ -222,6 +236,7 @@ export function useTransferRecipient({
     isXns: interoperable.isXns,
     interoperableName: interoperable.parsed,
     recipient,
+    isTyping: debounceErrors && !!recipient && edit !== settledEdit,
     setRecipient: (value: string) => setRecipient(value.trim()),
     ...resolver,
     cachedRecipientAvatar,

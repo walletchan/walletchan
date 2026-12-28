@@ -110,7 +110,7 @@ function getSupportedSuffix(name: string): NameServiceSuffix | null {
   return SUPPORTED_SUFFIXES.find((suffix) => lower.endsWith(suffix)) ?? null;
 }
 
-function normalizeName(
+export function normalizeWeiName(
   name: string,
   defaultSuffix: NameServiceSuffix = ".wei"
 ): { fullName: string; suffix: NameServiceSuffix } | null {
@@ -163,7 +163,7 @@ export async function resolve(
   name: string,
   defaultSuffix: NameServiceSuffix = ".wei"
 ): Promise<string | null> {
-  const normalized = normalizeName(name, defaultSuffix);
+  const normalized = normalizeWeiName(name, defaultSuffix);
   if (!normalized) return null;
 
   try {
