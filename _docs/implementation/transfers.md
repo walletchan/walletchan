@@ -78,10 +78,9 @@ identity so the Address book can skip reverse resolution and batch only its
 avatar lookup.
 
 Address book enrichment uses the shared six-hour identity cache. Cache misses
-are reverse-resolved in Multicall3 batches per chain across ENS, Basenames,
-WNS/GNS, and MegaNames; winning-name avatar records are then fetched in batched
-contract reads where the service supports them. The contact label remains the
-primary text, the public primary name replaces the truncated secondary address,
+use the shared [account name priority](./identity.md#resolution-priority) and
+per-account Multicalls. Only the verified name supplies an avatar when supported.
+The contact label remains the primary text, the public primary name replaces the truncated secondary address,
 and a safely rasterized cached avatar replaces the blockie when available.
 Address Book and Send consume the same `useAddressContactIdentities` projection
 and `AddressContactAvatar` renderer, which keeps public-name text, safe avatars,

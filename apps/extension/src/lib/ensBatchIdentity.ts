@@ -20,6 +20,7 @@ import {
   isNameForAddress,
   getL2EnsName,
 } from "@/lib/ensUtils";
+import { isXnsName, resolveXnsAddress, xnsRegistry } from "@/lib/xnsResolution";
 import { GWEI_CONTRACT, WEI_CONTRACT } from "@/utils/wei";
 import { MEGA_NAMES_CONTRACT, megaNamesAbi } from "@/utils/mega";
 
@@ -86,11 +87,6 @@ function stringResult(results: readonly BatchResult[], index: number): string | 
   return typeof result === "string" && result.length > 0 ? result : null;
 }
 
-function ensReverseName(results: readonly BatchResult[], index: number): string | null {
-  const result = successfulResult(results, index);
-  return Array.isArray(result) ? sanitizeResolvedName(result[0]) : null;
-}
-
 function normalizedEnsAvatarCall(name: string) {
   const normalizedName = normalize(name);
   return {
@@ -123,25 +119,28 @@ function decodeEnsAvatarRecord(value: unknown): string | null {
   }
 }
 
-async function resolvePrimaryNames(
-  addresses: Address[],
-  knownNames: ReadonlyMap<string, string>,
+async function resolvePrimaryName(
+  address: Address,
+  hint: string | undefined,
   chainId: number,
-): Promise<Map<string, string | null>> {
-  const names = new Map<string, string | null>();
-  const unresolved = addresses.filter((address) => {
-    const known = sanitizeResolvedName(knownNames.get(address.toLowerCase()));
-    if (known) names.set(address.toLowerCase(), known);
-    return !known;
-  });
-  if (unresolved.length === 0) return names;
+  isNeeded: () => boolean,
+): Promise<string | null> {
+  async function verify(candidate: string | null | undefined) {
+    if (!isNeeded()) throw new Error("Identity lookup cancelled");
+    const name = sanitizeResolvedName(candidate);
+    if (!name || name.includes("@")) return null;
+    return await isNameForAddress(name, address, chainId) ? name : null;
+  }
+
+  const known = await verify(hint);
+  if (known) return known;
 
   const [mainnetClient, baseClient, megaClient] = await Promise.all([
     getMainnetNameServiceClient(),
     getBaseNameServiceClient(),
     getMegaNameServiceClient(),
   ]);
-  const mainnetCalls = unresolved.flatMap((address) => [
+  const mainnetCalls = [
     {
       address: ENS_UNIVERSAL_RESOLVER_ADDRESS,
       abi: ENS_REVERSE_ABI,
@@ -150,19 +149,21 @@ async function resolvePrimaryNames(
     },
     { address: WEI_CONTRACT as Address, abi: REVERSE_RESOLVER_ABI, functionName: "reverseResolve" as const, args: [address] as const },
     { address: GWEI_CONTRACT as Address, abi: REVERSE_RESOLVER_ABI, functionName: "reverseResolve" as const, args: [address] as const },
-  ]);
-  const baseCalls = unresolved.map((address) => ({
+    // Only Ethereum profiles include XNS. Keep network-specific lookups pinned.
+    ...(chainId === 1 ? [{ ...xnsRegistry, functionName: "getName" as const, args: [address] as const }] : []),
+  ];
+  const baseCalls = [{
     address: BASENAME_L2_RESOLVER_ADDRESS,
     abi: L2ResolverAbi,
     functionName: "name" as const,
     args: [convertReverseNodeToBytes(address, 8453)] as const,
-  }));
-  const megaCalls = unresolved.map((address) => ({
+  }];
+  const megaCalls = [{
     address: MEGA_NAMES_CONTRACT,
     abi: megaNamesAbi,
     functionName: "getName" as const,
     args: [address] as const,
-  }));
+  }];
 
   const [mainnetResults, baseResults, megaResults] = await Promise.all([
     mainnetClient.multicall({ contracts: mainnetCalls, allowFailure: true, multicallAddress: MULTICALL3_ADDRESS }).catch(() => []),
@@ -170,25 +171,22 @@ async function resolvePrimaryNames(
     megaClient.multicall({ contracts: megaCalls, allowFailure: true, multicallAddress: MULTICALL3_ADDRESS }).catch(() => []),
   ]) as [BatchResult[], BatchResult[], BatchResult[]];
 
-  const l2Names = new Map<string, string | null>();
-  const missingEns = unresolved.filter((_, index) => !ensReverseName(mainnetResults, index * 3));
-  for (let offset = 0; offset < missingEns.length; offset += 4) {
-    await Promise.all(missingEns.slice(offset, offset + 4).map(async (address) => {
-      l2Names.set(address.toLowerCase(), await getL2EnsName(address, chainId));
-    }));
-  }
+  // Verify in priority order. A stale record must not hide a later match.
+  const ens = successfulResult(mainnetResults, 0);
+  const primary = await verify(Array.isArray(ens) ? ens[0] : null)
+    ?? await getL2EnsName(address, chainId) // Already forward-verified by the registrar helper.
+    ?? await verify(stringResult(baseResults, 0))
+    ?? await verify(stringResult(mainnetResults, 1)) // WNS
+    ?? await verify(stringResult(mainnetResults, 2)); // GNS
+  if (primary) return primary;
 
-  unresolved.forEach((address, index) => {
-    const mainnetOffset = index * 3;
-    const name = ensReverseName(mainnetResults, mainnetOffset)
-      || l2Names.get(address.toLowerCase())
-      || sanitizeResolvedName(stringResult(baseResults, index))
-      || sanitizeResolvedName(stringResult(mainnetResults, mainnetOffset + 1))
-      || sanitizeResolvedName(stringResult(mainnetResults, mainnetOffset + 2))
-      || sanitizeResolvedName(stringResult(megaResults, index));
-    names.set(address.toLowerCase(), name);
-  });
-  return names;
+  const xns = stringResult(mainnetResults, 3);
+  if (xns && isNeeded()) {
+    // Validate the raw registry spelling before any normalization or avatar lookup.
+    const resolved = await resolveXnsAddress(xns).catch(() => null);
+    if (resolved?.toLowerCase() === address.toLowerCase()) return xns;
+  }
+  return verify(stringResult(megaResults, 0));
 }
 
 async function resolveAvatars(names: Map<string, string | null>): Promise<Map<string, string | null>> {
@@ -255,13 +253,11 @@ export async function resolveEnsIdentityForAccount(
   isNeeded: () => boolean = () => true,
 ): Promise<BatchEnsIdentity> {
   const key = address.toLowerCase();
-  const names = await resolvePrimaryNames([address], knownNames, chainId);
-  const candidate = names.get(key);
-  if (candidate && !await isNameForAddress(candidate, address, chainId)) names.set(key, null);
-  const name = names.get(key) ?? null;
+  const name = await resolvePrimaryName(address, knownNames.get(key), chainId, isNeeded);
   if (!isNeeded()) throw new Error("Identity lookup cancelled");
   onName?.({ name, avatar: null });
-  const avatars = await resolveAvatars(names);
+  if (!name || isXnsName(name)) return { name, avatar: null };
+  const avatars = await resolveAvatars(new Map([[key, name]]));
   return { name, avatar: avatars.get(key) ?? null };
 }
 

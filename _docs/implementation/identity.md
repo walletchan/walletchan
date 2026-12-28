@@ -1,8 +1,8 @@
 # Names and avatars
 
-## ENS/Basename/WNS/GNS/Mega Identity Resolution
+## Account identity resolution
 
-Account identity surfaces resolve ENS names, Basenames, WNS `.wei` names, GNS `.gwei` names, MegaNames `.mega` names, and avatars on demand. Results, including misses, are cached in `chrome.storage.local` for 6 hours.
+Account surfaces resolve names and avatars on demand. Results, including misses, are cached in `chrome.storage.local` for 6 hours.
 
 ### Network-qualified resolution
 
@@ -27,8 +27,7 @@ onboarding, and the address book retain Ethereum mainnet profile resolution
 when no network is supplied, preserving existing primary names. Explicit chain 0
 still selects the new default EVM record; it is not the default API argument.
 Account profiles never supply a fallback for an explicitly network-bound lookup.
-Every displayed reverse-name candidate (including Basename/WNS/GNS/Mega fallbacks
-and contact name hints) must forward-resolve to the same address in that scope.
+Every reverse name and contact name hint must forward-resolve to the same address in that scope before display.
 The shared address pill requires an explicit chain ID from its caller.
 
 The existing `ensIdentityCache` storage key now holds entries keyed by
@@ -38,16 +37,22 @@ Transaction history snapshots add `counterpartyEnsChainId`; old unqualified ENS
 labels are not used as verified history labels. User-authored contact/account
 labels remain fixed labels for their stored addresses, not payment resolution.
 
-### XNS on Send
+### XNS profiles and recipients
 
-Only Send opts into XNS forward resolution. Before parsing ERC-7828,
+For Ethereum profiles (chain ID 1), the account resolver includes the XNS
+registry's `getName(address)` in the existing mainnet Multicall. It checks the
+raw name against the XNS syntax and verifies it with `getAddress(string)`.
+Chain 0 and other network-specific lookups skip XNS. The standalone reverse
+resolver used for pasted addresses in Send remains unchanged.
+
+Before parsing ERC-7828,
 `useInteroperableRecipient` checks for two lowercase XNS labels separated by
 `@`. Each label contains 1–20 ASCII letters or digits with optional single
 internal hyphens. `lib/xnsResolution.ts` calls `getAddress(string)` with the
 full name through the configured Ethereum mainnet client. The namespace in
 `alice@eth` leaves the selected network unchanged. Missing records and RPC
 errors block review. Input and network changes invalidate pending results.
-XNS skips ENS normalization, avatars, history and reverse lookups.
+XNS recipients skip ENS normalization, avatars and ENS history.
 
 ### ERC-7828 on Send
 
@@ -100,10 +105,11 @@ written to `/tmp/walletchan-erc7828-qa`.
 
 ### Resolution Priority
 
-ENS (for the requested network, resolved through Ethereum mainnet) takes precedence over Basename (Base L2), which takes precedence over WNS (Wei Name Service), then GNS (Gwei Name Service), then MegaNames (MegaETH):
-
-1. **Name**: ENS name > Basename > WNS `.wei` name > GNS `.gwei` name > MegaNames `.mega` name > truncated address
-2. **Avatar**: ENS avatar (when ENS name exists) > Basename avatar (when only Basename exists) > GNS avatar text record (when only a GNS name exists) > Mega avatar (when only Mega name exists) > BankrAvatar (Bankr accounts) > BlockieAvatar (wallet-account fallback only). WNS names have no avatar support.
+Automatic account lookup and **Refresh onchain names** select the first verified
+name in this order — ENS → Basename → WNS (`.wei`) → GNS (`.gwei`) → XNS
+(`label@namespace`) → MegaNames (`.mega`). Missing, invalid or mismatched
+records fall through to the next service. Only the winning name can supply
+an avatar. WNS and XNS have no avatar lookup.
 
 Cache misses and manual refreshes use the background-owned `account-identity`
 port and `chrome/identity/resolutionQueue.ts`. The exact wallet-UI sender check
@@ -133,11 +139,7 @@ leave the balance area blank. These changes prevent explicit
 cross-account request bundling; the same provider can still correlate separate
 requests by timing or IP address.
 
- If ENS name exists, ENS avatar is
-fetched; Basename avatar is only fetched when no ENS name is found; GNS and Mega
-avatars are fetched through their `text(tokenId, "avatar")` records when their
-names win resolution priority. WNS names have no avatar support. Shared request
-address pills prioritize the local contact label, then a matching WalletChan
+Shared request address pills prioritize the local contact label, then a matching WalletChan
 account's `displayName`, then the cached resolved name, then the caller's
 contract/address label. Resolved avatars are available for wallet and external
 addresses; Bankr/blockie fallbacks are restricted to addresses present in the
@@ -175,8 +177,8 @@ AccountSwitcher / account and recipient pickers
   authorize payment-address resolution.
 - **Schema**: `Record<chainId:lowercaseAddress, { name, avatar, resolvedAt, needsAvatar?, reverseVersion? }>`
 - **Forward-name hint**: Add contact may write `needsAvatar: true`; the next
-  lookup forward-verifies that name and then fetches its avatar before clearing the flag.
-- **Manual refresh**: "Refresh ENS Data" button in Account Settings forces re-resolution (ignores cache)
+  lookup verifies it before fetching its avatar. A failed check triggers reverse lookup.
+- **Manual refresh**: **Refresh onchain names** in Account settings skips the cache, including partial contact hints.
 
 ### Remote Image Sanitization
 
@@ -228,7 +230,7 @@ uses an inert pixel until `avatarImageCache.ts` has produced a safe raster.
 
 ### RPC Configuration
 
-`ensUtils.ts` reads user-configured RPCs from `chrome.storage.sync` (`networksInfo`), falling back to `DEFAULT_NETWORKS` defaults. This ensures ENS, WNS/GNS, and MegaNames resolution uses the same RPC endpoints configured in Settings → Chains. MegaNames uses the user's MegaETH RPC (chain 4326, default `https://mainnet.megaeth.com/rpc`). WNS/GNS resolution uses the user's Ethereum mainnet RPC and the service contracts configured in `src/utils/wei.ts`.
+`ensUtils.ts` reads user-configured RPCs from `chrome.storage.sync` (`networksInfo`), falling back to `DEFAULT_NETWORKS` defaults. This ensures ENS, WNS/GNS, XNS and MegaNames resolution uses the same RPC endpoints configured in Settings → Chains. MegaNames uses the user's MegaETH RPC (chain 4326, default `https://mainnet.megaeth.com/rpc`). WNS/GNS resolution uses the user's Ethereum mainnet RPC and the service contracts configured in `src/utils/wei.ts`.
 
 ### Files
 
@@ -236,12 +238,13 @@ uses an inert pixel until `avatarImageCache.ts` has produced a safe raster.
 | ----------------------------------------- | --------------------------------------------------------------------------- |
 | `src/lib/ensUtils.ts`                     | ENS/Basename/WNS/GNS/Mega name + avatar resolution, `resolveEnsIdentity()`  |
 | `src/lib/ensBatchIdentity.ts`             | Per-chain Multicall3 reverse-name and avatar-record resolution              |
+| `src/lib/xnsResolution.ts`                | XNS registry, name validation and forward checks                              |
 | `src/lib/ensIdentityCache.ts`             | Cache read/write, worker subscription, and forward-name hint seeding              |
 | `src/utils/wei.ts`                        | Wei/Gwei Name Service SDK — forward/reverse `.wei` and `.gwei` resolution   |
 | `src/utils/mega.ts`                       | MegaNames utility — ABI, constants, `isMega()` for `.mega` resolution       |
 | `src/hooks/useEnsIdentities.ts`           | React hook: loads cache, resolves stale entries, exposes `refreshAddress()` |
 | `src/components/AccountSwitcher.tsx`      | Integrates hook, renders ENS avatars/names/tags                             |
-| `src/components/AccountSettingsModal.tsx` | "Refresh ENS Data" button                                                   |
+| `src/components/AccountSettings.tsx`      | Refresh onchain names                                                       |
 
 ### ENS L2 reverse lookup resilience
 
