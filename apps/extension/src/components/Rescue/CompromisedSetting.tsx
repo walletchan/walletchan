@@ -8,11 +8,13 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogOverlay,
+  Box,
   Button,
   Text,
 } from "@chakra-ui/react";
 import type { Account } from "@/chrome/types";
 import { ListItem, ListItemContent, ListItemDescription, ListItemMedia, ListItemTitle } from "@/components/ui";
+import { RescueDiagram } from "./RescueDiagram";
 
 export function CompromisedSetting({ account, identity, updated }: {
   account: Account;
@@ -84,6 +86,11 @@ export function CompromisedSetting({ account, identity, updated }: {
                 ? "Only remove the flag if it was a mistake. Anyone with the key still has access."
                 : "Transactions use a separate gas payer and your Rescue settings. You can still sign messages."}
             </Text>
+            {!removing && (
+              <Box mt={4} mx={-1.5}>
+                <RescueDiagram />
+              </Box>
+            )}
             {error && <Text role="alert" mt={3} fontSize="sm" color="status.error.emphasis">{error}</Text>}
           </AlertDialogBody>
           <AlertDialogFooter gap={2} px={4}>
