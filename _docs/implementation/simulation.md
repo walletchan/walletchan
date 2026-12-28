@@ -41,10 +41,17 @@ block with final allowance reads appended. A verified ERC-20 row is emitted
 only when the final allowance exceeds pre-state. A verified Permit2 row is
 emitted only when the effective live amount increases or the same live amount
 receives a later expiry. Consequently an approval fully spent, expired,
-reduced, or revoked later in the same batch is omitted. If `eth_simulateV1`,
-pre-state, final readback, or exact Safe envelope verification is unavailable,
-a nonzero locally/event-discovered grant remains visible only as
-`unverified`; the UI states that the remaining allowance could not be checked.
+reduced, or revoked later in the same batch is omitted.
+
+If the first `eth_simulateV1` pass is unavailable, a single transaction or
+atomic batch can still check locally discovered ERC-20 grants. One pinned
+`eth_call` reads allowances before and after replaying the ordered calls
+through the isolated owner simulator. Only a successful replay with both
+reads for a pair can verify or suppress its warning. Runtime discovery
+remains incomplete because this fallback cannot see additional event-only
+grants. Permit2, separate transactions, Safe previews, owner self-calls and
+incomplete call sequences retain unverified grants on this path.
+Missing readbacks or a failed second pass also keep unverified warnings.
 An exact outer Safe revert suppresses all permission rows, while an unavailable
 outer pass downgrades underlying-call rows to unverified.
 

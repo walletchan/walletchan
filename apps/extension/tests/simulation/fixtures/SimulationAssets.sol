@@ -31,6 +31,16 @@ contract Fixture1155 {
 }
 
 contract Fixture20 {
+    mapping(address => mapping(address => uint256)) public allowance;
+    function approve(address spender, uint256 amount) external returns (bool) {
+        allowance[msg.sender][spender] = amount;
+        return true;
+    }
+    function transferFrom(address from, address to, uint256 amount) external returns (bool) {
+        allowance[from][msg.sender] -= amount;
+        delta[from] -= int256(amount); delta[to] += int256(amount);
+        emit Transfer(from, to, amount); return true;
+    }
     mapping(address => int256) private delta;
     event Transfer(address indexed from, address indexed to, uint256 amount);
     function name() external pure returns (string memory) { return "Fixture20"; }
@@ -58,6 +68,9 @@ contract Fixture721 {
 }
 
 contract FixtureRouter {
+    function spend(address token, uint256 amount) external {
+        Fixture20(token).transferFrom(msg.sender, address(this), amount);
+    }
     function nested(address token, address peer) external {
         Fixture1155(token).safeTransferFrom(msg.sender, peer, 7, 3, "");
     }

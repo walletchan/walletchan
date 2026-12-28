@@ -43,8 +43,9 @@ simulation modules:
 - `residualApprovalProjection.ts` releases only final nonzero ERC-20
   allowances with complete pre/final reads.
 - `approvalSimulation.ts` coordinates the two-pass, block-pinned explicit
-  approval simulation and produces explicitly unverified calldata fallback rows when
-  `eth_simulateV1` or final readback is unavailable. Only Permit2 expiry needs the pinned timestamp.
+  approval simulation. Only Permit2 expiry needs the pinned timestamp.
+- `approvalFallback.ts` reuses the isolated allowance simulator for known
+  ERC-20 grants when the first `eth_simulateV1` pass is unavailable.
 - `approvalAttachment.ts` applies the shared projection to single and atomic
   asset results, including authoritative-revert suppression.
 - `approvalMetadata.ts` enriches permission rows with bounded token and spender
@@ -124,8 +125,11 @@ not merely calldata or the presence of an event:
    Permit2 rows survive only for an effective amount increase or a live expiry
    extension. Grants fully spent, expired, reduced, or revoked in the same
    batch are omitted.
-4. If the second pass or a state read is unavailable, nonzero grant intents
-   remain visible as `unverified`; they are never presented as final state.
+4. If the first pass is unavailable, eligible single and atomic reviews can
+   still verify known ERC-20 pairs in one pinned `eth_call`. Runtime discovery
+   remains incomplete. Unsupported grants, failed replays and missing reads
+   keep their `unverified` warnings. A failed second pass keeps the existing
+   warning for grants discovered by either source.
 
 Residual approval warnings run as a separate late projection so their optional
 trace work never delays the primary asset-change result:

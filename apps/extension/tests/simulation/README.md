@@ -1,5 +1,7 @@
 # Transaction simulation tests
 
+- `approvalFallback.test.ts` checks exact pinned replay, incomplete discovery,
+  mixed ERC-20/Permit2 pairs, unsafe calls and unavailable readbacks.
 - `approvalRpcReads.test.ts` checks pinned allowance reads and Permit2 timestamp requirements.
 - `rpcCallValues.test.ts` checks hex quantity encoding in gas and permission simulations.
 - `ethSimulateLogs.test.ts` freezes pure status/transfer-log classification,
@@ -12,7 +14,8 @@
 - `erc1155Simulation.integration.test.ts` uses the shipped simulator on Anvil
   with local Solidity fixtures. Run with `WALLETCHAN_TEST_ANVIL=1` and Anvil/Forge
   on PATH; it tests single/batch/nested sends, mixed ERC-20/ERC-721/native results,
-  receives, reverts/round trips, unsigned signer previews and callTracer fallback.
+  receives, reverts/round trips, unsigned signer previews, callTracer fallback
+  and router allowance consumption with and without atomic execution.
 - `approvalIntents.test.ts` freezes bounded direct, Permit2, canonical
   Multicall3, and Safe MultiSend discovery plus opaque/delegatecall fallback,
   including legacy increaseApproval/decreaseApproval grant/reduction semantics.

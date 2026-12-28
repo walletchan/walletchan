@@ -72,7 +72,10 @@ export async function simulateAssetChanges(
     [{ to: tx.to, data: tx.data, value: tx.value }],
     accountAddress,
     tx.chainId,
-    options.includeApprovals !== false,
+    {
+      includeApprovals: options.includeApprovals,
+      allowAtomicFallback: tx.from?.toLowerCase() === accountAddress.toLowerCase(),
+    },
   );
   const attachApprovals = (result: SimulationResult) =>
     attachApprovalProjection(result, approvalPromise);

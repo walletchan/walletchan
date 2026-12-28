@@ -10,11 +10,12 @@ export function createApprovalProjectionPromise(
   calls: ApprovalSimulationCall[],
   ownerAddress: string,
   chainId: number,
-  includeApprovals = true,
+  options: { includeApprovals?: boolean; allowAtomicFallback: boolean },
 ): Promise<ApprovalProjection> {
-  return includeApprovals
+  return options.includeApprovals !== false
     ? simulateApprovalChanges(calls, ownerAddress, chainId, undefined, {
         includeResidualApprovals: false,
+        allowAtomicFallback: options.allowAtomicFallback,
       })
     : Promise.resolve({
         ...withoutApprovalChanges(false),

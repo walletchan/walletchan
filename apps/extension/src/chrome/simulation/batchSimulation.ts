@@ -59,7 +59,13 @@ export async function simulateBatchAssetChanges(
     validCalls,
     fromAddress,
     chainId,
-    options.includeApprovals !== false,
+    {
+      includeApprovals: options.includeApprovals,
+      // Safe direct-call previews and dropped deployment calls do not
+      // reproduce the exact reviewed execution under the owner override.
+      allowAtomicFallback: validCalls.length === calls.length &&
+        (options.candidateDiscovery ?? "erc7821") === "erc7821",
+    },
   );
   const attachApprovals = (result: SimulationResult) =>
     attachApprovalProjection(result, approvalPromise);

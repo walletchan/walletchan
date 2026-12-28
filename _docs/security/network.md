@@ -219,10 +219,13 @@ owner/token/spender pairs at 64 and recognized nested decoding at 128 calls
 across four levels. It accepts only exact ERC-20/Permit2 event topics from
 successful simulated calls, binds the event owner to the reviewed account and
 Permit2 events to the canonical emitter, then requires block-pinned pre/final
-allowance reads before claiming verification. Same-batch consumption,
-revocation, reduction, expiry, and exact outer Safe reverts remove the row;
-missing RPC/readback or unavailable Safe-envelope proof can produce only an
-explicitly unverified warning. This path uses configured bounded RPC transport,
+allowance reads before claiming verification. Without initial runtime logs,
+the isolated owner simulator can verify known ERC-20 grants only for a
+matching single or atomic sequence with no owner self-call. Every call and
+both reads for the pair must succeed. Runtime discovery stays incomplete.
+Same-batch consumption, revocation, reduction, expiry and exact outer Safe
+reverts remove the row. Missing readbacks or unavailable Safe-envelope proof
+can produce only an explicitly unverified warning. This path uses configured bounded RPC transport,
 never debug tracing, retry state overrides, signing, submission, or storage.
 Residual-approval projection runs later through the trusted wallet-UI route so
 the primary asset preview never waits on it. At one pinned block it starts the
