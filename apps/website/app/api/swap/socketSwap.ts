@@ -81,9 +81,7 @@ export async function fetchSocketSwap(request: SwapRequest) {
         !Number.isSafeInteger(reviewExpiresAt) || reviewExpiresAt <= Date.now() + minReviewMs) continue;
 
     if (!same(output?.token?.address, buyToken) || String(output.token.chainId) !== chainId ||
-        !uint(output.amount) || !uint(output.minAmountOut) || BigInt(output.minAmountOut) === 0n ||
-        BigInt(output.minAmountOut) > BigInt(output.amount) ||
-        BigInt(output.minAmountOut) < BigInt(output.amount) * BigInt(10000 - slippageBps) / 10000n) continue;
+        !uint(output.amount) || !uint(output.minAmountOut)) continue;
 
     if (!uint(gasLimit) || BigInt(gasLimit) === 0n ||
         !uint(gas.gasPrice) || !uint(gas.estimatedFee)) continue;
@@ -98,6 +96,18 @@ export async function fetchSocketSwap(request: SwapRequest) {
     if (charge ? !same(fee?.feeTakerAddress, feeRecipient) || String(fee.feeBps) !== feeBps ||
         !uint(fee.feeAmount) || (!same(fee.feeToken?.address, sellToken) && !same(fee.feeToken?.address, buyToken))
         : fee && fee.feeAmount !== "0") continue;
+
+    // Socket applies slippage before subtracting a fixed output fee. Bound
+    // that fee by the requested rate before using it to validate the minimum.
+    const net = BigInt(output.amount);
+    const minimum = BigInt(output.minAmountOut);
+    const outputFee = charge && same(fee.feeToken.address, buyToken) ? BigInt(fee.feeAmount) : 0n;
+    const gross = net + outputFee;
+    if (gross > maxUint256 || outputFee > gross * BigInt(feeBps) / 10000n) continue;
+    // Recipient-directed clients (Gas Tank) independently require a net floor.
+    const adjustment = request.recipient ? 0n : outputFee;
+    const floor = (net + adjustment) * BigInt(10000 - slippageBps) / 10000n - adjustment;
+    if (minimum === 0n || minimum > net || minimum < floor) continue;
 
     const spender = approval?.spenderAddress;
     const source = details.dexDetails.protocol?.displayName;

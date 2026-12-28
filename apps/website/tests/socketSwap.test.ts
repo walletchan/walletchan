@@ -78,6 +78,70 @@ test("Socket prices and firm swaps preserve tier, recipient, minimum, gas and ex
   }
 });
 
+test("Base ETH to USDC accepts Socket's gross slippage floor minus the output fee, never less", async t => {
+  const { handleSwap } = await import("../app/api/swap/handleSwap");
+  const baseUsdc = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+  const sellAmount = "50000000000000000";
+  const params = new URLSearchParams({
+    chainId: "8453", taker: user, sellToken: native, buyToken: baseUsdc, sellAmount, slippageBps: "100",
+  });
+  const payload = fixture(native, baseUsdc);
+  const { result } = payload;
+  result.originChainId = result.destinationChainId = 8453;
+  result.receiverAddress = user;
+  result.input.amount = sellAmount;
+  const route = result.routes[0];
+  Object.assign(route.txData.object, { chainId: 8453, value: sellAmount });
+  route.output.token.chainId = 8453;
+  route.output.amount = "99600000";
+  route.output.minAmountOut = "98600000";
+  const fee = route.routeDetails.feeDetails;
+  fee.feeToken.address = baseUsdc.toLowerCase();
+  const calls: URL[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    if (url === process.env.BASE_RPC_URL) return Response.json({ result: "0x" + "0".repeat(64) });
+    const upstream = new URL(url);
+    calls.push(upstream);
+    return Response.json(upstream.host === "socket.invalid" ? payload : { buyAmount: "123" });
+  });
+  const fetchSwap = async (endpoint: "price" | "quote") => {
+    calls.length = 0;
+    return (await handleSwap(new NextRequest("http://localhost/?" + params), endpoint)).json();
+  };
+  for (const endpoint of ["price", "quote"] as const) {
+    const data = await fetchSwap(endpoint);
+    assert.equal(data.routeSource, "socket");
+    assert.equal(data.buyAmount, "99600000");
+    assert.equal(data.minBuyAmount, "98600000");
+    assert.equal(data.fees.integratorFee.amount, "400000");
+    assert.equal(data.fees.integratorFee.token, baseUsdc.toLowerCase());
+    assert.equal(data.fees.zeroExFee, undefined);
+    assert.equal(data.transaction?.value, endpoint === "quote" ? sellAmount : undefined);
+    assert.deepEqual(calls.map(url => url.host), ["socket.invalid"]);
+    assert.equal(calls[0].searchParams.get("slippage"), "1");
+  }
+  const expectFallback = async () => {
+    assert.equal((await fetchSwap("quote")).buyAmount, "123");
+    assert.deepEqual(calls.map(url => url.host), ["socket.invalid", "api.0x.org"]);
+  };
+  route.output.minAmountOut = "98599999";
+  await expectFallback();
+  fee.feeAmount = "500000";
+  await expectFallback(); // An inflated fee must not lower the accepted minimum.
+  fee.feeAmount = "400000";
+  route.output.minAmountOut = "98600000";
+  params.set("recipient", user);
+  await expectFallback(); // Released Gas Tank clients enforce a net-output floor.
+  params.delete("recipient");
+  // Fractional micro-USDC rounds down at both the fee and slippage steps.
+  route.output.amount = "15680158";
+  route.output.minAmountOut = "15522726";
+  fee.feeAmount = "62972";
+  assert.equal((await fetchSwap("quote")).minBuyAmount, "15522726");
+  fee.feeToken.address = native;
+  await expectFallback(); // An input fee cannot reduce the output floor.
+});
+
 test("native God Tier swap has no approval or fee", async t => {
   const { handleSwap } = await import("../app/api/swap/handleSwap");
   const calls: URL[] = [];
