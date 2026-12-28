@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { useTheme } from "@/theme";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
 import { AdaptiveBalance } from "./AdaptiveBalance";
 import { balanceSliderLabel } from "./balanceSlider";
@@ -145,6 +146,7 @@ export function BalanceSlider({
   /** Tiny balances step in indivisible units instead of snapping to percentages. */
   discretePercent?: (position: number) => number;
 }) {
+  const { tokens } = useTheme();
   const position = discretePercent ? discretePercent(sliderValue) : sliderValue;
   const valueText = balanceSliderLabel(position);
   const percent = Math.round(position);
@@ -172,7 +174,7 @@ export function BalanceSlider({
           <SliderFilledTrack bg="accent.highlight" />
           {!discretePercent && BALANCE_SLIDER_SNAP_POINTS.map((mark) => mark > 0 && mark < max && (
             <Box key={mark} position="absolute" left={mark * 100 / max + "%"} top={0}
-              w="2px" h="full" bg={mark <= sliderValue ? "surface.raised" : "fg.muted"} />
+              w="2px" h="full" bg={tokens.colorMode === "light" || mark <= sliderValue ? "surface.raised" : "fg.muted"} />
           ))}
         </SliderTrack>
         <SliderThumb boxSize="24px" boxShadow="none" bg="transparent" border="none" transition="none"

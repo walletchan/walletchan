@@ -58,6 +58,7 @@ export default function AccountPickerScreen({
   const { networksInfo } = useNetworks();
   const [query, setQuery] = useState("");
   const [reorderError, setReorderError] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const pickerRef = useRef<HTMLDivElement>(null);
   const activeAccountRowRef = useRef<HTMLElement | null>(null);
   const visibleAddresses = useVisibleIdentityAddresses(pickerRef);
@@ -90,9 +91,8 @@ export default function AccountPickerScreen({
 
   useEffect(() => {
     const focusFrame = requestAnimationFrame(() => {
-      pickerRef.current
-        ?.querySelector<HTMLElement>("[data-screen-heading]")
-        ?.focus();
+      const target = searchRef.current ?? pickerRef.current?.querySelector<HTMLElement>("[data-screen-heading]");
+      target?.focus({ preventScroll: true });
       activeAccountRowRef.current?.scrollIntoView({
         block: "start",
         inline: "nearest",
@@ -212,6 +212,7 @@ export default function AccountPickerScreen({
       )}
       controls={
         <FullScreenPickerSearch
+          ref={mode === "select" ? searchRef : undefined}
           label="Search accounts"
           hideLabel
           placeholder="Name, address, or wallet type"

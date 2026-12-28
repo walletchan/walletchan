@@ -67,6 +67,7 @@ export const bauhausTokens: ThemeTokens = {
       accentTint: "#FFF6D9",
     },
     fg: {
+      accentIcon: "#D18300",
       primary: TEXT_PRIMARY,
       secondary: TEXT_SECONDARY,
       muted: TEXT_TERTIARY,

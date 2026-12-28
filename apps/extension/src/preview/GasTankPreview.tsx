@@ -100,7 +100,7 @@ export function GasTankPreview({ scenario, onExit }: { scenario: string; onExit?
   }
   return <AppScreen>
     <AppHeader title={title} onBack={back} trailing={!showGuide && (isHome || page === "refill") && (
-      <Button variant="link" size="xs" color="accent.highlight" px={2} h="44px"
+      <Button variant="link" size="xs" color="accent.secondary" px={2} h="44px"
         onClick={() => go(page === "refill" ? "refill-guide" : "how-it-works")}>How it works?</Button>
     )} />
     <ScreenBody key={page} pt={3}>

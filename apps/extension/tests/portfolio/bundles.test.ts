@@ -102,7 +102,7 @@ test("cache paints first, successes are reused and only failures retry", async (
   const run = () =>
     refreshMembers(
       [a, b],
-      new Map([[b, cached]]),
+      new Map([[a, cached], [b, result(token(1, 3))]]),
       recent,
       new AbortController().signal,
       async (address) => {
@@ -114,13 +114,13 @@ test("cache paints first, successes are reused and only failures retry", async (
       0,
     );
   await run();
-  assert.equal(states[0].data.get(b), cached);
-  assert.equal(states.at(-1)?.data.get(a), live);
-  assert.equal(states.at(-1)?.data.get(b), cached);
-  assert.deepEqual(states.at(-1)?.failed, [b]);
-  await run();
-  assert.deepEqual(calls, [a, b, b]);
+  assert.equal(states[0].data.get(a), cached);
   assert.equal(states.at(-1)?.data.get(b), live);
+  assert.equal(states.at(-1)?.data.get(a), cached);
+  assert.deepEqual(states.at(-1)?.failed, [a]);
+  await run();
+  assert.deepEqual(calls, [b, a, a]);
+  assert.equal(states.at(-1)?.data.get(a), live);
 });
 
 test("abort discards late data and 429 stops the queue", async () => {

@@ -56,6 +56,13 @@ test("Midnight text hierarchy meets WCAG AA on core surfaces", () => {
   }
 });
 
+test("home action icons remain distinct against their circles in both themes", () => {
+  for (const { colors } of [bauhausTokens, midnightTokens]) {
+    assert.ok(contrast(colors.fg.accentIcon, colors.surface.raised) >= 3);
+    assert.ok(contrast(colors.accentFg.highlight, colors.accent.highlight) >= 3);
+  }
+});
+
 test("Midnight action foreground pairs meet WCAG AA", () => {
   const { colors } = midnightTokens;
   assert.ok(contrast(colors.accentFg.primary, colors.accent.primary) >= 4.5);

@@ -1,5 +1,7 @@
 import { PortfolioRequestError, type PortfolioResponse } from "@/chrome/portfolio/api";
 import { BUNDLE_TTL } from "@/chrome/portfolio/bundleCache";
+import { getDefiTotal, getWalletTokenTotal } from "@/components/tokenHoldingsUtils";
+import { hasRenderablePortfolioToken } from "../Holdings/transforms";
 
 // Shared by successive selections and retries in the same bundle tab.
 export function createBundleSession() {
@@ -30,10 +32,29 @@ export type RefreshAttempt = { force: boolean | readonly string[] };
 
 export interface Progress {
   data: Map<string, PortfolioResponse>;
+  subtotal: number;
   failed: string[];
   pending: number;
   fetchedAt?: number;
   refreshed?: boolean;
+}
+
+export function bundleBalance(progress: Progress, total: number, lastComplete?: number) {
+  if (progress.pending) return lastComplete ?? 0;
+  if (progress.failed.length) return lastComplete ?? total;
+  return total;
+}
+
+function memberTotal(portfolio: PortfolioResponse) {
+  return getWalletTokenTotal(portfolio.tokens.filter(hasRenderablePortfolioToken)) +
+    getDefiTotal(portfolio.defiPositions) + (portfolio.omittedTokenValueUsd ?? 0);
+}
+
+export function rankMembers(addresses: string[], data: ReadonlyMap<string, PortfolioResponse>) {
+  return addresses.map(address => {
+    const portfolio = data.get(address);
+    return { address, value: portfolio ? memberTotal(portfolio) : 0 };
+  }).sort((a, b) => b.value - a.value).map(member => member.address);
 }
 
 /** One serial queue per selected bundle. Reuse successful members on switch or retry. */
@@ -46,24 +67,33 @@ export async function refreshMembers(
   publish: (progress: Progress) => void,
   spacing?: number,
   force: RefreshAttempt["force"] = false,
+  refreshOrder?: readonly string[],
 ) {
   const { recent } = session;
   const data = new Map(cached);
   const failed: string[] = [];
   const timestamps = new Map<string, number>();
-  const queue = addresses.filter((address) => {
+  // The holdings list can show stale rows. Only count members ready for this pass.
+  let subtotal = 0;
+  const missing = addresses.filter((address) => {
     const hit = recent.get(address);
     if (!hit) return true;
     data.set(address, hit.data);
     timestamps.set(address, hit.timestamp);
     const age = Date.now() - hit.timestamp;
     const requested = typeof force === "boolean" ? force : force.includes(address);
-    return requested || age < 0 || age >= BUNDLE_TTL;
+    if (requested || age < 0 || age >= BUNDLE_TTL) return true;
+    subtotal += memberTotal(hit.data);
+    return false;
   });
+  // The ranking is only a hint. Always fetch each pending member exactly once.
+  const remaining = new Set(missing);
+  const queue = refreshOrder?.filter(address => remaining.delete(address)) ?? [];
+  queue.push(...rankMembers([...remaining], data));
   let pending = queue.length;
   let refreshed = false;
   const emit = () => publish({
-    data: new Map(data), failed: [...failed], pending, refreshed,
+    data: new Map(data), failed: [...failed], pending, refreshed, subtotal,
     fetchedAt: timestamps.size === addresses.length ? Math.min(...timestamps.values()) : undefined,
   });
   if (signal.aborted) return;
@@ -79,6 +109,7 @@ export async function refreshMembers(
     try {
       const result = await fetchOne(address);
       if (signal.aborted) return;
+      subtotal += memberTotal(result);
       data.set(address, result);
       recent.delete(address);
       const timestamp = Date.now();

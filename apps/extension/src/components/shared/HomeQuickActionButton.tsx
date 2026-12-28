@@ -89,23 +89,13 @@ export function HomeQuickActionButton({
         justifyContent="center"
         boxSize="40px"
         borderRadius={isWarmMidnight ? "md" : "full"}
-        bg={
-          emphasized
-            ? isWarmMidnight
-              ? "accent.highlight"
-              : "accent.primary"
-            : "surface.raised"
-        }
+        bg={emphasized ? "accent.highlight" : "surface.raised"}
         color={
           emphasized
-            ? isWarmMidnight
-              ? "accentFg.highlight"
-              : "accentFg.primary"
-            : isWarmMidnight && accentIcon
-              ? "accent.highlight"
-              : isWarmMidnight && mutedIcon
-                ? "fg.secondary"
-              : "fg.primary"
+            ? "accentFg.highlight"
+            : accentIcon
+              ? "fg.accentIcon"
+              : isWarmMidnight && mutedIcon ? "fg.secondary" : "fg.primary"
         }
         borderWidth={emphasized ? "0" : "1px"}
         borderColor="border.subtle"

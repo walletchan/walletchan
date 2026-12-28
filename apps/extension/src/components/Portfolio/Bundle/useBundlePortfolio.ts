@@ -9,18 +9,23 @@ import { useNetworks } from "@/contexts/NetworksContext";
 import { holdingsCacheKey } from "../Holdings/cache";
 import { useHoldingsChainKey } from "../Holdings/useHoldingsChainKey";
 import { aggregateBundle } from "./model";
-import { refreshMembers, type Progress, type BundleSession, type RefreshAttempt } from "./refresh";
+import { bundleBalance, rankMembers, refreshMembers, type Progress, type BundleSession, type RefreshAttempt } from "./refresh";
 
 export function useBundlePortfolio(bundle: Bundle, session: BundleSession, attempt: RefreshAttempt, refresh: (force?: RefreshAttempt["force"]) => void) {
   const { networksInfo } = useNetworks();
   const chainKey = useHoldingsChainKey();
   const [historyError, setHistoryError] = useState(false);
+  const [lastComplete, setLastComplete] = useState<number>();
   const [state, setState] = useState<Progress>({
     data: new Map(),
+    subtotal: 0,
     pending: bundle.addresses.length,
     failed: [],
   });
   const previous = useRef(state.data);
+  // A storage update should only affect the next pass, never restart this one.
+  const order = useRef(bundle.refreshOrder);
+  useEffect(() => { order.current = bundle.refreshOrder; }, [bundle.refreshOrder]);
   const members = bundle.addresses.join();
   const id = bundle.id;
   const model = useMemo(() => aggregateBundle(state.data), [state.data]);
@@ -67,6 +72,7 @@ export function useBundlePortfolio(bundle: Bundle, session: BundleSession, attem
         },
         undefined,
         attempt.force,
+        order.current,
       );
     };
     void load().catch(() => {
@@ -76,9 +82,14 @@ export function useBundlePortfolio(bundle: Bundle, session: BundleSession, attem
   }, [members, session, chainKey, networksInfo, attempt]);
 
   useEffect(() => {
-    if (state.pending || state.failed.length || !state.refreshed) return;
+    if (state.pending || state.failed.length) return;
+    // A manual refresh can finish before the next hourly history point is due.
+    setLastComplete(model.total);
+    const ranking = rankMembers(members.split(","), state.data);
+    order.current = ranking;
+    if (!state.refreshed) return;
     setHistoryError(false);
-    void updateBundles((items) => appendPoint(items, id, members, model.total, Date.now())).catch(() =>
+    void updateBundles((items) => appendPoint(items, id, members, model.total, Date.now(), ranking)).catch(() =>
       setHistoryError(true),
     );
   }, [state, model.total, members, id]);
@@ -98,5 +109,7 @@ export function useBundlePortfolio(bundle: Bundle, session: BundleSession, attem
       document.removeEventListener("visibilitychange", check);
     };
   }, [state, refresh]);
-  return { model, ...state, historyError };
+  const snapshot = lastComplete ?? bundle.history.at(-1)?.totalValueUsd;
+  const balance = bundleBalance(state, model.total, snapshot);
+  return { model, ...state, balance, historyError };
 }

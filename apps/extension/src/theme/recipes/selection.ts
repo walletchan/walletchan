@@ -192,6 +192,7 @@ export function buildSlider(t: ThemeTokens) {
     return {
       baseStyle: {
         track: {
+          bg: `color-mix(in srgb, ${t.colors.fg.muted} 70%, ${t.colors.surface.raised})`,
           borderRadius: t.radii.button,
         },
         filledTrack: {
