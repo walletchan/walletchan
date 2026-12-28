@@ -56,6 +56,7 @@ function TokenTransfer({
     fromAddress,
     chainId: catalog.selectedChainId,
     allowInteroperableNames: true,
+    debounceErrors: true,
   });
   const compromised = accounts.some(a => a.id === accountId && a.compromised);
   const preparation = useTransferPreparation({

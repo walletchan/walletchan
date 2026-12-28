@@ -83,7 +83,7 @@ export function RecipientSection({
   const inputAvatar = isNameInput && isValid && recipientState.avatar ? recipientState.cachedRecipientAvatar : null;
   const hasRecipientChoices = otherAccounts.length + recipientContacts.length > 0;
   const showSuggestions = isSuggestionsOpen && suggestions.length > 0;
-  const showError = !!recipient && !showSuggestions && !isResolving && !isValid && !networkMismatch;
+  const showError = !!recipient && !recipientState.isTyping && !showSuggestions && !isResolving && !isValid && !networkMismatch;
 
   useEffect(() => setActiveSuggestion(0), [recipient, suggestions.length]);
   useEffect(() => {
