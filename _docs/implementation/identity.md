@@ -111,6 +111,13 @@ name in this order — ENS → Basename → WNS (`.wei`) → GNS (`.gwei`) → X
 records fall through to the next service. Only the winning name can supply
 an avatar. WNS and XNS have no avatar lookup.
 
+Account lookup starts with Ethereum and Base reverse reads. ENS and Basename
+keep their gateway-aware forward checks. If neither verifies, the first
+Ethereum Multicall for verification computes WNS and GNS token IDs and checks
+any XNS address. A second resolves the nonzero IDs in order. XNS alone needs
+one direct read. A winning GNS name reuses its verified token ID for the avatar.
+The MegaNames reverse read runs only if all earlier services miss or fail.
+
 Cache misses and manual refreshes use the background-owned `account-identity`
 port and `chrome/identity/resolutionQueue.ts`. The exact wallet-UI sender check
 also applies to onboarding; page/content-script/browsing documents cannot use

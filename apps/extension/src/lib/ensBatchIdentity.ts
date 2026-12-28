@@ -2,6 +2,8 @@ import {
   decodeFunctionResult,
   encodeFunctionData,
   namehash,
+  parseAbi,
+  zeroAddress,
   toHex,
   type Address,
   type Hex,
@@ -14,27 +16,26 @@ import {
   convertReverseNodeToBytes,
   getBaseNameServiceClient,
   getMainnetNameServiceClient,
-  getMegaNameServiceClient,
+  getMegaName,
+  getNameAvatar,
   sanitizeResolvedName,
   ensCoinType,
   isNameForAddress,
   getL2EnsName,
 } from "@/lib/ensUtils";
 import { isXnsName, resolveXnsAddress, xnsRegistry } from "@/lib/xnsResolution";
-import { GWEI_CONTRACT, WEI_CONTRACT } from "@/utils/wei";
-import { MEGA_NAMES_CONTRACT, megaNamesAbi } from "@/utils/mega";
+import { GWEI_CONTRACT, WEI_CONTRACT, normalizeWeiName } from "@/utils/wei";
+import { isMega } from "@/utils/mega";
 
 const MULTICALL3_ADDRESS = "0xca11bde05977b3631167028862be2a173976ca11" as const;
 const ENS_UNIVERSAL_RESOLVER_ADDRESS = "0xeeeeeeee14d718c2b47d9923deab1335e144eeee" as const;
 const LOCAL_BATCH_GATEWAY_URL = "x-batch-gateway:true";
 
-const REVERSE_RESOLVER_ABI = [{
-  name: "reverseResolve",
-  type: "function",
-  stateMutability: "view",
-  inputs: [{ name: "addr", type: "address" }],
-  outputs: [{ name: "", type: "string" }],
-}] as const;
+const WEI_ABI = parseAbi([
+  "function reverseResolve(address addr) view returns (string)",
+  "function computeId(string fullName) view returns (uint256)",
+  "function resolve(uint256 tokenId) view returns (address)",
+]);
 
 const ENS_REVERSE_ABI = [{
   name: "reverseWithGateways",
@@ -119,12 +120,70 @@ function decodeEnsAvatarRecord(value: unknown): string | null {
   }
 }
 
+interface VerifiedName {
+  name: string;
+  gweiId?: bigint;
+}
+
+async function verifyRegistryNames(
+  client: Awaited<ReturnType<typeof getMainnetNameServiceClient>>,
+  address: Address,
+  reverse: readonly BatchResult[],
+  isNeeded: () => boolean,
+): Promise<VerifiedName | null> {
+  const candidates = [
+    { registry: WEI_CONTRACT, suffix: ".wei", name: stringResult(reverse, 1) },
+    { registry: GWEI_CONTRACT, suffix: ".gwei", name: stringResult(reverse, 2) },
+  ].flatMap(({ registry, suffix, name: raw }) => {
+    const name = sanitizeResolvedName(raw);
+    if (!name || name.includes("@") || !name.trim().toLowerCase().endsWith(suffix)) return [];
+    const normalized = normalizeWeiName(name);
+    return normalized ? [{ registry, name, fullName: normalized.fullName }] : [];
+  });
+  const rawXns = stringResult(reverse, 3);
+  const xns = rawXns && isXnsName(rawXns) ? rawXns : null;
+  if (!isNeeded()) throw new Error("Identity lookup cancelled");
+  if (!candidates.length) {
+    if (!xns) return null;
+    const resolved = await resolveXnsAddress(xns).catch(() => null);
+    return resolved?.toLowerCase() === address.toLowerCase() ? { name: xns } : null;
+  }
+
+  // XNS can resolve immediately. WNS and GNS need their token IDs first.
+  const first = await client.multicall({
+    multicallAddress: MULTICALL3_ADDRESS, allowFailure: true,
+    contracts: [
+      ...candidates.map(({ registry, fullName }) => ({
+        address: registry, abi: WEI_ABI, functionName: "computeId" as const, args: [fullName] as const,
+      })),
+      ...(xns ? [{ ...xnsRegistry, functionName: "getAddress" as const, args: [xns] as const }] : []),
+    ],
+  }).catch(() => []);
+  const tokens = candidates.flatMap((candidate, index) => {
+    const id = successfulResult(first, index);
+    return typeof id === "bigint" && id !== 0n ? [{ ...candidate, id }] : [];
+  });
+  if (!isNeeded()) throw new Error("Identity lookup cancelled");
+  const resolved = tokens.length ? await client.multicall({
+    multicallAddress: MULTICALL3_ADDRESS, allowFailure: true,
+    contracts: tokens.map(({ registry, id }) => ({
+      address: registry, abi: WEI_ABI, functionName: "resolve" as const, args: [id] as const,
+    })),
+  }).catch(() => []) : [];
+
+  // A failed subcall must not shift the association between name, registry and ID.
+  const matches = (value: string | null) => value && value !== zeroAddress && value.toLowerCase() === address.toLowerCase();
+  const winner = tokens.find((_, index) => matches(stringResult(resolved, index)));
+  if (winner) return { name: winner.name, gweiId: winner.registry === GWEI_CONTRACT ? winner.id : undefined };
+  return xns && matches(stringResult(first, candidates.length)) ? { name: xns } : null;
+}
+
 async function resolvePrimaryName(
   address: Address,
   hint: string | undefined,
   chainId: number,
   isNeeded: () => boolean,
-): Promise<string | null> {
+): Promise<VerifiedName | null> {
   async function verify(candidate: string | null | undefined) {
     if (!isNeeded()) throw new Error("Identity lookup cancelled");
     const name = sanitizeResolvedName(candidate);
@@ -133,12 +192,11 @@ async function resolvePrimaryName(
   }
 
   const known = await verify(hint);
-  if (known) return known;
+  if (known) return { name: known };
 
-  const [mainnetClient, baseClient, megaClient] = await Promise.all([
+  const [mainnetClient, baseClient] = await Promise.all([
     getMainnetNameServiceClient(),
     getBaseNameServiceClient(),
-    getMegaNameServiceClient(),
   ]);
   const mainnetCalls = [
     {
@@ -147,8 +205,8 @@ async function resolvePrimaryName(
       functionName: "reverseWithGateways" as const,
       args: [address, ensCoinType(chainId), [LOCAL_BATCH_GATEWAY_URL]] as const,
     },
-    { address: WEI_CONTRACT as Address, abi: REVERSE_RESOLVER_ABI, functionName: "reverseResolve" as const, args: [address] as const },
-    { address: GWEI_CONTRACT as Address, abi: REVERSE_RESOLVER_ABI, functionName: "reverseResolve" as const, args: [address] as const },
+    { address: WEI_CONTRACT as Address, abi: WEI_ABI, functionName: "reverseResolve" as const, args: [address] as const },
+    { address: GWEI_CONTRACT as Address, abi: WEI_ABI, functionName: "reverseResolve" as const, args: [address] as const },
     // Only Ethereum profiles include XNS. Keep network-specific lookups pinned.
     ...(chainId === 1 ? [{ ...xnsRegistry, functionName: "getName" as const, args: [address] as const }] : []),
   ];
@@ -158,90 +216,54 @@ async function resolvePrimaryName(
     functionName: "name" as const,
     args: [convertReverseNodeToBytes(address, 8453)] as const,
   }];
-  const megaCalls = [{
-    address: MEGA_NAMES_CONTRACT,
-    abi: megaNamesAbi,
-    functionName: "getName" as const,
-    args: [address] as const,
-  }];
 
-  const [mainnetResults, baseResults, megaResults] = await Promise.all([
+  const [mainnetResults, baseResults] = await Promise.all([
     mainnetClient.multicall({ contracts: mainnetCalls, allowFailure: true, multicallAddress: MULTICALL3_ADDRESS }).catch(() => []),
     baseClient.multicall({ contracts: baseCalls, allowFailure: true, multicallAddress: MULTICALL3_ADDRESS }).catch(() => []),
-    megaClient.multicall({ contracts: megaCalls, allowFailure: true, multicallAddress: MULTICALL3_ADDRESS }).catch(() => []),
-  ]) as [BatchResult[], BatchResult[], BatchResult[]];
+  ]) as [BatchResult[], BatchResult[]];
 
   // Verify in priority order. A stale record must not hide a later match.
   const ens = successfulResult(mainnetResults, 0);
   const primary = await verify(Array.isArray(ens) ? ens[0] : null)
     ?? await getL2EnsName(address, chainId) // Already forward-verified by the registrar helper.
-    ?? await verify(stringResult(baseResults, 0))
-    ?? await verify(stringResult(mainnetResults, 1)) // WNS
-    ?? await verify(stringResult(mainnetResults, 2)); // GNS
-  if (primary) return primary;
+    ?? await verify(stringResult(baseResults, 0));
+  if (primary) return { name: primary };
 
-  const xns = stringResult(mainnetResults, 3);
-  if (xns && isNeeded()) {
-    // Validate the raw registry spelling before any normalization or avatar lookup.
-    const resolved = await resolveXnsAddress(xns).catch(() => null);
-    if (resolved?.toLowerCase() === address.toLowerCase()) return xns;
-  }
-  return verify(stringResult(megaResults, 0));
+  const registry = await verifyRegistryNames(mainnetClient, address, mainnetResults, isNeeded);
+  if (registry) return registry;
+
+  if (!isNeeded()) throw new Error("Identity lookup cancelled");
+  const mega = await verify(await getMegaName(address));
+  return mega ? { name: mega } : null;
 }
 
-async function resolveAvatars(names: Map<string, string | null>): Promise<Map<string, string | null>> {
-  const avatars = new Map<string, string | null>();
-  const named = [...names].filter((entry): entry is [string, string] => Boolean(entry[1]));
-  if (named.length === 0) return avatars;
-
-  const [mainnetClient, baseClient, megaClient] = await Promise.all([
-    getMainnetNameServiceClient(),
-    getBaseNameServiceClient(),
-    getMegaNameServiceClient(),
-  ]);
-  const ensCandidates = named.filter(([, name]) => !/\.(?:wei|gwei|mega|base\.eth)$/iu.test(name));
-  const basenameCandidates = named.filter(([, name]) => name.toLowerCase().endsWith(".base.eth"));
-  const gweiCandidates = named.filter(([, name]) => name.toLowerCase().endsWith(".gwei"));
-  const megaCandidates = named.filter(([, name]) => name.toLowerCase().endsWith(".mega"));
-
-  const [ensResults, basenameResults, gweiIdResults, megaResults] = await Promise.all([
-    ensCandidates.length ? mainnetClient.multicall({ contracts: ensCandidates.map(([, name]) => normalizedEnsAvatarCall(name)), allowFailure: true, multicallAddress: MULTICALL3_ADDRESS }).catch(() => []) : [],
-    basenameCandidates.length ? baseClient.multicall({ contracts: basenameCandidates.map(([, name]) => ({ address: BASENAME_L2_RESOLVER_ADDRESS, abi: L2ResolverAbi, functionName: "text" as const, args: [namehash(name), "avatar"] as const })), allowFailure: true, multicallAddress: MULTICALL3_ADDRESS }).catch(() => []) : [],
-    gweiCandidates.length ? mainnetClient.multicall({ contracts: gweiCandidates.map(([, name]) => ({ address: GWEI_CONTRACT as Address, abi: GWEI_NAME_NFT_AVATAR_ABI, functionName: "computeId" as const, args: [name] as const })), allowFailure: true, multicallAddress: MULTICALL3_ADDRESS }).catch(() => []) : [],
-    megaCandidates.length ? megaClient.multicall({ contracts: megaCandidates.map(([, name]) => ({ address: MEGA_NAMES_CONTRACT, abi: megaNamesAbi, functionName: "text" as const, args: [BigInt(namehash(name.toLowerCase())), "avatar"] as const })), allowFailure: true, multicallAddress: MULTICALL3_ADDRESS }).catch(() => []) : [],
-  ]) as [BatchResult[], BatchResult[], BatchResult[], BatchResult[]];
-
-  const gweiWithIds = gweiCandidates.flatMap((entry, index) => {
-    const id = successfulResult(gweiIdResults, index);
-    return typeof id === "bigint" && id !== 0n ? [[entry, id] as const] : [];
+async function resolveAvatar({ name, gweiId }: VerifiedName): Promise<string | null> {
+  if (isXnsName(name) || /\.wei$/iu.test(name)) return null;
+  if (isMega(name)) return getNameAvatar(name);
+  if (/\.base\.eth$/iu.test(name)) {
+    const client = await getBaseNameServiceClient();
+    const results = await client.multicall({
+      multicallAddress: MULTICALL3_ADDRESS, allowFailure: true,
+      contracts: [{ address: BASENAME_L2_RESOLVER_ADDRESS, abi: L2ResolverAbi, functionName: "text", args: [namehash(name), "avatar"] }],
+    });
+    return stringResult(results, 0);
+  }
+  if (/\.gwei$/iu.test(name)) {
+    // A contact hint may have been verified outside the registry batch.
+    if (!gweiId) return getNameAvatar(name);
+    const client = await getMainnetNameServiceClient();
+    const results = await client.multicall({
+      multicallAddress: MULTICALL3_ADDRESS, allowFailure: true,
+      contracts: [{ address: GWEI_CONTRACT, abi: GWEI_NAME_NFT_AVATAR_ABI, functionName: "text", args: [gweiId, "avatar"] }],
+    });
+    return stringResult(results, 0);
+  }
+  const client = await getMainnetNameServiceClient();
+  const results = await client.multicall({
+    multicallAddress: MULTICALL3_ADDRESS, allowFailure: true, contracts: [normalizedEnsAvatarCall(name)],
   });
-  const gweiAvatarResults = (gweiWithIds.length ? await mainnetClient.multicall({
-    contracts: gweiWithIds.map(([, id]) => ({ address: GWEI_CONTRACT as Address, abi: GWEI_NAME_NFT_AVATAR_ABI, functionName: "text" as const, args: [id, "avatar"] as const })),
-    allowFailure: true,
-    multicallAddress: MULTICALL3_ADDRESS,
-  }).catch(() => []) : []) as BatchResult[];
-
-  const ensRecords = new Map<string, string>();
-  ensCandidates.forEach(([address], index) => {
-    const record = decodeEnsAvatarRecord(successfulResult(ensResults, index));
-    if (record) ensRecords.set(address, record);
-  });
-  const parsedEnsAvatars = await Promise.all([...ensRecords].map(async ([address, record]) => {
-    try {
-      return [address, await parseAvatarRecord(mainnetClient, { record })] as const;
-    } catch {
-      return [address, null] as const;
-    }
-  }));
-  for (const [address, avatar] of parsedEnsAvatars) avatars.set(address, avatar);
-  basenameCandidates.forEach(([address], index) => {
-    const avatar = stringResult(basenameResults, index);
-    if (avatar) avatars.set(address, avatar);
-  });
-  gweiWithIds.forEach(([[address]], index) => avatars.set(address, stringResult(gweiAvatarResults, index)));
-  megaCandidates.forEach(([address], index) => avatars.set(address, stringResult(megaResults, index)));
-  for (const [address] of named) if (!avatars.has(address)) avatars.set(address, null);
-  return avatars;
+  const record = decodeEnsAvatarRecord(successfulResult(results, 0));
+  return record ? parseAvatarRecord(client, { record }) : null;
 }
 
 /** Every on-chain group belongs to exactly one address, including avatar follow-ups. */
@@ -252,13 +274,12 @@ export async function resolveEnsIdentityForAccount(
   onName?: (identity: BatchEnsIdentity) => void,
   isNeeded: () => boolean = () => true,
 ): Promise<BatchEnsIdentity> {
-  const key = address.toLowerCase();
-  const name = await resolvePrimaryName(address, knownNames.get(key), chainId, isNeeded);
+  const verified = await resolvePrimaryName(address, knownNames.get(address.toLowerCase()), chainId, isNeeded);
   if (!isNeeded()) throw new Error("Identity lookup cancelled");
+  const name = verified?.name ?? null;
   onName?.({ name, avatar: null });
-  if (!name || isXnsName(name)) return { name, avatar: null };
-  const avatars = await resolveAvatars(new Map([[key, name]]));
-  return { name, avatar: avatars.get(key) ?? null };
+  const avatar = verified ? await resolveAvatar(verified).catch(() => null) : null;
+  return { name, avatar };
 }
 
 /** Compatibility API: partition before constructing any calldata. */

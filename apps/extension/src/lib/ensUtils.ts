@@ -178,7 +178,7 @@ const resolveMegaName = async (
   }
 };
 
-const getMegaName = async (
+export const getMegaName = async (
   address: string
 ): Promise<string | null> => {
   try {
