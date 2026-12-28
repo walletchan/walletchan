@@ -97,6 +97,7 @@ export const midnightTokens: ThemeTokens = {
       accentTint: "rgba(37, 99, 235, 0.08)",
     },
     fg: {
+      accentIcon: ACCENT_HIGHLIGHT,
       primary: FG_PRIMARY,
       secondary: FG_SECONDARY,
       muted: FG_MUTED,

@@ -77,6 +77,8 @@ export interface ForegroundColors {
   secondary: string;
   /** Placeholders, disabled states */
   muted: string;
+  /** Highlighted icons on raised surfaces */
+  accentIcon: string;
   /** Text that sits on accent fills (button labels, badge text) */
   inverse: string;
 }

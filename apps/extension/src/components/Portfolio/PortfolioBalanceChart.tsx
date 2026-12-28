@@ -17,14 +17,13 @@ import {
 } from "@chakra-ui/react";
 import { RepeatIcon, ViewIcon, ViewOffIcon } from "@chakra-ui/icons";
 import { keyframes } from "@emotion/react";
-import NumberFlow, { type Format } from "@number-flow/react";
 import { recentChartSnapshots } from "@/chrome/portfolio/snapshotHistory";
 import { MIN_CHART_SNAPSHOTS } from "@/components/portfolioChartPath";
 import { HeatmapAccount, HeatmapButton } from "./Heatmap/HeatmapButton";
 import { usePortfolioChartSnapshots, type PortfolioChartSnapshot } from "./usePortfolioChartSnapshots";
 import PortfolioChart from "@/components/PortfolioChart";
 import { formatRelativeTime } from "@/lib/timeFormatUtils";
-import { formatUsd as formatUsdShared } from "@/lib/currencyFormatUtils";
+import { AnimatedPortfolioValue, PORTFOLIO_VALUE_TIMING } from "./AnimatedPortfolioValue";
 
 interface PortfolioBalanceChartProps {
   account?: import("@/chrome/types").Account;
@@ -40,16 +39,6 @@ interface PortfolioBalanceChartProps {
   modeToggle?: ReactNode;
   refreshTrigger: number;
 }
-
-const PORTFOLIO_VALUE_FORMAT: Format = {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-};
-
-const PORTFOLIO_VALUE_TIMING = {
-  duration: 220,
-  easing: "cubic-bezier(0.23, 1, 0.32, 1)",
-};
 
 const refreshRotation = keyframes`
   from { transform: rotate(0deg); }
@@ -144,8 +133,6 @@ function PortfolioBalanceChart({
   );
 
   const portfolioDisplayValue = hoveredChartValue ?? totalValueUsd;
-  const isBelowDisplayThreshold =
-    portfolioDisplayValue > 0 && portfolioDisplayValue < 0.01;
   const heatmapIdentity = account
     ? <HeatmapAccount account={account} />
     : chartSnapshots.length >= MIN_CHART_SNAPSHOTS && !chartLoading ? bundleIdentity : null;
@@ -161,7 +148,7 @@ function PortfolioBalanceChart({
           {fetchedAt != null && <BalanceAge fetchedAt={fetchedAt} />}
         </HStack>
         <HStack mt={0.5} spacing={2} align="center" flexWrap="wrap">
-          {loading && !totalValueUsd ? (
+          {loading && !totalValueUsd && !snapshots?.length ? (
             <Skeleton h="34px" w="150px" />
           ) : (
             <Text
@@ -180,22 +167,7 @@ function PortfolioBalanceChart({
               transition="color 160ms cubic-bezier(0.23, 1, 0.32, 1)"
               sx={{ fontVariantNumeric: "tabular-nums" }}
             >
-              {hideValue ? (
-                formatUsdShared(portfolioDisplayValue, { hide: true })
-              ) : (
-                <NumberFlow
-                  value={
-                    isBelowDisplayThreshold ? 0.01 : portfolioDisplayValue
-                  }
-                  locales="en-US"
-                  format={PORTFOLIO_VALUE_FORMAT}
-                  prefix={isBelowDisplayThreshold ? "<$" : "$"}
-                  transformTiming={PORTFOLIO_VALUE_TIMING}
-                  spinTiming={PORTFOLIO_VALUE_TIMING}
-                  opacityTiming={{ duration: 120, easing: "ease-out" }}
-                  willChange
-                />
-              )}
+              <AnimatedPortfolioValue value={portfolioDisplayValue} hideValue={hideValue} />
             </Text>
           )}
           {onToggleHideValue && (

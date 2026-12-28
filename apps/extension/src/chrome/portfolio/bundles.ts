@@ -7,6 +7,7 @@ export interface Bundle {
   name: string;
   addresses: string[];
   history: HoldingsSnapshot[];
+  refreshOrder?: string[];
 }
 
 export function normalizeAddresses(addresses: string[]) {
@@ -29,9 +30,14 @@ export async function readBundles(): Promise<Bundle[]> {
       !Array.isArray(item.history)
     )
       throw Error("Invalid bundle.");
+    const addresses = normalizeAddresses(item.addresses);
+    const order = item.refreshOrder;
+    const validOrder = Array.isArray(order) && order.length === addresses.length &&
+      order.every(a => typeof a === "string") && [...order].sort().every((a, i) => a === addresses[i]);
     return {
       ...item,
-      addresses: normalizeAddresses(item.addresses),
+      addresses,
+      refreshOrder: validOrder ? order : undefined,
       history: item.history.filter(
         (p) => p && Number.isFinite(p.timestamp) && Number.isFinite(p.totalValueUsd),
       ),
@@ -51,8 +57,10 @@ export function saveBundle(id: string, name: string, addresses: string[], creati
   return updateBundles((items) => {
     const old = items.find((b) => b.id === id);
     if (!old && !creating) throw Error("Bundle removed.");
-    const history = old?.addresses.join() === members.join() ? old.history : [];
-    return [{ id, name: name.trim(), addresses: members, history }, ...items.filter((b) => b.id !== id)];
+    const saved = old && old.addresses.join() === members.join()
+      ? { ...old, name: name.trim() }
+      : { id, name: name.trim(), addresses: members, history: [] };
+    return [saved, ...items.filter((b) => b.id !== id)];
   });
 }
 
@@ -62,10 +70,14 @@ export function appendPoint(
   members: string,
   totalValueUsd: number,
   timestamp: number,
+  refreshOrder?: string[],
 ) {
   const current = items.find((b) => b.id === id && b.addresses.join() === members);
   if (!current || !Number.isFinite(totalValueUsd)) return;
   const history = appendSnapshot(current.history, { timestamp, totalValueUsd });
-  if (!history) return;
-  return items.map((b) => (b === current ? { ...b, history } : b));
+  // A manual refresh may change the ranking before another chart point is due.
+  if (!history && (!refreshOrder || current.refreshOrder?.join() === refreshOrder.join())) return;
+  return items.map((b) => b === current
+    ? { ...b, history: history ?? b.history, refreshOrder: refreshOrder ?? b.refreshOrder }
+    : b);
 }

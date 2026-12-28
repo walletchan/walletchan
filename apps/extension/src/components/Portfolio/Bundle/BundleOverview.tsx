@@ -4,7 +4,7 @@ import { useCursorTooltip } from "./useCursorTooltip";
 import type { OwnerIdentity } from "./ShareTooltip";
 import { TokenDistribution } from "./TokenDistribution";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
-import { keyframes } from "@emotion/react";
+import { BundleRefreshProgress } from "./BundleRefreshProgress";
 import { Box, Button, HStack, Text } from "@chakra-ui/react";
 import { ChevronDownIcon, ChevronRightIcon } from "@chakra-ui/icons";
 import type { Bundle } from "@/chrome/portfolio/bundles";
@@ -32,11 +32,6 @@ import { filterBundlePositions, filterBundleTokens, tokenKey } from "./model";
 import type { BundleSession, RefreshAttempt } from "./refresh";
 import { useBundlePortfolio } from "./useBundlePortfolio";
 
-const balanceSweep = keyframes`
-  from { transform: translateX(-75%); }
-  to { transform: translateX(75%); }
-`;
-
 interface Props {
   bundle: Bundle;
   attempt: RefreshAttempt;
@@ -47,61 +42,21 @@ interface Props {
 }
 
 export function BundleOverview({ bundle, session, ownerIdentity, ownerAvatar, attempt, refresh }: Props) {
-  const { model, data, pending, failed, fetchedAt, historyError } = useBundlePortfolio(bundle, session, attempt, refresh);
+  const { model, data, balance, subtotal, pending, failed, fetchedAt, historyError } =
+    useBundlePortfolio(bundle, session, attempt, refresh);
   const { hideValue, toggleHideValue } = usePortfolioValueVisibility();
   const checked = bundle.addresses.length - pending;
   return (
     <BundleContent
       bundle={bundle} model={model} ownerIdentity={ownerIdentity} ownerAvatar={ownerAvatar}
-      hasData={data.size > 0} pending={pending} hideValue={hideValue}
+      balanceUsd={balance} hasData={data.size > 0} pending={pending} hideValue={hideValue}
       toggleHideValue={toggleHideValue} onRefresh={() => refresh(true)} fetchedAt={fetchedAt}
       status={
         <Box fontSize="xs" color="fg.secondary" mt={2} role="status" _empty={{ display: "none" }}>
           {pending ? (
-            <Box>
-              <HStack justify="space-between" mb={2}>
-                <Text>Refreshing balances</Text>
-                <Text sx={{ fontVariantNumeric: "tabular-nums" }}>
-                  {checked} of {bundle.addresses.length} accounts
-                </Text>
-              </HStack>
-              <Box
-                role="progressbar"
-                aria-label="Bundle balances checked"
-                aria-valuemin={0}
-                aria-valuemax={bundle.addresses.length}
-                aria-valuenow={checked}
-                display="flex"
-                h="5px"
-                rounded="full"
-                bg="border.default"
-                overflow="hidden"
-              >
-                <Box
-                  h="full"
-                  bg="accent.highlight"
-                  rounded="full"
-                  w={`${(checked / bundle.addresses.length) * 100}%`}
-                  transition="width 200ms ease-out"
-                />
-                <Box
-                  flex="1"
-                  overflow="hidden"
-                  sx={{
-                    "@media (prefers-reduced-motion: no-preference)": {
-                      "&::after": {
-                        content: '""',
-                        display: "block",
-                        height: "100%",
-                        background: "linear-gradient(90deg, transparent 25%, currentColor 50%, transparent 75%)",
-                        opacity: 0.4,
-                        animation: `${balanceSweep} 1.6s linear infinite`,
-                      },
-                    },
-                  }}
-                />
-              </Box>
-            </Box>
+            <BundleRefreshProgress
+              checked={checked} total={bundle.addresses.length} subtotal={subtotal} hideValue={hideValue}
+            />
           ) : failed.length ? (
             <Text>
               {data.size < bundle.addresses.length ? "Incomplete balance" : "Showing cached balances"} ·
@@ -124,6 +79,7 @@ interface ContentProps {
   model: ReturnType<typeof useBundlePortfolio>["model"];
   ownerIdentity: OwnerIdentity;
   ownerAvatar: OwnerIdentity;
+  balanceUsd?: number;
   hasData?: boolean;
   pending?: number;
   hideValue?: boolean;
@@ -135,7 +91,7 @@ interface ContentProps {
 
 export function BundleContent({
   bundle, model, ownerIdentity, ownerAvatar, hasData = true, pending = 0, hideValue = false,
-  toggleHideValue, onRefresh, fetchedAt, status,
+  balanceUsd = model.total, toggleHideValue, onRefresh, fetchedAt, status,
 }: ContentProps) {
   const [positions, setPositions] = useState(false);
   const [chainId, setChainId] = useState<number | null>(null);
@@ -227,7 +183,7 @@ export function BundleContent({
         address={bundle.id}
         snapshots={bundle.history}
         bundleIdentity={<BundleLabel bundle={bundle} ownerAvatar={ownerAvatar} />}
-        totalValueUsd={model.total}
+        totalValueUsd={balanceUsd}
         loading={!!pending}
         hideValue={hideValue}
         onToggleHideValue={toggleHideValue}
@@ -256,7 +212,7 @@ export function BundleContent({
             size="sm"
             minW={0}
             px={1}
-            variant={positions === !!index ? "solid" : "ghost"}
+            variant={positions === !!index ? "secondary" : "ghost"}
             aria-pressed={positions === !!index}
             onClick={() => {
               if (positions !== !!index) setQuery(null);

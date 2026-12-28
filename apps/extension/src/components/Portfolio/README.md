@@ -15,7 +15,7 @@ shared `components/` root. The historical
   synced display preferences through `usePortfolioPreference.ts`.
 - `portfolioPreferences.ts` defines the preference key and fail-safe default.
 - `PortfolioBalanceChart.tsx` isolates chart-hover and animated-balance state
-  from the holdings and Activity subtrees.
+  from the holdings and Activity subtrees. `AnimatedPortfolioValue.tsx` formats and animates the main balance and bundle refresh subtotal.
 - `usePortfolioChartSnapshots.ts` keeps a same-address chart mounted while
   snapshot storage refreshes in the background.
 - `performanceDebug.ts` and `usePortfolioChartHoverMetrics.ts` provide opt-in

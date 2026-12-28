@@ -178,7 +178,7 @@ function TankView({ accountId, accounts, hidden, balance, balanceError, refreshB
           <AppHeader title={picking ? "Choose a seed phrase" : guide ? "How Gas Tank works" : refill ? "Refill amount" : detail ? "Transaction details" : <TankSwitcher dialog={dialog} seeds={seeds} accountId={accountId} display={display} edit={edit}/>}
             headingRef={detail ? focusDetailHeading : undefined}
             onBack={page === "refill-guide" ? () => setPage("refill") : picking || detail || guide || refill ? back : close}
-            trailing={!picking && !guide && !detail && !empty && (refill || !!balance || !!rows.length) && <Button variant="link" size="xs" color="accent.highlight" px={2} h="44px"
+            trailing={!picking && !guide && !detail && !empty && (refill || !!balance || !!rows.length) && <Button variant="link" size="xs" color="accent.secondary" px={2} h="44px"
               onClick={() => setPage(refill ? "refill-guide" : "how")}>How it works?</Button>} />
           <ScreenBody key={page} pt={3}>
             <Stack spacing={3} minH="100%">
