@@ -64,7 +64,12 @@ An empty recipient disables the corresponding fee.
 
 The Swap/Bridge form places price-impact warnings in the sticky action footer
 above Review swap/bridge, using the shared `WarningAcknowledgementPopover`.
-The existing estimated USD input/output comparison warns above 3% and uses
+The comparison removes only the quoted WalletChan fee. Subtract input fees
+from the input value or add output fees back to the net receive value for
+this calculation only. Bridge routes expose `walletFee` per route. Older APIs
+retain Socket fee details in `socketRoute`. Missing, ambiguous or excessive
+fees leave the comparison unadjusted. Provider costs remain included.
+The estimated USD comparison warns above 3% and uses
 critical styling above 10%. Every displayed price-impact warning requires
 the explicit checkbox before review preparation; both the disabled button and
 the UI preparation handler enforce it. `useSwapPriceImpactDecision` resets

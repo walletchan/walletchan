@@ -9,7 +9,7 @@ import {
 import type { useThemedToast } from "@/hooks/useThemedToast";
 import { BUNGEE_NATIVE_TOKEN, type BungeeQuoteResponse } from "@walletchan/shared/bungee";
 import type { PreparedSwapTxEntry } from "./swapViewTypes";
-import { getExecutableBridgeRoute } from "./bridgeRouteUtils";
+import { bridgeImpactQuote, getExecutableBridgeRoute } from "./bridgeRouteUtils";
 import { reviewedSwapValue } from "./swapValue";
 import { buildSwapBatchPlan } from "./swapBatchPlan";
 import type {
@@ -207,7 +207,7 @@ export async function prepareBridgeSwap({
   const quote = {
     buyAmount: route.output.amount,
     sellAmount: sellAmountWei,
-    buyToken: transactionData.to,
+    buyToken: buyTokenAddress,
     sellToken: sellToken.contractAddress,
     gas: "0",
     gasPrice: "0",
@@ -216,7 +216,7 @@ export async function prepareBridgeSwap({
     minBuyAmount: route.output.minAmountOut ?? (deferBatch ? "0" : route.output.amount),
     allowanceTarget: approval?.spenderAddress ?? "",
     issues: {},
-    fees: {},
+    fees: bridgeImpactQuote(freshQuote.data!, route).fees,
     feeBps: freshQuote.data?.feeBps,
     feeTierFallback: freshQuote.data?.feeTierFallback,
     route: { fills: [] },

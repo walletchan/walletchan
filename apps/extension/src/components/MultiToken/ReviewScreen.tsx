@@ -65,7 +65,7 @@ export function ReviewScreen({ review, network, onBack, onDone, allowed,
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: pending ? "center" : "start" });
   };
-  const worst = output ? Math.max(0, ...legs.map((leg) => impact(leg, leg.quote!.buyAmount, output) ?? 0)) : null;
+  const worst = output ? Math.max(0, ...legs.map((leg) => impact(leg, leg.quote!.buyAmount, output, leg.quote) ?? 0)) : null;
   const decision = useImpactAcknowledgement(worst, JSON.stringify(review));
   const ready = !expired && allowed && !decision.blocked && groups.every(({ chainId }) =>
     fees[chainId]?.valid && (!review.recipient || recipients[chainId] === "ready"));

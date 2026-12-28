@@ -98,7 +98,7 @@ export default function MultiTokenFlow(props: Props) {
     !review && !selecting && !panel && !!swap, tier?.index);
   const quoted = output && prices.length === items.length && items.length > 0;
   const total = quoted ? totalOutput(prices) : undefined;
-  const worst = quoted ? Math.max(0, ...items.map((item, i) => impact(item, prices[i].buyAmount, output!) ?? 0)) : null;
+  const worst = quoted ? Math.max(0, ...items.map((item, i) => impact(item, prices[i].buyAmount, output!, prices[i].indicative) ?? 0)) : null;
   const decision = useImpactAcknowledgement(worst, JSON.stringify([key, prices, recipient]));
   const mismatch = props.mode === "send" && props.expectedChainId != null &&
     items.some(({ token }) => token.chainId !== props.expectedChainId);

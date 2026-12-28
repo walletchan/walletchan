@@ -38,7 +38,7 @@ export function RescueReview({
   }, [expiresAt, output]);
   const group = groups[index];
   const worst = output
-    ? Math.max(0, ...group.legs.map((leg) => impact(leg, leg.quote!.buyAmount, output) ?? 0))
+    ? Math.max(0, ...group.legs.map((leg) => impact(leg, leg.quote!.buyAmount, output, leg.quote) ?? 0))
     : null;
   const decision = useImpactAcknowledgement(worst, JSON.stringify([review, index]));
   const reviewWithRecipient: Review = { ...review, groups: [group] };

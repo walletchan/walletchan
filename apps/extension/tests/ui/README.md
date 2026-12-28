@@ -16,3 +16,5 @@ so structural UI regressions are part of the extension release gate.
 - `feeTier.test.ts` covers Base share boundaries and progress between ranks.
 
 - `distribution.test.ts` covers pasted recipient lists, split rounding, direct and Disperse calldata, approvals and history.
+
+- `priceImpact.test.ts` checks wallet fees, bridge chain identity and warning thresholds.

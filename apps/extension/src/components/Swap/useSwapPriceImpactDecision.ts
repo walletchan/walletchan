@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { formatUnits } from "viem";
+import { calculatePriceImpact, type ImpactQuote } from "./priceImpact";
 
 interface Input {
+  quote?: ImpactQuote | null;
+  sellChainId?: number;
+  buyChainId?: number;
   inputUsd: number;
   outputAmount?: string;
   buyTokenDecimals?: number;
@@ -15,9 +19,9 @@ export function useSwapPriceImpactDecision(input: Input) {
   const outputUsd = input.outputAmount && input.buyTokenDecimals !== undefined && input.buyTokenPriceUsd > 0
     ? Number(formatUnits(BigInt(input.outputAmount), input.buyTokenDecimals)) * input.buyTokenPriceUsd
     : 0;
-  const priceImpact = !input.quoteLoading && input.inputUsd > 0 && outputUsd > 0
-    ? ((input.inputUsd - outputUsd) / input.inputUsd) * 100
-    : null;
+  const priceImpact = input.quoteLoading ? null : calculatePriceImpact(
+    input.inputUsd, outputUsd, input.quote, input.sellChainId, input.buyChainId,
+  );
   const reviewKey = JSON.stringify([input.reviewContext, input.inputUsd, outputUsd, priceImpact, input.quoteLoading]);
   return { outputUsd, priceImpact, decision: useImpactAcknowledgement(priceImpact, reviewKey) };
 }

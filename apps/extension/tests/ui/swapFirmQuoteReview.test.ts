@@ -4,6 +4,7 @@ import test from "node:test";
 import vm from "node:vm";
 import { randomUUID } from "node:crypto";
 import ts from "typescript";
+import * as priceImpact from "../../src/components/Swap/priceImpact";
 import { formatUnits } from "viem";
 import { reviewedSwapEntries } from "../../src/constants/swapSubmission";
 import { getSwapSubmissionKind, walletBroadcastsSwap } from "../../src/components/Swap/swapSubmissionModel";
@@ -21,6 +22,7 @@ function harness(accountType = "privateKey", isBridge = false, expiresAt?: numbe
   let failRefresh = false;
   let buyAmount = "80";
   let sellAmount = "100";
+  let feeFields = {};
   let timer: { run: () => void; delay: number } | undefined;
   const network = { swapUseRpc: false, rpcUrl: "https://custom.example" };
   let submittedRpc: string | undefined;
@@ -49,11 +51,11 @@ function harness(accountType = "privateKey", isBridge = false, expiresAt?: numbe
     if (failRefresh) throw new Error("Quote unavailable");
     return {
       transactions: [{ ...(isBridge ? { bridge: {} } : { swapMeta: {} }), tx: { to: "0x1", data: "0x", value: "0", chainId: 1 } }],
-      expiresAt, quote: { buyAmount, sellAmount }, batchTx: null, delegation: null,
+      expiresAt, quote: { buyAmount, sellAmount, ...feeFields }, batchTx: null, delegation: null,
     };
   };
   const mocks: Record<string, unknown> = {
-    react, viem: { formatUnits },
+    react, viem: { formatUnits }, "./priceImpact": priceImpact,
     "./nativeMax": { applyNativeMax: () => assert.fail("Unexpected MAX adjustment") },
     "@/hooks/useThemedToast": { useThemedToast: () => () => {} },
     "./swapSubmissionModel": {
@@ -109,6 +111,9 @@ function harness(accountType = "privateKey", isBridge = false, expiresAt?: numbe
   return {
     render, options, network, submittedRpc: () => submittedRpc, timer: () => timer,
     quote(buy: string, sell = "100") { buyAmount = buy; sellAmount = sell; },
+    fees(fields: priceImpact.ImpactQuote["fees"]) {
+      feeFields = { fees: fields, sellToken: "native", buyToken: options.buyTokenAddress, feeBps: "40" };
+    },
     failRefresh() { failRefresh = true; },
     counts: () => ({ executions, proposals, preparations }),
     bunkerRequests: () => bunkerRequests,
@@ -136,7 +141,7 @@ test("saving the swap drawer updates the same review and pins only wallet-broadc
   }
 });
 
-for (const account of ["privateKey", "seedPhrase", "bankr", "ledger", "trezor", "safe"]) {
+for (const account of ["privateKey", "seedPhrase", "bankr", "ledger", "trezor", "gridplus", "safe"]) {
   test(`${account}: firm quote loss blocks submission until explicitly acknowledged`, async () => {
     const h = harness(account);
     await h.render().stagePlan();
@@ -287,4 +292,21 @@ test("all signers stop at the earlier API deadline even if the review timer was 
     assert.equal(h.render().quoteExpired, true, type);
     assert.equal(h.counts().executions + h.counts().proposals, 0, type);
   }
+});
+
+test("firm bridge review excludes only its own wallet fee and keeps the net receive value", async () => {
+  const h = harness("seedPhrase", true);
+  h.options.buyTokenAddress = "0x" + "ee".repeat(20);
+  h.quote("9680", "10000");
+  h.fees({ integratorFee: { token: h.options.buyTokenAddress, chainId: 1, amount: "40", type: "volume" } });
+  await h.render().stagePlan();
+  const first = h.render().impactReview;
+  assert.equal(first.outputUsd, 9680);
+  assert.equal(first.priceImpact.toFixed(2), "2.81");
+  assert.equal(first.decision.blocked, false);
+  h.fees({});
+  await h.render().stagePlan();
+  const next = h.render().impactReview;
+  assert.equal(next.priceImpact, 3.2);
+  assert.equal(next.decision.blocked, true);
 });

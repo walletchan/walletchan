@@ -29,6 +29,7 @@ export interface SwapQuoteResponse {
   };
   fees: {
     integratorFee?: {
+      chainId?: number;
       amount: string;
       token: string;
       type: string;
