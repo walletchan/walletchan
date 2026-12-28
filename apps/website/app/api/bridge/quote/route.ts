@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { socketWalletFee } from "@walletchan/shared/bungee";
 import { isAddress } from "viem";
 import { appliedFee, resolveFeeBps } from "../../swap/feeResolver";
 import { BUNGEE_API_URL, bungeeHeaders } from "../bungee";
@@ -64,7 +65,7 @@ function routeDetails(route: Record<string, unknown>) {
   };
 }
 
-function normalizeSocketQuote(data: unknown) {
+function normalizeSocketQuote(data: unknown, feeBps: string) {
   const root = asObject(data);
   const result = asObject(root?.result);
   const routes = Array.isArray(result?.routes) ? result.routes : [];
@@ -79,6 +80,7 @@ function normalizeSocketQuote(data: unknown) {
 
     return [{
       output: route.output,
+      walletFee: socketWalletFee(route, feeBps, FEE_RECIPIENT),
       quoteId: getString(route.quoteId) ?? "",
       quoteExpiry: getNumber(route.expiresAt),
       expiresAt: getNumber(route.expiresAt),
@@ -213,7 +215,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(data, { status: 502 });
     }
 
-    return NextResponse.json({ ...normalizeSocketQuote(data), ...appliedFee(fee, !FEE_RECIPIENT) });
+    return NextResponse.json({ ...normalizeSocketQuote(data, feeBps), ...appliedFee(fee, !FEE_RECIPIENT) });
   } catch (error) {
     console.error("Socket quote API error:", error);
     return NextResponse.json(

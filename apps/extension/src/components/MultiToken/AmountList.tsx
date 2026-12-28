@@ -35,7 +35,7 @@ export function AmountList({ items, network, setItems, edit, output, results, se
         const { token, amount } = item;
         const key = assetKey(token);
         const { error, price } = results[key] ?? {};
-        const loss = output && price ? impact(item, price.buyAmount, output) : null;
+        const loss = output && price ? impact(item, price.buyAmount, output, price.indicative) : null;
         const issue = (amount.split(".")[1]?.length ?? 0) > token.decimals
           ? token.symbol + " supports " + token.decimals + " decimal places"
           : amountIssue(item) ?? error;

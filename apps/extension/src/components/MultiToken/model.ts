@@ -1,6 +1,7 @@
 import { formatUnits, isAddress, parseUnits, zeroAddress } from "viem";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
 import type { SwapQuoteResponse, TokenInfo } from "@/chrome/swapApi";
+import { calculatePriceImpact, type ImpactQuote } from "../Swap/priceImpact";
 import { balanceSliderLabel } from "../shared/balanceSlider";
 import type { PreparedSwapPlan } from "../Swap/swapViewTypes";
 
@@ -14,7 +15,7 @@ export type Output = {
   price: number;
   slippageBps: number;
 };
-export type Price = { buyAmount: string; zeroWalletFee?: boolean; indicative?: SwapQuoteResponse };
+export type Price = { buyAmount: string; zeroWalletFee?: boolean; indicative?: ImpactQuote };
 export type Leg = InputAsset & { quote?: SwapQuoteResponse; transactions: PreparedSwapPlan["transactions"] };
 export type Group = Omit<PreparedSwapPlan, "quote"> & {
   chainId: number;
@@ -98,10 +99,10 @@ export function groupByNetwork<T extends InputAsset>(items: T[]) {
   return groups;
 }
 
-export function impact(item: InputAsset, buyAmount: string, output: Output) {
+export function impact(item: InputAsset, buyAmount: string, output: Output, quote?: ImpactQuote) {
   const cost = Number(item.amount) * item.token.priceUsd;
   const received = Number(formatUnits(BigInt(buyAmount), output.info.decimals)) * output.price;
-  return cost > 0 && received > 0 ? (1 - received / cost) * 100 : null;
+  return calculatePriceImpact(cost, received, quote, item.token.chainId, output.chainId);
 }
 
 export function totalOutput(prices: Price[]) {

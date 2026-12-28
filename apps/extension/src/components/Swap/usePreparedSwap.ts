@@ -93,6 +93,7 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
   const preparedSellUsd = Number(preparedSellAmount) * (options.sellToken?.priceUsd ?? 0);
   const impactReview = useSwapPriceImpactDecision({
     inputUsd: preparedSellUsd,
+    quote: preparedQuote, sellChainId: options.sellChainId, buyChainId: options.buyChainId,
     outputAmount: preparedQuote?.buyAmount,
     buyTokenDecimals: options.buyTokenInfo?.decimals,
     buyTokenPriceUsd: options.buyTokenPriceUsd,

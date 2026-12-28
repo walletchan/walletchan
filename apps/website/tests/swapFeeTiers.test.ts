@@ -93,3 +93,26 @@ test("malformed RPC data triggers public fallback and double failure flags the R
   assert.equal(fallback.feeTier, "rookie");
   assert.equal(calls.length, 4);
 });
+
+test("bridge fees are normalized per route only for the configured wallet and tier", async t => {
+  const bridge = await import("../app/api/bridge/quote/route");
+  const input = { amount: "100000", token: { address: native, chainId: 8453 } };
+  const output = { amount: "99750", minAmountOut: "99250", token: { address: native, chainId: 1 } };
+  const fee = { feeAmount: "200", feeBps: 20, feeToken: input.token, feeTakerAddress: owner };
+  const routes = [fee, { ...fee, feeToken: output.token, feeAmount: "199" },
+    { ...fee, feeTakerAddress: usdc }, { ...fee, feeBps: 40 }, { ...fee, feeAmount: "bad" }, null]
+    .map(feeDetails => ({ output, routeDetails: { feeDetails }, txData: { object: { to: owner, data: "0x1234" } } }));
+  t.mock.method(globalThis, "fetch", async (url: string) => url === primary
+    ? balance(500_000_000n) : Response.json({ result: { input, routes } }));
+  const response = await bridge.GET(new NextRequest("http://localhost/?" + new URLSearchParams({
+    originChainId: "8453", destinationChainId: "1", userAddress: owner,
+    inputToken: native, outputToken: native, inputAmount: input.amount,
+  })));
+  const { result } = await response.json();
+  assert.deepEqual(result.manualRoutes.map((route: { walletFee: unknown }) => route.walletFee), [
+    { amount: "200", token: native, chainId: 8453 }, { amount: "199", token: native, chainId: 1 },
+    null, null, null, null,
+  ]);
+  assert.deepEqual(result.manualRoutes[0].output, output);
+  assert.deepEqual(result.manualRoutes[0].socketRoute, routes[0]);
+});

@@ -88,9 +88,9 @@ export function BuyTokenCard({
             fontWeight="600"
             color={priceImpact > 10 ? "chart.negative" : priceImpact > 3 ? "orange.500" : "fg.secondary"}
           >
-            {priceImpact > 0
-              ? `${priceImpact.toFixed(2)}% price impact`
-              : `${Math.abs(priceImpact).toFixed(2)}% better than market`}
+            {priceImpact <= -0.005
+              ? `${Math.abs(priceImpact).toFixed(2)}% better than market`
+              : `${Math.max(0, priceImpact).toFixed(2)}% price impact`}
           </Text>
         )}
       </AssetSelector>

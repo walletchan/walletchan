@@ -81,7 +81,7 @@ export function ReviewOverview({ review, network, rescueRecipientChainId }: {
       <ListSurface as="div">
         {legs.map((leg, index) => {
           const { token, quote } = leg;
-          const loss = output && quote ? impact(leg, quote.buyAmount, output) : null;
+          const loss = output && quote ? impact(leg, quote.buyAmount, output, quote) : null;
           const duplicate = token.contractAddress !== "native" && legs.some(other => sharesSymbol(token, other.token));
           return (
             <Box key={assetKey(token)} _notFirst={{ borderTopWidth: "1px", borderColor: "border.subtle" }}>

@@ -78,7 +78,31 @@ export interface BungeeTxData {
   gasPrice?: string;
 }
 
+export interface BridgeWalletFee {
+  token: string;
+  chainId?: number;
+  amount: string;
+}
+
+/** Older proxies preserve these details only inside socketRoute. */
+export function socketWalletFee(route: Record<string, unknown> | undefined, bps?: string, recipient?: string): BridgeWalletFee | null {
+  const details = route?.routeDetails as { feeDetails?: {
+    feeTakerAddress?: string; feeBps?: string | number; feeAmount?: string; feeToken?: BungeeToken;
+  } } | undefined;
+  const fee = details?.feeDetails;
+  const token = fee?.feeToken;
+  if (!bps || bps === "0" || !fee || String(fee.feeBps) !== bps ||
+      typeof fee.feeTakerAddress !== "string" || !/^0x[0-9a-f]{40}$/i.test(fee.feeTakerAddress) ||
+      (recipient !== undefined && fee.feeTakerAddress.toLowerCase() !== recipient.toLowerCase()) ||
+      typeof fee.feeAmount !== "string" || !/^[1-9]\d{0,77}$/.test(fee.feeAmount) ||
+      typeof token?.address !== "string" || !/^0x[0-9a-f]{40}$/i.test(token.address)) return null;
+  const chainId = token.chainId == null ? undefined : Number(token.chainId);
+  if (chainId !== undefined && (!Number.isSafeInteger(chainId) || chainId <= 0)) return null;
+  return { token: token.address, amount: fee.feeAmount, chainId };
+}
+
 export interface BungeeManualRoute {
+  walletFee?: BridgeWalletFee | null;
   output: BungeeAmountAndUsd;
   quoteId: string;
   quoteExpiry?: number;

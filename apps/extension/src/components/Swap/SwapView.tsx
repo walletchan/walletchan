@@ -14,7 +14,7 @@ import { RescueSwapConfirmation } from "./RescueSwap";
 import { useRescueRecipient } from "./useRescueRecipient";
 import { BunkerSwapConfirmation } from "./BunkerSwapConfirmation";
 import { SwapFormScreen } from "./SwapFormScreen";
-import { getExecutableBridgeRoute } from "./bridgeRouteUtils";
+import { bridgeImpactQuote, getExecutableBridgeRoute } from "./bridgeRouteUtils";
 import type { SwapViewProps } from "./swapViewTypes";
 import { buildFlippedSellToken, findNativeTokenForChain, matchesSwapAsset, pickDefaultSwapSellToken, resolveInitialSwapChainId, to0xToken } from "./swapViewUtils";
 import { useBuyTokenData } from "./useBuyTokenData";
@@ -170,7 +170,8 @@ function SwapView({
       ? sellAmountNumber * sellToken.priceUsd
       : 0;
   const { outputUsd, priceImpact, decision: priceImpactDecision } = useSwapPriceImpactDecision({
-    inputUsd, outputAmount: unifiedBuyAmount,
+    inputUsd, outputAmount: unifiedBuyAmount, sellChainId, buyChainId,
+    quote: isBridge ? bridgeRoute && quotes.bridgeQuote && bridgeImpactQuote(quotes.bridgeQuote, bridgeRoute) : quotes.quote,
     buyTokenDecimals: buyToken.buyTokenInfo?.decimals,
     buyTokenPriceUsd: buyToken.buyTokenPriceUsd, quoteLoading: quotes.quoteLoading,
     reviewContext: [destination.address, accountId, accountType, fromAddress, sellChainId, buyChainId,

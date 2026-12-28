@@ -82,6 +82,7 @@ message, RPC, or storage effects except the existing explorer/copy actions in
 - `useSwapSlippage.ts` owns the `swapSlippageBps` sync-storage preference.
 - `useSwapQuotes.ts` owns debounced 0x/Bungee indicative quotes and destination
   native-token recovery metadata.
+- `priceImpact.ts` excludes the bounded WalletChan fee from the USD comparison for single and multi-token quotes. Received amounts remain net.
 - `useSwapPriceImpactDecision.ts` binds the footer checkbox/disclosure to the
   exact quote, account, token pair, amounts, prices, chains, slippage, loading,
   and picker state. Changes reset acknowledgement synchronously, including

@@ -2,7 +2,7 @@ import { hasZeroSwapFee } from "../Swap/quotedFee";
 import { useEffect, useState } from "react";
 import { BUNGEE_NATIVE_TOKEN } from "@walletchan/shared/bungee";
 import { NATIVE_TOKEN_ADDRESS } from "@/chrome/swapApi";
-import { getExecutableBridgeRoute } from "../Swap/bridgeRouteUtils";
+import { bridgeImpactQuote, getExecutableBridgeRoute } from "../Swap/bridgeRouteUtils";
 import { to0xToken } from "../Swap/swapViewUtils";
 import { amountIssue, assetKey, units, type InputAsset, type Output, type Price } from "./model";
 
@@ -31,7 +31,7 @@ async function price(item: InputAsset, output: Output, fromAddress: string): Pro
   });
   const route = response?.success && getExecutableBridgeRoute(response.data);
   if (!route?.output?.amount) throw Error("No bridge route");
-  return { buyAmount: route.output.amount, zeroWalletFee: response.data.feeBps === "0" };
+  return { buyAmount: route.output.amount, indicative: bridgeImpactQuote(response.data, route), zeroWalletFee: response.data.feeBps === "0" };
 }
 
 type Result = { price?: Price; error?: string };

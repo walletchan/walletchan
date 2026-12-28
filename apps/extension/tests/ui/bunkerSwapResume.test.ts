@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
+import * as priceImpact from "../../src/components/Swap/priceImpact";
 import { formatUnits } from "viem";
 
 const context = { slippageBps: 50,
@@ -28,6 +29,7 @@ function harness() {
     const source = readFileSync(new URL(`../../src/components/Swap/${file}`, import.meta.url), "utf8");
     vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText, {
       exports, require(name: string) {
+        if (name === "./priceImpact") return priceImpact;
         if (name === "react") return react;
         if (name === "react/jsx-runtime") return { jsx, jsxs: jsx };
         if (name === "viem") return { formatUnits };
